@@ -1,0 +1,21 @@
+# Prompt before any destructive commands.
+prefix_rule(
+  pattern = ["rm", "-rf"],
+  decision = "forbidden",
+  justification = "Destructive. Use git revert/restore or delete specific files explicitly.",
+  match = ["rm -rf .", "rm -rf /tmp/test"],
+)
+
+prefix_rule(
+  pattern = ["docker", "system", "prune"],
+  decision = "prompt",
+  justification = "Can delete images/volumes unexpectedly. Confirm before running.",
+  match = ["docker system prune -af"],
+)
+
+prefix_rule(
+  pattern = ["pnpm", "add"],
+  decision = "prompt",
+  justification = "Adding deps impacts project. Confirm versions and scope before install.",
+  match = ["pnpm add axios"],
+)

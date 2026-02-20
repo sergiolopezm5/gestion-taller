@@ -1,0 +1,73 @@
+import type { ReactElement } from 'react'
+import { Navigate, RouterProvider, createBrowserRouter } from 'react-router-dom'
+import { PrivateLayout } from '@/app/layouts/private-layout'
+import { PublicLayout } from '@/app/layouts/public-layout'
+import { LoginPage } from '@/features/auth/pages/login-page'
+import { DashboardPage } from '@/features/dashboard/pages/dashboard-page'
+import { CustomersPage } from '@/features/customers/pages/customers-page'
+import { VehiclesPage } from '@/features/vehicles/pages/vehicles-page'
+import { WorkOrdersPage } from '@/features/workOrders/pages/work-orders-page'
+import { WorkOrderDetailPage } from '@/features/workOrders/pages/work-order-detail-page'
+import { useAuth } from '@/features/auth/model/auth-store'
+import { LoadingState } from '@/shared/ui/states'
+
+function RequireAuth({ children }: { children: ReactElement }) {
+  const { token, isAuthenticated, isChecking } = useAuth()
+
+  if (!token) {
+    return <Navigate to="/login" replace />
+  }
+
+  if (isChecking) {
+    return <LoadingState label="Checking session..." />
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />
+  }
+
+  return children
+}
+
+function PublicOnly({ children }: { children: ReactElement }) {
+  const { isAuthenticated } = useAuth()
+
+  if (isAuthenticated) {
+    return <Navigate to="/dashboard" replace />
+  }
+
+  return children
+}
+
+const router = createBrowserRouter([
+  {
+    path: '/login',
+    element: (
+      <PublicOnly>
+        <PublicLayout />
+      </PublicOnly>
+    ),
+    children: [{ index: true, element: <LoginPage /> }],
+  },
+  {
+    path: '/',
+    element: (
+      <RequireAuth>
+        <PrivateLayout />
+      </RequireAuth>
+    ),
+    children: [
+      { index: true, element: <Navigate to="/dashboard" replace /> },
+      { path: 'dashboard', element: <DashboardPage /> },
+      { path: 'customers', element: <CustomersPage /> },
+      { path: 'vehicles', element: <VehiclesPage /> },
+      { path: 'work-orders', element: <WorkOrdersPage /> },
+      { path: 'work-orders/:id', element: <WorkOrderDetailPage /> },
+    ],
+  },
+  { path: '*', element: <Navigate to="/dashboard" replace /> },
+])
+
+export function AppRouter() {
+  return <RouterProvider router={router} />
+}

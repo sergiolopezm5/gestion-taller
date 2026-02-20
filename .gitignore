@@ -4,3 +4,4 @@ dist
 .env.*
 .prisma
 docker-data
+.pnpm-store

@@ -1,0 +1,56 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { SettingsController } from './settings.controller';
+import { SettingsService } from './settings.service';
+
+describe('SettingsController', () => {
+  let controller: SettingsController;
+  const serviceMock = {
+    getOrCreateByTenant: jest.fn(),
+    upsertByTenant: jest.fn(),
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [SettingsController],
+      providers: [
+        {
+          provide: SettingsService,
+          useValue: serviceMock,
+        },
+      ],
+    }).compile();
+
+    controller = module.get<SettingsController>(SettingsController);
+  });
+
+  it('returns tenant settings for current tenant', async () => {
+    const settings = { tenantId: 'tenant-1', slotMinutes: 15 };
+    serviceMock.getOrCreateByTenant.mockResolvedValue(settings);
+
+    const result = await controller.get('tenant-1');
+
+    expect(serviceMock.getOrCreateByTenant).toHaveBeenCalledWith('tenant-1');
+    expect(result).toBe(settings);
+  });
+
+  it('updates tenant settings for current tenant', async () => {
+    const payload = {
+      workdayStartTime: '08:00',
+      workdayEndTime: '18:00',
+      slotMinutes: 30,
+      agendaMode: 'CAPACITY' as const,
+      capacityMode: 'SLOTS' as const,
+      trackInventory: true,
+      allowNegativeStock: false,
+    };
+    const response = { tenantId: 'tenant-1', ...payload };
+    serviceMock.upsertByTenant.mockResolvedValue(response);
+
+    const result = await controller.update('tenant-1', payload);
+
+    expect(serviceMock.upsertByTenant).toHaveBeenCalledWith('tenant-1', payload);
+    expect(result).toBe(response);
+  });
+});

@@ -13,8 +13,12 @@ export function PrivateLayout() {
 
   return (
     <div className="min-h-screen bg-app text-slate-900">
-      <DesktopSidebar collapsed={collapsed} onToggle={() => setCollapsed((prev) => !prev)} />
-      <MobileSidebar open={mobileOpen} onOpenChange={setMobileOpen} />
+      <DesktopSidebar
+        collapsed={collapsed}
+        onToggle={() => setCollapsed((prev) => !prev)}
+        userRole={user?.role}
+      />
+      <MobileSidebar open={mobileOpen} onOpenChange={setMobileOpen} userRole={user?.role} />
 
       <div
         className={cn(

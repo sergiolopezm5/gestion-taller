@@ -1,9 +1,20 @@
 import type { LucideIcon } from 'lucide-react'
-import { Car, ClipboardList, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Users, Wrench } from 'lucide-react'
+import {
+  Car,
+  Boxes,
+  ClipboardList,
+  LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  Users,
+  Wrench,
+} from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
+import type { UserRole } from '@/features/auth/model/types'
 
 type NavItem = {
   to: string
@@ -16,7 +27,14 @@ export const APP_NAV_ITEMS: NavItem[] = [
   { to: '/customers', label: 'Clientes', icon: Users },
   { to: '/vehicles', label: 'Vehículos', icon: Car },
   { to: '/work-orders', label: 'Órdenes de trabajo', icon: ClipboardList },
+  { to: '/inventory', label: 'Inventario', icon: Boxes },
 ]
+
+const SETTINGS_NAV_ITEM: NavItem = {
+  to: '/settings',
+  label: 'Settings',
+  icon: Settings,
+}
 
 function Brand({ collapsed }: { collapsed: boolean }) {
   return (
@@ -58,7 +76,45 @@ function NavItems({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: 
   )
 }
 
-export function DesktopSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+function SettingsNavItem({
+  collapsed,
+  onNavigate,
+}: {
+  collapsed: boolean
+  onNavigate?: () => void
+}) {
+  const Icon = SETTINGS_NAV_ITEM.icon
+
+  return (
+    <NavLink
+      to={SETTINGS_NAV_ITEM.to}
+      onClick={onNavigate}
+      className={({ isActive }: { isActive: boolean }) =>
+        cn(
+          'group flex h-10 items-center rounded-md px-3 text-sm font-medium transition-colors',
+          collapsed ? 'justify-center px-0' : 'gap-3',
+          isActive ? 'bg-primary text-primary-foreground' : 'text-slate-700 hover:bg-slate-100',
+        )
+      }
+      title={collapsed ? SETTINGS_NAV_ITEM.label : undefined}
+    >
+      <Icon className="h-4 w-4 shrink-0" />
+      {!collapsed ? <span className="truncate">{SETTINGS_NAV_ITEM.label}</span> : null}
+    </NavLink>
+  )
+}
+
+export function DesktopSidebar({
+  collapsed,
+  onToggle,
+  userRole,
+}: {
+  collapsed: boolean
+  onToggle: () => void
+  userRole?: UserRole
+}) {
+  const isAdmin = userRole === 'ADMIN'
+
   return (
     <aside
       className={cn(
@@ -69,7 +125,8 @@ export function DesktopSidebar({ collapsed, onToggle }: { collapsed: boolean; on
     >
       <Brand collapsed={collapsed} />
       <NavItems collapsed={collapsed} />
-      <div className={cn('border-t p-2', collapsed ? 'flex justify-center' : '')}>
+      <div className={cn('border-t p-2 space-y-1', collapsed ? 'flex flex-col items-center' : '')}>
+        {isAdmin ? <SettingsNavItem collapsed={collapsed} /> : null}
         <Button
           variant="ghost"
           size={collapsed ? 'icon' : 'sm'}
@@ -84,7 +141,17 @@ export function DesktopSidebar({ collapsed, onToggle }: { collapsed: boolean; on
   )
 }
 
-export function MobileSidebar({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function MobileSidebar({
+  open,
+  onOpenChange,
+  userRole,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  userRole?: UserRole
+}) {
+  const isAdmin = userRole === 'ADMIN'
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="left" className="w-[248px] p-0">
@@ -95,6 +162,7 @@ export function MobileSidebar({ open, onOpenChange }: { open: boolean; onOpenCha
         <div className="flex h-full flex-col">
           <Brand collapsed={false} />
           <NavItems collapsed={false} onNavigate={() => onOpenChange(false)} />
+          <div className="border-t p-2">{isAdmin ? <SettingsNavItem collapsed={false} onNavigate={() => onOpenChange(false)} /> : null}</div>
         </div>
       </SheetContent>
     </Sheet>

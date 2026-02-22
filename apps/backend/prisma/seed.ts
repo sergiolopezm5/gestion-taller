@@ -11,6 +11,12 @@ async function main() {
     (await prisma.tenant.findFirst({ where: { name: 'Taller Demo' } })) ??
     (await prisma.tenant.create({ data: { name: 'Taller Demo' } }));
 
+  await prisma.tenantSettings.upsert({
+    where: { tenantId: tenant.id },
+    update: {},
+    create: { tenantId: tenant.id },
+  });
+
   // 2) Asegurar usuario admin (por email)
   await prisma.user.upsert({
     where: { email },

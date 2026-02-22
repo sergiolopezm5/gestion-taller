@@ -24,6 +24,12 @@ model Tenant {
   vehicles  Vehicle[]
   workorders WorkOrder[]
   worktasks    WorkTask[]
+  settings  TenantSettings?
+  suppliers Supplier[]
+  materials Material[]
+  inventoryItems InventoryItem[]
+  inventoryMovements InventoryMovement[]
+  workOrderParts WorkOrderPart[]
 }
 
 model User {
@@ -114,6 +120,7 @@ model WorkOrder {
   vehicle      Vehicle         @relation(fields: [vehicleId], references: [id])
 
   worktasks    WorkTask[]
+  workOrderParts WorkOrderPart[]
 
   @@index([tenantId])
   @@index([tenantId, status])
@@ -156,6 +163,153 @@ model WorkTask {
   @@index([tenantId, assignedUserId])
 }
 
+enum AgendaMode {
+  CAPACITY
+  MECHANICS
+  BAYS
+  MIXED
+}
 
+enum CapacityMode {
+  SLOTS
+  DAILY_TOTAL
+}
 
+model TenantSettings {
+  id                         String       @id @default(uuid())
+  tenantId                   String       @unique
+  workdayStartTime           String       @default("08:00")
+  workdayEndTime             String       @default("18:00")
+  slotMinutes                Int          @default(15)
+  agendaMode                 AgendaMode   @default(CAPACITY)
+  capacityMode               CapacityMode @default(SLOTS)
+  defaultDailyCapacityMinutes Int?
+  trackInventory             Boolean      @default(true)
+  allowNegativeStock         Boolean      @default(false)
+  createdAt                  DateTime     @default(now())
+  updatedAt                  DateTime     @updatedAt
 
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+}
+
+enum InventoryMovementReason {
+  ADJUSTMENT
+  PURCHASE_RECEIPT
+  WORKORDER_RESERVE
+  WORKORDER_CONSUME
+  WORKORDER_RELEASE
+}
+
+model Supplier {
+  id          String   @id @default(uuid())
+  tenantId    String
+  name        String
+  taxId       String
+  phone       String?
+  email       String?
+  address     String?
+  city        String?
+  postalCode  String?
+  country     String?
+  contactName String?
+  website     String?
+  notes       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, isActive])
+  @@unique([tenantId, taxId])
+}
+
+model Material {
+  id          String   @id @default(uuid())
+  tenantId    String
+  sku         String
+  name        String
+  brand       String
+  unit        String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant          Tenant              @relation(fields: [tenantId], references: [id])
+  inventoryItem   InventoryItem?
+  movements       InventoryMovement[]
+  workOrderParts  WorkOrderPart[]
+
+  @@index([tenantId])
+  @@index([tenantId, isActive])
+  @@unique([tenantId, sku])
+}
+
+enum WorkOrderPartStatus {
+  REQUESTED
+  RESERVED
+  USED
+  CANCELLED
+}
+
+model WorkOrderPart {
+  id           String              @id @default(uuid())
+  tenantId     String
+  workOrderId  String
+  materialId   String
+  qtyRequested Int
+  qtyReserved  Int                 @default(0)
+  qtyUsed      Int                 @default(0)
+  status       WorkOrderPartStatus @default(REQUESTED)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id])
+  workOrder    WorkOrder           @relation(fields: [workOrderId], references: [id])
+  material     Material            @relation(fields: [materialId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, workOrderId])
+  @@index([tenantId, materialId])
+}
+
+model InventoryItem {
+  id         String   @id @default(uuid())
+  tenantId   String
+  materialId String   @unique
+  onHand     Int      @default(0)
+  reserved   Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  material   Material @relation(fields: [materialId], references: [id])
+  movements  InventoryMovement[]
+
+  @@index([tenantId])
+  @@unique([tenantId, materialId])
+}
+
+model InventoryMovement {
+  id              String                  @id @default(uuid())
+  tenantId        String
+  materialId      String
+  inventoryItemId String
+  reason          InventoryMovementReason
+  deltaOnHand     Int
+  deltaReserved   Int                     @default(0)
+  note            String?
+  createdAt       DateTime                @default(now())
+
+  tenant          Tenant                  @relation(fields: [tenantId], references: [id])
+  material        Material                @relation(fields: [materialId], references: [id])
+  inventoryItem   InventoryItem           @relation(fields: [inventoryItemId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, materialId])
+  @@index([tenantId, reason])
+  @@index([tenantId, createdAt])
+}

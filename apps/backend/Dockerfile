@@ -21,5 +21,4 @@ RUN npx prisma generate
 
 RUN pnpm build
 
-CMD ["node", "dist/src/main.js"]
-
+CMD ["sh", "-c", "until npx prisma migrate deploy; do echo 'Waiting for database and retrying migrations...'; sleep 2; done; node dist/src/main.js"]

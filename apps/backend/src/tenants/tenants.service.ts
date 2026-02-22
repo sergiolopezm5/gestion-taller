@@ -7,7 +7,12 @@ export class TenantsService {
 
   createTenant(name: string) {
     return this.prisma.tenant.create({
-      data: { name },
+      data: {
+        name,
+        settings: {
+          create: {},
+        },
+      },
     });
   }
 }

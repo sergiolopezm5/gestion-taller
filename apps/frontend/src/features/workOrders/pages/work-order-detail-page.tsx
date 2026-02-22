@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/features/auth/model/auth-store'
+import { WorkOrderPartsTab } from '@/features/workOrderParts/components/work-order-parts-tab'
 import { getWorkOrderDetailRequest } from '@/features/workOrders/api/work-orders-api'
 import { CreateTaskForm } from '@/features/workTasks/components/create-task-form'
 import { TaskList } from '@/features/workTasks/components/task-list'
@@ -19,6 +21,7 @@ export function WorkOrderDetailPage() {
   const params = useParams<{ id: string }>()
   const orderId = params.id ?? ''
   const { user } = useAuth()
+  const [activeTab, setActiveTab] = useState<'jobs' | 'parts'>('jobs')
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formError, setFormError] = useState<string>()
@@ -45,8 +48,8 @@ export function WorkOrderDetailPage() {
   const timer = useTaskTimer(orderId)
 
   const timerPendingTaskId = timer.startTask.variables ?? timer.stopTask.variables
-  const hasError =
-    workOrderQuery.error || tasksQuery.error || statusMutation.error || timer.startTask.error || timer.stopTask.error
+  const orderError = workOrderQuery.error
+  const tasksError = tasksQuery.error || statusMutation.error || timer.startTask.error || timer.stopTask.error
 
   if (!orderId) {
     return <ErrorState message="Falta el id de la orden de trabajo en la URL." />
@@ -60,8 +63,10 @@ export function WorkOrderDetailPage() {
         </Link>
 
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-          <h1 className="text-2xl font-semibold">Detalle de orden</h1>
-          {user ? <Button onClick={() => setIsCreateOpen(true)}>Nueva tarea</Button> : null}
+          <div>
+            <h1 className="text-2xl font-semibold">Detalle de orden</h1>
+            <p className="text-sm text-muted-foreground">Cabecera de OT + pestañas de trabajo y recambios.</p>
+          </div>
         </div>
       </header>
 
@@ -98,7 +103,7 @@ export function WorkOrderDetailPage() {
       ) : null}
 
       {workOrderQuery.isLoading ? <LoadingState label="Cargando orden de trabajo..." /> : null}
-      {hasError ? <ErrorState message={hasError.message} /> : null}
+      {orderError ? <ErrorState message={orderError.message} /> : null}
 
       {workOrderQuery.data ? (
         <article className="grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2">
@@ -125,18 +130,39 @@ export function WorkOrderDetailPage() {
         </article>
       ) : null}
 
-      {tasksQuery.isLoading ? <LoadingState label="Cargando tareas..." /> : null}
-      {tasksQuery.data && user ? (
-        <TaskList
-          tasks={tasksQuery.data}
-          currentUser={user}
-          changingStatusId={statusMutation.variables?.id}
-          timerPendingTaskId={timerPendingTaskId}
-          onStatusChange={(taskId, status) => statusMutation.mutate({ id: taskId, status })}
-          onStart={(taskId) => timer.startTask.mutate(taskId)}
-          onStop={(taskId) => timer.stopTask.mutate(taskId)}
-        />
-      ) : null}
+      <Tabs value={activeTab} onValueChange={(value: string) => setActiveTab(value as 'jobs' | 'parts')}>
+        <TabsList className="w-full justify-start gap-2">
+          <TabsTrigger value="jobs">Trabajos</TabsTrigger>
+          <TabsTrigger value="parts">Recambios</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="jobs" className="space-y-4">
+          {user ? (
+            <div className="flex justify-end">
+              <Button onClick={() => setIsCreateOpen(true)}>Nueva tarea</Button>
+            </div>
+          ) : null}
+
+          {tasksQuery.isLoading ? <LoadingState label="Cargando tareas..." /> : null}
+          {tasksError ? <ErrorState message={tasksError.message} /> : null}
+
+          {tasksQuery.data && user ? (
+            <TaskList
+              tasks={tasksQuery.data}
+              currentUser={user}
+              changingStatusId={statusMutation.variables?.id}
+              timerPendingTaskId={timerPendingTaskId}
+              onStatusChange={(taskId, status) => statusMutation.mutate({ id: taskId, status })}
+              onStart={(taskId) => timer.startTask.mutate(taskId)}
+              onStop={(taskId) => timer.stopTask.mutate(taskId)}
+            />
+          ) : null}
+        </TabsContent>
+
+        <TabsContent value="parts">
+          <WorkOrderPartsTab workOrderId={orderId} />
+        </TabsContent>
+      </Tabs>
     </section>
   )
 }

@@ -10,6 +10,7 @@ import { WorkOrdersPage } from '@/features/workOrders/pages/work-orders-page'
 import { WorkOrderDetailPage } from '@/features/workOrders/pages/work-order-detail-page'
 import { SettingsPage } from '@/features/settings/pages/settings-page'
 import { InventoryPage } from '@/features/inventory/pages/inventory-page'
+import { SchedulePage } from '@/features/schedule/pages/schedule-page'
 import { useAuth } from '@/features/auth/model/auth-store'
 import { LoadingState } from '@/shared/ui/states'
 
@@ -84,6 +85,14 @@ const router = createBrowserRouter([
       { path: 'work-orders', element: <WorkOrdersPage /> },
       { path: 'work-orders/:id', element: <WorkOrderDetailPage /> },
       { path: 'inventory', element: <InventoryPage /> },
+      {
+        path: 'schedule',
+        element: (
+          <RequireAdmin>
+            <SchedulePage />
+          </RequireAdmin>
+        ),
+      },
       {
         path: 'settings',
         element: (

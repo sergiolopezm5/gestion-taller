@@ -109,11 +109,11 @@ export function WorkOrderDetailPage() {
         <article className="grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2">
           <div>
             <p className="text-xs uppercase text-muted-foreground">Cliente</p>
-            <p className="font-medium">{workOrderQuery.data.customer.name}</p>
+            <p className="font-medium">{workOrderQuery.data.customer?.name ?? 'Pendiente asignar'}</p>
           </div>
           <div>
             <p className="text-xs uppercase text-muted-foreground">Vehículo</p>
-            <p className="font-medium">{workOrderQuery.data.vehicle.plate}</p>
+            <p className="font-medium">{workOrderQuery.data.vehicle?.plate ?? 'Pendiente asignar'}</p>
           </div>
           <div>
             <p className="text-xs uppercase text-muted-foreground">Estado</p>

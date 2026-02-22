@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   Car,
+  CalendarDays,
   Boxes,
   ClipboardList,
   LayoutDashboard,
@@ -28,6 +29,7 @@ export const APP_NAV_ITEMS: NavItem[] = [
   { to: '/vehicles', label: 'Vehículos', icon: Car },
   { to: '/work-orders', label: 'Órdenes de trabajo', icon: ClipboardList },
   { to: '/inventory', label: 'Inventario', icon: Boxes },
+  { to: '/schedule', label: 'Agenda', icon: CalendarDays },
 ]
 
 const SETTINGS_NAV_ITEM: NavItem = {

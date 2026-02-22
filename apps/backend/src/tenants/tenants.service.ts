@@ -12,6 +12,12 @@ export class TenantsService {
         settings: {
           create: {},
         },
+        scheduleResources: {
+          create: {
+            type: 'CAPACITY',
+            name: 'Capacidad taller',
+          },
+        },
       },
     });
   }

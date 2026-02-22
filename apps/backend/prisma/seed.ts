@@ -17,6 +17,26 @@ async function main() {
     create: { tenantId: tenant.id },
   });
 
+  await prisma.scheduleResource.upsert({
+    where: {
+      tenantId_type_refId: {
+        tenantId: tenant.id,
+        type: 'CAPACITY',
+        refId: null,
+      },
+    },
+    update: {
+      isActive: true,
+      name: 'Capacidad taller',
+    },
+    create: {
+      tenantId: tenant.id,
+      type: 'CAPACITY',
+      refId: null,
+      name: 'Capacidad taller',
+    },
+  });
+
   // 2) Asegurar usuario admin (por email)
   await prisma.user.upsert({
     where: { email },

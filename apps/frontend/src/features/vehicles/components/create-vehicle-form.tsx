@@ -3,12 +3,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import type { Customer } from '@/features/customers/model/types'
 import { createVehicleRequest } from '@/features/vehicles/api/vehicles-api'
+import type { Vehicle } from '@/features/vehicles/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
 
 export function CreateVehicleForm({
   customers,
   formId = 'create-vehicle-form',
   hideSubmitButton = false,
+  initialCustomerId,
+  lockCustomer = false,
   onSuccess,
   onSubmittingChange,
   onErrorMessageChange,
@@ -16,13 +19,15 @@ export function CreateVehicleForm({
   customers: Customer[]
   formId?: string
   hideSubmitButton?: boolean
-  onSuccess?: () => void
+  initialCustomerId?: string
+  lockCustomer?: boolean
+  onSuccess?: (vehicle?: Vehicle) => void
   onSubmittingChange?: (isSubmitting: boolean) => void
   onErrorMessageChange?: (message?: string) => void
 }) {
   const queryClient = useQueryClient()
 
-  const [customerId, setCustomerId] = useState('')
+  const [customerId, setCustomerId] = useState(initialCustomerId ?? '')
   const [plate, setPlate] = useState('')
   const [brand, setBrand] = useState('')
   const [model, setModel] = useState('')
@@ -30,16 +35,20 @@ export function CreateVehicleForm({
 
   const mutation = useMutation({
     mutationFn: createVehicleRequest,
-    onSuccess: async () => {
-      setCustomerId('')
+    onSuccess: async (createdVehicle) => {
+      setCustomerId(initialCustomerId ?? '')
       setPlate('')
       setBrand('')
       setModel('')
       setVin('')
       await queryClient.invalidateQueries({ queryKey: queryKeys.vehicles() })
-      onSuccess?.()
+      onSuccess?.(createdVehicle)
     },
   })
+
+  useEffect(() => {
+    setCustomerId(initialCustomerId ?? '')
+  }, [initialCustomerId])
 
   useEffect(() => {
     onSubmittingChange?.(mutation.isPending)
@@ -70,6 +79,7 @@ export function CreateVehicleForm({
           required
           value={customerId}
           onChange={(event) => setCustomerId(event.target.value)}
+          disabled={lockCustomer}
           className="w-full rounded-md border bg-background px-3 py-2 text-sm"
         >
           <option value="">Seleccionar cliente</option>

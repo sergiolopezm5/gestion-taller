@@ -38,8 +38,8 @@ export function WorkOrderList({
                   {order.id.slice(0, 8)}
                 </Link>
               </td>
-              <td className="px-3 py-2">{order.customer.name}</td>
-              <td className="px-3 py-2">{order.vehicle.plate}</td>
+              <td className="px-3 py-2">{order.customer?.name ?? 'Pendiente asignar'}</td>
+              <td className="px-3 py-2">{order.vehicle?.plate ?? 'Pendiente asignar'}</td>
               <td className="px-3 py-2">
                 <WorkOrderStatusBadge status={order.status} />
               </td>

@@ -16,6 +16,8 @@ import { SuppliersModule } from './suppliers/suppliers.module';
 import { MaterialsModule } from './materials/materials.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { WorkOrderPartsModule } from './work-order-parts/work-order-parts.module';
+import { ScheduleModule } from './schedule/schedule.module';
+import { AppointmentsModule } from './appointments/appointments.module';
 
 @Module({
   imports: [
@@ -34,6 +36,8 @@ import { WorkOrderPartsModule } from './work-order-parts/work-order-parts.module
     MaterialsModule,
     InventoryModule,
     WorkOrderPartsModule,
+    ScheduleModule,
+    AppointmentsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

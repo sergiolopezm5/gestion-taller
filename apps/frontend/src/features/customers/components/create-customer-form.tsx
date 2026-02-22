@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { createCustomerRequest } from '@/features/customers/api/customers-api'
+import type { Customer } from '@/features/customers/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
 
 export function CreateCustomerForm({
@@ -13,7 +14,7 @@ export function CreateCustomerForm({
 }: {
   formId?: string
   hideSubmitButton?: boolean
-  onSuccess?: () => void
+  onSuccess?: (customer?: Customer) => void
   onSubmittingChange?: (isSubmitting: boolean) => void
   onErrorMessageChange?: (message?: string) => void
 }) {
@@ -24,12 +25,12 @@ export function CreateCustomerForm({
 
   const mutation = useMutation({
     mutationFn: createCustomerRequest,
-    onSuccess: async () => {
+    onSuccess: async (createdCustomer) => {
       setName('')
       setPhone('')
       setEmail('')
       await queryClient.invalidateQueries({ queryKey: queryKeys.customers })
-      onSuccess?.()
+      onSuccess?.(createdCustomer)
     },
   })
 

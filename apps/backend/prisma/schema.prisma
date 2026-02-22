@@ -30,6 +30,9 @@ model Tenant {
   inventoryItems InventoryItem[]
   inventoryMovements InventoryMovement[]
   workOrderParts WorkOrderPart[]
+  scheduleResources ScheduleResource[]
+  scheduleSlots ScheduleSlot[]
+  appointments Appointment[]
 }
 
 model User {
@@ -41,6 +44,7 @@ model User {
   tenant    Tenant   @relation(fields: [tenantId], references: [id])
 
   worktasks    WorkTask[]
+  appointmentsCreated Appointment[]
   
   createdAt DateTime @default(now())
 }
@@ -62,6 +66,7 @@ model Customer {
 
   vehicles  Vehicle[]
   workorders WorkOrder[]
+  appointments Appointment[]
 
   @@index([tenantId])
 }
@@ -82,6 +87,7 @@ model Vehicle {
   customer    Customer @relation(fields: [customerId], references: [id])
 
   workorders WorkOrder[]
+  appointments Appointment[]
 
   @@index([tenantId])
   @@index([tenantId, customerId])
@@ -99,8 +105,8 @@ enum WorkOrderStatus {
 model WorkOrder {
   id           String          @id @default(uuid())
   tenantId     String
-  customerId   String
-  vehicleId    String
+  customerId   String?
+  vehicleId    String?
 
   status       WorkOrderStatus @default(RECEIVED)
 
@@ -116,11 +122,12 @@ model WorkOrder {
   updatedAt    DateTime        @updatedAt
 
   tenant       Tenant          @relation(fields: [tenantId], references: [id])
-  customer     Customer        @relation(fields: [customerId], references: [id])
-  vehicle      Vehicle         @relation(fields: [vehicleId], references: [id])
+  customer     Customer?       @relation(fields: [customerId], references: [id])
+  vehicle      Vehicle?        @relation(fields: [vehicleId], references: [id])
 
   worktasks    WorkTask[]
   workOrderParts WorkOrderPart[]
+  appointments Appointment[]
 
   @@index([tenantId])
   @@index([tenantId, status])
@@ -175,6 +182,20 @@ enum CapacityMode {
   DAILY_TOTAL
 }
 
+enum ScheduleResourceType {
+  CAPACITY
+  MECHANIC
+  BAY
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
 model TenantSettings {
   id                         String       @id @default(uuid())
   tenantId                   String       @unique
@@ -192,6 +213,76 @@ model TenantSettings {
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
   @@index([tenantId])
+}
+
+model ScheduleResource {
+  id        String             @id @default(uuid())
+  tenantId   String
+  type      ScheduleResourceType
+  refId     String?
+  name      String
+  isActive  Boolean            @default(true)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  scheduleSlots ScheduleSlot[]
+  appointments  Appointment[]
+
+  @@index([tenantId])
+  @@index([tenantId, type, isActive])
+  @@unique([tenantId, type, refId])
+}
+
+model ScheduleSlot {
+  id              String   @id @default(uuid())
+  tenantId        String
+  resourceId      String
+  date            DateTime @db.Date
+  startTime       String
+  endTime         String
+  capacityMinutes Int
+  bookedMinutes   Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant    Tenant         @relation(fields: [tenantId], references: [id])
+  resource  ScheduleResource @relation(fields: [resourceId], references: [id])
+
+  @@index([tenantId, resourceId, date])
+  @@unique([tenantId, resourceId, date, startTime, endTime])
+}
+
+model Appointment {
+  id              String            @id @default(uuid())
+  tenantId        String
+  resourceId      String
+  startAt         DateTime
+  endAt           DateTime
+  customerId      String?
+  vehicleId       String?
+  customerContactName String?
+  customerContactPhone String?
+  vehiclePlateText String?
+  title           String
+  notes           String?
+  status          AppointmentStatus @default(SCHEDULED)
+  createdByUserId String
+  workOrderId     String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  tenant         Tenant           @relation(fields: [tenantId], references: [id])
+  resource       ScheduleResource @relation(fields: [resourceId], references: [id])
+  customer       Customer?        @relation(fields: [customerId], references: [id])
+  vehicle        Vehicle?         @relation(fields: [vehicleId], references: [id])
+  createdByUser  User             @relation(fields: [createdByUserId], references: [id])
+  workOrder      WorkOrder?       @relation(fields: [workOrderId], references: [id])
+
+  @@index([tenantId, startAt])
+  @@index([tenantId, resourceId, startAt])
+  @@index([tenantId, status])
+  @@index([tenantId, workOrderId])
 }
 
 enum InventoryMovementReason {

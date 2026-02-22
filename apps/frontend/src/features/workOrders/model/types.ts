@@ -3,8 +3,8 @@ export type WorkOrderStatus = 'RECEIVED' | 'IN_PROGRESS' | 'WAITING_PARTS' | 'DO
 export type WorkOrderListItem = {
   id: string
   tenantId: string
-  customerId: string
-  vehicleId: string
+  customerId: string | null
+  vehicleId: string | null
   status: WorkOrderStatus
   km?: number | null
   fuelLevel?: number | null
@@ -15,20 +15,20 @@ export type WorkOrderListItem = {
   customer: {
     id: string
     name: string
-  }
+  } | null
   vehicle: {
     id: string
     plate: string
     brand?: string | null
     model?: string | null
-  }
+  } | null
 }
 
 export type WorkOrderDetail = {
   id: string
   tenantId: string
-  customerId: string
-  vehicleId: string
+  customerId: string | null
+  vehicleId: string | null
   status: WorkOrderStatus
   km?: number | null
   fuelLevel?: number | null
@@ -41,14 +41,14 @@ export type WorkOrderDetail = {
     name: string
     email?: string | null
     phone?: string | null
-  }
+  } | null
   vehicle: {
     id: string
     plate: string
     brand?: string | null
     model?: string | null
     vin?: string | null
-  }
+  } | null
 }
 
 export type CreateWorkOrderDto = {

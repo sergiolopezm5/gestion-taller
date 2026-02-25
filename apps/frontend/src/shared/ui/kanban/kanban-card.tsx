@@ -1,0 +1,65 @@
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
+import { useSortable } from '@dnd-kit/sortable'
+import type { UniqueIdentifier } from '@dnd-kit/core'
+import { cn } from '@/lib/utils'
+
+type KanbanCardProps = {
+  id: UniqueIdentifier
+  columnId: string
+  disabled?: boolean
+  className?: string
+  onClick?: () => void
+  children: ReactNode
+}
+
+function transformStyle(transform?: { x: number; y: number } | null) {
+  if (!transform) return undefined
+  return {
+    transform: `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)`,
+  }
+}
+
+export function KanbanCard({ id, columnId, disabled, className, onClick, children }: KanbanCardProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    disabled,
+    data: { type: 'card', columnId },
+  })
+  const wasDraggingRef = useRef(false)
+  const suppressClickUntilRef = useRef(0)
+
+  useEffect(() => {
+    if (isDragging) {
+      wasDraggingRef.current = true
+      return
+    }
+
+    if (wasDraggingRef.current) {
+      suppressClickUntilRef.current = Date.now() + 250
+      wasDraggingRef.current = false
+    }
+  }, [isDragging])
+
+  function handleClick(event: MouseEvent<HTMLDivElement>) {
+    if (!onClick) return
+    if (Date.now() < suppressClickUntilRef.current) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+    onClick()
+  }
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ ...transformStyle(transform), transition }}
+      className={cn(isDragging && 'opacity-60', className)}
+      onClick={handleClick}
+      {...attributes}
+      {...listeners}
+    >
+      {children}
+    </div>
+  )
+}

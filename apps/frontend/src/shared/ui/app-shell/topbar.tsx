@@ -45,6 +45,7 @@ function getPageTitle(pathname: string) {
   if (pathname.startsWith('/vehicles')) return 'Vehículos'
   if (pathname.startsWith('/work-orders/')) return 'Detalle de orden'
   if (pathname.startsWith('/work-orders')) return 'Órdenes de trabajo'
+  if (pathname.startsWith('/workflow')) return 'Workflow'
   if (pathname.startsWith('/settings')) return 'Settings'
   return 'Dashboard'
 }

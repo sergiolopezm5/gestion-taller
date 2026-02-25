@@ -7,8 +7,19 @@ import type {
 } from '@/features/workOrders/model/types'
 
 export function getWorkOrdersRequest(status?: WorkOrderStatus) {
-  const params = status ? `?status=${encodeURIComponent(status)}` : ''
-  return httpRequest<WorkOrderListItem[]>(`/work-orders${params}`)
+  return getWorkOrdersRequestWithSearch({ status })
+}
+
+export function getWorkOrdersRequestWithSearch(params?: {
+  status?: WorkOrderStatus
+  search?: string
+}) {
+  const query = new URLSearchParams()
+  if (params?.status) query.set('status', params.status)
+  if (params?.search?.trim()) query.set('search', params.search.trim())
+
+  const qs = query.toString()
+  return httpRequest<WorkOrderListItem[]>(`/work-orders${qs ? `?${qs}` : ''}`)
 }
 
 export function getWorkOrderDetailRequest(id: string) {

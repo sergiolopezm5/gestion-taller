@@ -1,4 +1,16 @@
 export type WorkOrderStatus = 'RECEIVED' | 'IN_PROGRESS' | 'WAITING_PARTS' | 'DONE' | 'CANCELLED'
+export type WorkOrderPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'
+export type WorkOrderTagColorKey =
+  | 'slate'
+  | 'gray'
+  | 'red'
+  | 'orange'
+  | 'amber'
+  | 'green'
+  | 'teal'
+  | 'blue'
+  | 'indigo'
+  | 'rose'
 
 export type WorkOrderListItem = {
   id: string
@@ -6,6 +18,9 @@ export type WorkOrderListItem = {
   customerId: string | null
   vehicleId: string | null
   status: WorkOrderStatus
+  priority: WorkOrderPriority
+  tags: string[]
+  tagColors?: Record<string, WorkOrderTagColorKey>
   km?: number | null
   fuelLevel?: number | null
   notes?: string | null

@@ -10,6 +10,8 @@ async function bootstrap() {
       'http://localhost:5173',
       'http://127.0.0.1:8080',
       'http://127.0.0.1:5173',
+      'http://192.168.1.130:8080',
+      'http://192.168.1.130:5173',
     ],
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],

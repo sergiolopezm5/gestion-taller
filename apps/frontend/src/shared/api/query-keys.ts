@@ -16,8 +16,12 @@ export const queryKeys = {
   }) => ['schedule-availability', params] as const,
   appointments: (params: { from: string; to: string }) => ['appointments', params] as const,
   vehicles: (customerId?: string) => ['vehicles', { customerId: customerId ?? null }] as const,
-  workOrders: (status?: string) => ['work-orders', { status: status ?? null }] as const,
+  workOrders: (status?: string, search?: string) =>
+    ['work-orders', { status: status ?? null, search: search ?? null }] as const,
   workOrderDetail: (id: string) => ['work-order-detail', id] as const,
+  workflowColumns: ['workflow-columns'] as const,
+  workflowBoard: (search?: string) => ['workflow-board', { search: search ?? null }] as const,
+  workflowCardPrefs: ['workflow-card-prefs'] as const,
   workOrderParts: (workOrderId: string) => ['work-order-parts', workOrderId] as const,
   workTasks: (workOrderId: string) => ['work-tasks', workOrderId] as const,
 }

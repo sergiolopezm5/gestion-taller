@@ -7,6 +7,7 @@ import {
   Post,
   Query,
   UseGuards,
+  ValidationPipe,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
@@ -14,7 +15,10 @@ import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { WorkOrdersService } from './work-orders.service';
 import { CreateWorkOrderDto } from './dto/create-work-order.dto';
 import { UpdateWorkOrderStatusDto } from './dto/update-status.dto';
+import { UpdateWorkOrderTagsDto } from './dto/update-work-order-tags.dto';
 import { WorkOrderStatus } from '@prisma/client';
+import { Roles } from '../common/decorators/roles.decorator';
+import { RolesGuard } from '../common/guards/roles.guard';
 
 @Controller('work-orders')
 @UseGuards(JwtAuthGuard, TenantGuard)
@@ -25,8 +29,9 @@ export class WorkOrdersController {
   list(
     @TenantId() tenantId: string,
     @Query('status') status?: WorkOrderStatus,
+    @Query('search') search?: string,
   ) {
-    return this.service.list(tenantId, status);
+    return this.service.list(tenantId, status, search);
   }
 
   @Get(':id')
@@ -46,5 +51,17 @@ export class WorkOrdersController {
     @Body() dto: UpdateWorkOrderStatusDto,
   ) {
     return this.service.updateStatus(tenantId, id, dto.status);
+  }
+
+  @Patch(':id/tags')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN', 'MECHANIC')
+  updateTags(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: UpdateWorkOrderTagsDto,
+  ) {
+    return this.service.updateTags(tenantId, id, dto);
   }
 }

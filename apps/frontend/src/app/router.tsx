@@ -6,8 +6,8 @@ import { LoginPage } from '@/features/auth/pages/login-page'
 import { DashboardPage } from '@/features/dashboard/pages/dashboard-page'
 import { CustomersPage } from '@/features/customers/pages/customers-page'
 import { VehiclesPage } from '@/features/vehicles/pages/vehicles-page'
-import { WorkOrdersPage } from '@/features/workOrders/pages/work-orders-page'
 import { WorkOrderDetailPage } from '@/features/workOrders/pages/work-order-detail-page'
+import { WorkflowPage } from '@/features/workflow/pages/workflow-page'
 import { SettingsPage } from '@/features/settings/pages/settings-page'
 import { InventoryPage } from '@/features/inventory/pages/inventory-page'
 import { SchedulePage } from '@/features/schedule/pages/schedule-page'
@@ -82,8 +82,9 @@ const router = createBrowserRouter([
       { path: 'dashboard', element: <DashboardPage /> },
       { path: 'customers', element: <CustomersPage /> },
       { path: 'vehicles', element: <VehiclesPage /> },
-      { path: 'work-orders', element: <WorkOrdersPage /> },
+      { path: 'work-orders', element: <Navigate to="/workflow" replace /> },
       { path: 'work-orders/:id', element: <WorkOrderDetailPage /> },
+      { path: 'workflow', element: <WorkflowPage /> },
       { path: 'inventory', element: <InventoryPage /> },
       {
         path: 'schedule',

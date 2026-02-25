@@ -61,8 +61,8 @@ export function DashboardPage() {
           <Link className="rounded-md border px-3 py-1 hover:bg-muted" to="/vehicles">
             Manage vehicles
           </Link>
-          <Link className="rounded-md border px-3 py-1 hover:bg-muted" to="/work-orders">
-            Manage work orders
+          <Link className="rounded-md border px-3 py-1 hover:bg-muted" to="/workflow">
+            Manage workflow
           </Link>
         </div>
       </div>

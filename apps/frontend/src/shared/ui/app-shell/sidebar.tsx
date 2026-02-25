@@ -27,7 +27,7 @@ export const APP_NAV_ITEMS: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/customers', label: 'Clientes', icon: Users },
   { to: '/vehicles', label: 'Vehículos', icon: Car },
-  { to: '/work-orders', label: 'Órdenes de trabajo', icon: ClipboardList },
+  { to: '/workflow', label: 'Workflow', icon: ClipboardList },
   { to: '/inventory', label: 'Inventario', icon: Boxes },
   { to: '/schedule', label: 'Agenda', icon: CalendarDays },
 ]

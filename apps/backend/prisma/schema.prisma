@@ -23,6 +23,8 @@ model Tenant {
   customers Customer[]
   vehicles  Vehicle[]
   workorders WorkOrder[]
+  workOrderColumns WorkOrderColumn[]
+  userWorkOrderCardPrefs UserWorkOrderCardPrefs[]
   worktasks    WorkTask[]
   settings  TenantSettings?
   suppliers Supplier[]
@@ -45,6 +47,7 @@ model User {
 
   worktasks    WorkTask[]
   appointmentsCreated Appointment[]
+  workOrderCardPrefs UserWorkOrderCardPrefs[]
   
   createdAt DateTime @default(now())
 }
@@ -102,13 +105,34 @@ enum WorkOrderStatus {
   CANCELLED
 }
 
+enum WorkOrderPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum WorkOrderCardMode {
+  STANDARD
+  CONDENSED
+}
+
+enum WorkflowViewMode {
+  COLUMNS
+  LIST
+}
+
 model WorkOrder {
   id           String          @id @default(uuid())
   tenantId     String
   customerId   String?
   vehicleId    String?
+  workOrderColumnId String?
 
   status       WorkOrderStatus @default(RECEIVED)
+  priority     WorkOrderPriority @default(NORMAL)
+  tags         String[] @default([])
+  tagColors    Json             @default("{}")
 
   // Datos de recepción
   km           Int?
@@ -124,6 +148,7 @@ model WorkOrder {
   tenant       Tenant          @relation(fields: [tenantId], references: [id])
   customer     Customer?       @relation(fields: [customerId], references: [id])
   vehicle      Vehicle?        @relation(fields: [vehicleId], references: [id])
+  workOrderColumn WorkOrderColumn? @relation(fields: [workOrderColumnId], references: [id])
 
   worktasks    WorkTask[]
   workOrderParts WorkOrderPart[]
@@ -131,7 +156,47 @@ model WorkOrder {
 
   @@index([tenantId])
   @@index([tenantId, status])
+  @@index([tenantId, workOrderColumnId])
   @@index([tenantId, vehicleId])
+}
+
+model WorkOrderColumn {
+  id         String           @id @default(uuid())
+  tenantId    String
+  name       String
+  position   Int
+  isArchived Boolean          @default(false)
+  mappedStatus WorkOrderStatus?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  tenant     Tenant           @relation(fields: [tenantId], references: [id])
+  workOrders WorkOrder[]
+
+  @@index([tenantId])
+  @@index([tenantId, position])
+  @@index([tenantId, isArchived])
+  @@index([tenantId, mappedStatus])
+}
+
+model UserWorkOrderCardPrefs {
+  id           String           @id @default(uuid())
+  tenantId      String
+  userId        String
+  mode         WorkOrderCardMode @default(STANDARD)
+  visibleFields Json
+  fieldOrder    Json?
+  workflowViewMode WorkflowViewMode @default(COLUMNS)
+  workflowListVisibleColumns Json?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  tenant       Tenant           @relation(fields: [tenantId], references: [id])
+  user         User             @relation(fields: [userId], references: [id])
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@index([userId])
 }
 
 enum WorkTaskStatus {

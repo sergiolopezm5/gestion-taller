@@ -58,8 +58,8 @@ export function WorkOrderDetailPage() {
   return (
     <section className="space-y-4">
       <header className="space-y-3">
-        <Link to="/work-orders" className="text-sm text-primary underline-offset-2 hover:underline">
-          Volver a órdenes de trabajo
+        <Link to="/workflow" className="text-sm text-primary underline-offset-2 hover:underline">
+          Volver a workflow
         </Link>
 
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">

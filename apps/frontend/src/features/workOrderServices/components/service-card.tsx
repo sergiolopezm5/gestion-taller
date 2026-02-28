@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Package, Trash2, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/features/auth/model/auth-store'
+import { SaveServiceAsTemplateDialog } from '@/features/serviceTemplates/components/save-service-as-template-dialog'
 import {
   createWorkOrderServiceLaborRequest,
   deleteWorkOrderServiceLaborRequest,
@@ -139,8 +141,10 @@ export function ServiceCard({
   onEditLabor,
   onEditPart,
 }: Props) {
+  const { user } = useAuth()
   const { confirm } = useAppAlert()
   const [expanded, setExpanded] = useState(Boolean(defaultExpanded))
+  const [isSaveTemplateOpen, setIsSaveTemplateOpen] = useState(false)
   const [isEditingName, setIsEditingName] = useState(Boolean(autofocusTitle) || service.name === 'Nuevo servicio')
   const [isNameHoverPreview, setIsNameHoverPreview] = useState(false)
   const [nameDraft, setNameDraft] = useState(service.name)
@@ -1041,6 +1045,11 @@ export function ServiceCard({
 
         <div className="flex items-center gap-2 md:justify-end">
           <span className="rounded-lg border px-3 py-2 text-sm font-medium">{formatCurrency(serviceTotal)}</span>
+          {user?.role === 'ADMIN' ? (
+            <Button size="sm" variant="outline" onClick={() => setIsSaveTemplateOpen(true)}>
+              Guardar plantilla
+            </Button>
+          ) : null}
           <Button size="sm" variant="ghost" onClick={() => onEditService(service)}>
             Panel
           </Button>
@@ -1049,6 +1058,13 @@ export function ServiceCard({
           </Button>
         </div>
       </div>
+
+      <SaveServiceAsTemplateDialog
+        open={isSaveTemplateOpen}
+        onOpenChange={setIsSaveTemplateOpen}
+        workOrderId={workOrderId}
+        service={service}
+      />
 
       {expanded ? (
         <div className="space-y-4 p-4">

@@ -46,6 +46,15 @@ export type CreateWorkOrderServiceDto = {
   position?: number
 }
 
+export type ApplyServiceTemplateDto = {
+  templateId: string
+}
+
+export type SaveServiceAsTemplateDto = {
+  name?: string
+  description?: string | null
+}
+
 export type UpdateWorkOrderServiceDto = Partial<{
   name: string
   description: string | null

@@ -1,5 +1,6 @@
 import { httpRequest } from '@/shared/api/http-client'
 import type {
+  ApplyServiceTemplateDto,
   CreateWorkOrderServiceDto,
   CreateWorkOrderServiceLaborDto,
   UpdateWorkOrderServiceDto,
@@ -8,6 +9,7 @@ import type {
   WorkOrderServiceLabor,
   ReorderWorkOrderServiceLaborsDto,
   ReorderWorkOrderServicesDto,
+  SaveServiceAsTemplateDto,
 } from '@/features/workOrderServices/model/types'
 
 export function getWorkOrderServicesRequest(workOrderId: string) {
@@ -16,6 +18,16 @@ export function getWorkOrderServicesRequest(workOrderId: string) {
 
 export function createWorkOrderServiceRequest(workOrderId: string, payload: CreateWorkOrderServiceDto) {
   return httpRequest<WorkOrderService>(`/work-orders/${workOrderId}/services`, {
+    method: 'POST',
+    body: payload,
+  })
+}
+
+export function applyServiceTemplateRequest(
+  workOrderId: string,
+  payload: ApplyServiceTemplateDto,
+) {
+  return httpRequest<{ serviceId: string }>(`/work-orders/${workOrderId}/services/from-template`, {
     method: 'POST',
     body: payload,
   })
@@ -46,6 +58,20 @@ export function deleteWorkOrderServiceRequest(workOrderId: string, serviceId: st
   return httpRequest<{ success: boolean }>(`/work-orders/${workOrderId}/services/${serviceId}`, {
     method: 'DELETE',
   })
+}
+
+export function saveServiceAsTemplateRequest(
+  workOrderId: string,
+  serviceId: string,
+  payload: SaveServiceAsTemplateDto,
+) {
+  return httpRequest<{ templateId: string }>(
+    `/work-orders/${workOrderId}/services/${serviceId}/save-as-template`,
+    {
+      method: 'POST',
+      body: payload,
+    },
+  )
 }
 
 export function getWorkOrderServiceLaborsRequest(workOrderId: string, serviceId: string) {

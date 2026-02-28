@@ -70,9 +70,22 @@ export class WorkOrderPartsService {
 
       let inventoryItemId: string | null = null;
       let inventoryMovementId: string | null = null;
+      const isPlaceholder = dto.isPlaceholder ?? false;
       let nameSnapshot = dto.nameSnapshot?.trim();
       let referenceSnapshot = dto.referenceSnapshot?.trim() || null;
+      let placeholderLabel = dto.placeholderLabel?.trim() || null;
+      let placeholderCategory = dto.placeholderCategory?.trim() || null;
+      let placeholderRequired = dto.placeholderRequired ?? true;
+      let unit = dto.unit?.trim() || null;
       let stockEffect = dto.stockEffect ?? WorkOrderPartStockEffect.NONE;
+
+      if (isPlaceholder && dto.inventoryItemId) {
+        throw new BadRequestException('inventoryItemId must be empty when isPlaceholder is true');
+      }
+
+      if (isPlaceholder && !placeholderLabel) {
+        throw new BadRequestException('placeholderLabel is required when isPlaceholder is true');
+      }
 
       if (dto.inventoryItemId) {
         const inventoryItem = await this.getInventoryItemWithMaterial(tenantId, dto.inventoryItemId, tx);
@@ -105,8 +118,12 @@ export class WorkOrderPartsService {
         inventoryMovementId = movement.id;
         nameSnapshot = inventoryItem.material.name;
         referenceSnapshot = inventoryItem.material.sku ?? null;
+        unit = inventoryItem.material.unit ?? null;
         stockEffect = WorkOrderPartStockEffect.CONSUME;
       } else {
+        if (!nameSnapshot && isPlaceholder) {
+          nameSnapshot = placeholderLabel!;
+        }
         if (!nameSnapshot) {
           throw new BadRequestException('nameSnapshot is required when inventoryItemId is not provided');
         }
@@ -137,8 +154,13 @@ export class WorkOrderPartsService {
           position: nextPosition,
           inventoryItemId,
           inventoryMovementId,
+          isPlaceholder,
+          placeholderLabel: isPlaceholder ? placeholderLabel : null,
+          placeholderCategory: isPlaceholder ? placeholderCategory : null,
+          placeholderRequired,
           nameSnapshot: nameSnapshot!.trim(),
           referenceSnapshot,
+          unit,
           quantity,
           unitPriceSnapshot,
           discountAmount,
@@ -161,9 +183,9 @@ export class WorkOrderPartsService {
     return this.prisma.$transaction(async (tx) => {
       await this.ensureWorkOrderExists(tenantId, workOrderId, tx);
 
-      const part = await tx.workOrderPart.findFirst({
+      const part = (await tx.workOrderPart.findFirst({
         where: TenantPrisma.where(tenantId, { id: partId, workOrderId }),
-      });
+      })) as any;
       if (!part) throw new NotFoundException('Work order part not found');
 
       const nextServiceId =
@@ -197,6 +219,23 @@ export class WorkOrderPartsService {
       }
 
       let nextInventoryMovementId = part.inventoryMovementId;
+      const nextIsPlaceholder =
+        dto.isPlaceholder !== undefined ? dto.isPlaceholder : part.isPlaceholder;
+
+      if (nextIsPlaceholder && part.inventoryItemId) {
+        throw new BadRequestException(
+          'Cannot mark an inventory-backed part as placeholder',
+        );
+      }
+
+      const nextPlaceholderLabel =
+        dto.placeholderLabel !== undefined
+          ? dto.placeholderLabel?.trim() || null
+          : part.placeholderLabel;
+
+      if (nextIsPlaceholder && !nextPlaceholderLabel) {
+        throw new BadRequestException('placeholderLabel is required when isPlaceholder is true');
+      }
 
       if (part.inventoryItemId) {
         const currentQuantity = this.toDec(part.quantity);
@@ -279,16 +318,35 @@ export class WorkOrderPartsService {
 
       await tx.workOrderPart.updateMany({
         where: TenantPrisma.where(tenantId, { id: partId, workOrderId }),
-        data: {
+          data: {
           serviceId: validatedLinks.serviceId,
           laborId: validatedLinks.laborId,
           position: nextPosition,
+          ...(dto.isPlaceholder !== undefined ? { isPlaceholder: nextIsPlaceholder } : {}),
+          ...(dto.placeholderLabel !== undefined || dto.isPlaceholder !== undefined
+            ? { placeholderLabel: nextIsPlaceholder ? nextPlaceholderLabel : null }
+            : {}),
+          ...(dto.placeholderCategory !== undefined || dto.isPlaceholder !== undefined
+            ? {
+                placeholderCategory: nextIsPlaceholder
+                  ? dto.placeholderCategory?.trim() || null
+                  : null,
+              }
+            : {}),
+          ...(dto.placeholderRequired !== undefined || dto.isPlaceholder !== undefined
+            ? {
+                placeholderRequired: nextIsPlaceholder
+                  ? (dto.placeholderRequired ?? part.placeholderRequired)
+                  : true,
+              }
+            : {}),
           ...(dto.nameSnapshot !== undefined
             ? { nameSnapshot: dto.nameSnapshot.trim() }
             : {}),
           ...(dto.referenceSnapshot !== undefined
             ? { referenceSnapshot: dto.referenceSnapshot?.trim() || null }
             : {}),
+          ...(dto.unit !== undefined ? { unit: dto.unit?.trim() || null } : {}),
           quantity: nextQuantity,
           unitPriceSnapshot: nextUnitPrice,
           discountAmount: nextDiscount,

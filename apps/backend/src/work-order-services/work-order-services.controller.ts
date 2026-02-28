@@ -14,12 +14,14 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
+import { ApplyServiceTemplateDto } from './dto/apply-service-template.dto';
 import { CreateWorkOrderServiceLaborDto } from './dto/create-work-order-service-labor.dto';
 import { CreateWorkOrderServiceDto } from './dto/create-work-order-service.dto';
 import { UpdateWorkOrderServiceLaborDto } from './dto/update-work-order-service-labor.dto';
 import { UpdateWorkOrderServiceDto } from './dto/update-work-order-service.dto';
 import { ReorderWorkOrderServiceLaborsDto } from './dto/reorder-work-order-service-labors.dto';
 import { ReorderWorkOrderServicesDto } from './dto/reorder-work-order-services.dto';
+import { SaveServiceAsTemplateDto } from './dto/save-service-as-template.dto';
 import { WorkOrderServicesService } from './work-order-services.service';
 
 @Controller('work-orders/:workOrderId/services')
@@ -42,6 +44,20 @@ export class WorkOrderServicesController {
     dto: CreateWorkOrderServiceDto,
   ) {
     return this.workOrderServicesService.createService(tenantId, workOrderId, dto);
+  }
+
+  @Post('from-template')
+  applyTemplate(
+    @TenantId() tenantId: string,
+    @Param('workOrderId') workOrderId: string,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: ApplyServiceTemplateDto,
+  ) {
+    return this.workOrderServicesService.applyTemplate(
+      tenantId,
+      workOrderId,
+      dto,
+    );
   }
 
   @Patch('reorder')
@@ -76,6 +92,22 @@ export class WorkOrderServicesController {
     @Param('serviceId') serviceId: string,
   ) {
     return this.workOrderServicesService.deleteService(tenantId, workOrderId, serviceId);
+  }
+
+  @Post(':serviceId/save-as-template')
+  saveAsTemplate(
+    @TenantId() tenantId: string,
+    @Param('workOrderId') workOrderId: string,
+    @Param('serviceId') serviceId: string,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: SaveServiceAsTemplateDto,
+  ) {
+    return this.workOrderServicesService.saveAsTemplate(
+      tenantId,
+      workOrderId,
+      serviceId,
+      dto,
+    );
   }
 
   @Get(':serviceId/labors')

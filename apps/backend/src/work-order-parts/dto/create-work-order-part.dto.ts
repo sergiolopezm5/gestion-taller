@@ -2,6 +2,7 @@ import { WorkOrderPartStockEffect } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsObject,
@@ -9,6 +10,7 @@ import {
   IsString,
   Matches,
   Min,
+  ValidateIf,
 } from 'class-validator';
 
 const DECIMAL_INPUT_REGEX = /^-?\d+(\.\d+)?$/;
@@ -32,6 +34,22 @@ export class CreateWorkOrderPartDto {
   inventoryItemId?: string | null;
 
   @IsOptional()
+  @IsBoolean()
+  isPlaceholder?: boolean;
+
+  @ValidateIf((value: CreateWorkOrderPartDto) => value.isPlaceholder === true)
+  @IsString()
+  placeholderLabel?: string;
+
+  @IsOptional()
+  @IsString()
+  placeholderCategory?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  placeholderRequired?: boolean;
+
+  @IsOptional()
   @IsInt()
   @Min(0)
   position?: number;
@@ -43,6 +61,10 @@ export class CreateWorkOrderPartDto {
   @IsOptional()
   @IsString()
   referenceSnapshot?: string | null;
+
+  @IsOptional()
+  @IsString()
+  unit?: string | null;
 
   @Transform(({ value }) => transformDecimalInput(value))
   @IsString()

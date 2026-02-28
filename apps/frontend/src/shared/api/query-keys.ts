@@ -2,6 +2,9 @@ export const queryKeys = {
   me: ['me'] as const,
   usersAssignable: ['users-assignable'] as const,
   settings: ['settings'] as const,
+  serviceTemplates: (archived?: 'true' | 'false' | 'all') =>
+    ['service-templates', { archived: archived ?? 'false' }] as const,
+  serviceTemplateDetail: (id: string) => ['service-template-detail', id] as const,
   customers: ['customers'] as const,
   materials: (active?: 'true' | 'false' | 'all') =>
     ['materials', { active: active ?? null }] as const,

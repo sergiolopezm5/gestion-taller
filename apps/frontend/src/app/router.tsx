@@ -9,6 +9,8 @@ import { VehiclesPage } from '@/features/vehicles/pages/vehicles-page'
 import { WorkOrderDetailPage } from '@/features/workOrders/pages/work-order-detail-page'
 import { WorkflowPage } from '@/features/workflow/pages/workflow-page'
 import { SettingsPage } from '@/features/settings/pages/settings-page'
+import { SettingsAgendaPage } from '@/features/settings/pages/settings-agenda-page'
+import { SettingsServiceTemplatesPage } from '@/features/settings/pages/settings-service-templates-page'
 import { InventoryPage } from '@/features/inventory/pages/inventory-page'
 import { SchedulePage } from '@/features/schedule/pages/schedule-page'
 import { useAuth } from '@/features/auth/model/auth-store'
@@ -101,6 +103,11 @@ const router = createBrowserRouter([
             <SettingsPage />
           </RequireAdmin>
         ),
+        children: [
+          { index: true, element: <Navigate to="/settings/agenda" replace /> },
+          { path: 'agenda', element: <SettingsAgendaPage /> },
+          { path: 'service-templates', element: <SettingsServiceTemplatesPage /> },
+        ],
       },
     ],
   },

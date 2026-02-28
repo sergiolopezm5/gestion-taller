@@ -20,6 +20,8 @@ import {
   getWorkOrderServicesRequest,
   reorderWorkOrderServicesRequest,
 } from '@/features/workOrderServices/api/work-order-services-api'
+import { useAuth } from '@/features/auth/model/auth-store'
+import { ApplyServiceTemplateDialog } from '@/features/serviceTemplates/components/apply-service-template-dialog'
 import { ServiceCard } from '@/features/workOrderServices/components/service-card'
 import { ServiceListToolbar } from '@/features/workOrderServices/components/service-list-toolbar'
 import type { WorkOrderService, WorkOrderServiceLabor } from '@/features/workOrderServices/model/types'
@@ -69,9 +71,11 @@ type Props = {
 }
 
 export function ServicesTab({ workOrderId, onOpenServicePanel, onOpenLaborPanel, onOpenPartPanel }: Props) {
+  const { user } = useAuth()
   const { confirm } = useAppAlert()
   const [search, setSearch] = useState('')
   const [newlyCreatedServiceId, setNewlyCreatedServiceId] = useState<string | null>(null)
+  const [isTemplatePickerOpen, setIsTemplatePickerOpen] = useState(false)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
 
   const servicesQuery = useQuery({
@@ -221,7 +225,9 @@ export function ServicesTab({ workOrderId, onOpenServicePanel, onOpenLaborPanel,
       <ServiceListToolbar
         search={search}
         onSearchChange={setSearch}
-        onCreate={() => createDefaultServiceMutation.mutate()}
+        onCreateEmpty={() => createDefaultServiceMutation.mutate()}
+        onOpenTemplatePicker={() => setIsTemplatePickerOpen(true)}
+        canUseTemplates={user?.role === 'ADMIN'}
       />
 
       {combinedError ? <ErrorState message={combinedError.message} /> : null}
@@ -262,6 +268,12 @@ export function ServicesTab({ workOrderId, onOpenServicePanel, onOpenLaborPanel,
           </Button>
         </div>
       ) : null}
+
+      <ApplyServiceTemplateDialog
+        open={isTemplatePickerOpen}
+        onOpenChange={setIsTemplatePickerOpen}
+        workOrderId={workOrderId}
+      />
     </section>
   )
 }

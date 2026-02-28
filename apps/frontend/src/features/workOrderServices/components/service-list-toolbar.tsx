@@ -1,15 +1,25 @@
 import { Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 
 export function ServiceListToolbar({
   search,
   onSearchChange,
-  onCreate,
+  onCreateEmpty,
+  onOpenTemplatePicker,
+  canUseTemplates = true,
 }: {
   search: string
   onSearchChange: (value: string) => void
-  onCreate: () => void
+  onCreateEmpty: () => void
+  onOpenTemplatePicker: () => void
+  canUseTemplates?: boolean
 }) {
   return (
     <div className="rounded-2xl border bg-white p-3 shadow-sm">
@@ -23,10 +33,27 @@ export function ServiceListToolbar({
             className="pl-9"
           />
         </div>
-        <Button onClick={onCreate}>
-          <Plus className="h-4 w-4" />
-          Nuevo servicio
-        </Button>
+        {canUseTemplates ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button>
+                <Plus className="h-4 w-4" />
+                Nuevo servicio
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onCreateEmpty}>Nuevo servicio</DropdownMenuItem>
+              <DropdownMenuItem onClick={onOpenTemplatePicker}>
+                Añadir servicio predeterminado
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <Button onClick={onCreateEmpty}>
+            <Plus className="h-4 w-4" />
+            Nuevo servicio
+          </Button>
+        )}
       </div>
     </div>
   )

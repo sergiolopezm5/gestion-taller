@@ -1,12 +1,14 @@
 import { Transform } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsInt,
   IsObject,
   IsOptional,
   IsString,
   Matches,
   Min,
+  ValidateIf,
 } from 'class-validator';
 
 const DECIMAL_INPUT_REGEX = /^-?\d+(\.\d+)?$/;
@@ -26,12 +28,32 @@ export class UpdateWorkOrderPartDto {
   laborId?: string | null;
 
   @IsOptional()
+  @IsBoolean()
+  isPlaceholder?: boolean;
+
+  @ValidateIf((value: UpdateWorkOrderPartDto) => value.isPlaceholder === true)
+  @IsString()
+  placeholderLabel?: string;
+
+  @IsOptional()
+  @IsString()
+  placeholderCategory?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  placeholderRequired?: boolean;
+
+  @IsOptional()
   @IsString()
   nameSnapshot?: string;
 
   @IsOptional()
   @IsString()
   referenceSnapshot?: string | null;
+
+  @IsOptional()
+  @IsString()
+  unit?: string | null;
 
   @IsOptional()
   @IsInt()

@@ -1,19 +1,22 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { normalizeTags } from '../common/utils/tags.util';
-import { toDecimal } from '../common/utils/decimal.util';
+import { decimalMinZero, requireDecimal, toDecimal } from '../common/utils/decimal.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { WorkOrderTagColorKey } from '../work-orders/dto/update-work-order-tags.dto';
+import { ApplyServiceTemplateDto } from './dto/apply-service-template.dto';
 import { CreateWorkOrderServiceLaborDto } from './dto/create-work-order-service-labor.dto';
 import { CreateWorkOrderServiceDto } from './dto/create-work-order-service.dto';
+import { ReorderWorkOrderServicesDto } from './dto/reorder-work-order-services.dto';
+import { SaveServiceAsTemplateDto } from './dto/save-service-as-template.dto';
 import { UpdateWorkOrderServiceLaborDto } from './dto/update-work-order-service-labor.dto';
 import { UpdateWorkOrderServiceDto } from './dto/update-work-order-service.dto';
-import { ReorderWorkOrderServicesDto } from './dto/reorder-work-order-services.dto';
 
 @Injectable()
 export class WorkOrderServicesService {
@@ -48,6 +51,262 @@ export class WorkOrderServicesService {
           tags: normalizeTags(dto.tags),
         }),
       });
+    });
+  }
+
+  async applyTemplate(
+    tenantId: string,
+    workOrderId: string,
+    dto: ApplyServiceTemplateDto,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const txDb = tx as any;
+      await this.ensureWorkOrderExists(tenantId, workOrderId, tx);
+
+      const template = await txDb.serviceTemplate.findFirst({
+        where: TenantPrisma.where(tenantId, { id: dto.templateId }),
+        include: {
+          labors: { orderBy: [{ createdAt: 'asc' }] },
+          parts: { orderBy: [{ createdAt: 'asc' }] },
+        },
+      });
+
+      if (!template) {
+        throw new NotFoundException('Service template not found');
+      }
+
+      if (template.isArchived) {
+        throw new BadRequestException('Archived template cannot be applied');
+      }
+
+      const position = await tx.workOrderService.count({
+        where: TenantPrisma.where(tenantId, { workOrderId }),
+      });
+
+      const createdService = await tx.workOrderService.create({
+        data: TenantPrisma.createData(tenantId, {
+          workOrderId,
+          name: template.name,
+          description: template.description,
+          note: null,
+          status: 'DRAFT',
+          tags: [],
+          position,
+        }),
+      });
+
+      for (const [index, labor] of template.labors.entries()) {
+        await tx.workOrderServiceLabor.create({
+          data: TenantPrisma.createData(tenantId, {
+            workOrderId,
+            serviceId: createdService.id,
+            position: index,
+            mechanicId: null,
+            name: labor.name,
+            description: labor.description,
+            status: 'PENDING',
+            tags: [],
+            tagColors: {},
+            estimatedMinutes: labor.estimatedMinutes,
+            billedMinutes: labor.billedMinutes,
+            rateSnapshot: labor.rateSnapshot,
+            discountAmount: labor.discountAmount,
+            subtotalSnapshot: this.calculateFlatSubtotal(
+              labor.rateSnapshot,
+              labor.discountAmount,
+            ),
+          }),
+        });
+      }
+
+      const allowNegativeStock = await this.getAllowNegativeStock(tenantId, tx);
+
+      for (const [index, part] of template.parts.entries()) {
+        const baseData = {
+          workOrderId,
+          serviceId: createdService.id,
+          laborId: null,
+          position: index,
+          quantity: part.quantity,
+          unitPriceSnapshot: part.unitPriceSnapshot,
+          discountAmount: part.discountAmount,
+          subtotalSnapshot: this.calculatePartSubtotal({
+            quantity: part.quantity,
+            unitPriceSnapshot: part.unitPriceSnapshot,
+            discountAmount: part.discountAmount,
+          }),
+          tags: [],
+          tagColors: {},
+        };
+
+        if (part.isPlaceholder || !part.inventoryItemId) {
+          await tx.workOrderPart.create({
+            data: TenantPrisma.createData(tenantId, {
+              ...baseData,
+              isPlaceholder: true,
+              placeholderLabel: part.placeholderLabel ?? part.nameSnapshot,
+              placeholderCategory: part.placeholderCategory,
+              placeholderRequired: part.placeholderRequired,
+              inventoryItemId: null,
+              inventoryMovementId: null,
+              stockEffect: 'NONE',
+              nameSnapshot: part.nameSnapshot,
+              referenceSnapshot: part.referenceSnapshot,
+              unit: part.unit,
+            }),
+          });
+          continue;
+        }
+
+        const inventoryItem = await tx.inventoryItem.findFirst({
+          where: TenantPrisma.where(tenantId, { id: part.inventoryItemId }),
+          include: {
+            material: {
+              select: { id: true, sku: true, name: true, unit: true },
+            },
+          },
+        });
+
+        if (!inventoryItem) {
+          throw new NotFoundException('Inventory item not found');
+        }
+
+        const quantity = requireDecimal(part.quantity, 'quantity');
+        const currentOnHand = requireDecimal(inventoryItem.onHand, 'onHand');
+        const nextOnHand = currentOnHand.minus(quantity);
+
+        if (!allowNegativeStock && nextOnHand.lessThan(0)) {
+          throw new BadRequestException('Not enough stock to apply this template');
+        }
+
+        await tx.inventoryItem.update({
+          where: { id: inventoryItem.id },
+          data: { onHand: nextOnHand },
+        });
+
+        const movement = await tx.inventoryMovement.create({
+          data: TenantPrisma.createData(tenantId, {
+            materialId: inventoryItem.materialId,
+            inventoryItemId: inventoryItem.id,
+            reason: 'WORKORDER_CONSUME',
+            deltaOnHand: quantity.negated(),
+            deltaReserved: new Prisma.Decimal(0),
+            note: `WO ${workOrderId} apply template ${template.id}`,
+          }),
+        });
+
+        await tx.workOrderPart.create({
+          data: TenantPrisma.createData(tenantId, {
+            ...baseData,
+            isPlaceholder: false,
+            placeholderLabel: null,
+            placeholderCategory: null,
+            placeholderRequired: true,
+            inventoryItemId: inventoryItem.id,
+            inventoryMovementId: movement.id,
+            stockEffect: 'CONSUME',
+            nameSnapshot: inventoryItem.material.name,
+            referenceSnapshot: inventoryItem.material.sku ?? null,
+            unit: inventoryItem.material.unit ?? null,
+          }),
+        });
+      }
+
+      return { serviceId: createdService.id };
+    });
+  }
+
+  async saveAsTemplate(
+    tenantId: string,
+    workOrderId: string,
+    serviceId: string,
+    dto: SaveServiceAsTemplateDto,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const txDb = tx as any;
+      await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId, tx);
+
+      const workOrderService = await tx.workOrderService.findFirst({
+        where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
+        select: { id: true, name: true, description: true },
+      });
+
+      if (!workOrderService) {
+        throw new NotFoundException('Work order service not found');
+      }
+
+      const [labors, parts] = await Promise.all([
+        tx.workOrderServiceLabor.findMany({
+          where: TenantPrisma.where(tenantId, { workOrderId, serviceId }),
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+        }),
+        tx.workOrderPart.findMany({
+          where: TenantPrisma.where(tenantId, { workOrderId, serviceId }),
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+        }),
+      ]);
+
+      const template = await txDb.serviceTemplate.create({
+        data: TenantPrisma.createData(tenantId, {
+          name: dto.name?.trim() || workOrderService.name,
+          description:
+            dto.description !== undefined
+              ? dto.description?.trim() || null
+              : workOrderService.description,
+          isArchived: false,
+          archivedAt: null,
+        }),
+      });
+
+      if (labors.length > 0) {
+        await txDb.serviceTemplateLabor.createMany({
+          data: labors.map((labor) =>
+            TenantPrisma.createData(tenantId, {
+              templateId: template.id,
+              name: labor.name,
+              description: labor.description,
+              estimatedMinutes: labor.estimatedMinutes,
+              billedMinutes: labor.billedMinutes,
+              rateSnapshot: labor.rateSnapshot,
+              discountAmount: labor.discountAmount,
+            }),
+          ),
+        });
+      }
+
+      if (parts.length > 0) {
+        await txDb.serviceTemplatePart.createMany({
+          data: (parts as any[]).map((part) => {
+            const manualAsPlaceholder = !part.isPlaceholder && !part.inventoryItemId;
+            return TenantPrisma.createData(tenantId, {
+              templateId: template.id,
+              isPlaceholder: part.isPlaceholder || manualAsPlaceholder,
+              inventoryItemId:
+                part.isPlaceholder || manualAsPlaceholder ? null : part.inventoryItemId,
+              placeholderLabel:
+                part.isPlaceholder || manualAsPlaceholder
+                  ? part.placeholderLabel ?? part.nameSnapshot
+                  : null,
+              placeholderCategory:
+                part.isPlaceholder && !manualAsPlaceholder
+                  ? part.placeholderCategory
+                  : null,
+              placeholderRequired:
+                part.isPlaceholder && !manualAsPlaceholder
+                  ? part.placeholderRequired
+                  : true,
+              nameSnapshot: part.nameSnapshot,
+              referenceSnapshot: part.referenceSnapshot,
+              quantity: part.quantity,
+              unit: part.unit,
+              unitPriceSnapshot: part.unitPriceSnapshot,
+              discountAmount: part.discountAmount,
+            });
+          }),
+        });
+      }
+
+      return { templateId: template.id };
     });
   }
 
@@ -389,6 +648,50 @@ export class WorkOrderServicesService {
 
     if (!user) throw new NotFoundException('Mechanic not found');
     return user;
+  }
+
+  private async getAllowNegativeStock(
+    tenantId: string,
+    tx: Prisma.TransactionClient,
+  ) {
+    const settings = await tx.tenantSettings.findUnique({
+      where: { tenantId },
+      select: { allowNegativeStock: true },
+    });
+
+    return settings?.allowNegativeStock ?? false;
+  }
+
+  private calculateFlatSubtotal(
+    rateSnapshot: Prisma.Decimal | string | number | null | undefined,
+    discountAmount: Prisma.Decimal | string | number | null | undefined,
+  ) {
+    const rate = toDecimal(rateSnapshot);
+    if (!rate) {
+      return null;
+    }
+
+    const discount = toDecimal(discountAmount) ?? new Prisma.Decimal(0);
+    return decimalMinZero(rate.minus(discount));
+  }
+
+  private calculatePartSubtotal({
+    quantity,
+    unitPriceSnapshot,
+    discountAmount,
+  }: {
+    quantity: Prisma.Decimal | string | number;
+    unitPriceSnapshot: Prisma.Decimal | string | number | null | undefined;
+    discountAmount: Prisma.Decimal | string | number | null | undefined;
+  }) {
+    const unitPrice = toDecimal(unitPriceSnapshot);
+    if (!unitPrice) {
+      return null;
+    }
+
+    const qty = requireDecimal(quantity, 'quantity');
+    const discount = toDecimal(discountAmount) ?? new Prisma.Decimal(0);
+    return decimalMinZero(unitPrice.mul(qty).minus(discount));
   }
 
   private normalizeTagColorsMap(value?: Prisma.JsonValue | Record<string, string> | null, tags: string[] = []) {

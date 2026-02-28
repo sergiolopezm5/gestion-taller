@@ -9,8 +9,13 @@ export type WorkOrderPart = {
   laborId: string | null
   inventoryItemId: string | null
   position: number
+  isPlaceholder?: boolean
+  placeholderLabel?: string | null
+  placeholderCategory?: string | null
+  placeholderRequired?: boolean
   nameSnapshot: string
   referenceSnapshot: string | null
+  unit?: string | null
   quantity: DecimalLike
   unitPriceSnapshot: DecimalLike | null
   discountAmount: DecimalLike | null
@@ -51,8 +56,13 @@ export type CreateWorkOrderPartDto = {
   serviceId?: string | null
   laborId?: string | null
   inventoryItemId?: string | null
+  isPlaceholder?: boolean
+  placeholderLabel?: string
+  placeholderCategory?: string | null
+  placeholderRequired?: boolean
   nameSnapshot?: string
   referenceSnapshot?: string | null
+  unit?: string | null
   quantity: DecimalLike
   unitPriceSnapshot?: DecimalLike | null
   discountAmount?: DecimalLike | null
@@ -64,8 +74,13 @@ export type CreateWorkOrderPartDto = {
 export type UpdateWorkOrderPartDto = Partial<{
   serviceId: string | null
   laborId: string | null
+  isPlaceholder: boolean
+  placeholderLabel: string
+  placeholderCategory: string | null
+  placeholderRequired: boolean
   nameSnapshot: string
   referenceSnapshot: string | null
+  unit: string | null
   position: number
   quantity: DecimalLike
   unitPriceSnapshot: DecimalLike | null

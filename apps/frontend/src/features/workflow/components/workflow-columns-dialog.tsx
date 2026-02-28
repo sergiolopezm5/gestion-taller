@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import type { WorkflowColumn } from '@/features/workflow/model/types'
+import { useAppAlert } from '@/shared/ui/use-app-alert'
 
 type WorkflowColumnsDialogProps = {
   open: boolean
@@ -43,6 +44,7 @@ export function WorkflowColumnsDialog({
   renamingColumnId = null,
   errorMessage = null,
 }: WorkflowColumnsDialogProps) {
+  const { confirm } = useAppAlert()
   const [newColumnName, setNewColumnName] = useState('')
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
@@ -198,8 +200,14 @@ export function WorkflowColumnsDialog({
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             className="text-destructive focus:text-destructive"
-                            onClick={() => {
-                              if (!window.confirm(`¿Eliminar la columna \"${column.name}\"?`)) return
+                            onClick={async () => {
+                              const shouldDelete = await confirm({
+                                tone: 'danger',
+                                title: 'Eliminar columna',
+                                description: `¿Eliminar la columna "${column.name}"?`,
+                                confirmAction: { label: 'Eliminar', variant: 'destructive' },
+                              })
+                              if (!shouldDelete) return
                               void onDeleteColumn(column.id)
                             }}
                           >

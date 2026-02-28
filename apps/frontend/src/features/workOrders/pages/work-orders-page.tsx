@@ -13,6 +13,7 @@ import type { WorkOrderListItem, WorkOrderStatus } from '@/features/workOrders/m
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { FormModal } from '@/shared/ui/form-modal'
+import { PageContainer } from '@/shared/ui/page-container'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
 const statusFilters: Array<{ label: string; value: WorkOrderStatus | '' }> = [
@@ -68,7 +69,7 @@ export function WorkOrdersPage() {
   }, [workOrdersQuery.data])
 
   return (
-    <section className="space-y-4">
+    <PageContainer className="space-y-4">
       <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Órdenes de trabajo</h1>
@@ -146,6 +147,6 @@ export function WorkOrdersPage() {
           changingStatusId={statusMutation.variables?.id}
         />
       ) : null}
-    </section>
+    </PageContainer>
   )
 }

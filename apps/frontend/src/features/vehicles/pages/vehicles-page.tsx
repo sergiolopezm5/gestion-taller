@@ -8,6 +8,7 @@ import { getVehiclesRequest } from '@/features/vehicles/api/vehicles-api'
 import { CreateVehicleForm } from '@/features/vehicles/components/create-vehicle-form'
 import { VehicleList } from '@/features/vehicles/components/vehicle-list'
 import { FormModal } from '@/shared/ui/form-modal'
+import { PageContainer } from '@/shared/ui/page-container'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
 export function VehiclesPage() {
@@ -33,7 +34,7 @@ export function VehiclesPage() {
   }, {})
 
   return (
-    <section className="space-y-4">
+    <PageContainer className="space-y-4">
       <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 className="text-2xl font-semibold">Vehículos</h1>
 
@@ -91,6 +92,6 @@ export function VehiclesPage() {
       {customersQuery.error ? <ErrorState message={customersQuery.error.message} /> : null}
       {vehiclesQuery.error ? <ErrorState message={vehiclesQuery.error.message} /> : null}
       {vehiclesQuery.data ? <VehicleList vehicles={vehiclesQuery.data} customerById={customerById} /> : null}
-    </section>
+    </PageContainer>
   )
 }

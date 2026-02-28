@@ -1,0 +1,85 @@
+import { useMutation } from '@tanstack/react-query'
+import { AddTagMenu, TagChip } from '@/features/workflow/components/work-order-workflow-card'
+import { updateWorkflowCardTagsRequest } from '@/features/workflow/api/workflow-api'
+import type { WorkOrderDetail } from '@/features/workOrders/model/types'
+import { queryClient } from '@/shared/api/query-client'
+import { queryKeys } from '@/shared/api/query-keys'
+import { cn } from '@/lib/utils'
+
+export function WorkOrderTagsBar({
+  order,
+  variant = 'card',
+}: {
+  order: WorkOrderDetail
+  variant?: 'card' | 'inline'
+}) {
+  const addTagMutation = useMutation({
+    mutationFn: (payload: { tag: string; colorKey: any }) =>
+      updateWorkflowCardTagsRequest(order.id, {
+        action: 'ADD',
+        tag: payload.tag,
+        colorKey: payload.colorKey,
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.workOrderDetail(order.id) }),
+        queryClient.invalidateQueries({ queryKey: ['work-orders'] }),
+      ])
+    },
+  })
+
+  const removeTagMutation = useMutation({
+    mutationFn: (tag: string) =>
+      updateWorkflowCardTagsRequest(order.id, {
+        action: 'REMOVE',
+        tag,
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.workOrderDetail(order.id) }),
+        queryClient.invalidateQueries({ queryKey: ['work-orders'] }),
+      ])
+    },
+  })
+
+  const tagColors = order.tagColors ?? {}
+  const isInline = variant === 'inline'
+
+  return (
+    <section
+      className={cn(
+        isInline ? 'bg-transparent py-1' : 'rounded-2xl border bg-white p-4 shadow-sm',
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        {order.tags.map((tag: string) => (
+          <TagChip
+            key={tag}
+            tag={tag}
+            editable
+            disabled={removeTagMutation.isPending}
+            colorKey={tagColors[tag] as any}
+            onRemove={async () => {
+              await removeTagMutation.mutateAsync(tag)
+            }}
+          />
+        ))}
+
+        <AddTagMenu
+          disabled={addTagMutation.isPending}
+          label="Nuevo tag"
+          onAdd={async (payload) => {
+            await addTagMutation.mutateAsync(payload)
+          }}
+        />
+      </div>
+
+      {addTagMutation.error ? (
+        <p className="mt-2 text-xs text-destructive">{addTagMutation.error.message}</p>
+      ) : null}
+      {removeTagMutation.error ? (
+        <p className="mt-2 text-xs text-destructive">{removeTagMutation.error.message}</p>
+      ) : null}
+    </section>
+  )
+}

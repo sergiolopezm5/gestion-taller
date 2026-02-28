@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Query,
   UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
@@ -13,6 +14,7 @@ import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { AdjustInventoryDto } from './dto/adjust-inventory.dto';
+import { SearchInventoryDto } from './dto/search-inventory.dto';
 import { InventoryService } from './inventory.service';
 
 @Controller('inventory')
@@ -24,6 +26,16 @@ export class InventoryController {
   @Roles('ADMIN', 'MECHANIC')
   list(@TenantId() tenantId: string) {
     return this.inventoryService.list(tenantId);
+  }
+
+  @Get('search')
+  @Roles('ADMIN', 'MECHANIC')
+  search(
+    @TenantId() tenantId: string,
+    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: SearchInventoryDto,
+  ) {
+    return this.inventoryService.search(tenantId, dto.q, dto.limit);
   }
 
   @Post(':materialId/adjust')

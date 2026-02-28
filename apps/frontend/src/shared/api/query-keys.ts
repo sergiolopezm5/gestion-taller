@@ -1,10 +1,12 @@
 export const queryKeys = {
   me: ['me'] as const,
+  usersAssignable: ['users-assignable'] as const,
   settings: ['settings'] as const,
   customers: ['customers'] as const,
   materials: (active?: 'true' | 'false' | 'all') =>
     ['materials', { active: active ?? null }] as const,
   inventory: ['inventory'] as const,
+  inventorySearch: (q: string, limit = 10) => ['inventory-search', { q, limit }] as const,
   scheduleResources: (type?: string) => ['schedule-resources', { type: type ?? null }] as const,
   scheduleSlots: (params: { from: string; to: string; resourceId?: string }) =>
     ['schedule-slots', params] as const,
@@ -22,6 +24,9 @@ export const queryKeys = {
   workflowColumns: ['workflow-columns'] as const,
   workflowBoard: (search?: string) => ['workflow-board', { search: search ?? null }] as const,
   workflowCardPrefs: ['workflow-card-prefs'] as const,
+  workOrderServices: (workOrderId: string) => ['work-order-services', workOrderId] as const,
+  workOrderServiceLabors: (workOrderId: string, serviceId: string) =>
+    ['work-order-service-labors', workOrderId, serviceId] as const,
   workOrderParts: (workOrderId: string) => ['work-order-parts', workOrderId] as const,
   workTasks: (workOrderId: string) => ['work-tasks', workOrderId] as const,
 }

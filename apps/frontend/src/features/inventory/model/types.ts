@@ -14,3 +14,14 @@ export type AdjustInventoryDto = {
   delta: number
   note?: string
 }
+
+export type InventorySearchItem = {
+  inventoryItemId: string
+  materialId: string
+  sku: string
+  name: string
+  brand: string
+  unit: string
+  onHand: number
+  suggestedUnitPrice?: number | null
+}

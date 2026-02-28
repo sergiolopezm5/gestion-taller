@@ -7,6 +7,7 @@ import { GenerateSlotsDialog } from '@/features/schedule/components/generate-slo
 import { Button } from '@/components/ui/button'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { PageContainer } from '@/shared/ui/page-container'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 import { useState } from 'react'
 
@@ -44,7 +45,7 @@ export function SettingsPage() {
   })
 
   return (
-    <section className="space-y-4">
+    <PageContainer className="space-y-4">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold">Settings del taller</h1>
         <p className="text-sm text-muted-foreground">
@@ -80,6 +81,6 @@ export function SettingsPage() {
           />
         </>
       ) : null}
-    </section>
+    </PageContainer>
   )
 }

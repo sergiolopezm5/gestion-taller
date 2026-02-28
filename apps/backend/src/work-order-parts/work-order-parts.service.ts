@@ -1,8 +1,22 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, WorkOrderPartStockEffect } from '@prisma/client';
+import {
+  decimalIsZero,
+  decimalMinZero,
+  requireDecimal,
+  toDecimal,
+} from '../common/utils/decimal.util';
+import { normalizeTags } from '../common/utils/tags.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
+import { WorkOrderTagColorKey } from '../work-orders/dto/update-work-order-tags.dto';
 import { CreateWorkOrderPartDto } from './dto/create-work-order-part.dto';
+import { ReorderWorkOrderPartsDto } from './dto/reorder-work-order-parts.dto';
+import { UpdateWorkOrderPartDto } from './dto/update-work-order-part.dto';
 
 @Injectable()
 export class WorkOrderPartsService {
@@ -14,6 +28,436 @@ export class WorkOrderPartsService {
     return this.prisma.workOrderPart.findMany({
       where: TenantPrisma.where(tenantId, { workOrderId }),
       include: {
+        service: { select: { id: true, name: true, status: true, position: true } },
+        labor: { select: { id: true, name: true, status: true, mechanicId: true } },
+        inventoryItem: {
+          select: {
+            id: true,
+            onHand: true,
+            reserved: true,
+            material: {
+              select: { id: true, sku: true, name: true, brand: true, unit: true },
+            },
+          },
+        },
+      },
+      orderBy: [{ service: { position: 'asc' } }, { position: 'asc' }, { createdAt: 'asc' }],
+    });
+  }
+
+  async create(tenantId: string, workOrderId: string, dto: CreateWorkOrderPartDto) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.ensureWorkOrderExists(tenantId, workOrderId, tx);
+
+      const quantity = requireDecimal(dto.quantity, 'quantity');
+      if (quantity.lessThanOrEqualTo(0)) {
+        throw new BadRequestException('quantity must be greater than zero');
+      }
+
+      const validatedLinks = await this.validatePartLinks({
+        tenantId,
+        workOrderId,
+        serviceId: dto.serviceId ?? null,
+        laborId: dto.laborId ?? null,
+        tx,
+      });
+
+      const unitPriceSnapshot = toDecimal(dto.unitPriceSnapshot);
+      const discountAmount = toDecimal(dto.discountAmount) ?? new Prisma.Decimal(0);
+      if (discountAmount.lessThan(0)) {
+        throw new BadRequestException('discountAmount cannot be negative');
+      }
+
+      let inventoryItemId: string | null = null;
+      let inventoryMovementId: string | null = null;
+      let nameSnapshot = dto.nameSnapshot?.trim();
+      let referenceSnapshot = dto.referenceSnapshot?.trim() || null;
+      let stockEffect = dto.stockEffect ?? WorkOrderPartStockEffect.NONE;
+
+      if (dto.inventoryItemId) {
+        const inventoryItem = await this.getInventoryItemWithMaterial(tenantId, dto.inventoryItemId, tx);
+        const allowNegativeStock = await this.getAllowNegativeStock(tenantId, tx);
+        const nextOnHand = this.toDec(inventoryItem.onHand).minus(quantity);
+
+        if (!allowNegativeStock && nextOnHand.lessThan(0)) {
+          throw new BadRequestException('Not enough stock to add this part');
+        }
+
+        await tx.inventoryItem.update({
+          where: { id: inventoryItem.id },
+          data: {
+            onHand: nextOnHand,
+          },
+        });
+
+        const movement = await tx.inventoryMovement.create({
+          data: TenantPrisma.createData(tenantId, {
+            materialId: inventoryItem.materialId,
+            inventoryItemId: inventoryItem.id,
+            reason: 'WORKORDER_CONSUME',
+            deltaOnHand: quantity.negated(),
+            deltaReserved: new Prisma.Decimal(0),
+            note: `WO ${workOrderId} create part`,
+          }),
+        });
+
+        inventoryItemId = inventoryItem.id;
+        inventoryMovementId = movement.id;
+        nameSnapshot = inventoryItem.material.name;
+        referenceSnapshot = inventoryItem.material.sku ?? null;
+        stockEffect = WorkOrderPartStockEffect.CONSUME;
+      } else {
+        if (!nameSnapshot) {
+          throw new BadRequestException('nameSnapshot is required when inventoryItemId is not provided');
+        }
+        stockEffect = WorkOrderPartStockEffect.NONE;
+      }
+
+      const subtotalSnapshot = this.calculateSubtotalSnapshot({
+        quantity,
+        unitPriceSnapshot,
+        discountAmount,
+      });
+      const tags = normalizeTags(dto.tags);
+      const tagColors = this.normalizeTagColorsMap(dto.tagColors, tags);
+      const nextPosition =
+        dto.position ??
+        (await tx.workOrderPart.count({
+          where: TenantPrisma.where(tenantId, {
+            workOrderId,
+            serviceId: validatedLinks.serviceId,
+          }),
+        }));
+
+      return tx.workOrderPart.create({
+        data: TenantPrisma.createData(tenantId, {
+          workOrderId,
+          serviceId: validatedLinks.serviceId,
+          laborId: validatedLinks.laborId,
+          position: nextPosition,
+          inventoryItemId,
+          inventoryMovementId,
+          nameSnapshot: nameSnapshot!.trim(),
+          referenceSnapshot,
+          quantity,
+          unitPriceSnapshot,
+          discountAmount,
+          subtotalSnapshot,
+          tags,
+          tagColors,
+          stockEffect,
+        }),
+        include: this.partInclude(),
+      });
+    });
+  }
+
+  async update(
+    tenantId: string,
+    workOrderId: string,
+    partId: string,
+    dto: UpdateWorkOrderPartDto,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.ensureWorkOrderExists(tenantId, workOrderId, tx);
+
+      const part = await tx.workOrderPart.findFirst({
+        where: TenantPrisma.where(tenantId, { id: partId, workOrderId }),
+      });
+      if (!part) throw new NotFoundException('Work order part not found');
+
+      const nextServiceId =
+        dto.serviceId !== undefined ? (dto.serviceId || null) : part.serviceId;
+      const nextLaborId = dto.laborId !== undefined ? (dto.laborId || null) : part.laborId;
+
+      const validatedLinks = await this.validatePartLinks({
+        tenantId,
+        workOrderId,
+        serviceId: nextServiceId,
+        laborId: nextLaborId,
+        tx,
+      });
+
+      const nextQuantity = dto.quantity !== undefined ? requireDecimal(dto.quantity, 'quantity') : this.toDec(part.quantity);
+      if (nextQuantity.lessThanOrEqualTo(0)) {
+        throw new BadRequestException('quantity must be greater than zero');
+      }
+
+      const nextUnitPrice =
+        dto.unitPriceSnapshot !== undefined
+          ? toDecimal(dto.unitPriceSnapshot)
+          : this.toDecOrNull(part.unitPriceSnapshot);
+      const nextDiscount =
+        dto.discountAmount !== undefined
+          ? toDecimal(dto.discountAmount) ?? new Prisma.Decimal(0)
+          : this.toDecOrNull(part.discountAmount) ?? new Prisma.Decimal(0);
+
+      if (nextDiscount.lessThan(0)) {
+        throw new BadRequestException('discountAmount cannot be negative');
+      }
+
+      let nextInventoryMovementId = part.inventoryMovementId;
+
+      if (part.inventoryItemId) {
+        const currentQuantity = this.toDec(part.quantity);
+        const delta = nextQuantity.minus(currentQuantity);
+        if (!decimalIsZero(delta)) {
+          const inventoryItem = await tx.inventoryItem.findFirst({
+            where: TenantPrisma.where(tenantId, { id: part.inventoryItemId }),
+            include: { material: { select: { id: true } } },
+          });
+          if (!inventoryItem) throw new NotFoundException('Inventory item not found');
+
+          const allowNegativeStock = await this.getAllowNegativeStock(tenantId, tx);
+          const currentOnHand = this.toDec(inventoryItem.onHand);
+          let nextOnHand = currentOnHand;
+          let reason: 'WORKORDER_CONSUME' | 'WORKORDER_REVERT';
+          let movementDeltaOnHand: Prisma.Decimal;
+
+          if (delta.greaterThan(0)) {
+            nextOnHand = currentOnHand.minus(delta);
+            if (!allowNegativeStock && nextOnHand.lessThan(0)) {
+              throw new BadRequestException('Not enough stock to increase this part quantity');
+            }
+            reason = 'WORKORDER_CONSUME';
+            movementDeltaOnHand = delta.negated();
+          } else {
+            const revertQty = delta.abs();
+            nextOnHand = currentOnHand.plus(revertQty);
+            reason = 'WORKORDER_REVERT';
+            movementDeltaOnHand = revertQty;
+          }
+
+          await tx.inventoryItem.update({
+            where: { id: inventoryItem.id },
+            data: { onHand: nextOnHand },
+          });
+
+          const movement = await tx.inventoryMovement.create({
+            data: TenantPrisma.createData(tenantId, {
+              materialId: inventoryItem.materialId,
+              inventoryItemId: inventoryItem.id,
+              reason,
+              deltaOnHand: movementDeltaOnHand,
+              deltaReserved: new Prisma.Decimal(0),
+              note: `WO ${workOrderId} update part ${part.id}`,
+            }),
+          });
+
+          if (!nextInventoryMovementId) {
+            nextInventoryMovementId = movement.id;
+          }
+        }
+      }
+
+      const subtotalSnapshot = this.calculateSubtotalSnapshot({
+        quantity: nextQuantity,
+        unitPriceSnapshot: nextUnitPrice,
+        discountAmount: nextDiscount,
+      });
+      const hasScopeChange =
+        validatedLinks.serviceId !== part.serviceId;
+      const nextPosition = hasScopeChange
+        ? await tx.workOrderPart.count({
+            where: TenantPrisma.where(tenantId, {
+              workOrderId,
+              serviceId: validatedLinks.serviceId,
+            }),
+          })
+        : (dto.position ?? part.position);
+
+      const nextTags = dto.tags !== undefined ? normalizeTags(dto.tags) : part.tags;
+      const nextTagColors =
+        dto.tags !== undefined || dto.tagColors !== undefined
+          ? this.normalizeTagColorsMap(
+              dto.tagColors !== undefined
+                ? dto.tagColors
+                : this.normalizeTagColorsMap(part.tagColors, part.tags),
+              nextTags,
+            )
+          : undefined;
+
+      await tx.workOrderPart.updateMany({
+        where: TenantPrisma.where(tenantId, { id: partId, workOrderId }),
+        data: {
+          serviceId: validatedLinks.serviceId,
+          laborId: validatedLinks.laborId,
+          position: nextPosition,
+          ...(dto.nameSnapshot !== undefined
+            ? { nameSnapshot: dto.nameSnapshot.trim() }
+            : {}),
+          ...(dto.referenceSnapshot !== undefined
+            ? { referenceSnapshot: dto.referenceSnapshot?.trim() || null }
+            : {}),
+          quantity: nextQuantity,
+          unitPriceSnapshot: nextUnitPrice,
+          discountAmount: nextDiscount,
+          subtotalSnapshot,
+          ...(dto.tags !== undefined ? { tags: nextTags } : {}),
+          ...(nextTagColors !== undefined ? { tagColors: nextTagColors } : {}),
+          ...(nextInventoryMovementId !== part.inventoryMovementId
+            ? { inventoryMovementId: nextInventoryMovementId }
+            : {}),
+        },
+      });
+
+      return tx.workOrderPart.findFirst({
+        where: TenantPrisma.where(tenantId, { id: partId, workOrderId }),
+        include: this.partInclude(),
+      });
+    });
+  }
+
+  async remove(tenantId: string, workOrderId: string, partId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.ensureWorkOrderExists(tenantId, workOrderId, tx);
+
+      const part = await tx.workOrderPart.findFirst({
+        where: TenantPrisma.where(tenantId, { id: partId, workOrderId }),
+      });
+      if (!part) throw new NotFoundException('Work order part not found');
+
+      if (part.inventoryMovementId && part.inventoryItemId && part.stockEffect === 'CONSUME') {
+        const inventoryItem = await tx.inventoryItem.findFirst({
+          where: TenantPrisma.where(tenantId, { id: part.inventoryItemId }),
+        });
+        if (!inventoryItem) throw new NotFoundException('Inventory item not found');
+
+        const qty = this.toDec(part.quantity);
+        await tx.inventoryItem.update({
+          where: { id: inventoryItem.id },
+          data: {
+            onHand: this.toDec(inventoryItem.onHand).plus(qty),
+          },
+        });
+
+        await tx.inventoryMovement.create({
+          data: TenantPrisma.createData(tenantId, {
+            materialId: inventoryItem.materialId,
+            inventoryItemId: inventoryItem.id,
+            reason: 'WORKORDER_REVERT',
+            deltaOnHand: qty,
+            deltaReserved: new Prisma.Decimal(0),
+            note: `WO ${workOrderId} delete part ${part.id}`,
+          }),
+        });
+      }
+
+      await tx.workOrderPart.delete({
+        where: { id: part.id },
+      });
+
+      return { success: true };
+    });
+  }
+
+  async reorder(
+    tenantId: string,
+    workOrderId: string,
+    dto: ReorderWorkOrderPartsDto,
+  ) {
+    await this.ensureWorkOrderExists(tenantId, workOrderId);
+    const scopeServiceId = dto.serviceId ?? null;
+    const cleanIds = Array.from(new Set(dto.orderedIds.map((value) => value.trim()).filter(Boolean)));
+
+    const existing = await this.prisma.workOrderPart.findMany({
+      where: TenantPrisma.where(tenantId, { workOrderId, serviceId: scopeServiceId }),
+      select: { id: true },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    if (existing.length === 0) return { success: true };
+    if (cleanIds.length !== existing.length) {
+      throw new BadRequestException('Ordered ids must include all scoped parts exactly once');
+    }
+
+    const existingIds = new Set(existing.map((item) => item.id));
+    for (const id of cleanIds) {
+      if (!existingIds.has(id)) {
+        throw new NotFoundException(`Work order part not found: ${id}`);
+      }
+    }
+
+    await this.prisma.$transaction(
+      cleanIds.map((id, index) =>
+        this.prisma.workOrderPart.updateMany({
+          where: TenantPrisma.where(tenantId, {
+            id,
+            workOrderId,
+            serviceId: scopeServiceId,
+          }),
+          data: { position: index },
+        }),
+      ),
+    );
+
+    return { success: true };
+  }
+
+  private partInclude() {
+    return {
+      service: { select: { id: true, name: true, status: true, position: true } },
+      labor: { select: { id: true, name: true, status: true, mechanicId: true } },
+      inventoryItem: {
+        select: {
+          id: true,
+          onHand: true,
+          reserved: true,
+          material: {
+            select: { id: true, sku: true, name: true, brand: true, unit: true },
+          },
+        },
+      },
+    } satisfies Prisma.WorkOrderPartInclude;
+  }
+
+  private async validatePartLinks({
+    tenantId,
+    workOrderId,
+    serviceId,
+    laborId,
+    tx,
+  }: {
+    tenantId: string;
+    workOrderId: string;
+    serviceId: string | null;
+    laborId: string | null;
+    tx: Prisma.TransactionClient;
+  }) {
+    let resolvedServiceId = serviceId;
+
+    if (serviceId) {
+      const service = await tx.workOrderService.findFirst({
+        where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
+        select: { id: true },
+      });
+      if (!service) throw new NotFoundException('Work order service not found');
+    }
+
+    if (laborId) {
+      const labor = await tx.workOrderServiceLabor.findFirst({
+        where: TenantPrisma.where(tenantId, { id: laborId, workOrderId }),
+        select: { id: true, serviceId: true },
+      });
+      if (!labor) throw new NotFoundException('Work order labor not found');
+
+      if (serviceId && labor.serviceId !== serviceId) {
+        throw new BadRequestException('Labor does not belong to the provided service');
+      }
+      resolvedServiceId = labor.serviceId;
+    }
+
+    return { serviceId: resolvedServiceId, laborId };
+  }
+
+  private async getInventoryItemWithMaterial(
+    tenantId: string,
+    inventoryItemId: string,
+    tx: Prisma.TransactionClient,
+  ) {
+    const inventoryItem = await tx.inventoryItem.findFirst({
+      where: TenantPrisma.where(tenantId, { id: inventoryItemId }),
+      include: {
         material: {
           select: {
             id: true,
@@ -24,411 +468,23 @@ export class WorkOrderPartsService {
           },
         },
       },
-      orderBy: { createdAt: 'asc' },
     });
+
+    if (!inventoryItem) throw new NotFoundException('Inventory item not found');
+    return inventoryItem;
   }
 
-  async create(tenantId: string, workOrderId: string, dto: CreateWorkOrderPartDto) {
-    return this.prisma.$transaction(async (tx) => {
-      await this.ensureWorkOrderExists(tenantId, workOrderId, tx);
-      await this.ensureMaterialExists(tenantId, dto.materialId, tx);
-      const allowNegativeStock = await this.getAllowNegativeStock(tenantId, tx);
-
-      const inventoryItem = await tx.inventoryItem.findFirst({
-        where: TenantPrisma.where(tenantId, { materialId: dto.materialId }),
-      });
-
-      if (!inventoryItem) {
-        throw new NotFoundException('Inventory item not found');
-      }
-
-      const nextOnHand = inventoryItem.onHand - dto.qtyRequested;
-      if (!allowNegativeStock && nextOnHand < 0) {
-        throw new BadRequestException('Not enough stock to add this part');
-      }
-
-      await tx.inventoryItem.update({
-        where: { id: inventoryItem.id },
-        data: { onHand: nextOnHand },
-      });
-
-      await tx.inventoryMovement.create({
-        data: TenantPrisma.createData(tenantId, {
-          materialId: dto.materialId,
-          inventoryItemId: inventoryItem.id,
-          reason: 'WORKORDER_CONSUME',
-          deltaOnHand: -dto.qtyRequested,
-          deltaReserved: 0,
-          note: `WO ${workOrderId} add part`,
-        }),
-      });
-
-      const existingPart = await tx.workOrderPart.findFirst({
-        where: TenantPrisma.where(tenantId, {
-          workOrderId,
-          materialId: dto.materialId,
-          status: { not: 'CANCELLED' },
-        }),
-      });
-
-      if (existingPart) {
-        const nextRequested = existingPart.qtyRequested + dto.qtyRequested;
-        const nextUsed = existingPart.qtyUsed + dto.qtyRequested;
-
-        return tx.workOrderPart.update({
-          where: { id: existingPart.id },
-          data: {
-            qtyRequested: nextRequested,
-            qtyUsed: nextUsed,
-            status: this.computeStatus({
-              qtyRequested: nextRequested,
-              qtyReserved: existingPart.qtyReserved,
-              qtyUsed: nextUsed,
-            }),
-          },
-          include: {
-            material: {
-              select: {
-                id: true,
-                sku: true,
-                name: true,
-                brand: true,
-                unit: true,
-              },
-            },
-          },
-        });
-      }
-
-      return tx.workOrderPart.create({
-        data: TenantPrisma.createData(tenantId, {
-          workOrderId,
-          materialId: dto.materialId,
-          qtyRequested: dto.qtyRequested,
-          qtyReserved: 0,
-          qtyUsed: dto.qtyRequested,
-          status: 'USED',
-        }),
-        include: {
-          material: {
-            select: {
-              id: true,
-              sku: true,
-              name: true,
-              brand: true,
-              unit: true,
-            },
-          },
-        },
-      });
-    });
-  }
-
-  async remove(tenantId: string, workOrderId: string, partId: string) {
-    return this.prisma.$transaction(async (tx) => {
-      const { part, inventoryItem } = await this.loadPartWithInventory(
-        tenantId,
-        workOrderId,
-        partId,
-        tx,
-      );
-
-      const nextReserved = inventoryItem.reserved - part.qtyReserved;
-      if (nextReserved < 0) {
-        throw new BadRequestException('reserved cannot be negative');
-      }
-
-      const restockQty = part.qtyUsed;
-      await tx.inventoryItem.update({
-        where: { id: inventoryItem.id },
-        data: {
-          onHand: inventoryItem.onHand + restockQty,
-          reserved: nextReserved,
-        },
-      });
-
-      await tx.inventoryMovement.create({
-        data: TenantPrisma.createData(tenantId, {
-          materialId: part.materialId,
-          inventoryItemId: inventoryItem.id,
-          reason: 'ADJUSTMENT',
-          deltaOnHand: restockQty,
-          deltaReserved: -part.qtyReserved,
-          note: `WO ${workOrderId} remove part ${part.id}`,
-        }),
-      });
-
-      await tx.workOrderPart.delete({
-        where: { id: part.id },
-      });
-
-      return { success: true };
-    });
-  }
-
-  async reserve(tenantId: string, workOrderId: string, partId: string, qty: number) {
-    return this.prisma.$transaction(async (tx) => {
-      const allowNegativeStock = await this.getAllowNegativeStock(tenantId, tx);
-      const { part, inventoryItem } = await this.loadPartWithInventory(
-        tenantId,
-        workOrderId,
-        partId,
-        tx,
-      );
-
-      const pendingToReserve = part.qtyRequested - part.qtyReserved - part.qtyUsed;
-      if (qty > pendingToReserve) {
-        throw new BadRequestException('Quantity exceeds requested pending amount');
-      }
-
-      const available = inventoryItem.onHand - inventoryItem.reserved;
-      if (!allowNegativeStock && qty > available) {
-        throw new BadRequestException('Not enough available stock to reserve');
-      }
-
-      const nextInventoryReserved = inventoryItem.reserved + qty;
-      const nextPartReserved = part.qtyReserved + qty;
-
-      await tx.inventoryItem.update({
-        where: { id: inventoryItem.id },
-        data: { reserved: nextInventoryReserved },
-      });
-
-      await tx.inventoryMovement.create({
-        data: TenantPrisma.createData(tenantId, {
-          materialId: part.materialId,
-          inventoryItemId: inventoryItem.id,
-          reason: 'WORKORDER_RESERVE',
-          deltaOnHand: 0,
-          deltaReserved: qty,
-          note: `WO ${workOrderId} part ${part.id}`,
-        }),
-      });
-
-      return tx.workOrderPart.update({
-        where: { id: part.id },
-        data: {
-          qtyReserved: nextPartReserved,
-          status: this.computeStatus({
-            qtyRequested: part.qtyRequested,
-            qtyReserved: nextPartReserved,
-            qtyUsed: part.qtyUsed,
-          }),
-        },
-        include: {
-          material: {
-            select: {
-              id: true,
-              sku: true,
-              name: true,
-              brand: true,
-              unit: true,
-            },
-          },
-        },
-      });
-    });
-  }
-
-  async consume(tenantId: string, workOrderId: string, partId: string, qty: number) {
-    return this.prisma.$transaction(async (tx) => {
-      const allowNegativeStock = await this.getAllowNegativeStock(tenantId, tx);
-      const { part, inventoryItem } = await this.loadPartWithInventory(
-        tenantId,
-        workOrderId,
-        partId,
-        tx,
-      );
-
-      if (qty > part.qtyReserved) {
-        throw new BadRequestException('Cannot consume more than reserved quantity');
-      }
-
-      const nextInventoryReserved = inventoryItem.reserved - qty;
-      const nextOnHand = inventoryItem.onHand - qty;
-      const nextPartReserved = part.qtyReserved - qty;
-      const nextPartUsed = part.qtyUsed + qty;
-
-      if (nextInventoryReserved < 0) {
-        throw new BadRequestException('reserved cannot be negative');
-      }
-
-      if (!allowNegativeStock && nextOnHand < 0) {
-        throw new BadRequestException('onHand cannot be negative');
-      }
-
-      await tx.inventoryItem.update({
-        where: { id: inventoryItem.id },
-        data: {
-          reserved: nextInventoryReserved,
-          onHand: nextOnHand,
-        },
-      });
-
-      await tx.inventoryMovement.create({
-        data: TenantPrisma.createData(tenantId, {
-          materialId: part.materialId,
-          inventoryItemId: inventoryItem.id,
-          reason: 'WORKORDER_CONSUME',
-          deltaOnHand: -qty,
-          deltaReserved: -qty,
-          note: `WO ${workOrderId} part ${part.id}`,
-        }),
-      });
-
-      return tx.workOrderPart.update({
-        where: { id: part.id },
-        data: {
-          qtyReserved: nextPartReserved,
-          qtyUsed: nextPartUsed,
-          status: this.computeStatus({
-            qtyRequested: part.qtyRequested,
-            qtyReserved: nextPartReserved,
-            qtyUsed: nextPartUsed,
-          }),
-        },
-        include: {
-          material: {
-            select: {
-              id: true,
-              sku: true,
-              name: true,
-              brand: true,
-              unit: true,
-            },
-          },
-        },
-      });
-    });
-  }
-
-  async release(tenantId: string, workOrderId: string, partId: string, qty: number) {
-    return this.prisma.$transaction(async (tx) => {
-      const { part, inventoryItem } = await this.loadPartWithInventory(
-        tenantId,
-        workOrderId,
-        partId,
-        tx,
-      );
-
-      if (qty > part.qtyReserved) {
-        throw new BadRequestException('Cannot release more than reserved quantity');
-      }
-
-      const nextInventoryReserved = inventoryItem.reserved - qty;
-      const nextPartReserved = part.qtyReserved - qty;
-
-      if (nextInventoryReserved < 0) {
-        throw new BadRequestException('reserved cannot be negative');
-      }
-
-      await tx.inventoryItem.update({
-        where: { id: inventoryItem.id },
-        data: {
-          reserved: nextInventoryReserved,
-        },
-      });
-
-      await tx.inventoryMovement.create({
-        data: TenantPrisma.createData(tenantId, {
-          materialId: part.materialId,
-          inventoryItemId: inventoryItem.id,
-          reason: 'WORKORDER_RELEASE',
-          deltaOnHand: 0,
-          deltaReserved: -qty,
-          note: `WO ${workOrderId} part ${part.id}`,
-        }),
-      });
-
-      return tx.workOrderPart.update({
-        where: { id: part.id },
-        data: {
-          qtyReserved: nextPartReserved,
-          status: this.computeStatus({
-            qtyRequested: part.qtyRequested,
-            qtyReserved: nextPartReserved,
-            qtyUsed: part.qtyUsed,
-          }),
-        },
-        include: {
-          material: {
-            select: {
-              id: true,
-              sku: true,
-              name: true,
-              brand: true,
-              unit: true,
-            },
-          },
-        },
-      });
-    });
-  }
-
-  private computeStatus({
-    qtyRequested,
-    qtyReserved,
-    qtyUsed,
+  private calculateSubtotalSnapshot({
+    quantity,
+    unitPriceSnapshot,
+    discountAmount,
   }: {
-    qtyRequested: number;
-    qtyReserved: number;
-    qtyUsed: number;
-  }): 'REQUESTED' | 'RESERVED' | 'USED' {
-    if (qtyUsed >= qtyRequested) {
-      return 'USED';
-    }
-
-    if (qtyReserved > 0) {
-      return 'RESERVED';
-    }
-
-    return 'REQUESTED';
-  }
-
-  private async loadPartWithInventory(
-    tenantId: string,
-    workOrderId: string,
-    partId: string,
-    tx: Prisma.TransactionClient,
-  ) {
-    await this.ensureWorkOrderExists(tenantId, workOrderId, tx);
-
-    const part = await tx.workOrderPart.findFirst({
-      where: TenantPrisma.where(tenantId, { id: partId, workOrderId }),
-    });
-
-    if (!part) {
-      throw new NotFoundException('Work order part not found');
-    }
-
-    if (part.status === 'CANCELLED') {
-      throw new BadRequestException('Cannot modify a cancelled part');
-    }
-
-    const inventoryItem = await tx.inventoryItem.findFirst({
-      where: TenantPrisma.where(tenantId, { materialId: part.materialId }),
-    });
-
-    if (!inventoryItem) {
-      throw new NotFoundException('Inventory item not found');
-    }
-
-    return { part, inventoryItem };
-  }
-
-  private async ensureMaterialExists(
-    tenantId: string,
-    materialId: string,
-    tx: Prisma.TransactionClient,
-  ) {
-    const material = await tx.material.findFirst({
-      where: TenantPrisma.where(tenantId, { id: materialId }),
-      select: { id: true },
-    });
-
-    if (!material) {
-      throw new NotFoundException('Material not found');
-    }
+    quantity: Prisma.Decimal;
+    unitPriceSnapshot: Prisma.Decimal | null;
+    discountAmount: Prisma.Decimal;
+  }) {
+    if (!unitPriceSnapshot) return null;
+    return decimalMinZero(unitPriceSnapshot.mul(quantity).minus(discountAmount));
   }
 
   private async ensureWorkOrderExists(
@@ -442,9 +498,7 @@ export class WorkOrderPartsService {
       select: { id: true },
     });
 
-    if (!workOrder) {
-      throw new NotFoundException('Work order not found');
-    }
+    if (!workOrder) throw new NotFoundException('Work order not found');
   }
 
   private async getAllowNegativeStock(
@@ -457,5 +511,33 @@ export class WorkOrderPartsService {
     });
 
     return settings?.allowNegativeStock ?? false;
+  }
+
+  private toDec(value: Prisma.Decimal | string | number) {
+    return requireDecimal(value, 'decimal');
+  }
+
+  private toDecOrNull(value: Prisma.Decimal | string | number | null) {
+    return toDecimal(value);
+  }
+
+  private normalizeTagColorsMap(value?: Prisma.JsonValue | Record<string, string> | null, tags: string[] = []) {
+    const source =
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : {};
+    const validColors = new Set(Object.values(WorkOrderTagColorKey));
+    const allowedTags = new Set(tags);
+    const result: Record<string, WorkOrderTagColorKey> = {};
+
+    for (const [tag, rawColor] of Object.entries(source)) {
+      if (!allowedTags.has(tag)) continue;
+      if (typeof rawColor !== 'string') continue;
+      const color = rawColor.toLowerCase();
+      if (validColors.has(color as WorkOrderTagColorKey)) {
+        result[tag] = color as WorkOrderTagColorKey;
+      }
+    }
+    return result;
   }
 }

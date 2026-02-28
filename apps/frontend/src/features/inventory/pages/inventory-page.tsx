@@ -11,6 +11,7 @@ import { EditMaterialForm } from '@/features/materials/components/edit-material-
 import type { Material } from '@/features/materials/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
 import { FormModal } from '@/shared/ui/form-modal'
+import { PageContainer } from '@/shared/ui/page-container'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
 type MaterialStatusFilter = 'all' | 'active' | 'inactive'
@@ -61,7 +62,7 @@ export function InventoryPage() {
   }, [inventoryQuery.data, search, statusFilter])
 
   return (
-    <section className="space-y-4">
+    <PageContainer className="space-y-4">
       <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Inventario</h1>
@@ -193,6 +194,6 @@ export function InventoryPage() {
           onEditMaterial={(item) => setEditingMaterial(item.material)}
         />
       ) : null}
-    </section>
+    </PageContainer>
   )
 }

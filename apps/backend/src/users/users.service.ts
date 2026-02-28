@@ -81,6 +81,21 @@ export class UsersService {
     });
   }
 
+  async listAssignableUsers(tenantId: string) {
+    return this.prisma.user.findMany({
+      where: {
+        tenantId,
+        role: { in: [Role.ADMIN, Role.MECHANIC] },
+      },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+      },
+      orderBy: [{ role: 'asc' }, { email: 'asc' }],
+    });
+  }
+
   async getWorkOrderCardPrefs(tenantId: string, userId: string) {
     const prefs = await this.prisma.userWorkOrderCardPrefs.findFirst({
       where: {

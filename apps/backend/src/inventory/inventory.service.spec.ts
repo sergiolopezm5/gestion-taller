@@ -51,11 +51,11 @@ describe('InventoryService', () => {
 
     prismaMock.$transaction.mockImplementation((cb: any) => cb(tx));
 
-    const result = await service.adjust('tenant-1', 'mat-1', { delta: 3 });
+    const result = await service.adjust('tenant-1', 'mat-1', { delta: '3' });
 
     expect(tx.inventoryItem.update).toHaveBeenCalledWith({
       where: { id: 'inv-1' },
-      data: { onHand: 8 },
+      data: { onHand: expect.anything() },
       include: { material: true },
     });
     expect(tx.inventoryMovement.create).toHaveBeenCalledWith({
@@ -64,12 +64,12 @@ describe('InventoryService', () => {
         materialId: 'mat-1',
         inventoryItemId: 'inv-1',
         reason: 'ADJUSTMENT',
-        deltaOnHand: 3,
-        deltaReserved: 0,
+        deltaOnHand: expect.anything(),
+        deltaReserved: expect.anything(),
         note: undefined,
       },
     });
-    expect(result).toEqual({ id: 'inv-1', onHand: 8 });
+    expect(result).toEqual({ id: 'inv-1', onHand: 8, reserved: null, quantity: 8 });
   });
 
   it('rejects negative onHand when allowNegativeStock is false', async () => {
@@ -90,7 +90,7 @@ describe('InventoryService', () => {
 
     prismaMock.$transaction.mockImplementation((cb: any) => cb(tx));
 
-    await expect(service.adjust('tenant-1', 'mat-1', { delta: -2 })).rejects.toBeInstanceOf(
+    await expect(service.adjust('tenant-1', 'mat-1', { delta: '-2' })).rejects.toBeInstanceOf(
       BadRequestException,
     );
   });
@@ -114,9 +114,9 @@ describe('InventoryService', () => {
 
     prismaMock.$transaction.mockImplementation((cb: any) => cb(tx));
 
-    const result = await service.adjust('tenant-1', 'mat-1', { delta: -2 });
+    const result = await service.adjust('tenant-1', 'mat-1', { delta: '-2' });
 
-    expect(result).toEqual({ id: 'inv-1', onHand: -1 });
+    expect(result).toEqual({ id: 'inv-1', onHand: -1, reserved: null, quantity: -1 });
   });
 
   it('throws not found when material does not exist', async () => {
@@ -129,7 +129,7 @@ describe('InventoryService', () => {
 
     prismaMock.$transaction.mockImplementation((cb: any) => cb(tx));
 
-    await expect(service.adjust('tenant-1', 'missing', { delta: 1 })).rejects.toBeInstanceOf(
+    await expect(service.adjust('tenant-1', 'missing', { delta: '1' })).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });

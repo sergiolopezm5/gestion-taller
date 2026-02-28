@@ -1,168 +1,390 @@
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { Button } from '@/components/ui/button'
+import type { CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useAuth } from '@/features/auth/model/auth-store'
-import { WorkOrderPartsTab } from '@/features/workOrderParts/components/work-order-parts-tab'
+import { getWorkOrderPartsRequest } from '@/features/workOrderParts/api/work-order-parts-api'
+import { MaterialsTab } from '@/features/workOrderParts/components/materials-tab'
+import type { WorkOrderPart } from '@/features/workOrderParts/model/types'
+import { InspectionsTab } from '@/features/workOrderInspections/components/inspections-tab'
+import { getWorkOrderServicesRequest } from '@/features/workOrderServices/api/work-order-services-api'
+import { ServicesTab } from '@/features/workOrderServices/components/services-tab'
+import type { WorkOrderService } from '@/features/workOrderServices/model/types'
+import { WorkOrderDetailHeader } from '@/features/workOrders/components/work-order-detail-header'
+import { WorkOrderSidePanel } from '@/features/workOrders/components/work-order-side-panel'
+import { WorkOrderSummaryCards } from '@/features/workOrders/components/work-order-summary-cards'
+import { WorkOrderTagsBar } from '@/features/workOrders/components/work-order-tags-bar'
+import type { WorkOrderDetailTab, WorkOrderPanelSelection } from '@/features/workOrders/model/work-order-detail-ui'
 import { getWorkOrderDetailRequest } from '@/features/workOrders/api/work-orders-api'
-import { CreateTaskForm } from '@/features/workTasks/components/create-task-form'
-import { TaskList } from '@/features/workTasks/components/task-list'
-import { useTaskTimer } from '@/features/workTasks/hooks/use-task-timer'
-import { getWorkTasksRequest, updateWorkTaskStatusRequest } from '@/features/workTasks/api/work-tasks-api'
-import type { WorkTaskStatus } from '@/features/workTasks/model/types'
-import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
-import { formatDate } from '@/shared/lib/format'
-import { FormModal } from '@/shared/ui/form-modal'
+import { PageContainer } from '@/shared/ui/page-container'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
+import { useParams } from 'react-router-dom'
+import { cn } from '@/lib/utils'
+
+const RIGHT_PANEL_WIDTH_KEY = 'gt:work-order-detail:right-panel-width'
+const RIGHT_PANEL_WIDTH_DEFAULT = 380
+const RIGHT_PANEL_WIDTH_MIN = 320
+const RIGHT_PANEL_WIDTH_MAX = 520
+
+function clampPanelWidth(value: number) {
+  return Math.min(RIGHT_PANEL_WIDTH_MAX, Math.max(RIGHT_PANEL_WIDTH_MIN, Math.round(value)))
+}
+
+function Counter({ value }: { value: number }) {
+  if (value <= 0) return null
+
+  return (
+    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
+      {value}
+    </span>
+  )
+}
 
 export function WorkOrderDetailPage() {
   const params = useParams<{ id: string }>()
-  const orderId = params.id ?? ''
-  const { user } = useAuth()
-  const [activeTab, setActiveTab] = useState<'jobs' | 'parts'>('jobs')
-  const [isCreateOpen, setIsCreateOpen] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [formError, setFormError] = useState<string>()
+  const workOrderId = params.id ?? ''
+  const [activeTab, setActiveTab] = useState<WorkOrderDetailTab>('services')
+  const [panelOverlaySelection, setPanelOverlaySelection] = useState<WorkOrderPanelSelection | null>(null)
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
+  const [isDesktopSplit, setIsDesktopSplit] = useState(false)
+  const [autoHeaderCollapsed, setAutoHeaderCollapsed] = useState(false)
+  const [manualHeaderCollapseOverride, setManualHeaderCollapseOverride] = useState<'collapsed' | 'expanded' | null>(null)
+  const [collapsibleHeaderBodyHeight, setCollapsibleHeaderBodyHeight] = useState(0)
+  const [rightPanelWidth, setRightPanelWidth] = useState(() => {
+    if (typeof window === 'undefined') return RIGHT_PANEL_WIDTH_DEFAULT
+    const raw = window.localStorage.getItem(RIGHT_PANEL_WIDTH_KEY)
+    const parsed = raw ? Number(raw) : NaN
+    return Number.isFinite(parsed) ? clampPanelWidth(parsed) : RIGHT_PANEL_WIDTH_DEFAULT
+  })
+  const [isResizingRightPanel, setIsResizingRightPanel] = useState(false)
+  const leftPaneScrollRef = useRef<HTMLDivElement | null>(null)
+  const collapsibleHeaderBodyRef = useRef<HTMLDivElement | null>(null)
+  const resizeIdleTimerRef = useRef<number | null>(null)
 
   const workOrderQuery = useQuery({
-    queryKey: queryKeys.workOrderDetail(orderId),
-    queryFn: () => getWorkOrderDetailRequest(orderId),
-    enabled: Boolean(orderId),
+    queryKey: queryKeys.workOrderDetail(workOrderId),
+    queryFn: () => getWorkOrderDetailRequest(workOrderId),
+    enabled: Boolean(workOrderId),
   })
 
-  const tasksQuery = useQuery({
-    queryKey: queryKeys.workTasks(orderId),
-    queryFn: () => getWorkTasksRequest(orderId),
-    enabled: Boolean(orderId),
+  const servicesQuery = useQuery({
+    queryKey: queryKeys.workOrderServices(workOrderId),
+    queryFn: () => getWorkOrderServicesRequest(workOrderId),
+    enabled: Boolean(workOrderId),
   })
 
-  const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: WorkTaskStatus }) => updateWorkTaskStatusRequest(id, status),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.workTasks(orderId) })
-    },
+  const partsQuery = useQuery({
+    queryKey: queryKeys.workOrderParts(workOrderId),
+    queryFn: () => getWorkOrderPartsRequest(workOrderId),
+    enabled: Boolean(workOrderId),
   })
 
-  const timer = useTaskTimer(orderId)
+  const services = servicesQuery.data ?? []
+  const parts = partsQuery.data ?? []
+  const isAutoCollapseMode = manualHeaderCollapseOverride === null
+  const isHeaderCollapsed = isDesktopSplit
+    ? (manualHeaderCollapseOverride
+        ? manualHeaderCollapseOverride === 'collapsed'
+        : autoHeaderCollapsed)
+    : false
 
-  const timerPendingTaskId = timer.startTask.variables ?? timer.stopTask.variables
-  const orderError = workOrderQuery.error
-  const tasksError = tasksQuery.error || statusMutation.error || timer.startTask.error || timer.stopTask.error
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    window.localStorage.setItem(RIGHT_PANEL_WIDTH_KEY, String(clampPanelWidth(rightPanelWidth)))
+  }, [rightPanelWidth])
 
-  if (!orderId) {
-    return <ErrorState message="Falta el id de la orden de trabajo en la URL." />
+  useEffect(() => {
+    if (!workOrderQuery.data?.id) return
+    const node = leftPaneScrollRef.current
+    if (!node) return
+    node.scrollTop = 0
+  }, [workOrderQuery.data?.id])
+
+  useEffect(() => {
+    if (activeTab !== 'services') return
+    const node = leftPaneScrollRef.current
+    if (!node) return
+    node.scrollTop = 0
+  }, [activeTab])
+
+  useEffect(() => {
+    return () => {
+      if (resizeIdleTimerRef.current !== null) {
+        window.clearTimeout(resizeIdleTimerRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const media = window.matchMedia('(min-width: 1280px)')
+    const handler = () => {
+      setIsDesktopSplit(media.matches)
+      if (!media.matches) {
+        setAutoHeaderCollapsed(false)
+      }
+    }
+    handler()
+    media.addEventListener('change', handler)
+    return () => media.removeEventListener('change', handler)
+  }, [])
+
+  useEffect(() => {
+    if (!isDesktopSplit) return
+
+    const node = leftPaneScrollRef.current
+    if (!node) return
+
+    let raf = 0
+    const onScroll = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        const top = node.scrollTop
+        setAutoHeaderCollapsed((prev) => {
+          if (!prev && top > 112) return true
+          if (prev && top < 56) return false
+          return prev
+        })
+      })
+    }
+
+    onScroll()
+    node.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      cancelAnimationFrame(raf)
+      node.removeEventListener('scroll', onScroll)
+    }
+  }, [isDesktopSplit, activeTab, services.length, parts.length])
+
+  useLayoutEffect(() => {
+    const node = collapsibleHeaderBodyRef.current
+    if (!node) return
+
+    const update = () => setCollapsibleHeaderBodyHeight(node.scrollHeight)
+    update()
+
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(update)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [activeTab, services.length, parts.length, workOrderQuery.data?.id, workOrderQuery.data?.tags?.length])
+
+  if (!workOrderId) {
+    return (
+      <PageContainer>
+        <ErrorState message="Falta el id de la orden de trabajo en la URL." />
+      </PageContainer>
+    )
+  }
+
+  const error = workOrderQuery.error
+  if (workOrderQuery.isLoading) {
+    return (
+      <PageContainer>
+        <LoadingState label="Cargando orden de trabajo..." />
+      </PageContainer>
+    )
+  }
+  if (error || !workOrderQuery.data) {
+    return (
+      <PageContainer>
+        <ErrorState message={error?.message ?? 'No se pudo cargar la orden de trabajo.'} />
+      </PageContainer>
+    )
+  }
+
+  const order = workOrderQuery.data
+
+  const openPanelOverlay = (selection: WorkOrderPanelSelection) => {
+    setPanelOverlaySelection(selection)
+    if (!isDesktopSplit) {
+      setMobilePanelOpen(true)
+    }
+  }
+
+  const closePanelOverlay = () => {
+    setPanelOverlaySelection(null)
+    if (!isDesktopSplit) {
+      setMobilePanelOpen(false)
+    }
+  }
+
+  const splitLayoutStyle = {
+    ['--wo-panel-width' as string]: `${clampPanelWidth(rightPanelWidth)}px`,
+  } as CSSProperties
+
+  const handleToggleHeaderCollapse = () => {
+    setManualHeaderCollapseOverride((prev) => {
+      if (prev === 'collapsed') return 'expanded'
+      if (prev === 'expanded') return 'collapsed'
+      return isHeaderCollapsed ? 'expanded' : 'collapsed'
+    })
   }
 
   return (
-    <section className="space-y-4">
-      <header className="space-y-3">
-        <Link to="/workflow" className="text-sm text-primary underline-offset-2 hover:underline">
-          Volver a workflow
-        </Link>
+    <PageContainer
+      size="none"
+      className={cn(
+        'bg-app',
+        'xl:h-[calc(100dvh-4rem)] xl:overflow-hidden',
+      )}
+    >
+      <div
+        style={splitLayoutStyle}
+        className={cn(
+          'xl:grid xl:h-full xl:grid-cols-[minmax(0,1fr)_var(--wo-panel-width)] xl:gap-0 xl:overflow-hidden xl:border-y xl:border-border',
+          isResizingRightPanel && 'select-none',
+        )}
+      >
+        <div className="min-h-0 xl:overflow-hidden xl:bg-[#f4f6fb]">
+          <Tabs
+            value={activeTab}
+            onValueChange={(value) => setActiveTab(value as WorkOrderDetailTab)}
+            className="min-h-0 xl:flex xl:h-full xl:flex-col"
+          >
+            <div
+              ref={leftPaneScrollRef}
+              className="min-h-0 xl:flex-1 xl:overflow-y-auto"
+              style={{ scrollbarGutter: 'stable' }}
+            >
+              <div className="xl:sticky xl:top-0 xl:z-20 xl:border-b xl:bg-white">
+                <div className="bg-white px-4 pt-4 md:px-6 md:pt-5 xl:px-4 xl:pt-3">
+                  <WorkOrderDetailHeader
+                    order={order}
+                    variant="inline"
+                    collapsed={isHeaderCollapsed}
+                    canToggleCollapse={isDesktopSplit}
+                    onToggleCollapse={handleToggleHeaderCollapse}
+                    isAutoCollapse={isAutoCollapseMode}
+                    onResetAutoCollapse={() => setManualHeaderCollapseOverride(null)}
+                  />
 
-        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">Detalle de orden</h1>
-            <p className="text-sm text-muted-foreground">Cabecera de OT + pestañas de trabajo y recambios.</p>
-          </div>
-        </div>
-      </header>
+                  <div
+                    className={cn(
+                      'overflow-hidden transition-[max-height,opacity] duration-200 ease-out motion-reduce:transition-none',
+                      isDesktopSplit && isHeaderCollapsed ? 'pointer-events-none opacity-0' : 'opacity-100',
+                    )}
+                    style={{
+                      maxHeight:
+                        isDesktopSplit && isHeaderCollapsed
+                          ? 0
+                          : `${Math.max(collapsibleHeaderBodyHeight, 0)}px`,
+                    }}
+                    aria-hidden={isDesktopSplit && isHeaderCollapsed}
+                  >
+                    <div ref={collapsibleHeaderBodyRef} className="space-y-2 pb-2 pt-1">
+                      <WorkOrderSummaryCards
+                        variant="inline"
+                        order={order}
+                        onOpenCustomer={() => openPanelOverlay({ mode: 'customer' })}
+                        onOpenVehicle={() => openPanelOverlay({ mode: 'vehicle' })}
+                      />
+                      <WorkOrderTagsBar variant="inline" order={order} />
+                    </div>
+                  </div>
+                </div>
 
-      {user ? (
-        <FormModal
-          open={isCreateOpen}
-          onOpenChange={(open) => {
-            setIsCreateOpen(open)
-            if (!open) {
-              setFormError(undefined)
-              setIsSubmitting(false)
-            }
-          }}
-          title="Nueva tarea"
-          description="Añade una tarea para esta orden de trabajo."
-          formId="create-task-modal-form"
-          submitLabel="Guardar tarea"
-          isSubmitting={isSubmitting}
-          errorMessage={formError}
-        >
-          <CreateTaskForm
-            workOrderId={orderId}
-            assignedUserId={user.userId}
-            formId="create-task-modal-form"
-            hideSubmitButton
-            onSuccess={() => {
-              setIsCreateOpen(false)
-              setFormError(undefined)
-            }}
-            onSubmittingChange={setIsSubmitting}
-            onErrorMessageChange={setFormError}
-          />
-        </FormModal>
-      ) : null}
+                <div className="bg-white px-4 md:px-6 xl:px-4">
+                  <TabsList className="h-auto w-full justify-start gap-0 rounded-none border-0 bg-transparent p-0 shadow-none">
+                    <TabsTrigger
+                      value="services"
+                      className="gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                    >
+                      Servicios
+                      <Counter value={services.length} />
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="inspections"
+                      className="gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                    >
+                      Inspecciones
+                      <Counter value={0} />
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="materials"
+                      className="gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                    >
+                      Materiales
+                      <Counter value={parts.length} />
+                    </TabsTrigger>
+                  </TabsList>
+                </div>
+              </div>
 
-      {workOrderQuery.isLoading ? <LoadingState label="Cargando orden de trabajo..." /> : null}
-      {orderError ? <ErrorState message={orderError.message} /> : null}
+              <div className="px-4 py-4 md:px-6 md:py-6 xl:px-4 xl:py-4">
+                <TabsContent value="services" className="mt-0 space-y-0">
+                  <ServicesTab
+                    workOrderId={workOrderId}
+                    onOpenServicePanel={(service) =>
+                      openPanelOverlay({ mode: 'service', serviceId: service?.id ?? null })
+                    }
+                    onOpenLaborPanel={(serviceId, labor) =>
+                      openPanelOverlay({ mode: 'labor', serviceId, laborId: labor?.id ?? null })
+                    }
+                    onOpenPartPanel={({ part, serviceId, laborId }) =>
+                      openPanelOverlay({
+                        mode: 'part',
+                        partId: part?.id ?? null,
+                        presetServiceId: serviceId ?? part?.serviceId ?? null,
+                        presetLaborId: laborId ?? part?.laborId ?? null,
+                      })
+                    }
+                  />
+                </TabsContent>
 
-      {workOrderQuery.data ? (
-        <article className="grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2">
-          <div>
-            <p className="text-xs uppercase text-muted-foreground">Cliente</p>
-            <p className="font-medium">{workOrderQuery.data.customer?.name ?? 'Pendiente asignar'}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-muted-foreground">Vehículo</p>
-            <p className="font-medium">{workOrderQuery.data.vehicle?.plate ?? 'Pendiente asignar'}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-muted-foreground">Estado</p>
-            <p className="font-medium">{workOrderQuery.data.status}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-muted-foreground">Creada</p>
-            <p className="font-medium">{formatDate(workOrderQuery.data.createdAt)}</p>
-          </div>
-          <div className="md:col-span-2">
-            <p className="text-xs uppercase text-muted-foreground">Notas</p>
-            <p className="font-medium">{workOrderQuery.data.notes || '-'}</p>
-          </div>
-        </article>
-      ) : null}
+                <TabsContent value="inspections" className="mt-0">
+                  <InspectionsTab />
+                </TabsContent>
 
-      <Tabs value={activeTab} onValueChange={(value: string) => setActiveTab(value as 'jobs' | 'parts')}>
-        <TabsList className="w-full justify-start gap-2">
-          <TabsTrigger value="jobs">Trabajos</TabsTrigger>
-          <TabsTrigger value="parts">Recambios</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="jobs" className="space-y-4">
-          {user ? (
-            <div className="flex justify-end">
-              <Button onClick={() => setIsCreateOpen(true)}>Nueva tarea</Button>
+                <TabsContent value="materials" className="mt-0">
+                  <MaterialsTab
+                    workOrderId={workOrderId}
+                    onCreatePart={() =>
+                      openPanelOverlay({
+                        mode: 'part',
+                        partId: null,
+                      })
+                    }
+                    onEditPart={(part: WorkOrderPart) =>
+                      openPanelOverlay({
+                        mode: 'part',
+                        partId: part.id,
+                      })
+                    }
+                  />
+                </TabsContent>
+              </div>
             </div>
-          ) : null}
+          </Tabs>
+        </div>
 
-          {tasksQuery.isLoading ? <LoadingState label="Cargando tareas..." /> : null}
-          {tasksError ? <ErrorState message={tasksError.message} /> : null}
-
-          {tasksQuery.data && user ? (
-            <TaskList
-              tasks={tasksQuery.data}
-              currentUser={user}
-              changingStatusId={statusMutation.variables?.id}
-              timerPendingTaskId={timerPendingTaskId}
-              onStatusChange={(taskId, status) => statusMutation.mutate({ id: taskId, status })}
-              onStart={(taskId) => timer.startTask.mutate(taskId)}
-              onStop={(taskId) => timer.stopTask.mutate(taskId)}
-            />
-          ) : null}
-        </TabsContent>
-
-        <TabsContent value="parts">
-          <WorkOrderPartsTab workOrderId={orderId} />
-        </TabsContent>
-      </Tabs>
-    </section>
+        <WorkOrderSidePanel
+          open={mobilePanelOpen}
+          onOpenChange={setMobilePanelOpen}
+          baseSelection={{ mode: 'work-order' }}
+          overlaySelection={panelOverlaySelection}
+          onCloseOverlay={closePanelOverlay}
+          workOrderId={workOrderId}
+          order={order}
+          services={services as WorkOrderService[]}
+          parts={parts}
+          desktopWidth={rightPanelWidth}
+          desktopMinWidth={RIGHT_PANEL_WIDTH_MIN}
+          desktopMaxWidth={RIGHT_PANEL_WIDTH_MAX}
+          showDesktopResizeHandle
+          onDesktopWidthChange={(width) => {
+            setIsResizingRightPanel(true)
+            setRightPanelWidth(clampPanelWidth(width))
+            if (resizeIdleTimerRef.current !== null) {
+              window.clearTimeout(resizeIdleTimerRef.current)
+            }
+            resizeIdleTimerRef.current = window.setTimeout(() => {
+              setIsResizingRightPanel(false)
+              resizeIdleTimerRef.current = null
+            }, 120)
+          }}
+        />
+      </div>
+    </PageContainer>
   )
 }

@@ -1,9 +1,13 @@
-import { IsInt, IsOptional, IsString, NotEquals } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsOptional, IsString, Matches } from 'class-validator';
+
+const DECIMAL_INPUT_REGEX = /^-?\d+(\.\d+)?$/;
 
 export class AdjustInventoryDto {
-  @IsInt()
-  @NotEquals(0)
-  delta: number;
+  @Transform(({ value }) => (value === null || value === undefined ? value : String(value)))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  delta: string;
 
   @IsOptional()
   @IsString()

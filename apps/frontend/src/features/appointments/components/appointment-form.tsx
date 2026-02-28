@@ -4,15 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { FormModal } from '@/shared/ui/form-modal'
+import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { AppointmentCustomerPicker } from '@/features/appointments/components/appointment-customer-picker'
 import { AppointmentVehiclePicker } from '@/features/appointments/components/appointment-vehicle-picker'
 import { CreateCustomerForm } from '@/features/customers/components/create-customer-form'
@@ -123,12 +116,12 @@ export function AppointmentForm({
   const [createdVehicles, setCreatedVehicles] = useState<Vehicle[]>([])
   const [createCustomerModalOpen, setCreateCustomerModalOpen] = useState(false)
   const [createVehicleModalOpen, setCreateVehicleModalOpen] = useState(false)
-  const [vehicleFlowPromptOpen, setVehicleFlowPromptOpen] = useState(false)
   const [openVehicleAfterCustomerCreate, setOpenVehicleAfterCustomerCreate] = useState(false)
   const [createCustomerSubmitting, setCreateCustomerSubmitting] = useState(false)
   const [createVehicleSubmitting, setCreateVehicleSubmitting] = useState(false)
   const [createCustomerError, setCreateCustomerError] = useState<string>()
   const [createVehicleError, setCreateVehicleError] = useState<string>()
+  const { confirm } = useAppAlert()
 
   useEffect(() => {
     if (mode === 'edit' && initialAppointment) {
@@ -221,10 +214,22 @@ export function AppointmentForm({
     }
   }
 
-  const openCreateVehicleFlow = () => {
+  const openCreateVehicleFlow = async () => {
     setCreateVehicleError(undefined)
     if (!customerId) {
-      setVehicleFlowPromptOpen(true)
+      const shouldCreateCustomer = await confirm({
+        tone: 'warning',
+        title: 'Crear vehículo nuevo',
+        description:
+          'Para crear un vehículo real necesitas un cliente asociado. ¿Quieres crear un cliente rápido ahora?',
+        confirmAction: {
+          label: 'Crear cliente rápido',
+        },
+      })
+      if (!shouldCreateCustomer) return
+      setOpenVehicleAfterCustomerCreate(true)
+      setCreateCustomerError(undefined)
+      setCreateCustomerModalOpen(true)
       return
     }
     setCreateVehicleModalOpen(true)
@@ -235,16 +240,20 @@ export function AppointmentForm({
       <form
         id={formId}
         className="space-y-5"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault()
           if (validationError) return
 
           const noCustomerAndNoContact =
             !customerId && !customerContactName.trim() && !customerContactPhone.trim()
           if (noCustomerAndNoContact) {
-            const shouldContinue = window.confirm(
-              'Recomendamos añadir nombre o teléfono para identificar la cita. ¿Quieres continuar de todos modos?',
-            )
+            const shouldContinue = await confirm({
+              tone: 'warning',
+              title: 'Continuar sin contacto',
+              description:
+                'Recomendamos añadir nombre o teléfono para identificar la cita. ¿Quieres continuar de todos modos?',
+              confirmAction: { label: 'Continuar' },
+            })
             if (!shouldContinue) return
           }
 
@@ -517,33 +526,6 @@ export function AppointmentForm({
         />
       </FormModal>
 
-      <Dialog open={vehicleFlowPromptOpen} onOpenChange={setVehicleFlowPromptOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Crear vehículo nuevo</DialogTitle>
-            <DialogDescription>
-              Para crear un vehículo real necesitas un cliente asociado. Puedes crear un cliente rápido ahora
-              y luego continuar con el vehículo.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="justify-between">
-            <Button type="button" variant="outline" onClick={() => setVehicleFlowPromptOpen(false)}>
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                setVehicleFlowPromptOpen(false)
-                setOpenVehicleAfterCustomerCreate(true)
-                setCreateCustomerError(undefined)
-                setCreateCustomerModalOpen(true)
-              }}
-            >
-              Crear cliente rápido
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   )
 }

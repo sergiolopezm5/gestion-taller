@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { InventoryMovementReason } from '@prisma/client';
+import { InventoryMovementReason, Prisma } from '@prisma/client';
+import { decimalToNumber, requireDecimal } from '../common/utils/decimal.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { AdjustInventoryDto } from './dto/adjust-inventory.dto';
@@ -18,7 +19,47 @@ export class InventoryService {
     }).then((items) => items.map((item) => this.toInventoryView(item)));
   }
 
+  search(tenantId: string, q: string, limit?: number) {
+    const query = q.trim();
+    if (!query) return Promise.resolve([]);
+    const take = Math.min(Math.max(limit ?? 10, 1), 25);
+
+    return this.prisma.inventoryItem.findMany({
+      where: TenantPrisma.where(tenantId, {
+        material: {
+          isActive: true,
+          OR: [
+            { sku: { contains: query, mode: 'insensitive' } },
+            { name: { contains: query, mode: 'insensitive' } },
+          ],
+        },
+      }),
+      include: {
+        material: {
+          select: { id: true, sku: true, name: true, brand: true, unit: true },
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take,
+    }).then((items) =>
+      items.map((item) => ({
+        inventoryItemId: item.id,
+        materialId: item.materialId,
+        sku: item.material.sku,
+        name: item.material.name,
+        brand: item.material.brand,
+        unit: item.material.unit,
+        onHand: decimalToNumber(item.onHand),
+      })),
+    );
+  }
+
   async adjust(tenantId: string, materialId: string, dto: AdjustInventoryDto) {
+    const delta = requireDecimal(dto.delta, 'delta');
+    if (delta.equals(new Prisma.Decimal(0))) {
+      throw new BadRequestException('delta cannot be zero');
+    }
+
     const settings = await this.prisma.tenantSettings.findUnique({
       where: { tenantId },
       select: { allowNegativeStock: true },
@@ -42,11 +83,13 @@ export class InventoryService {
         throw new NotFoundException('Inventory item not found');
       }
 
-      const nextOnHand = item.onHand + dto.delta;
+      const currentOnHand = this.toDecimal(item.onHand);
+      const currentReserved = this.toDecimal(item.reserved);
+      const nextOnHand = currentOnHand.plus(delta);
       this.validateStockTransition({
         reason: 'ADJUSTMENT',
         nextOnHand,
-        nextReserved: item.reserved,
+        nextReserved: currentReserved,
         allowNegativeStock: settings?.allowNegativeStock ?? false,
       });
 
@@ -61,8 +104,8 @@ export class InventoryService {
           materialId,
           inventoryItemId: item.id,
           reason: 'ADJUSTMENT',
-          deltaOnHand: dto.delta,
-          deltaReserved: 0,
+          deltaOnHand: delta,
+          deltaReserved: new Prisma.Decimal(0),
           note: dto.note?.trim(),
         }),
       });
@@ -74,7 +117,9 @@ export class InventoryService {
   private toInventoryView(item: any) {
     return {
       ...item,
-      quantity: item.onHand,
+      onHand: decimalToNumber(item.onHand),
+      reserved: decimalToNumber(item.reserved),
+      quantity: decimalToNumber(item.onHand),
     };
   }
 
@@ -85,15 +130,15 @@ export class InventoryService {
     allowNegativeStock,
   }: {
     reason: InventoryMovementReason;
-    nextOnHand: number;
-    nextReserved: number;
+    nextOnHand: Prisma.Decimal;
+    nextReserved: Prisma.Decimal;
     allowNegativeStock: boolean;
   }) {
-    if (nextReserved < 0) {
+    if (nextReserved.lessThan(0)) {
       throw new BadRequestException('reserved cannot be negative');
     }
 
-    if (nextOnHand >= 0) {
+    if (!nextOnHand.lessThan(0)) {
       return;
     }
 
@@ -104,5 +149,9 @@ export class InventoryService {
     if (!canGoNegative) {
       throw new BadRequestException('onHand cannot be negative');
     }
+  }
+
+  private toDecimal(value: Prisma.Decimal | number | string) {
+    return requireDecimal(value, 'decimal');
   }
 }

@@ -1,0 +1,102 @@
+import { httpRequest } from '@/shared/api/http-client'
+import type {
+  CreateWorkOrderServiceDto,
+  CreateWorkOrderServiceLaborDto,
+  UpdateWorkOrderServiceDto,
+  UpdateWorkOrderServiceLaborDto,
+  WorkOrderService,
+  WorkOrderServiceLabor,
+  ReorderWorkOrderServiceLaborsDto,
+  ReorderWorkOrderServicesDto,
+} from '@/features/workOrderServices/model/types'
+
+export function getWorkOrderServicesRequest(workOrderId: string) {
+  return httpRequest<WorkOrderService[]>(`/work-orders/${workOrderId}/services`)
+}
+
+export function createWorkOrderServiceRequest(workOrderId: string, payload: CreateWorkOrderServiceDto) {
+  return httpRequest<WorkOrderService>(`/work-orders/${workOrderId}/services`, {
+    method: 'POST',
+    body: payload,
+  })
+}
+
+export function updateWorkOrderServiceRequest(
+  workOrderId: string,
+  serviceId: string,
+  payload: UpdateWorkOrderServiceDto,
+) {
+  return httpRequest<WorkOrderService>(`/work-orders/${workOrderId}/services/${serviceId}`, {
+    method: 'PATCH',
+    body: payload,
+  })
+}
+
+export function reorderWorkOrderServicesRequest(
+  workOrderId: string,
+  payload: ReorderWorkOrderServicesDto,
+) {
+  return httpRequest<{ success: boolean }>(`/work-orders/${workOrderId}/services/reorder`, {
+    method: 'PATCH',
+    body: payload,
+  })
+}
+
+export function deleteWorkOrderServiceRequest(workOrderId: string, serviceId: string) {
+  return httpRequest<{ success: boolean }>(`/work-orders/${workOrderId}/services/${serviceId}`, {
+    method: 'DELETE',
+  })
+}
+
+export function getWorkOrderServiceLaborsRequest(workOrderId: string, serviceId: string) {
+  return httpRequest<WorkOrderServiceLabor[]>(`/work-orders/${workOrderId}/services/${serviceId}/labors`)
+}
+
+export function createWorkOrderServiceLaborRequest(
+  workOrderId: string,
+  serviceId: string,
+  payload: CreateWorkOrderServiceLaborDto,
+) {
+  return httpRequest<WorkOrderServiceLabor>(`/work-orders/${workOrderId}/services/${serviceId}/labors`, {
+    method: 'POST',
+    body: payload,
+  })
+}
+
+export function updateWorkOrderServiceLaborRequest(
+  workOrderId: string,
+  serviceId: string,
+  laborId: string,
+  payload: UpdateWorkOrderServiceLaborDto,
+) {
+  return httpRequest<WorkOrderServiceLabor>(
+    `/work-orders/${workOrderId}/services/${serviceId}/labors/${laborId}`,
+    {
+      method: 'PATCH',
+      body: payload,
+    },
+  )
+}
+
+export function deleteWorkOrderServiceLaborRequest(workOrderId: string, serviceId: string, laborId: string) {
+  return httpRequest<{ success: boolean }>(
+    `/work-orders/${workOrderId}/services/${serviceId}/labors/${laborId}`,
+    {
+      method: 'DELETE',
+    },
+  )
+}
+
+export function reorderWorkOrderServiceLaborsRequest(
+  workOrderId: string,
+  serviceId: string,
+  payload: ReorderWorkOrderServiceLaborsDto,
+) {
+  return httpRequest<{ success: boolean }>(
+    `/work-orders/${workOrderId}/services/${serviceId}/labors/reorder`,
+    {
+      method: 'PATCH',
+      body: payload,
+    },
+  )
+}

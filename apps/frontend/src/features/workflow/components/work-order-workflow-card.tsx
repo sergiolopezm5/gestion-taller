@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { getDefaultVisibleFieldKeys, workflowCardFieldMap } from '@/features/workflow/model/card-fields-catalog'
 import {
   WORKFLOW_TAG_COLOR_FALLBACK,
@@ -100,17 +101,24 @@ function DeleteTagConfirmMenu({
   disabled?: boolean
   onConfirm: () => void | Promise<void>
 }) {
-  const [open, setOpen] = useState(false)
+  const { confirm } = useAppAlert()
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function handleDelete() {
     if (isDeleting) return
+    const shouldDelete = await confirm({
+      tone: 'danger',
+      title: 'Eliminar tag',
+      description: `¿Eliminar tag "${tag}"?`,
+      confirmAction: { label: 'Eliminar', variant: 'destructive' },
+    })
+    if (!shouldDelete) return
+
     setError(null)
     setIsDeleting(true)
     try {
       await onConfirm()
-      setOpen(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo eliminar el tag')
     } finally {
@@ -119,38 +127,22 @@ function DeleteTagConfirmMenu({
   }
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          disabled={disabled}
-          className="inline-flex h-4 w-4 items-center justify-center rounded-sm text-current/70 hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-50"
-          onPointerDown={(event) => stopCardPropagation(event)}
-          onClick={(event) => stopCardPropagation(event)}
-          aria-label={`Eliminar tag ${tag}`}
-        >
-          <X className="h-3 w-3" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={6} className="w-56">
-        <div
-          className="space-y-2 p-1"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <p className="text-xs font-medium text-slate-700">¿Eliminar tag "{tag}"?</p>
-          {error ? <p className="text-xs text-destructive">{error}</p> : null}
-          <div className="flex justify-end gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>
-              Cancelar
-            </Button>
-            <Button type="button" size="sm" variant="destructive" onClick={() => void handleDelete()} disabled={isDeleting}>
-              {isDeleting ? '...' : 'Eliminar'}
-            </Button>
-          </div>
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <button
+        type="button"
+        disabled={disabled || isDeleting}
+        className="inline-flex h-4 w-4 items-center justify-center rounded-sm text-current/70 hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-50"
+        onPointerDown={(event) => stopCardPropagation(event)}
+        onClick={(event) => {
+          stopCardPropagation(event)
+          void handleDelete()
+        }}
+        aria-label={`Eliminar tag ${tag}`}
+      >
+        <X className="h-3 w-3" />
+      </button>
+      {error ? <span className="text-[10px] text-destructive">{error}</span> : null}
+    </>
   )
 }
 

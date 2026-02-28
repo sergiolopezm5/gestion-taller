@@ -1,0 +1,1130 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { ChevronsUpDown, Trash2, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
+import { getInventoryRequest } from '@/features/inventory/api/inventory-api'
+import type { InventoryItem } from '@/features/inventory/model/types'
+import {
+  createWorkOrderPartRequest,
+  deleteWorkOrderPartRequest,
+  updateWorkOrderPartRequest,
+} from '@/features/workOrderParts/api/work-order-parts-api'
+import type { WorkOrderPart } from '@/features/workOrderParts/model/types'
+import { getAssignableUsersRequest } from '@/features/users/api/users-api'
+import {
+  createWorkOrderServiceRequest,
+  createWorkOrderServiceLaborRequest,
+  deleteWorkOrderServiceRequest,
+  deleteWorkOrderServiceLaborRequest,
+  getWorkOrderServiceLaborsRequest,
+  updateWorkOrderServiceRequest,
+  updateWorkOrderServiceLaborRequest,
+} from '@/features/workOrderServices/api/work-order-services-api'
+import type { WorkOrderService, WorkOrderServiceLabor } from '@/features/workOrderServices/model/types'
+import type { WorkOrderPanelSelection, MobilePanelDetent } from '@/features/workOrders/model/work-order-detail-ui'
+import type { WorkOrderDetail } from '@/features/workOrders/model/types'
+import { queryClient } from '@/shared/api/query-client'
+import { queryKeys } from '@/shared/api/query-keys'
+import { formatCurrency, formatDate } from '@/shared/lib/format'
+import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { cn } from '@/lib/utils'
+
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    return window.innerWidth < 768
+  })
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const media = window.matchMedia('(max-width: 767px)')
+    const handler = () => setIsMobile(media.matches)
+    handler()
+    media.addEventListener('change', handler)
+    return () => media.removeEventListener('change', handler)
+  }, [])
+
+  return isMobile
+}
+
+function parseTagsInput(value: string) {
+  return value
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter(Boolean)
+    .filter((tag, index, list) => list.indexOf(tag) === index)
+}
+
+function PanelField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="grid grid-cols-[120px_1fr] gap-3 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="font-medium text-slate-900">{value || '-'}</span>
+    </div>
+  )
+}
+
+type Props = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  baseSelection?: { mode: 'work-order' }
+  overlaySelection: WorkOrderPanelSelection | null
+  onCloseOverlay: () => void
+  workOrderId: string
+  order: WorkOrderDetail
+  services: WorkOrderService[]
+  parts: WorkOrderPart[]
+  desktopWidth?: number
+  desktopMinWidth?: number
+  desktopMaxWidth?: number
+  onDesktopWidthChange?: (width: number) => void
+  showDesktopResizeHandle?: boolean
+}
+
+export function WorkOrderSidePanel(props: Props) {
+  const { confirm } = useAppAlert()
+  const {
+    open,
+    onOpenChange,
+    baseSelection = { mode: 'work-order' },
+    overlaySelection,
+    onCloseOverlay,
+    workOrderId,
+    order,
+    services,
+    parts,
+    desktopWidth = 380,
+    desktopMinWidth = 320,
+    desktopMaxWidth = 520,
+    onDesktopWidthChange,
+    showDesktopResizeHandle = false,
+  } = props
+  const isMobile = useIsMobile()
+  const [mobileDetent, setMobileDetent] = useState<MobilePanelDetent>('peek')
+  const resizeCleanupRef = useRef<(() => void) | null>(null)
+  const selection = overlaySelection ?? baseSelection
+
+  useEffect(() => {
+    if (!open) setMobileDetent('peek')
+  }, [open])
+
+  useEffect(() => {
+    return () => {
+      resizeCleanupRef.current?.()
+    }
+  }, [])
+
+  const selectedService =
+    selection.mode === 'service' && selection.serviceId
+      ? services.find((service) => service.id === selection.serviceId) ?? null
+      : null
+
+  const selectedPart =
+    selection.mode === 'part' && selection.partId
+      ? parts.find((part) => part.id === selection.partId) ?? null
+      : null
+
+  const laborServiceId =
+    selection.mode === 'labor'
+      ? selection.serviceId ?? null
+      : selection.mode === 'part'
+        ? selection.presetServiceId ?? selectedPart?.serviceId ?? null
+        : null
+
+  const laborsQuery = useQuery({
+    queryKey:
+      laborServiceId && selection.mode !== 'work-order' && selection.mode !== 'customer' && selection.mode !== 'vehicle'
+        ? queryKeys.workOrderServiceLabors(workOrderId, laborServiceId)
+        : ['panel-labors-disabled'],
+    queryFn: () => getWorkOrderServiceLaborsRequest(workOrderId, laborServiceId!),
+    enabled: Boolean(laborServiceId),
+  })
+
+  const selectedLabor =
+    selection.mode === 'labor' && selection.laborId
+      ? (laborsQuery.data ?? []).find((labor) => labor.id === selection.laborId) ?? null
+      : null
+
+  const inventoryQuery = useQuery({
+    queryKey: queryKeys.inventory,
+    queryFn: getInventoryRequest,
+    enabled: open && (selection.mode === 'part'),
+  })
+  const assignableUsersQuery = useQuery({
+    queryKey: queryKeys.usersAssignable,
+    queryFn: getAssignableUsersRequest,
+    enabled: open && selection.mode === 'labor',
+  })
+
+  const [serviceForm, setServiceForm] = useState({
+    name: '',
+    description: '',
+    note: '',
+    status: 'DRAFT' as WorkOrderService['status'],
+    tagsText: '',
+    position: '0',
+  })
+  const [laborForm, setLaborForm] = useState({
+    name: '',
+    description: '',
+    status: 'PENDING' as WorkOrderServiceLabor['status'],
+    mechanicId: '',
+    estimatedMinutes: '',
+    billedMinutes: '',
+    rateSnapshot: '',
+    discountAmount: '',
+    tagsText: '',
+  })
+  const [partForm, setPartForm] = useState({
+    serviceId: '',
+    laborId: '',
+    inventoryItemId: '',
+    nameSnapshot: '',
+    referenceSnapshot: '',
+    quantity: '1',
+    unitPriceSnapshot: '',
+    discountAmount: '0',
+    tagsText: '',
+  })
+
+  useEffect(() => {
+    if (selection.mode !== 'service') return
+    setServiceForm({
+      name: selectedService?.name ?? '',
+      description: selectedService?.description ?? '',
+      note: selectedService?.note ?? '',
+      status: (selectedService?.status ?? 'DRAFT') as WorkOrderService['status'],
+      tagsText: (selectedService?.tags ?? []).join(', '),
+      position: String(selectedService?.position ?? services.length),
+    })
+  }, [selection, selectedService, services.length])
+
+  useEffect(() => {
+    if (selection.mode !== 'labor') return
+    setLaborForm({
+      name: selectedLabor?.name ?? '',
+      description: selectedLabor?.description ?? '',
+      status: (selectedLabor?.status ?? 'PENDING') as WorkOrderServiceLabor['status'],
+      mechanicId: selectedLabor?.mechanicId ?? '',
+      estimatedMinutes:
+        selectedLabor?.estimatedMinutes !== null && selectedLabor?.estimatedMinutes !== undefined
+          ? String(selectedLabor.estimatedMinutes)
+          : '',
+      billedMinutes:
+        selectedLabor?.billedMinutes !== null && selectedLabor?.billedMinutes !== undefined
+          ? String(selectedLabor.billedMinutes)
+          : '',
+      rateSnapshot: selectedLabor?.rateSnapshot != null ? String(selectedLabor.rateSnapshot) : '',
+      discountAmount: selectedLabor?.discountAmount != null ? String(selectedLabor.discountAmount) : '',
+      tagsText: (selectedLabor?.tags ?? []).join(', '),
+    })
+  }, [selection, selectedLabor])
+
+  useEffect(() => {
+    if (selection.mode !== 'part') return
+    setPartForm({
+      serviceId:
+        selectedPart?.serviceId ?? selection.presetServiceId ?? '',
+      laborId:
+        selectedPart?.laborId ?? selection.presetLaborId ?? '',
+      inventoryItemId: selectedPart?.inventoryItemId ?? '',
+      nameSnapshot: selectedPart?.nameSnapshot ?? '',
+      referenceSnapshot: selectedPart?.referenceSnapshot ?? '',
+      quantity: selectedPart ? String(selectedPart.quantity) : '1',
+      unitPriceSnapshot:
+        selectedPart?.unitPriceSnapshot != null ? String(selectedPart.unitPriceSnapshot) : '',
+      discountAmount:
+        selectedPart?.discountAmount != null ? String(selectedPart.discountAmount) : '0',
+      tagsText: (selectedPart?.tags ?? []).join(', '),
+    })
+  }, [selection, selectedPart])
+
+  const invalidateOrderQueries = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.workOrderServices(workOrderId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.workOrderParts(workOrderId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.workOrderDetail(workOrderId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.inventory }),
+    ])
+    if (laborServiceId) {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.workOrderServiceLabors(workOrderId, laborServiceId),
+      })
+    }
+  }
+
+  const serviceSaveMutation = useMutation({
+    mutationFn: async () => {
+      const payload = {
+        name: serviceForm.name,
+        description: serviceForm.description || undefined,
+        note: serviceForm.note || undefined,
+        status: serviceForm.status,
+        tags: parseTagsInput(serviceForm.tagsText),
+        position: Number(serviceForm.position || 0),
+      }
+      if (selectedService) {
+        return updateWorkOrderServiceRequest(workOrderId, selectedService.id, payload)
+      }
+      return createWorkOrderServiceRequest(workOrderId, payload)
+    },
+    onMutate: async () => {
+      if (!selectedService) return undefined
+      const key = queryKeys.workOrderServices(workOrderId)
+      const previous = queryClient.getQueryData<WorkOrderService[]>(key)
+      queryClient.setQueryData<WorkOrderService[]>(key, (current = []) =>
+        current.map((item) =>
+          item.id === selectedService.id
+            ? {
+                ...item,
+                name: serviceForm.name,
+                description: serviceForm.description || null,
+                note: serviceForm.note || null,
+                status: serviceForm.status,
+                tags: parseTagsInput(serviceForm.tagsText),
+                position: Number(serviceForm.position || 0),
+              }
+            : item,
+        ),
+      )
+      return { key, previous }
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(context.key, context.previous)
+    },
+    onSuccess: async () => {
+      await invalidateOrderQueries()
+    },
+  })
+
+  const serviceDeleteMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedService) throw new Error('No service selected')
+      return deleteWorkOrderServiceRequest(workOrderId, selectedService.id)
+    },
+    onSuccess: async () => {
+      await invalidateOrderQueries()
+      onCloseOverlay()
+    },
+  })
+
+  const laborSaveMutation = useMutation({
+    mutationFn: async () => {
+      const serviceId = selection.mode === 'labor' ? selection.serviceId : null
+      if (!serviceId) throw new Error('No service selected for labor')
+      const payload = {
+        name: laborForm.name,
+        description: laborForm.description || undefined,
+        status: laborForm.status,
+        mechanicId: laborForm.mechanicId || null,
+        estimatedMinutes: laborForm.estimatedMinutes ? Number(laborForm.estimatedMinutes) : null,
+        billedMinutes: laborForm.billedMinutes ? Number(laborForm.billedMinutes) : null,
+        rateSnapshot: laborForm.rateSnapshot || null,
+        discountAmount: laborForm.discountAmount || null,
+        tags: parseTagsInput(laborForm.tagsText),
+      }
+      if (selectedLabor) {
+        return updateWorkOrderServiceLaborRequest(workOrderId, serviceId, selectedLabor.id, payload)
+      }
+      return createWorkOrderServiceLaborRequest(workOrderId, serviceId, payload)
+    },
+    onMutate: async () => {
+      if (!selectedLabor || selection.mode !== 'labor' || !selection.serviceId) return undefined
+      const key = queryKeys.workOrderServiceLabors(workOrderId, selection.serviceId)
+      const previous = queryClient.getQueryData<WorkOrderServiceLabor[]>(key)
+      queryClient.setQueryData<WorkOrderServiceLabor[]>(key, (current = []) =>
+        current.map((item) =>
+          item.id === selectedLabor.id
+            ? {
+                ...item,
+                name: laborForm.name,
+                description: laborForm.description || null,
+                status: laborForm.status,
+                mechanicId: laborForm.mechanicId || null,
+                estimatedMinutes: laborForm.estimatedMinutes ? Number(laborForm.estimatedMinutes) : null,
+                billedMinutes: laborForm.billedMinutes ? Number(laborForm.billedMinutes) : null,
+                rateSnapshot: laborForm.rateSnapshot || null,
+                discountAmount: laborForm.discountAmount || null,
+                tags: parseTagsInput(laborForm.tagsText),
+              }
+            : item,
+        ),
+      )
+      return { key, previous }
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(context.key, context.previous)
+    },
+    onSuccess: async () => {
+      await invalidateOrderQueries()
+    },
+  })
+
+  const laborDeleteMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedLabor || selection.mode !== 'labor' || !selection.serviceId) throw new Error('No labor selected')
+      return deleteWorkOrderServiceLaborRequest(workOrderId, selection.serviceId, selectedLabor.id)
+    },
+    onSuccess: async () => {
+      await invalidateOrderQueries()
+      onCloseOverlay()
+    },
+  })
+
+  const partSaveMutation = useMutation({
+    mutationFn: async () => {
+      const payload = {
+        serviceId: partForm.serviceId || null,
+        laborId: partForm.laborId || null,
+        nameSnapshot: partForm.nameSnapshot || undefined,
+        referenceSnapshot: partForm.referenceSnapshot || null,
+        quantity: partForm.quantity,
+        unitPriceSnapshot: partForm.unitPriceSnapshot || null,
+        discountAmount: partForm.discountAmount || null,
+        tags: parseTagsInput(partForm.tagsText),
+      }
+
+      if (selectedPart) {
+        return updateWorkOrderPartRequest(workOrderId, selectedPart.id, payload)
+      }
+
+      return createWorkOrderPartRequest(workOrderId, {
+        ...payload,
+        inventoryItemId: partForm.inventoryItemId || null,
+        nameSnapshot: partForm.inventoryItemId ? undefined : partForm.nameSnapshot,
+        referenceSnapshot: partForm.inventoryItemId ? undefined : partForm.referenceSnapshot || null,
+      })
+    },
+    onMutate: async () => {
+      if (!selectedPart) return undefined
+      const key = queryKeys.workOrderParts(workOrderId)
+      const previous = queryClient.getQueryData<WorkOrderPart[]>(key)
+      queryClient.setQueryData<WorkOrderPart[]>(key, (current = []) =>
+        current.map((item) =>
+          item.id === selectedPart.id
+            ? {
+                ...item,
+                serviceId: partForm.serviceId || null,
+                laborId: partForm.laborId || null,
+                nameSnapshot: partForm.nameSnapshot || item.nameSnapshot,
+                referenceSnapshot: partForm.referenceSnapshot || null,
+                quantity: partForm.quantity,
+                unitPriceSnapshot: partForm.unitPriceSnapshot || null,
+                discountAmount: partForm.discountAmount || null,
+                tags: parseTagsInput(partForm.tagsText),
+              }
+            : item,
+        ),
+      )
+      return { key, previous }
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(context.key, context.previous)
+    },
+    onSuccess: async () => {
+      await invalidateOrderQueries()
+    },
+  })
+
+  const partDeleteMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedPart) throw new Error('No part selected')
+      return deleteWorkOrderPartRequest(workOrderId, selectedPart.id)
+    },
+    onSuccess: async () => {
+      await invalidateOrderQueries()
+      onCloseOverlay()
+    },
+  })
+
+  const panelTitle = useMemo(() => {
+    switch (selection.mode) {
+      case 'work-order':
+        return 'Orden de trabajo'
+      case 'customer':
+        return 'Cliente'
+      case 'vehicle':
+        return 'Vehículo'
+      case 'service':
+        return selectedService ? `Servicio · ${selectedService.name}` : 'Nuevo servicio'
+      case 'labor':
+        return selectedLabor ? `Labor · ${selectedLabor.name}` : 'Nueva labor'
+      case 'part':
+        return selectedPart ? `Material · ${selectedPart.nameSnapshot}` : 'Nuevo material'
+      default:
+        return 'Detalle'
+    }
+  }, [selection.mode, selectedService, selectedLabor, selectedPart])
+
+  const selectedServiceLabors = laborsQuery.data ?? []
+  const canAutosaveService = Boolean(selectedService)
+  const canAutosaveLabor = Boolean(selectedLabor)
+  const canAutosavePart = Boolean(selectedPart)
+
+  const triggerServiceAutosave = () => {
+    if (!canAutosaveService || serviceSaveMutation.isPending) return
+    serviceSaveMutation.mutate()
+  }
+  const triggerLaborAutosave = () => {
+    if (!canAutosaveLabor || laborSaveMutation.isPending) return
+    laborSaveMutation.mutate()
+  }
+  const triggerPartAutosave = () => {
+    if (!canAutosavePart || partSaveMutation.isPending) return
+    partSaveMutation.mutate()
+  }
+
+  const panelBody = (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
+        <div className="min-w-0">
+          <h3 className="truncate text-lg font-semibold text-slate-900">{panelTitle}</h3>
+        </div>
+        <div className="flex items-center gap-2">
+          {isMobile && selection.mode !== 'work-order' ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setMobileDetent((prev) => (prev === 'peek' ? 'expanded' : 'peek'))}
+            >
+              <ChevronsUpDown className="h-4 w-4" />
+              {mobileDetent === 'peek' ? 'Expandir' : 'Minimizar'}
+            </Button>
+          ) : null}
+          {!isMobile && overlaySelection ? (
+            <Button size="icon" variant="ghost" onClick={onCloseOverlay}>
+              <X className="h-4 w-4" />
+              <span className="sr-only">Cerrar panel contextual</span>
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        {selection.mode === 'work-order' ? (
+          <div className="space-y-3 rounded-xl border bg-white p-4">
+            <PanelField label="ID" value={order.id} />
+            <PanelField label="Estado" value={order.status} />
+            <PanelField label="Creada" value={formatDate(order.createdAt)} />
+            <PanelField label="Cliente" value={order.customer?.name ?? 'Sin asignar'} />
+            <PanelField label="Vehículo" value={order.vehicle?.plate ?? 'Sin asignar'} />
+            <PanelField label="KM" value={order.km != null ? String(order.km) : '-'} />
+            <PanelField label="Combustible" value={order.fuelLevel != null ? `${order.fuelLevel}%` : '-'} />
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">Notas</p>
+              <div className="rounded-lg border bg-muted/20 p-3 text-sm">{order.notes || '-'}</div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Edición de OT/cliente/vehículo completa pendiente de endpoints de actualización dedicados.
+            </p>
+          </div>
+        ) : null}
+
+        {selection.mode === 'customer' ? (
+          <div className="space-y-3 rounded-xl border bg-white p-4">
+            <PanelField label="Nombre" value={order.customer?.name ?? '-'} />
+            <PanelField label="Teléfono" value={order.customer?.phone ?? '-'} />
+            <PanelField label="Email" value={order.customer?.email ?? '-'} />
+          </div>
+        ) : null}
+
+        {selection.mode === 'vehicle' ? (
+          <div className="space-y-3 rounded-xl border bg-white p-4">
+            <PanelField label="Matrícula" value={order.vehicle?.plate ?? '-'} />
+            <PanelField
+              label="Marca/Modelo"
+              value={[order.vehicle?.brand, order.vehicle?.model].filter(Boolean).join(' ') || '-'}
+            />
+            <PanelField label="VIN" value={order.vehicle?.vin ?? '-'} />
+          </div>
+        ) : null}
+
+        {selection.mode === 'service' ? (
+          <form
+            className="space-y-4 rounded-xl border bg-white p-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              serviceSaveMutation.mutate()
+            }}
+          >
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Nombre</label>
+              <input
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={serviceForm.name}
+                onChange={(event) => setServiceForm((prev) => ({ ...prev, name: event.target.value }))}
+                onBlur={triggerServiceAutosave}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Descripción</label>
+              <textarea
+                className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={serviceForm.description}
+                onChange={(event) => setServiceForm((prev) => ({ ...prev, description: event.target.value }))}
+                onBlur={triggerServiceAutosave}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Nota</label>
+              <textarea
+                className="min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={serviceForm.note}
+                onChange={(event) => setServiceForm((prev) => ({ ...prev, note: event.target.value }))}
+                onBlur={triggerServiceAutosave}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Estado</label>
+                <select
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={serviceForm.status}
+                  onChange={(event) => {
+                    setServiceForm((prev) => ({ ...prev, status: event.target.value as WorkOrderService['status'] }))
+                    if (canAutosaveService) {
+                      setTimeout(triggerServiceAutosave, 0)
+                    }
+                  }}
+                >
+                  <option value="DRAFT">DRAFT</option>
+                  <option value="IN_PROGRESS">IN_PROGRESS</option>
+                  <option value="DONE">DONE</option>
+                  <option value="CANCELLED">CANCELLED</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Posición</label>
+                <input
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  type="number"
+                  min={0}
+                  value={serviceForm.position}
+                  onChange={(event) => setServiceForm((prev) => ({ ...prev, position: event.target.value }))}
+                  onBlur={triggerServiceAutosave}
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Tags (coma separada)</label>
+              <input
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={serviceForm.tagsText}
+                onChange={(event) => setServiceForm((prev) => ({ ...prev, tagsText: event.target.value }))}
+                onBlur={triggerServiceAutosave}
+              />
+            </div>
+            <div className="flex flex-wrap justify-between gap-2">
+              <div>
+                {selectedService ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={serviceDeleteMutation.isPending}
+                    onClick={async () => {
+                      const shouldDelete = await confirm({
+                        tone: 'danger',
+                        title: 'Eliminar servicio',
+                        description: `¿Eliminar servicio "${selectedService.name}"?`,
+                        confirmAction: { label: 'Eliminar', variant: 'destructive' },
+                      })
+                      if (!shouldDelete) return
+                      serviceDeleteMutation.mutate()
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Eliminar
+                  </Button>
+                ) : null}
+              </div>
+              {!selectedService ? (
+                <Button type="submit" disabled={serviceSaveMutation.isPending}>
+                  {serviceSaveMutation.isPending ? 'Guardando...' : 'Crear servicio'}
+                </Button>
+              ) : null}
+            </div>
+            {serviceSaveMutation.error ? <p className="text-sm text-destructive">{serviceSaveMutation.error.message}</p> : null}
+            {serviceDeleteMutation.error ? <p className="text-sm text-destructive">{serviceDeleteMutation.error.message}</p> : null}
+          </form>
+        ) : null}
+
+        {selection.mode === 'labor' ? (
+          <form
+            className="space-y-4 rounded-xl border bg-white p-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              laborSaveMutation.mutate()
+            }}
+          >
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Nombre</label>
+              <input
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={laborForm.name}
+                onChange={(event) => setLaborForm((prev) => ({ ...prev, name: event.target.value }))}
+                onBlur={triggerLaborAutosave}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Descripción</label>
+              <textarea
+                className="min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={laborForm.description}
+                onChange={(event) => setLaborForm((prev) => ({ ...prev, description: event.target.value }))}
+                onBlur={triggerLaborAutosave}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Estado</label>
+                <select
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={laborForm.status}
+                  onChange={(event) => {
+                    setLaborForm((prev) => ({ ...prev, status: event.target.value as WorkOrderServiceLabor['status'] }))
+                    if (canAutosaveLabor) {
+                      setTimeout(triggerLaborAutosave, 0)
+                    }
+                  }}
+                >
+                  <option value="PENDING">PENDING</option>
+                  <option value="IN_PROGRESS">IN_PROGRESS</option>
+                  <option value="DONE">DONE</option>
+                  <option value="CANCELLED">CANCELLED</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">MechanicId (opcional)</label>
+                <select
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={laborForm.mechanicId}
+                  onChange={(event) => {
+                    setLaborForm((prev) => ({ ...prev, mechanicId: event.target.value }))
+                    if (canAutosaveLabor) {
+                      setTimeout(triggerLaborAutosave, 0)
+                    }
+                  }}
+                >
+                  <option value="">Sin asignar</option>
+                  {(assignableUsersQuery.data ?? []).map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.email} ({user.role})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Min. estimados</label>
+                <input
+                  type="number"
+                  min={0}
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={laborForm.estimatedMinutes}
+                  onChange={(event) => setLaborForm((prev) => ({ ...prev, estimatedMinutes: event.target.value }))}
+                  onBlur={triggerLaborAutosave}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Min. facturables</label>
+                <input
+                  type="number"
+                  min={0}
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={laborForm.billedMinutes}
+                  onChange={(event) => setLaborForm((prev) => ({ ...prev, billedMinutes: event.target.value }))}
+                  onBlur={triggerLaborAutosave}
+                />
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Tarifa</label>
+                <input
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={laborForm.rateSnapshot}
+                  onChange={(event) => setLaborForm((prev) => ({ ...prev, rateSnapshot: event.target.value }))}
+                  onBlur={triggerLaborAutosave}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Descuento</label>
+                <input
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={laborForm.discountAmount}
+                  onChange={(event) => setLaborForm((prev) => ({ ...prev, discountAmount: event.target.value }))}
+                  onBlur={triggerLaborAutosave}
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Tags</label>
+              <input
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={laborForm.tagsText}
+                onChange={(event) => setLaborForm((prev) => ({ ...prev, tagsText: event.target.value }))}
+                onBlur={triggerLaborAutosave}
+              />
+            </div>
+            <div className="flex flex-wrap justify-between gap-2">
+              <div>
+                {selectedLabor ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={laborDeleteMutation.isPending}
+                    onClick={async () => {
+                      const shouldDelete = await confirm({
+                        tone: 'danger',
+                        title: 'Eliminar labor',
+                        description: `¿Eliminar labor "${selectedLabor.name}"?`,
+                        confirmAction: { label: 'Eliminar', variant: 'destructive' },
+                      })
+                      if (!shouldDelete) return
+                      laborDeleteMutation.mutate()
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Eliminar
+                  </Button>
+                ) : null}
+              </div>
+              {!selectedLabor ? (
+                <Button type="submit" disabled={laborSaveMutation.isPending}>
+                  {laborSaveMutation.isPending ? 'Guardando...' : 'Crear labor'}
+                </Button>
+              ) : null}
+            </div>
+            {laborSaveMutation.error ? <p className="text-sm text-destructive">{laborSaveMutation.error.message}</p> : null}
+            {laborDeleteMutation.error ? <p className="text-sm text-destructive">{laborDeleteMutation.error.message}</p> : null}
+          </form>
+        ) : null}
+
+        {selection.mode === 'part' ? (
+          <form
+            className="space-y-4 rounded-xl border bg-white p-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              partSaveMutation.mutate()
+            }}
+          >
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Servicio</label>
+              <select
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={partForm.serviceId}
+                onChange={(event) => {
+                  setPartForm((prev) => ({ ...prev, serviceId: event.target.value, laborId: '' }))
+                  if (canAutosavePart) {
+                    setTimeout(triggerPartAutosave, 0)
+                  }
+                }}
+              >
+                <option value="">Adicional OT</option>
+                {services.map((service) => (
+                  <option key={service.id} value={service.id}>
+                    {service.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Labor (opcional)</label>
+              <select
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={partForm.laborId}
+                onChange={(event) => {
+                  setPartForm((prev) => ({ ...prev, laborId: event.target.value }))
+                  if (canAutosavePart) {
+                    setTimeout(triggerPartAutosave, 0)
+                  }
+                }}
+              >
+                <option value="">Sin labor</option>
+                {selectedServiceLabors
+                  .filter((labor) => !partForm.serviceId || labor.serviceId === partForm.serviceId)
+                  .map((labor) => (
+                    <option key={labor.id} value={labor.id}>
+                      {labor.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            {!selectedPart ? (
+              <>
+                <div className="space-y-1">
+                  <label className="text-sm font-medium">Ítem inventario (opcional)</label>
+                  <select
+                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                    value={partForm.inventoryItemId}
+                    onChange={(event) => {
+                      const inventoryItemId = event.target.value
+                      const selectedInv = (inventoryQuery.data ?? []).find((item) => item.id === inventoryItemId)
+                      setPartForm((prev) => ({
+                        ...prev,
+                        inventoryItemId,
+                        nameSnapshot: inventoryItemId ? selectedInv?.material.name ?? prev.nameSnapshot : prev.nameSnapshot,
+                        referenceSnapshot: inventoryItemId ? selectedInv?.material.sku ?? prev.referenceSnapshot : prev.referenceSnapshot,
+                      }))
+                    }}
+                  >
+                    <option value="">Pieza no inventariada</option>
+                    {(inventoryQuery.data ?? []).map((item: InventoryItem) => (
+                      <option key={item.id} value={item.id}>
+                        {item.material.sku} · {item.material.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {!partForm.inventoryItemId ? (
+                  <>
+                    <div className="space-y-1">
+                      <label className="text-sm font-medium">Nombre</label>
+                      <input
+                        className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        value={partForm.nameSnapshot}
+                        onChange={(event) => setPartForm((prev) => ({ ...prev, nameSnapshot: event.target.value }))}
+                        onBlur={triggerPartAutosave}
+                        required={!partForm.inventoryItemId}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-sm font-medium">Referencia</label>
+                      <input
+                        className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        value={partForm.referenceSnapshot}
+                        onChange={(event) => setPartForm((prev) => ({ ...prev, referenceSnapshot: event.target.value }))}
+                        onBlur={triggerPartAutosave}
+                      />
+                    </div>
+                  </>
+                ) : null}
+              </>
+            ) : (
+              <div className="rounded-lg border bg-muted/20 p-3 text-sm">
+                <p className="font-medium">{selectedPart.nameSnapshot}</p>
+                <p className="text-muted-foreground">{selectedPart.referenceSnapshot ?? 'Sin referencia'}</p>
+                {selectedPart.inventoryItemId ? (
+                  <p className="mt-1 text-xs text-primary">Pieza inventariada (inventoryItemId: {selectedPart.inventoryItemId})</p>
+                ) : null}
+              </div>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Cantidad</label>
+                <input
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={partForm.quantity}
+                  onChange={(event) => setPartForm((prev) => ({ ...prev, quantity: event.target.value }))}
+                  onBlur={triggerPartAutosave}
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Precio</label>
+                <input
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={partForm.unitPriceSnapshot}
+                  onChange={(event) => setPartForm((prev) => ({ ...prev, unitPriceSnapshot: event.target.value }))}
+                  onBlur={triggerPartAutosave}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Descuento</label>
+                <input
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={partForm.discountAmount}
+                  onChange={(event) => setPartForm((prev) => ({ ...prev, discountAmount: event.target.value }))}
+                  onBlur={triggerPartAutosave}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Tags</label>
+              <input
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={partForm.tagsText}
+                onChange={(event) => setPartForm((prev) => ({ ...prev, tagsText: event.target.value }))}
+                onBlur={triggerPartAutosave}
+              />
+            </div>
+
+            {selectedPart ? (
+              <div className="rounded-lg border bg-muted/20 p-3 text-sm">
+                <PanelField label="Subtotal actual" value={formatCurrency(selectedPart.subtotalSnapshot)} />
+                <PanelField label="Stock effect" value={selectedPart.stockEffect} />
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap justify-between gap-2">
+              <div>
+                {selectedPart ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={partDeleteMutation.isPending}
+                    onClick={async () => {
+                      const shouldDelete = await confirm({
+                        tone: 'danger',
+                        title: 'Eliminar material',
+                        description: `¿Eliminar "${selectedPart.nameSnapshot}"?`,
+                        confirmAction: { label: 'Eliminar', variant: 'destructive' },
+                      })
+                      if (!shouldDelete) return
+                      partDeleteMutation.mutate()
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Eliminar
+                  </Button>
+                ) : null}
+              </div>
+              {!selectedPart ? (
+                <Button type="submit" disabled={partSaveMutation.isPending}>
+                  {partSaveMutation.isPending ? 'Guardando...' : 'Crear material'}
+                </Button>
+              ) : null}
+            </div>
+            {partSaveMutation.error ? <p className="text-sm text-destructive">{partSaveMutation.error.message}</p> : null}
+            {partDeleteMutation.error ? <p className="text-sm text-destructive">{partDeleteMutation.error.message}</p> : null}
+          </form>
+        ) : null}
+      </div>
+    </div>
+  )
+
+  const basePanelBody = (
+    <div className="flex h-full flex-col">
+      <div className="border-b px-4 py-3">
+        <h3 className="truncate text-lg font-semibold text-slate-900">Orden de trabajo</h3>
+      </div>
+      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        <div className="space-y-3 rounded-xl border bg-white p-4">
+          <PanelField label="ID" value={order.id} />
+          <PanelField label="Estado" value={order.status} />
+          <PanelField label="Creada" value={formatDate(order.createdAt)} />
+          <PanelField label="Cliente" value={order.customer?.name ?? 'Sin asignar'} />
+          <PanelField label="Vehículo" value={order.vehicle?.plate ?? 'Sin asignar'} />
+          <PanelField label="KM" value={order.km != null ? String(order.km) : '-'} />
+          <PanelField label="Combustible" value={order.fuelLevel != null ? `${order.fuelLevel}%` : '-'} />
+          <div className="space-y-1">
+            <p className="text-sm text-muted-foreground">Notas</p>
+            <div className="rounded-lg border bg-muted/20 p-3 text-sm">{order.notes || '-'}</div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Edición de OT/cliente/vehículo completa pendiente de endpoints de actualización dedicados.
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+
+  if (!isMobile) {
+    return (
+      <aside className="hidden h-full min-w-0 xl:block">
+        <div className="relative h-full overflow-hidden border-l bg-white">
+          {showDesktopResizeHandle && onDesktopWidthChange ? (
+            <button
+              type="button"
+              aria-label="Redimensionar panel lateral"
+              className="absolute inset-y-0 left-0 z-30 hidden w-3 -translate-x-1.5 cursor-col-resize bg-transparent xl:block"
+              onDoubleClick={() => onDesktopWidthChange(380)}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return
+                event.preventDefault()
+
+                const startX = event.clientX
+                const startWidth = desktopWidth
+
+                document.body.classList.add('cursor-col-resize', 'select-none')
+
+                const onMove = (moveEvent: PointerEvent) => {
+                  const deltaX = moveEvent.clientX - startX
+                  const next = Math.min(
+                    desktopMaxWidth,
+                    Math.max(desktopMinWidth, Math.round(startWidth - deltaX)),
+                  )
+                  onDesktopWidthChange(next)
+                }
+
+                const cleanup = () => {
+                  window.removeEventListener('pointermove', onMove)
+                  window.removeEventListener('pointerup', onUp)
+                  window.removeEventListener('pointercancel', onUp)
+                  document.body.classList.remove('cursor-col-resize', 'select-none')
+                  if (resizeCleanupRef.current === cleanup) {
+                    resizeCleanupRef.current = null
+                  }
+                }
+
+                const onUp = () => {
+                  cleanup()
+                }
+
+                resizeCleanupRef.current?.()
+                resizeCleanupRef.current = cleanup
+                window.addEventListener('pointermove', onMove)
+                window.addEventListener('pointerup', onUp, { once: true })
+                window.addEventListener('pointercancel', onUp, { once: true })
+              }}
+            >
+              <span className="sr-only">Arrastrar para cambiar ancho</span>
+              <span className="absolute inset-y-6 left-1/2 w-px -translate-x-1/2 bg-border/60" />
+            </button>
+          ) : null}
+          <div className="absolute inset-0">{basePanelBody}</div>
+          <div
+            className={cn(
+              'absolute inset-0 bg-white transition duration-200',
+              overlaySelection
+                ? 'translate-x-0 opacity-100'
+                : 'pointer-events-none translate-x-4 opacity-0',
+            )}
+            aria-hidden={!overlaySelection}
+          >
+            {overlaySelection ? panelBody : null}
+          </div>
+        </div>
+      </aside>
+    )
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next)
+        if (!next) onCloseOverlay()
+      }}
+    >
+      <SheetContent
+        side="bottom"
+        className={
+          mobileDetent === 'peek'
+            ? 'h-[42vh] rounded-t-2xl border-t p-0'
+            : 'h-[88vh] rounded-t-2xl border-t p-0'
+        }
+      >
+        <SheetHeader className="sr-only">
+          <SheetTitle>{panelTitle}</SheetTitle>
+        </SheetHeader>
+        <div className="mx-auto mt-2 h-1.5 w-12 rounded-full bg-muted" />
+        {panelBody}
+      </SheetContent>
+    </Sheet>
+  )
+}

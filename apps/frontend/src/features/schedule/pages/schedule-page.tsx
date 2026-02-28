@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { FormModal } from '@/shared/ui/form-modal'
+import { PageContainer } from '@/shared/ui/page-container'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
@@ -23,6 +24,7 @@ import type { Appointment } from '@/features/appointments/model/types'
 import { AppointmentForm } from '@/features/appointments/components/appointment-form'
 import { FullCalendarShell } from '@/features/schedule/components/full-calendar-shell'
 import { formatDate } from '@/shared/lib/format'
+import { useAppAlert } from '@/shared/ui/use-app-alert'
 
 type CalendarView = 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay' | 'listWeek'
 
@@ -44,6 +46,7 @@ function toLocalDateTimeInput(date: Date) {
 
 export function SchedulePage() {
   const navigate = useNavigate()
+  const { confirm } = useAppAlert()
   const calendarRef = useRef<FullCalendar | null>(null)
   const [currentView, setCurrentView] = useState<CalendarView>('dayGridMonth')
   const [calendarTitle, setCalendarTitle] = useState('Agenda')
@@ -210,7 +213,7 @@ export function SchedulePage() {
   }
 
   return (
-    <section className="space-y-4">
+    <PageContainer className="space-y-4">
       <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Agenda</h1>
@@ -321,8 +324,13 @@ export function SchedulePage() {
               onSubmit={(payload) =>
                 updateMutation.mutate({ id: selectedAppointment.id, payload: payload as any })
               }
-              onDelete={() => {
-                const ok = window.confirm('¿Eliminar esta cita?')
+              onDelete={async () => {
+                const ok = await confirm({
+                  tone: 'danger',
+                  title: 'Eliminar cita',
+                  description: '¿Eliminar esta cita?',
+                  confirmAction: { label: 'Eliminar', variant: 'destructive' },
+                })
                 if (!ok) return
                 deleteMutation.mutate(selectedAppointment.id)
               }}
@@ -415,6 +423,6 @@ export function SchedulePage() {
           }}
         />
       ) : null}
-    </section>
+    </PageContainer>
   )
 }

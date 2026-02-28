@@ -45,6 +45,9 @@ export type WorkOrderDetail = {
   customerId: string | null
   vehicleId: string | null
   status: WorkOrderStatus
+  priority?: WorkOrderPriority
+  tags: string[]
+  tagColors?: Record<string, WorkOrderTagColorKey>
   km?: number | null
   fuelLevel?: number | null
   notes?: string | null

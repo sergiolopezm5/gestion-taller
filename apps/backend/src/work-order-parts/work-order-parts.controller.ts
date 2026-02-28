@@ -10,18 +10,23 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
+import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
-import { ChangeWorkOrderPartQtyDto } from './dto/change-work-order-part-qty.dto';
 import { CreateWorkOrderPartDto } from './dto/create-work-order-part.dto';
+import { ReorderWorkOrderPartsDto } from './dto/reorder-work-order-parts.dto';
+import { UpdateWorkOrderPartDto } from './dto/update-work-order-part.dto';
 import { WorkOrderPartsService } from './work-order-parts.service';
 
 @Controller('work-orders/:workOrderId/parts')
-@UseGuards(JwtAuthGuard, TenantGuard)
+@UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
+@Roles('ADMIN')
 export class WorkOrderPartsController {
   constructor(private readonly workOrderPartsService: WorkOrderPartsService) {}
 
   @Get()
+  @Roles('ADMIN', 'MECHANIC')
   list(@TenantId() tenantId: string, @Param('workOrderId') workOrderId: string) {
     return this.workOrderPartsService.listByWorkOrder(tenantId, workOrderId);
   }
@@ -36,37 +41,25 @@ export class WorkOrderPartsController {
     return this.workOrderPartsService.create(tenantId, workOrderId, dto);
   }
 
-  @Patch(':partId/reserve')
-  reserve(
+  @Patch('reorder')
+  reorder(
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
-    @Param('partId') partId: string,
     @Body(new ValidationPipe({ transform: true, whitelist: true }))
-    dto: ChangeWorkOrderPartQtyDto,
+    dto: ReorderWorkOrderPartsDto,
   ) {
-    return this.workOrderPartsService.reserve(tenantId, workOrderId, partId, dto.qty);
+    return this.workOrderPartsService.reorder(tenantId, workOrderId, dto);
   }
 
-  @Patch(':partId/consume')
-  consume(
+  @Patch(':partId')
+  update(
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
     @Param('partId') partId: string,
     @Body(new ValidationPipe({ transform: true, whitelist: true }))
-    dto: ChangeWorkOrderPartQtyDto,
+    dto: UpdateWorkOrderPartDto,
   ) {
-    return this.workOrderPartsService.consume(tenantId, workOrderId, partId, dto.qty);
-  }
-
-  @Patch(':partId/release')
-  release(
-    @TenantId() tenantId: string,
-    @Param('workOrderId') workOrderId: string,
-    @Param('partId') partId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
-    dto: ChangeWorkOrderPartQtyDto,
-  ) {
-    return this.workOrderPartsService.release(tenantId, workOrderId, partId, dto.qty);
+    return this.workOrderPartsService.update(tenantId, workOrderId, partId, dto);
   }
 
   @Delete(':partId')

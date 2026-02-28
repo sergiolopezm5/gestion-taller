@@ -1,0 +1,81 @@
+import { WorkOrderServiceLaborStatus } from '@prisma/client';
+import { Transform } from 'class-transformer';
+import {
+  IsArray,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsString,
+  Matches,
+  Min,
+} from 'class-validator';
+
+const DECIMAL_INPUT_REGEX = /^-?\d+(\.\d+)?$/;
+
+function transformDecimalInput(value: unknown) {
+  if (value === null || value === undefined || value === '') return undefined;
+  return String(value);
+}
+
+export class CreateWorkOrderServiceLaborDto {
+  @IsString()
+  @IsNotEmpty()
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  mechanicId?: string | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  position?: number;
+
+  @IsOptional()
+  @IsEnum(WorkOrderServiceLaborStatus)
+  status?: WorkOrderServiceLaborStatus;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @Transform(({ value }) => (Array.isArray(value) ? value : undefined))
+  tags?: string[];
+
+  @IsOptional()
+  @IsObject()
+  tagColors?: Record<string, string>;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  estimatedMinutes?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  billedMinutes?: number | null;
+
+  @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  rateSnapshot?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  discountAmount?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  subtotalSnapshot?: string | null;
+}

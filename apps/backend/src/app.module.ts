@@ -16,6 +16,7 @@ import { SuppliersModule } from './suppliers/suppliers.module';
 import { MaterialsModule } from './materials/materials.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { WorkOrderPartsModule } from './work-order-parts/work-order-parts.module';
+import { WorkOrderServicesModule } from './work-order-services/work-order-services.module';
 import { ScheduleModule } from './schedule/schedule.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 
@@ -36,6 +37,7 @@ import { AppointmentsModule } from './appointments/appointments.module';
     MaterialsModule,
     InventoryModule,
     WorkOrderPartsModule,
+    WorkOrderServicesModule,
     ScheduleModule,
     AppointmentsModule,
   ],

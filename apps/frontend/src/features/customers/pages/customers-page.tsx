@@ -6,6 +6,7 @@ import { CreateCustomerForm } from '@/features/customers/components/create-custo
 import { CustomerList } from '@/features/customers/components/customer-list'
 import { queryKeys } from '@/shared/api/query-keys'
 import { FormModal } from '@/shared/ui/form-modal'
+import { PageContainer } from '@/shared/ui/page-container'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
 export function CustomersPage() {
@@ -19,7 +20,7 @@ export function CustomersPage() {
   })
 
   return (
-    <section className="space-y-4">
+    <PageContainer className="space-y-4">
       <header className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Clientes</h1>
         <Button onClick={() => setIsCreateOpen(true)}>Nuevo cliente</Button>
@@ -56,6 +57,6 @@ export function CustomersPage() {
       {customersQuery.isLoading ? <LoadingState label="Cargando clientes..." /> : null}
       {customersQuery.error ? <ErrorState message={customersQuery.error.message} /> : null}
       {customersQuery.data ? <CustomerList customers={customersQuery.data} /> : null}
-    </section>
+    </PageContainer>
   )
 }

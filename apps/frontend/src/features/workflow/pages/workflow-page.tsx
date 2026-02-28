@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MoreVertical, Plus, Search, Settings2, SlidersHorizontal } from 'lucide-react'
+import { MoreVertical, Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import {
@@ -54,7 +54,9 @@ import { KanbanBoard } from '@/shared/ui/kanban/kanban-board'
 import { KanbanCard } from '@/shared/ui/kanban/kanban-card'
 import { KanbanColumn } from '@/shared/ui/kanban/kanban-column'
 import type { KanbanItemsByColumn } from '@/shared/ui/kanban/types'
+import { PageContainer } from '@/shared/ui/page-container'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
+import { useAppAlert } from '@/shared/ui/use-app-alert'
 
 function normalizeCardsByColumn(data: WorkflowBoardResponse | undefined) {
   if (!data) return {} as KanbanItemsByColumn<WorkflowCard>
@@ -101,6 +103,7 @@ function mapUiViewModeToBackend(value: WorkflowViewSwitchValue): WorkflowViewMod
 
 export function WorkflowPage() {
   const { user } = useAuth()
+  const { confirm, prompt } = useAppAlert()
   const isAdmin = user?.role === 'ADMIN'
   const navigate = useNavigate()
 
@@ -552,15 +555,23 @@ export function WorkflowPage() {
   }
 
   if (loading) {
-    return <LoadingState label="Cargando workflow..." />
+    return (
+      <PageContainer>
+        <LoadingState label="Cargando workflow..." />
+      </PageContainer>
+    )
   }
 
   if (error) {
-    return <ErrorState message={error.message} />
+    return (
+      <PageContainer>
+        <ErrorState message={error.message} />
+      </PageContainer>
+    )
   }
 
   return (
-    <section className="space-y-4">
+    <PageContainer className="space-y-4">
       <header className="rounded-xl border bg-card p-4">
         <div className="space-y-4">
           <div>
@@ -697,8 +708,22 @@ export function WorkflowPage() {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem
-                                onClick={() => {
-                                  const nextName = window.prompt('Nuevo nombre de la columna', column.name)?.trim()
+                                onClick={async () => {
+                                  const nextName = await prompt({
+                                    tone: 'info',
+                                    title: 'Renombrar columna',
+                                    input: {
+                                      placeholder: 'Nuevo nombre',
+                                      defaultValue: column.name,
+                                      required: true,
+                                      validate: (value) => {
+                                        if (!value.trim()) return 'El nombre no puede estar vacío.'
+                                        if (value.trim() === column.name) return 'Introduce un nombre distinto.'
+                                        return null
+                                      },
+                                    },
+                                    confirmAction: { label: 'Guardar' },
+                                  })
                                   if (!nextName || nextName === column.name) return
                                   void handleRenameColumn(column.id, { name: nextName })
                                 }}
@@ -708,9 +733,15 @@ export function WorkflowPage() {
                               <DropdownMenuItem
                                 disabled={items.length > 0}
                                 className="text-destructive focus:text-destructive"
-                                onClick={() => {
+                                onClick={async () => {
                                   if (items.length > 0) return
-                                  if (!window.confirm(`¿Eliminar la columna \"${column.name}\"?`)) return
+                                  const shouldDelete = await confirm({
+                                    tone: 'danger',
+                                    title: 'Eliminar columna',
+                                    description: `¿Eliminar la columna "${column.name}"?`,
+                                    confirmAction: { label: 'Eliminar', variant: 'destructive' },
+                                  })
+                                  if (!shouldDelete) return
                                   void handleDeleteColumn(column.id)
                                 }}
                               >
@@ -839,6 +870,6 @@ export function WorkflowPage() {
           />
         </FormModal>
       ) : null}
-    </section>
+    </PageContainer>
   )
 }

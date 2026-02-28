@@ -1,0 +1,5 @@
+ALTER TABLE "WorkOrderServiceLabor"
+  ADD COLUMN IF NOT EXISTS "tagColors" JSONB NOT NULL DEFAULT '{}';
+
+ALTER TABLE "WorkOrderPart"
+  ADD COLUMN IF NOT EXISTS "tagColors" JSONB NOT NULL DEFAULT '{}';

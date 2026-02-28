@@ -1,0 +1,93 @@
+export type DecimalLike = string | number
+
+export type WorkOrderServiceStatus = 'DRAFT' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED'
+export type WorkOrderServiceLaborStatus = 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED'
+
+export type WorkOrderService = {
+  id: string
+  tenantId: string
+  workOrderId: string
+  name: string
+  description: string | null
+  note: string | null
+  status: WorkOrderServiceStatus
+  tags: string[]
+  position: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type WorkOrderServiceLabor = {
+  id: string
+  tenantId: string
+  workOrderId: string
+  serviceId: string
+  position: number
+  mechanicId: string | null
+  name: string
+  description: string | null
+  status: WorkOrderServiceLaborStatus
+  tags: string[]
+  tagColors?: Record<string, WorkflowTagColorKey>
+  estimatedMinutes: number | null
+  billedMinutes: number | null
+  rateSnapshot: DecimalLike | null
+  discountAmount: DecimalLike | null
+  subtotalSnapshot: DecimalLike | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type CreateWorkOrderServiceDto = {
+  name: string
+  description?: string
+  note?: string
+  tags?: string[]
+  position?: number
+}
+
+export type UpdateWorkOrderServiceDto = Partial<{
+  name: string
+  description: string | null
+  note: string | null
+  status: WorkOrderServiceStatus
+  tags: string[]
+  position: number
+}>
+
+export type CreateWorkOrderServiceLaborDto = {
+  name: string
+  description?: string
+  position?: number
+  mechanicId?: string | null
+  status?: WorkOrderServiceLaborStatus
+  tags?: string[]
+  tagColors?: Record<string, WorkflowTagColorKey>
+  estimatedMinutes?: number | null
+  billedMinutes?: number | null
+  rateSnapshot?: DecimalLike | null
+  discountAmount?: DecimalLike | null
+  subtotalSnapshot?: DecimalLike | null
+}
+
+export type UpdateWorkOrderServiceLaborDto = Partial<CreateWorkOrderServiceLaborDto>
+
+export type ReorderWorkOrderServiceLaborsDto = {
+  orderedIds: string[]
+}
+
+export type ReorderWorkOrderServicesDto = {
+  orderedIds: string[]
+}
+
+export type WorkflowTagColorKey =
+  | 'slate'
+  | 'gray'
+  | 'red'
+  | 'orange'
+  | 'amber'
+  | 'green'
+  | 'teal'
+  | 'blue'
+  | 'indigo'
+  | 'rose'

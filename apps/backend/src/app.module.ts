@@ -20,6 +20,7 @@ import { WorkOrderServicesModule } from './work-order-services/work-order-servic
 import { ScheduleModule } from './schedule/schedule.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { ServiceTemplatesModule } from './service-templates/service-templates.module';
+import { InspectionsModule } from './inspections/inspections.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { ServiceTemplatesModule } from './service-templates/service-templates.mo
     WorkOrderPartsModule,
     WorkOrderServicesModule,
     ServiceTemplatesModule,
+    InspectionsModule,
     ScheduleModule,
     AppointmentsModule,
   ],

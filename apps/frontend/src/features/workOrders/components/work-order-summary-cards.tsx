@@ -1,95 +1,493 @@
-import type { ReactNode } from 'react'
-import { Car, User } from 'lucide-react'
-import type { WorkOrderDetail } from '@/features/workOrders/model/types'
+import { useEffect, useMemo, useState } from 'react'
+import type { FocusEventHandler, ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Car, ClipboardPen, User, UserPen } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { getCustomersRequest } from '@/features/customers/api/customers-api'
+import type { Customer } from '@/features/customers/model/types'
+import { getVehiclesRequest } from '@/features/vehicles/api/vehicles-api'
+import type { Vehicle } from '@/features/vehicles/model/types'
+import { WorkOrderQuickCreateEntityDialog } from '@/features/workOrders/components/work-order-quick-create-entity-dialog'
+import { useOptimisticWorkOrderPatch } from '@/features/workOrders/hooks/use-optimistic-work-order-patches'
+import type { UpdateWorkOrderDto, WorkOrderDetail } from '@/features/workOrders/model/types'
+import { queryKeys } from '@/shared/api/query-keys'
+import { EntityPicker } from '@/shared/ui/entity-picker'
+import { cn } from '@/lib/utils'
 
 type Props = {
   order: WorkOrderDetail
-  onOpenCustomer: () => void
-  onOpenVehicle: () => void
   variant?: 'card' | 'inline'
 }
 
-function InfoCard({
+type EditableCard = 'customer' | 'vehicle' | 'notes' | 'meta'
+
+function formatFuelLabel(value?: number | null) {
+  return value != null ? `${value}%` : 'N/A'
+}
+
+function formatNotesPreview(value?: string | null) {
+  const trimmed = value?.trim()
+  if (!trimmed) return 'Sin notas'
+  const singleLine = trimmed.replace(/\s+/g, ' ')
+  return singleLine.length > 72 ? `${singleLine.slice(0, 69)}...` : singleLine
+}
+
+function normalizeText(value: string) {
+  return value.trim()
+}
+
+function parseOptionalInteger(raw: string) {
+  const value = raw.trim()
+  if (!value) return null
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed)) return null
+  return parsed
+}
+
+function CardContainer({
+  variant,
   icon,
   title,
   lines,
-  onClick,
-  variant = 'card',
+  expanded,
+  onActivate,
+  onMouseEnter,
+  onMouseLeave,
+  onBlurCapture,
+  onFocusCapture,
+  children,
 }: {
+  variant: 'card' | 'inline'
   icon: ReactNode
   title: string
   lines: string[]
-  onClick: () => void
-  variant?: 'card' | 'inline'
+  expanded: boolean
+  onActivate?: () => void
+  onMouseEnter?: () => void
+  onMouseLeave?: () => void
+  onBlurCapture?: FocusEventHandler<HTMLDivElement>
+  onFocusCapture?: FocusEventHandler<HTMLDivElement>
+  children?: ReactNode
 }) {
   const isInline = variant === 'inline'
+  const wrapperClassName = cn(
+    isInline
+      ? 'flex w-full items-start gap-3 rounded-lg border bg-white px-3 text-left transition'
+      : 'flex w-full items-start gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm transition',
+    expanded
+      ? (isInline ? 'min-h-[112px] py-3' : 'min-h-[148px]')
+      : (isInline ? 'min-h-[52px] items-center py-2.5' : 'min-h-[120px]'),
+    'hover:border-primary/40 hover:bg-blue-50/10',
+    expanded && 'border-primary/40 bg-blue-50/10',
+  )
+  const iconClassName = isInline
+    ? 'grid h-8 w-8 shrink-0 place-items-center rounded-md bg-blue-50 text-primary'
+    : 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-primary'
+
+  if (!expanded) {
+    return (
+      <button
+        type="button"
+        onClick={onActivate}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+        className={wrapperClassName}
+      >
+        <span className={iconClassName}>{icon}</span>
+        <div className="min-w-0 space-y-1">
+          <p className={cn(isInline ? 'truncate text-sm font-medium text-slate-900' : 'truncate font-semibold text-slate-900')}>
+            {title}
+          </p>
+          {lines.map((line, index) => (
+            <p
+              key={`${title}-${index}`}
+              className={cn(index === 0 && isInline ? 'truncate text-xs text-muted-foreground' : 'truncate text-sm text-muted-foreground')}
+            >
+              {line}
+            </p>
+          ))}
+        </div>
+      </button>
+    )
+  }
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={
-        isInline
-          ? 'flex w-full items-center gap-3 rounded-lg border bg-white px-3 py-2.5 text-left transition hover:border-primary/40 hover:bg-blue-50/10'
-          : 'flex w-full items-start gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:border-primary/40 hover:bg-blue-50/20'
-      }
+    <div
+      className={wrapperClassName}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      onBlurCapture={onBlurCapture}
+      onFocusCapture={onFocusCapture}
     >
-      <span
-        className={
-          isInline
-            ? 'grid h-8 w-8 shrink-0 place-items-center rounded-md bg-blue-50 text-primary'
-            : 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-primary'
-        }
-      >
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className={isInline ? 'truncate text-sm font-medium text-slate-900' : 'truncate font-semibold text-slate-900'}>
-          {title}
-        </p>
-        <p className="truncate text-xs text-muted-foreground">{lines[0] ?? ''}</p>
-        {!isInline && lines.slice(1).map((line, idx) => (
-          <p key={`${line}-${idx}`} className="truncate text-sm text-muted-foreground">
-            {line}
-          </p>
-        ))}
+      <span className={iconClassName}>{icon}</span>
+      <div className="min-w-0 flex-1 space-y-2">
+        <p className={cn(isInline ? 'text-sm font-medium text-slate-900' : 'font-semibold text-slate-900')}>{title}</p>
+        {children}
       </div>
-    </button>
+    </div>
   )
 }
 
-export function WorkOrderSummaryCards({
-  order,
-  onOpenCustomer,
-  onOpenVehicle,
-  variant = 'card',
-}: Props) {
-  const customer = order.customer
-  const vehicle = order.vehicle
-  const isInline = variant === 'inline'
+export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
+  const queryClient = useQueryClient()
+  const patchWorkOrder = useOptimisticWorkOrderPatch(order.id)
+  const [activeCard, setActiveCard] = useState<EditableCard | null>(null)
+  const [hoveredCard, setHoveredCard] = useState<EditableCard | null>(null)
+  const [notesDraft, setNotesDraft] = useState(order.notes ?? '')
+  const [kmDraft, setKmDraft] = useState(order.km != null ? String(order.km) : '')
+  const [fuelDraft, setFuelDraft] = useState(order.fuelLevel != null ? String(order.fuelLevel) : '')
+  const [quickCreate, setQuickCreate] = useState<
+    | { mode: 'customer'; initialValue: string }
+    | { mode: 'vehicle'; initialValue: string }
+    | null
+  >(null)
+
+  const customersQuery = useQuery({
+    queryKey: queryKeys.customers,
+    queryFn: getCustomersRequest,
+  })
+
+  const vehiclesQuery = useQuery({
+    queryKey: queryKeys.vehicles(),
+    queryFn: () => getVehiclesRequest(),
+  })
+
+  const customers = customersQuery.data ?? []
+  const vehicles = vehiclesQuery.data ?? []
+
+  const visibleVehicles = useMemo(
+    () => (order.customerId ? vehicles.filter((vehicle) => vehicle.customerId === order.customerId) : vehicles),
+    [order.customerId, vehicles],
+  )
+
+  useEffect(() => {
+    if (activeCard !== 'notes') {
+      setNotesDraft(order.notes ?? '')
+    }
+  }, [activeCard, order.notes])
+
+  useEffect(() => {
+    if (activeCard !== 'meta') {
+      setKmDraft(order.km != null ? String(order.km) : '')
+      setFuelDraft(order.fuelLevel != null ? String(order.fuelLevel) : '')
+    }
+  }, [activeCard, order.fuelLevel, order.km])
+
+  const isCustomerExpanded = activeCard === 'customer' || hoveredCard === 'customer'
+  const isVehicleExpanded = activeCard === 'vehicle' || hoveredCard === 'vehicle'
+  const isNotesExpanded = activeCard === 'notes' || hoveredCard === 'notes'
+  const isMetaExpanded = activeCard === 'meta' || hoveredCard === 'meta'
+
+  async function savePatch(payload: UpdateWorkOrderDto) {
+    if (Object.keys(payload).length === 0) return true
+    try {
+      await patchWorkOrder.mutateAsync(payload)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  async function handleCustomerSelect(nextCustomerId: string | null) {
+    const nextVehiclePayload: Pick<UpdateWorkOrderDto, 'vehicleId'> = {}
+    const currentVehicle = vehicles.find((vehicle) => vehicle.id === order.vehicleId)
+
+    if (order.vehicleId && (!nextCustomerId || currentVehicle?.customerId !== nextCustomerId)) {
+      nextVehiclePayload.vehicleId = null
+    }
+
+    const shouldUpdateCustomer = nextCustomerId !== order.customerId
+    if (!shouldUpdateCustomer && !('vehicleId' in nextVehiclePayload)) {
+      setActiveCard(null)
+      return
+    }
+
+    const saved = await savePatch({
+      ...(shouldUpdateCustomer ? { customerId: nextCustomerId } : {}),
+      ...nextVehiclePayload,
+    })
+    if (saved) setActiveCard(null)
+  }
+
+  async function handleVehicleSelect(nextVehicleId: string | null) {
+    if (!nextVehicleId) return
+    const vehicle = vehicles.find((item) => item.id === nextVehicleId)
+    if (!vehicle) return
+
+    const payload: UpdateWorkOrderDto = {}
+    if (nextVehicleId !== order.vehicleId) {
+      payload.vehicleId = nextVehicleId
+    }
+    if (vehicle.customerId !== order.customerId) {
+      payload.customerId = vehicle.customerId
+    }
+
+    const saved = await savePatch(payload)
+    if (saved) setActiveCard(null)
+  }
+
+  async function handleNotesSave() {
+    const nextNotes = normalizeText(notesDraft)
+    const currentNotes = normalizeText(order.notes ?? '')
+    if (nextNotes !== currentNotes) {
+      const saved = await savePatch({ notes: nextNotes || null })
+      if (!saved) return
+    }
+    setActiveCard(null)
+  }
+
+  async function handleMetaSave() {
+    const nextKm = parseOptionalInteger(kmDraft)
+    const nextFuel = parseOptionalInteger(fuelDraft)
+
+    if ((kmDraft.trim() && nextKm == null) || (fuelDraft.trim() && nextFuel == null)) {
+      return
+    }
+    if (nextFuel != null && (nextFuel < 0 || nextFuel > 100)) {
+      return
+    }
+
+    const payload: UpdateWorkOrderDto = {}
+    if (nextKm !== order.km) {
+      payload.km = nextKm
+    }
+    if (nextFuel !== order.fuelLevel) {
+      payload.fuelLevel = nextFuel
+    }
+
+    const saved = await savePatch(payload)
+    if (saved) setActiveCard(null)
+  }
+
+  function appendCustomerToCache(customer: Customer) {
+    queryClient.setQueryData<Customer[]>(queryKeys.customers, (current = []) => {
+      if (current.some((item) => item.id === customer.id)) return current
+      return [customer, ...current]
+    })
+  }
+
+  function appendVehicleToCache(vehicle: Vehicle) {
+    queryClient.setQueryData<Vehicle[]>(queryKeys.vehicles(), (current = []) => {
+      if (current.some((item) => item.id === vehicle.id)) return current
+      return [vehicle, ...current]
+    })
+  }
 
   return (
-    <div className={isInline ? 'grid gap-2 md:grid-cols-2' : 'grid gap-3 lg:grid-cols-2'}>
-      <InfoCard
-        variant={variant}
-        icon={<User className="h-5 w-5" />}
-        title={customer?.name ?? 'Cliente sin asignar'}
-        lines={[
-          customer?.phone || 'Sin teléfono',
-          customer?.email || 'Sin email',
-        ]}
-        onClick={onOpenCustomer}
-      />
-      <InfoCard
-        variant={variant}
-        icon={<Car className="h-5 w-5" />}
-        title={vehicle?.plate ?? 'Vehículo sin asignar'}
-        lines={[
-          [vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || 'Sin marca/modelo',
-          vehicle?.vin ? `VIN: ${vehicle.vin}` : 'VIN no disponible',
-        ]}
-        onClick={onOpenVehicle}
-      />
-    </div>
+    <>
+      <div className={cn(variant === 'inline' ? 'grid gap-2 md:grid-cols-2' : 'grid gap-3 lg:grid-cols-2')}>
+        <CardContainer
+          variant={variant}
+          icon={<User className="h-5 w-5" />}
+          title={order.customer?.name ?? 'Cliente sin asignar'}
+          lines={[order.customer?.phone || 'Sin teléfono', order.customer?.email || 'Sin email']}
+          expanded={isCustomerExpanded}
+          onActivate={() => setActiveCard('customer')}
+          onMouseEnter={() => setHoveredCard('customer')}
+          onMouseLeave={() => {
+            if (activeCard !== 'customer') setHoveredCard((current) => (current === 'customer' ? null : current))
+          }}
+          onFocusCapture={() => setActiveCard('customer')}
+        >
+          <div
+            onMouseDownCapture={() => setActiveCard('customer')}
+            onFocusCapture={() => setActiveCard('customer')}
+          >
+            <EntityPicker<Customer>
+              placeholder="Seleccionar cliente"
+              value={order.customerId}
+              items={customers}
+              getItemId={(customer) => customer.id}
+              getItemLabel={(customer) => customer.name}
+              getItemSearchText={(customer) =>
+                [customer.name, customer.phone ?? '', customer.email ?? ''].join(' ')
+              }
+              renderItem={(customer) => (
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{customer.name}</div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {customer.phone || customer.email || 'Sin teléfono/email'}
+                  </div>
+                </div>
+              )}
+              onSelect={handleCustomerSelect}
+              searchPlaceholder="Buscar cliente..."
+              emptyLabel="No hay clientes"
+              disabled={patchWorkOrder.isPending || customersQuery.isLoading}
+              createLabel={(search) => (search ? `Nuevo cliente "${search}"` : 'Nuevo cliente')}
+              onCreateNew={(search) => setQuickCreate({ mode: 'customer', initialValue: search ?? '' })}
+            />
+          </div>
+        </CardContainer>
+
+        <CardContainer
+          variant={variant}
+          icon={<Car className="h-5 w-5" />}
+          title={order.vehicle?.plate ?? 'Vehículo sin asignar'}
+          lines={[
+            [order.vehicle?.brand, order.vehicle?.model].filter(Boolean).join(' ') || 'Sin marca/modelo',
+            order.vehicle?.vin ? `VIN: ${order.vehicle.vin}` : 'VIN no disponible',
+          ]}
+          expanded={isVehicleExpanded}
+          onActivate={() => setActiveCard('vehicle')}
+          onMouseEnter={() => setHoveredCard('vehicle')}
+          onMouseLeave={() => {
+            if (activeCard !== 'vehicle') setHoveredCard((current) => (current === 'vehicle' ? null : current))
+          }}
+          onFocusCapture={() => setActiveCard('vehicle')}
+        >
+          <div
+            onMouseDownCapture={() => setActiveCard('vehicle')}
+            onFocusCapture={() => setActiveCard('vehicle')}
+          >
+            <EntityPicker<Vehicle>
+              placeholder="Seleccionar vehículo"
+              value={order.vehicleId}
+              items={visibleVehicles}
+              getItemId={(vehicle) => vehicle.id}
+              getItemLabel={(vehicle) => vehicle.plate}
+              getItemSearchText={(vehicle) =>
+                [vehicle.plate, vehicle.brand ?? '', vehicle.model ?? '', vehicle.vin ?? ''].join(' ')
+              }
+              renderItem={(vehicle) => (
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{vehicle.plate}</div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {[vehicle.brand, vehicle.model].filter(Boolean).join(' ') || 'Sin marca/modelo'}
+                  </div>
+                </div>
+              )}
+              onSelect={handleVehicleSelect}
+              searchPlaceholder="Buscar vehículo..."
+              emptyLabel={order.customerId ? 'No hay vehículos para este cliente' : 'No hay vehículos'}
+              disabled={patchWorkOrder.isPending || vehiclesQuery.isLoading}
+              createDisabled={!order.customerId}
+              createLabel={(search) => (search ? `Nuevo vehículo "${search}"` : 'Nuevo vehículo')}
+              onCreateNew={(search) => {
+                if (!order.customerId) return
+                setQuickCreate({ mode: 'vehicle', initialValue: search ?? '' })
+              }}
+            />
+            {!order.customerId ? (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Selecciona primero un cliente para crear un vehículo nuevo.
+              </p>
+            ) : null}
+          </div>
+        </CardContainer>
+
+        <CardContainer
+          variant={variant}
+          icon={<UserPen className="h-5 w-5" />}
+          title="Notas"
+          lines={[formatNotesPreview(order.notes)]}
+          expanded={isNotesExpanded}
+          onActivate={() => setActiveCard('notes')}
+          onMouseEnter={() => setHoveredCard('notes')}
+          onMouseLeave={() => {
+            if (activeCard !== 'notes') setHoveredCard((current) => (current === 'notes' ? null : current))
+          }}
+          onFocusCapture={() => setActiveCard('notes')}
+          onBlurCapture={(event) => {
+            const nextTarget = event.relatedTarget
+            if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return
+            void handleNotesSave()
+          }}
+        >
+          <textarea
+            value={notesDraft}
+            onChange={(event) => setNotesDraft(event.target.value)}
+            onFocus={() => setActiveCard('notes')}
+            placeholder="Añadir notas de recepción..."
+            className="min-h-[88px] w-full resize-none rounded-md border bg-white px-3 py-2 text-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          />
+        </CardContainer>
+
+        <CardContainer
+          variant={variant}
+          icon={<ClipboardPen className="h-5 w-5" />}
+          title="Datos OT"
+          lines={[`Kilómetros: ${order.km != null ? order.km : '-'}`, `Nivel combustible: ${formatFuelLabel(order.fuelLevel)}`]}
+          expanded={isMetaExpanded}
+          onActivate={() => setActiveCard('meta')}
+          onMouseEnter={() => setHoveredCard('meta')}
+          onMouseLeave={() => {
+            if (activeCard !== 'meta') setHoveredCard((current) => (current === 'meta' ? null : current))
+          }}
+          onFocusCapture={() => setActiveCard('meta')}
+          onBlurCapture={(event) => {
+            const nextTarget = event.relatedTarget
+            if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return
+            void handleMetaSave()
+          }}
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Kilómetros</label>
+              <Input
+                type="number"
+                min={0}
+                value={kmDraft}
+                onChange={(event) => setKmDraft(event.target.value)}
+                onFocus={() => setActiveCard('meta')}
+                placeholder="-"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Nivel combustible</label>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                value={fuelDraft}
+                onChange={(event) => setFuelDraft(event.target.value)}
+                onFocus={() => setActiveCard('meta')}
+                placeholder="N/A"
+              />
+            </div>
+          </div>
+        </CardContainer>
+      </div>
+
+      {quickCreate?.mode === 'customer' ? (
+        <WorkOrderQuickCreateEntityDialog
+          mode="customer"
+          open
+          initialValue={quickCreate.initialValue}
+          onOpenChange={(open) => {
+            if (!open) setQuickCreate(null)
+          }}
+          onCustomerCreated={(customer) => {
+            appendCustomerToCache(customer)
+            void savePatch({
+              customerId: customer.id,
+              ...(order.vehicleId ? { vehicleId: null } : {}),
+            })
+            setActiveCard(null)
+          }}
+        />
+      ) : null}
+
+      {quickCreate?.mode === 'vehicle' && order.customerId ? (
+        <WorkOrderQuickCreateEntityDialog
+          mode="vehicle"
+          open
+          initialValue={quickCreate.initialValue}
+          customerId={order.customerId}
+          customers={customers}
+          onOpenChange={(open) => {
+            if (!open) setQuickCreate(null)
+          }}
+          onVehicleCreated={(vehicle) => {
+            appendVehicleToCache(vehicle)
+            void savePatch({
+              customerId: vehicle.customerId,
+              vehicleId: vehicle.id,
+            })
+            setActiveCard(null)
+          }}
+        />
+      ) : null}
+    </>
   )
 }

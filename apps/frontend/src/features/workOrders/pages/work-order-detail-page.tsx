@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getWorkOrderPartsRequest } from '@/features/workOrderParts/api/work-order-parts-api'
 import { MaterialsTab } from '@/features/workOrderParts/components/materials-tab'
 import type { WorkOrderPart } from '@/features/workOrderParts/model/types'
+import { getWorkOrderInspectionsRequest } from '@/features/workOrderInspections/api/work-order-inspections-api'
 import { InspectionsTab } from '@/features/workOrderInspections/components/inspections-tab'
 import { getWorkOrderServicesRequest } from '@/features/workOrderServices/api/work-order-services-api'
 import { ServicesTab } from '@/features/workOrderServices/components/services-tab'
@@ -58,6 +59,7 @@ export function WorkOrderDetailPage() {
   })
   const [isResizingRightPanel, setIsResizingRightPanel] = useState(false)
   const leftPaneScrollRef = useRef<HTMLDivElement | null>(null)
+  const autoCollapseSentinelRef = useRef<HTMLDivElement | null>(null)
   const collapsibleHeaderBodyRef = useRef<HTMLDivElement | null>(null)
   const resizeIdleTimerRef = useRef<number | null>(null)
 
@@ -79,8 +81,15 @@ export function WorkOrderDetailPage() {
     enabled: Boolean(workOrderId),
   })
 
+  const inspectionsQuery = useQuery({
+    queryKey: queryKeys.workOrderInspections(workOrderId),
+    queryFn: () => getWorkOrderInspectionsRequest(workOrderId),
+    enabled: Boolean(workOrderId),
+  })
+
   const services = servicesQuery.data ?? []
   const parts = partsQuery.data ?? []
+  const inspections = inspectionsQuery.data ?? []
   const isAutoCollapseMode = manualHeaderCollapseOverride === null
   const isHeaderCollapsed = isDesktopSplit
     ? (manualHeaderCollapseOverride
@@ -132,29 +141,25 @@ export function WorkOrderDetailPage() {
   useEffect(() => {
     if (!isDesktopSplit) return
 
-    const node = leftPaneScrollRef.current
-    if (!node) return
+    const root = leftPaneScrollRef.current
+    const target = autoCollapseSentinelRef.current
+    if (!root || !target || typeof IntersectionObserver === 'undefined') return
 
-    let raf = 0
-    const onScroll = () => {
-      cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => {
-        const top = node.scrollTop
-        setAutoHeaderCollapsed((prev) => {
-          if (!prev && top > 112) return true
-          if (prev && top < 56) return false
-          return prev
-        })
-      })
-    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return
+        setAutoHeaderCollapsed(!entry.isIntersecting)
+      },
+      {
+        root,
+        threshold: 0,
+        rootMargin: '112px 0px 0px 0px',
+      },
+    )
 
-    onScroll()
-    node.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      cancelAnimationFrame(raf)
-      node.removeEventListener('scroll', onScroll)
-    }
-  }, [isDesktopSplit, activeTab, services.length, parts.length])
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [isDesktopSplit, activeTab, services.length, parts.length, inspections.length, workOrderQuery.data?.id])
 
   useLayoutEffect(() => {
     const node = collapsibleHeaderBodyRef.current
@@ -247,6 +252,7 @@ export function WorkOrderDetailPage() {
               className="min-h-0 xl:flex-1 xl:overflow-y-auto"
               style={{ scrollbarGutter: 'stable' }}
             >
+              <div ref={autoCollapseSentinelRef} className="h-px" aria-hidden="true" />
               <div className="xl:sticky xl:top-0 xl:z-20 xl:border-b xl:bg-white">
                 <div className="bg-white px-4 pt-4 md:px-6 md:pt-5 xl:px-4 xl:pt-3">
                   <WorkOrderDetailHeader
@@ -276,8 +282,6 @@ export function WorkOrderDetailPage() {
                       <WorkOrderSummaryCards
                         variant="inline"
                         order={order}
-                        onOpenCustomer={() => openPanelOverlay({ mode: 'customer' })}
-                        onOpenVehicle={() => openPanelOverlay({ mode: 'vehicle' })}
                       />
                       <WorkOrderTagsBar variant="inline" order={order} />
                     </div>
@@ -298,7 +302,7 @@ export function WorkOrderDetailPage() {
                       className="gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
                     >
                       Inspecciones
-                      <Counter value={0} />
+                      <Counter value={inspections.length} />
                     </TabsTrigger>
                     <TabsTrigger
                       value="materials"
@@ -333,7 +337,7 @@ export function WorkOrderDetailPage() {
                 </TabsContent>
 
                 <TabsContent value="inspections" className="mt-0">
-                  <InspectionsTab />
+                  <InspectionsTab workOrderId={workOrderId} />
                 </TabsContent>
 
                 <TabsContent value="materials" className="mt-0">

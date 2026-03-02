@@ -2,6 +2,9 @@ export const queryKeys = {
   me: ['me'] as const,
   usersAssignable: ['users-assignable'] as const,
   settings: ['settings'] as const,
+  inspectionTemplates: (archived?: 'true' | 'false' | 'all') =>
+    ['inspection-templates', { archived: archived ?? 'false' }] as const,
+  inspectionTemplateDetail: (id: string) => ['inspection-template-detail', id] as const,
   serviceTemplates: (archived?: 'true' | 'false' | 'all') =>
     ['service-templates', { archived: archived ?? 'false' }] as const,
   serviceTemplateDetail: (id: string) => ['service-template-detail', id] as const,
@@ -31,5 +34,8 @@ export const queryKeys = {
   workOrderServiceLabors: (workOrderId: string, serviceId: string) =>
     ['work-order-service-labors', workOrderId, serviceId] as const,
   workOrderParts: (workOrderId: string) => ['work-order-parts', workOrderId] as const,
+  workOrderInspections: (workOrderId: string) => ['work-order-inspections', workOrderId] as const,
+  workOrderInspectionSummary: (workOrderId: string, inspectionId: string) =>
+    ['work-order-inspection-summary', workOrderId, inspectionId] as const,
   workTasks: (workOrderId: string) => ['work-tasks', workOrderId] as const,
 }

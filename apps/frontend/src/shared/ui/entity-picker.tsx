@@ -26,8 +26,8 @@ type EntityPickerProps<T> = {
   disabled?: boolean
   maxVisibleItems?: number
   clearOptionLabel?: string
-  createLabel?: string
-  onCreateNew?: () => void
+  createLabel?: string | ((search: string) => string)
+  onCreateNew?: (search?: string) => void
   createDisabled?: boolean
   renderTemporaryContent?: () => ReactNode
 }
@@ -73,12 +73,23 @@ export function EntityPicker<T>({
 
   const itemHeightPx = 40
   const maxListHeight = Math.max(1, maxVisibleItems) * itemHeightPx
+  const resolvedCreateLabel =
+    typeof createLabel === 'function' ? createLabel(search.trim()) : createLabel
 
   return (
     <div className="space-y-2">
       {label ? <p className="text-sm font-medium">{label}</p> : null}
 
-      <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+      <DropdownMenu
+        open={open}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen)
+          if (!nextOpen) {
+            setSearch('')
+          }
+        }}
+        modal={false}
+      >
         <DropdownMenuTrigger asChild>
           <Button
             type="button"
@@ -187,12 +198,14 @@ export function EntityPicker<T>({
                   className="h-9 w-full justify-start text-primary"
                   disabled={createDisabled}
                   onClick={() => {
+                    const currentSearch = search.trim()
+                    setSearch('')
                     setOpen(false)
-                    onCreateNew()
+                    onCreateNew(currentSearch)
                   }}
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  {createLabel ?? 'Crear nuevo'}
+                  {resolvedCreateLabel ?? 'Crear nuevo'}
                 </Button>
               </div>
             </>

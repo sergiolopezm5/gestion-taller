@@ -8,18 +8,20 @@ import { queryKeys } from '@/shared/api/query-keys'
 export function CreateCustomerForm({
   formId = 'create-customer-form',
   hideSubmitButton = false,
+  initialName,
   onSuccess,
   onSubmittingChange,
   onErrorMessageChange,
 }: {
   formId?: string
   hideSubmitButton?: boolean
+  initialName?: string
   onSuccess?: (customer?: Customer) => void
   onSubmittingChange?: (isSubmitting: boolean) => void
   onErrorMessageChange?: (message?: string) => void
 }) {
   const queryClient = useQueryClient()
-  const [name, setName] = useState('')
+  const [name, setName] = useState(initialName ?? '')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
 
@@ -33,6 +35,10 @@ export function CreateCustomerForm({
       onSuccess?.(createdCustomer)
     },
   })
+
+  useEffect(() => {
+    setName(initialName ?? '')
+  }, [initialName])
 
   useEffect(() => {
     onSubmittingChange?.(mutation.isPending)

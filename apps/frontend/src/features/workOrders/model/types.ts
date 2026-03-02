@@ -77,3 +77,11 @@ export type CreateWorkOrderDto = {
   notes?: string
   consentGiven?: boolean
 }
+
+export type UpdateWorkOrderDto = {
+  customerId?: string | null
+  vehicleId?: string | null
+  km?: number | null
+  fuelLevel?: number | null
+  notes?: string | null
+}

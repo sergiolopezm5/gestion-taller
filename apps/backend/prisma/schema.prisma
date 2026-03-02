@@ -32,8 +32,14 @@ model Tenant {
   inventoryItems InventoryItem[]
   inventoryMovements InventoryMovement[]
   serviceTemplates ServiceTemplate[]
+  inspectionTemplates InspectionTemplate[]
+  inspectionTemplateSections InspectionTemplateSection[]
+  inspectionTemplateItems InspectionTemplateItem[]
   serviceTemplateLabors ServiceTemplateLabor[]
   serviceTemplateParts ServiceTemplatePart[]
+  workOrderInspections WorkOrderInspection[]
+  workOrderInspectionSections WorkOrderInspectionSection[]
+  workOrderInspectionItems WorkOrderInspectionItem[]
   workOrderParts WorkOrderPart[]
   workOrderServices WorkOrderService[]
   workOrderServiceLabors WorkOrderServiceLabor[]
@@ -54,6 +60,7 @@ model User {
   appointmentsCreated Appointment[]
   workOrderCardPrefs UserWorkOrderCardPrefs[]
   workOrderServiceLabors WorkOrderServiceLabor[]
+  completedWorkOrderInspections WorkOrderInspection[]
   
   createdAt DateTime @default(now())
 }
@@ -159,6 +166,7 @@ model WorkOrder {
   worktasks    WorkTask[]
   workOrderServices WorkOrderService[]
   workOrderServiceLabors WorkOrderServiceLabor[]
+  inspections WorkOrderInspection[]
   workOrderParts WorkOrderPart[]
   appointments Appointment[]
 
@@ -267,6 +275,19 @@ enum AppointmentStatus {
   COMPLETED
   CANCELLED
   NO_SHOW
+}
+
+enum InspectionRating {
+  OK
+  NEED_ATTENTION
+  URGENT
+  NOT_INSPECTED
+  NA
+}
+
+enum WorkOrderInspectionStatus {
+  IN_PROGRESS
+  COMPLETED
 }
 
 model TenantSettings {
@@ -582,6 +603,127 @@ model ServiceTemplate {
   @@index([tenantId])
   @@index([tenantId, isArchived])
   @@index([tenantId, createdAt])
+}
+
+model InspectionTemplate {
+  id          String   @id @default(uuid())
+  tenantId    String
+  name        String
+  description String?
+  isArchived  Boolean  @default(false)
+  archivedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant    Tenant                     @relation(fields: [tenantId], references: [id])
+  sections  InspectionTemplateSection[]
+
+  @@index([tenantId])
+  @@index([tenantId, isArchived])
+  @@index([tenantId, createdAt])
+}
+
+model InspectionTemplateSection {
+  id          String   @id @default(uuid())
+  tenantId    String
+  templateId  String
+  title       String
+  description String?
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant   Tenant                  @relation(fields: [tenantId], references: [id])
+  template InspectionTemplate      @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  items    InspectionTemplateItem[]
+
+  @@index([tenantId])
+  @@index([tenantId, templateId])
+  @@index([tenantId, templateId, position])
+}
+
+model InspectionTemplateItem {
+  id          String   @id @default(uuid())
+  tenantId    String
+  sectionId   String
+  title       String
+  description String?
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant  Tenant                    @relation(fields: [tenantId], references: [id])
+  section InspectionTemplateSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, sectionId])
+  @@index([tenantId, sectionId, position])
+}
+
+model WorkOrderInspection {
+  id                  String                    @id @default(uuid())
+  tenantId            String
+  workOrderId         String
+  templateId          String?
+  nameSnapshot        String
+  descriptionSnapshot String?
+  status              WorkOrderInspectionStatus @default(IN_PROGRESS)
+  completedAt         DateTime?
+  completedById       String?
+  note                String?
+  internalNote        String?
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
+
+  tenant       Tenant                     @relation(fields: [tenantId], references: [id])
+  workOrder    WorkOrder                  @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  completedBy  User?                      @relation(fields: [completedById], references: [id], onDelete: SetNull)
+  sections     WorkOrderInspectionSection[]
+
+  @@index([tenantId])
+  @@index([tenantId, workOrderId])
+  @@index([tenantId, status])
+  @@unique([tenantId, workOrderId, templateId])
+}
+
+model WorkOrderInspectionSection {
+  id                  String   @id @default(uuid())
+  tenantId            String
+  inspectionId        String
+  titleSnapshot       String
+  descriptionSnapshot String?
+  position            Int      @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  tenant     Tenant                  @relation(fields: [tenantId], references: [id])
+  inspection WorkOrderInspection     @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  items      WorkOrderInspectionItem[]
+
+  @@index([tenantId])
+  @@index([tenantId, inspectionId])
+  @@index([tenantId, inspectionId, position])
+}
+
+model WorkOrderInspectionItem {
+  id                  String           @id @default(uuid())
+  tenantId            String
+  inspectionSectionId String
+  titleSnapshot       String
+  descriptionSnapshot String?
+  position            Int              @default(0)
+  rating              InspectionRating?
+  note                String?
+  internalNote        String?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  tenant            Tenant                   @relation(fields: [tenantId], references: [id])
+  inspectionSection WorkOrderInspectionSection @relation(fields: [inspectionSectionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, inspectionSectionId])
+  @@index([tenantId, inspectionSectionId, position])
 }
 
 model ServiceTemplateLabor {

@@ -9,6 +9,7 @@ import {
   WorkOrderTagAction,
   WorkOrderTagColorKey,
 } from './dto/update-work-order-tags.dto';
+import { UpdateWorkOrderDto } from './dto/update-work-order.dto';
 
 @Injectable()
 export class WorkOrdersService {
@@ -143,6 +144,74 @@ export class WorkOrdersService {
         consentGiven: payload.consentGiven ?? false,
       }),
     });
+  }
+
+  async update(tenantId: string, id: string, dto: UpdateWorkOrderDto) {
+    const existing = await this.prisma.workOrder.findFirst({
+      where: TenantPrisma.where(tenantId, { id }),
+      select: {
+        id: true,
+        customerId: true,
+        vehicleId: true,
+      },
+    });
+
+    if (!existing) throw new NotFoundException('Work order not found');
+
+    const nextCustomerId = Object.prototype.hasOwnProperty.call(dto, 'customerId')
+      ? (dto.customerId ?? null)
+      : existing.customerId;
+    const nextVehicleId = Object.prototype.hasOwnProperty.call(dto, 'vehicleId')
+      ? (dto.vehicleId ?? null)
+      : existing.vehicleId;
+
+    if (nextCustomerId) {
+      const customer = await this.prisma.customer.findFirst({
+        where: TenantPrisma.where(tenantId, { id: nextCustomerId }),
+        select: { id: true },
+      });
+      if (!customer) throw new NotFoundException('Customer not found');
+    }
+
+    if (nextVehicleId) {
+      const vehicle = await this.prisma.vehicle.findFirst({
+        where: TenantPrisma.where(tenantId, { id: nextVehicleId }),
+        select: { id: true, customerId: true },
+      });
+      if (!vehicle) throw new NotFoundException('Vehicle not found');
+      if (nextCustomerId && vehicle.customerId !== nextCustomerId) {
+        throw new BadRequestException('Vehicle does not belong to the selected customer');
+      }
+    }
+
+    const data: Prisma.WorkOrderUncheckedUpdateManyInput = {};
+
+    if (Object.prototype.hasOwnProperty.call(dto, 'customerId')) {
+      data.customerId = dto.customerId ?? null;
+    }
+    if (Object.prototype.hasOwnProperty.call(dto, 'vehicleId')) {
+      data.vehicleId = dto.vehicleId ?? null;
+    }
+    if (Object.prototype.hasOwnProperty.call(dto, 'km')) {
+      data.km = dto.km ?? null;
+    }
+    if (Object.prototype.hasOwnProperty.call(dto, 'fuelLevel')) {
+      data.fuelLevel = dto.fuelLevel ?? null;
+    }
+    if (Object.prototype.hasOwnProperty.call(dto, 'notes')) {
+      data.notes = dto.notes?.trim() || null;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return this.getById(tenantId, id);
+    }
+
+    await this.prisma.workOrder.updateMany({
+      where: TenantPrisma.where(tenantId, { id }),
+      data,
+    });
+
+    return this.getById(tenantId, id);
   }
 
   async updateStatus(tenantId: string, id: string, status: WorkOrderStatus) {

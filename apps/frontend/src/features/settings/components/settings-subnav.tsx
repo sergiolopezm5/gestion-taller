@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils'
 
 const items = [
   { to: '/settings/agenda', label: 'Agenda' },
+  { to: '/settings/inspection-templates', label: 'Inspecciones' },
   { to: '/settings/service-templates', label: 'Servicios predeterminados' },
 ]
 

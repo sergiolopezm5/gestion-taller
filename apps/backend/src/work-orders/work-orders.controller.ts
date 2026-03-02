@@ -14,6 +14,7 @@ import { TenantGuard } from '../common/guards/tenant.guard';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { WorkOrdersService } from './work-orders.service';
 import { CreateWorkOrderDto } from './dto/create-work-order.dto';
+import { UpdateWorkOrderDto } from './dto/update-work-order.dto';
 import { UpdateWorkOrderStatusDto } from './dto/update-status.dto';
 import { UpdateWorkOrderTagsDto } from './dto/update-work-order-tags.dto';
 import { WorkOrderStatus } from '@prisma/client';
@@ -42,6 +43,16 @@ export class WorkOrdersController {
   @Post()
   create(@TenantId() tenantId: string, @Body() dto: CreateWorkOrderDto) {
     return this.service.create(tenantId, dto);
+  }
+
+  @Patch(':id')
+  update(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: UpdateWorkOrderDto,
+  ) {
+    return this.service.update(tenantId, id, dto);
   }
 
   @Patch(':id/status')

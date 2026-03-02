@@ -11,6 +11,7 @@ export function CreateVehicleForm({
   formId = 'create-vehicle-form',
   hideSubmitButton = false,
   initialCustomerId,
+  initialPlate,
   lockCustomer = false,
   onSuccess,
   onSubmittingChange,
@@ -20,6 +21,7 @@ export function CreateVehicleForm({
   formId?: string
   hideSubmitButton?: boolean
   initialCustomerId?: string
+  initialPlate?: string
   lockCustomer?: boolean
   onSuccess?: (vehicle?: Vehicle) => void
   onSubmittingChange?: (isSubmitting: boolean) => void
@@ -28,7 +30,7 @@ export function CreateVehicleForm({
   const queryClient = useQueryClient()
 
   const [customerId, setCustomerId] = useState(initialCustomerId ?? '')
-  const [plate, setPlate] = useState('')
+  const [plate, setPlate] = useState(initialPlate ?? '')
   const [brand, setBrand] = useState('')
   const [model, setModel] = useState('')
   const [vin, setVin] = useState('')
@@ -37,7 +39,7 @@ export function CreateVehicleForm({
     mutationFn: createVehicleRequest,
     onSuccess: async (createdVehicle) => {
       setCustomerId(initialCustomerId ?? '')
-      setPlate('')
+      setPlate(initialPlate ?? '')
       setBrand('')
       setModel('')
       setVin('')
@@ -49,6 +51,10 @@ export function CreateVehicleForm({
   useEffect(() => {
     setCustomerId(initialCustomerId ?? '')
   }, [initialCustomerId])
+
+  useEffect(() => {
+    setPlate(initialPlate ?? '')
+  }, [initialPlate])
 
   useEffect(() => {
     onSubmittingChange?.(mutation.isPending)

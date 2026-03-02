@@ -1,6 +1,7 @@
 import { httpRequest } from '@/shared/api/http-client'
 import type {
   CreateWorkOrderDto,
+  UpdateWorkOrderDto,
   WorkOrderDetail,
   WorkOrderListItem,
   WorkOrderStatus,
@@ -29,6 +30,13 @@ export function getWorkOrderDetailRequest(id: string) {
 export function createWorkOrderRequest(payload: CreateWorkOrderDto) {
   return httpRequest<WorkOrderListItem>('/work-orders', {
     method: 'POST',
+    body: payload,
+  })
+}
+
+export function updateWorkOrderRequest(id: string, payload: UpdateWorkOrderDto) {
+  return httpRequest<WorkOrderDetail>(`/work-orders/${id}`, {
+    method: 'PATCH',
     body: payload,
   })
 }

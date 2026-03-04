@@ -5,6 +5,8 @@ const items = [
   { to: '/settings/agenda', label: 'Agenda' },
   { to: '/settings/inspection-templates', label: 'Inspecciones' },
   { to: '/settings/service-templates', label: 'Servicios predeterminados' },
+  { to: '/settings/inventory-categories', label: 'Categorías inventario' },
+  { to: '/settings/inventory-configuration', label: 'Configuración inventario' },
 ]
 
 export function SettingsSubnav() {

@@ -59,7 +59,7 @@ describe('InventoryService', () => {
       include: { material: true },
     });
     expect(tx.inventoryMovement.create).toHaveBeenCalledWith({
-      data: {
+      data: expect.objectContaining({
         tenantId: 'tenant-1',
         materialId: 'mat-1',
         inventoryItemId: 'inv-1',
@@ -67,9 +67,11 @@ describe('InventoryService', () => {
         deltaOnHand: expect.anything(),
         deltaReserved: expect.anything(),
         note: undefined,
-      },
+      }),
     });
-    expect(result).toEqual({ id: 'inv-1', onHand: 8, reserved: null, quantity: 8 });
+    expect(result).toEqual(
+      expect.objectContaining({ id: 'inv-1', onHand: 8, reserved: null, quantity: 8 }),
+    );
   });
 
   it('rejects negative onHand when allowNegativeStock is false', async () => {
@@ -116,7 +118,9 @@ describe('InventoryService', () => {
 
     const result = await service.adjust('tenant-1', 'mat-1', { delta: '-2' });
 
-    expect(result).toEqual({ id: 'inv-1', onHand: -1, reserved: null, quantity: -1 });
+    expect(result).toEqual(
+      expect.objectContaining({ id: 'inv-1', onHand: -1, reserved: null, quantity: -1 }),
+    );
   });
 
   it('throws not found when material does not exist', async () => {

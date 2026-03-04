@@ -30,6 +30,7 @@ type EntityPickerProps<T> = {
   onCreateNew?: (search?: string) => void
   createDisabled?: boolean
   renderTemporaryContent?: () => ReactNode
+  onOpenChange?: (open: boolean) => void
 }
 
 export function EntityPicker<T>({
@@ -51,6 +52,7 @@ export function EntityPicker<T>({
   onCreateNew,
   createDisabled,
   renderTemporaryContent,
+  onOpenChange,
 }: EntityPickerProps<T>) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -84,6 +86,7 @@ export function EntityPicker<T>({
         open={open}
         onOpenChange={(nextOpen) => {
           setOpen(nextOpen)
+          onOpenChange?.(nextOpen)
           if (!nextOpen) {
             setSearch('')
           }

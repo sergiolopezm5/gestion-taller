@@ -75,8 +75,8 @@ function CardContainer({
       ? 'flex w-full items-start gap-3 rounded-lg border bg-white px-3 text-left transition'
       : 'flex w-full items-start gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm transition',
     expanded
-      ? (isInline ? 'min-h-[112px] py-3' : 'min-h-[148px]')
-      : (isInline ? 'min-h-[52px] items-center py-2.5' : 'min-h-[120px]'),
+      ? (isInline ? 'min-h-[96px] py-2' : 'min-h-[148px]')
+      : (isInline ? 'min-h-[52px] py-2' : 'min-h-[120px]'),
     'hover:border-primary/40 hover:bg-blue-50/10',
     expanded && 'border-primary/40 bg-blue-50/10',
   )
@@ -101,7 +101,7 @@ function CardContainer({
           {lines.map((line, index) => (
             <p
               key={`${title}-${index}`}
-              className={cn(index === 0 && isInline ? 'truncate text-xs text-muted-foreground' : 'truncate text-sm text-muted-foreground')}
+              className="truncate text-xs text-muted-foreground"
             >
               {line}
             </p>
@@ -316,6 +316,13 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
               disabled={patchWorkOrder.isPending || customersQuery.isLoading}
               createLabel={(search) => (search ? `Nuevo cliente "${search}"` : 'Nuevo cliente')}
               onCreateNew={(search) => setQuickCreate({ mode: 'customer', initialValue: search ?? '' })}
+              onOpenChange={(open) => {
+                if (open) {
+                  setActiveCard('customer')
+                  return
+                }
+                setActiveCard((current) => (current === 'customer' ? null : current))
+              }}
             />
           </div>
         </CardContainer>
@@ -367,6 +374,13 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
                 if (!order.customerId) return
                 setQuickCreate({ mode: 'vehicle', initialValue: search ?? '' })
               }}
+              onOpenChange={(open) => {
+                if (open) {
+                  setActiveCard('vehicle')
+                  return
+                }
+                setActiveCard((current) => (current === 'vehicle' ? null : current))
+              }}
             />
             {!order.customerId ? (
               <p className="mt-2 text-xs text-muted-foreground">
@@ -379,7 +393,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
         <CardContainer
           variant={variant}
           icon={<UserPen className="h-5 w-5" />}
-          title="Notas"
+          title="Notas Cliente"
           lines={[formatNotesPreview(order.notes)]}
           expanded={isNotesExpanded}
           onActivate={() => setActiveCard('notes')}
@@ -422,8 +436,8 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
           }}
         >
           <div className="grid gap-2 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Kilómetros</label>
+            <div>
+              <label className="text-xs uppercase tracking-wide text-muted-foreground">Kilómetros</label>
               <Input
                 type="number"
                 min={0}
@@ -433,8 +447,8 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
                 placeholder="-"
               />
             </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Nivel combustible</label>
+            <div>
+              <label className="text-xs uppercase tracking-wide text-muted-foreground">Nivel combustible</label>
               <Input
                 type="number"
                 min={0}

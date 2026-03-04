@@ -21,6 +21,9 @@ import { ScheduleModule } from './schedule/schedule.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { ServiceTemplatesModule } from './service-templates/service-templates.module';
 import { InspectionsModule } from './inspections/inspections.module';
+import { PurchaseOrdersModule } from './purchase-orders/purchase-orders.module';
+import { GoodsReceiptsModule } from './goods-receipts/goods-receipts.module';
+import { SupplierInvoicesModule } from './supplier-invoices/supplier-invoices.module';
 
 @Module({
   imports: [
@@ -44,6 +47,9 @@ import { InspectionsModule } from './inspections/inspections.module';
     InspectionsModule,
     ScheduleModule,
     AppointmentsModule,
+    PurchaseOrdersModule,
+    GoodsReceiptsModule,
+    SupplierInvoicesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

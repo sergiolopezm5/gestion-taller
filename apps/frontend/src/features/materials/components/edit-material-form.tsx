@@ -1,8 +1,19 @@
 import { useEffect, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { updateMaterialRequest } from '@/features/materials/api/materials-api'
 import type { Material } from '@/features/materials/model/types'
+import {
+  getInventoryCategoriesRequest,
+  getInventorySubcategoriesRequest,
+} from '@/features/inventory/api/inventory-api'
+import { MaterialFormFields } from '@/features/materials/components/material-form-fields'
+import {
+  materialFormStateToPayload,
+  materialToFormState,
+  type MaterialFormMode,
+  type MaterialFormState,
+} from '@/features/materials/lib/material-form'
 import { queryKeys } from '@/shared/api/query-keys'
 
 export function EditMaterialForm({
@@ -21,24 +32,29 @@ export function EditMaterialForm({
   onErrorMessageChange?: (message?: string) => void
 }) {
   const queryClient = useQueryClient()
+  const [form, setForm] = useState<MaterialFormState>(() => materialToFormState(material))
+  const mode: MaterialFormMode = material.type === 'TIRE' ? 'TIRE' : 'STANDARD'
 
-  const [sku, setSku] = useState(material.sku)
-  const [name, setName] = useState(material.name)
-  const [brand, setBrand] = useState(material.brand)
-  const [unit, setUnit] = useState(material.unit)
+  const categoriesQuery = useQuery({
+    queryKey: queryKeys.inventoryCategories,
+    queryFn: getInventoryCategoriesRequest,
+  })
+  const subcategoriesQuery = useQuery({
+    queryKey: queryKeys.inventorySubcategories(),
+    queryFn: () => getInventorySubcategoriesRequest(),
+  })
 
   useEffect(() => {
-    setSku(material.sku)
-    setName(material.name)
-    setBrand(material.brand)
-    setUnit(material.unit)
+    setForm(materialToFormState(material))
   }, [material])
 
   const mutation = useMutation({
-    mutationFn: () => updateMaterialRequest(material.id, { sku, name, brand, unit }),
+    mutationFn: () => updateMaterialRequest(material.id, materialFormStateToPayload(form)),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.inventory }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.inventoryLowStock }),
+        queryClient.invalidateQueries({ queryKey: ['inventory-search'] }),
         queryClient.invalidateQueries({ queryKey: queryKeys.materials() }),
       ])
       onSuccess?.()
@@ -56,64 +72,30 @@ export function EditMaterialForm({
   return (
     <form
       id={formId}
-      className="grid gap-3 md:grid-cols-2"
+      className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
         mutation.mutate()
       }}
     >
-      <div className="space-y-1">
-        <label className="text-sm font-medium">SKU</label>
-        <input
-          required
-          value={sku}
-          onChange={(event) => setSku(event.target.value)}
-          placeholder="MAT-001"
-          className="w-full rounded-md border px-3 py-2 text-sm"
-        />
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Unidad</label>
-        <input
-          required
-          value={unit}
-          onChange={(event) => setUnit(event.target.value)}
-          placeholder="unidad"
-          className="w-full rounded-md border px-3 py-2 text-sm"
-        />
-      </div>
-
-      <div className="space-y-1 md:col-span-2">
-        <label className="text-sm font-medium">Nombre</label>
-        <input
-          required
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Filtro de aceite"
-          className="w-full rounded-md border px-3 py-2 text-sm"
-        />
-      </div>
-
-      <div className="space-y-1 md:col-span-2">
-        <label className="text-sm font-medium">Marca</label>
-        <input
-          required
-          value={brand}
-          onChange={(event) => setBrand(event.target.value)}
-          placeholder="Bosch"
-          className="w-full rounded-md border px-3 py-2 text-sm"
-        />
-      </div>
+      <MaterialFormFields
+        mode={mode}
+        value={form}
+        skuValue={material.sku}
+        skuHelperText="SKU actual. No editable desde este formulario."
+        categories={categoriesQuery.data ?? []}
+        subcategories={subcategoriesQuery.data ?? []}
+        onChange={(patch) => setForm((prev) => ({ ...prev, ...patch } as MaterialFormState))}
+      />
 
       {!hideSubmitButton ? (
-        <Button type="submit" disabled={mutation.isPending} className="md:col-span-2">
-          {mutation.isPending ? 'Guardando...' : 'Guardar cambios'}
+        <Button type="submit" disabled={mutation.isPending} className="w-full">
+          {mutation.isPending ? 'Guardando...' : mode === 'TIRE' ? 'Guardar neumatico' : 'Guardar material'}
         </Button>
       ) : null}
 
       {!hideSubmitButton && mutation.error ? (
-        <p className="text-sm text-destructive md:col-span-2">{mutation.error.message}</p>
+        <p className="text-sm text-destructive">{mutation.error.message}</p>
       ) : null}
     </form>
   )

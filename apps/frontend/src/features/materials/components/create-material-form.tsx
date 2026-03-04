@@ -1,39 +1,91 @@
-import { useEffect, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useDeferredValue, useEffect, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
-import { createMaterialRequest } from '@/features/materials/api/materials-api'
+import { adjustInventoryRequest } from '@/features/inventory/api/inventory-api'
+import {
+  getInventoryCategoriesRequest,
+  getInventorySubcategoriesRequest,
+} from '@/features/inventory/api/inventory-api'
+import {
+  createMaterialRequest,
+  previewMaterialSkuRequest,
+} from '@/features/materials/api/materials-api'
+import {
+  createEmptyMaterialFormState,
+  getSkuPreviewPlaceholder,
+  getSkuPreviewRequestPayload,
+  materialFormStateToPayload,
+  type MaterialFormMode,
+  type MaterialFormState,
+} from '@/features/materials/lib/material-form'
+import { MaterialFormFields } from '@/features/materials/components/material-form-fields'
 import { queryKeys } from '@/shared/api/query-keys'
 
 export function CreateMaterialForm({
   formId = 'create-material-form',
   hideSubmitButton = false,
+  mode,
   onSuccess,
   onSubmittingChange,
   onErrorMessageChange,
 }: {
   formId?: string
   hideSubmitButton?: boolean
+  mode: MaterialFormMode
   onSuccess?: () => void
   onSubmittingChange?: (isSubmitting: boolean) => void
   onErrorMessageChange?: (message?: string) => void
 }) {
   const queryClient = useQueryClient()
-  const [sku, setSku] = useState('')
-  const [name, setName] = useState('')
-  const [brand, setBrand] = useState('')
-  const [unit, setUnit] = useState('')
+  const [form, setForm] = useState<MaterialFormState>(() => createEmptyMaterialFormState(mode))
+  const [initialStock, setInitialStock] = useState('0')
+  const previewPayload = getSkuPreviewRequestPayload(form)
+  const deferredPreviewPayload = {
+    type: useDeferredValue(previewPayload.type),
+    brand: useDeferredValue(previewPayload.brand),
+    categoryId: useDeferredValue(previewPayload.categoryId),
+    subcategoryId: useDeferredValue(previewPayload.subcategoryId),
+  }
+
+  const categoriesQuery = useQuery({
+    queryKey: queryKeys.inventoryCategories,
+    queryFn: getInventoryCategoriesRequest,
+  })
+  const subcategoriesQuery = useQuery({
+    queryKey: queryKeys.inventorySubcategories(),
+    queryFn: () => getInventorySubcategoriesRequest(),
+  })
+  const skuPreviewQuery = useQuery({
+    queryKey: ['materials-sku-preview', deferredPreviewPayload],
+    queryFn: () => previewMaterialSkuRequest(deferredPreviewPayload),
+  })
 
   const mutation = useMutation({
-    mutationFn: createMaterialRequest,
+    mutationFn: async () => {
+      const parsedInitialStock = parseInitialStock(initialStock)
+      const material = await createMaterialRequest(materialFormStateToPayload(form))
+
+      if (parsedInitialStock !== 0) {
+        try {
+          await adjustInventoryRequest(material.id, {
+            delta: parsedInitialStock,
+            note: 'Stock inicial en creacion',
+          })
+        } catch (error) {
+          setForm(createEmptyMaterialFormState(mode))
+          setInitialStock('0')
+          await invalidateMaterialQueries(queryClient)
+          const message = error instanceof Error ? error.message : 'No se pudo aplicar el stock inicial'
+          throw new Error(`Material creado, pero no se pudo aplicar el stock inicial: ${message}`)
+        }
+      }
+
+      return material
+    },
     onSuccess: async () => {
-      setSku('')
-      setName('')
-      setBrand('')
-      setUnit('')
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.inventory }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.materials() }),
-      ])
+      setForm(createEmptyMaterialFormState(mode))
+      setInitialStock('0')
+      await invalidateMaterialQueries(queryClient)
       onSuccess?.()
     },
   })
@@ -46,68 +98,73 @@ export function CreateMaterialForm({
     onErrorMessageChange?.(mutation.error?.message)
   }, [mutation.error, onErrorMessageChange])
 
+  useEffect(() => {
+    setForm(createEmptyMaterialFormState(mode))
+    setInitialStock('0')
+  }, [mode])
+
+  const skuValue = skuPreviewQuery.data?.sku ?? getSkuPreviewPlaceholder(mode)
+  const skuHelperText = skuPreviewQuery.isFetching
+    ? 'Calculando siguiente SKU disponible...'
+    : skuPreviewQuery.error
+      ? 'No se pudo calcular el preview. El backend generara el SKU al guardar.'
+      : undefined
+
   return (
     <form
       id={formId}
-      className="grid gap-3 md:grid-cols-2"
+      className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
-        mutation.mutate({ sku, name, brand, unit })
+        mutation.mutate()
       }}
     >
-      <div className="space-y-1">
-        <label className="text-sm font-medium">SKU</label>
-        <input
-          required
-          value={sku}
-          onChange={(event) => setSku(event.target.value)}
-          placeholder="MAT-001"
-          className="w-full rounded-md border px-3 py-2 text-sm"
-        />
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Unidad</label>
-        <input
-          required
-          value={unit}
-          onChange={(event) => setUnit(event.target.value)}
-          placeholder="unidad"
-          className="w-full rounded-md border px-3 py-2 text-sm"
-        />
-      </div>
-
-      <div className="space-y-1 md:col-span-2">
-        <label className="text-sm font-medium">Nombre</label>
-        <input
-          required
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Filtro de aceite"
-          className="w-full rounded-md border px-3 py-2 text-sm"
-        />
-      </div>
-
-      <div className="space-y-1 md:col-span-2">
-        <label className="text-sm font-medium">Marca</label>
-        <input
-          required
-          value={brand}
-          onChange={(event) => setBrand(event.target.value)}
-          placeholder="Bosch"
-          className="w-full rounded-md border px-3 py-2 text-sm"
-        />
-      </div>
+      <MaterialFormFields
+        mode={mode}
+        value={form}
+        skuValue={skuValue}
+        skuHelperText={skuHelperText}
+        categories={categoriesQuery.data ?? []}
+        subcategories={subcategoriesQuery.data ?? []}
+        initialStock={initialStock}
+        onInitialStockChange={setInitialStock}
+        onChange={(patch) => setForm((prev) => ({ ...prev, ...patch } as MaterialFormState))}
+      />
 
       {!hideSubmitButton ? (
-        <Button type="submit" disabled={mutation.isPending} className="md:col-span-2">
-          {mutation.isPending ? 'Guardando...' : 'Crear material'}
+        <Button type="submit" disabled={mutation.isPending || !form.name.trim() || !form.brand.trim()} className="w-full">
+          {mutation.isPending ? 'Guardando...' : mode === 'TIRE' ? 'Crear neumatico' : 'Crear material'}
         </Button>
       ) : null}
 
       {!hideSubmitButton && mutation.error ? (
-        <p className="text-sm text-destructive md:col-span-2">{mutation.error.message}</p>
+        <p className="text-sm text-destructive">{mutation.error.message}</p>
       ) : null}
     </form>
   )
+}
+
+async function invalidateMaterialQueries(queryClient: ReturnType<typeof useQueryClient>) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.inventory }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.inventoryLowStock }),
+    queryClient.invalidateQueries({ queryKey: ['inventory-search'] }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.materials() }),
+  ])
+}
+
+function parseInitialStock(value: string) {
+  const trimmed = value.trim()
+  if (!trimmed) return 0
+
+  const parsed = Number(trimmed)
+  if (!Number.isFinite(parsed)) {
+    throw new Error('El stock inicial debe ser un numero valido')
+  }
+
+  if (parsed < 0) {
+    throw new Error('El stock inicial no puede ser negativo')
+  }
+
+  return parsed
 }

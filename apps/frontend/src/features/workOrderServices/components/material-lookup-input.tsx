@@ -321,6 +321,9 @@ export function MaterialLookupInput({
                 </span>
                 <span className="text-muted-foreground">
                   Stock: {item.onHand} · {item.brand}
+                  {item.ean ? ` · EAN ${item.ean}` : ''}
+                  {item.manufacturerRef ? ` · Ref ${item.manufacturerRef}` : ''}
+                  {item.type ? ` · ${item.type}` : ''}
                 </span>
               </button>
             ))}

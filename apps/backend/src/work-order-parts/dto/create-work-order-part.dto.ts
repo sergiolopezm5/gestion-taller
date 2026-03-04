@@ -78,6 +78,40 @@ export class CreateWorkOrderPartDto {
   unitPriceSnapshot?: string | null;
 
   @IsOptional()
+  @IsString()
+  supplierIdSnapshot?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  costSnapshot?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  supplierDiscountSnapshotPercent?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  saleUnitPriceSnapshot?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  saleDiscountPercent?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  saleDiscountAmount?: string | null;
+
+  @IsOptional()
   @Transform(({ value }) => transformDecimalInput(value))
   @IsString()
   @Matches(DECIMAL_INPUT_REGEX)

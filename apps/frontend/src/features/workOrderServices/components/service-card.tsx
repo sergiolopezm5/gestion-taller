@@ -70,6 +70,8 @@ type PartDraft = {
   quantity: string
   unitPriceSnapshot: string
   discountAmount: string
+  saleUnitPriceSnapshot?: string | null
+  saleDiscountAmount?: string | null
 }
 
 function inlineInputClassName() {
@@ -126,6 +128,14 @@ function calculatePartSubtotal({
 }) {
   const base = toNumberOrZero(quantity) * toNumberOrZero(unitPriceSnapshot)
   return base - toNumberOrZero(discountAmount)
+}
+
+function getPartUnitPrice(part: WorkOrderPart) {
+  return part.saleUnitPriceSnapshot ?? part.unitPriceSnapshot
+}
+
+function getPartDiscountAmount(part: WorkOrderPart) {
+  return part.saleDiscountAmount ?? part.discountAmount
 }
 
 export function ServiceCard({
@@ -496,7 +506,9 @@ export function ServiceCard({
       tagColors: draft.tagColors,
       quantity: draft.quantity,
       unitPriceSnapshot: draft.unitPriceSnapshot,
+      saleUnitPriceSnapshot: draft.unitPriceSnapshot || null,
       discountAmount: draft.discountAmount,
+      saleDiscountAmount: draft.discountAmount || null,
     })
     setDraftParts((prev) => prev.filter((item) => item.id !== draftId))
   }
@@ -784,8 +796,8 @@ export function ServiceCard({
                 quantity: event.target.value,
                 subtotalSnapshot: calculatePartSubtotal({
                   quantity: event.target.value,
-                  unitPriceSnapshot: part.unitPriceSnapshot,
-                  discountAmount: part.discountAmount,
+                  unitPriceSnapshot: getPartUnitPrice(part),
+                  discountAmount: getPartDiscountAmount(part),
                 }),
               },
             })
@@ -793,17 +805,18 @@ export function ServiceCard({
         />,
         <input
           key="price"
-          defaultValue={part.unitPriceSnapshot != null ? String(part.unitPriceSnapshot) : ''}
+          defaultValue={getPartUnitPrice(part) != null ? String(getPartUnitPrice(part)) : ''}
           className={numericInputClassName()}
           onBlur={(event) =>
             partPatchMutation.mutate({
               partId: part.id,
               payload: {
                 unitPriceSnapshot: event.target.value || null,
+                saleUnitPriceSnapshot: event.target.value || null,
                 subtotalSnapshot: calculatePartSubtotal({
                   quantity: part.quantity,
                   unitPriceSnapshot: event.target.value || null,
-                  discountAmount: part.discountAmount,
+                  discountAmount: getPartDiscountAmount(part),
                 }),
               },
             })
@@ -811,16 +824,17 @@ export function ServiceCard({
         />,
         <input
           key="discount"
-          defaultValue={part.discountAmount != null ? String(part.discountAmount) : '0'}
+          defaultValue={getPartDiscountAmount(part) != null ? String(getPartDiscountAmount(part)) : '0'}
           className={numericInputClassName()}
           onBlur={(event) =>
             partPatchMutation.mutate({
               partId: part.id,
               payload: {
                 discountAmount: event.target.value || null,
+                saleDiscountAmount: event.target.value || null,
                 subtotalSnapshot: calculatePartSubtotal({
                   quantity: part.quantity,
-                  unitPriceSnapshot: part.unitPriceSnapshot,
+                  unitPriceSnapshot: getPartUnitPrice(part),
                   discountAmount: event.target.value || null,
                 }),
               },

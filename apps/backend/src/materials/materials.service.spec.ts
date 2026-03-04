@@ -47,13 +47,13 @@ describe('MaterialsService', () => {
     });
 
     expect(tx.material.create).toHaveBeenCalledWith({
-      data: {
+      data: expect.objectContaining({
         tenantId: 'tenant-1',
         sku: 'M-001',
         name: 'Filtro aceite',
         brand: 'Bosch',
         unit: 'unidad',
-      },
+      }),
     });
     expect(tx.inventoryItem.create).toHaveBeenCalledWith({
       data: {
@@ -67,7 +67,10 @@ describe('MaterialsService', () => {
   });
 
   it('throws not found when updating unknown material', async () => {
-    prismaMock.material.updateMany.mockResolvedValue({ count: 0 });
+    const tx = {
+      material: { findFirst: jest.fn().mockResolvedValue(null) },
+    };
+    prismaMock.$transaction.mockImplementation((cb: any) => cb(tx));
 
     await expect(service.update('tenant-1', 'missing', { name: 'x' })).rejects.toBeInstanceOf(
       NotFoundException,

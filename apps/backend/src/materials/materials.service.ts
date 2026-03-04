@@ -1,12 +1,29 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { toDecimal } from '../common/utils/decimal.util';
+import {
+  assertNonNegativeAmount,
+  assertPercentRange,
+  assertXorValues,
+} from '../inventory/lib/inventory-stock.util';
+import {
+  normalizeInventoryName,
+  normalizeInventoryText,
+} from '../inventory/lib/inventory-normalization.util';
+import { InventorySkuService } from '../inventory/lib/inventory-sku.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { CreateMaterialDto } from './dto/create-material.dto';
+import { PreviewMaterialSkuDto } from './dto/preview-material-sku.dto';
 import { UpdateMaterialDto } from './dto/update-material.dto';
 
 @Injectable()
 export class MaterialsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional()
+    private readonly inventorySkuService: InventorySkuService,
+  ) {}
 
   list(tenantId: string, active?: string) {
     const activeFilter = this.resolveActiveFilter(active);
@@ -22,13 +39,9 @@ export class MaterialsService {
 
   async create(tenantId: string, dto: CreateMaterialDto) {
     return this.prisma.$transaction(async (tx) => {
+      const payload = await this.prepareMaterialPayload(tenantId, dto, tx);
       const material = await tx.material.create({
-        data: TenantPrisma.createData(tenantId, {
-          sku: dto.sku.trim().toUpperCase(),
-          name: dto.name.trim(),
-          brand: dto.brand.trim(),
-          unit: dto.unit.trim(),
-        }),
+        data: TenantPrisma.createData(tenantId, payload),
       });
 
       await tx.inventoryItem.create({
@@ -44,22 +57,35 @@ export class MaterialsService {
   }
 
   async update(tenantId: string, id: string, dto: UpdateMaterialDto) {
-    const result = await this.prisma.material.updateMany({
-      where: TenantPrisma.where(tenantId, { id }),
-      data: {
-        ...(dto.sku !== undefined ? { sku: dto.sku.trim().toUpperCase() } : {}),
-        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-        ...(dto.brand !== undefined ? { brand: dto.brand.trim() } : {}),
-        ...(dto.unit !== undefined ? { unit: dto.unit.trim() } : {}),
-      },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.material.findFirst({
+        where: TenantPrisma.where(tenantId, { id }),
+      });
+      if (!current) {
+        throw new NotFoundException('Material not found');
+      }
 
-    if (result.count === 0) {
-      throw new NotFoundException('Material not found');
-    }
+      const payload = await this.prepareMaterialPayload(
+        tenantId,
+        {
+          ...current,
+          ...dto,
+          sku:
+            dto.sku !== undefined
+              ? dto.sku
+              : current.sku ?? undefined,
+        } as any,
+        tx,
+      );
 
-    return this.prisma.material.findFirst({
-      where: TenantPrisma.where(tenantId, { id }),
+      await tx.material.updateMany({
+        where: TenantPrisma.where(tenantId, { id }),
+        data: payload as Prisma.MaterialUncheckedUpdateManyInput,
+      });
+
+      return tx.material.findFirst({
+        where: TenantPrisma.where(tenantId, { id }),
+      });
     });
   }
 
@@ -80,5 +106,165 @@ export class MaterialsService {
     if (active === 'all') return undefined;
     if (active === 'false') return false;
     return true;
+  }
+
+  async previewSku(tenantId: string, dto: PreviewMaterialSkuDto) {
+    const { categoryName, subcategoryName } = await this.resolveSkuHierarchy(
+      tenantId,
+      dto.categoryId,
+      dto.subcategoryId,
+      this.prisma,
+    );
+
+    return {
+      sku: await this.generateSku(tenantId, dto.brand, categoryName, subcategoryName),
+    };
+  }
+
+  private async prepareMaterialPayload(
+    tenantId: string,
+    dto: Partial<CreateMaterialDto>,
+    tx: Prisma.TransactionClient,
+  ) {
+    this.validateMoneyAndPercentOverrides(dto);
+    this.validateTireFields(dto);
+
+    const { categoryId, categoryName, subcategoryId, subcategoryName } =
+      await this.resolveSkuHierarchy(tenantId, dto.categoryId, dto.subcategoryId, tx);
+
+    let sku = dto.sku?.trim().toUpperCase() || null;
+    if (!sku) {
+      if (!this.inventorySkuService) {
+        sku = `MAT-${Date.now()}`;
+      } else {
+        sku = await this.generateSku(tenantId, dto.brand, categoryName, subcategoryName);
+      }
+    }
+
+    const name = normalizeInventoryText(dto.name ?? '');
+    const brand = normalizeInventoryText(dto.brand ?? '');
+    const unit = normalizeInventoryText(dto.unit ?? '');
+
+    if (!name || !brand || !unit) {
+      throw new BadRequestException('name, brand and unit are required');
+    }
+
+    return {
+      sku,
+      ean: dto.ean?.trim() || null,
+      manufacturerRef: dto.manufacturerRef?.trim() || null,
+      name,
+      nameNormalized: normalizeInventoryName(name),
+      brand,
+      unit,
+      categoryId,
+      subcategoryId,
+      location: dto.location?.trim() || null,
+      description: dto.description?.trim() || null,
+      type: dto.type ?? 'STANDARD',
+      salePriceBase: toDecimal(dto.salePriceBase),
+      marginOverridePercent: toDecimal(dto.marginOverridePercent),
+      taxOverridePercent: toDecimal(dto.taxOverridePercent),
+      discountOverridePercent: toDecimal(dto.discountOverridePercent),
+      discountOverrideAmount: toDecimal(dto.discountOverrideAmount),
+      minStockOverride: toDecimal(dto.minStockOverride),
+      tireWidth: dto.tireWidth ?? null,
+      tireProfile: dto.tireProfile ?? null,
+      tireRim: dto.tireRim ?? null,
+      tireLoadIndex: dto.tireLoadIndex ?? null,
+      tireSpeedIndex: dto.tireSpeedIndex?.trim() || null,
+      tireSeason: dto.tireSeason ?? null,
+    };
+  }
+
+  private async resolveSkuHierarchy(
+    tenantId: string,
+    categoryIdInput: string | null | undefined,
+    subcategoryIdInput: string | null | undefined,
+    db: Prisma.TransactionClient | PrismaService,
+  ) {
+    const trimmedSubcategoryId = subcategoryIdInput?.trim() || null;
+    const subcategory = trimmedSubcategoryId
+      ? await db.inventorySubcategory.findFirst({
+          where: TenantPrisma.where(tenantId, { id: trimmedSubcategoryId }),
+          select: { id: true, name: true, categoryId: true },
+        })
+      : null;
+
+    if (trimmedSubcategoryId && !subcategory) {
+      throw new NotFoundException('Inventory subcategory not found');
+    }
+
+    let categoryId = categoryIdInput?.trim() || null;
+    if (subcategory) {
+      if (categoryId && subcategory.categoryId !== categoryId) {
+        throw new BadRequestException('subcategory.categoryId must match categoryId');
+      }
+      categoryId = subcategory.categoryId;
+    }
+
+    const category = categoryId
+      ? await db.inventoryCategory.findFirst({
+          where: TenantPrisma.where(tenantId, { id: categoryId }),
+          select: { id: true, name: true },
+        })
+      : null;
+
+    if (categoryId && !category) {
+      throw new NotFoundException('Inventory category not found');
+    }
+
+    return {
+      categoryId,
+      categoryName: category?.name ?? null,
+      subcategoryId: subcategory?.id ?? null,
+      subcategoryName: subcategory?.name ?? null,
+    };
+  }
+
+  private async generateSku(
+    tenantId: string,
+    brand: string | null | undefined,
+    categoryName: string | null,
+    subcategoryName: string | null,
+  ) {
+    if (!this.inventorySkuService) {
+      return `MAT-${Date.now()}`;
+    }
+
+    return this.inventorySkuService.generate(tenantId, {
+      categoryName,
+      subcategoryName,
+      brand,
+    });
+  }
+
+  private validateMoneyAndPercentOverrides(dto: Partial<CreateMaterialDto>) {
+    assertPercentRange(dto.marginOverridePercent, 'marginOverridePercent');
+    assertPercentRange(dto.taxOverridePercent, 'taxOverridePercent');
+    assertPercentRange(dto.discountOverridePercent, 'discountOverridePercent');
+    assertNonNegativeAmount(dto.discountOverrideAmount, 'discountOverrideAmount');
+    assertNonNegativeAmount(dto.salePriceBase, 'salePriceBase');
+    assertNonNegativeAmount(dto.minStockOverride, 'minStockOverride');
+    assertXorValues(
+      dto.discountOverridePercent,
+      dto.discountOverrideAmount,
+      'discountOverridePercent',
+      'discountOverrideAmount',
+    );
+  }
+
+  private validateTireFields(dto: Partial<CreateMaterialDto>) {
+    const hasTireData =
+      dto.tireWidth !== undefined ||
+      dto.tireProfile !== undefined ||
+      dto.tireRim !== undefined ||
+      dto.tireLoadIndex !== undefined ||
+      dto.tireSpeedIndex !== undefined ||
+      dto.tireSeason !== undefined;
+
+    if ((dto.type ?? 'STANDARD') !== 'TIRE' && hasTireData) {
+      throw new BadRequestException('tire fields require type TIRE');
+    }
   }
 }

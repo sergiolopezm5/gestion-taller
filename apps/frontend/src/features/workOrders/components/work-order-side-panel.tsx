@@ -8,7 +8,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { getInventoryRequest } from '@/features/inventory/api/inventory-api'
+import {
+  getInventoryRequest,
+  getSuggestedSalePriceRequest,
+  getSupplierProductsRequest,
+} from '@/features/inventory/api/inventory-api'
 import type { InventoryItem } from '@/features/inventory/model/types'
 import {
   createWorkOrderPartRequest,
@@ -16,6 +20,7 @@ import {
   updateWorkOrderPartRequest,
 } from '@/features/workOrderParts/api/work-order-parts-api'
 import type { WorkOrderPart } from '@/features/workOrderParts/model/types'
+import { getSuppliersRequest } from '@/features/suppliers/api/suppliers-api'
 import { getAssignableUsersRequest } from '@/features/users/api/users-api'
 import {
   createWorkOrderServiceRequest,
@@ -185,10 +190,14 @@ export function WorkOrderSidePanel(props: Props) {
     serviceId: '',
     laborId: '',
     inventoryItemId: '',
+    supplierIdSnapshot: '',
     nameSnapshot: '',
     referenceSnapshot: '',
     quantity: '1',
     unitPriceSnapshot: '',
+    costSnapshot: '',
+    supplierDiscountSnapshotPercent: '',
+    saleDiscountPercent: '',
     discountAmount: '0',
     tagsText: '',
   })
@@ -234,16 +243,65 @@ export function WorkOrderSidePanel(props: Props) {
       laborId:
         selectedPart?.laborId ?? selection.presetLaborId ?? '',
       inventoryItemId: selectedPart?.inventoryItemId ?? '',
+      supplierIdSnapshot: selectedPart?.supplierIdSnapshot ?? '',
       nameSnapshot: selectedPart?.nameSnapshot ?? '',
       referenceSnapshot: selectedPart?.referenceSnapshot ?? '',
       quantity: selectedPart ? String(selectedPart.quantity) : '1',
       unitPriceSnapshot:
-        selectedPart?.unitPriceSnapshot != null ? String(selectedPart.unitPriceSnapshot) : '',
+        selectedPart?.saleUnitPriceSnapshot != null
+          ? String(selectedPart.saleUnitPriceSnapshot)
+          : selectedPart?.unitPriceSnapshot != null
+            ? String(selectedPart.unitPriceSnapshot)
+            : '',
+      costSnapshot: selectedPart?.costSnapshot != null ? String(selectedPart.costSnapshot) : '',
+      supplierDiscountSnapshotPercent:
+        selectedPart?.supplierDiscountSnapshotPercent != null
+          ? String(selectedPart.supplierDiscountSnapshotPercent)
+          : '',
+      saleDiscountPercent:
+        selectedPart?.saleDiscountPercent != null ? String(selectedPart.saleDiscountPercent) : '',
       discountAmount:
-        selectedPart?.discountAmount != null ? String(selectedPart.discountAmount) : '0',
+        selectedPart?.saleDiscountAmount != null
+          ? String(selectedPart.saleDiscountAmount)
+          : selectedPart?.discountAmount != null
+            ? String(selectedPart.discountAmount)
+            : '0',
       tagsText: (selectedPart?.tags ?? []).join(', '),
     })
   }, [selection, selectedPart])
+
+  const selectedInventoryForPart =
+    selection.mode === 'part' && partForm.inventoryItemId
+      ? (inventoryQuery.data ?? []).find((item) => item.id === partForm.inventoryItemId) ?? null
+      : null
+
+  const partMaterialId =
+    selectedPart?.materialId ??
+    selectedPart?.material?.id ??
+    selectedInventoryForPart?.materialId ??
+    ''
+
+  const supplierProductsQuery = useQuery({
+    queryKey: partMaterialId
+      ? queryKeys.inventoryItemSupplierLinks(partMaterialId)
+      : ['inventory-item-suppliers-disabled'],
+    queryFn: () => getSupplierProductsRequest(partMaterialId),
+    enabled: open && selection.mode === 'part' && Boolean(partMaterialId),
+  })
+
+  const suggestedSalePriceQuery = useQuery({
+    queryKey: partMaterialId
+      ? queryKeys.inventorySuggestedSalePrice(partMaterialId, partForm.supplierIdSnapshot || undefined)
+      : ['inventory-suggested-sale-price-disabled'],
+    queryFn: () => getSuggestedSalePriceRequest(partMaterialId, partForm.supplierIdSnapshot || undefined),
+    enabled: open && selection.mode === 'part' && Boolean(partMaterialId),
+  })
+
+  const suppliersQuery = useQuery({
+    queryKey: queryKeys.suppliers('true'),
+    queryFn: () => getSuppliersRequest('true'),
+    enabled: open && selection.mode === 'part',
+  })
 
   const invalidateOrderQueries = async () => {
     await Promise.all([
@@ -387,6 +445,12 @@ export function WorkOrderSidePanel(props: Props) {
         quantity: partForm.quantity,
         unitPriceSnapshot: partForm.unitPriceSnapshot || null,
         discountAmount: partForm.discountAmount || null,
+        supplierIdSnapshot: partForm.supplierIdSnapshot || null,
+        costSnapshot: partForm.costSnapshot || null,
+        supplierDiscountSnapshotPercent: partForm.supplierDiscountSnapshotPercent || null,
+        saleUnitPriceSnapshot: partForm.unitPriceSnapshot || null,
+        saleDiscountPercent: partForm.saleDiscountPercent || null,
+        saleDiscountAmount: partForm.discountAmount || null,
         tags: parseTagsInput(partForm.tagsText),
       }
 
@@ -417,6 +481,12 @@ export function WorkOrderSidePanel(props: Props) {
                 quantity: partForm.quantity,
                 unitPriceSnapshot: partForm.unitPriceSnapshot || null,
                 discountAmount: partForm.discountAmount || null,
+                supplierIdSnapshot: partForm.supplierIdSnapshot || null,
+                costSnapshot: partForm.costSnapshot || null,
+                supplierDiscountSnapshotPercent: partForm.supplierDiscountSnapshotPercent || null,
+                saleUnitPriceSnapshot: partForm.unitPriceSnapshot || null,
+                saleDiscountPercent: partForm.saleDiscountPercent || null,
+                saleDiscountAmount: partForm.discountAmount || null,
                 tags: parseTagsInput(partForm.tagsText),
               }
             : item,
@@ -874,8 +944,14 @@ export function WorkOrderSidePanel(props: Props) {
                       setPartForm((prev) => ({
                         ...prev,
                         inventoryItemId,
+                        supplierIdSnapshot: '',
+                        costSnapshot: '',
+                        supplierDiscountSnapshotPercent: '',
                         nameSnapshot: inventoryItemId ? selectedInv?.material.name ?? prev.nameSnapshot : prev.nameSnapshot,
                         referenceSnapshot: inventoryItemId ? selectedInv?.material.sku ?? prev.referenceSnapshot : prev.referenceSnapshot,
+                        unitPriceSnapshot: inventoryItemId
+                          ? prev.unitPriceSnapshot
+                          : prev.unitPriceSnapshot,
                       }))
                     }}
                   >
@@ -924,6 +1000,60 @@ export function WorkOrderSidePanel(props: Props) {
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
+                <label className="text-sm font-medium">Proveedor</label>
+                <select
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={partForm.supplierIdSnapshot}
+                  onChange={(event) => {
+                    const supplierIdSnapshot = event.target.value
+                    const selectedSupplier = (supplierProductsQuery.data ?? []).find(
+                      (item) => item.supplierId === supplierIdSnapshot,
+                    )
+                    setPartForm((prev) => ({
+                      ...prev,
+                      supplierIdSnapshot,
+                      costSnapshot: supplierIdSnapshot
+                        ? selectedSupplier?.lastCost != null
+                          ? String(selectedSupplier.lastCost)
+                          : prev.costSnapshot
+                        : '',
+                      supplierDiscountSnapshotPercent: supplierIdSnapshot
+                        ? selectedSupplier?.lastDiscountPercent != null
+                          ? String(selectedSupplier.lastDiscountPercent)
+                          : prev.supplierDiscountSnapshotPercent
+                        : '',
+                    }))
+                  }}
+                >
+                  <option value="">Sin proveedor</option>
+                  {(supplierProductsQuery.data ?? []).map((item) => (
+                    <option key={item.id} value={item.supplierId}>
+                      {item.supplier?.name ?? item.supplierId}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Coste snapshot</label>
+                <input
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={partForm.costSnapshot}
+                  onChange={(event) => setPartForm((prev) => ({ ...prev, costSnapshot: event.target.value }))}
+                  onBlur={triggerPartAutosave}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Dto. proveedor %</label>
+                <input
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={partForm.supplierDiscountSnapshotPercent}
+                  onChange={(event) =>
+                    setPartForm((prev) => ({ ...prev, supplierDiscountSnapshotPercent: event.target.value }))
+                  }
+                  onBlur={triggerPartAutosave}
+                />
+              </div>
+              <div className="space-y-1">
                 <label className="text-sm font-medium">Cantidad</label>
                 <input
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
@@ -934,20 +1064,43 @@ export function WorkOrderSidePanel(props: Props) {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">Precio</label>
+                <label className="text-sm font-medium">Precio venta</label>
                 <input
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={partForm.unitPriceSnapshot}
                   onChange={(event) => setPartForm((prev) => ({ ...prev, unitPriceSnapshot: event.target.value }))}
                   onBlur={triggerPartAutosave}
                 />
+                {suggestedSalePriceQuery.data?.suggestedSaleUnitPrice != null ? (
+                  <button
+                    type="button"
+                    className="text-xs text-primary"
+                    onClick={() =>
+                      setPartForm((prev) => ({
+                        ...prev,
+                        unitPriceSnapshot: String(suggestedSalePriceQuery.data?.suggestedSaleUnitPrice ?? ''),
+                      }))
+                    }
+                  >
+                    Usar sugerido: {formatCurrency(suggestedSalePriceQuery.data.suggestedSaleUnitPrice)}
+                  </button>
+                ) : null}
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">Descuento</label>
+                <label className="text-sm font-medium">Descuento €</label>
                 <input
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={partForm.discountAmount}
                   onChange={(event) => setPartForm((prev) => ({ ...prev, discountAmount: event.target.value }))}
+                  onBlur={triggerPartAutosave}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Descuento %</label>
+                <input
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  value={partForm.saleDiscountPercent}
+                  onChange={(event) => setPartForm((prev) => ({ ...prev, saleDiscountPercent: event.target.value }))}
                   onBlur={triggerPartAutosave}
                 />
               </div>
@@ -967,6 +1120,14 @@ export function WorkOrderSidePanel(props: Props) {
               <div className="rounded-lg border bg-muted/20 p-3 text-sm">
                 <PanelField label="Subtotal actual" value={formatCurrency(selectedPart.subtotalSnapshot)} />
                 <PanelField label="Stock effect" value={selectedPart.stockEffect} />
+                <PanelField
+                  label="Proveedor"
+                  value={
+                    selectedPart.supplierSnapshot?.name ??
+                    suppliersQuery.data?.find((supplier) => supplier.id === selectedPart.supplierIdSnapshot)?.name ??
+                    '-'
+                  }
+                />
               </div>
             ) : null}
 

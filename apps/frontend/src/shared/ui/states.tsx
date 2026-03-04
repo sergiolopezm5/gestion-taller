@@ -22,14 +22,17 @@ export function ErrorState({
 export function EmptyState({
   title,
   subtitle,
+  action,
 }: {
   title: string
   subtitle?: string
+  action?: ReactNode
 }) {
   return (
     <div className="rounded-md border border-dashed p-6 text-center">
       <p className="font-medium">{title}</p>
       {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
+      {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
     </div>
   )
 }

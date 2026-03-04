@@ -16,6 +16,7 @@ import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { CreateMaterialDto } from './dto/create-material.dto';
+import { PreviewMaterialSkuDto } from './dto/preview-material-sku.dto';
 import { UpdateMaterialDto } from './dto/update-material.dto';
 import { MaterialsService } from './materials.service';
 
@@ -37,6 +38,15 @@ export class MaterialsController {
     dto: CreateMaterialDto,
   ) {
     return this.materialsService.create(tenantId, dto);
+  }
+
+  @Post('sku-preview')
+  previewSku(
+    @TenantId() tenantId: string,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: PreviewMaterialSkuDto,
+  ) {
+    return this.materialsService.previewSku(tenantId, dto);
   }
 
   @Patch(':id')

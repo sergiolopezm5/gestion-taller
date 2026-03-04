@@ -56,6 +56,7 @@ describe('WorkOrderPartsService', () => {
         create: jest.fn().mockResolvedValue({ id: 'mov-1' }),
       },
       workOrderPart: {
+        count: jest.fn().mockResolvedValue(0),
         create: jest.fn().mockResolvedValue({ id: 'part-1', inventoryMovementId: 'mov-1' }),
       },
     };

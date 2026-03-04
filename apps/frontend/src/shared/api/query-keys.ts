@@ -12,7 +12,19 @@ export const queryKeys = {
   materials: (active?: 'true' | 'false' | 'all') =>
     ['materials', { active: active ?? null }] as const,
   inventory: ['inventory'] as const,
+  inventoryLowStock: ['inventory-low-stock'] as const,
+  inventoryCategories: ['inventory-categories'] as const,
+  inventorySubcategories: (categoryId?: string) =>
+    ['inventory-subcategories', { categoryId: categoryId ?? null }] as const,
+  inventorySettings: ['inventory-settings'] as const,
   inventorySearch: (q: string, limit = 10) => ['inventory-search', { q, limit }] as const,
+  inventoryItemSupplierLinks: (materialId: string) => ['inventory-item-suppliers', materialId] as const,
+  inventorySuggestedSalePrice: (materialId: string, supplierId?: string) =>
+    ['inventory-suggested-sale-price', { materialId, supplierId: supplierId ?? null }] as const,
+  suppliers: (active?: 'true' | 'false' | 'all') => ['suppliers', { active: active ?? 'true' }] as const,
+  purchaseOrders: ['purchase-orders'] as const,
+  goodsReceipts: ['goods-receipts'] as const,
+  supplierInvoices: ['supplier-invoices'] as const,
   scheduleResources: (type?: string) => ['schedule-resources', { type: type ?? null }] as const,
   scheduleSlots: (params: { from: string; to: string; resourceId?: string }) =>
     ['schedule-slots', params] as const,

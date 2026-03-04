@@ -9,6 +9,7 @@ import {
   PanelLeftOpen,
   Settings,
   Users,
+  Warehouse,
   Wrench,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
@@ -21,15 +22,17 @@ type NavItem = {
   to: string
   label: string
   icon: LucideIcon
+  adminOnly?: boolean
 }
 
 export const APP_NAV_ITEMS: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/workflow', label: 'Workflow', icon: ClipboardList },
+  { to: '/schedule', label: 'Agenda', icon: CalendarDays },
   { to: '/customers', label: 'Clientes', icon: Users },
   { to: '/vehicles', label: 'Vehículos', icon: Car },
-  { to: '/workflow', label: 'Workflow', icon: ClipboardList },
   { to: '/inventory', label: 'Inventario', icon: Boxes },
-  { to: '/schedule', label: 'Agenda', icon: CalendarDays },
+  { to: '/suppliers', label: 'Proveedores', icon: Warehouse, adminOnly: true },
 ]
 
 const SETTINGS_NAV_ITEM: NavItem = {
@@ -49,10 +52,20 @@ function Brand({ collapsed }: { collapsed: boolean }) {
   )
 }
 
-function NavItems({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+function NavItems({
+  collapsed,
+  onNavigate,
+  userRole,
+}: {
+  collapsed: boolean
+  onNavigate?: () => void
+  userRole?: UserRole
+}) {
+  const isAdmin = userRole === 'ADMIN'
+
   return (
     <nav className="flex-1 space-y-1 p-2">
-      {APP_NAV_ITEMS.map((item) => {
+      {APP_NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin).map((item) => {
         const Icon = item.icon
 
         return (
@@ -126,7 +139,7 @@ export function DesktopSidebar({
       )}
     >
       <Brand collapsed={collapsed} />
-      <NavItems collapsed={collapsed} />
+      <NavItems collapsed={collapsed} userRole={userRole} />
       <div className={cn('border-t p-2 space-y-1', collapsed ? 'flex flex-col items-center' : '')}>
         {isAdmin ? <SettingsNavItem collapsed={collapsed} /> : null}
         <Button
@@ -163,7 +176,7 @@ export function MobileSidebar({
         </SheetHeader>
         <div className="flex h-full flex-col">
           <Brand collapsed={false} />
-          <NavItems collapsed={false} onNavigate={() => onOpenChange(false)} />
+          <NavItems collapsed={false} onNavigate={() => onOpenChange(false)} userRole={userRole} />
           <div className="border-t p-2">{isAdmin ? <SettingsNavItem collapsed={false} onNavigate={() => onOpenChange(false)} /> : null}</div>
         </div>
       </SheetContent>

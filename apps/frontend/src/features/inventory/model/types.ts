@@ -5,6 +5,19 @@ export type InventoryItem = {
   tenantId: string
   materialId: string
   quantity: number
+  onHand?: number
+  reserved?: number
+  lastCost?: number | null
+  averageCost?: number | null
+  effectiveMinStock?: number | null
+  preferredSupplier?: {
+    id: string
+    supplierId: string
+    supplierName: string | null
+    lastCost: number | null
+    lastDiscountPercent: number | null
+    preferred: boolean
+  } | null
   createdAt: string
   updatedAt: string
   material: Material
@@ -19,9 +32,73 @@ export type InventorySearchItem = {
   inventoryItemId: string
   materialId: string
   sku: string
+  ean?: string | null
+  manufacturerRef?: string | null
   name: string
   brand: string
   unit: string
   onHand: number
+  type?: 'STANDARD' | 'TIRE'
   suggestedUnitPrice?: number | null
+}
+
+export type InventoryCategory = {
+  id: string
+  tenantId: string
+  name: string
+  position: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type InventorySubcategory = {
+  id: string
+  tenantId: string
+  categoryId: string
+  name: string
+  position: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type TenantInventorySettings = {
+  tenantId: string
+  defaultTaxPercent: string | number
+  defaultMarginPercent: string | number
+  defaultDiscountPercent: string | number
+  defaultMinStock: string | number
+  updatedAt: string
+}
+
+export type InventoryScopeSettings = {
+  id?: string
+  categoryId?: string
+  subcategoryId?: string
+  taxPercent: string | number | null
+  marginPercent: string | number | null
+  discountPercent: string | number | null
+  minStock: string | number | null
+}
+
+export type SupplierProduct = {
+  id: string
+  tenantId: string
+  supplierId: string
+  materialId: string
+  supplierReference: string | null
+  lastCost: string | number | null
+  lastDiscountPercent: string | number | null
+  preferred: boolean
+  createdAt: string
+  updatedAt: string
+  supplier?: {
+    id: string
+    name: string
+  }
+}
+
+export type SuggestedSalePrice = {
+  materialId: string
+  supplierId: string | null
+  suggestedSaleUnitPrice: number | null
 }

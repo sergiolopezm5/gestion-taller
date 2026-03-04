@@ -8,6 +8,7 @@ export type WorkOrderPart = {
   serviceId: string | null
   laborId: string | null
   inventoryItemId: string | null
+  materialId?: string | null
   position: number
   isPlaceholder?: boolean
   placeholderLabel?: string | null
@@ -19,6 +20,12 @@ export type WorkOrderPart = {
   quantity: DecimalLike
   unitPriceSnapshot: DecimalLike | null
   discountAmount: DecimalLike | null
+  supplierIdSnapshot?: string | null
+  costSnapshot?: DecimalLike | null
+  supplierDiscountSnapshotPercent?: DecimalLike | null
+  saleUnitPriceSnapshot?: DecimalLike | null
+  saleDiscountPercent?: DecimalLike | null
+  saleDiscountAmount?: DecimalLike | null
   subtotalSnapshot: DecimalLike | null
   tags: string[]
   tagColors?: Record<string, WorkflowTagColorKey>
@@ -50,6 +57,17 @@ export type WorkOrderPart = {
       unit: string
     }
   } | null
+  material?: {
+    id: string
+    sku: string
+    name: string
+    brand: string
+    unit: string
+  } | null
+  supplierSnapshot?: {
+    id: string
+    name: string
+  } | null
 }
 
 export type CreateWorkOrderPartDto = {
@@ -66,6 +84,12 @@ export type CreateWorkOrderPartDto = {
   quantity: DecimalLike
   unitPriceSnapshot?: DecimalLike | null
   discountAmount?: DecimalLike | null
+  supplierIdSnapshot?: string | null
+  costSnapshot?: DecimalLike | null
+  supplierDiscountSnapshotPercent?: DecimalLike | null
+  saleUnitPriceSnapshot?: DecimalLike | null
+  saleDiscountPercent?: DecimalLike | null
+  saleDiscountAmount?: DecimalLike | null
   tags?: string[]
   tagColors?: Record<string, WorkflowTagColorKey>
   stockEffect?: WorkOrderPartStockEffect
@@ -85,6 +109,12 @@ export type UpdateWorkOrderPartDto = Partial<{
   quantity: DecimalLike
   unitPriceSnapshot: DecimalLike | null
   discountAmount: DecimalLike | null
+  supplierIdSnapshot: string | null
+  costSnapshot: DecimalLike | null
+  supplierDiscountSnapshotPercent: DecimalLike | null
+  saleUnitPriceSnapshot: DecimalLike | null
+  saleDiscountPercent: DecimalLike | null
+  saleDiscountAmount: DecimalLike | null
   subtotalSnapshot: DecimalLike | null
   tags: string[]
   tagColors: Record<string, WorkflowTagColorKey>

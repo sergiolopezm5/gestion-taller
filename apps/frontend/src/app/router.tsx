@@ -12,8 +12,19 @@ import { SettingsPage } from '@/features/settings/pages/settings-page'
 import { SettingsAgendaPage } from '@/features/settings/pages/settings-agenda-page'
 import { SettingsInspectionTemplatesPage } from '@/features/settings/pages/settings-inspection-templates-page'
 import { SettingsServiceTemplatesPage } from '@/features/settings/pages/settings-service-templates-page'
+import { SettingsInventoryCategoriesPage } from '@/features/settings/pages/settings-inventory-categories-page'
+import { SettingsInventoryConfigurationPage } from '@/features/settings/pages/settings-inventory-configuration-page'
 import { InventoryPage } from '@/features/inventory/pages/inventory-page'
+import { InventoryMaterialsPage } from '@/features/inventory/pages/inventory-materials-page'
+import { InventoryTiresPage } from '@/features/inventory/pages/inventory-tires-page'
+import { InventoryLowStockPage } from '@/features/inventory/pages/inventory-low-stock-page'
 import { SchedulePage } from '@/features/schedule/pages/schedule-page'
+import { SuppliersPage } from '@/features/suppliers/pages/suppliers-page'
+import { SuppliersListPage } from '@/features/suppliers/pages/suppliers-list-page'
+import { SuppliersCreatePage } from '@/features/suppliers/pages/suppliers-create-page'
+import { SupplierPurchaseOrdersPage } from '@/features/suppliers/pages/supplier-purchase-orders-page'
+import { SupplierGoodsReceiptsPage } from '@/features/suppliers/pages/supplier-goods-receipts-page'
+import { SupplierInvoicesPage } from '@/features/suppliers/pages/supplier-invoices-page'
 import { useAuth } from '@/features/auth/model/auth-store'
 import { LoadingState } from '@/shared/ui/states'
 
@@ -88,7 +99,32 @@ const router = createBrowserRouter([
       { path: 'work-orders', element: <Navigate to="/workflow" replace /> },
       { path: 'work-orders/:id', element: <WorkOrderDetailPage /> },
       { path: 'workflow', element: <WorkflowPage /> },
-      { path: 'inventory', element: <InventoryPage /> },
+      {
+        path: 'inventory',
+        element: <InventoryPage />,
+        children: [
+          { index: true, element: <Navigate to="/inventory/materials" replace /> },
+          { path: 'materials', element: <InventoryMaterialsPage /> },
+          { path: 'tires', element: <InventoryTiresPage /> },
+          { path: 'low-stock', element: <InventoryLowStockPage /> },
+        ],
+      },
+      {
+        path: 'suppliers',
+        element: (
+          <RequireAdmin>
+            <SuppliersPage />
+          </RequireAdmin>
+        ),
+        children: [
+          { index: true, element: <Navigate to="/suppliers/list" replace /> },
+          { path: 'list', element: <SuppliersListPage /> },
+          { path: 'new', element: <SuppliersCreatePage /> },
+          { path: 'purchase-orders', element: <SupplierPurchaseOrdersPage /> },
+          { path: 'goods-receipts', element: <SupplierGoodsReceiptsPage /> },
+          { path: 'invoices', element: <SupplierInvoicesPage /> },
+        ],
+      },
       {
         path: 'schedule',
         element: (
@@ -109,6 +145,8 @@ const router = createBrowserRouter([
           { path: 'agenda', element: <SettingsAgendaPage /> },
           { path: 'inspection-templates', element: <SettingsInspectionTemplatesPage /> },
           { path: 'service-templates', element: <SettingsServiceTemplatesPage /> },
+          { path: 'inventory-categories', element: <SettingsInventoryCategoriesPage /> },
+          { path: 'inventory-configuration', element: <SettingsInventoryConfigurationPage /> },
         ],
       },
     ],

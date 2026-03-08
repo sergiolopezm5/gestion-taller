@@ -1,18 +1,11 @@
 import { NavLink } from 'react-router-dom'
+import { SUPPLIERS_NAV_ITEMS } from '@/shared/ui/app-shell/navigation'
 import { cn } from '@/lib/utils'
-
-const items = [
-  { to: '/suppliers/list', label: 'Proveedores' },
-  { to: '/suppliers/new', label: 'Nuevo proveedor' },
-  { to: '/suppliers/purchase-orders', label: 'Compras' },
-  { to: '/suppliers/goods-receipts', label: 'Recepciones' },
-  { to: '/suppliers/invoices', label: 'Facturas' },
-]
 
 export function SuppliersSubnav() {
   return (
     <nav className="space-y-1">
-      {items.map((item) => (
+      {SUPPLIERS_NAV_ITEMS.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}

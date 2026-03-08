@@ -255,13 +255,19 @@ export class MaterialsService {
   }
 
   private validateTireFields(dto: Partial<CreateMaterialDto>) {
+    const hasValue = (value: unknown) => {
+      if (value === undefined || value === null) return false;
+      if (typeof value === 'string') return value.trim().length > 0;
+      return true;
+    };
+
     const hasTireData =
-      dto.tireWidth !== undefined ||
-      dto.tireProfile !== undefined ||
-      dto.tireRim !== undefined ||
-      dto.tireLoadIndex !== undefined ||
-      dto.tireSpeedIndex !== undefined ||
-      dto.tireSeason !== undefined;
+      hasValue(dto.tireWidth) ||
+      hasValue(dto.tireProfile) ||
+      hasValue(dto.tireRim) ||
+      hasValue(dto.tireLoadIndex) ||
+      hasValue(dto.tireSpeedIndex) ||
+      hasValue(dto.tireSeason);
 
     if ((dto.type ?? 'STANDARD') !== 'TIRE' && hasTireData) {
       throw new BadRequestException('tire fields require type TIRE');

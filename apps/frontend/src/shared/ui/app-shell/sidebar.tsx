@@ -1,45 +1,17 @@
-import type { LucideIcon } from 'lucide-react'
 import {
-  Car,
-  CalendarDays,
-  Boxes,
-  ClipboardList,
-  LayoutDashboard,
+  ChevronDown,
+  ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
-  Users,
-  Warehouse,
   Wrench,
 } from 'lucide-react'
-import { NavLink } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import type { UserRole } from '@/features/auth/model/types'
-
-type NavItem = {
-  to: string
-  label: string
-  icon: LucideIcon
-  adminOnly?: boolean
-}
-
-export const APP_NAV_ITEMS: NavItem[] = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/workflow', label: 'Workflow', icon: ClipboardList },
-  { to: '/schedule', label: 'Agenda', icon: CalendarDays },
-  { to: '/customers', label: 'Clientes', icon: Users },
-  { to: '/vehicles', label: 'Vehículos', icon: Car },
-  { to: '/inventory', label: 'Inventario', icon: Boxes },
-  { to: '/suppliers', label: 'Proveedores', icon: Warehouse, adminOnly: true },
-]
-
-const SETTINGS_NAV_ITEM: NavItem = {
-  to: '/settings',
-  label: 'Settings',
-  icon: Settings,
-}
+import { APP_NAV_ITEMS, SETTINGS_NAV_ITEM, type SidebarNavChild, type SidebarNavItem } from '@/shared/ui/app-shell/navigation'
 
 function Brand({ collapsed }: { collapsed: boolean }) {
   return (
@@ -62,29 +34,97 @@ function NavItems({
   userRole?: UserRole
 }) {
   const isAdmin = userRole === 'ADMIN'
+  const { pathname } = useLocation()
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
+
+  const toggleGroup = (item: SidebarNavItem) => {
+    setExpandedGroups((prev) => ({
+      ...prev,
+      [item.to]: !prev[item.to],
+    }))
+  }
+
+  const renderChildLink = (item: SidebarNavChild, parentTo: string) => {
+    const childIsActive = pathname === item.to || pathname.startsWith(`${item.to}/`)
+
+    return (
+      <Link
+        key={item.to}
+        to={item.to}
+        onClick={() => {
+          setExpandedGroups((prev) => ({ ...prev, [parentTo]: true }))
+          onNavigate?.()
+        }}
+        className={cn(
+          'block rounded-md px-3 py-2 text-sm transition-colors',
+          childIsActive ? 'bg-slate-100 font-medium text-slate-900' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+        )}
+      >
+        {item.label}
+      </Link>
+    )
+  }
 
   return (
     <nav className="flex-1 space-y-1 p-2">
       {APP_NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin).map((item) => {
         const Icon = item.icon
+        const hasChildren = Boolean(item.children?.length)
+        const isActive = pathname === item.to || pathname.startsWith(`${item.to}/`)
+        const hasManualExpandedState = expandedGroups[item.to] != null
+        const isExpanded = collapsed
+          ? false
+          : hasChildren
+            ? hasManualExpandedState
+              ? expandedGroups[item.to]
+              : isActive
+            : false
 
         return (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            onClick={onNavigate}
-            className={({ isActive }: { isActive: boolean }) =>
-              cn(
-                'group flex h-10 items-center rounded-md px-3 text-sm font-medium transition-colors',
-                collapsed ? 'justify-center px-0' : 'gap-3',
+          <div key={item.to} className="space-y-1">
+            <div
+              className={cn(
+                'group flex h-10 items-center rounded-md text-sm font-medium transition-colors',
                 isActive ? 'bg-primary text-primary-foreground' : 'text-slate-700 hover:bg-slate-100',
-              )
-            }
-            title={collapsed ? item.label : undefined}
-          >
-            <Icon className="h-4 w-4 shrink-0" />
-            {!collapsed ? <span className="truncate">{item.label}</span> : null}
-          </NavLink>
+              )}
+            >
+              <Link
+                to={item.to}
+                onClick={() => {
+                  if (hasChildren) {
+                    setExpandedGroups((prev) => ({ ...prev, [item.to]: true }))
+                  }
+                  onNavigate?.()
+                }}
+                className={cn('flex min-w-0 flex-1 items-center', collapsed ? 'justify-center px-0' : 'gap-3 px-3')}
+                title={collapsed ? item.label : undefined}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {!collapsed ? <span className="truncate">{item.label}</span> : null}
+              </Link>
+
+              {!collapsed && hasChildren ? (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(item)}
+                  className={cn(
+                    'mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors',
+                    isActive ? 'hover:bg-primary/80' : 'hover:bg-slate-200',
+                  )}
+                  aria-label={isExpanded ? `Colapsar ${item.label}` : `Expandir ${item.label}`}
+                  aria-expanded={isExpanded}
+                >
+                  {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                </button>
+              ) : null}
+            </div>
+
+            {!collapsed && hasChildren && isExpanded ? (
+              <div className="ml-5 border-l border-slate-200 pl-3">
+                {item.children?.filter((child) => !child.adminOnly || isAdmin).map((child) => renderChildLink(child, item.to))}
+              </div>
+            ) : null}
+          </div>
         )
       })}
     </nav>
@@ -98,24 +138,24 @@ function SettingsNavItem({
   collapsed: boolean
   onNavigate?: () => void
 }) {
+  const { pathname } = useLocation()
   const Icon = SETTINGS_NAV_ITEM.icon
+  const isActive = pathname === SETTINGS_NAV_ITEM.to || pathname.startsWith(`${SETTINGS_NAV_ITEM.to}/`)
 
   return (
-    <NavLink
+    <Link
       to={SETTINGS_NAV_ITEM.to}
       onClick={onNavigate}
-      className={({ isActive }: { isActive: boolean }) =>
-        cn(
-          'group flex h-10 items-center rounded-md px-3 text-sm font-medium transition-colors',
-          collapsed ? 'justify-center px-0' : 'gap-3',
-          isActive ? 'bg-primary text-primary-foreground' : 'text-slate-700 hover:bg-slate-100',
-        )
-      }
+      className={cn(
+        'group flex h-10 items-center rounded-md px-3 text-sm font-medium transition-colors',
+        collapsed ? 'justify-center px-0' : 'gap-3',
+        isActive ? 'bg-primary text-primary-foreground' : 'text-slate-700 hover:bg-slate-100',
+      )}
       title={collapsed ? SETTINGS_NAV_ITEM.label : undefined}
     >
       <Icon className="h-4 w-4 shrink-0" />
       {!collapsed ? <span className="truncate">{SETTINGS_NAV_ITEM.label}</span> : null}
-    </NavLink>
+    </Link>
   )
 }
 

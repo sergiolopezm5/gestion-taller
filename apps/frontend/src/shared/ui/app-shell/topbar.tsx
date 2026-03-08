@@ -79,7 +79,7 @@ export function Topbar({
 
           <div className="min-w-0">
             <h1 className="truncate text-lg font-semibold text-slate-900">{getPageTitle(pathname)}</h1>
-            <p className="truncate text-xs text-muted-foreground">Tenant: {user?.tenantId ?? '-'}</p>
+            {/*<p className="truncate text-xs text-muted-foreground">Tenant: {user?.tenantId ?? '-'}</p>*/}
           </div>
         </div>
 

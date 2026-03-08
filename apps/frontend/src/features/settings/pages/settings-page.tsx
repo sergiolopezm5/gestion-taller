@@ -1,5 +1,5 @@
-import { SettingsSectionLayout } from '@/features/settings/components/settings-section-layout'
+import { SettingsShellLayout } from '@/features/settings/components/settings-shell-layout'
 
 export function SettingsPage() {
-  return <SettingsSectionLayout />
+  return <SettingsShellLayout />
 }

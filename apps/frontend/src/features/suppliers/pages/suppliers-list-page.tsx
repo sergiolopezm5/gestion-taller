@@ -1,13 +1,19 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
 import { getSuppliersRequest } from '@/features/suppliers/api/suppliers-api'
+import { CreateSupplierForm } from '@/features/suppliers/components/create-supplier-form'
 import { SuppliersList } from '@/features/suppliers/components/suppliers-list'
 import { InventoryTabShell } from '@/features/inventory/components/inventory-tab-shell'
 import { queryKeys } from '@/shared/api/query-keys'
+import { FormModal } from '@/shared/ui/form-modal'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
 export function SuppliersListPage() {
-  const navigate = useNavigate()
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string>()
+  const [submitDisabled, setSubmitDisabled] = useState(true)
+
   const suppliersQuery = useQuery({
     queryKey: queryKeys.suppliers('all'),
     queryFn: () => getSuppliersRequest('all'),
@@ -26,7 +32,42 @@ export function SuppliersListPage() {
       title="Listado de proveedores"
       description="Base de proveedores disponible para compras, recepciones y facturas."
     >
-      <SuppliersList items={suppliersQuery.data ?? []} canWrite onCreate={() => navigate('/suppliers/new')} />
+      <FormModal
+        open={isCreateOpen}
+        onOpenChange={(open) => {
+          setIsCreateOpen(open)
+          if (!open) {
+            setErrorMessage(undefined)
+            setIsSubmitting(false)
+          }
+        }}
+        title="Nuevo proveedor"
+        description="Alta de proveedor con datos fiscales, contacto y observaciones."
+        formId="create-supplier-modal-form"
+        submitLabel="Crear proveedor"
+        isSubmitting={isSubmitting}
+        submitDisabled={submitDisabled}
+        errorMessage={errorMessage}
+        onCancel={() => {
+          setErrorMessage(undefined)
+          setIsSubmitting(false)
+        }}
+      >
+        <CreateSupplierForm
+          formId="create-supplier-modal-form"
+          hideSubmitButton
+          onSuccess={() => {
+            setIsCreateOpen(false)
+            setErrorMessage(undefined)
+            setIsSubmitting(false)
+          }}
+          onSubmittingChange={setIsSubmitting}
+          onErrorMessageChange={setErrorMessage}
+          onSubmitDisabledChange={setSubmitDisabled}
+        />
+      </FormModal>
+
+      <SuppliersList items={suppliersQuery.data ?? []} canWrite onCreate={() => setIsCreateOpen(true)} />
     </InventoryTabShell>
   )
 }

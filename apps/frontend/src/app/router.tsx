@@ -21,7 +21,6 @@ import { InventoryLowStockPage } from '@/features/inventory/pages/inventory-low-
 import { SchedulePage } from '@/features/schedule/pages/schedule-page'
 import { SuppliersPage } from '@/features/suppliers/pages/suppliers-page'
 import { SuppliersListPage } from '@/features/suppliers/pages/suppliers-list-page'
-import { SuppliersCreatePage } from '@/features/suppliers/pages/suppliers-create-page'
 import { SupplierPurchaseOrdersPage } from '@/features/suppliers/pages/supplier-purchase-orders-page'
 import { SupplierGoodsReceiptsPage } from '@/features/suppliers/pages/supplier-goods-receipts-page'
 import { SupplierInvoicesPage } from '@/features/suppliers/pages/supplier-invoices-page'
@@ -119,7 +118,7 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="/suppliers/list" replace /> },
           { path: 'list', element: <SuppliersListPage /> },
-          { path: 'new', element: <SuppliersCreatePage /> },
+          { path: 'new', element: <Navigate to="/suppliers/list" replace /> },
           { path: 'purchase-orders', element: <SupplierPurchaseOrdersPage /> },
           { path: 'goods-receipts', element: <SupplierGoodsReceiptsPage /> },
           { path: 'invoices', element: <SupplierInvoicesPage /> },

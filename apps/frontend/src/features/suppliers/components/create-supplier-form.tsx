@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { createSupplierRequest } from '@/features/suppliers/api/suppliers-api'
@@ -34,12 +34,23 @@ const emptyForm: SupplierFormState = {
 }
 
 export function CreateSupplierForm({
+  formId = 'create-supplier-form',
+  hideSubmitButton = false,
   onSuccess,
+  onSubmittingChange,
+  onErrorMessageChange,
+  onSubmitDisabledChange,
 }: {
+  formId?: string
+  hideSubmitButton?: boolean
   onSuccess?: () => void
+  onSubmittingChange?: (isSubmitting: boolean) => void
+  onErrorMessageChange?: (message?: string) => void
+  onSubmitDisabledChange?: (disabled: boolean) => void
 }) {
   const queryClient = useQueryClient()
   const [form, setForm] = useState<SupplierFormState>(emptyForm)
+  const isSubmitDisabled = mutationDisabled(form)
 
   const mutation = useMutation({
     mutationFn: (payload: CreateSupplierDto) => createSupplierRequest(payload),
@@ -50,8 +61,22 @@ export function CreateSupplierForm({
       onSuccess?.()
     },
   })
+
+  useEffect(() => {
+    onSubmittingChange?.(mutation.isPending)
+  }, [mutation.isPending, onSubmittingChange])
+
+  useEffect(() => {
+    onErrorMessageChange?.(mutation.error?.message)
+  }, [mutation.error, onErrorMessageChange])
+
+  useEffect(() => {
+    onSubmitDisabledChange?.(isSubmitDisabled)
+  }, [isSubmitDisabled, onSubmitDisabledChange])
+
   return (
     <form
+      id={formId}
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
@@ -125,12 +150,14 @@ export function CreateSupplierForm({
         />
       </div>
 
-      <div className="flex items-center justify-end gap-3">
-        {mutation.error ? <p className="text-sm text-destructive">{mutation.error.message}</p> : null}
-        <Button type="submit" disabled={mutation.isPending || !form.name.trim() || !form.taxId.trim()}>
-          {mutation.isPending ? 'Guardando...' : 'Crear proveedor'}
-        </Button>
-      </div>
+      {!hideSubmitButton ? (
+        <div className="flex items-center justify-end gap-3">
+          {mutation.error ? <p className="text-sm text-destructive">{mutation.error.message}</p> : null}
+          <Button type="submit" disabled={mutation.isPending || isSubmitDisabled}>
+            {mutation.isPending ? 'Guardando...' : 'Crear proveedor'}
+          </Button>
+        </div>
+      ) : null}
     </form>
   )
 }
@@ -158,10 +185,15 @@ function Field({
         type={type}
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        required={required}
         className="w-full rounded-md border bg-background px-3 py-2 text-sm"
       />
     </div>
   )
+}
+
+function mutationDisabled(form: SupplierFormState) {
+  return !form.name.trim() || !form.taxId.trim()
 }
 
 function toPayload(form: SupplierFormState): CreateSupplierDto {

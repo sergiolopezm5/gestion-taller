@@ -1,0 +1,68 @@
+import type { LucideIcon } from 'lucide-react'
+import { Boxes, CalendarDays, Car, ClipboardList, LayoutDashboard, Settings, Users, Warehouse } from 'lucide-react'
+
+export type SidebarNavChild = {
+  to: string
+  label: string
+  adminOnly?: boolean
+}
+
+export type SidebarNavItem = {
+  to: string
+  label: string
+  icon: LucideIcon
+  adminOnly?: boolean
+  children?: SidebarNavChild[]
+}
+
+export type SettingsNavGroup = {
+  title: string
+  items: SidebarNavChild[]
+}
+
+export const INVENTORY_NAV_ITEMS: SidebarNavChild[] = [
+  { to: '/inventory/materials', label: 'Materiales' },
+  { to: '/inventory/tires', label: 'Neumáticos' },
+  { to: '/inventory/low-stock', label: 'Stock bajo' },
+]
+
+export const SUPPLIERS_NAV_ITEMS: SidebarNavChild[] = [
+  { to: '/suppliers/list', label: 'Proveedores' },
+  { to: '/suppliers/purchase-orders', label: 'Compras' },
+  { to: '/suppliers/goods-receipts', label: 'Recepciones' },
+  { to: '/suppliers/invoices', label: 'Facturas' },
+]
+
+export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
+  {
+    title: 'Operativa',
+    items: [
+      { to: '/settings/agenda', label: 'Agenda' },
+      { to: '/settings/inspection-templates', label: 'Inspecciones' },
+      { to: '/settings/service-templates', label: 'Servicios predeterminados' },
+    ],
+  },
+  {
+    title: 'Inventario',
+    items: [
+      { to: '/settings/inventory-categories', label: 'Categorías inventario' },
+      { to: '/settings/inventory-configuration', label: 'Configuración inventario' },
+    ],
+  },
+]
+
+export const APP_NAV_ITEMS: SidebarNavItem[] = [
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/workflow', label: 'Workflow', icon: ClipboardList },
+  { to: '/schedule', label: 'Agenda', icon: CalendarDays },
+  { to: '/customers', label: 'Clientes', icon: Users },
+  { to: '/vehicles', label: 'Vehículos', icon: Car },
+  { to: '/inventory', label: 'Inventario', icon: Boxes, children: INVENTORY_NAV_ITEMS },
+  { to: '/suppliers', label: 'Proveedores', icon: Warehouse, adminOnly: true, children: SUPPLIERS_NAV_ITEMS },
+]
+
+export const SETTINGS_NAV_ITEM: SidebarNavItem = {
+  to: '/settings',
+  label: 'Settings',
+  icon: Settings,
+}

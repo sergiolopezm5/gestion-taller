@@ -18,7 +18,6 @@ export function InventoryDashboardHeader({
   return (
     <header className="flex flex-col gap-4 rounded-2xl border bg-card p-5 md:flex-row md:items-end md:justify-between">
       <div className="space-y-1">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">ALFA 2.0</p>
         <h1 className="text-2xl font-semibold">{title}</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">{description}</p>
       </div>

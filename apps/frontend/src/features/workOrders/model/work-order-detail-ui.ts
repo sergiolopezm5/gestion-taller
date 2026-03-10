@@ -1,4 +1,4 @@
-export type WorkOrderDetailTab = 'services' | 'inspections' | 'materials'
+export type WorkOrderDetailTab = 'services' | 'inspections' | 'materials' | 'procurement'
 
 export type WorkOrderPanelMode =
   | 'work-order'

@@ -48,6 +48,18 @@ export class InventoryService {
     return Promise.all(items.map((item) => this.toInventoryView(tenantId, item)));
   }
 
+  async listPendingNormalization(tenantId: string) {
+    return this.prisma.material.findMany({
+      where: TenantPrisma.where(tenantId, {
+        pendingNormalization: true,
+      }),
+      include: {
+        inventoryItem: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   search(tenantId: string, q: string, limit?: number) {
     const query = q.trim();
     if (!query) return Promise.resolve([]);
@@ -87,7 +99,7 @@ export class InventoryService {
       items.map((item) => ({
         inventoryItemId: item.id,
         materialId: item.materialId,
-        sku: item.material.sku,
+        sku: item.material.sku ?? '',
         ean: item.material.ean,
         manufacturerRef: item.material.manufacturerRef,
         name: item.material.name,

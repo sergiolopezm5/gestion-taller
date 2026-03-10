@@ -21,16 +21,17 @@ import { SuppliersService } from './suppliers.service';
 
 @Controller('suppliers')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
-@Roles('ADMIN')
 export class SuppliersController {
   constructor(private readonly suppliersService: SuppliersService) {}
 
   @Get()
+  @Roles('ADMIN', 'MECHANIC')
   list(@TenantId() tenantId: string, @Query('active') active?: string) {
     return this.suppliersService.list(tenantId, active);
   }
 
   @Post()
+  @Roles('ADMIN')
   create(
     @TenantId() tenantId: string,
     @Body(new ValidationPipe({ transform: true, whitelist: true }))
@@ -40,6 +41,7 @@ export class SuppliersController {
   }
 
   @Patch(':id')
+  @Roles('ADMIN')
   update(
     @TenantId() tenantId: string,
     @Param('id') id: string,
@@ -50,6 +52,7 @@ export class SuppliersController {
   }
 
   @Delete(':id')
+  @Roles('ADMIN')
   remove(@TenantId() tenantId: string, @Param('id') id: string) {
     return this.suppliersService.softDelete(tenantId, id);
   }

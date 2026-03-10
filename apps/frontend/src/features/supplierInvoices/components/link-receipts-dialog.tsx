@@ -49,8 +49,8 @@ export function LinkReceiptsDialog({
     <FormModal
       open={open}
       onOpenChange={onOpenChange}
-      title="Vincular recepciones"
-      description="Solo se muestran recepciones del mismo proveedor para evitar errores."
+      title="Vincular albaranes"
+      description="Solo se muestran albaranes del mismo proveedor para evitar errores."
       formId="link-receipts-form"
       submitLabel="Vincular"
       isSubmitting={mutation.isPending}
@@ -81,16 +81,16 @@ export function LinkReceiptsDialog({
                   }
                 />
                 <div>
-                  <p className="font-medium">{receipt.receiptNumber}</p>
+                  <p className="font-medium">{receipt.internalNumber}</p>
                   <p className="text-xs text-muted-foreground">
-                    {receipt.supplierId} · {receipt.lines.length} lineas
+                    {receipt.supplierDeliveryNoteNumber ?? '-'} · {receipt.lines.length} líneas
                   </p>
                 </div>
               </label>
             )
           })
         ) : (
-          <p className="text-sm text-muted-foreground">No hay recepciones compatibles para esta factura.</p>
+          <p className="text-sm text-muted-foreground">No hay albaranes compatibles para esta factura.</p>
         )}
       </form>
     </FormModal>

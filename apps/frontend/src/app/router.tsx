@@ -24,6 +24,13 @@ import { SuppliersListPage } from '@/features/suppliers/pages/suppliers-list-pag
 import { SupplierPurchaseOrdersPage } from '@/features/suppliers/pages/supplier-purchase-orders-page'
 import { SupplierGoodsReceiptsPage } from '@/features/suppliers/pages/supplier-goods-receipts-page'
 import { SupplierInvoicesPage } from '@/features/suppliers/pages/supplier-invoices-page'
+import { SupplierPurchaseRequestsPage } from '@/features/suppliers/pages/supplier-purchase-requests-page'
+import { SupplierReturnsPage } from '@/features/suppliers/pages/supplier-returns-page'
+import { SupplierRectificationInvoicesPage } from '@/features/suppliers/pages/supplier-rectification-invoices-page'
+import { SupplierPurchaseRequestDetailPage } from '@/features/suppliers/pages/supplier-purchase-request-detail-page'
+import { SupplierPurchaseOrderDetailPage } from '@/features/suppliers/pages/supplier-purchase-order-detail-page'
+import { SupplierGoodsReceiptDetailPage } from '@/features/suppliers/pages/supplier-goods-receipt-detail-page'
+import { SupplierInvoiceDetailPage } from '@/features/suppliers/pages/supplier-invoice-detail-page'
 import { useAuth } from '@/features/auth/model/auth-store'
 import { LoadingState } from '@/shared/ui/states'
 
@@ -110,18 +117,28 @@ const router = createBrowserRouter([
       },
       {
         path: 'suppliers',
-        element: (
-          <RequireAdmin>
-            <SuppliersPage />
-          </RequireAdmin>
-        ),
+        element: <SuppliersPage />,
         children: [
           { index: true, element: <Navigate to="/suppliers/list" replace /> },
           { path: 'list', element: <SuppliersListPage /> },
-          { path: 'new', element: <Navigate to="/suppliers/list" replace /> },
+          {
+            path: 'new',
+            element: (
+              <RequireAdmin>
+                <Navigate to="/suppliers/list" replace />
+              </RequireAdmin>
+            ),
+          },
+          { path: 'purchase-requests', element: <SupplierPurchaseRequestsPage /> },
+          { path: 'purchase-requests/:id', element: <SupplierPurchaseRequestDetailPage /> },
           { path: 'purchase-orders', element: <SupplierPurchaseOrdersPage /> },
+          { path: 'purchase-orders/:id', element: <SupplierPurchaseOrderDetailPage /> },
           { path: 'goods-receipts', element: <SupplierGoodsReceiptsPage /> },
+          { path: 'goods-receipts/:id', element: <SupplierGoodsReceiptDetailPage /> },
           { path: 'invoices', element: <SupplierInvoicesPage /> },
+          { path: 'invoices/:id', element: <SupplierInvoiceDetailPage /> },
+          { path: 'returns', element: <SupplierReturnsPage /> },
+          { path: 'rectifications', element: <SupplierRectificationInvoicesPage /> },
         ],
       },
       {

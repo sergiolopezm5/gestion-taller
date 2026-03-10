@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsOptional,
   IsString,
   Matches,
@@ -15,8 +16,37 @@ function transformDecimalInput(value: unknown) {
 }
 
 export class CreateGoodsReceiptLineDto {
+  @IsOptional()
   @IsString()
-  materialId: string;
+  purchaseOrderLineId?: string;
+
+  @IsOptional()
+  @IsString()
+  purchaseRequestLineId?: string;
+
+  @IsOptional()
+  @IsString()
+  workOrderId?: string;
+
+  @IsOptional()
+  @IsString()
+  vehicleId?: string;
+
+  @IsOptional()
+  @IsString()
+  materialId?: string;
+
+  @IsOptional()
+  @IsString()
+  materialName?: string;
+
+  @IsOptional()
+  @IsString()
+  materialBrand?: string;
+
+  @IsOptional()
+  @IsString()
+  materialUnit?: string;
 
   @Transform(({ value }) => transformDecimalInput(value))
   @IsString()
@@ -44,20 +74,54 @@ export class CreateGoodsReceiptLineDto {
   @IsString()
   supplierReferenceSnapshot?: string;
 
+  @IsOptional()
+  @IsString()
+  oemReferenceSnapshot?: string;
+
   @IsString()
   nameSnapshot: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isUnexpected?: boolean;
 }
 
 export class CreateGoodsReceiptDto {
+  @IsOptional()
   @IsString()
-  supplierId: string;
+  supplierId?: string;
 
   @IsOptional()
   @IsString()
   purchaseOrderId?: string;
 
+  @IsOptional()
   @IsString()
-  receiptNumber: string;
+  workOrderId?: string;
+
+  @IsOptional()
+  @IsString()
+  vehicleId?: string;
+
+  @IsOptional()
+  @IsString()
+  internalNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  supplierDeliveryNoteNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  receiptNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  confirm?: boolean;
 
   @IsString()
   receivedAt: string;

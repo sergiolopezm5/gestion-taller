@@ -17,8 +17,9 @@ const DEFAULT_WORKFLOW_COLUMNS: DefaultColumnSeed[] = [
   { name: 'Recibido', mappedStatus: WorkOrderStatus.RECEIVED, position: 0 },
   { name: 'En progreso', mappedStatus: WorkOrderStatus.IN_PROGRESS, position: 1 },
   { name: 'Esperando repuestos', mappedStatus: WorkOrderStatus.WAITING_PARTS, position: 2 },
-  { name: 'Finalizado', mappedStatus: WorkOrderStatus.DONE, position: 3 },
-  { name: 'Cancelado', mappedStatus: WorkOrderStatus.CANCELLED, position: 4 },
+  { name: 'Pendiente reparación', mappedStatus: WorkOrderStatus.PENDING_REPAIR, position: 3 },
+  { name: 'Finalizado', mappedStatus: WorkOrderStatus.DONE, position: 4 },
+  { name: 'Cancelado', mappedStatus: WorkOrderStatus.CANCELLED, position: 5 },
 ];
 
 @Injectable()
@@ -203,6 +204,7 @@ export class WorkOrderWorkflowService {
 
       cardsByColumn[resolvedColumnId].push({
         id: order.id,
+        internalNumber: order.internalNumber,
         status: order.status,
         workOrderColumnId: resolvedColumnId,
         priority: order.priority,

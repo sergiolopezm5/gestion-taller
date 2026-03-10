@@ -21,6 +21,8 @@ function statusLabel(status: WorkflowCard['status']) {
       return 'En progreso'
     case 'WAITING_PARTS':
       return 'Esperando repuestos'
+    case 'PENDING_REPAIR':
+      return 'Pendiente reparación'
     case 'DONE':
       return 'Finalizado'
     case 'CANCELLED':

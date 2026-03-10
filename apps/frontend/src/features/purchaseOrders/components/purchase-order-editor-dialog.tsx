@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { getMaterialsRequest } from '@/features/materials/api/materials-api'
 import {
   createPurchaseOrderRequest,
   updatePurchaseOrderRequest,
@@ -30,9 +29,11 @@ export function PurchaseOrderEditorDialog({
 }) {
   const queryClient = useQueryClient()
   const [form, setForm] = useState(createEmptyPurchaseOrderForm())
+  const [linesTouched, setLinesTouched] = useState(false)
 
   useEffect(() => {
     if (!open) return
+    setLinesTouched(false)
     if (order) {
       setForm(purchaseOrderToFormState(order))
       return
@@ -42,11 +43,6 @@ export function PurchaseOrderEditorDialog({
     setForm(next)
   }, [open, order, initialMaterialId])
 
-  const materialsQuery = useQuery({
-    queryKey: queryKeys.materials('true'),
-    queryFn: () => getMaterialsRequest('true'),
-    enabled: open,
-  })
   const suppliersQuery = useQuery({
     queryKey: queryKeys.suppliers('true'),
     queryFn: () => getSuppliersRequest('true'),
@@ -55,24 +51,34 @@ export function PurchaseOrderEditorDialog({
 
   const mutation = useMutation({
     mutationFn: async () => {
+      const mappedLines = form.lines.map((line) => ({
+        materialId: line.materialId || undefined,
+        quantity: line.quantity,
+        unitCost: line.unitCost || undefined,
+        supplierDiscountPercent: line.supplierDiscountPercent || undefined,
+        supplierTaxPercent: line.supplierTaxPercent || undefined,
+        supplierReferenceSnapshot: line.supplierReferenceSnapshot || undefined,
+        estimatedReferenceSnapshot: line.estimatedReferenceSnapshot || undefined,
+        nameSnapshot: line.nameSnapshot,
+      }))
       const payload = {
-        supplierId: form.supplierId,
-        poNumber: form.poNumber,
+        supplierId: form.supplierId || undefined,
+        supplierOrderNumber: form.supplierOrderNumber || undefined,
         status: form.status,
+        confirm: form.status === 'CONFIRMED',
         notes: form.notes || undefined,
         orderedAt: form.orderedAt,
-        lines: form.lines.map((line) => ({
-          materialId: line.materialId,
-          quantity: line.quantity,
-          unitCost: line.unitCost || undefined,
-          supplierReferenceSnapshot: line.supplierReferenceSnapshot || undefined,
-          nameSnapshot: line.nameSnapshot,
-        })),
       }
       if (order) {
-        return updatePurchaseOrderRequest(order.id, payload)
+        return updatePurchaseOrderRequest(order.id, {
+          ...payload,
+          lines: linesTouched ? mappedLines : undefined,
+        })
       }
-      return createPurchaseOrderRequest(payload)
+      return createPurchaseOrderRequest({
+        ...payload,
+        lines: mappedLines,
+      })
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders })
@@ -85,11 +91,16 @@ export function PurchaseOrderEditorDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={order ? 'Editar pedido de compra' : 'Nuevo pedido de compra'}
-      description="Pedido minimo para preparar recepciones posteriores."
+      description="Pedido minimo para preparar albaranes posteriores."
       formId="purchase-order-form"
       submitLabel={order ? 'Guardar cambios' : 'Crear pedido'}
       isSubmitting={mutation.isPending}
-      submitDisabled={!canWrite || !form.supplierId || !form.poNumber.trim()}
+      submitDisabled={
+        !canWrite ||
+        !form.lines.length ||
+        form.lines.some((line) => !line.nameSnapshot.trim() || !line.quantity.trim()) ||
+        (form.status === 'CONFIRMED' && !form.supplierId)
+      }
       errorMessage={mutation.error?.message}
       maxWidthClassName="sm:max-w-5xl"
     >
@@ -101,6 +112,11 @@ export function PurchaseOrderEditorDialog({
           mutation.mutate()
         }}
       >
+        {order ? (
+          <p className="text-xs text-muted-foreground">
+            Número interno: <span className="font-medium text-foreground">{order.internalNumber}</span>
+          </p>
+        ) : null}
         <div className="grid gap-3 md:grid-cols-4">
           <Field label="Proveedor">
             <Select
@@ -115,8 +131,11 @@ export function PurchaseOrderEditorDialog({
               ))}
             </Select>
           </Field>
-          <Field label="Numero PO">
-            <Input value={form.poNumber} onChange={(event) => setForm((prev) => ({ ...prev, poNumber: event.target.value }))} />
+          <Field label="Nº pedido proveedor">
+            <Input
+              value={form.supplierOrderNumber}
+              onChange={(event) => setForm((prev) => ({ ...prev, supplierOrderNumber: event.target.value }))}
+            />
           </Field>
           <Field label="Estado">
             <Select
@@ -126,7 +145,7 @@ export function PurchaseOrderEditorDialog({
               }
             >
               <option value="DRAFT">Draft</option>
-              <option value="SENT">Sent</option>
+              <option value="CONFIRMED">Confirmed</option>
               <option value="PARTIALLY_RECEIVED">Partially received</option>
               <option value="RECEIVED">Received</option>
               <option value="CANCELLED">Cancelled</option>
@@ -147,8 +166,10 @@ export function PurchaseOrderEditorDialog({
 
         <PurchaseOrderLinesEditor
           lines={form.lines}
-          materials={materialsQuery.data ?? []}
-          onChange={(lines) => setForm((prev) => ({ ...prev, lines }))}
+          onChange={(lines) => {
+            setLinesTouched(true)
+            setForm((prev) => ({ ...prev, lines }))
+          }}
         />
       </form>
     </FormModal>

@@ -1,24 +1,33 @@
-import type { ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
+import { Package } from 'lucide-react'
 import { Input } from '@/components/ui/input'
-import { Select } from '@/components/ui/select'
-import type { Material } from '@/features/materials/model/types'
+import { MaterialLookupInput } from '@/features/workOrderServices/components/material-lookup-input'
+import { ReorderableEditableTable } from '@/features/workOrderServices/components/reorderable-editable-table'
 
 type PurchaseOrderLineForm = {
   materialId: string
+  estimatedReferenceSnapshot: string
   quantity: string
   unitCost: string
+  supplierDiscountPercent: string
+  supplierTaxPercent: string
   supplierReferenceSnapshot: string
   nameSnapshot: string
 }
 
+function asNumber(value: string | number | null | undefined) {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function formatMoney(value: number) {
+  return value.toFixed(2)
+}
+
 export function PurchaseOrderLinesEditor({
   lines,
-  materials,
   onChange,
 }: {
   lines: PurchaseOrderLineForm[]
-  materials: Material[]
   onChange: (lines: PurchaseOrderLineForm[]) => void
 }) {
   const updateLine = (index: number, patch: Partial<PurchaseOrderLineForm>) => {
@@ -26,89 +35,118 @@ export function PurchaseOrderLinesEditor({
   }
 
   return (
-    <div className="space-y-3">
-      {lines.map((line, index) => (
-        <div key={`${index}-${line.materialId}`} className="grid gap-3 rounded-xl border p-3 md:grid-cols-5">
-          <div className="space-y-1 md:col-span-2">
-            <label className="text-sm font-medium">Producto</label>
-            <Select
-              value={line.materialId}
-              onChange={(event) => {
-                const selected = materials.find((item) => item.id === event.target.value)
-                updateLine(index, {
-                  materialId: event.target.value,
-                  nameSnapshot: selected?.name ?? line.nameSnapshot,
-                })
-              }}
-            >
-              <option value="">Seleccionar</option>
-              {materials.map((material) => (
-                <option key={material.id} value={material.id}>
-                  {(material.sku || 'Sin SKU')} · {material.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <Field label="Cantidad">
-            <Input value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />
-          </Field>
-          <Field label="Coste unitario">
-            <Input value={line.unitCost} onChange={(event) => updateLine(index, { unitCost: event.target.value })} />
-          </Field>
-          <Field label="Ref. proveedor">
-            <Input
-              value={line.supplierReferenceSnapshot}
-              onChange={(event) => updateLine(index, { supplierReferenceSnapshot: event.target.value })}
-            />
-          </Field>
-          <Field label="Nombre snapshot" className="md:col-span-5">
-            <Input
-              value={line.nameSnapshot}
-              onChange={(event) => updateLine(index, { nameSnapshot: event.target.value })}
-            />
-          </Field>
-          <div className="md:col-span-5">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => onChange(lines.filter((_, currentIndex) => currentIndex !== index))}
-              disabled={lines.length === 1}
-            >
-              Quitar linea
-            </Button>
-          </div>
-        </div>
-      ))}
+    <div className="space-y-2">
+      <ReorderableEditableTable
+        icon={<Package className="h-4 w-4" />}
+        columns={[
+          { key: 'ref', header: 'Referencia', width: '14%', minWidthPx: 150 },
+          { key: 'name', header: 'Material', width: '20%', minWidthPx: 220, multiline: true, cellClassName: 'min-w-0' },
+          { key: 'supplierRef', header: 'Ref. proveedor', width: '12%', minWidthPx: 140 },
+          { key: 'qty', header: 'Cantidad', width: '7%', minWidthPx: 90 },
+          { key: 'cost', header: 'Precio', width: '8%', minWidthPx: 100 },
+          { key: 'discount', header: 'Dto %', width: '6%', minWidthPx: 80 },
+          { key: 'tax', header: 'IVA %', width: '6%', minWidthPx: 80 },
+          { key: 'unitNet', header: 'P. unit. neto', width: '9%', minWidthPx: 120 },
+          { key: 'totalNet', header: 'Total neto', width: '9%', minWidthPx: 120 },
+          { key: 'totalGross', header: 'Total bruto', width: '9%', minWidthPx: 120 },
+        ]}
+        rows={lines.map((line, index) => {
+          const qty = asNumber(line.quantity)
+          const unitCost = asNumber(line.unitCost)
+          const discountPercent = asNumber(line.supplierDiscountPercent)
+          const taxPercent = asNumber(line.supplierTaxPercent)
+          const unitNet = unitCost * (1 - discountPercent / 100)
+          const totalNet = qty * unitNet
+          const totalGross = totalNet * (1 + taxPercent / 100)
 
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() =>
+          return {
+            id: `line-${index}`,
+            onDelete: () =>
+              onChange(lines.length === 1 ? lines : lines.filter((_, currentIndex) => currentIndex !== index)),
+            cells: [
+              <MaterialLookupInput
+                key={`ref-${index}`}
+                value={line.estimatedReferenceSnapshot}
+                searchBy="sku"
+                dropdownWidth={360}
+                onInputChange={(value) => updateLine(index, { estimatedReferenceSnapshot: value })}
+                onFreeTextChange={(value) => updateLine(index, { estimatedReferenceSnapshot: value })}
+                onPick={(item) =>
+                  updateLine(index, {
+                    materialId: item.materialId,
+                    estimatedReferenceSnapshot: item.sku,
+                    nameSnapshot: line.nameSnapshot || item.name,
+                  })
+                }
+              />,
+              <MaterialLookupInput
+                key={`name-${index}`}
+                value={line.nameSnapshot}
+                searchBy="name"
+                dropdownWidth={420}
+                multiline
+                onInputChange={(value) => updateLine(index, { nameSnapshot: value })}
+                onFreeTextChange={(value) => updateLine(index, { nameSnapshot: value })}
+                onPick={(item) =>
+                  updateLine(index, {
+                    materialId: item.materialId,
+                    estimatedReferenceSnapshot: item.sku,
+                    nameSnapshot: item.name,
+                  })
+                }
+              />,
+              <Input
+                key={`supplierRef-${index}`}
+                value={line.supplierReferenceSnapshot}
+                onChange={(event) => updateLine(index, { supplierReferenceSnapshot: event.target.value })}
+              />,
+              <Input key={`qty-${index}`} value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />,
+              <Input key={`cost-${index}`} value={line.unitCost} onChange={(event) => updateLine(index, { unitCost: event.target.value })} />,
+              <Input
+                key={`discount-${index}`}
+                value={line.supplierDiscountPercent}
+                onChange={(event) => updateLine(index, { supplierDiscountPercent: event.target.value })}
+              />,
+              <Input key={`tax-${index}`} value={line.supplierTaxPercent} onChange={(event) => updateLine(index, { supplierTaxPercent: event.target.value })} />,
+              <span key={`unitNet-${index}`} className="block h-8 rounded-md border bg-muted/20 px-2 py-1.5 text-xs">
+                {formatMoney(unitNet)}
+              </span>,
+              <span key={`totalNet-${index}`} className="block h-8 rounded-md border bg-muted/20 px-2 py-1.5 text-xs">
+                {formatMoney(totalNet)}
+              </span>,
+              <span key={`totalGross-${index}`} className="block h-8 rounded-md border bg-muted/20 px-2 py-1.5 text-xs">
+                {formatMoney(totalGross)}
+              </span>,
+            ],
+          }
+        })}
+        onReorder={(orderedIds) =>
+          onChange(
+            orderedIds
+              .map((id) => {
+                const index = Number(id.replace('line-', ''))
+                return Number.isInteger(index) && index >= 0 ? lines[index] : null
+              })
+              .filter((line): line is PurchaseOrderLineForm => Boolean(line)),
+          )
+        }
+        addLabel="Añadir Material"
+        onAdd={() =>
           onChange([
             ...lines,
-            { materialId: '', quantity: '1', unitCost: '', supplierReferenceSnapshot: '', nameSnapshot: '' },
+            {
+              materialId: '',
+              estimatedReferenceSnapshot: '',
+              quantity: '1',
+              unitCost: '',
+              supplierDiscountPercent: '',
+              supplierTaxPercent: '',
+              supplierReferenceSnapshot: '',
+              nameSnapshot: '',
+            },
           ])
         }
-      >
-        Agregar linea
-      </Button>
-    </div>
-  )
-}
-
-function Field({
-  label,
-  className,
-  children,
-}: {
-  label: string
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <div className={className ? `space-y-1 ${className}` : 'space-y-1'}>
-      <label className="text-sm font-medium">{label}</label>
-      {children}
+      />
     </div>
   )
 }

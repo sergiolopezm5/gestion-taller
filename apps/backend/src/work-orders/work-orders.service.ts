@@ -1,19 +1,22 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { DocumentType, Prisma, WorkOrderStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { CreateWorkOrderDto } from './dto/create-work-order.dto';
-import { WorkOrderStatus } from '@prisma/client';
 import {
   UpdateWorkOrderTagsDto,
   WorkOrderTagAction,
   WorkOrderTagColorKey,
 } from './dto/update-work-order-tags.dto';
 import { UpdateWorkOrderDto } from './dto/update-work-order.dto';
+import { DocumentSequenceService } from '../procurement/document-sequence.service';
 
 @Injectable()
 export class WorkOrdersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private readonly sequence: DocumentSequenceService,
+  ) {}
 
   private getDb(tx?: Prisma.TransactionClient) {
     return tx ?? this.prisma;
@@ -28,6 +31,7 @@ export class WorkOrdersService {
           ? {
               OR: [
                 { notes: { contains: search, mode: 'insensitive' } },
+                { internalNumber: { contains: search, mode: 'insensitive' } },
                 { customer: { is: { name: { contains: search, mode: 'insensitive' } } } },
                 { customer: { is: { phone: { contains: search, mode: 'insensitive' } } } },
                 { vehicle: { is: { plate: { contains: search, mode: 'insensitive' } } } },
@@ -61,6 +65,216 @@ export class WorkOrdersService {
     return wo;
   }
 
+  async getProcurementSummary(tenantId: string, id: string) {
+    const workOrder = await this.prisma.workOrder.findFirst({
+      where: TenantPrisma.where(tenantId, { id }),
+      select: { id: true, internalNumber: true },
+    });
+    if (!workOrder) {
+      throw new NotFoundException('Work order not found');
+    }
+
+    const purchaseOrders = await this.prisma.purchaseOrder.findMany({
+      where: TenantPrisma.where(tenantId, {
+        OR: [
+          { workOrderId: id },
+          { lines: { some: { workOrderId: id } } },
+        ],
+      }),
+      include: {
+        supplier: { select: { id: true, name: true } },
+        lines: {
+          include: {
+            goodsReceiptLines: {
+              include: {
+                goodsReceipt: {
+                  select: {
+                    id: true,
+                    internalNumber: true,
+                    receivedAt: true,
+                  },
+                },
+              },
+              orderBy: { createdAt: 'asc' },
+            },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+      orderBy: { orderedAt: 'desc' },
+    });
+
+    const purchaseRequests = await this.prisma.purchaseRequest.findMany({
+      where: TenantPrisma.where(tenantId, {
+        OR: [{ workOrderId: id }, { lines: { some: { workOrderId: id } } }],
+      }),
+      include: {
+        lines: {
+          include: {
+            purchaseOrderLinks: {
+              include: {
+                purchaseOrderLine: {
+                  include: {
+                    purchaseOrder: {
+                      select: {
+                        id: true,
+                        internalNumber: true,
+                        status: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return {
+      workOrderId: id,
+      workOrderInternalNumber: workOrder.internalNumber,
+      purchaseRequests: purchaseRequests
+        .map((request) => {
+          const lines = request.lines
+            .filter(
+              (line) =>
+                line.workOrderId === id ||
+                (!line.workOrderId && request.workOrderId === id),
+            )
+            .map((line) => {
+              const requestedQuantity = line.quantity;
+              const orderedQuantity = line.orderedQuantity;
+              const receivedQuantity = line.receivedQuantity;
+              const pendingQuantity = requestedQuantity.minus(receivedQuantity);
+              const normalizedPending = pendingQuantity.lessThan(new Prisma.Decimal(0))
+                ? new Prisma.Decimal(0)
+                : pendingQuantity;
+
+              let lineStatus: 'PENDING' | 'PARTIAL' | 'RECEIVED' | 'CANCELLED' = 'PENDING';
+              if (request.status === 'CANCELLED' || line.status === 'CANCELLED') {
+                lineStatus = 'CANCELLED';
+              } else if (receivedQuantity.greaterThanOrEqualTo(requestedQuantity)) {
+                lineStatus = 'RECEIVED';
+              } else if (receivedQuantity.greaterThan(new Prisma.Decimal(0))) {
+                lineStatus = 'PARTIAL';
+              }
+
+              const linkedOrdersMap = new Map<
+                string,
+                {
+                  id: string;
+                  internalNumber: string;
+                  status: string;
+                }
+              >();
+              for (const link of line.purchaseOrderLinks) {
+                const order = link.purchaseOrderLine.purchaseOrder;
+                if (!linkedOrdersMap.has(order.id)) {
+                  linkedOrdersMap.set(order.id, {
+                    id: order.id,
+                    internalNumber: order.internalNumber,
+                    status: order.status,
+                  });
+                }
+              }
+
+              return {
+                id: line.id,
+                materialId: line.materialId,
+                estimatedReference: line.estimatedReference,
+                description: line.description,
+                requestedQuantity,
+                orderedQuantity,
+                receivedQuantity,
+                pendingQuantity: normalizedPending,
+                status: lineStatus,
+                linkedPurchaseOrders: Array.from(linkedOrdersMap.values()),
+              };
+            });
+
+          if (!lines.length) return null;
+
+          return {
+            id: request.id,
+            internalNumber: request.internalNumber,
+            status: request.status,
+            requestedAt: request.requestedAt,
+            createdAt: request.createdAt,
+            notes: request.notes,
+            lines,
+          };
+        })
+        .filter((request) => request !== null),
+      purchaseOrders: purchaseOrders
+        .map((order) => {
+          const lines = order.lines
+            .filter(
+              (line) =>
+                line.workOrderId === id ||
+                (!line.workOrderId && order.workOrderId === id),
+            )
+            .map((line) => {
+              const orderedQuantity = line.quantity;
+              const receivedFromReceiptLines = line.goodsReceiptLines.reduce(
+                (acc, receiptLine) => acc.plus(receiptLine.quantity),
+                new Prisma.Decimal(0),
+              );
+              const receivedQuantity =
+                receivedFromReceiptLines.greaterThan(line.receivedQuantity)
+                  ? receivedFromReceiptLines
+                  : line.receivedQuantity;
+              const pendingQuantity = orderedQuantity.minus(receivedQuantity);
+              const normalizedPending = pendingQuantity.lessThan(new Prisma.Decimal(0))
+                ? new Prisma.Decimal(0)
+                : pendingQuantity;
+
+              let lineStatus: 'PENDING' | 'PARTIAL' | 'RECEIVED' | 'CANCELLED' = 'PENDING';
+              if (order.status === 'CANCELLED') lineStatus = 'CANCELLED';
+              else if (receivedQuantity.greaterThanOrEqualTo(orderedQuantity))
+                lineStatus = 'RECEIVED';
+              else if (receivedQuantity.greaterThan(new Prisma.Decimal(0)))
+                lineStatus = 'PARTIAL';
+
+              return {
+                id: line.id,
+                materialId: line.materialId,
+                estimatedReferenceSnapshot: line.estimatedReferenceSnapshot,
+                supplierReferenceSnapshot: line.supplierReferenceSnapshot,
+                nameSnapshot: line.nameSnapshot,
+                orderedQuantity,
+                receivedQuantity,
+                pendingQuantity: normalizedPending,
+                status: lineStatus,
+                receipts: line.goodsReceiptLines.map((receiptLine) => ({
+                  goodsReceiptId: receiptLine.goodsReceiptId,
+                  internalNumber: receiptLine.goodsReceipt.internalNumber,
+                  receivedAt: receiptLine.goodsReceipt.receivedAt,
+                  quantity: receiptLine.quantity,
+                })),
+              };
+            });
+
+          if (!lines.length) return null;
+
+          return {
+            id: order.id,
+            supplierId: order.supplierId,
+            supplier: order.supplier,
+            internalNumber: order.internalNumber,
+            supplierOrderNumber: order.supplierOrderNumber,
+            status: order.status,
+            orderedAt: order.orderedAt,
+            notes: order.notes,
+            lines,
+          };
+        })
+        .filter((order) => order !== null),
+    };
+  }
+
   async create(tenantId: string, dto: CreateWorkOrderDto) {
     return this.createStandard(tenantId, dto);
   }
@@ -89,8 +303,15 @@ export class WorkOrdersService {
     if (!vehicle)
       throw new NotFoundException('Vehicle not found for this customer');
 
+    const internalNumber = await this.sequence.next(
+      db,
+      tenantId,
+      DocumentType.WORK_ORDER,
+    );
+
     return db.workOrder.create({
       data: TenantPrisma.createData(tenantId, {
+        internalNumber,
         customerId: dto.customerId,
         vehicleId: dto.vehicleId,
         km: dto.km,
@@ -134,8 +355,15 @@ export class WorkOrdersService {
       }
     }
 
+    const internalNumber = await this.sequence.next(
+      db,
+      tenantId,
+      DocumentType.WORK_ORDER,
+    );
+
     return db.workOrder.create({
       data: TenantPrisma.createData(tenantId, {
+        internalNumber,
         customerId: payload.customerId ?? null,
         vehicleId: payload.vehicleId ?? null,
         km: payload.km ?? null,

@@ -1,4 +1,10 @@
-export type WorkOrderStatus = 'RECEIVED' | 'IN_PROGRESS' | 'WAITING_PARTS' | 'DONE' | 'CANCELLED'
+export type WorkOrderStatus =
+  | 'RECEIVED'
+  | 'IN_PROGRESS'
+  | 'WAITING_PARTS'
+  | 'PENDING_REPAIR'
+  | 'DONE'
+  | 'CANCELLED'
 export type WorkOrderPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'
 export type WorkflowCardMode = 'STANDARD' | 'CONDENSED'
 export type WorkflowViewMode = 'COLUMNS' | 'LIST'
@@ -37,6 +43,7 @@ export type UpdateWorkflowColumnDto = {
 
 export type WorkflowCard = {
   id: string
+  internalNumber: string
   status: WorkOrderStatus
   workOrderColumnId: string | null
   priority: WorkOrderPriority

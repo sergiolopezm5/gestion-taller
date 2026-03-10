@@ -4,6 +4,7 @@ import type {
   UpdateWorkOrderDto,
   WorkOrderDetail,
   WorkOrderListItem,
+  WorkOrderProcurementSummary,
   WorkOrderStatus,
 } from '@/features/workOrders/model/types'
 
@@ -25,6 +26,10 @@ export function getWorkOrdersRequestWithSearch(params?: {
 
 export function getWorkOrderDetailRequest(id: string) {
   return httpRequest<WorkOrderDetail>(`/work-orders/${id}`)
+}
+
+export function getWorkOrderProcurementSummaryRequest(id: string) {
+  return httpRequest<WorkOrderProcurementSummary>(`/work-orders/${id}/procurement-summary`)
 }
 
 export function createWorkOrderRequest(payload: CreateWorkOrderDto) {

@@ -21,6 +21,7 @@ const statusFilters: Array<{ label: string; value: WorkOrderStatus | '' }> = [
   { label: 'Recibida', value: 'RECEIVED' },
   { label: 'En progreso', value: 'IN_PROGRESS' },
   { label: 'Esperando repuestos', value: 'WAITING_PARTS' },
+  { label: 'Pendiente reparación', value: 'PENDING_REPAIR' },
   { label: 'Finalizada', value: 'DONE' },
   { label: 'Cancelada', value: 'CANCELLED' },
 ]

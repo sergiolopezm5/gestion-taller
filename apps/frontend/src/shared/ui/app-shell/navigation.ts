@@ -28,9 +28,12 @@ export const INVENTORY_NAV_ITEMS: SidebarNavChild[] = [
 
 export const SUPPLIERS_NAV_ITEMS: SidebarNavChild[] = [
   { to: '/suppliers/list', label: 'Proveedores' },
-  { to: '/suppliers/purchase-orders', label: 'Compras' },
-  { to: '/suppliers/goods-receipts', label: 'Recepciones' },
+  { to: '/suppliers/purchase-requests', label: 'Solicitudes de Compra' },
+  { to: '/suppliers/purchase-orders', label: 'Pedidos' },
+  { to: '/suppliers/goods-receipts', label: 'Albaranes' },
   { to: '/suppliers/invoices', label: 'Facturas' },
+  { to: '/suppliers/returns', label: 'Devoluciones' },
+  { to: '/suppliers/rectifications', label: 'Facturas Rectificativas' },
 ]
 
 export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
@@ -58,7 +61,7 @@ export const APP_NAV_ITEMS: SidebarNavItem[] = [
   { to: '/customers', label: 'Clientes', icon: Users },
   { to: '/vehicles', label: 'Vehículos', icon: Car },
   { to: '/inventory', label: 'Inventario', icon: Boxes, children: INVENTORY_NAV_ITEMS },
-  { to: '/suppliers', label: 'Proveedores', icon: Warehouse, adminOnly: true, children: SUPPLIERS_NAV_ITEMS },
+  { to: '/suppliers', label: 'Proveedores', icon: Warehouse, children: SUPPLIERS_NAV_ITEMS },
 ]
 
 export const SETTINGS_NAV_ITEM: SidebarNavItem = {

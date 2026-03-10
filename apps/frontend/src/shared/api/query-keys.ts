@@ -22,9 +22,17 @@ export const queryKeys = {
   inventorySuggestedSalePrice: (materialId: string, supplierId?: string) =>
     ['inventory-suggested-sale-price', { materialId, supplierId: supplierId ?? null }] as const,
   suppliers: (active?: 'true' | 'false' | 'all') => ['suppliers', { active: active ?? 'true' }] as const,
+  purchaseRequests: ['purchase-requests'] as const,
+  purchaseRequestDetail: (id: string) => ['purchase-request-detail', id] as const,
   purchaseOrders: ['purchase-orders'] as const,
+  purchaseOrderDetail: (id: string) => ['purchase-order-detail', id] as const,
   goodsReceipts: ['goods-receipts'] as const,
+  goodsReceiptDetail: (id: string) => ['goods-receipt-detail', id] as const,
   supplierInvoices: ['supplier-invoices'] as const,
+  supplierInvoiceDetail: (id: string) => ['supplier-invoice-detail', id] as const,
+  supplierReturns: ['supplier-returns'] as const,
+  supplierRectificationInvoices: ['supplier-rectification-invoices'] as const,
+  inventoryPendingNormalization: ['inventory-pending-normalization'] as const,
   scheduleResources: (type?: string) => ['schedule-resources', { type: type ?? null }] as const,
   scheduleSlots: (params: { from: string; to: string; resourceId?: string }) =>
     ['schedule-slots', params] as const,
@@ -39,6 +47,8 @@ export const queryKeys = {
   workOrders: (status?: string, search?: string) =>
     ['work-orders', { status: status ?? null, search: search ?? null }] as const,
   workOrderDetail: (id: string) => ['work-order-detail', id] as const,
+  workOrderProcurementSummary: (id: string) =>
+    ['work-order-procurement-summary', id] as const,
   workflowColumns: ['workflow-columns'] as const,
   workflowBoard: (search?: string) => ['workflow-board', { search: search ?? null }] as const,
   workflowCardPrefs: ['workflow-card-prefs'] as const,

@@ -3,6 +3,7 @@ import type {
   AdjustInventoryDto,
   InventoryCategory,
   InventoryItem,
+  PendingNormalizationMaterial,
   InventoryScopeSettings,
   InventorySearchItem,
   InventorySubcategory,
@@ -30,6 +31,10 @@ export function getInventorySearchRequest(params: { q: string; limit?: number })
 
 export function getInventoryLowStockRequest() {
   return httpRequest<InventoryItem[]>('/inventory/low-stock')
+}
+
+export function getInventoryPendingNormalizationRequest() {
+  return httpRequest<PendingNormalizationMaterial[]>('/inventory/pending-normalization')
 }
 
 export function getInventoryCategoriesRequest() {

@@ -3,7 +3,14 @@ import type { WorkOrderListItem, WorkOrderStatus } from '@/features/workOrders/m
 import { WorkOrderStatusBadge } from '@/features/workOrders/components/work-order-status-badge'
 import { EmptyState } from '@/shared/ui/states'
 
-const statusOptions: WorkOrderStatus[] = ['RECEIVED', 'IN_PROGRESS', 'WAITING_PARTS', 'DONE', 'CANCELLED']
+const statusOptions: WorkOrderStatus[] = [
+  'RECEIVED',
+  'IN_PROGRESS',
+  'WAITING_PARTS',
+  'PENDING_REPAIR',
+  'DONE',
+  'CANCELLED',
+]
 
 export function WorkOrderList({
   items,
@@ -35,7 +42,7 @@ export function WorkOrderList({
             <tr key={order.id} className="border-t">
               <td className="px-3 py-2">
                 <Link to={`/work-orders/${order.id}`} className="font-medium text-primary underline-offset-2 hover:underline">
-                  {order.id.slice(0, 8)}
+                  {order.internalNumber}
                 </Link>
               </td>
               <td className="px-3 py-2">{order.customer?.name ?? 'Pendiente asignar'}</td>

@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsOptional,
   IsString,
@@ -17,13 +18,31 @@ function transformDecimalInput(value: unknown) {
 }
 
 export class UpdatePurchaseOrderLineInputDto {
+  @IsOptional()
   @IsString()
-  materialId: string;
+  id?: string;
 
+  @IsOptional()
+  @IsString()
+  materialId?: string;
+
+  @IsOptional()
+  @IsString()
+  purchaseRequestLineId?: string;
+
+  @IsOptional()
+  @IsString()
+  workOrderId?: string;
+
+  @IsOptional()
+  @IsString()
+  vehicleId?: string;
+
+  @IsOptional()
   @Transform(({ value }) => transformDecimalInput(value))
   @IsString()
   @Matches(DECIMAL_INPUT_REGEX)
-  quantity: string;
+  quantity?: string;
 
   @IsOptional()
   @Transform(({ value }) => transformDecimalInput(value))
@@ -32,25 +51,58 @@ export class UpdatePurchaseOrderLineInputDto {
   unitCost?: string;
 
   @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  supplierDiscountPercent?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  supplierTaxPercent?: string;
+
+  @IsOptional()
   @IsString()
   supplierReferenceSnapshot?: string;
 
+  @IsOptional()
   @IsString()
-  nameSnapshot: string;
+  oemReferenceSnapshot?: string;
+
+  @IsOptional()
+  @IsString()
+  estimatedReferenceSnapshot?: string;
+
+  @IsOptional()
+  @IsString()
+  nameSnapshot?: string;
 }
 
 export class UpdatePurchaseOrderDto {
   @IsOptional()
   @IsString()
-  supplierId?: string;
+  supplierId?: string | null;
 
   @IsOptional()
   @IsString()
-  poNumber?: string;
+  workOrderId?: string | null;
+
+  @IsOptional()
+  @IsString()
+  vehicleId?: string | null;
+
+  @IsOptional()
+  @IsString()
+  supplierOrderNumber?: string | null;
 
   @IsOptional()
   @IsEnum(PurchaseOrderStatusDto)
   status?: PurchaseOrderStatusDto;
+
+  @IsOptional()
+  @IsBoolean()
+  confirm?: boolean;
 
   @IsOptional()
   @IsString()

@@ -2,6 +2,13 @@ export function formatDate(value: string) {
   return new Date(value).toLocaleString()
 }
 
+export function formatDateOnly(value: string | null | undefined) {
+  if (!value) return '-'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  return date.toLocaleDateString('es-ES')
+}
+
 export function formatCurrency(value: string | number | null | undefined) {
   if (value === null || value === undefined || value === '') return '-'
   const numeric = typeof value === 'number' ? value : Number(value)

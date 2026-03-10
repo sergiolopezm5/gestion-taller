@@ -328,7 +328,7 @@ export function WorkOrderWorkflowCard({
   const showCreatedAt = visibleFields.has('createdAt')
   const showConsentAction = visibleFields.has('consentGiven')
 
-  const title = card.notes?.trim() || card.vehicle?.plate || card.customer?.name || `OT ${card.id.slice(0, 8)}`
+  const title = card.notes?.trim() || card.vehicle?.plate || card.customer?.name || `OT ${card.internalNumber}`
   const brandModel = [card.vehicle?.brand, card.vehicle?.model].filter(Boolean).join(' ')
   const createdAtLabel = showCreatedAt ? formatWorkflowCardDate(card.createdAt) : null
 

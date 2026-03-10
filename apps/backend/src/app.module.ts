@@ -24,6 +24,9 @@ import { InspectionsModule } from './inspections/inspections.module';
 import { PurchaseOrdersModule } from './purchase-orders/purchase-orders.module';
 import { GoodsReceiptsModule } from './goods-receipts/goods-receipts.module';
 import { SupplierInvoicesModule } from './supplier-invoices/supplier-invoices.module';
+import { PurchaseRequestsModule } from './purchase-requests/purchase-requests.module';
+import { SupplierReturnsModule } from './supplier-returns/supplier-returns.module';
+import { SupplierRectificationInvoicesModule } from './supplier-rectification-invoices/supplier-rectification-invoices.module';
 
 @Module({
   imports: [
@@ -50,6 +53,9 @@ import { SupplierInvoicesModule } from './supplier-invoices/supplier-invoices.mo
     PurchaseOrdersModule,
     GoodsReceiptsModule,
     SupplierInvoicesModule,
+    PurchaseRequestsModule,
+    SupplierReturnsModule,
+    SupplierRectificationInvoicesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

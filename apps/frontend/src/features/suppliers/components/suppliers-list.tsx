@@ -15,7 +15,7 @@ export function SuppliersList({
     return (
       <EmptyState
         title="Sin proveedores"
-        subtitle="Crea el primer proveedor para centralizar compras y recepciones."
+        subtitle="Crea el primer proveedor para centralizar compras y albaranes."
         action={canWrite ? <Button onClick={onCreate}>Nuevo proveedor</Button> : undefined}
       />
     )

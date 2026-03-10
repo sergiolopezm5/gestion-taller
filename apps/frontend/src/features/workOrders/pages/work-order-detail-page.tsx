@@ -10,10 +10,13 @@ import { InspectionsTab } from '@/features/workOrderInspections/components/inspe
 import { getWorkOrderServicesRequest } from '@/features/workOrderServices/api/work-order-services-api'
 import { ServicesTab } from '@/features/workOrderServices/components/services-tab'
 import type { WorkOrderService } from '@/features/workOrderServices/model/types'
+import { useAuth } from '@/features/auth/model/auth-store'
 import { WorkOrderDetailHeader } from '@/features/workOrders/components/work-order-detail-header'
+import { WorkOrderProcurementTab } from '@/features/workOrders/components/work-order-procurement-tab'
 import { WorkOrderSidePanel } from '@/features/workOrders/components/work-order-side-panel'
 import { WorkOrderSummaryCards } from '@/features/workOrders/components/work-order-summary-cards'
 import { WorkOrderTagsBar } from '@/features/workOrders/components/work-order-tags-bar'
+import { PurchaseRequestEditorDialog } from '@/features/purchaseRequests/components/purchase-request-editor-dialog'
 import type { WorkOrderDetailTab, WorkOrderPanelSelection } from '@/features/workOrders/model/work-order-detail-ui'
 import { getWorkOrderDetailRequest } from '@/features/workOrders/api/work-orders-api'
 import { queryKeys } from '@/shared/api/query-keys'
@@ -42,10 +45,13 @@ function Counter({ value }: { value: number }) {
 }
 
 export function WorkOrderDetailPage() {
+  const { user } = useAuth()
+  const canCreatePurchaseRequest = user?.role === 'ADMIN' || user?.role === 'MECHANIC'
   const params = useParams<{ id: string }>()
   const workOrderId = params.id ?? ''
   const [activeTab, setActiveTab] = useState<WorkOrderDetailTab>('services')
   const [panelOverlaySelection, setPanelOverlaySelection] = useState<WorkOrderPanelSelection | null>(null)
+  const [isPurchaseRequestDialogOpen, setIsPurchaseRequestDialogOpen] = useState(false)
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
   const [isDesktopSplit, setIsDesktopSplit] = useState(false)
   const [autoHeaderCollapsed, setAutoHeaderCollapsed] = useState(false)
@@ -263,6 +269,7 @@ export function WorkOrderDetailPage() {
                     onToggleCollapse={handleToggleHeaderCollapse}
                     isAutoCollapse={isAutoCollapseMode}
                     onResetAutoCollapse={() => setManualHeaderCollapseOverride(null)}
+                    onOpenPurchaseRequest={() => setIsPurchaseRequestDialogOpen(true)}
                   />
 
                   <div
@@ -311,6 +318,12 @@ export function WorkOrderDetailPage() {
                       Materiales
                       <Counter value={parts.length} />
                     </TabsTrigger>
+                    <TabsTrigger
+                      value="procurement"
+                      className="gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                    >
+                      Compras
+                    </TabsTrigger>
                   </TabsList>
                 </div>
               </div>
@@ -357,6 +370,14 @@ export function WorkOrderDetailPage() {
                     }
                   />
                 </TabsContent>
+
+                <TabsContent value="procurement" className="mt-0">
+                  <WorkOrderProcurementTab
+                    workOrderId={workOrderId}
+                    canCreatePurchaseRequest={canCreatePurchaseRequest}
+                    onCreatePurchaseRequest={() => setIsPurchaseRequestDialogOpen(true)}
+                  />
+                </TabsContent>
               </div>
             </div>
           </Tabs>
@@ -389,6 +410,15 @@ export function WorkOrderDetailPage() {
           }}
         />
       </div>
+
+      <PurchaseRequestEditorDialog
+        open={isPurchaseRequestDialogOpen}
+        canWrite={canCreatePurchaseRequest}
+        request={null}
+        initialWorkOrderId={order.id}
+        initialVehicleId={order.vehicle?.id ?? null}
+        onOpenChange={setIsPurchaseRequestDialogOpen}
+      />
     </PageContainer>
   )
 }

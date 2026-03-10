@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
@@ -124,4 +125,8 @@ export class UpdateMaterialDto {
   @IsOptional()
   @IsEnum(TireSeasonDto)
   tireSeason?: TireSeasonDto;
+
+  @IsOptional()
+  @IsBoolean()
+  pendingNormalization?: boolean;
 }

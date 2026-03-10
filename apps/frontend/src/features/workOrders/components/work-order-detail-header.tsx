@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, ChevronUp, MoreHorizontal, Printer, Send, MessageSquare } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronUp, MoreHorizontal, PackagePlus, Printer, Send, MessageSquare } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
@@ -10,7 +10,7 @@ function buildTitle(order: WorkOrderDetail) {
   if (plate && customer) return `OT ${plate} · ${customer}`
   if (plate) return `OT ${plate}`
   if (customer) return `OT · ${customer}`
-  return `OT ${order.id.slice(0, 8)}`
+  return `OT ${order.internalNumber}`
 }
 
 export function WorkOrderDetailHeader({
@@ -21,6 +21,7 @@ export function WorkOrderDetailHeader({
   onToggleCollapse,
   isAutoCollapse = true,
   onResetAutoCollapse,
+  onOpenPurchaseRequest,
 }: {
   order: WorkOrderDetail
   collapsed?: boolean
@@ -29,6 +30,7 @@ export function WorkOrderDetailHeader({
   onToggleCollapse?: () => void
   isAutoCollapse?: boolean
   onResetAutoCollapse?: () => void
+  onOpenPurchaseRequest?: () => void
 }) {
   const isInline = variant === 'inline'
 
@@ -68,7 +70,7 @@ export function WorkOrderDetailHeader({
           </h2>
           {!collapsed ? (
             <p className="mt-1 text-sm text-muted-foreground">
-              #{order.id.slice(0, 8)} · Estado: {order.status}
+              #{order.internalNumber} · Estado: {order.status}
             </p>
           ) : null}
         </div>
@@ -118,6 +120,15 @@ export function WorkOrderDetailHeader({
           >
             <MessageSquare className="h-4 w-4" />
             Message
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className={cn('bg-amber-50/40 text-amber-900', collapsed && 'hidden md:inline-flex')}
+            onClick={onOpenPurchaseRequest}
+          >
+            <PackagePlus className="h-4 w-4" />
+            Solicitud compra
           </Button>
           <Button variant="outline" size="icon" disabled className="bg-blue-50/40 text-primary">
             <MoreHorizontal className="h-4 w-4" />

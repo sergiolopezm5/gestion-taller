@@ -36,6 +36,10 @@ function resolveDropdownWidth(value?: number | string, fallback = 360) {
   return `${fallback}px`
 }
 
+function normalizeSearchValue(value?: string | null) {
+  return (value ?? '').toLowerCase()
+}
+
 export function MaterialLookupInput({
   value,
   searchBy,
@@ -124,16 +128,16 @@ export function MaterialLookupInput({
         .slice()
         .sort(
           (a, b) =>
-            Number(b.sku.toLowerCase().includes(normalized)) -
-            Number(a.sku.toLowerCase().includes(normalized)),
+            Number(normalizeSearchValue(b.sku).includes(normalized)) -
+            Number(normalizeSearchValue(a.sku).includes(normalized)),
         )
     }
     return list
       .slice()
       .sort(
         (a, b) =>
-          Number(b.name.toLowerCase().includes(normalized)) -
-          Number(a.name.toLowerCase().includes(normalized)),
+          Number(normalizeSearchValue(b.name).includes(normalized)) -
+          Number(normalizeSearchValue(a.name).includes(normalized)),
       )
   }, [searchBy, searchQuery.data, debouncedQuery])
 
@@ -177,7 +181,7 @@ export function MaterialLookupInput({
   const selectItem = useCallback(
     (item: InventorySearchItem) => {
       onPick(item)
-      setQuery(searchBy === 'sku' ? item.sku : item.name)
+      setQuery(searchBy === 'sku' ? item.sku ?? '' : item.name ?? '')
       setActiveIndex(-1)
       setOpen(false)
     },
@@ -317,10 +321,10 @@ export function MaterialLookupInput({
                 onClick={() => selectItem(item)}
               >
                 <span className="font-medium text-slate-900">
-                  {item.sku} · {item.name}
+                  {item.sku?.trim() ? item.sku : 'Sin referencia'} · {item.name}
                 </span>
                 <span className="text-muted-foreground">
-                  Stock: {item.onHand} · {item.brand}
+                  Stock: {item.onHand} · {item.brand || 'Sin marca'}
                   {item.ean ? ` · EAN ${item.ean}` : ''}
                   {item.manufacturerRef ? ` · Ref ${item.manufacturerRef}` : ''}
                   {item.type ? ` · ${item.type}` : ''}

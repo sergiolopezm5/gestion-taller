@@ -102,3 +102,20 @@ export type SuggestedSalePrice = {
   supplierId: string | null
   suggestedSaleUnitPrice: number | null
 }
+
+export type PendingNormalizationMaterial = {
+  id: string
+  tenantId: string
+  sku: string
+  manufacturerRef?: string | null
+  name: string
+  brand: string
+  unit: string
+  pendingNormalization: boolean
+  createdAt: string
+  inventoryItem?: {
+    id: string
+    onHand: string | number
+    reserved: string | number
+  } | null
+}

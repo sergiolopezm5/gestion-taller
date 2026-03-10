@@ -22,3 +22,15 @@ export function updatePurchaseOrderRequest(id: string, payload: Record<string, u
     body: payload,
   })
 }
+
+export function confirmPurchaseOrderRequest(id: string) {
+  return httpRequest<PurchaseOrder>(`/purchase-orders/${id}/confirm`, {
+    method: 'POST',
+  })
+}
+
+export function deletePurchaseOrderRequest(id: string) {
+  return httpRequest<{ id: string; deleted: boolean }>(`/purchase-orders/${id}`, {
+    method: 'DELETE',
+  })
+}

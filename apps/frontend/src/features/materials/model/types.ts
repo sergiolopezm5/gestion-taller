@@ -25,6 +25,7 @@ export type Material = {
   tireLoadIndex?: number | null
   tireSpeedIndex?: string | null
   tireSeason?: 'SUMMER' | 'WINTER' | 'ALL_SEASON' | null
+  pendingNormalization?: boolean
   isActive: boolean
   createdAt: string
   updatedAt: string

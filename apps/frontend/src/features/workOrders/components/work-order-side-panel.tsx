@@ -579,7 +579,7 @@ export function WorkOrderSidePanel(props: Props) {
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {selection.mode === 'work-order' ? (
           <div className="space-y-3 rounded-xl border bg-white p-4">
-            <PanelField label="ID" value={order.id} />
+            <PanelField label="OT" value={order.internalNumber} />
             <PanelField label="Estado" value={order.status} />
             <PanelField label="Creada" value={formatDate(order.createdAt)} />
             <PanelField label="Cliente" value={order.customer?.name ?? 'Sin asignar'} />
@@ -1175,7 +1175,7 @@ export function WorkOrderSidePanel(props: Props) {
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         <div className="space-y-3 rounded-xl border bg-white p-4">
-          <PanelField label="ID" value={order.id} />
+          <PanelField label="OT" value={order.internalNumber} />
           <PanelField label="Estado" value={order.status} />
           <PanelField label="Creada" value={formatDate(order.createdAt)} />
           <PanelField label="Cliente" value={order.customer?.name ?? 'Sin asignar'} />

@@ -35,6 +35,14 @@ export class WorkOrdersController {
     return this.service.list(tenantId, status, search);
   }
 
+  @Get(':id/procurement-summary')
+  getProcurementSummary(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+  ) {
+    return this.service.getProcurementSummary(tenantId, id);
+  }
+
   @Get(':id')
   get(@TenantId() tenantId: string, @Param('id') id: string) {
     return this.service.getById(tenantId, id);

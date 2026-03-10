@@ -87,7 +87,7 @@ export function WorkflowListTable({
 
   const columns = useMemo(
     () => [
-      columnHelper.accessor((row) => row.id, {
+      columnHelper.accessor((row) => row.internalNumber, {
         id: 'orderId',
         header: ({ column }) => (
           <SortHeader
@@ -97,7 +97,7 @@ export function WorkflowListTable({
           />
         ),
         cell: ({ row }) => (
-          <span className="font-medium text-primary">{row.original.id.slice(0, 8)}</span>
+          <span className="font-medium text-primary">{row.original.internalNumber}</span>
         ),
       }),
       columnHelper.accessor((row) => row.customer?.name ?? '', {
@@ -155,7 +155,9 @@ export function WorkflowListTable({
               disabled={changingStatusId === row.original.id}
               className="rounded-md border bg-background px-2 py-1 text-xs"
             >
-              {(['RECEIVED', 'IN_PROGRESS', 'WAITING_PARTS', 'DONE', 'CANCELLED'] as const).map((status) => (
+              {(
+                ['RECEIVED', 'IN_PROGRESS', 'WAITING_PARTS', 'PENDING_REPAIR', 'DONE', 'CANCELLED'] as const
+              ).map((status) => (
                 <option key={status} value={status}>
                   {status}
                 </option>

@@ -1,21 +1,39 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { getGoodsReceiptsRequest } from '@/features/goodsReceipts/api/goods-receipts-api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '@/features/auth/model/auth-store'
+import {
+  deleteGoodsReceiptRequest,
+  getGoodsReceiptsRequest,
+} from '@/features/goodsReceipts/api/goods-receipts-api'
 import { GoodsReceiptEditorDialog } from '@/features/goodsReceipts/components/goods-receipt-editor-dialog'
 import { GoodsReceiptsList } from '@/features/goodsReceipts/components/goods-receipts-list'
+import type { GoodsReceipt } from '@/features/goodsReceipts/model/types'
 import { InventoryTabShell } from '@/features/inventory/components/inventory-tab-shell'
 import { queryKeys } from '@/shared/api/query-keys'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
 export function SupplierGoodsReceiptsPage() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const canWrite = user?.role === 'ADMIN'
+  const queryClient = useQueryClient()
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [editingReceipt, setEditingReceipt] = useState<GoodsReceipt | null>(null)
   const goodsReceiptsQuery = useQuery({
     queryKey: queryKeys.goodsReceipts,
     queryFn: getGoodsReceiptsRequest,
   })
+  const deleteMutation = useMutation({
+    mutationFn: (item: GoodsReceipt) => deleteGoodsReceiptRequest(item.id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.goodsReceipts })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders })
+    },
+  })
 
   if (goodsReceiptsQuery.isLoading) {
-    return <LoadingState label="Cargando recepciones..." />
+    return <LoadingState label="Cargando albaranes..." />
   }
 
   if (goodsReceiptsQuery.error) {
@@ -26,13 +44,33 @@ export function SupplierGoodsReceiptsPage() {
     <>
       <GoodsReceiptEditorDialog
         open={isDialogOpen}
-        canWrite
+        canWrite={canWrite}
+        receipt={editingReceipt}
         initialPurchaseOrderId={null}
-        onOpenChange={setIsDialogOpen}
+        onOpenChange={(open) => {
+          setIsDialogOpen(open)
+          if (!open) setEditingReceipt(null)
+        }}
       />
 
-      <InventoryTabShell title="Recepciones" description="Entradas de stock real ligadas opcionalmente a pedidos.">
-        <GoodsReceiptsList items={goodsReceiptsQuery.data ?? []} canWrite onCreate={() => setIsDialogOpen(true)} />
+      <InventoryTabShell title="Albaranes" description="Entradas de material ligadas opcionalmente a pedidos.">
+        <GoodsReceiptsList
+          items={goodsReceiptsQuery.data ?? []}
+          canWrite={canWrite}
+          onCreate={() => {
+            setEditingReceipt(null)
+            setIsDialogOpen(true)
+          }}
+          onEdit={(item) => {
+            setEditingReceipt(item)
+            setIsDialogOpen(true)
+          }}
+          onViewDetail={(item) => navigate(`/suppliers/goods-receipts/${item.id}`)}
+          onDelete={(item) => deleteMutation.mutate(item)}
+        />
+        {deleteMutation.error ? (
+          <p className="text-sm text-destructive">{deleteMutation.error.message}</p>
+        ) : null}
       </InventoryTabShell>
     </>
   )

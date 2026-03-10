@@ -174,6 +174,7 @@ export class MaterialsService {
       tireLoadIndex: dto.tireLoadIndex ?? null,
       tireSpeedIndex: dto.tireSpeedIndex?.trim() || null,
       tireSeason: dto.tireSeason ?? null,
+      pendingNormalization: dto.pendingNormalization ?? false,
     };
   }
 

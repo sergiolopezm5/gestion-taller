@@ -50,6 +50,12 @@ export class InventoryController {
     return this.inventoryService.search(tenantId, dto.q, dto.limit);
   }
 
+  @Get('pending-normalization')
+  @Roles('ADMIN', 'MECHANIC')
+  pendingNormalization(@TenantId() tenantId: string) {
+    return this.inventoryService.listPendingNormalization(tenantId);
+  }
+
   @Post(':materialId/adjust')
   @Roles('ADMIN')
   adjust(

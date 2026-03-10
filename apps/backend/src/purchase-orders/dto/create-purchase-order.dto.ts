@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsOptional,
   IsString,
@@ -17,15 +18,28 @@ function transformDecimalInput(value: unknown) {
 
 export enum PurchaseOrderStatusDto {
   DRAFT = 'DRAFT',
-  SENT = 'SENT',
+  CONFIRMED = 'CONFIRMED',
   PARTIALLY_RECEIVED = 'PARTIALLY_RECEIVED',
   RECEIVED = 'RECEIVED',
   CANCELLED = 'CANCELLED',
 }
 
 export class PurchaseOrderLineInputDto {
+  @IsOptional()
   @IsString()
-  materialId: string;
+  materialId?: string;
+
+  @IsOptional()
+  @IsString()
+  purchaseRequestLineId?: string;
+
+  @IsOptional()
+  @IsString()
+  workOrderId?: string;
+
+  @IsOptional()
+  @IsString()
+  vehicleId?: string;
 
   @Transform(({ value }) => transformDecimalInput(value))
   @IsString()
@@ -39,23 +53,61 @@ export class PurchaseOrderLineInputDto {
   unitCost?: string;
 
   @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  supplierDiscountPercent?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  supplierTaxPercent?: string;
+
+  @IsOptional()
   @IsString()
   supplierReferenceSnapshot?: string;
+
+  @IsOptional()
+  @IsString()
+  oemReferenceSnapshot?: string;
+
+  @IsOptional()
+  @IsString()
+  estimatedReferenceSnapshot?: string;
 
   @IsString()
   nameSnapshot: string;
 }
 
 export class CreatePurchaseOrderDto {
+  @IsOptional()
   @IsString()
-  supplierId: string;
+  supplierId?: string;
 
+  @IsOptional()
   @IsString()
-  poNumber: string;
+  workOrderId?: string;
+
+  @IsOptional()
+  @IsString()
+  vehicleId?: string;
+
+  @IsOptional()
+  @IsString()
+  internalNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  supplierOrderNumber?: string;
 
   @IsOptional()
   @IsEnum(PurchaseOrderStatusDto)
   status?: PurchaseOrderStatusDto;
+
+  @IsOptional()
+  @IsBoolean()
+  confirm?: boolean;
 
   @IsOptional()
   @IsString()

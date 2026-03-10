@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -53,5 +54,17 @@ export class PurchaseOrdersController {
     dto: UpdatePurchaseOrderDto,
   ) {
     return this.purchaseOrdersService.update(tenantId, id, dto);
+  }
+
+  @Post(':id/confirm')
+  @Roles('ADMIN')
+  confirm(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.purchaseOrdersService.confirm(tenantId, id);
+  }
+
+  @Delete(':id')
+  @Roles('ADMIN')
+  remove(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.purchaseOrdersService.remove(tenantId, id);
   }
 }

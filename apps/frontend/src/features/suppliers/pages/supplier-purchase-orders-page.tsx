@@ -1,15 +1,24 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
-import { getPurchaseOrdersRequest } from '@/features/purchaseOrders/api/purchase-orders-api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import {
+  confirmPurchaseOrderRequest,
+  deletePurchaseOrderRequest,
+  getPurchaseOrdersRequest,
+} from '@/features/purchaseOrders/api/purchase-orders-api'
 import { PurchaseOrderEditorDialog } from '@/features/purchaseOrders/components/purchase-order-editor-dialog'
 import { PurchaseOrdersList } from '@/features/purchaseOrders/components/purchase-orders-list'
 import type { PurchaseOrder } from '@/features/purchaseOrders/model/types'
+import { useAuth } from '@/features/auth/model/auth-store'
 import { InventoryTabShell } from '@/features/inventory/components/inventory-tab-shell'
 import { queryKeys } from '@/shared/api/query-keys'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
 export function SupplierPurchaseOrdersPage() {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const canWrite = user?.role === 'ADMIN'
   const [searchParams, setSearchParams] = useSearchParams()
   const initialMaterialId = searchParams.get('materialId')
   const [isDialogOpen, setIsDialogOpen] = useState(Boolean(initialMaterialId))
@@ -17,6 +26,18 @@ export function SupplierPurchaseOrdersPage() {
   const purchaseOrdersQuery = useQuery({
     queryKey: queryKeys.purchaseOrders,
     queryFn: getPurchaseOrdersRequest,
+  })
+  const confirmMutation = useMutation({
+    mutationFn: (item: PurchaseOrder) => confirmPurchaseOrderRequest(item.id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders })
+    },
+  })
+  const deleteMutation = useMutation({
+    mutationFn: (item: PurchaseOrder) => deletePurchaseOrderRequest(item.id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders })
+    },
   })
 
   useEffect(() => {
@@ -49,7 +70,7 @@ export function SupplierPurchaseOrdersPage() {
     <>
       <PurchaseOrderEditorDialog
         open={isDialogOpen}
-        canWrite
+        canWrite={canWrite}
         order={editingOrder}
         initialMaterialId={editingOrder ? null : initialMaterialId}
         onOpenChange={closeDialog}
@@ -58,7 +79,7 @@ export function SupplierPurchaseOrdersPage() {
       <InventoryTabShell title="Pedidos de compra" description="Pedidos minimos para planificar abastecimiento.">
         <PurchaseOrdersList
           items={purchaseOrdersQuery.data ?? []}
-          canWrite
+          canWrite={canWrite}
           onCreate={() => {
             setEditingOrder(null)
             setIsDialogOpen(true)
@@ -67,7 +88,16 @@ export function SupplierPurchaseOrdersPage() {
             setEditingOrder(item)
             setIsDialogOpen(true)
           }}
+          onViewDetail={(item) => navigate(`/suppliers/purchase-orders/${item.id}`)}
+          onConfirm={(item) => confirmMutation.mutate(item)}
+          onDelete={(item) => deleteMutation.mutate(item)}
         />
+        {confirmMutation.error ? (
+          <p className="text-sm text-destructive">{confirmMutation.error.message}</p>
+        ) : null}
+        {deleteMutation.error ? (
+          <p className="text-sm text-destructive">{deleteMutation.error.message}</p>
+        ) : null}
       </InventoryTabShell>
     </>
   )

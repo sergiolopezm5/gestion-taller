@@ -16,6 +16,13 @@ export function createSupplierInvoiceRequest(payload: Record<string, unknown>) {
   })
 }
 
+export function updateSupplierInvoiceRequest(id: string, payload: Record<string, unknown>) {
+  return httpRequest<SupplierInvoice>(`/supplier-invoices/${id}`, {
+    method: 'PATCH',
+    body: payload,
+  })
+}
+
 export function linkSupplierInvoiceReceiptsRequest(
   id: string,
   payload: { goodsReceiptIds: string[] },
@@ -23,5 +30,17 @@ export function linkSupplierInvoiceReceiptsRequest(
   return httpRequest<SupplierInvoice>(`/supplier-invoices/${id}/link-receipts`, {
     method: 'POST',
     body: payload,
+  })
+}
+
+export function reconcileSupplierInvoiceRequest(id: string) {
+  return httpRequest<SupplierInvoice>(`/supplier-invoices/${id}/reconcile`, {
+    method: 'POST',
+  })
+}
+
+export function deleteSupplierInvoiceRequest(id: string) {
+  return httpRequest<{ id: string; deleted: boolean }>(`/supplier-invoices/${id}`, {
+    method: 'DELETE',
   })
 }

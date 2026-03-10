@@ -1,6 +1,13 @@
+import { MoreVertical } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import type { PurchaseOrder } from '@/features/purchaseOrders/model/types'
-import { formatDate } from '@/shared/lib/format'
+import { formatDateOnly } from '@/shared/lib/format'
 import { EmptyState } from '@/shared/ui/states'
 
 export function PurchaseOrdersList({
@@ -8,11 +15,17 @@ export function PurchaseOrdersList({
   canWrite,
   onCreate,
   onEdit,
+  onViewDetail,
+  onConfirm,
+  onDelete,
 }: {
   items: PurchaseOrder[]
   canWrite: boolean
   onCreate: () => void
   onEdit: (item: PurchaseOrder) => void
+  onViewDetail: (item: PurchaseOrder) => void
+  onConfirm: (item: PurchaseOrder) => void
+  onDelete: (item: PurchaseOrder) => void
 }) {
   if (items.length === 0) {
     return (
@@ -28,33 +41,77 @@ export function PurchaseOrdersList({
     <div className="space-y-4">
       {canWrite ? <Button onClick={onCreate}>Nuevo pedido</Button> : null}
       <div className="overflow-x-auto rounded-xl border">
-        <table className="w-full min-w-[780px] text-sm">
+        <table className="w-full min-w-[980px] text-sm">
           <thead className="bg-muted/40 text-left">
             <tr>
-              <th className="px-3 py-2">PO</th>
+              <th className="px-3 py-2">Interno</th>
+              <th className="px-3 py-2">Nº proveedor</th>
               <th className="px-3 py-2">Proveedor</th>
               <th className="px-3 py-2">Estado</th>
               <th className="px-3 py-2">Fecha</th>
-              <th className="px-3 py-2">Lineas</th>
+              <th className="px-3 py-2">Materiales</th>
               <th className="px-3 py-2 text-right">Acciones</th>
             </tr>
           </thead>
           <tbody>
             {items.map((item) => (
-              <tr key={item.id} className="border-t">
-                <td className="px-3 py-2 font-medium">{item.poNumber}</td>
+              <tr
+                key={item.id}
+                className="cursor-pointer border-t hover:bg-muted/20"
+                onClick={() => onViewDetail(item)}
+              >
+                <td className="px-3 py-2 font-medium">{item.internalNumber}</td>
+                <td className="px-3 py-2">{item.supplierOrderNumber ?? '-'}</td>
                 <td className="px-3 py-2">{item.supplier?.name ?? item.supplierId}</td>
                 <td className="px-3 py-2">{item.status}</td>
-                <td className="px-3 py-2">{formatDate(item.orderedAt)}</td>
-                <td className="px-3 py-2">{item.lines.length}</td>
-                <td className="px-3 py-2 text-right">
-                  {canWrite ? (
-                    <Button size="sm" variant="outline" onClick={() => onEdit(item)}>
-                      Editar
-                    </Button>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">Solo lectura</span>
-                  )}
+                <td className="px-3 py-2">{formatDateOnly(item.orderedAt)}</td>
+                <td className="px-3 py-2">
+                  {item.lines.length} /{' '}
+                  {
+                    item.lines.filter(
+                      (line) => Number(line.receivedQuantity ?? 0) >= Number(line.quantity),
+                    ).length
+                  }{' '}
+                  recibidas
+                </td>
+                <td
+                  className="px-3 py-2 text-right"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => onViewDetail(item)}>
+                        Ver detalle
+                      </DropdownMenuItem>
+                      {canWrite ? (
+                        <DropdownMenuItem onClick={() => onEdit(item)}>
+                          Editar
+                        </DropdownMenuItem>
+                      ) : null}
+                      {canWrite && item.status === 'DRAFT' ? (
+                        <DropdownMenuItem onClick={() => onConfirm(item)}>
+                          Confirmar
+                        </DropdownMenuItem>
+                      ) : null}
+                      {canWrite ? (
+                        <DropdownMenuItem
+                          onClick={() => onDelete(item)}
+                          className="text-red-600 focus:text-red-600"
+                        >
+                          Eliminar
+                        </DropdownMenuItem>
+                      ) : null}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </td>
               </tr>
             ))}

@@ -529,6 +529,25 @@ export class InventoryService {
     });
   }
 
+  async listInventoryMovements(tenantId: string, materialId: string, limit = 50) {
+    await this.ensureMaterial(tenantId, materialId);
+    return this.prisma.inventoryMovement.findMany({
+      where: TenantPrisma.where(tenantId, { materialId }),
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      select: {
+        id: true,
+        reason: true,
+        unitCostSnapshot: true,
+        deltaOnHand: true,
+        quantity: true,
+        note: true,
+        refType: true,
+        createdAt: true,
+      },
+    });
+  }
+
   async createSupplierProduct(
     tenantId: string,
     materialId: string,

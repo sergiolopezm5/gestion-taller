@@ -3,6 +3,7 @@ import type {
   AdjustInventoryDto,
   InventoryCategory,
   InventoryItem,
+  InventoryMovement,
   PendingNormalizationMaterial,
   InventoryScopeSettings,
   InventorySearchItem,
@@ -157,6 +158,10 @@ export function getSuggestedSalePriceRequest(materialId: string, supplierId?: st
 
 export function getSupplierProductsRequest(materialId: string) {
   return httpRequest<SupplierProduct[]>(`/inventory/items/${materialId}/suppliers`)
+}
+
+export function getInventoryMovementsRequest(materialId: string) {
+  return httpRequest<InventoryMovement[]>(`/inventory/items/${materialId}/movements`)
 }
 
 export function createSupplierProductRequest(

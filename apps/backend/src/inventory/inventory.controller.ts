@@ -215,6 +215,12 @@ export class InventoryController {
     return this.inventoryService.listSupplierProducts(tenantId, materialId);
   }
 
+  @Get('items/:id/movements')
+  @Roles('ADMIN', 'MECHANIC')
+  listMovements(@TenantId() tenantId: string, @Param('id') materialId: string) {
+    return this.inventoryService.listInventoryMovements(tenantId, materialId);
+  }
+
   @Post('items/:id/suppliers')
   @Roles('ADMIN')
   createSupplierProduct(

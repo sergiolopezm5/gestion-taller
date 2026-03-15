@@ -1,4 +1,5 @@
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
 import { MaterialTypeDto } from './create-material.dto';
 
 export class PreviewMaterialSkuDto {
@@ -17,4 +18,19 @@ export class PreviewMaterialSkuDto {
   @IsOptional()
   @IsString()
   subcategoryId?: string | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Type(() => Number)
+  tireWidth?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Type(() => Number)
+  tireProfile?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Type(() => Number)
+  tireRim?: number | null;
 }

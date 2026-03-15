@@ -19,6 +19,7 @@ export const queryKeys = {
   inventorySettings: ['inventory-settings'] as const,
   inventorySearch: (q: string, limit = 10) => ['inventory-search', { q, limit }] as const,
   inventoryItemSupplierLinks: (materialId: string) => ['inventory-item-suppliers', materialId] as const,
+  inventoryMovements: (materialId: string) => ['inventory-movements', materialId] as const,
   inventorySuggestedSalePrice: (materialId: string, supplierId?: string) =>
     ['inventory-suggested-sale-price', { materialId, supplierId: supplierId ?? null }] as const,
   suppliers: (active?: 'true' | 'false' | 'all') => ['suppliers', { active: active ?? 'true' }] as const,

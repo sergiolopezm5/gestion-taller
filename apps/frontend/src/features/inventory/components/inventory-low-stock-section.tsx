@@ -33,6 +33,18 @@ export function InventoryLowStockSection({ canWrite }: { canWrite: boolean }) {
     () => (lowStockQuery.data ?? inventoryQuery.data?.filter(isLowStockItem) ?? []),
     [inventoryQuery.data, lowStockQuery.data],
   )
+
+  // Sort by deficit descending (biggest gap first)
+  const sortedItems = useMemo(
+    () =>
+      [...items].sort((a, b) => {
+        const dA = Math.max(0, (a.effectiveMinStock ?? 0) - (a.onHand ?? a.quantity))
+        const dB = Math.max(0, (b.effectiveMinStock ?? 0) - (b.onHand ?? b.quantity))
+        return dB - dA
+      }),
+    [items],
+  )
+
   const totalUnitsBelow = useMemo(
     () =>
       items.reduce((total, item) => {
@@ -50,7 +62,7 @@ export function InventoryLowStockSection({ canWrite }: { canWrite: boolean }) {
     <div className="space-y-4">
       <InventoryDashboardHeader
         title="Stock bajo"
-        description="Alertas operativas para stock minimo y acceso a reaprovisionamiento."
+        description="Alertas operativas para stock mínimo y acceso a reaprovisionamiento."
         canWrite={canWrite}
         showCreateAction={false}
         onOpenCreateMaterial={() => undefined}
@@ -65,8 +77,8 @@ export function InventoryLowStockSection({ canWrite }: { canWrite: boolean }) {
             setEditError(undefined)
           }
         }}
-        title={editingMaterial?.type === 'TIRE' ? 'Editar neumatico' : 'Editar material'}
-        description="Actualiza identidad, clasificacion y pricing del producto."
+        title={editingMaterial?.type === 'TIRE' ? 'Editar neumático' : 'Editar material'}
+        description="Actualiza identidad, clasificación y pricing del producto."
         formId="low-stock-edit-material-modal-form"
         submitLabel="Guardar cambios"
         isSubmitting={editIsSubmitting}
@@ -94,12 +106,12 @@ export function InventoryLowStockSection({ canWrite }: { canWrite: boolean }) {
       {!isLoading && !error ? (
         <InventoryTabShell
           title="Alertas de stock"
-          description="Productos por debajo del minimo efectivo con acceso directo a reaprovisionamiento."
+          description="Productos por debajo del mínimo efectivo, ordenados por urgencia."
         >
           <div className="space-y-4">
             <LowStockSummary count={items.length} totalUnitsBelow={totalUnitsBelow} />
             <LowStockList
-              items={items}
+              items={sortedItems}
               canWrite={canWrite}
               onEditMaterial={(item) => setEditingMaterial(item.material)}
               onManageSuppliers={(item) => handleManageSuppliers(navigate, item)}
@@ -117,5 +129,5 @@ function handleManageSuppliers(
   item: InventoryItem,
 ) {
   const basePath = item.material.type === 'TIRE' ? '/inventory/tires' : '/inventory/materials'
-  navigate(`${basePath}?materialId=${item.materialId}`)
+  navigate(`${basePath}/${item.materialId}`)
 }

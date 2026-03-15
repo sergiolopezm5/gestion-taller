@@ -7,8 +7,30 @@ import { sanitizeSkuToken } from './inventory-normalization.util';
 export class InventorySkuService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async generate(tenantId: string, input: { categoryName?: string | null; subcategoryName?: string | null; brand?: string | null }) {
-    const tokenA = sanitizeSkuToken(input.subcategoryName || input.categoryName || 'MAT');
+  async generate(
+    tenantId: string,
+    input: {
+      categoryName?: string | null;
+      subcategoryName?: string | null;
+      brand?: string | null;
+      type?: string | null;
+      tireWidth?: number | null;
+      tireProfile?: number | null;
+      tireRim?: number | null;
+    },
+  ) {
+    let tokenA: string;
+    if (
+      input.type === 'TIRE' &&
+      (input.tireWidth || input.tireProfile || input.tireRim)
+    ) {
+      const w = input.tireWidth ?? '0';
+      const p = input.tireProfile ?? '0';
+      const r = input.tireRim ?? '0';
+      tokenA = sanitizeSkuToken(`${w}${p}R${r}`) || 'NEU';
+    } else {
+      tokenA = sanitizeSkuToken(input.subcategoryName || input.categoryName || 'MAT');
+    }
     const tokenB = sanitizeSkuToken(input.brand || 'GEN');
     const prefix = [tokenA || 'MAT', tokenB || 'GEN'].join('-');
 

@@ -97,6 +97,17 @@ export type SupplierProduct = {
   }
 }
 
+export type InventoryMovement = {
+  id: string
+  reason: string
+  unitCostSnapshot?: string | number | null
+  deltaOnHand: string | number
+  quantity?: string | number | null
+  note?: string | null
+  refType?: string | null
+  createdAt: string
+}
+
 export type SuggestedSalePrice = {
   materialId: string
   supplierId: string | null

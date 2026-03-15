@@ -635,6 +635,47 @@ export class GoodsReceiptsService {
         },
       });
 
+      if (receipt.supplierId && line.materialId) {
+        const existingLink = await tx.supplierProduct.findFirst({
+          where: TenantPrisma.where(tenantId, {
+            supplierId: receipt.supplierId,
+            materialId: line.materialId,
+          }),
+          select: { id: true },
+        });
+        if (existingLink) {
+          await tx.supplierProduct.update({
+            where: { id: existingLink.id },
+            data: {
+              lastCost: line.unitCostNet,
+              lastDiscountPercent: line.supplierDiscountPercent,
+              ...(line.supplierReferenceSnapshot
+                ? { supplierReference: line.supplierReferenceSnapshot }
+                : {}),
+            },
+          });
+        } else {
+          await tx.supplierProduct.create({
+            data: TenantPrisma.createData(tenantId, {
+              supplierId: receipt.supplierId,
+              materialId: line.materialId,
+              lastCost: line.unitCostNet,
+              lastDiscountPercent: line.supplierDiscountPercent,
+              supplierReference: line.supplierReferenceSnapshot ?? undefined,
+              preferred: true,
+            }),
+          });
+          await tx.supplierProduct.updateMany({
+            where: TenantPrisma.where(tenantId, {
+              materialId: line.materialId,
+              supplierId: { not: receipt.supplierId },
+              preferred: true,
+            }),
+            data: { preferred: false },
+          });
+        }
+      }
+
       const movement = await tx.inventoryMovement.create({
         data: TenantPrisma.createData(tenantId, {
           materialId: line.materialId,

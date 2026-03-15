@@ -7,6 +7,21 @@ import {
 } from '@/features/inventory/lib/ui'
 import type { CreateMaterialDto, Material } from '@/features/materials/model/types'
 
+export const UNIT_OPTIONS = [
+  { value: 'ud', label: 'Unidad (ud)' },
+  { value: 'par', label: 'Par' },
+  { value: 'juego', label: 'Juego' },
+  { value: 'caja', label: 'Caja' },
+  { value: 'rollo', label: 'Rollo' },
+  { value: 'kg', label: 'Kilogramo (kg)' },
+  { value: 'g', label: 'Gramo (g)' },
+  { value: 'L', label: 'Litro (L)' },
+  { value: 'mL', label: 'Mililitro (mL)' },
+  { value: 'm', label: 'Metro (m)' },
+  { value: 'cm', label: 'Centímetro (cm)' },
+  { value: 'mm', label: 'Milímetro (mm)' },
+]
+
 export type MaterialFormMode = 'STANDARD' | 'TIRE'
 
 export type BaseMaterialFormState = {
@@ -49,7 +64,7 @@ export function createEmptyMaterialFormState(mode: MaterialFormMode): MaterialFo
     manufacturerRef: '',
     name: '',
     brand: '',
-    unit: '',
+    unit: 'ud',
     categoryId: '',
     subcategoryId: '',
     location: '',
@@ -162,12 +177,22 @@ export function getScopedSubcategories(
 }
 
 export function getSkuPreviewRequestPayload(state: MaterialFormState) {
-  return {
+  const base = {
     type: state.type,
     brand: state.brand.trim() || undefined,
     categoryId: state.categoryId || null,
     subcategoryId: state.subcategoryId || null,
   }
+  if (state.type === 'TIRE') {
+    const tire = state as TireMaterialFormState
+    return {
+      ...base,
+      tireWidth: emptyToNumberOrUndefined(tire.tireWidth),
+      tireProfile: emptyToNumberOrUndefined(tire.tireProfile),
+      tireRim: emptyToNumberOrUndefined(tire.tireRim),
+    }
+  }
+  return base
 }
 
 export function getSkuPreviewPlaceholder(mode: MaterialFormMode) {

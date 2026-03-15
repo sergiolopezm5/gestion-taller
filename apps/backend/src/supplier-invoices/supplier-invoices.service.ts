@@ -260,6 +260,8 @@ export class SupplierInvoicesService {
               unitCostNet,
               purchaseRequestLineId,
               poLine?.id || null,
+              supplierDiscountPercent,
+              line.supplierReferenceSnapshot?.trim() || null,
             );
           }
 
@@ -538,6 +540,8 @@ export class SupplierInvoicesService {
                 unitCostNet,
                 purchaseRequestLineId,
                 poLine?.id || null,
+                supplierDiscountPercent,
+                line.supplierReferenceSnapshot?.trim() || null,
               );
             }
 
@@ -779,13 +783,15 @@ export class SupplierInvoicesService {
   private async applyStockFromInvoiceLine(
     tx: Prisma.TransactionClient,
     tenantId: string,
-    invoice: { id: string; internalNumber: string },
+    invoice: { id: string; internalNumber: string; supplierId: string | null },
     lineId: string,
     materialId: string,
     quantity: Prisma.Decimal,
     unitCostNet: Prisma.Decimal,
     purchaseRequestLineId: string | null,
     purchaseOrderLineId: string | null,
+    supplierDiscountPercent: Prisma.Decimal | null = null,
+    supplierReference: string | null = null,
   ) {
     const inventoryItem = await tx.inventoryItem.findFirst({
       where: TenantPrisma.where(tenantId, { materialId }),
@@ -808,6 +814,45 @@ export class SupplierInvoicesService {
         averageCost,
       },
     });
+
+    if (invoice.supplierId && materialId) {
+      const existingLink = await tx.supplierProduct.findFirst({
+        where: TenantPrisma.where(tenantId, {
+          supplierId: invoice.supplierId,
+          materialId,
+        }),
+        select: { id: true },
+      });
+      if (existingLink) {
+        await tx.supplierProduct.update({
+          where: { id: existingLink.id },
+          data: {
+            lastCost: unitCostNet,
+            lastDiscountPercent: supplierDiscountPercent,
+            ...(supplierReference ? { supplierReference } : {}),
+          },
+        });
+      } else {
+        await tx.supplierProduct.create({
+          data: TenantPrisma.createData(tenantId, {
+            supplierId: invoice.supplierId,
+            materialId,
+            lastCost: unitCostNet,
+            lastDiscountPercent: supplierDiscountPercent,
+            supplierReference: supplierReference ?? undefined,
+            preferred: true,
+          }),
+        });
+        await tx.supplierProduct.updateMany({
+          where: TenantPrisma.where(tenantId, {
+            materialId,
+            supplierId: { not: invoice.supplierId },
+            preferred: true,
+          }),
+          data: { preferred: false },
+        });
+      }
+    }
 
     const movement = await tx.inventoryMovement.create({
       data: TenantPrisma.createData(tenantId, {

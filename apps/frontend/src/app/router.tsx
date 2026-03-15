@@ -18,6 +18,7 @@ import { InventoryPage } from '@/features/inventory/pages/inventory-page'
 import { InventoryMaterialsPage } from '@/features/inventory/pages/inventory-materials-page'
 import { InventoryTiresPage } from '@/features/inventory/pages/inventory-tires-page'
 import { InventoryLowStockPage } from '@/features/inventory/pages/inventory-low-stock-page'
+import { InventoryItemDetailPage } from '@/features/inventory/pages/inventory-item-detail-page'
 import { SchedulePage } from '@/features/schedule/pages/schedule-page'
 import { SuppliersPage } from '@/features/suppliers/pages/suppliers-page'
 import { SuppliersListPage } from '@/features/suppliers/pages/suppliers-list-page'
@@ -111,7 +112,9 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="/inventory/materials" replace /> },
           { path: 'materials', element: <InventoryMaterialsPage /> },
+          { path: 'materials/:materialId', element: <InventoryItemDetailPage /> },
           { path: 'tires', element: <InventoryTiresPage /> },
+          { path: 'tires/:materialId', element: <InventoryItemDetailPage /> },
           { path: 'low-stock', element: <InventoryLowStockPage /> },
         ],
       },

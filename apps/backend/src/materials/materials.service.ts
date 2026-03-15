@@ -117,7 +117,12 @@ export class MaterialsService {
     );
 
     return {
-      sku: await this.generateSku(tenantId, dto.brand, categoryName, subcategoryName),
+      sku: await this.generateSku(tenantId, dto.brand, categoryName, subcategoryName, {
+        type: dto.type,
+        tireWidth: dto.tireWidth,
+        tireProfile: dto.tireProfile,
+        tireRim: dto.tireRim,
+      }),
     };
   }
 
@@ -137,7 +142,12 @@ export class MaterialsService {
       if (!this.inventorySkuService) {
         sku = `MAT-${Date.now()}`;
       } else {
-        sku = await this.generateSku(tenantId, dto.brand, categoryName, subcategoryName);
+        sku = await this.generateSku(tenantId, dto.brand, categoryName, subcategoryName, {
+          type: dto.type,
+          tireWidth: dto.tireWidth,
+          tireProfile: dto.tireProfile,
+          tireRim: dto.tireRim,
+        });
       }
     }
 
@@ -228,6 +238,12 @@ export class MaterialsService {
     brand: string | null | undefined,
     categoryName: string | null,
     subcategoryName: string | null,
+    extra?: {
+      type?: string | null;
+      tireWidth?: number | null;
+      tireProfile?: number | null;
+      tireRim?: number | null;
+    },
   ) {
     if (!this.inventorySkuService) {
       return `MAT-${Date.now()}`;
@@ -237,6 +253,7 @@ export class MaterialsService {
       categoryName,
       subcategoryName,
       brand,
+      ...extra,
     });
   }
 

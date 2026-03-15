@@ -31,3 +31,7 @@ export function updateMaterialRequest(id: string, payload: UpdateMaterialDto) {
     body: payload,
   })
 }
+
+export function deleteMaterialRequest(id: string) {
+  return httpRequest<{ success: boolean }>(`/materials/${id}`, { method: 'DELETE' })
+}

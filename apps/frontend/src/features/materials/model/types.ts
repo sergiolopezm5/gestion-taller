@@ -64,6 +64,9 @@ export type PreviewMaterialSkuDto = {
   brand?: string
   categoryId?: string | null
   subcategoryId?: string | null
+  tireWidth?: number | null
+  tireProfile?: number | null
+  tireRim?: number | null
 }
 
 export type PreviewMaterialSkuResponse = {

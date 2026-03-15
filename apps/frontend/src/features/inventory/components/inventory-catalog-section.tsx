@@ -1,21 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import { adjustInventoryRequest, getInventoryRequest } from '@/features/inventory/api/inventory-api'
 import { InventoryDashboardHeader } from '@/features/inventory/components/inventory-dashboard-header'
 import { InventoryList } from '@/features/inventory/components/inventory-list'
 import { InventoryTabShell } from '@/features/inventory/components/inventory-tab-shell'
-import { SupplierProductPanel } from '@/features/inventory/components/supplier-product-panel'
-import { getInventoryRowSearchText } from '@/features/inventory/lib/ui'
+import { useInventoryLookup } from '@/features/inventory/lib/use-inventory-lookup'
 import type { InventoryItem } from '@/features/inventory/model/types'
 import { CreateMaterialForm } from '@/features/materials/components/create-material-form'
 import { EditMaterialForm } from '@/features/materials/components/edit-material-form'
+import { deleteMaterialRequest } from '@/features/materials/api/materials-api'
 import type { Material } from '@/features/materials/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
 import { FormModal } from '@/shared/ui/form-modal'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
-
-type MaterialStatusFilter = 'all' | 'active' | 'inactive'
 
 export function InventoryCatalogSection({
   mode,
@@ -25,10 +23,7 @@ export function InventoryCatalogSection({
   canWrite: boolean
 }) {
   const queryClient = useQueryClient()
-  const [searchParams] = useSearchParams()
-  const materialIdParam = searchParams.get('materialId')
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<MaterialStatusFilter>('all')
+  const navigate = useNavigate()
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [createIsSubmitting, setCreateIsSubmitting] = useState(false)
   const [createError, setCreateError] = useState<string>()
@@ -39,49 +34,32 @@ export function InventoryCatalogSection({
   const [editingMaterial, setEditingMaterial] = useState<Material | null>(null)
   const [editIsSubmitting, setEditIsSubmitting] = useState(false)
   const [editError, setEditError] = useState<string>()
-  const [supplierPanelItem, setSupplierPanelItem] = useState<InventoryItem | null>(null)
+
+  const { categories, getCategoryName, getSubcategoryName } = useInventoryLookup()
 
   const inventoryQuery = useQuery({
     queryKey: queryKeys.inventory,
     queryFn: getInventoryRequest,
   })
 
-  const filteredItems = useMemo(() => {
-    const term = search.trim().toLowerCase()
+  const deleteMutation = useMutation({
+    mutationFn: (item: InventoryItem) => deleteMaterialRequest(item.materialId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.inventory }),
+  })
 
-    return (inventoryQuery.data ?? []).filter((item) => {
-      const typeMatches = mode === 'materials' ? item.material.type !== 'TIRE' : item.material.type === 'TIRE'
-      const statusMatches =
-        statusFilter === 'all' ||
-        (statusFilter === 'active' && item.material.isActive) ||
-        (statusFilter === 'inactive' && !item.material.isActive)
+  const typeFilteredItems = useMemo(
+    () =>
+      (inventoryQuery.data ?? []).filter((item) =>
+        mode === 'materials' ? item.material.type !== 'TIRE' : item.material.type === 'TIRE',
+      ),
+    [inventoryQuery.data, mode],
+  )
 
-      if (!typeMatches || !statusMatches) return false
-      if (!term) return true
-
-      return getInventoryRowSearchText(item).includes(term)
-    })
-  }, [inventoryQuery.data, mode, search, statusFilter])
-
-  useEffect(() => {
-    if (!materialIdParam) return
-
-    const matched = filteredItems.find((item) => item.materialId === materialIdParam)
-    if (matched) {
-      setSupplierPanelItem(matched)
-    }
-  }, [filteredItems, materialIdParam])
-
-  const selectedItem =
-    supplierPanelItem && filteredItems.some((item) => item.id === supplierPanelItem.id)
-      ? supplierPanelItem
-      : filteredItems[0] ?? null
-
-  const headerTitle = mode === 'materials' ? 'Materiales' : 'Neumaticos'
+  const headerTitle = mode === 'materials' ? 'Materiales' : 'Neumáticos'
   const headerDescription =
     mode === 'materials'
-      ? 'Catalogo profesional, stock real y proveedores por material.'
-      : 'Catalogo de neumaticos con stock real y proveedores por referencia.'
+      ? 'Catálogo profesional, stock real y proveedores por material.'
+      : 'Catálogo de neumáticos con stock real y proveedores por referencia.'
 
   return (
     <div className="space-y-4">
@@ -89,10 +67,11 @@ export function InventoryCatalogSection({
         title={headerTitle}
         description={headerDescription}
         canWrite={canWrite}
-        createLabel={mode === 'materials' ? 'Nuevo material' : 'Nuevo neumatico'}
+        createLabel={mode === 'materials' ? 'Nuevo material' : 'Nuevo neumático'}
         onOpenCreateMaterial={() => setIsCreateOpen(true)}
       />
 
+      {/* Create modal */}
       <FormModal
         open={isCreateOpen}
         onOpenChange={(open) => {
@@ -102,11 +81,11 @@ export function InventoryCatalogSection({
             setCreateError(undefined)
           }
         }}
-        title={mode === 'materials' ? 'Nuevo material' : 'Nuevo neumatico'}
+        title={mode === 'materials' ? 'Nuevo material' : 'Nuevo neumático'}
         description={
           mode === 'materials'
-            ? 'Alta de material con identidad, clasificacion, pricing y stock inicial.'
-            : 'Alta de neumatico con medidas, clasificacion, pricing y stock inicial.'
+            ? 'Alta de material con identidad, clasificación, pricing y stock inicial.'
+            : 'Alta de neumático con medidas, clasificación, pricing y stock inicial.'
         }
         formId={`${mode}-create-material-modal-form`}
         submitLabel="Guardar producto"
@@ -127,6 +106,7 @@ export function InventoryCatalogSection({
         />
       </FormModal>
 
+      {/* Edit modal */}
       <FormModal
         open={Boolean(editingMaterial)}
         onOpenChange={(open) => {
@@ -136,8 +116,8 @@ export function InventoryCatalogSection({
             setEditError(undefined)
           }
         }}
-        title={editingMaterial?.type === 'TIRE' ? 'Editar neumatico' : 'Editar material'}
-        description="Actualiza identidad, clasificacion y pricing del producto."
+        title={editingMaterial?.type === 'TIRE' ? 'Editar neumático' : 'Editar material'}
+        description="Actualiza identidad, clasificación y pricing del producto."
         formId={`${mode}-edit-material-modal-form`}
         submitLabel="Guardar cambios"
         isSubmitting={editIsSubmitting}
@@ -159,6 +139,7 @@ export function InventoryCatalogSection({
         ) : null}
       </FormModal>
 
+      {/* Adjust stock modal */}
       <FormModal
         open={Boolean(adjustingItem)}
         onOpenChange={(open) => {
@@ -170,7 +151,7 @@ export function InventoryCatalogSection({
           }
         }}
         title="Ajustar stock"
-        description="Indica la nueva cantidad total y el sistema calculara el delta."
+        description="Indica la nueva cantidad total y el sistema calculará el delta."
         formId={`${mode}-adjust-stock-modal-form`}
         submitLabel="Aplicar ajuste"
         errorMessage={adjustError}
@@ -182,22 +163,15 @@ export function InventoryCatalogSection({
             onSubmit={async (event) => {
               event.preventDefault()
               setAdjustError(undefined)
-
               try {
                 const current = Number(adjustingItem.onHand ?? adjustingItem.quantity ?? 0)
                 const target = Number(adjustTarget)
                 const delta = target - current
-
-                await adjustInventoryRequest(adjustingItem.materialId, {
-                  delta,
-                  note: adjustNote || undefined,
-                })
-
+                await adjustInventoryRequest(adjustingItem.materialId, { delta, note: adjustNote || undefined })
                 await Promise.all([
                   queryClient.invalidateQueries({ queryKey: queryKeys.inventory }),
                   queryClient.invalidateQueries({ queryKey: queryKeys.inventoryLowStock }),
                 ])
-
                 setAdjustingItem(null)
                 setAdjustTarget('')
                 setAdjustNote('')
@@ -208,7 +182,9 @@ export function InventoryCatalogSection({
           >
             <div className="rounded-xl border bg-muted/20 p-4 text-sm">
               <p className="font-medium">{adjustingItem.material.name}</p>
-              <p className="text-muted-foreground">Stock actual: {adjustingItem.onHand ?? adjustingItem.quantity}</p>
+              <p className="text-muted-foreground">
+                Stock actual: {adjustingItem.onHand ?? adjustingItem.quantity}
+              </p>
             </div>
             <div className="space-y-1">
               <label className="text-sm font-medium">Nueva cantidad total</label>
@@ -220,7 +196,7 @@ export function InventoryCatalogSection({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-sm font-medium">Nota</label>
+              <label className="text-sm font-medium">Nota (opcional)</label>
               <textarea
                 rows={3}
                 value={adjustNote}
@@ -237,42 +213,23 @@ export function InventoryCatalogSection({
 
       {!inventoryQuery.isLoading && !inventoryQuery.error ? (
         <InventoryTabShell title={headerTitle} description={headerDescription}>
-          <div className="space-y-4">
-            <div className="flex flex-col gap-2 md:flex-row md:items-center">
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Buscar por SKU, EAN, referencia, nombre o marca"
-                className="rounded-md border bg-background px-3 py-2 text-sm md:w-80"
-              />
-              <select
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value as MaterialStatusFilter)}
-                className="rounded-md border bg-background px-3 py-2 text-sm"
-              >
-                <option value="all">Todos</option>
-                <option value="active">Activos</option>
-                <option value="inactive">Inactivos</option>
-              </select>
-            </div>
-
-            <div className="grid gap-4 xl:grid-cols-[1.45fr_0.85fr]">
-              <InventoryList
-                items={filteredItems}
-                canWrite={canWrite}
-                onAdjust={(item) => {
-                  setAdjustingItem(item)
-                  setAdjustTarget(String(item.onHand ?? item.quantity ?? 0))
-                }}
-                onEditMaterial={(item) => {
-                  setEditingMaterial(item.material)
-                  setSupplierPanelItem(item)
-                }}
-              />
-
-              <SupplierProductPanel item={selectedItem} canWrite={canWrite} />
-            </div>
-          </div>
+          <InventoryList
+            items={typeFilteredItems}
+            canWrite={canWrite}
+            mode={mode}
+            categories={mode === 'materials' ? categories : []}
+            onRowClick={(item) =>
+              navigate(`/inventory/${mode === 'tires' ? 'tires' : 'materials'}/${item.materialId}`)
+            }
+            onAdjust={(item) => {
+              setAdjustingItem(item)
+              setAdjustTarget(String(item.onHand ?? item.quantity ?? 0))
+            }}
+            onEditMaterial={(item) => setEditingMaterial(item.material)}
+            onDelete={(item) => deleteMutation.mutate(item)}
+            getCategoryName={getCategoryName}
+            getSubcategoryName={getSubcategoryName}
+          />
         </InventoryTabShell>
       ) : null}
     </div>

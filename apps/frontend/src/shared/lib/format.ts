@@ -37,3 +37,12 @@ export function formatMinutes(minutes: number) {
   if (h === 0) return `${m} min`
   return `${h}h ${m}min`
 }
+
+export function formatTireDimensions(
+  width?: number | null,
+  profile?: number | null,
+  rim?: number | null,
+): string {
+  if (!width && !profile && !rim) return '-'
+  return `${width ?? '?'}/${profile ?? '?'} R${rim ?? '?'}`
+}

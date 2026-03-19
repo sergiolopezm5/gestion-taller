@@ -1,22 +1,69 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+  ValidationPipe,
+} from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { TenantGuard } from '../common/guards/tenant.guard';
+import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
-import { VehiclesService } from './vehicles.service';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { TenantGuard } from '../common/guards/tenant.guard';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
+import { UpdateVehicleDto } from './dto/update-vehicle.dto';
+import { VehiclesService } from './vehicles.service';
 
 @Controller('vehicles')
-@UseGuards(JwtAuthGuard, TenantGuard)
+@UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 export class VehiclesController {
-  constructor(private vehicles: VehiclesService) {}
+  constructor(private readonly vehiclesService: VehiclesService) {}
 
   @Get()
-  list(@TenantId() tenantId: string, @Query('customerId') customerId?: string) {
-    return this.vehicles.list(tenantId, customerId);
+  @Roles('ADMIN', 'MECHANIC')
+  list(
+    @TenantId() tenantId: string,
+    @Query('customerId') customerId?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.vehiclesService.list(tenantId, customerId, search);
+  }
+
+  @Get(':id')
+  @Roles('ADMIN', 'MECHANIC')
+  findOne(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.vehiclesService.findOne(tenantId, id);
   }
 
   @Post()
-  create(@TenantId() tenantId: string, @Body() dto: CreateVehicleDto) {
-    return this.vehicles.create(tenantId, dto);
+  @Roles('ADMIN')
+  create(
+    @TenantId() tenantId: string,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: CreateVehicleDto,
+  ) {
+    return this.vehiclesService.create(tenantId, dto);
+  }
+
+  @Patch(':id')
+  @Roles('ADMIN')
+  update(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: UpdateVehicleDto,
+  ) {
+    return this.vehiclesService.update(tenantId, id, dto);
+  }
+
+  @Delete(':id')
+  @Roles('ADMIN')
+  remove(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.vehiclesService.remove(tenantId, id);
   }
 }

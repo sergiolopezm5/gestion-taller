@@ -126,8 +126,8 @@ export function WorkflowPage() {
   const boardQuery = useWorkflowBoard(deferredSearch)
   const prefsQuery = useWorkflowCardPrefs()
   const customersQuery = useQuery({
-    queryKey: queryKeys.customers,
-    queryFn: getCustomersRequest,
+    queryKey: queryKeys.customers(),
+    queryFn: () => getCustomersRequest(),
   })
   const vehiclesQuery = useQuery({
     queryKey: queryKeys.vehicles(),

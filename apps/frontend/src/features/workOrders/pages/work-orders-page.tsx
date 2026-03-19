@@ -33,8 +33,8 @@ export function WorkOrdersPage() {
   const [formError, setFormError] = useState<string>()
 
   const customersQuery = useQuery({
-    queryKey: queryKeys.customers,
-    queryFn: getCustomersRequest,
+    queryKey: queryKeys.customers(),
+    queryFn: () => getCustomersRequest(),
   })
 
   const vehiclesQuery = useQuery({

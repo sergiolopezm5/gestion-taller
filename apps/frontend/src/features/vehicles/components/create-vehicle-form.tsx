@@ -2,14 +2,51 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import type { Customer } from '@/features/customers/model/types'
-import { createVehicleRequest } from '@/features/vehicles/api/vehicles-api'
-import type { Vehicle } from '@/features/vehicles/model/types'
+import { createVehicleRequest, updateVehicleRequest } from '@/features/vehicles/api/vehicles-api'
+import type { FuelType, Vehicle } from '@/features/vehicles/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
+
+const INPUT_CLS = 'w-full rounded-md border bg-background px-3 py-2 text-sm'
+
+function FormField({
+  label,
+  children,
+  className,
+}: {
+  label: string
+  children: React.ReactNode
+  className?: string
+}) {
+  return (
+    <div className={`space-y-1 ${className ?? ''}`}>
+      <label className="text-sm font-medium">{label}</label>
+      {children}
+    </div>
+  )
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="col-span-full text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      {children}
+    </p>
+  )
+}
+
+const FUEL_LABELS: Record<FuelType, string> = {
+  GASOLINE: 'Gasolina',
+  DIESEL: 'Diésel',
+  ELECTRIC: 'Eléctrico',
+  HYBRID: 'Híbrido',
+  LPG: 'GLP / Gas',
+  OTHER: 'Otro',
+}
 
 export function CreateVehicleForm({
   customers,
   formId = 'create-vehicle-form',
   hideSubmitButton = false,
+  initialData,
   initialCustomerId,
   initialPlate,
   lockCustomer = false,
@@ -20,6 +57,7 @@ export function CreateVehicleForm({
   customers: Customer[]
   formId?: string
   hideSubmitButton?: boolean
+  initialData?: Vehicle
   initialCustomerId?: string
   initialPlate?: string
   lockCustomer?: boolean
@@ -28,33 +66,62 @@ export function CreateVehicleForm({
   onErrorMessageChange?: (message?: string) => void
 }) {
   const queryClient = useQueryClient()
+  const isEditMode = !!initialData
 
-  const [customerId, setCustomerId] = useState(initialCustomerId ?? '')
-  const [plate, setPlate] = useState(initialPlate ?? '')
-  const [brand, setBrand] = useState('')
-  const [model, setModel] = useState('')
-  const [vin, setVin] = useState('')
+  const [customerId, setCustomerId] = useState(
+    initialData?.customerId ?? initialCustomerId ?? '',
+  )
+  const [plate, setPlate] = useState(initialData?.plate ?? initialPlate ?? '')
+  const [brand, setBrand] = useState(initialData?.brand ?? '')
+  const [model, setModel] = useState(initialData?.model ?? '')
+  const [vin, setVin] = useState(initialData?.vin ?? '')
+  const [year, setYear] = useState(initialData?.year ? String(initialData.year) : '')
+  const [color, setColor] = useState(initialData?.color ?? '')
+  const [fuelType, setFuelType] = useState<FuelType | ''>(initialData?.fuelType ?? '')
+  const [engineCc, setEngineCc] = useState(initialData?.engineCc ? String(initialData.engineCc) : '')
+  const [engineType, setEngineType] = useState(initialData?.engineType ?? '')
+  const [notes, setNotes] = useState(initialData?.notes ?? '')
+  const [itvExpiryDate, setItvExpiryDate] = useState(
+    initialData?.itvExpiryDate ? initialData.itvExpiryDate.slice(0, 10) : '',
+  )
+  const [insuranceExpiryDate, setInsuranceExpiryDate] = useState(
+    initialData?.insuranceExpiryDate ? initialData.insuranceExpiryDate.slice(0, 10) : '',
+  )
+  const [currentKm, setCurrentKm] = useState(
+    initialData?.currentKm != null ? String(initialData.currentKm) : '',
+  )
 
-  const mutation = useMutation({
+  useEffect(() => {
+    if (!isEditMode) setCustomerId(initialCustomerId ?? '')
+  }, [initialCustomerId, isEditMode])
+
+  useEffect(() => {
+    if (!isEditMode) setPlate(initialPlate ?? '')
+  }, [initialPlate, isEditMode])
+
+  const createMutation = useMutation({
     mutationFn: createVehicleRequest,
-    onSuccess: async (createdVehicle) => {
-      setCustomerId(initialCustomerId ?? '')
-      setPlate(initialPlate ?? '')
-      setBrand('')
-      setModel('')
-      setVin('')
-      await queryClient.invalidateQueries({ queryKey: queryKeys.vehicles() })
-      onSuccess?.(createdVehicle)
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey: ['vehicles'] })
+      onSuccess?.(result)
     },
   })
 
-  useEffect(() => {
-    setCustomerId(initialCustomerId ?? '')
-  }, [initialCustomerId])
+  const updateMutation = useMutation({
+    mutationFn: (payload: Parameters<typeof updateVehicleRequest>[1]) =>
+      updateVehicleRequest(initialData!.id, payload),
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey: ['vehicles'] })
+      if (initialData) {
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.vehicleDetail(initialData.id),
+        })
+      }
+      onSuccess?.(result)
+    },
+  })
 
-  useEffect(() => {
-    setPlate(initialPlate ?? '')
-  }, [initialPlate])
+  const mutation = isEditMode ? updateMutation : createMutation
 
   useEffect(() => {
     onSubmittingChange?.(mutation.isPending)
@@ -64,84 +131,202 @@ export function CreateVehicleForm({
     onErrorMessageChange?.(mutation.error?.message)
   }, [mutation.error, onErrorMessageChange])
 
-  return (
-    <form
-      id={formId}
-      className="grid gap-3 md:grid-cols-2"
-      onSubmit={(event) => {
-        event.preventDefault()
-        mutation.mutate({
-          customerId,
-          plate,
-          brand: brand || undefined,
-          model: model || undefined,
-          vin: vin || undefined,
-        })
-      }}
-    >
-      <div className="space-y-1 md:col-span-2">
-        <label className="text-sm font-medium">Cliente</label>
-        <select
-          required
-          value={customerId}
-          onChange={(event) => setCustomerId(event.target.value)}
-          disabled={lockCustomer}
-          className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-        >
-          <option value="">Seleccionar cliente</option>
-          {customers.map((customer) => (
-            <option key={customer.id} value={customer.id}>
-              {customer.name}
-            </option>
-          ))}
-        </select>
-      </div>
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault()
+    const payload = {
+      plate,
+      brand: brand || undefined,
+      model: model || undefined,
+      vin: vin || undefined,
+      year: year ? Number(year) : undefined,
+      color: color || undefined,
+      fuelType: fuelType || undefined,
+      engineCc: engineCc ? Number(engineCc) : undefined,
+      engineType: engineType || undefined,
+      notes: notes || undefined,
+      itvExpiryDate: itvExpiryDate || undefined,
+      insuranceExpiryDate: insuranceExpiryDate || undefined,
+      currentKm: currentKm ? Number(currentKm) : undefined,
+    }
+    if (isEditMode) {
+      updateMutation.mutate(payload)
+    } else {
+      createMutation.mutate({ customerId, ...payload })
+    }
+  }
 
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Matrícula</label>
+  return (
+    <form id={formId} className="grid gap-3 md:grid-cols-2" onSubmit={handleSubmit}>
+      {!isEditMode ? (
+        <>
+          <SectionTitle>Propietario</SectionTitle>
+          <FormField label="Cliente" className="md:col-span-2">
+            <select
+              required
+              value={customerId}
+              onChange={(e) => setCustomerId(e.target.value)}
+              disabled={lockCustomer}
+              className={INPUT_CLS}
+            >
+              <option value="">Seleccionar cliente</option>
+              {customers.map((customer) => (
+                <option key={customer.id} value={customer.id}>
+                  {customer.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        </>
+      ) : null}
+
+      <SectionTitle>Identificación del vehículo</SectionTitle>
+
+      <FormField label="Matrícula">
         <input
           required
           minLength={4}
           value={plate}
-          onChange={(event) => setPlate(event.target.value)}
+          onChange={(e) => setPlate(e.target.value.toUpperCase())}
           placeholder="1234ABC"
-          className="w-full rounded-md border px-3 py-2 text-sm"
+          className={INPUT_CLS}
         />
-      </div>
+      </FormField>
 
-      <div className="space-y-1">
-        <label className="text-sm font-medium">VIN</label>
+      <FormField label="Bastidor (VIN)">
         <input
           value={vin}
-          onChange={(event) => setVin(event.target.value)}
+          onChange={(e) => setVin(e.target.value)}
           placeholder="Número de bastidor"
-          className="w-full rounded-md border px-3 py-2 text-sm"
+          className={INPUT_CLS}
         />
-      </div>
+      </FormField>
 
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Marca</label>
+      <FormField label="Marca">
         <input
           value={brand}
-          onChange={(event) => setBrand(event.target.value)}
+          onChange={(e) => setBrand(e.target.value)}
           placeholder="Marca"
-          className="w-full rounded-md border px-3 py-2 text-sm"
+          className={INPUT_CLS}
         />
-      </div>
+      </FormField>
 
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Modelo</label>
+      <FormField label="Modelo">
         <input
           value={model}
-          onChange={(event) => setModel(event.target.value)}
+          onChange={(e) => setModel(e.target.value)}
           placeholder="Modelo"
-          className="w-full rounded-md border px-3 py-2 text-sm"
+          className={INPUT_CLS}
         />
-      </div>
+      </FormField>
+
+      <FormField label="Año">
+        <input
+          type="number"
+          min={1886}
+          max={new Date().getFullYear() + 1}
+          value={year}
+          onChange={(e) => setYear(e.target.value)}
+          placeholder="2020"
+          className={INPUT_CLS}
+        />
+      </FormField>
+
+      <FormField label="Color">
+        <input
+          value={color}
+          onChange={(e) => setColor(e.target.value)}
+          placeholder="Blanco, negro..."
+          className={INPUT_CLS}
+        />
+      </FormField>
+
+      <SectionTitle>Motor</SectionTitle>
+
+      <FormField label="Combustible">
+        <select
+          value={fuelType}
+          onChange={(e) => setFuelType(e.target.value as FuelType | '')}
+          className={INPUT_CLS}
+        >
+          <option value="">Seleccionar</option>
+          {(Object.keys(FUEL_LABELS) as FuelType[]).map((ft) => (
+            <option key={ft} value={ft}>
+              {FUEL_LABELS[ft]}
+            </option>
+          ))}
+        </select>
+      </FormField>
+
+      <FormField label="Cilindrada (cc)">
+        <input
+          type="number"
+          min={1}
+          value={engineCc}
+          onChange={(e) => setEngineCc(e.target.value)}
+          placeholder="1600"
+          className={INPUT_CLS}
+        />
+      </FormField>
+
+      <FormField label="Tipo/Clave motor" className="md:col-span-2">
+        <input
+          value={engineType}
+          onChange={(e) => setEngineType(e.target.value)}
+          placeholder="Ej: N47D20C, 1.6 TDI, D4D..."
+          className={INPUT_CLS}
+        />
+      </FormField>
+
+      <SectionTitle>Documentación</SectionTitle>
+
+      <FormField label="ITV — Fecha vencimiento">
+        <input
+          type="date"
+          value={itvExpiryDate}
+          onChange={(e) => setItvExpiryDate(e.target.value)}
+          className={INPUT_CLS}
+        />
+      </FormField>
+
+      <FormField label="Seguro — Fecha vencimiento">
+        <input
+          type="date"
+          value={insuranceExpiryDate}
+          onChange={(e) => setInsuranceExpiryDate(e.target.value)}
+          className={INPUT_CLS}
+        />
+      </FormField>
+
+      <SectionTitle>Estado</SectionTitle>
+
+      <FormField label="Km actuales">
+        <input
+          type="number"
+          min={0}
+          value={currentKm}
+          onChange={(e) => setCurrentKm(e.target.value)}
+          placeholder="50000"
+          className={INPUT_CLS}
+        />
+      </FormField>
+
+      <FormField label="Observaciones" className="md:col-span-2">
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Notas internas sobre el vehículo..."
+          rows={3}
+          className={`${INPUT_CLS} resize-none`}
+        />
+      </FormField>
 
       {!hideSubmitButton ? (
         <Button type="submit" disabled={mutation.isPending} className="md:col-span-2">
-          {mutation.isPending ? 'Guardando...' : 'Crear vehículo'}
+          {mutation.isPending
+            ? 'Guardando...'
+            : isEditMode
+              ? 'Guardar cambios'
+              : 'Crear vehículo'}
         </Button>
       ) : null}
 

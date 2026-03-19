@@ -143,8 +143,8 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
   >(null)
 
   const customersQuery = useQuery({
-    queryKey: queryKeys.customers,
-    queryFn: getCustomersRequest,
+    queryKey: queryKeys.customers(),
+    queryFn: () => getCustomersRequest(),
   })
 
   const vehiclesQuery = useQuery({
@@ -260,7 +260,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
   }
 
   function appendCustomerToCache(customer: Customer) {
-    queryClient.setQueryData<Customer[]>(queryKeys.customers, (current = []) => {
+    queryClient.setQueryData<Customer[]>(queryKeys.customers(), (current = []) => {
       if (current.some((item) => item.id === customer.id)) return current
       return [customer, ...current]
     })

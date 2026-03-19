@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, FolderOpen, Info, MapPin, Package, Ruler, Tag, TrendingUp } from 'lucide-react'
+import { ArrowLeft, Info, MapPin, Package, Ruler, Tag, TrendingUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { adjustInventoryRequest, getInventoryRequest } from '@/features/inventory/api/inventory-api'
 import { PriceHistoryChart } from '@/features/inventory/components/price-history-chart'

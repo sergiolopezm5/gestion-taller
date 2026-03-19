@@ -20,7 +20,9 @@ export class SettingsService {
   }
 
   async upsertByTenant(tenantId: string, dto: UpdateTenantSettingsDto) {
-    this.validateWorkdayRange(dto.workdayStartTime, dto.workdayEndTime);
+    if (dto.workdayStartTime != null || dto.workdayEndTime != null) {
+      this.validateWorkdayRange(dto.workdayStartTime, dto.workdayEndTime);
+    }
 
     return this.prisma.tenantSettings.upsert({
       where: { tenantId },

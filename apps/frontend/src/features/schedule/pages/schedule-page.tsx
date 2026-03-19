@@ -75,8 +75,8 @@ export function SchedulePage() {
   })
 
   const customersQuery = useQuery({
-    queryKey: queryKeys.customers,
-    queryFn: getCustomersRequest,
+    queryKey: queryKeys.customers(),
+    queryFn: () => getCustomersRequest(),
   })
 
   const vehiclesQuery = useQuery({

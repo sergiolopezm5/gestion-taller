@@ -5,7 +5,10 @@ import { PublicLayout } from '@/app/layouts/public-layout'
 import { LoginPage } from '@/features/auth/pages/login-page'
 import { DashboardPage } from '@/features/dashboard/pages/dashboard-page'
 import { CustomersPage } from '@/features/customers/pages/customers-page'
+import { CustomerDetailPage } from '@/features/customers/pages/customer-detail-page'
 import { VehiclesPage } from '@/features/vehicles/pages/vehicles-page'
+import { VehicleDetailPage } from '@/features/vehicles/pages/vehicle-detail-page'
+import { SettingsEmpresaPage } from '@/features/settings/pages/settings-empresa-page'
 import { WorkOrderDetailPage } from '@/features/workOrders/pages/work-order-detail-page'
 import { WorkflowPage } from '@/features/workflow/pages/workflow-page'
 import { SettingsPage } from '@/features/settings/pages/settings-page'
@@ -102,7 +105,9 @@ const router = createBrowserRouter([
       { index: true, element: <Navigate to="/dashboard" replace /> },
       { path: 'dashboard', element: <DashboardPage /> },
       { path: 'customers', element: <CustomersPage /> },
+      { path: 'customers/:id', element: <CustomerDetailPage /> },
       { path: 'vehicles', element: <VehiclesPage /> },
+      { path: 'vehicles/:id', element: <VehicleDetailPage /> },
       { path: 'work-orders', element: <Navigate to="/workflow" replace /> },
       { path: 'work-orders/:id', element: <WorkOrderDetailPage /> },
       { path: 'workflow', element: <WorkflowPage /> },
@@ -160,7 +165,8 @@ const router = createBrowserRouter([
           </RequireAdmin>
         ),
         children: [
-          { index: true, element: <Navigate to="/settings/agenda" replace /> },
+          { index: true, element: <Navigate to="/settings/empresa" replace /> },
+          { path: 'empresa', element: <SettingsEmpresaPage /> },
           { path: 'agenda', element: <SettingsAgendaPage /> },
           { path: 'inspection-templates', element: <SettingsInspectionTemplatesPage /> },
           { path: 'service-templates', element: <SettingsServiceTemplatesPage /> },

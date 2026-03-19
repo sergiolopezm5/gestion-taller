@@ -38,6 +38,10 @@ export const SUPPLIERS_NAV_ITEMS: SidebarNavChild[] = [
 
 export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
   {
+    title: 'Empresa',
+    items: [{ to: '/settings/empresa', label: 'Datos de empresa' }],
+  },
+  {
     title: 'Operativa',
     items: [
       { to: '/settings/agenda', label: 'Agenda' },

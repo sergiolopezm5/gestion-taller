@@ -8,7 +8,10 @@ export const queryKeys = {
   serviceTemplates: (archived?: 'true' | 'false' | 'all') =>
     ['service-templates', { archived: archived ?? 'false' }] as const,
   serviceTemplateDetail: (id: string) => ['service-template-detail', id] as const,
-  customers: ['customers'] as const,
+  customers: (params?: { search?: string; active?: string }) =>
+    ['customers', { search: params?.search ?? null, active: params?.active ?? 'true' }] as const,
+  customerDetail: (id: string) => ['customer-detail', id] as const,
+  vehicleDetail: (id: string) => ['vehicle-detail', id] as const,
   materials: (active?: 'true' | 'false' | 'all') =>
     ['materials', { active: active ?? null }] as const,
   inventory: ['inventory'] as const,
@@ -44,7 +47,8 @@ export const queryKeys = {
     resourceId?: string
   }) => ['schedule-availability', params] as const,
   appointments: (params: { from: string; to: string }) => ['appointments', params] as const,
-  vehicles: (customerId?: string) => ['vehicles', { customerId: customerId ?? null }] as const,
+  vehicles: (params?: { customerId?: string; search?: string }) =>
+    ['vehicles', { customerId: params?.customerId ?? null, search: params?.search ?? null }] as const,
   workOrders: (status?: string, search?: string) =>
     ['work-orders', { status: status ?? null, search: search ?? null }] as const,
   workOrderDetail: (id: string) => ['work-order-detail', id] as const,

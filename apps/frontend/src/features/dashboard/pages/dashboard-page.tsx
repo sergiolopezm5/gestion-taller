@@ -15,8 +15,8 @@ export function DashboardPage() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'ADMIN'
   const customersQuery = useQuery({
-    queryKey: queryKeys.customers,
-    queryFn: getCustomersRequest,
+    queryKey: queryKeys.customers(),
+    queryFn: () => getCustomersRequest(),
   })
 
   const vehiclesQuery = useQuery({

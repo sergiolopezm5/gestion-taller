@@ -24,7 +24,7 @@ export function useOptimisticWorkOrderPatch(workOrderId: string) {
     onMutate: async (payload) => {
       const detailKey = queryKeys.workOrderDetail(workOrderId)
       const previousDetail = queryClient.getQueryData<WorkOrderDetail>(detailKey)
-      const customers = queryClient.getQueryData<Customer[]>(queryKeys.customers) ?? []
+      const customers = queryClient.getQueryData<Customer[]>(queryKeys.customers()) ?? []
       const vehicles = queryClient.getQueryData<Vehicle[]>(queryKeys.vehicles()) ?? []
 
       queryClient.setQueryData<WorkOrderDetail>(detailKey, (current) => {

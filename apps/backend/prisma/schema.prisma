@@ -91,13 +91,39 @@ enum Role {
   MECHANIC
 }
 
+enum CustomerType {
+  INDIVIDUAL
+  COMPANY
+}
+
+enum FuelType {
+  GASOLINE
+  DIESEL
+  ELECTRIC
+  HYBRID
+  LPG
+  OTHER
+}
+
 model Customer {
-  id        String   @id @default(uuid())
-  tenantId  String
-  name      String
-  phone     String?
-  email     String?
-  createdAt DateTime @default(now())
+  id           String       @id @default(uuid())
+  tenantId     String
+  name         String
+  customerType CustomerType @default(INDIVIDUAL)
+  companyName  String?
+  nif          String?
+  phone        String?
+  phone2       String?
+  email        String?
+  address      String?
+  city         String?
+  province     String?
+  postalCode   String?
+  country      String?      @default("España")
+  notes        String?
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
@@ -106,6 +132,7 @@ model Customer {
   appointments Appointment[]
 
   @@index([tenantId])
+  @@index([tenantId, isActive])
 }
 
 model Vehicle {
@@ -113,12 +140,22 @@ model Vehicle {
   tenantId   String
   customerId String
 
-  plate String
-  brand String?
-  model String?
-  vin   String? // número de bastidor
+  plate               String
+  brand               String?
+  model               String?
+  vin                 String?   // número de bastidor
+  year                Int?
+  color               String?
+  fuelType            FuelType?
+  engineCc            Int?
+  engineType          String?   // tipo/clave motor (ej. "N47D20C", "1.6 TDI")
+  notes               String?
+  itvExpiryDate       DateTime?
+  insuranceExpiryDate DateTime?
+  currentKm           Int?
 
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id])
   customer Customer @relation(fields: [customerId], references: [id])
@@ -136,7 +173,7 @@ model Vehicle {
   supplierReturnLines  SupplierReturnLine[]
   appointments         Appointment[]
 
-  @@unique([tenantId, plate]) // opcional pero MUY útil
+  @@unique([tenantId, plate])
   @@index([tenantId])
   @@index([tenantId, customerId])
 }
@@ -345,8 +382,22 @@ model TenantSettings {
   defaultDailyCapacityMinutes Int?
   trackInventory              Boolean      @default(true)
   allowNegativeStock          Boolean      @default(false)
-  createdAt                   DateTime     @default(now())
-  updatedAt                   DateTime     @updatedAt
+
+  // Datos de empresa (para órdenes de reparación y facturas)
+  companyName       String?
+  companyCif        String?
+  companyAddress    String?
+  companyCity       String?
+  companyPostalCode String?
+  companyProvince   String?
+  companyPhone      String?
+  companyEmail      String?
+  companyLogoUrl    String?
+  defaultIvaPercent Decimal  @default(21.00) @db.Decimal(5, 2)
+  invoiceFooterText String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ChevronsUpDown, Trash2, X } from 'lucide-react'
+import { Car, ChevronLeft, ChevronsUpDown, ClipboardPen, FileText, Hammer, Package, Trash2, User, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -23,13 +23,14 @@ import type { WorkOrderPart } from '@/features/workOrderParts/model/types'
 import { getSuppliersRequest } from '@/features/suppliers/api/suppliers-api'
 import { getAssignableUsersRequest } from '@/features/users/api/users-api'
 import {
+  createWorkOrderLaborRequest,
   createWorkOrderServiceRequest,
-  createWorkOrderServiceLaborRequest,
+  deleteWorkOrderLaborRequest,
   deleteWorkOrderServiceRequest,
-  deleteWorkOrderServiceLaborRequest,
+  getWorkOrderLaborsRequest,
   getWorkOrderServiceLaborsRequest,
+  updateWorkOrderLaborRequest,
   updateWorkOrderServiceRequest,
-  updateWorkOrderServiceLaborRequest,
 } from '@/features/workOrderServices/api/work-order-services-api'
 import type { WorkOrderService, WorkOrderServiceLabor } from '@/features/workOrderServices/model/types'
 import type { WorkOrderPanelSelection, MobilePanelDetent } from '@/features/workOrders/model/work-order-detail-ui'
@@ -68,9 +69,9 @@ function parseTagsInput(value: string) {
 
 function PanelField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid grid-cols-[120px_1fr] gap-3 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium text-slate-900">{value || '-'}</span>
+    <div className="flex flex-col gap-0.5">
+      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="text-sm font-medium text-foreground">{value || '-'}</span>
     </div>
   )
 }
@@ -90,6 +91,7 @@ type Props = {
   desktopMaxWidth?: number
   onDesktopWidthChange?: (width: number) => void
   showDesktopResizeHandle?: boolean
+  onOpenOverlay?: (selection: WorkOrderPanelSelection) => void
 }
 
 export function WorkOrderSidePanel(props: Props) {
@@ -109,6 +111,7 @@ export function WorkOrderSidePanel(props: Props) {
     desktopMaxWidth = 520,
     onDesktopWidthChange,
     showDesktopResizeHandle = false,
+    onOpenOverlay,
   } = props
   const isMobile = useIsMobile()
   const [mobileDetent, setMobileDetent] = useState<MobilePanelDetent>('peek')
@@ -142,18 +145,24 @@ export function WorkOrderSidePanel(props: Props) {
         ? selection.presetServiceId ?? selectedPart?.serviceId ?? null
         : null
 
-  const laborsQuery = useQuery({
+  const workOrderLaborsQuery = useQuery({
+    queryKey: queryKeys.workOrderLabors(workOrderId),
+    queryFn: () => getWorkOrderLaborsRequest(workOrderId),
+    enabled: open && (selection.mode === 'labor' || selection.mode === 'part'),
+  })
+
+  const serviceLaborsQuery = useQuery({
     queryKey:
-      laborServiceId && selection.mode !== 'work-order' && selection.mode !== 'customer' && selection.mode !== 'vehicle'
+      laborServiceId && selection.mode === 'part'
         ? queryKeys.workOrderServiceLabors(workOrderId, laborServiceId)
-        : ['panel-labors-disabled'],
+        : ['panel-service-labors-disabled'],
     queryFn: () => getWorkOrderServiceLaborsRequest(workOrderId, laborServiceId!),
-    enabled: Boolean(laborServiceId),
+    enabled: Boolean(laborServiceId) && selection.mode === 'part',
   })
 
   const selectedLabor =
     selection.mode === 'labor' && selection.laborId
-      ? (laborsQuery.data ?? []).find((labor) => labor.id === selection.laborId) ?? null
+      ? (workOrderLaborsQuery.data ?? []).find((labor) => labor.id === selection.laborId) ?? null
       : null
 
   const inventoryQuery = useQuery({
@@ -176,6 +185,7 @@ export function WorkOrderSidePanel(props: Props) {
     position: '0',
   })
   const [laborForm, setLaborForm] = useState({
+    serviceId: '',
     name: '',
     description: '',
     status: 'PENDING' as WorkOrderServiceLabor['status'],
@@ -217,6 +227,7 @@ export function WorkOrderSidePanel(props: Props) {
   useEffect(() => {
     if (selection.mode !== 'labor') return
     setLaborForm({
+      serviceId: selectedLabor?.serviceId ?? selection.serviceId ?? '',
       name: selectedLabor?.name ?? '',
       description: selectedLabor?.description ?? '',
       status: (selectedLabor?.status ?? 'PENDING') as WorkOrderServiceLabor['status'],
@@ -306,6 +317,7 @@ export function WorkOrderSidePanel(props: Props) {
   const invalidateOrderQueries = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.workOrderServices(workOrderId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.workOrderLabors(workOrderId) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.workOrderParts(workOrderId) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.workOrderDetail(workOrderId) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.inventory }),
@@ -374,9 +386,8 @@ export function WorkOrderSidePanel(props: Props) {
 
   const laborSaveMutation = useMutation({
     mutationFn: async () => {
-      const serviceId = selection.mode === 'labor' ? selection.serviceId : null
-      if (!serviceId) throw new Error('No service selected for labor')
       const payload = {
+        serviceId: laborForm.serviceId || null,
         name: laborForm.name,
         description: laborForm.description || undefined,
         status: laborForm.status,
@@ -388,19 +399,21 @@ export function WorkOrderSidePanel(props: Props) {
         tags: parseTagsInput(laborForm.tagsText),
       }
       if (selectedLabor) {
-        return updateWorkOrderServiceLaborRequest(workOrderId, serviceId, selectedLabor.id, payload)
+        return updateWorkOrderLaborRequest(workOrderId, selectedLabor.id, payload)
       }
-      return createWorkOrderServiceLaborRequest(workOrderId, serviceId, payload)
+      return createWorkOrderLaborRequest(workOrderId, payload)
     },
     onMutate: async () => {
-      if (!selectedLabor || selection.mode !== 'labor' || !selection.serviceId) return undefined
-      const key = queryKeys.workOrderServiceLabors(workOrderId, selection.serviceId)
+      if (!selectedLabor || selection.mode !== 'labor') return undefined
+      const key = queryKeys.workOrderLabors(workOrderId)
       const previous = queryClient.getQueryData<WorkOrderServiceLabor[]>(key)
       queryClient.setQueryData<WorkOrderServiceLabor[]>(key, (current = []) =>
         current.map((item) =>
           item.id === selectedLabor.id
             ? {
                 ...item,
+                serviceId: laborForm.serviceId || null,
+                service: services.find((service) => service.id === laborForm.serviceId) ?? null,
                 name: laborForm.name,
                 description: laborForm.description || null,
                 status: laborForm.status,
@@ -426,8 +439,8 @@ export function WorkOrderSidePanel(props: Props) {
 
   const laborDeleteMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedLabor || selection.mode !== 'labor' || !selection.serviceId) throw new Error('No labor selected')
-      return deleteWorkOrderServiceLaborRequest(workOrderId, selection.serviceId, selectedLabor.id)
+      if (!selectedLabor || selection.mode !== 'labor') throw new Error('No labor selected')
+      return deleteWorkOrderLaborRequest(workOrderId, selectedLabor.id)
     },
     onSuccess: async () => {
       await invalidateOrderQueries()
@@ -532,7 +545,19 @@ export function WorkOrderSidePanel(props: Props) {
     }
   }, [selection.mode, selectedService, selectedLabor, selectedPart])
 
-  const selectedServiceLabors = laborsQuery.data ?? []
+  const panelIcon = useMemo(() => {
+    switch (selection.mode) {
+      case 'work-order': return <FileText className="h-4 w-4 text-muted-foreground" />
+      case 'customer': return <User className="h-4 w-4 text-muted-foreground" />
+      case 'vehicle': return <Car className="h-4 w-4 text-muted-foreground" />
+      case 'service': return <Wrench className="h-4 w-4 text-muted-foreground" />
+      case 'labor': return <Hammer className="h-4 w-4 text-muted-foreground" />
+      case 'part': return <Package className="h-4 w-4 text-muted-foreground" />
+      default: return null
+    }
+  }, [selection.mode])
+
+  const selectedServiceLabors = workOrderLaborsQuery.data ?? serviceLaborsQuery.data ?? []
   const canAutosaveService = Boolean(selectedService)
   const canAutosaveLabor = Boolean(selectedLabor)
   const canAutosavePart = Boolean(selectedPart)
@@ -552,9 +577,10 @@ export function WorkOrderSidePanel(props: Props) {
 
   const panelBody = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
-        <div className="min-w-0">
-          <h3 className="truncate text-lg font-semibold text-slate-900">{panelTitle}</h3>
+      <div className="flex items-center justify-between gap-2 border-b bg-muted/10 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          {panelIcon}
+          <h3 className="truncate text-lg font-semibold text-foreground">{panelTitle}</h3>
         </div>
         <div className="flex items-center gap-2">
           {isMobile && selection.mode !== 'work-order' ? (
@@ -568,9 +594,9 @@ export function WorkOrderSidePanel(props: Props) {
             </Button>
           ) : null}
           {!isMobile && overlaySelection ? (
-            <Button size="icon" variant="ghost" onClick={onCloseOverlay}>
-              <X className="h-4 w-4" />
-              <span className="sr-only">Cerrar panel contextual</span>
+            <Button size="sm" variant="ghost" onClick={onCloseOverlay} className="gap-1.5">
+              <ChevronLeft className="h-4 w-4" />
+              Atrás
             </Button>
           ) : null}
         </div>
@@ -578,26 +604,84 @@ export function WorkOrderSidePanel(props: Props) {
 
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {selection.mode === 'work-order' ? (
-          <div className="space-y-3 rounded-xl border bg-white p-4">
-            <PanelField label="OT" value={order.internalNumber} />
-            <PanelField label="Estado" value={order.status} />
-            <PanelField label="Creada" value={formatDate(order.createdAt)} />
-            <PanelField label="Cliente" value={order.customer?.name ?? 'Sin asignar'} />
-            <PanelField label="Vehículo" value={order.vehicle?.plate ?? 'Sin asignar'} />
-            <PanelField label="KM" value={order.km != null ? String(order.km) : '-'} />
-            <PanelField label="Combustible" value={order.fuelLevel != null ? `${order.fuelLevel}%` : '-'} />
-            <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Notas</p>
-              <div className="rounded-lg border bg-muted/20 p-3 text-sm">{order.notes || '-'}</div>
+          <div className="space-y-4">
+            <div className="space-y-3 rounded-xl border bg-white p-4">
+              <div className="flex items-center gap-2 pb-1">
+                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Orden</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <PanelField label="OT" value={order.internalNumber} />
+                <PanelField label="Creada" value={formatDate(order.createdAt)} />
+              </div>
+              <PanelField label="Estado" value={order.status} />
+              {order.priority ? <PanelField label="Prioridad" value={order.priority} /> : null}
             </div>
-            <p className="text-xs text-muted-foreground">
-              Edición de OT/cliente/vehículo completa pendiente de endpoints de actualización dedicados.
-            </p>
+
+            <div className="space-y-3 rounded-xl border bg-white p-4">
+              <div className="flex items-center gap-2 pb-1">
+                <User className="h-3.5 w-3.5 text-muted-foreground" />
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cliente y vehículo</span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Cliente</span>
+                {order.customer ? (
+                  <button
+                    type="button"
+                    className="rounded-lg border bg-muted/10 px-3 py-2 text-left text-sm font-medium text-primary transition hover:bg-muted/20"
+                    onClick={() => onOpenOverlay?.({ mode: 'customer' })}
+                  >
+                    {order.customer.name}
+                  </button>
+                ) : (
+                  <span className="text-sm font-medium text-foreground">Sin asignar</span>
+                )}
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Vehículo</span>
+                {order.vehicle ? (
+                  <button
+                    type="button"
+                    className="rounded-lg border bg-muted/10 px-3 py-2 text-left text-sm font-medium text-primary transition hover:bg-muted/20"
+                    onClick={() => onOpenOverlay?.({ mode: 'vehicle' })}
+                  >
+                    {order.vehicle.plate}{' '}
+                    {order.vehicle.brand || order.vehicle.model
+                      ? `· ${[order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ')}`
+                      : ''}
+                  </button>
+                ) : (
+                  <span className="text-sm font-medium text-foreground">Sin asignar</span>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-xl border bg-white p-4">
+              <div className="flex items-center gap-2 pb-1">
+                <ClipboardPen className="h-3.5 w-3.5 text-muted-foreground" />
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Datos</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <PanelField label="Kilómetros" value={order.km != null ? String(order.km) : '-'} />
+                <PanelField label="Combustible" value={order.fuelLevel != null ? `${order.fuelLevel}%` : '-'} />
+              </div>
+            </div>
+
+            {order.notes ? (
+              <div className="space-y-2 rounded-xl border bg-white p-4">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Notas</span>
+                <div className="rounded-lg border bg-muted/10 p-3 text-sm text-foreground">{order.notes}</div>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
         {selection.mode === 'customer' ? (
           <div className="space-y-3 rounded-xl border bg-white p-4">
+            <div className="flex items-center gap-2 pb-1">
+              <User className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cliente</span>
+            </div>
             <PanelField label="Nombre" value={order.customer?.name ?? '-'} />
             <PanelField label="Teléfono" value={order.customer?.phone ?? '-'} />
             <PanelField label="Email" value={order.customer?.email ?? '-'} />
@@ -606,6 +690,10 @@ export function WorkOrderSidePanel(props: Props) {
 
         {selection.mode === 'vehicle' ? (
           <div className="space-y-3 rounded-xl border bg-white p-4">
+            <div className="flex items-center gap-2 pb-1">
+              <Car className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Vehículo</span>
+            </div>
             <PanelField label="Matrícula" value={order.vehicle?.plate ?? '-'} />
             <PanelField
               label="Marca/Modelo"
@@ -624,7 +712,7 @@ export function WorkOrderSidePanel(props: Props) {
             }}
           >
             <div className="space-y-1">
-              <label className="text-sm font-medium">Nombre</label>
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Nombre</label>
               <input
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                 value={serviceForm.name}
@@ -634,7 +722,7 @@ export function WorkOrderSidePanel(props: Props) {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-sm font-medium">Descripción</label>
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Descripción</label>
               <textarea
                 className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm"
                 value={serviceForm.description}
@@ -642,18 +730,10 @@ export function WorkOrderSidePanel(props: Props) {
                 onBlur={triggerServiceAutosave}
               />
             </div>
-            <div className="space-y-1">
-              <label className="text-sm font-medium">Nota</label>
-              <textarea
-                className="min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm"
-                value={serviceForm.note}
-                onChange={(event) => setServiceForm((prev) => ({ ...prev, note: event.target.value }))}
-                onBlur={triggerServiceAutosave}
-              />
-            </div>
+            <hr className="border-border" />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <label className="text-sm font-medium">Estado</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Estado</label>
                 <select
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={serviceForm.status}
@@ -671,7 +751,7 @@ export function WorkOrderSidePanel(props: Props) {
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">Posición</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Posición</label>
                 <input
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   type="number"
@@ -682,8 +762,18 @@ export function WorkOrderSidePanel(props: Props) {
                 />
               </div>
             </div>
+            <hr className="border-border" />
             <div className="space-y-1">
-              <label className="text-sm font-medium">Tags (coma separada)</label>
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Nota</label>
+              <textarea
+                className="min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={serviceForm.note}
+                onChange={(event) => setServiceForm((prev) => ({ ...prev, note: event.target.value }))}
+                onBlur={triggerServiceAutosave}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Tags (coma separada)</label>
               <input
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                 value={serviceForm.tagsText}
@@ -734,7 +824,27 @@ export function WorkOrderSidePanel(props: Props) {
             }}
           >
             <div className="space-y-1">
-              <label className="text-sm font-medium">Nombre</label>
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Servicio</label>
+              <select
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={laborForm.serviceId}
+                onChange={(event) => {
+                  setLaborForm((prev) => ({ ...prev, serviceId: event.target.value }))
+                  if (canAutosaveLabor) {
+                    setTimeout(triggerLaborAutosave, 0)
+                  }
+                }}
+              >
+                <option value="">Extra OT</option>
+                {services.map((service) => (
+                  <option key={service.id} value={service.id}>
+                    {service.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Nombre</label>
               <input
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                 value={laborForm.name}
@@ -744,7 +854,7 @@ export function WorkOrderSidePanel(props: Props) {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-sm font-medium">Descripción</label>
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Descripción</label>
               <textarea
                 className="min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm"
                 value={laborForm.description}
@@ -752,9 +862,10 @@ export function WorkOrderSidePanel(props: Props) {
                 onBlur={triggerLaborAutosave}
               />
             </div>
+            <hr className="border-border" />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <label className="text-sm font-medium">Estado</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Estado</label>
                 <select
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={laborForm.status}
@@ -772,7 +883,7 @@ export function WorkOrderSidePanel(props: Props) {
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">MechanicId (opcional)</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Técnico (opcional)</label>
                 <select
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={laborForm.mechanicId}
@@ -792,9 +903,10 @@ export function WorkOrderSidePanel(props: Props) {
                 </select>
               </div>
             </div>
+            <hr className="border-border" />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <label className="text-sm font-medium">Min. estimados</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Min. estimados</label>
                 <input
                   type="number"
                   min={0}
@@ -805,7 +917,7 @@ export function WorkOrderSidePanel(props: Props) {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">Min. facturables</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Min. facturables</label>
                 <input
                   type="number"
                   min={0}
@@ -816,9 +928,10 @@ export function WorkOrderSidePanel(props: Props) {
                 />
               </div>
             </div>
+            <hr className="border-border" />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <label className="text-sm font-medium">Tarifa</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Tarifa</label>
                 <input
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={laborForm.rateSnapshot}
@@ -827,7 +940,7 @@ export function WorkOrderSidePanel(props: Props) {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">Descuento</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Descuento</label>
                 <input
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={laborForm.discountAmount}
@@ -837,7 +950,7 @@ export function WorkOrderSidePanel(props: Props) {
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-sm font-medium">Tags</label>
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Tags</label>
               <input
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                 value={laborForm.tagsText}
@@ -888,7 +1001,7 @@ export function WorkOrderSidePanel(props: Props) {
             }}
           >
             <div className="space-y-1">
-              <label className="text-sm font-medium">Servicio</label>
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Servicio</label>
               <select
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                 value={partForm.serviceId}
@@ -909,7 +1022,7 @@ export function WorkOrderSidePanel(props: Props) {
             </div>
 
             <div className="space-y-1">
-              <label className="text-sm font-medium">Labor (opcional)</label>
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Labor (opcional)</label>
               <select
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                 value={partForm.laborId}
@@ -922,7 +1035,9 @@ export function WorkOrderSidePanel(props: Props) {
               >
                 <option value="">Sin labor</option>
                 {selectedServiceLabors
-                  .filter((labor) => !partForm.serviceId || labor.serviceId === partForm.serviceId)
+                  .filter((labor) =>
+                    partForm.serviceId ? labor.serviceId === partForm.serviceId : labor.serviceId === null,
+                  )
                   .map((labor) => (
                     <option key={labor.id} value={labor.id}>
                       {labor.name}
@@ -934,7 +1049,7 @@ export function WorkOrderSidePanel(props: Props) {
             {!selectedPart ? (
               <>
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Ítem inventario (opcional)</label>
+                  <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Ítem inventario (opcional)</label>
                   <select
                     className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                     value={partForm.inventoryItemId}
@@ -967,7 +1082,7 @@ export function WorkOrderSidePanel(props: Props) {
                 {!partForm.inventoryItemId ? (
                   <>
                     <div className="space-y-1">
-                      <label className="text-sm font-medium">Nombre</label>
+                      <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Nombre</label>
                       <input
                         className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                         value={partForm.nameSnapshot}
@@ -977,7 +1092,7 @@ export function WorkOrderSidePanel(props: Props) {
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-sm font-medium">Referencia</label>
+                      <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Referencia</label>
                       <input
                         className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                         value={partForm.referenceSnapshot}
@@ -998,9 +1113,10 @@ export function WorkOrderSidePanel(props: Props) {
               </div>
             )}
 
+            <hr className="border-border" />
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
-                <label className="text-sm font-medium">Proveedor</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Proveedor</label>
                 <select
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={partForm.supplierIdSnapshot}
@@ -1034,7 +1150,7 @@ export function WorkOrderSidePanel(props: Props) {
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">Coste snapshot</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Coste snapshot</label>
                 <input
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={partForm.costSnapshot}
@@ -1043,7 +1159,7 @@ export function WorkOrderSidePanel(props: Props) {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">Dto. proveedor %</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Dto. proveedor %</label>
                 <input
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={partForm.supplierDiscountSnapshotPercent}
@@ -1054,7 +1170,7 @@ export function WorkOrderSidePanel(props: Props) {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">Cantidad</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Cantidad</label>
                 <input
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={partForm.quantity}
@@ -1064,7 +1180,7 @@ export function WorkOrderSidePanel(props: Props) {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">Precio venta</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Precio venta</label>
                 <input
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={partForm.unitPriceSnapshot}
@@ -1087,7 +1203,7 @@ export function WorkOrderSidePanel(props: Props) {
                 ) : null}
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">Descuento €</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Descuento €</label>
                 <input
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={partForm.discountAmount}
@@ -1096,7 +1212,7 @@ export function WorkOrderSidePanel(props: Props) {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">Descuento %</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Descuento %</label>
                 <input
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={partForm.saleDiscountPercent}
@@ -1107,7 +1223,7 @@ export function WorkOrderSidePanel(props: Props) {
             </div>
 
             <div className="space-y-1">
-              <label className="text-sm font-medium">Tags</label>
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Tags</label>
               <input
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                 value={partForm.tagsText}
@@ -1170,25 +1286,34 @@ export function WorkOrderSidePanel(props: Props) {
 
   const basePanelBody = (
     <div className="flex h-full flex-col">
-      <div className="border-b px-4 py-3">
-        <h3 className="truncate text-lg font-semibold text-slate-900">Orden de trabajo</h3>
+      <div className="flex items-center gap-2 border-b bg-muted/10 px-4 py-3">
+        <FileText className="h-4 w-4 text-muted-foreground" />
+        <h3 className="truncate text-lg font-semibold text-foreground">Orden de trabajo</h3>
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         <div className="space-y-3 rounded-xl border bg-white p-4">
-          <PanelField label="OT" value={order.internalNumber} />
+          <div className="grid grid-cols-2 gap-3">
+            <PanelField label="OT" value={order.internalNumber} />
+            <PanelField label="Creada" value={formatDate(order.createdAt)} />
+          </div>
           <PanelField label="Estado" value={order.status} />
-          <PanelField label="Creada" value={formatDate(order.createdAt)} />
+          <hr className="border-border" />
           <PanelField label="Cliente" value={order.customer?.name ?? 'Sin asignar'} />
           <PanelField label="Vehículo" value={order.vehicle?.plate ?? 'Sin asignar'} />
-          <PanelField label="KM" value={order.km != null ? String(order.km) : '-'} />
-          <PanelField label="Combustible" value={order.fuelLevel != null ? `${order.fuelLevel}%` : '-'} />
-          <div className="space-y-1">
-            <p className="text-sm text-muted-foreground">Notas</p>
-            <div className="rounded-lg border bg-muted/20 p-3 text-sm">{order.notes || '-'}</div>
+          <hr className="border-border" />
+          <div className="grid grid-cols-2 gap-3">
+            <PanelField label="Kilómetros" value={order.km != null ? String(order.km) : '-'} />
+            <PanelField label="Combustible" value={order.fuelLevel != null ? `${order.fuelLevel}%` : '-'} />
           </div>
-          <p className="text-xs text-muted-foreground">
-            Edición de OT/cliente/vehículo completa pendiente de endpoints de actualización dedicados.
-          </p>
+          {order.notes ? (
+            <>
+              <hr className="border-border" />
+              <div className="space-y-1">
+                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Notas</span>
+                <div className="rounded-lg border bg-muted/10 p-3 text-sm text-foreground">{order.notes}</div>
+              </div>
+            </>
+          ) : null}
         </div>
       </div>
     </div>

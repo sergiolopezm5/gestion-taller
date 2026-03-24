@@ -47,6 +47,7 @@ function parseOptionalInteger(raw: string) {
 function CardContainer({
   variant,
   icon,
+  iconAccent,
   title,
   lines,
   expanded,
@@ -59,6 +60,7 @@ function CardContainer({
 }: {
   variant: 'card' | 'inline'
   icon: ReactNode
+  iconAccent?: string
   title: string
   lines: string[]
   expanded: boolean
@@ -80,9 +82,12 @@ function CardContainer({
     'hover:border-primary/40 hover:bg-blue-50/10',
     expanded && 'border-primary/40 bg-blue-50/10',
   )
-  const iconClassName = isInline
-    ? 'grid h-8 w-8 shrink-0 place-items-center rounded-md bg-blue-50 text-primary'
-    : 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-primary'
+  const iconClassName = cn(
+    isInline
+      ? 'grid h-8 w-8 shrink-0 place-items-center rounded-md'
+      : 'grid h-10 w-10 shrink-0 place-items-center rounded-xl',
+    iconAccent ?? 'bg-blue-50 text-primary',
+  )
 
   if (!expanded) {
     return (
@@ -95,7 +100,7 @@ function CardContainer({
       >
         <span className={iconClassName}>{icon}</span>
         <div className="min-w-0 space-y-1">
-          <p className={cn(isInline ? 'truncate text-sm font-medium text-slate-900' : 'truncate font-semibold text-slate-900')}>
+          <p className={cn(isInline ? 'truncate text-sm font-medium text-foreground' : 'truncate font-semibold text-foreground')}>
             {title}
           </p>
           {lines.map((line, index) => (
@@ -121,7 +126,7 @@ function CardContainer({
     >
       <span className={iconClassName}>{icon}</span>
       <div className="min-w-0 flex-1 space-y-2">
-        <p className={cn(isInline ? 'text-sm font-medium text-slate-900' : 'font-semibold text-slate-900')}>{title}</p>
+        <p className={cn(isInline ? 'text-sm font-medium text-foreground' : 'font-semibold text-foreground')}>{title}</p>
         {children}
       </div>
     </div>
@@ -279,6 +284,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
         <CardContainer
           variant={variant}
           icon={<User className="h-5 w-5" />}
+          iconAccent="bg-blue-50 text-blue-600"
           title={order.customer?.name ?? 'Cliente sin asignar'}
           lines={[order.customer?.phone || 'Sin teléfono', order.customer?.email || 'Sin email']}
           expanded={isCustomerExpanded}
@@ -330,6 +336,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
         <CardContainer
           variant={variant}
           icon={<Car className="h-5 w-5" />}
+          iconAccent="bg-blue-50 text-blue-600"
           title={order.vehicle?.plate ?? 'Vehículo sin asignar'}
           lines={[
             [order.vehicle?.brand, order.vehicle?.model].filter(Boolean).join(' ') || 'Sin marca/modelo',
@@ -393,6 +400,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
         <CardContainer
           variant={variant}
           icon={<UserPen className="h-5 w-5" />}
+          iconAccent="bg-blue-50 text-blue-600"
           title="Notas Cliente"
           lines={[formatNotesPreview(order.notes)]}
           expanded={isNotesExpanded}
@@ -420,6 +428,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
         <CardContainer
           variant={variant}
           icon={<ClipboardPen className="h-5 w-5" />}
+          iconAccent="bg-blue-50 text-blue-600"
           title="Datos OT"
           lines={[`Kilómetros: ${order.km != null ? order.km : '-'}`, `Nivel combustible: ${formatFuelLabel(order.fuelLevel)}`]}
           expanded={isMetaExpanded}

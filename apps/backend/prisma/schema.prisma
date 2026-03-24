@@ -61,6 +61,7 @@ model Tenant {
   workOrderInspections              WorkOrderInspection[]
   workOrderInspectionSections       WorkOrderInspectionSection[]
   workOrderInspectionItems          WorkOrderInspectionItem[]
+  workOrderServiceInspectionLinks   WorkOrderServiceInspectionLink[]
   workOrderParts                    WorkOrderPart[]
   workOrderServices                 WorkOrderService[]
   workOrderServiceLabors            WorkOrderServiceLabor[]
@@ -739,6 +740,7 @@ model WorkOrderService {
   workOrder WorkOrder               @relation(fields: [workOrderId], references: [id])
   labors    WorkOrderServiceLabor[]
   parts     WorkOrderPart[]
+  inspectionLinks WorkOrderServiceInspectionLink[]
 
   @@index([tenantId, workOrderId])
   @@index([tenantId, workOrderId, position])
@@ -748,7 +750,7 @@ model WorkOrderServiceLabor {
   id               String                      @id @default(uuid())
   tenantId         String
   workOrderId      String
-  serviceId        String
+  serviceId        String?
   position         Int                         @default(0)
   mechanicId       String?
   name             String
@@ -766,7 +768,7 @@ model WorkOrderServiceLabor {
 
   tenant    Tenant           @relation(fields: [tenantId], references: [id])
   workOrder WorkOrder        @relation(fields: [workOrderId], references: [id])
-  service   WorkOrderService @relation(fields: [serviceId], references: [id])
+  service   WorkOrderService? @relation(fields: [serviceId], references: [id])
   mechanic  User?            @relation(fields: [mechanicId], references: [id])
   parts     WorkOrderPart[]
 
@@ -1429,6 +1431,7 @@ model WorkOrderInspection {
   workOrder   WorkOrder                    @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
   completedBy User?                        @relation(fields: [completedById], references: [id], onDelete: SetNull)
   sections    WorkOrderInspectionSection[]
+  serviceLinks WorkOrderServiceInspectionLink[]
 
   @@unique([tenantId, workOrderId, templateId])
   @@index([tenantId])
@@ -1474,6 +1477,23 @@ model WorkOrderInspectionItem {
   @@index([tenantId])
   @@index([tenantId, inspectionSectionId])
   @@index([tenantId, inspectionSectionId, position])
+}
+
+model WorkOrderServiceInspectionLink {
+  id           String @id @default(uuid())
+  tenantId     String
+  serviceId    String
+  inspectionId String
+  createdAt    DateTime @default(now())
+
+  tenant     Tenant              @relation(fields: [tenantId], references: [id])
+  service    WorkOrderService    @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  inspection WorkOrderInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, serviceId, inspectionId])
+  @@index([tenantId])
+  @@index([tenantId, serviceId])
+  @@index([tenantId, inspectionId])
 }
 
 model ServiceTemplateLabor {

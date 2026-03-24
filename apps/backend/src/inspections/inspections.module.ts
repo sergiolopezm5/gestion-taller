@@ -4,6 +4,7 @@ import { InspectionTemplateItemsController } from './inspection-template-items.c
 import { InspectionTemplateSectionsController } from './inspection-template-sections.controller';
 import { InspectionTemplatesController } from './inspection-templates.controller';
 import { InspectionTemplatesService } from './inspection-templates.service';
+import { ServiceWorkOrderInspectionsController } from './service-work-order-inspections.controller';
 import { WorkOrderInspectionsController } from './work-order-inspections.controller';
 import { WorkOrderInspectionsService } from './work-order-inspections.service';
 
@@ -14,6 +15,7 @@ import { WorkOrderInspectionsService } from './work-order-inspections.service';
     InspectionTemplateSectionsController,
     InspectionTemplateItemsController,
     WorkOrderInspectionsController,
+    ServiceWorkOrderInspectionsController,
   ],
   providers: [InspectionTemplatesService, WorkOrderInspectionsService],
 })

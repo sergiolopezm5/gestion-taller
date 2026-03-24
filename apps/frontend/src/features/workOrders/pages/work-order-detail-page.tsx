@@ -7,9 +7,11 @@ import { MaterialsTab } from '@/features/workOrderParts/components/materials-tab
 import type { WorkOrderPart } from '@/features/workOrderParts/model/types'
 import { getWorkOrderInspectionsRequest } from '@/features/workOrderInspections/api/work-order-inspections-api'
 import { InspectionsTab } from '@/features/workOrderInspections/components/inspections-tab'
+import { getWorkOrderLaborsRequest } from '@/features/workOrderServices/api/work-order-services-api'
+import { LaborsTab } from '@/features/workOrderServices/components/labors-tab'
 import { getWorkOrderServicesRequest } from '@/features/workOrderServices/api/work-order-services-api'
 import { ServicesTab } from '@/features/workOrderServices/components/services-tab'
-import type { WorkOrderService } from '@/features/workOrderServices/model/types'
+import type { WorkOrderService, WorkOrderServiceLabor } from '@/features/workOrderServices/model/types'
 import { useAuth } from '@/features/auth/model/auth-store'
 import { WorkOrderDetailHeader } from '@/features/workOrders/components/work-order-detail-header'
 import { WorkOrderProcurementTab } from '@/features/workOrders/components/work-order-procurement-tab'
@@ -38,7 +40,7 @@ function Counter({ value }: { value: number }) {
   if (value <= 0) return null
 
   return (
-    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
+    <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-muted px-1 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground group-data-[state=active]:bg-primary/10 group-data-[state=active]:text-primary">
       {value}
     </span>
   )
@@ -93,9 +95,16 @@ export function WorkOrderDetailPage() {
     enabled: Boolean(workOrderId),
   })
 
+  const laborsQuery = useQuery({
+    queryKey: queryKeys.workOrderLabors(workOrderId),
+    queryFn: () => getWorkOrderLaborsRequest(workOrderId),
+    enabled: Boolean(workOrderId),
+  })
+
   const services = servicesQuery.data ?? []
   const parts = partsQuery.data ?? []
   const inspections = inspectionsQuery.data ?? []
+  const labors = laborsQuery.data ?? []
   const isAutoCollapseMode = manualHeaderCollapseOverride === null
   const isHeaderCollapsed = isDesktopSplit
     ? (manualHeaderCollapseOverride
@@ -154,7 +163,14 @@ export function WorkOrderDetailPage() {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry) return
-        setAutoHeaderCollapsed(!entry.isIntersecting)
+        if (entry.isIntersecting) {
+          // If content is too short to ever scroll 112px, collapse the header
+          // so the user can see all content without the header blocking it.
+          const canScroll = root.scrollHeight - root.clientHeight >= 112
+          setAutoHeaderCollapsed(!canScroll)
+        } else {
+          setAutoHeaderCollapsed(true)
+        }
       },
       {
         root,
@@ -165,7 +181,7 @@ export function WorkOrderDetailPage() {
 
     observer.observe(target)
     return () => observer.disconnect()
-  }, [isDesktopSplit, activeTab, services.length, parts.length, inspections.length, workOrderQuery.data?.id])
+  }, [isDesktopSplit, activeTab, services.length, parts.length, inspections.length, labors.length, workOrderQuery.data?.id])
 
   useLayoutEffect(() => {
     const node = collapsibleHeaderBodyRef.current
@@ -178,7 +194,7 @@ export function WorkOrderDetailPage() {
     const observer = new ResizeObserver(update)
     observer.observe(node)
     return () => observer.disconnect()
-  }, [activeTab, services.length, parts.length, workOrderQuery.data?.id, workOrderQuery.data?.tags?.length])
+  }, [activeTab, services.length, parts.length, labors.length, workOrderQuery.data?.id, workOrderQuery.data?.tags?.length])
 
   if (!workOrderId) {
     return (
@@ -299,28 +315,35 @@ export function WorkOrderDetailPage() {
                   <TabsList className="h-auto w-full justify-start gap-0 rounded-none border-0 bg-transparent p-0 shadow-none">
                     <TabsTrigger
                       value="services"
-                      className="gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
                     >
                       Servicios
                       <Counter value={services.length} />
                     </TabsTrigger>
                     <TabsTrigger
                       value="inspections"
-                      className="gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
                     >
                       Inspecciones
                       <Counter value={inspections.length} />
                     </TabsTrigger>
                     <TabsTrigger
                       value="materials"
-                      className="gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
                     >
                       Materiales
                       <Counter value={parts.length} />
                     </TabsTrigger>
                     <TabsTrigger
+                      value="labors"
+                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                    >
+                      M.O.
+                      <Counter value={labors.length} />
+                    </TabsTrigger>
+                    <TabsTrigger
                       value="procurement"
-                      className="gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
                     >
                       Compras
                     </TabsTrigger>
@@ -371,6 +394,26 @@ export function WorkOrderDetailPage() {
                   />
                 </TabsContent>
 
+                <TabsContent value="labors" className="mt-0">
+                  <LaborsTab
+                    workOrderId={workOrderId}
+                    onCreateLabor={() =>
+                      openPanelOverlay({
+                        mode: 'labor',
+                        serviceId: null,
+                        laborId: null,
+                      })
+                    }
+                    onEditLabor={(labor: WorkOrderServiceLabor) =>
+                      openPanelOverlay({
+                        mode: 'labor',
+                        serviceId: labor.serviceId ?? null,
+                        laborId: labor.id,
+                      })
+                    }
+                  />
+                </TabsContent>
+
                 <TabsContent value="procurement" className="mt-0">
                   <WorkOrderProcurementTab
                     workOrderId={workOrderId}
@@ -397,6 +440,7 @@ export function WorkOrderDetailPage() {
           desktopMinWidth={RIGHT_PANEL_WIDTH_MIN}
           desktopMaxWidth={RIGHT_PANEL_WIDTH_MAX}
           showDesktopResizeHandle
+          onOpenOverlay={openPanelOverlay}
           onDesktopWidthChange={(width) => {
             setIsResizingRightPanel(true)
             setRightPanelWidth(clampPanelWidth(width))

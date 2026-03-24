@@ -5,14 +5,14 @@ import type { EventInput } from '@fullcalendar/core'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { Select } from '@/components/ui/select'
 import { FormModal } from '@/shared/ui/form-modal'
 import { PageContainer } from '@/shared/ui/page-container'
-import { ErrorState, LoadingState } from '@/shared/ui/states'
+import { ErrorState } from '@/shared/ui/states'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { getCustomersRequest } from '@/features/customers/api/customers-api'
 import { getVehiclesRequest } from '@/features/vehicles/api/vehicles-api'
+import { getSettingsRequest } from '@/features/settings/api/settings-api'
 import {
   convertAppointmentToWorkOrderRequest,
   createAppointmentRequest,
@@ -23,8 +23,9 @@ import {
 import type { Appointment } from '@/features/appointments/model/types'
 import { AppointmentForm } from '@/features/appointments/components/appointment-form'
 import { FullCalendarShell } from '@/features/schedule/components/full-calendar-shell'
-import { formatDate } from '@/shared/lib/format'
+import { AppointmentEventPopover } from '@/features/schedule/components/appointment-event-popover'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { cn } from '@/lib/utils'
 
 type CalendarView = 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay' | 'listWeek'
 
@@ -55,14 +56,22 @@ export function SchedulePage() {
     to: toDateOnlyLocal(new Date()),
   })
   const [pageError, setPageError] = useState<string>()
-  const [createModal, setCreateModal] = useState<{ open: boolean; startLocal: string; endLocal: string }>({
-    open: false,
-    startLocal: toLocalDateTimeInput(new Date()),
-    endLocal: toLocalDateTimeInput(new Date(Date.now() + 60 * 60 * 1000)),
+  const [createModal, setCreateModal] = useState<{ open: boolean; startLocal: string; endLocal: string }>(() => {
+    const now = new Date()
+    return {
+      open: false,
+      startLocal: toLocalDateTimeInput(now),
+      endLocal: toLocalDateTimeInput(new Date(now.getTime() + 60 * 60 * 1000)),
+    }
   })
   const [editModal, setEditModal] = useState<{ open: boolean; appointment?: Appointment }>({
     open: false,
   })
+  const [detailPopover, setDetailPopover] = useState<{
+    open: boolean
+    appointment?: Appointment
+    anchorRect?: DOMRect
+  }>({ open: false })
   const [createSubmitting, setCreateSubmitting] = useState(false)
   const [editSubmitting, setEditSubmitting] = useState(false)
   const [createError, setCreateError] = useState<string>()
@@ -83,6 +92,12 @@ export function SchedulePage() {
     queryKey: queryKeys.vehicles(),
     queryFn: () => getVehiclesRequest(),
   })
+
+  const settingsQuery = useQuery({
+    queryKey: queryKeys.settings,
+    queryFn: () => getSettingsRequest(),
+  })
+  const settings = settingsQuery.data
 
   const refreshSchedule = async () => {
     await Promise.all([
@@ -139,6 +154,7 @@ export function SchedulePage() {
       await refreshSchedule()
       setEditSubmitting(false)
       setEditModal({ open: false })
+      setDetailPopover({ open: false })
     },
     onError: (error: Error) => {
       setEditSubmitting(false)
@@ -152,15 +168,9 @@ export function SchedulePage() {
       setPageError(undefined)
       setEditError(undefined)
     },
-    onSuccess: async (updatedAppointment) => {
+    onSuccess: async () => {
       await refreshSchedule()
-      const updatedList = await getAppointmentsRequest({
-        from: visibleRange.from,
-        to: visibleRange.to,
-      })
-      const refreshed =
-        updatedList.find((item) => item.id === updatedAppointment.id) ?? updatedAppointment
-      setEditModal({ open: true, appointment: refreshed })
+      setDetailPopover({ open: false })
     },
     onError: (error: Error) => {
       setEditError(error.message)
@@ -213,7 +223,7 @@ export function SchedulePage() {
   }
 
   return (
-    <PageContainer className="space-y-4">
+    <PageContainer className="flex h-full flex-col gap-4 overflow-hidden">
       <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Agenda</h1>
@@ -221,7 +231,7 @@ export function SchedulePage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" onClick={() => navigateCalendar('today')}>
-            Today
+            Hoy
           </Button>
           <Button type="button" variant="outline" size="icon" onClick={() => navigateCalendar('prev')}>
             <ChevronLeft className="h-4 w-4" />
@@ -229,12 +239,30 @@ export function SchedulePage() {
           <Button type="button" variant="outline" size="icon" onClick={() => navigateCalendar('next')}>
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <Select value={currentView} onChange={(e) => changeCalendarView(e.target.value as CalendarView)}>
-            <option value="dayGridMonth">Month</option>
-            <option value="timeGridWeek">Week</option>
-            <option value="timeGridDay">Day</option>
-            <option value="listWeek">List</option>
-          </Select>
+          <div className="flex overflow-hidden rounded-lg border">
+            {(
+              [
+                { value: 'dayGridMonth', label: 'Mes' },
+                { value: 'timeGridWeek', label: 'Semana' },
+                { value: 'timeGridDay', label: 'Día' },
+                { value: 'listWeek', label: 'Lista' },
+              ] as const
+            ).map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => changeCalendarView(value)}
+                className={cn(
+                  'px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                  currentView === value
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-background text-foreground hover:bg-accent hover:text-accent-foreground',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <Button
             type="button"
             onClick={() => {
@@ -248,7 +276,7 @@ export function SchedulePage() {
             }}
           >
             <Plus className="h-4 w-4" />
-            New Appointment
+            Nueva cita
           </Button>
         </div>
       </header>
@@ -263,7 +291,6 @@ export function SchedulePage() {
           }
         }}
         title="Nueva cita"
-        description="Crea una cita simple para la agenda. La validación por capacidad se añadirá en una fase posterior."
         formId="create-appointment-form"
         submitLabel="Guardar cita"
         isSubmitting={createSubmitting}
@@ -293,7 +320,6 @@ export function SchedulePage() {
           }
         }}
         title="Editar cita"
-        description="Edita los datos de la cita, muévela o conviértela en una orden de trabajo."
         formId="edit-appointment-form"
         submitLabel="Guardar cambios"
         isSubmitting={editSubmitting}
@@ -301,55 +327,81 @@ export function SchedulePage() {
         maxWidthClassName="max-w-3xl"
       >
         {selectedAppointment ? (
-          <div className="space-y-4">
-            <div className="rounded-md border bg-muted/20 p-3 text-sm">
-              <p className="font-medium">{selectedAppointment.title}</p>
-              <p className="text-xs text-muted-foreground">
-                {formatDate(selectedAppointment.startAt)} - {formatDate(selectedAppointment.endAt)}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {selectedAppointment.customer?.name ?? selectedAppointment.customerContactName ?? 'Sin cliente'} ·{' '}
-                {selectedAppointment.vehicle?.plate ?? selectedAppointment.vehiclePlateText ?? 'Sin vehículo'}
-              </p>
-            </div>
-
-            <AppointmentForm
-              formId="edit-appointment-form"
-              mode="edit"
-              initialAppointment={selectedAppointment}
-              customers={customers}
-              vehicles={vehicles}
-              hideSubmitButton
-              isSubmitting={editSubmitting}
-              onSubmit={(payload) =>
-                updateMutation.mutate({ id: selectedAppointment.id, payload: payload as any })
-              }
-              onDelete={async () => {
-                const ok = await confirm({
-                  tone: 'danger',
-                  title: 'Eliminar cita',
-                  description: '¿Eliminar esta cita?',
-                  confirmAction: { label: 'Eliminar', variant: 'destructive' },
-                })
-                if (!ok) return
-                deleteMutation.mutate(selectedAppointment.id)
-              }}
-              onConvertToWorkOrder={() => convertMutation.mutate(selectedAppointment.id)}
-              isConvertingToWorkOrder={convertMutation.isPending}
-              onOpenWorkOrder={(workOrderId) => navigate(`/work-orders/${workOrderId}`)}
-            />
-          </div>
+          <AppointmentForm
+            formId="edit-appointment-form"
+            mode="edit"
+            initialAppointment={selectedAppointment}
+            customers={customers}
+            vehicles={vehicles}
+            hideSubmitButton
+            isSubmitting={editSubmitting}
+            onSubmit={(payload) =>
+              updateMutation.mutate({ id: selectedAppointment.id, payload: payload as any })
+            }
+            onDelete={async () => {
+              const ok = await confirm({
+                tone: 'danger',
+                title: 'Eliminar cita',
+                description: '¿Eliminar esta cita?',
+                confirmAction: { label: 'Eliminar', variant: 'destructive' },
+              })
+              if (!ok) return
+              deleteMutation.mutate(selectedAppointment.id)
+            }}
+            onConvertToWorkOrder={() => convertMutation.mutate(selectedAppointment.id)}
+            isConvertingToWorkOrder={convertMutation.isPending}
+            onOpenWorkOrder={(workOrderId) => navigate(`/work-orders/${workOrderId}`)}
+          />
         ) : null}
       </FormModal>
 
-      {isLoading ? <LoadingState label="Cargando agenda..." /> : null}
       {error ? <ErrorState message={error.message} /> : null}
       {pageError ? <ErrorState message={pageError} /> : null}
 
-      {!isLoading && !error ? (
+      {detailPopover.open && detailPopover.appointment && detailPopover.anchorRect ? (
+        <AppointmentEventPopover
+          appointment={detailPopover.appointment}
+          anchorRect={detailPopover.anchorRect}
+          onClose={() => setDetailPopover({ open: false })}
+          onEdit={() => {
+            setDetailPopover({ open: false })
+            setEditError(undefined)
+            setEditModal({ open: true, appointment: detailPopover.appointment })
+          }}
+          onDelete={async () => {
+            const appt = detailPopover.appointment!
+            const ok = await confirm({
+              tone: 'danger',
+              title: 'Eliminar cita',
+              description: '¿Eliminar esta cita?',
+              confirmAction: { label: 'Eliminar', variant: 'destructive' },
+            })
+            if (!ok) return
+            setDetailPopover({ open: false })
+            deleteMutation.mutate(appt.id)
+          }}
+          onConvert={() => convertMutation.mutate(detailPopover.appointment!.id)}
+          onOpenWorkOrder={(workOrderId) => navigate(`/work-orders/${workOrderId}`)}
+          isConverting={convertMutation.isPending}
+        />
+      ) : null}
+
+      <div className="relative min-h-0 flex-1">
+        {isLoading ? (
+          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-background/60 backdrop-blur-sm">
+            <p className="text-sm text-muted-foreground">Cargando agenda...</p>
+          </div>
+        ) : null}
         <FullCalendarShell
           calendarRef={calendarRef}
           events={calendarEvents}
+          slotMinTime={settings?.workdayStartTime ?? '08:00'}
+          slotMaxTime={settings?.workdayEndTime ?? '18:00'}
+          businessHours={{
+            daysOfWeek: [1, 2, 3, 4, 5],
+            startTime: settings?.workdayStartTime ?? '08:00',
+            endTime: settings?.workdayEndTime ?? '18:00',
+          }}
           onDatesSet={(arg) => {
             setCurrentView(arg.view.type as CalendarView)
             setCalendarTitle(arg.view.title)
@@ -378,8 +430,9 @@ export function SchedulePage() {
           onEventClick={(arg) => {
             const appointment = arg.event.extendedProps?.appointment as Appointment | undefined
             if (!appointment) return
-            setEditError(undefined)
-            setEditModal({ open: true, appointment })
+            const jsEvent = arg.jsEvent as MouseEvent
+            const clickRect = new DOMRect(jsEvent.clientX - 1, jsEvent.clientY - 1, 2, 2)
+            setDetailPopover({ open: true, appointment, anchorRect: clickRect })
           }}
           onEventDrop={(arg) => {
             const start = arg.event.start
@@ -422,7 +475,7 @@ export function SchedulePage() {
               })
           }}
         />
-      ) : null}
+      </div>
     </PageContainer>
   )
 }

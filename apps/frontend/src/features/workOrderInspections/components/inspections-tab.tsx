@@ -82,6 +82,7 @@ export function InspectionsTab({ workOrderId }: { workOrderId: string }) {
       <ApplyInspectionTemplateDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
+        workOrderId={workOrderId}
         onApply={(templateId) => applyMutation.mutate(templateId)}
         isSubmitting={applyMutation.isPending}
         errorMessage={applyMutation.error?.message}

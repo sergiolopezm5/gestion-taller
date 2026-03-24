@@ -5,11 +5,13 @@ Documentacion tecnica de la API backend de Gestion Taller.
 ## 1. Informacion general
 
 - Base URL local: `http://localhost:3000`
+- Base URL en red local: `http://<ip-del-pc>:3000`
 - Prefijo global de API: no existe actualmente
 - Formato de autenticacion: `Authorization: Bearer <jwt>`
 - Multi-tenant: `tenantId` se resuelve desde el JWT. Ningun endpoint recibe `tenantId` por path, query o body.
 - Roles actuales: `ADMIN`, `MECHANIC`
-- CORS habilitado para `localhost:8080`, `localhost:5173` y variantes `127.0.0.1`
+- CORS habilitado para `localhost`, `127.0.0.1` y origenes HTTP/HTTPS con IP privada de LAN
+- Override opcional via `CORS_ALLOWED_ORIGINS` con lista separada por comas
 
 ## 2. Convenciones transversales
 

@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -38,80 +37,70 @@ export class WorkOrderInspectionsService {
     dto: ApplyInspectionTemplateDto,
   ) {
     await this.ensureWorkOrderExists(tenantId, workOrderId);
-
-    const template = await this.prisma.inspectionTemplate.findFirst({
-      where: TenantPrisma.where(tenantId, { id: dto.templateId }),
-      include: {
-        sections: {
-          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-          include: {
-            items: {
-              orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-            },
-          },
-        },
-      },
-    });
-
-    if (!template) {
-      throw new NotFoundException('Inspection template not found');
-    }
-
-    if (template.isArchived) {
-      throw new BadRequestException('Archived inspection templates cannot be applied');
-    }
-
-    const duplicate = await this.prisma.workOrderInspection.findFirst({
-      where: TenantPrisma.where(tenantId, {
-        workOrderId,
-        templateId: template.id,
-      }),
-      select: { id: true },
-    });
-
-    if (duplicate) {
-      throw new ConflictException(
-        'This inspection template has already been applied to the work order',
-      );
-    }
+    const template = await this.getTemplateOrThrow(tenantId, dto.templateId);
 
     const inspection = await this.prisma.$transaction(async (tx) => {
-      const createdInspection = await tx.workOrderInspection.create({
-        data: TenantPrisma.createData(tenantId, {
-          workOrderId,
-          templateId: template.id,
-          nameSnapshot: template.name,
-          descriptionSnapshot: template.description,
-        }),
-      });
-
-      for (const section of template.sections) {
-        const createdSection = await tx.workOrderInspectionSection.create({
-          data: TenantPrisma.createData(tenantId, {
-            inspectionId: createdInspection.id,
-            titleSnapshot: section.title,
-            descriptionSnapshot: section.description,
-            position: section.position,
-          }),
-        });
-
-        for (const item of section.items) {
-          await tx.workOrderInspectionItem.create({
-            data: TenantPrisma.createData(tenantId, {
-              inspectionSectionId: createdSection.id,
-              titleSnapshot: item.title,
-              descriptionSnapshot: item.description,
-              position: item.position,
-              rating: null,
-            }),
-          });
-        }
-      }
-
-      return createdInspection;
+      return this.ensureInspectionSnapshot(tx, tenantId, workOrderId, template);
     });
 
     return this.getById(tenantId, workOrderId, inspection.id);
+  }
+
+  async applyTemplateToService(
+    tenantId: string,
+    workOrderId: string,
+    serviceId: string,
+    dto: ApplyInspectionTemplateDto,
+  ) {
+    await this.ensureWorkOrderExists(tenantId, workOrderId);
+    await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId);
+    const template = await this.getTemplateOrThrow(tenantId, dto.templateId);
+
+    const inspection = await this.prisma.$transaction(async (tx) => {
+      const ensuredInspection = await this.ensureInspectionSnapshot(
+        tx,
+        tenantId,
+        workOrderId,
+        template,
+      );
+
+      await tx.workOrderServiceInspectionLink.createMany({
+        data: [
+          TenantPrisma.createData(tenantId, {
+            serviceId,
+            inspectionId: ensuredInspection.id,
+          }),
+        ],
+        skipDuplicates: true,
+      });
+
+      return ensuredInspection;
+    });
+
+    return this.getById(tenantId, workOrderId, inspection.id);
+  }
+
+  async unlinkServiceInspection(
+    tenantId: string,
+    workOrderId: string,
+    serviceId: string,
+    inspectionId: string,
+  ) {
+    await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId);
+    await this.ensureInspectionBelongsToWorkOrder(tenantId, workOrderId, inspectionId);
+
+    const result = await this.prisma.workOrderServiceInspectionLink.deleteMany({
+      where: TenantPrisma.where(tenantId, {
+        serviceId,
+        inspectionId,
+      }),
+    });
+
+    if (result.count === 0) {
+      throw new NotFoundException('Work order inspection link not found');
+    }
+
+    return { success: true };
   }
 
   async remove(tenantId: string, workOrderId: string, inspectionId: string) {
@@ -259,6 +248,18 @@ export class WorkOrderInspectionsService {
           email: true,
         },
       },
+      serviceLinks: {
+        include: {
+          service: {
+            select: {
+              id: true,
+              name: true,
+              position: true,
+            },
+          },
+        },
+        orderBy: [{ service: { position: 'asc' as const } }, { createdAt: 'asc' as const }],
+      },
       sections: {
         orderBy: [{ position: 'asc' as const }, { createdAt: 'asc' as const }],
         include: {
@@ -270,23 +271,7 @@ export class WorkOrderInspectionsService {
     };
   }
 
-  private mapInspection(
-    inspection: Prisma.WorkOrderInspectionGetPayload<{
-      include: {
-        completedBy: {
-          select: {
-            id: true;
-            email: true;
-          };
-        };
-        sections: {
-          include: {
-            items: true;
-          };
-        };
-      };
-    }>,
-  ) {
+  private mapInspection(inspection: any) {
     const items = inspection.sections.flatMap((section) => section.items);
     const summary = this.summarizeItems(items);
 
@@ -298,6 +283,10 @@ export class WorkOrderInspectionsService {
             name: inspection.completedBy.email,
           }
         : null,
+      linkedServices: inspection.serviceLinks.map((link) => ({
+        id: link.service.id,
+        name: link.service.name,
+      })),
       ...summary,
     };
   }
@@ -343,6 +332,23 @@ export class WorkOrderInspectionsService {
     }
   }
 
+  private async ensureServiceBelongsToWorkOrder(
+    tenantId: string,
+    workOrderId: string,
+    serviceId: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const db = tx ?? this.prisma;
+    const service = await db.workOrderService.findFirst({
+      where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
+      select: { id: true },
+    });
+
+    if (!service) {
+      throw new NotFoundException('Work order service not found');
+    }
+  }
+
   private async ensureInspectionBelongsToWorkOrder(
     tenantId: string,
     workOrderId: string,
@@ -380,5 +386,84 @@ export class WorkOrderInspectionsService {
     if (!item) {
       throw new NotFoundException('Work order inspection item not found');
     }
+  }
+
+  private async getTemplateOrThrow(tenantId: string, templateId: string) {
+    const template = await this.prisma.inspectionTemplate.findFirst({
+      where: TenantPrisma.where(tenantId, { id: templateId }),
+      include: {
+        sections: {
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+          include: {
+            items: {
+              orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+            },
+          },
+        },
+      },
+    });
+
+    if (!template) {
+      throw new NotFoundException('Inspection template not found');
+    }
+
+    if (template.isArchived) {
+      throw new BadRequestException('Archived inspection templates cannot be applied');
+    }
+
+    return template;
+  }
+
+  private async ensureInspectionSnapshot(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    workOrderId: string,
+    template: Awaited<ReturnType<WorkOrderInspectionsService['getTemplateOrThrow']>>,
+  ) {
+    const existing = await tx.workOrderInspection.findFirst({
+      where: TenantPrisma.where(tenantId, {
+        workOrderId,
+        templateId: template.id,
+      }),
+      select: { id: true },
+    });
+
+    if (existing) {
+      return existing;
+    }
+
+    const createdInspection = await tx.workOrderInspection.create({
+      data: TenantPrisma.createData(tenantId, {
+        workOrderId,
+        templateId: template.id,
+        nameSnapshot: template.name,
+        descriptionSnapshot: template.description,
+      }),
+    });
+
+    for (const section of template.sections) {
+      const createdSection = await tx.workOrderInspectionSection.create({
+        data: TenantPrisma.createData(tenantId, {
+          inspectionId: createdInspection.id,
+          titleSnapshot: section.title,
+          descriptionSnapshot: section.description,
+          position: section.position,
+        }),
+      });
+
+      for (const item of section.items) {
+        await tx.workOrderInspectionItem.create({
+          data: TenantPrisma.createData(tenantId, {
+            inspectionSectionId: createdSection.id,
+            titleSnapshot: item.title,
+            descriptionSnapshot: item.description,
+            position: item.position,
+            rating: null,
+          }),
+        });
+      }
+    }
+
+    return createdInspection;
   }
 }

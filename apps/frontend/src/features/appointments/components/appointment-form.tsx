@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarClock, Car, ClipboardList, Phone, User } from 'lucide-react'
+import { CalendarClock, Car, CircleDot, ClipboardList, Phone, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -48,6 +48,14 @@ const statusOptions: AppointmentStatus[] = [
   'CANCELLED',
   'NO_SHOW',
 ]
+
+const statusLabels: Record<AppointmentStatus, string> = {
+  SCHEDULED: 'Programada',
+  CONFIRMED: 'Confirmada',
+  COMPLETED: 'Completada',
+  CANCELLED: 'Cancelada',
+  NO_SHOW: 'No presentado',
+}
 
 function mergeUniqueById<T extends { id: string }>(base: T[], extra: T[]) {
   const map = new Map<string, T>()
@@ -290,7 +298,10 @@ export function AppointmentForm({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor={`${formId}-status`}>Estado</Label>
+              <Label htmlFor={`${formId}-status`} className="flex items-center gap-2">
+                <CircleDot className="h-4 w-4 text-muted-foreground" />
+                Estado
+              </Label>
               <Select
                 id={`${formId}-status`}
                 value={status}
@@ -299,7 +310,7 @@ export function AppointmentForm({
               >
                 {statusOptions.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {statusLabels[option]}
                   </option>
                 ))}
               </Select>

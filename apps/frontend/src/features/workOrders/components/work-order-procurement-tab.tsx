@@ -1,5 +1,8 @@
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Plus, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { getWorkOrderProcurementSummaryRequest } from '@/features/workOrders/api/work-orders-api'
 import { queryKeys } from '@/shared/api/query-keys'
 import { formatDateOnly, formatDecimal } from '@/shared/lib/format'
@@ -14,7 +17,7 @@ function lineStatusBadge(status: string) {
     case 'CANCELLED':
       return 'bg-rose-100 text-rose-800'
     default:
-      return 'bg-slate-100 text-slate-700'
+      return 'bg-muted text-muted-foreground'
   }
 }
 
@@ -31,6 +34,11 @@ function lineStatusLabel(status: string) {
   }
 }
 
+function matchesSearch(values: Array<string | null | undefined>, query: string) {
+  if (!query) return true
+  return values.join(' ').toLowerCase().includes(query)
+}
+
 export function WorkOrderProcurementTab({
   workOrderId,
   canCreatePurchaseRequest,
@@ -40,11 +48,76 @@ export function WorkOrderProcurementTab({
   canCreatePurchaseRequest: boolean
   onCreatePurchaseRequest: () => void
 }) {
+  const [search, setSearch] = useState('')
+
   const summaryQuery = useQuery({
     queryKey: queryKeys.workOrderProcurementSummary(workOrderId),
     queryFn: () => getWorkOrderProcurementSummaryRequest(workOrderId),
     enabled: Boolean(workOrderId),
   })
+
+  const normalizedSearch = search.trim().toLowerCase()
+
+  const filteredData = useMemo(() => {
+    const purchaseRequests = (summaryQuery.data?.purchaseRequests ?? [])
+      .map((request) => ({
+        ...request,
+        lines: request.lines.filter((line) =>
+          matchesSearch(
+            [
+              request.internalNumber,
+              request.status,
+              request.notes,
+              line.estimatedReference,
+              line.description,
+              ...line.linkedPurchaseOrders.map((order) => order.internalNumber),
+            ],
+            normalizedSearch,
+          ),
+        ),
+      }))
+      .filter(
+        (request) =>
+          request.lines.length > 0 ||
+          matchesSearch([request.internalNumber, request.status, request.notes], normalizedSearch),
+      )
+
+    const linkedOrderIds = new Set(
+      purchaseRequests.flatMap((request) =>
+        request.lines.flatMap((line) => line.linkedPurchaseOrders.map((order) => order.id)),
+      ),
+    )
+
+    const orphanOrders = (summaryQuery.data?.purchaseOrders ?? [])
+      .filter((order) => !linkedOrderIds.has(order.id))
+      .map((order) => ({
+        ...order,
+        lines: order.lines.filter((line) =>
+          matchesSearch(
+            [
+              order.internalNumber,
+              order.status,
+              order.notes,
+              order.supplier?.name,
+              line.estimatedReferenceSnapshot,
+              line.supplierReferenceSnapshot,
+              line.nameSnapshot,
+            ],
+            normalizedSearch,
+          ),
+        ),
+      }))
+      .filter(
+        (order) =>
+          order.lines.length > 0 ||
+          matchesSearch(
+            [order.internalNumber, order.status, order.notes, order.supplier?.name],
+            normalizedSearch,
+          ),
+      )
+
+    return { purchaseRequests, orphanOrders }
+  }, [normalizedSearch, summaryQuery.data])
 
   if (summaryQuery.isLoading) {
     return <LoadingState label="Cargando compras relacionadas..." />
@@ -54,31 +127,30 @@ export function WorkOrderProcurementTab({
     return <ErrorState message={summaryQuery.error.message} />
   }
 
-  const purchaseRequests = summaryQuery.data?.purchaseRequests ?? []
-  const purchaseOrders = summaryQuery.data?.purchaseOrders ?? []
-  const linkedOrderIds = new Set(
-    purchaseRequests.flatMap((request) =>
-      request.lines.flatMap((line) =>
-        line.linkedPurchaseOrders.map((order) => order.id),
-      ),
-    ),
-  )
-  const orphanOrders = purchaseOrders.filter((order) => !linkedOrderIds.has(order.id))
+  const { purchaseRequests, orphanOrders } = filteredData
 
   if (purchaseRequests.length === 0 && orphanOrders.length === 0) {
     return (
       <section className="space-y-4">
-        {canCreatePurchaseRequest ? (
-          <div className="flex justify-end">
-            <Button onClick={onCreatePurchaseRequest}>+ Solicitud de compra</Button>
-          </div>
-        ) : null}
+        <Toolbar
+          search={search}
+          canCreatePurchaseRequest={canCreatePurchaseRequest}
+          onCreatePurchaseRequest={onCreatePurchaseRequest}
+          onSearchChange={setSearch}
+        />
         <EmptyState
-          title="Sin compras relacionadas"
-          subtitle="Cuando esta OT tenga solicitudes o pedidos, aparecerán aquí."
+          title={normalizedSearch ? 'Sin resultados' : 'Sin compras relacionadas'}
+          subtitle={
+            normalizedSearch
+              ? 'Ajusta la búsqueda para encontrar solicitudes, pedidos o líneas.'
+              : 'Cuando esta OT tenga solicitudes o pedidos, aparecerán aquí.'
+          }
           action={
             canCreatePurchaseRequest ? (
-              <Button onClick={onCreatePurchaseRequest}>+ Solicitud de compra</Button>
+              <Button onClick={onCreatePurchaseRequest}>
+                <Plus className="h-4 w-4" />
+                Solicitud de compra
+              </Button>
             ) : undefined
           }
         />
@@ -88,11 +160,12 @@ export function WorkOrderProcurementTab({
 
   return (
     <section className="space-y-4">
-      {canCreatePurchaseRequest ? (
-        <div className="flex justify-end">
-          <Button onClick={onCreatePurchaseRequest}>+ Solicitud de compra</Button>
-        </div>
-      ) : null}
+      <Toolbar
+        search={search}
+        canCreatePurchaseRequest={canCreatePurchaseRequest}
+        onCreatePurchaseRequest={onCreatePurchaseRequest}
+        onSearchChange={setSearch}
+      />
 
       {purchaseRequests.map((request) => (
         <article key={request.id} className="rounded-2xl border bg-white p-4 shadow-sm">
@@ -110,7 +183,17 @@ export function WorkOrderProcurementTab({
           ) : null}
 
           <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full min-w-[980px] text-sm">
+            <table className="w-full table-fixed text-sm">
+              <colgroup>
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '24%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '14%' }} />
+                <col style={{ width: '14%' }} />
+              </colgroup>
               <thead className="bg-muted/40 text-left">
                 <tr>
                   <th className="px-3 py-2">Referencia</th>
@@ -126,8 +209,8 @@ export function WorkOrderProcurementTab({
               <tbody>
                 {request.lines.map((line) => (
                   <tr key={line.id} className="border-t align-top">
-                    <td className="px-3 py-2">{line.estimatedReference ?? '-'}</td>
-                    <td className="px-3 py-2 font-medium">{line.description}</td>
+                    <td className="max-w-0 truncate px-3 py-2">{line.estimatedReference ?? '-'}</td>
+                    <td className="max-w-0 truncate px-3 py-2 font-medium">{line.description}</td>
                     <td className="px-3 py-2">{formatDecimal(line.requestedQuantity, 3)}</td>
                     <td className="px-3 py-2">{formatDecimal(line.orderedQuantity, 3)}</td>
                     <td className="px-3 py-2">{formatDecimal(line.receivedQuantity, 3)}</td>
@@ -164,7 +247,7 @@ export function WorkOrderProcurementTab({
             <HeaderInfo label="Solicitud" value="Sin solicitud" />
             <HeaderInfo label="Pedido" value={order.internalNumber} />
             <HeaderInfo label="Estado" value={order.status} />
-            <HeaderInfo label="Fecha" value={formatDateOnly(order.orderedAt)} />
+            <HeaderInfo label="Proveedor" value={order.supplier?.name ?? 'Sin proveedor'} />
           </div>
 
           {order.notes ? (
@@ -174,7 +257,15 @@ export function WorkOrderProcurementTab({
           ) : null}
 
           <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full min-w-[920px] text-sm">
+            <table className="w-full table-fixed text-sm">
+              <colgroup>
+                <col style={{ width: '15%' }} />
+                <col style={{ width: '35%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '14%' }} />
+              </colgroup>
               <thead className="bg-muted/40 text-left">
                 <tr>
                   <th className="px-3 py-2">Referencia</th>
@@ -188,8 +279,8 @@ export function WorkOrderProcurementTab({
               <tbody>
                 {order.lines.map((line) => (
                   <tr key={line.id} className="border-t align-top">
-                    <td className="px-3 py-2">{line.estimatedReferenceSnapshot ?? '-'}</td>
-                    <td className="px-3 py-2 font-medium">{line.nameSnapshot}</td>
+                    <td className="max-w-0 truncate px-3 py-2">{line.estimatedReferenceSnapshot ?? '-'}</td>
+                    <td className="max-w-0 truncate px-3 py-2 font-medium">{line.nameSnapshot}</td>
                     <td className="px-3 py-2">{formatDecimal(line.orderedQuantity, 3)}</td>
                     <td className="px-3 py-2">{formatDecimal(line.receivedQuantity, 3)}</td>
                     <td className="px-3 py-2">{formatDecimal(line.pendingQuantity, 3)}</td>
@@ -206,6 +297,53 @@ export function WorkOrderProcurementTab({
         </article>
       ))}
     </section>
+  )
+}
+
+function Toolbar({
+  search,
+  canCreatePurchaseRequest,
+  onCreatePurchaseRequest,
+  onSearchChange,
+}: {
+  search: string
+  canCreatePurchaseRequest: boolean
+  onCreatePurchaseRequest: () => void
+  onSearchChange: (value: string) => void
+}) {
+  return (
+    <div className="rounded-2xl border bg-white p-3 shadow-sm">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(event) => onSearchChange(event.target.value)}
+              placeholder="Buscar solicitud, pedido, proveedor, referencia o material..."
+              className="pl-9 pr-9"
+            />
+            {search ? (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+                <span className="sr-only">Limpiar búsqueda</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        {canCreatePurchaseRequest ? (
+          <Button onClick={onCreatePurchaseRequest}>
+            <Plus className="h-4 w-4" />
+            Solicitud de compra
+          </Button>
+        ) : null}
+      </div>
+    </div>
   )
 }
 

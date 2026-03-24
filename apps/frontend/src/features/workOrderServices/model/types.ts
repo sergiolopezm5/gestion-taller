@@ -21,7 +21,7 @@ export type WorkOrderServiceLabor = {
   id: string
   tenantId: string
   workOrderId: string
-  serviceId: string
+  serviceId: string | null
   position: number
   mechanicId: string | null
   name: string
@@ -36,6 +36,12 @@ export type WorkOrderServiceLabor = {
   subtotalSnapshot: DecimalLike | null
   createdAt: string
   updatedAt: string
+  service?: {
+    id: string
+    name: string
+    status: string
+    position: number
+  } | null
 }
 
 export type CreateWorkOrderServiceDto = {
@@ -81,7 +87,18 @@ export type CreateWorkOrderServiceLaborDto = {
 
 export type UpdateWorkOrderServiceLaborDto = Partial<CreateWorkOrderServiceLaborDto>
 
+export type CreateWorkOrderLaborDto = CreateWorkOrderServiceLaborDto & {
+  serviceId?: string | null
+}
+
+export type UpdateWorkOrderLaborDto = Partial<CreateWorkOrderLaborDto>
+
 export type ReorderWorkOrderServiceLaborsDto = {
+  orderedIds: string[]
+}
+
+export type ReorderWorkOrderLaborsDto = {
+  serviceId?: string | null
   orderedIds: string[]
 }
 

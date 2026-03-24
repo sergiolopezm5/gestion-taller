@@ -23,7 +23,6 @@ export function AppointmentCustomerPicker({
 }) {
   return (
     <EntityPicker<Customer>
-      label="Cliente"
       placeholder="Seleccionar cliente"
       value={customerId || null}
       items={customers}

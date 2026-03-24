@@ -14,6 +14,7 @@ describe('WorkOrderServicesService', () => {
     },
     workOrderServiceLabor: {
       count: jest.fn(),
+      create: jest.fn(),
       findFirst: jest.fn(),
       deleteMany: jest.fn(),
     },
@@ -21,6 +22,7 @@ describe('WorkOrderServicesService', () => {
       count: jest.fn(),
     },
     user: { findFirst: jest.fn() },
+    $transaction: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -65,5 +67,24 @@ describe('WorkOrderServicesService', () => {
     await expect(
       service.listLabors('tenant-1', 'wo-1', 'srv-other'),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('creates an extra work-order labor without service association', async () => {
+    prismaMock.workOrder.findFirst.mockResolvedValue({ id: 'wo-1' });
+    prismaMock.$transaction = jest.fn().mockImplementation(async (callback: any) =>
+      callback({
+        workOrderServiceLabor: {
+          count: jest.fn().mockResolvedValue(0),
+          create: jest.fn().mockResolvedValue({ id: 'lab-1', serviceId: null }),
+        },
+      }),
+    );
+
+    await service.createWorkOrderLabor('tenant-1', 'wo-1', {
+      name: 'Extra labor',
+      status: 'PENDING',
+    });
+
+    expect(prismaMock.$transaction).toHaveBeenCalled();
   });
 });

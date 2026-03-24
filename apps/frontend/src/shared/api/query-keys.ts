@@ -58,6 +58,7 @@ export const queryKeys = {
   workflowBoard: (search?: string) => ['workflow-board', { search: search ?? null }] as const,
   workflowCardPrefs: ['workflow-card-prefs'] as const,
   workOrderServices: (workOrderId: string) => ['work-order-services', workOrderId] as const,
+  workOrderLabors: (workOrderId: string) => ['work-order-labors', workOrderId] as const,
   workOrderServiceLabors: (workOrderId: string, serviceId: string) =>
     ['work-order-service-labors', workOrderId, serviceId] as const,
   workOrderParts: (workOrderId: string) => ['work-order-parts', workOrderId] as const,

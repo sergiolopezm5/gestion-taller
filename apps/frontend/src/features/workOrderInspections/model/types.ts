@@ -51,6 +51,7 @@ export type WorkOrderInspection = {
   createdAt: string
   updatedAt: string
   completedBy: { id: string; name: string } | null
+  linkedServices: Array<{ id: string; name: string }>
   sections: WorkOrderInspectionSection[]
 } & WorkOrderInspectionSummary
 

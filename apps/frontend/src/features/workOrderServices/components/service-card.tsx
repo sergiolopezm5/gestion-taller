@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, Package, Trash2, Wrench } from 'lucide-react'
+import { ChevronDown, ChevronRight, ClipboardCheck, Package, Trash2, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/model/auth-store'
 import { SaveServiceAsTemplateDialog } from '@/features/serviceTemplates/components/save-service-as-template-dialog'
+import {
+  applyInspectionTemplateToServiceRequest,
+  getWorkOrderInspectionsRequest,
+  unlinkServiceInspectionRequest,
+} from '@/features/workOrderInspections/api/work-order-inspections-api'
+import { ApplyInspectionTemplateDialog } from '@/features/workOrderInspections/components/apply-inspection-template-dialog'
 import {
   createWorkOrderServiceLaborRequest,
   deleteWorkOrderServiceLaborRequest,
@@ -29,6 +35,7 @@ import {
   updateWorkOrderPartRequest,
 } from '@/features/workOrderParts/api/work-order-parts-api'
 import type { UpdateWorkOrderPartDto, WorkOrderPart } from '@/features/workOrderParts/model/types'
+import type { WorkOrderInspection } from '@/features/workOrderInspections/model/types'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { formatCurrency } from '@/shared/lib/format'
@@ -155,6 +162,7 @@ export function ServiceCard({
   const { confirm } = useAppAlert()
   const [expanded, setExpanded] = useState(Boolean(defaultExpanded))
   const [isSaveTemplateOpen, setIsSaveTemplateOpen] = useState(false)
+  const [isInspectionPickerOpen, setIsInspectionPickerOpen] = useState(false)
   const [isEditingName, setIsEditingName] = useState(Boolean(autofocusTitle) || service.name === 'Nuevo servicio')
   const [isNameHoverPreview, setIsNameHoverPreview] = useState(false)
   const [nameDraft, setNameDraft] = useState(service.name)
@@ -198,6 +206,12 @@ export function ServiceCard({
   const laborsQuery = useQuery({
     queryKey: queryKeys.workOrderServiceLabors(workOrderId, service.id),
     queryFn: () => getWorkOrderServiceLaborsRequest(workOrderId, service.id),
+    enabled: expanded,
+  })
+
+  const inspectionsQuery = useQuery({
+    queryKey: queryKeys.workOrderInspections(workOrderId),
+    queryFn: () => getWorkOrderInspectionsRequest(workOrderId),
     enabled: expanded,
   })
 
@@ -389,6 +403,21 @@ export function ServiceCard({
     },
   })
 
+  const applyInspectionMutation = useMutation({
+    mutationFn: (templateId: string) => applyInspectionTemplateToServiceRequest(workOrderId, service.id, templateId),
+    onSuccess: async () => {
+      setIsInspectionPickerOpen(false)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.workOrderInspections(workOrderId) })
+    },
+  })
+
+  const unlinkInspectionMutation = useMutation({
+    mutationFn: (inspectionId: string) => unlinkServiceInspectionRequest(workOrderId, service.id, inspectionId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.workOrderInspections(workOrderId) })
+    },
+  })
+
   const serviceParts = useMemo(
     () => parts
       .filter((part) => part.serviceId === service.id)
@@ -399,6 +428,14 @@ export function ServiceCard({
   const labors = useMemo(
     () => (laborsQuery.data ?? []).slice().sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || a.createdAt.localeCompare(b.createdAt)),
     [laborsQuery.data],
+  )
+
+  const linkedInspections = useMemo(
+    () =>
+      (inspectionsQuery.data ?? []).filter((inspection) =>
+        inspection.linkedServices.some((linkedService) => linkedService.id === service.id),
+      ),
+    [inspectionsQuery.data, service.id],
   )
 
   const serviceTotal = useMemo(() => {
@@ -620,7 +657,7 @@ export function ServiceCard({
             })
           }
         />,
-        <span key="subtotal" className="px-2 text-sm text-slate-700">
+        <span key="subtotal" className="px-2 text-sm text-foreground">
           {formatCurrency(labor.subtotalSnapshot)}
         </span>,
       ],
@@ -841,7 +878,7 @@ export function ServiceCard({
             })
           }
         />,
-        <span key="subtotal" className="px-2 text-sm text-slate-700">
+        <span key="subtotal" className="px-2 text-sm text-foreground">
           {formatCurrency(part.subtotalSnapshot)}
         </span>,
       ],
@@ -1029,7 +1066,7 @@ export function ServiceCard({
                 className={cn(
                   inlineInputClassName(),
                   'h-9 text-lg font-semibold',
-                  !isEditingName && 'cursor-text text-slate-900',
+                  !isEditingName && 'cursor-text text-foreground',
                 )}
               />
             ) : (
@@ -1079,6 +1116,15 @@ export function ServiceCard({
         workOrderId={workOrderId}
         service={service}
       />
+      <ApplyInspectionTemplateDialog
+        open={isInspectionPickerOpen}
+        onOpenChange={setIsInspectionPickerOpen}
+        workOrderId={workOrderId}
+        serviceId={service.id}
+        onApply={(templateId) => applyInspectionMutation.mutate(templateId)}
+        isSubmitting={applyInspectionMutation.isPending}
+        errorMessage={applyInspectionMutation.error?.message}
+      />
 
       {expanded ? (
         <div className="space-y-4 p-4">
@@ -1100,11 +1146,104 @@ export function ServiceCard({
             />
           )}
 
+          <section className="space-y-3 rounded-xl border border-border bg-muted/20 p-3">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2">
+                <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Inspecciones</p>
+                  <p className="text-xs text-muted-foreground">
+                    Plantillas vinculadas a este servicio y visibles en el tab global.
+                  </p>
+                </div>
+              </div>
+              {user?.role === 'ADMIN' ? (
+                <Button size="sm" variant="outline" onClick={() => setIsInspectionPickerOpen(true)}>
+                  Añadir inspección
+                </Button>
+              ) : null}
+            </div>
+
+            {inspectionsQuery.isLoading ? (
+              <p className="text-sm text-muted-foreground">Cargando inspecciones…</p>
+            ) : null}
+
+            {linkedInspections.length === 0 && !inspectionsQuery.isLoading ? (
+              <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed bg-white px-3 py-5 text-center text-sm text-muted-foreground">
+                <ClipboardCheck className="h-5 w-5 text-muted-foreground/50" />
+                No hay inspecciones vinculadas a este servicio.
+              </div>
+            ) : null}
+
+            {linkedInspections.map((inspection: WorkOrderInspection) => {
+              const completedCount = inspection.totalItems - inspection.missingCount
+              const completedPercent = inspection.totalItems > 0
+                ? Math.round((completedCount / inspection.totalItems) * 100)
+                : 0
+              return (
+                <div key={inspection.id} className="rounded-xl border bg-white p-3 shadow-sm transition hover:border-primary/30">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-foreground">{inspection.nameSnapshot}</p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span
+                          className={
+                            inspection.status === 'COMPLETED'
+                              ? 'rounded-full bg-emerald-50 px-2 py-1 font-medium text-emerald-700 ring-1 ring-emerald-200'
+                              : 'rounded-full bg-amber-50 px-2 py-1 font-medium text-amber-700 ring-1 ring-amber-200'
+                          }
+                        >
+                          {inspection.status === 'COMPLETED' ? 'Completada' : 'En progreso'}
+                        </span>
+                        <span>{completedPercent}% completado</span>
+                        <span>{inspection.totalItems} ítems</span>
+                      </div>
+                    </div>
+                    {user?.role === 'ADMIN' ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="shrink-0"
+                        disabled={unlinkInspectionMutation.isPending}
+                        onClick={async () => {
+                          const approved = await confirm({
+                            tone: 'danger',
+                            title: 'Desvincular inspección',
+                            description: `¿Desvincular "${inspection.nameSnapshot}" de este servicio?`,
+                            confirmAction: { label: 'Desvincular', variant: 'destructive' },
+                          })
+                          if (!approved) return
+                          unlinkInspectionMutation.mutate(inspection.id)
+                        }}
+                      >
+                        Quitar
+                      </Button>
+                    ) : null}
+                  </div>
+                  <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary transition-all"
+                      style={{ width: `${completedPercent}%` }}
+                    />
+                  </div>
+                </div>
+              )
+            })}
+
+            {applyInspectionMutation.error || unlinkInspectionMutation.error || inspectionsQuery.error ? (
+              <p className="text-sm text-destructive">
+                {applyInspectionMutation.error?.message ||
+                  unlinkInspectionMutation.error?.message ||
+                  inspectionsQuery.error?.message}
+              </p>
+            ) : null}
+          </section>
+
           <ReorderableEditableTable
             icon={<Wrench className="h-4 w-4" />}
             columns={[
-              { key: 'labor', header: 'M.O.', width: '30%', minWidthPx: 220, multiline: true, cellClassName: 'min-w-0' },
-              { key: 'tags', header: 'Tags', width: '16%', minWidthPx: 140, cellClassName: 'min-w-0', hideBelow: 'xl' },
+              { key: 'labor', header: 'M.O.', width: '30%', minWidthPx: 180, multiline: true, cellClassName: 'min-w-0' },
+              { key: 'tags', header: 'Tags', width: '16%', minWidthPx: 120, cellClassName: 'min-w-0', hideBelow: 'xl' },
               { key: 'status', header: 'Estado', width: '14%', minWidthPx: 120, hideBelow: 'xl' },
               { key: 'hours', header: 'Horas', width: '8%', minWidthPx: 72 },
               { key: 'rate', header: 'Rate/hr', width: '9%', minWidthPx: 84 },
@@ -1121,8 +1260,8 @@ export function ServiceCard({
             icon={<Package className="h-4 w-4" />}
             columns={[
               { key: 'ref', header: 'Referencia', width: '18%', minWidthPx: 140 },
-              { key: 'name', header: 'Material', width: '26%', minWidthPx: 220, multiline: true, cellClassName: 'min-w-0' },
-              { key: 'tags', header: 'Tags', width: '14%', minWidthPx: 132, cellClassName: 'min-w-0', hideBelow: 'xl' },
+              { key: 'name', header: 'Material', width: '26%', minWidthPx: 180, multiline: true, cellClassName: 'min-w-0' },
+              { key: 'tags', header: 'Tags', width: '14%', minWidthPx: 112, cellClassName: 'min-w-0', hideBelow: 'xl' },
               { key: 'qty', header: 'Cantidad', width: '10%', minWidthPx: 72 },
               { key: 'price', header: 'Precio', width: '12%', minWidthPx: 84 },
               { key: 'discount', header: 'Descuento', width: '14%', minWidthPx: 72 },

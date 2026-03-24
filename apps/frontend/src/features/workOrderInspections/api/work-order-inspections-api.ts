@@ -13,9 +13,36 @@ export function applyInspectionTemplateToWorkOrderRequest(workOrderId: string, t
   })
 }
 
+export function applyInspectionTemplateToServiceRequest(
+  workOrderId: string,
+  serviceId: string,
+  templateId: string,
+) {
+  return httpRequest<WorkOrderInspection>(
+    `/work-orders/${workOrderId}/services/${serviceId}/inspections/from-template`,
+    {
+      method: 'POST',
+      body: { templateId },
+    },
+  )
+}
+
 export function deleteWorkOrderInspectionRequest(workOrderId: string, inspectionId: string) {
   return httpRequest<{ success: boolean }>(
     `/work-orders/${workOrderId}/inspections/${inspectionId}`,
+    {
+      method: 'DELETE',
+    },
+  )
+}
+
+export function unlinkServiceInspectionRequest(
+  workOrderId: string,
+  serviceId: string,
+  inspectionId: string,
+) {
+  return httpRequest<{ success: boolean }>(
+    `/work-orders/${workOrderId}/services/${serviceId}/inspections/${inspectionId}`,
     {
       method: 'DELETE',
     },

@@ -19,7 +19,6 @@ export function AppointmentVehiclePicker({
 }) {
   return (
     <EntityPicker<Vehicle>
-      label="Vehículo"
       placeholder="Seleccionar vehículo"
       value={vehicleId || null}
       items={vehicles}

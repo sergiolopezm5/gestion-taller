@@ -1,9 +1,12 @@
 import { httpRequest } from '@/shared/api/http-client'
 import type {
   ApplyServiceTemplateDto,
+  CreateWorkOrderLaborDto,
   CreateWorkOrderServiceDto,
   CreateWorkOrderServiceLaborDto,
+  ReorderWorkOrderLaborsDto,
   UpdateWorkOrderServiceDto,
+  UpdateWorkOrderLaborDto,
   UpdateWorkOrderServiceLaborDto,
   WorkOrderService,
   WorkOrderServiceLabor,
@@ -14,6 +17,10 @@ import type {
 
 export function getWorkOrderServicesRequest(workOrderId: string) {
   return httpRequest<WorkOrderService[]>(`/work-orders/${workOrderId}/services`)
+}
+
+export function getWorkOrderLaborsRequest(workOrderId: string) {
+  return httpRequest<WorkOrderServiceLabor[]>(`/work-orders/${workOrderId}/labors`)
 }
 
 export function createWorkOrderServiceRequest(workOrderId: string, payload: CreateWorkOrderServiceDto) {
@@ -89,6 +96,16 @@ export function createWorkOrderServiceLaborRequest(
   })
 }
 
+export function createWorkOrderLaborRequest(
+  workOrderId: string,
+  payload: CreateWorkOrderLaborDto,
+) {
+  return httpRequest<WorkOrderServiceLabor>(`/work-orders/${workOrderId}/labors`, {
+    method: 'POST',
+    body: payload,
+  })
+}
+
 export function updateWorkOrderServiceLaborRequest(
   workOrderId: string,
   serviceId: string,
@@ -104,6 +121,17 @@ export function updateWorkOrderServiceLaborRequest(
   )
 }
 
+export function updateWorkOrderLaborRequest(
+  workOrderId: string,
+  laborId: string,
+  payload: UpdateWorkOrderLaborDto,
+) {
+  return httpRequest<WorkOrderServiceLabor>(`/work-orders/${workOrderId}/labors/${laborId}`, {
+    method: 'PATCH',
+    body: payload,
+  })
+}
+
 export function deleteWorkOrderServiceLaborRequest(workOrderId: string, serviceId: string, laborId: string) {
   return httpRequest<{ success: boolean }>(
     `/work-orders/${workOrderId}/services/${serviceId}/labors/${laborId}`,
@@ -111,6 +139,12 @@ export function deleteWorkOrderServiceLaborRequest(workOrderId: string, serviceI
       method: 'DELETE',
     },
   )
+}
+
+export function deleteWorkOrderLaborRequest(workOrderId: string, laborId: string) {
+  return httpRequest<{ success: boolean }>(`/work-orders/${workOrderId}/labors/${laborId}`, {
+    method: 'DELETE',
+  })
 }
 
 export function reorderWorkOrderServiceLaborsRequest(
@@ -125,4 +159,14 @@ export function reorderWorkOrderServiceLaborsRequest(
       body: payload,
     },
   )
+}
+
+export function reorderWorkOrderLaborsRequest(
+  workOrderId: string,
+  payload: ReorderWorkOrderLaborsDto,
+) {
+  return httpRequest<{ success: boolean }>(`/work-orders/${workOrderId}/labors/reorder`, {
+    method: 'PATCH',
+    body: payload,
+  })
 }

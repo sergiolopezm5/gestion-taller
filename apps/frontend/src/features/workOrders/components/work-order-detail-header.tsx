@@ -1,16 +1,26 @@
-import { ArrowLeft, ChevronDown, ChevronUp, MoreHorizontal, PackagePlus, Printer, Send, MessageSquare } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { ChevronDown, ChevronLeft, ChevronUp, MoreHorizontal, PackagePlus, Printer } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import type { WorkOrderDetail } from '@/features/workOrders/model/types'
+import type { WorkOrderDetail, WorkOrderPriority } from '@/features/workOrders/model/types'
+import { WorkOrderStatusBadge } from '@/features/workOrders/components/work-order-status-badge'
 import { cn } from '@/lib/utils'
 
-function buildTitle(order: WorkOrderDetail) {
-  const plate = order.vehicle?.plate?.trim()
-  const customer = order.customer?.name?.trim()
-  if (plate && customer) return `OT ${plate} · ${customer}`
-  if (plate) return `OT ${plate}`
-  if (customer) return `OT · ${customer}`
-  return `OT ${order.internalNumber}`
+const PRIORITY_CONFIG: Record<WorkOrderPriority, { label: string; className: string } | null> = {
+  LOW: { label: 'Prioridad baja', className: 'bg-muted text-muted-foreground ring-1 ring-border' },
+  NORMAL: null,
+  HIGH: { label: 'Alta prioridad', className: 'bg-orange-50 text-orange-700 ring-1 ring-orange-200' },
+  URGENT: { label: '⚡ Urgente', className: 'bg-red-50 text-red-700 ring-1 ring-red-200' },
+}
+
+function PriorityBadge({ priority }: { priority?: WorkOrderPriority | null }) {
+  if (!priority) return null
+  const config = PRIORITY_CONFIG[priority]
+  if (!config) return null
+  return (
+    <span className={cn('inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium', config.className)}>
+      {config.label}
+    </span>
+  )
 }
 
 export function WorkOrderDetailHeader({
@@ -32,14 +42,25 @@ export function WorkOrderDetailHeader({
   onResetAutoCollapse?: () => void
   onOpenPurchaseRequest?: () => void
 }) {
+  const navigate = useNavigate()
   const isInline = variant === 'inline'
+
+  const goBack = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      navigate(-1)
+      return
+    }
+    navigate('/workflow')
+  }
 
   return (
     <header
       className={cn(
         'bg-white',
         isInline
-          ? (collapsed ? 'px-0 py-2' : 'px-0 py-3')
+          ? collapsed
+            ? 'px-0 py-2'
+            : 'px-0 py-3'
           : cn('border shadow-sm', collapsed ? 'rounded-xl px-3 py-2' : 'rounded-2xl p-4'),
       )}
     >
@@ -50,28 +71,32 @@ export function WorkOrderDetailHeader({
         )}
       >
         <div className="min-w-0">
-          <Link
-            to="/workflow"
-            className={cn(
-              'inline-flex items-center gap-2 text-muted-foreground hover:text-foreground',
-              collapsed ? 'mb-1 text-xs' : isInline ? 'mb-1.5 text-sm' : 'mb-2 text-sm',
-            )}
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Volver
-          </Link>
-          <h2
-            className={cn(
-              'font-semibold tracking-tight text-slate-900',
-              collapsed ? 'text-base md:text-lg' : isInline ? 'text-xl md:text-2xl' : 'text-xl md:text-3xl',
-            )}
-          >
-            {buildTitle(order)}
-          </h2>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={goBack}
+              className={cn('h-8 w-8 shrink-0 rounded-full', collapsed && 'h-7 w-7')}
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span className="sr-only">Volver</span>
+            </Button>
+            <h2
+              className={cn(
+                'truncate font-semibold tracking-tight text-foreground',
+                collapsed ? 'text-base md:text-lg' : isInline ? 'text-xl md:text-2xl' : 'text-xl md:text-3xl',
+              )}
+            >
+              #{order.internalNumber}
+            </h2>
+            {collapsed ? <WorkOrderStatusBadge status={order.status} showDot={false} /> : null}
+          </div>
           {!collapsed ? (
-            <p className="mt-1 text-sm text-muted-foreground">
-              #{order.internalNumber} · Estado: {order.status}
-            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-10">
+              <WorkOrderStatusBadge status={order.status} showDot={false} />
+              <PriorityBadge priority={order.priority} />
+            </div>
           ) : null}
         </div>
 
@@ -106,29 +131,11 @@ export function WorkOrderDetailHeader({
           <Button
             variant="outline"
             size="sm"
-            disabled
-            className={cn('bg-blue-50/40 text-primary', collapsed && 'hidden lg:inline-flex')}
-          >
-            <Send className="h-4 w-4" />
-            Send
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled
-            className={cn('bg-blue-50/40 text-primary', collapsed && 'hidden xl:inline-flex')}
-          >
-            <MessageSquare className="h-4 w-4" />
-            Message
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
             className={cn('bg-amber-50/40 text-amber-900', collapsed && 'hidden md:inline-flex')}
             onClick={onOpenPurchaseRequest}
           >
             <PackagePlus className="h-4 w-4" />
-            Solicitud compra
+            Solicitud de compra
           </Button>
           <Button variant="outline" size="icon" disabled className="bg-blue-50/40 text-primary">
             <MoreHorizontal className="h-4 w-4" />

@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import type { Vehicle } from '@/features/vehicles/model/types'
 import { EmptyState } from '@/shared/ui/states'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 
 const FUEL_LABELS: Record<string, string> = {
   GASOLINE: 'Gasolina',
@@ -62,9 +63,64 @@ export function VehicleList({
   onEdit?: (vehicle: Vehicle) => void
   onDelete?: (vehicle: Vehicle) => void
 }) {
+  const isMobile = useIsMobile()
+
   if (vehicles.length === 0) {
     return (
       <EmptyState title="Sin vehículos" subtitle="Registra un vehículo para continuar." />
+    )
+  }
+
+  if (isMobile) {
+    return (
+      <div className="space-y-2">
+        {vehicles.map((vehicle) => (
+          <Link
+            key={vehicle.id}
+            to={`/vehicles/${vehicle.id}`}
+            className="block rounded-lg border bg-card p-3 active:bg-muted/30"
+          >
+            <div className="flex items-start justify-between">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold font-mono">{vehicle.plate}</p>
+                <p className="mt-0.5 text-sm text-foreground">
+                  {[vehicle.brand, vehicle.model].filter(Boolean).join(' ') || '-'}
+                  {vehicle.year ? <span className="text-muted-foreground"> · {vehicle.year}</span> : null}
+                </p>
+                {vehicle.customer ? (
+                  <p className="mt-1 text-xs text-muted-foreground">{vehicle.customer.name}</p>
+                ) : null}
+                <div className="mt-1.5">
+                  <ItvBadge date={vehicle.itvExpiryDate} />
+                </div>
+              </div>
+              <div onClick={(e) => e.preventDefault()}>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem asChild>
+                      <Link to={`/vehicles/${vehicle.id}`}>Ver detalle</Link>
+                    </DropdownMenuItem>
+                    {canWrite ? (
+                      <>
+                        <DropdownMenuItem onClick={() => onEdit?.(vehicle)}>Editar</DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => onDelete?.(vehicle)} className="text-destructive focus:text-destructive">
+                          Eliminar
+                        </DropdownMenuItem>
+                      </>
+                    ) : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+          </Link>
+        ))}
+      </div>
     )
   }
 

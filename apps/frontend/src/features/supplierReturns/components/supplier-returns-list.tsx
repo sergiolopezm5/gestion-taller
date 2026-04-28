@@ -9,6 +9,7 @@ import {
 import type { SupplierReturn } from '@/features/supplierReturns/model/types'
 import { formatDateOnly } from '@/shared/lib/format'
 import { EmptyState } from '@/shared/ui/states'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 
 export function SupplierReturnsList({
   items,
@@ -25,6 +26,8 @@ export function SupplierReturnsList({
   onDelete: (item: SupplierReturn) => void
   onConfirm: (item: SupplierReturn) => void
 }) {
+  const isMobile = useIsMobile()
+
   if (items.length === 0) {
     return (
       <EmptyState
@@ -32,6 +35,64 @@ export function SupplierReturnsList({
         subtitle="Registra devoluciones para ajustar inventario y trazabilidad."
         action={canWrite ? <Button onClick={onCreate}>Nueva devolución</Button> : undefined}
       />
+    )
+  }
+
+  if (isMobile) {
+    return (
+      <div className="space-y-2">
+        {canWrite ? <Button onClick={onCreate}>Nueva devolución</Button> : null}
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className="flex items-start justify-between rounded-lg border bg-card p-3 active:bg-muted/30"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-medium">{item.internalNumber}</p>
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  {item.status}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {item.supplier?.name ?? '-'}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {formatDateOnly(item.createdAt)} · {item.lines.length} líneas
+              </p>
+            </div>
+            <div onClick={(e) => e.stopPropagation()}>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon">
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {canWrite ? (
+                    <DropdownMenuItem onClick={() => onEdit(item)}>
+                      Editar
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canWrite && item.status === 'DRAFT' ? (
+                    <DropdownMenuItem onClick={() => onConfirm(item)}>
+                      Confirmar
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canWrite ? (
+                    <DropdownMenuItem
+                      onClick={() => onDelete(item)}
+                      className="text-red-600 focus:text-red-600"
+                    >
+                      Eliminar
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        ))}
+      </div>
     )
   }
 

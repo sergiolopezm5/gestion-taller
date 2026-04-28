@@ -1,6 +1,7 @@
 import { Package, X } from 'lucide-react'
 import type { WorkOrderPart } from '@/features/workOrderParts/model/types'
 import { formatCurrency } from '@/shared/lib/format'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 
 export function WorkOrderPartsTable({
   parts,
@@ -13,6 +14,41 @@ export function WorkOrderPartsTable({
   onSelect: (part: WorkOrderPart) => void
   onDelete: (part: WorkOrderPart) => void
 }) {
+  const isMobile = useIsMobile()
+
+  if (isMobile) {
+    return (
+      <div className="space-y-2">
+        {parts.map((part) => {
+          const deleting = deletingPartId === part.id
+          return (
+            <div
+              key={part.id}
+              className="relative rounded-lg border bg-card p-3 active:bg-muted/30"
+              onClick={() => onSelect(part)}
+            >
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onDelete(part) }}
+                disabled={deleting}
+                className="absolute right-2 top-2 p-1 text-muted-foreground hover:text-destructive"
+                aria-label="Eliminar material"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              <p className="pr-6 text-sm font-medium">{part.nameSnapshot}</p>
+              <p className="text-xs text-muted-foreground">{part.referenceSnapshot ?? 'Sin referencia'}</p>
+              <div className="mt-2 flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">{part.quantity} × {formatCurrency(part.saleUnitPriceSnapshot ?? part.unitPriceSnapshot)}</span>
+                <span className="font-medium">{formatCurrency(part.subtotalSnapshot)}</span>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
+
   return (
     <div className="rounded-xl border bg-white">
       <div className="overflow-x-auto">

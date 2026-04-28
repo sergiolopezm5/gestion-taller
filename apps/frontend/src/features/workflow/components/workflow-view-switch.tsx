@@ -12,14 +12,14 @@ export function WorkflowViewSwitch({
 }) {
   return (
     <Tabs value={value} onValueChange={(next) => onValueChange(next as WorkflowViewSwitchValue)}>
-      <TabsList className="h-11 rounded-lg border bg-white/90 p-1">
-        <TabsTrigger value="columns" className="gap-2 rounded-md px-3">
+      <TabsList className="h-10 rounded-lg border bg-muted/50 p-1">
+        <TabsTrigger value="columns" className="gap-1.5 rounded-md px-2.5 data-[state=active]:bg-white data-[state=active]:shadow-sm md:gap-2 md:px-3">
           <Columns2 className="h-4 w-4" />
-          <span>Columns</span>
+          <span>Columnas</span>
         </TabsTrigger>
-        <TabsTrigger value="list" className="gap-2 rounded-md px-3">
+        <TabsTrigger value="list" className="gap-1.5 rounded-md px-2.5 data-[state=active]:bg-white data-[state=active]:shadow-sm md:gap-2 md:px-3">
           <List className="h-4 w-4" />
-          <span>List</span>
+          <span>Lista</span>
         </TabsTrigger>
       </TabsList>
     </Tabs>

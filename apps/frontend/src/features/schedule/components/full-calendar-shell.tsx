@@ -29,6 +29,7 @@ export function FullCalendarShell({
   slotMinTime,
   slotMaxTime,
   businessHours,
+  editable: editableProp = true,
   onDatesSet,
   onDateClick,
   onEventClick,
@@ -45,18 +46,27 @@ export function FullCalendarShell({
   onEventClick: (arg: any) => void
   onEventDrop: (arg: any) => void
   onEventResize: (arg: any) => void
+  editable?: boolean
 }) {
   return (
-    <div className="h-full rounded-xl border bg-card p-3 shadow-sm">
+    <div className="min-h-[400px] rounded-xl border bg-card p-3 shadow-sm md:h-full">
       <style>{`
         .fc .fc-toolbar { display:none; }
         .fc .fc-scrollgrid { border-radius: 12px; overflow: hidden; border-color: hsl(var(--border)); }
         .fc .fc-col-header-cell { background: hsl(var(--muted) / 0.35); padding: 8px 0; }
 
-        /* Month & list views: no internal scroll, rows expand to fill */
-        .fc .fc-daygrid .fc-scroller { overflow: hidden !important; }
-        .fc .fc-daygrid .fc-scroller-liquid-absolute { position: relative !important; }
-        .fc .fc-list .fc-scroller { overflow: hidden !important; }
+        /* Month & list views: no internal scroll on desktop, rows expand to fill */
+        @media (min-width: 768px) {
+          .fc .fc-daygrid .fc-scroller { overflow: hidden !important; }
+          .fc .fc-daygrid .fc-scroller-liquid-absolute { position: relative !important; }
+          .fc .fc-list .fc-scroller { overflow: hidden !important; }
+        }
+        /* Mobile: allow natural scroll */
+        @media (max-width: 767px) {
+          .fc .fc-daygrid .fc-scroller { overflow: auto !important; }
+          .fc .fc-daygrid .fc-scroller-liquid-absolute { position: relative !important; }
+          .fc .fc-list .fc-scroller { overflow: auto !important; }
+        }
 
         /* TimeGrid (week/day): internal vertical scroll within the bounded container */
         .fc .fc-timegrid .fc-scroller { overflow-y: auto !important; overflow-x: hidden !important; }
@@ -143,10 +153,10 @@ export function FullCalendarShell({
         firstDay={1}
         nowIndicator
         selectable
-        editable
-        eventStartEditable
-        eventDurationEditable
-        eventResizableFromStart
+        editable={editableProp}
+        eventStartEditable={editableProp}
+        eventDurationEditable={editableProp}
+        eventResizableFromStart={editableProp}
         dayMaxEvents
         slotMinTime={slotMinTime}
         slotMaxTime={slotMaxTime}

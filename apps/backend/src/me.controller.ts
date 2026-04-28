@@ -12,7 +12,7 @@ import {
 @Controller('me')
 export class MeController {
   @UseGuards(JwtAuthGuard, RolesGuard, TenantGuard)
-  @Roles('ADMIN', 'MECHANIC')
+  @Roles('SUPERADMIN', 'ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC')
   @Get()
   me(@CurrentUserDecorator() user: CurrentUser, @TenantId() tenantId: string) {
     return { user, tenantId };

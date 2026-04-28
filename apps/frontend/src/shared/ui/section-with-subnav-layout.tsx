@@ -21,7 +21,7 @@ export function SectionWithSubnavLayout({
       </header>
 
       <div className="grid gap-5 xl:grid-cols-[240px_minmax(0,1fr)] xl:items-start">
-        <aside className="rounded-2xl border bg-white p-3 shadow-sm xl:sticky xl:top-4">{subnav}</aside>
+        <aside className="scrollbar-hide -mx-1 overflow-x-auto rounded-2xl border bg-card p-3 shadow-sm xl:mx-0 xl:overflow-x-visible xl:sticky xl:top-4">{subnav}</aside>
         <section className="min-w-0">{children ?? <Outlet />}</section>
       </div>
     </PageContainer>

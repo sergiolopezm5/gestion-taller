@@ -4,24 +4,45 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Wrench,
-} from 'lucide-react'
-import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { cn } from '@/lib/utils'
-import type { UserRole } from '@/features/auth/model/types'
-import { APP_NAV_ITEMS, SETTINGS_NAV_ITEM, type SidebarNavChild, type SidebarNavItem } from '@/shared/ui/app-shell/navigation'
+} from "lucide-react";
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { hasRequiredRole } from "@/features/auth/lib/permissions";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+import type { UserRole } from "@/features/auth/model/types";
+import {
+  APP_NAV_ITEMS,
+  SETTINGS_NAV_ITEM,
+  type SidebarNavChild,
+  type SidebarNavItem,
+} from "@/shared/ui/app-shell/navigation";
 
 function Brand({ collapsed }: { collapsed: boolean }) {
   return (
-    <div className={cn('flex h-14 items-center border-b px-4', collapsed ? 'justify-center px-0' : 'justify-start')}>
+    <div
+      className={cn(
+        "flex h-14 items-center border-b px-4",
+        collapsed ? "justify-center px-0" : "justify-start",
+      )}
+    >
       <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground shadow-sm">
         <Wrench className="h-5 w-5" />
       </div>
-      {!collapsed ? <span className="ml-3 text-sm font-semibold tracking-tight">Gestión Taller</span> : null}
+      {!collapsed ? (
+        <span className="ml-3 text-sm font-semibold tracking-tight">
+          Gestión Taller
+        </span>
+      ) : null}
     </div>
-  )
+  );
 }
 
 function NavItems({
@@ -29,78 +50,93 @@ function NavItems({
   onNavigate,
   userRole,
 }: {
-  collapsed: boolean
-  onNavigate?: () => void
-  userRole?: UserRole
+  collapsed: boolean;
+  onNavigate?: () => void;
+  userRole?: UserRole;
 }) {
-  const isAdmin = userRole === 'ADMIN'
-  const { pathname } = useLocation()
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
+  const { pathname } = useLocation();
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
+    {},
+  );
 
   const toggleGroup = (item: SidebarNavItem) => {
     setExpandedGroups((prev) => ({
       ...prev,
       [item.to]: !prev[item.to],
-    }))
-  }
+    }));
+  };
 
   const renderChildLink = (item: SidebarNavChild, parentTo: string) => {
-    const childIsActive = pathname === item.to || pathname.startsWith(`${item.to}/`)
+    const childIsActive =
+      pathname === item.to || pathname.startsWith(`${item.to}/`);
 
     return (
       <Link
         key={item.to}
         to={item.to}
         onClick={() => {
-          setExpandedGroups((prev) => ({ ...prev, [parentTo]: true }))
-          onNavigate?.()
+          setExpandedGroups((prev) => ({ ...prev, [parentTo]: true }));
+          onNavigate?.();
         }}
         className={cn(
-          'block rounded-md px-3 py-2 text-sm transition-colors',
-          childIsActive ? 'bg-slate-100 font-medium text-slate-900' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+          "block rounded-md px-3 py-2 text-sm transition-colors",
+          childIsActive
+            ? "bg-muted font-medium text-foreground"
+            : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
         )}
       >
         {item.label}
       </Link>
-    )
-  }
+    );
+  };
 
   return (
     <nav className="flex-1 space-y-1 p-2">
-      {APP_NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin).map((item) => {
-        const Icon = item.icon
-        const hasChildren = Boolean(item.children?.length)
-        const isActive = pathname === item.to || pathname.startsWith(`${item.to}/`)
-        const hasManualExpandedState = expandedGroups[item.to] != null
+      {APP_NAV_ITEMS.filter(
+        (item) =>
+          !item.requiredRoles || hasRequiredRole(userRole, item.requiredRoles),
+      ).map((item) => {
+        const Icon = item.icon;
+        const hasChildren = Boolean(item.children?.length);
+        const isActive =
+          pathname === item.to || pathname.startsWith(`${item.to}/`);
+        const hasManualExpandedState = expandedGroups[item.to] != null;
         const isExpanded = collapsed
           ? false
           : hasChildren
             ? hasManualExpandedState
               ? expandedGroups[item.to]
               : isActive
-            : false
+            : false;
 
         return (
           <div key={item.to} className="space-y-1">
             <div
               className={cn(
-                'group flex h-10 items-center rounded-md text-sm font-medium transition-colors',
-                isActive ? 'bg-primary text-primary-foreground' : 'text-slate-700 hover:bg-slate-100',
+                "group flex h-10 items-center rounded-md text-sm font-medium transition-colors",
+                isActive
+                  ? "bg-primary text-primary-foreground"
+                  : "text-foreground/80 hover:bg-muted",
               )}
             >
               <Link
                 to={item.to}
                 onClick={() => {
                   if (hasChildren) {
-                    setExpandedGroups((prev) => ({ ...prev, [item.to]: true }))
+                    setExpandedGroups((prev) => ({ ...prev, [item.to]: true }));
                   }
-                  onNavigate?.()
+                  onNavigate?.();
                 }}
-                className={cn('flex min-w-0 flex-1 items-center', collapsed ? 'justify-center px-0' : 'gap-3 px-3')}
+                className={cn(
+                  "flex min-w-0 flex-1 items-center",
+                  collapsed ? "justify-center px-0" : "gap-3 px-3",
+                )}
                 title={collapsed ? item.label : undefined}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                {!collapsed ? <span className="truncate">{item.label}</span> : null}
+                {!collapsed ? (
+                  <span className="truncate">{item.label}</span>
+                ) : null}
               </Link>
 
               {!collapsed && hasChildren ? (
@@ -108,55 +144,75 @@ function NavItems({
                   type="button"
                   onClick={() => toggleGroup(item)}
                   className={cn(
-                    'mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors',
-                    isActive ? 'hover:bg-primary/80' : 'hover:bg-slate-200',
+                    "mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors",
+                    isActive ? "hover:bg-primary/80" : "hover:bg-muted",
                   )}
-                  aria-label={isExpanded ? `Colapsar ${item.label}` : `Expandir ${item.label}`}
+                  aria-label={
+                    isExpanded
+                      ? `Colapsar ${item.label}`
+                      : `Expandir ${item.label}`
+                  }
                   aria-expanded={isExpanded}
                 >
-                  {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                  {isExpanded ? (
+                    <ChevronDown className="h-4 w-4" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4" />
+                  )}
                 </button>
               ) : null}
             </div>
 
             {!collapsed && hasChildren && isExpanded ? (
-              <div className="ml-5 border-l border-slate-200 pl-3">
-                {item.children?.filter((child) => !child.adminOnly || isAdmin).map((child) => renderChildLink(child, item.to))}
+              <div className="ml-5 border-l border-border pl-3">
+                {item.children
+                  ?.filter(
+                    (child) =>
+                      !child.requiredRoles ||
+                      hasRequiredRole(userRole, child.requiredRoles),
+                  )
+                  .map((child) => renderChildLink(child, item.to))}
               </div>
             ) : null}
           </div>
-        )
+        );
       })}
     </nav>
-  )
+  );
 }
 
 function SettingsNavItem({
   collapsed,
   onNavigate,
 }: {
-  collapsed: boolean
-  onNavigate?: () => void
+  collapsed: boolean;
+  onNavigate?: () => void;
 }) {
-  const { pathname } = useLocation()
-  const Icon = SETTINGS_NAV_ITEM.icon
-  const isActive = pathname === SETTINGS_NAV_ITEM.to || pathname.startsWith(`${SETTINGS_NAV_ITEM.to}/`)
+  const { pathname } = useLocation();
+  const Icon = SETTINGS_NAV_ITEM.icon;
+  const isActive =
+    pathname === SETTINGS_NAV_ITEM.to ||
+    pathname.startsWith(`${SETTINGS_NAV_ITEM.to}/`);
 
   return (
     <Link
       to={SETTINGS_NAV_ITEM.to}
       onClick={onNavigate}
       className={cn(
-        'group flex h-10 items-center rounded-md px-3 text-sm font-medium transition-colors',
-        collapsed ? 'justify-center px-0' : 'gap-3',
-        isActive ? 'bg-primary text-primary-foreground' : 'text-slate-700 hover:bg-slate-100',
+        "group flex h-10 items-center rounded-md px-3 text-sm font-medium transition-colors",
+        collapsed ? "justify-center px-0" : "gap-3",
+        isActive
+          ? "bg-primary text-primary-foreground"
+          : "text-foreground/80 hover:bg-muted",
       )}
       title={collapsed ? SETTINGS_NAV_ITEM.label : undefined}
     >
       <Icon className="h-4 w-4 shrink-0" />
-      {!collapsed ? <span className="truncate">{SETTINGS_NAV_ITEM.label}</span> : null}
+      {!collapsed ? (
+        <span className="truncate">{SETTINGS_NAV_ITEM.label}</span>
+      ) : null}
     </Link>
-  )
+  );
 }
 
 export function DesktopSidebar({
@@ -164,36 +220,48 @@ export function DesktopSidebar({
   onToggle,
   userRole,
 }: {
-  collapsed: boolean
-  onToggle: () => void
-  userRole?: UserRole
+  collapsed: boolean;
+  onToggle: () => void;
+  userRole?: UserRole;
 }) {
-  const isAdmin = userRole === 'ADMIN'
+  const canSeeSettings = Boolean(
+    !SETTINGS_NAV_ITEM.requiredRoles ||
+    hasRequiredRole(userRole, SETTINGS_NAV_ITEM.requiredRoles),
+  );
 
   return (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-30 hidden border-r bg-card/95 backdrop-blur md:flex md:flex-col',
-        'transition-[width] duration-300 ease-in-out',
-        collapsed ? 'w-[72px]' : 'w-[248px]',
+        "fixed inset-y-0 left-0 z-30 hidden border-r bg-card/95 backdrop-blur md:flex md:flex-col",
+        "transition-[width] duration-300 ease-in-out",
+        collapsed ? "w-[72px]" : "w-[248px]",
       )}
     >
       <Brand collapsed={collapsed} />
       <NavItems collapsed={collapsed} userRole={userRole} />
-      <div className={cn('border-t p-2 space-y-1', collapsed ? 'flex flex-col items-center' : '')}>
-        {isAdmin ? <SettingsNavItem collapsed={collapsed} /> : null}
+      <div
+        className={cn(
+          "border-t p-2 space-y-1",
+          collapsed ? "flex flex-col items-center" : "",
+        )}
+      >
+        {canSeeSettings ? <SettingsNavItem collapsed={collapsed} /> : null}
         <Button
           variant="ghost"
-          size={collapsed ? 'icon' : 'sm'}
+          size={collapsed ? "icon" : "sm"}
           onClick={onToggle}
-          className={cn(collapsed ? '' : 'w-full justify-start gap-3')}
+          className={cn(collapsed ? "" : "w-full justify-start gap-3")}
         >
-          {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-          {!collapsed ? 'Colapsar menú' : null}
+          {collapsed ? (
+            <PanelLeftOpen className="h-4 w-4" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" />
+          )}
+          {!collapsed ? "Colapsar menú" : null}
         </Button>
       </div>
     </aside>
-  )
+  );
 }
 
 export function MobileSidebar({
@@ -201,25 +269,41 @@ export function MobileSidebar({
   onOpenChange,
   userRole,
 }: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  userRole?: UserRole
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  userRole?: UserRole;
 }) {
-  const isAdmin = userRole === 'ADMIN'
+  const canSeeSettings = Boolean(
+    !SETTINGS_NAV_ITEM.requiredRoles ||
+    hasRequiredRole(userRole, SETTINGS_NAV_ITEM.requiredRoles),
+  );
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="left" className="w-[248px] p-0">
         <SheetHeader className="sr-only">
           <SheetTitle>Navegación principal</SheetTitle>
-          <SheetDescription>Selecciona una sección del sistema.</SheetDescription>
+          <SheetDescription>
+            Selecciona una sección del sistema.
+          </SheetDescription>
         </SheetHeader>
         <div className="flex h-full flex-col">
           <Brand collapsed={false} />
-          <NavItems collapsed={false} onNavigate={() => onOpenChange(false)} userRole={userRole} />
-          <div className="border-t p-2">{isAdmin ? <SettingsNavItem collapsed={false} onNavigate={() => onOpenChange(false)} /> : null}</div>
+          <NavItems
+            collapsed={false}
+            onNavigate={() => onOpenChange(false)}
+            userRole={userRole}
+          />
+          <div className="border-t p-2">
+            {canSeeSettings ? (
+              <SettingsNavItem
+                collapsed={false}
+                onNavigate={() => onOpenChange(false)}
+              />
+            ) : null}
+          </div>
         </div>
       </SheetContent>
     </Sheet>
-  )
+  );
 }

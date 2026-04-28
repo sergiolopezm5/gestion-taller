@@ -37,32 +37,34 @@ export function InspectionItemRow({
   }
 
   return (
-    <div className="rounded-2xl border bg-white p-4 shadow-sm">
-      <div className="flex items-start gap-3">
-        <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-[11px] font-semibold text-slate-600">
+    <div className="rounded-2xl border bg-white p-3 shadow-sm md:p-4">
+      <div className="flex items-start gap-2 md:gap-3">
+        <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-[11px] font-semibold text-muted-foreground">
           {itemNumber}
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate font-medium text-slate-900">{item.titleSnapshot}</p>
-              {item.descriptionSnapshot ? (
-                <p className="mt-1 text-sm text-muted-foreground">{item.descriptionSnapshot}</p>
-              ) : null}
+          <div className="space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="line-clamp-2 font-medium text-foreground md:truncate">{item.titleSnapshot}</p>
+                {item.descriptionSnapshot ? (
+                  <p className="mt-0.5 text-sm text-muted-foreground">{item.descriptionSnapshot}</p>
+                ) : null}
+              </div>
+              <InspectionItemActionsMenu onReset={onReset} disabled={disabled} />
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex items-center gap-1.5 md:gap-2">
               <InspectionItemStatusPicker
                 value={item.rating}
                 onChange={(rating) => onUpdate({ rating })}
                 disabled={disabled}
               />
-              <InspectionItemActionsMenu onReset={onReset} disabled={disabled} />
             </div>
           </div>
 
-          <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
+          <div className="mt-3 rounded-2xl border border-border bg-muted/40 p-3">
             <textarea
               value={noteDraft}
               onChange={(event) => setNoteDraft(event.target.value)}

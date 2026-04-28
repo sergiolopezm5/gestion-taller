@@ -14,6 +14,7 @@ import {
 } from '@dnd-kit/sortable'
 import { GripVertical, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { cn } from '@/lib/utils'
 
 type BreakpointKey = 'xl' | 'lg' | 'md' | 'sm'
@@ -38,7 +39,7 @@ export type EditableTableColumn = {
   className?: string
 }
 
-type TableRow = {
+export type TableRow = {
   id: string
   cells: ReactNode[]
   onClick?: () => void
@@ -127,6 +128,57 @@ function SortableRow({
   )
 }
 
+function SortableMobileCard({
+  row,
+  mobileCardRenderer,
+}: {
+  row: TableRow
+  mobileCardRenderer: (row: TableRow) => ReactNode
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: row.id,
+  })
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: transform
+          ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)`
+          : undefined,
+        transition,
+      }}
+      className={cn('group relative', isDragging && 'z-10 opacity-80')}
+    >
+      <div className="relative rounded-lg border bg-card p-3 active:bg-muted/30">
+        <button
+          type="button"
+          className="absolute left-1 top-1/2 -translate-y-1/2 touch-none p-1 text-muted-foreground"
+          {...attributes}
+          {...listeners}
+          aria-label="Reordenar fila"
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
+        {row.onDelete ? (
+          <button
+            type="button"
+            onClick={() => row.onDelete?.()}
+            disabled={row.deleting}
+            className="absolute right-2 top-2 p-1 text-muted-foreground"
+            aria-label="Eliminar"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        ) : null}
+        <div className="pl-5 pr-5" onClick={() => row.onClick?.()}>
+          {mobileCardRenderer(row)}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function ReorderableEditableTable({
   icon,
   columns,
@@ -141,6 +193,7 @@ export function ReorderableEditableTable({
   hideDragHandleUntilHover = true,
   allowHorizontalScrollFallback = true,
   responsiveMode = 'hide-secondary',
+  mobileCardRenderer,
 }: {
   title?: ReactNode
   icon?: ReactNode
@@ -156,9 +209,11 @@ export function ReorderableEditableTable({
   hideDragHandleUntilHover?: boolean
   allowHorizontalScrollFallback?: boolean
   responsiveMode?: 'hide-secondary' | 'scroll' | 'expandable'
+  mobileCardRenderer?: (row: TableRow) => ReactNode
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
   const rowIds = rows.map((row) => row.id)
+  const isMobile = useIsMobile()
   const [viewportWidth, setViewportWidth] = useState<number | null>(null)
 
   useEffect(() => {
@@ -194,6 +249,35 @@ export function ReorderableEditableTable({
     const [moved] = next.splice(from, 1)
     next.splice(to, 0, moved)
     onReorder?.(next)
+  }
+
+  if (isMobile && mobileCardRenderer) {
+    return (
+      <div className="rounded-xl border bg-white">
+        <div className="space-y-2 p-2">
+          {rows.length === 0 && placeholderRow ? (
+            <div className="px-2 py-4 text-center text-sm text-muted-foreground">Sin elementos</div>
+          ) : null}
+          {rows.length > 0 ? (
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+              <SortableContext items={rowIds} strategy={verticalListSortingStrategy}>
+                {rows.map((row) => (
+                  <SortableMobileCard
+                    key={row.id}
+                    row={row}
+                    mobileCardRenderer={mobileCardRenderer}
+                  />
+                ))}
+              </SortableContext>
+            </DndContext>
+          ) : null}
+          <Button className="w-full text-primary" type="button" variant="ghost" size="sm" onClick={onAdd}>
+            <Plus className="h-4 w-4 text-primary" />
+            {addLabel}
+          </Button>
+        </div>
+      </div>
+    )
   }
 
   return (

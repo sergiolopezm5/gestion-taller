@@ -43,7 +43,7 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
   const payload = text ? (safeJsonParse(text) ?? text) : undefined
 
   if (!response.ok) {
-    const message = getErrorMessage(payload) || `Request failed with status ${response.status}`
+    const message = extractPayloadMessage(payload) || `Request failed with status ${response.status}`
     throw new ApiError(message, response.status, payload)
   }
 
@@ -58,7 +58,13 @@ function safeJsonParse(value: string) {
   }
 }
 
-function getErrorMessage(payload: unknown) {
+export function getErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) return extractPayloadMessage(error.payload) || error.message
+  if (error instanceof Error) return error.message
+  return extractPayloadMessage(error) || 'Error desconocido'
+}
+
+function extractPayloadMessage(payload: unknown) {
   if (!payload || typeof payload !== 'object') return null
 
   const candidate = payload as Record<string, unknown>

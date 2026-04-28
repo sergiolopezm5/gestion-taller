@@ -85,7 +85,7 @@ function priorityClasses(priority: WorkflowCard['priority']) {
 
 function Row({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex items-start gap-2 text-sm text-slate-700">
+    <div className="flex items-start gap-2 text-sm text-foreground">
       <span className="mt-0.5 text-muted-foreground">{icon}</span>
       <span className="min-w-0 leading-5">{children}</span>
     </div>
@@ -231,7 +231,7 @@ export function AddTagMenu({
           onClick={(event) => event.stopPropagation()}
         >
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-slate-700">Añadir tag</p>
+            <p className="text-xs font-semibold text-foreground">Añadir tag</p>
             <Input
               autoFocus
               value={value}
@@ -250,7 +250,7 @@ export function AddTagMenu({
           </div>
 
           <div className="space-y-1">
-            <p className="text-xs font-medium text-slate-700">Color</p>
+            <p className="text-xs font-medium text-foreground">Color</p>
             <div className="grid grid-cols-5 gap-2">
               {WORKFLOW_TAG_COLORS.map((color) => {
                 const selected = selectedColor === color.key
@@ -260,7 +260,7 @@ export function AddTagMenu({
                     type="button"
                     className={cn(
                       'flex h-9 items-center justify-center rounded-md border bg-white transition',
-                      selected ? 'border-primary ring-2 ring-primary/20' : 'border-slate-200 hover:border-slate-300',
+                      selected ? 'border-primary ring-2 ring-primary/20' : 'border-border hover:border-border/80',
                     )}
                     onPointerDown={(event) => stopCardPropagation(event)}
                     onClick={(event) => {
@@ -277,7 +277,7 @@ export function AddTagMenu({
             </div>
           </div>
 
-          <div className="rounded-md border bg-slate-50 p-2">
+          <div className="rounded-md border bg-muted/50 p-2">
             <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Preview</p>
             <TagChip tag={value.trim() || 'Nuevo tag'} colorKey={selectedColor} editable={false} />
           </div>
@@ -346,7 +346,7 @@ export function WorkOrderWorkflowCard({
       )}
     >
       <header>
-        <h3 className={cn('font-semibold text-slate-900', mode === 'CONDENSED' ? 'text-sm leading-5' : 'text-base leading-6')}>
+        <h3 className={cn('font-semibold text-foreground', mode === 'CONDENSED' ? 'text-sm leading-5' : 'text-base leading-6')}>
           {title}
         </h3>
       </header>
@@ -424,7 +424,7 @@ export function WorkOrderWorkflowCard({
       {hasActionFooter ? (
         <footer className="border-t pt-2.5">
           <div className="flex items-center justify-end gap-2 text-muted-foreground">
-            <CircleCheckBig className={cn('h-5 w-5', card.consentGiven ? 'text-emerald-600' : 'text-slate-400')} />
+            <CircleCheckBig className={cn('h-5 w-5', card.consentGiven ? 'text-emerald-600' : 'text-muted-foreground/50')} />
           </div>
         </footer>
       ) : null}

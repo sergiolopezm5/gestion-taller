@@ -1,4 +1,5 @@
 import { useMemo, useState, type MouseEventHandler } from 'react'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import {
   createColumnHelper,
   flexRender,
@@ -48,7 +49,7 @@ function SortHeader({
       type="button"
       onClick={onClick}
       disabled={!onClick}
-      className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-900"
+      className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground"
     >
       <span>{label}</span>
       {sorted === 'asc' ? (
@@ -215,7 +216,7 @@ export function WorkflowListTable({
           />
         ),
         cell: ({ row }) => (
-          <span className={row.original.consentGiven ? 'text-emerald-700' : 'text-slate-500'}>
+          <span className={row.original.consentGiven ? 'text-emerald-700' : 'text-muted-foreground'}>
             {row.original.consentGiven ? 'Firmado' : 'Pendiente'}
           </span>
         ),
@@ -275,6 +276,8 @@ export function WorkflowListTable({
     onVisibleColumnsChange([...visibleColumns, key])
   }
 
+  const isMobile = useIsMobile()
+
   if (items.length === 0) {
     return <EmptyState title="No hay órdenes" subtitle="No hay resultados para la búsqueda actual." />
   }
@@ -282,45 +285,83 @@ export function WorkflowListTable({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-end">
-        <WorkflowListColumnsMenu
-          columns={WORKFLOW_LIST_COLUMNS}
-          visibleColumnKeys={visibleColumns}
-          onToggleColumn={handleToggleColumn}
-        />
+        {!isMobile && (
+          <WorkflowListColumnsMenu
+            columns={WORKFLOW_LIST_COLUMNS}
+            visibleColumnKeys={visibleColumns}
+            onToggleColumn={handleToggleColumn}
+          />
+        )}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[980px] text-sm">
-          <thead className="border-b bg-slate-50/80 text-left">
-            {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <th key={header.id} className="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {table.getRowModel().rows.map((row) => (
-              <tr
-                key={row.id}
-                onClick={() => onRowClick(row.original.id)}
-                className="cursor-pointer border-b last:border-b-0 hover:bg-slate-50"
-              >
-                {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id} className="px-3 py-3 align-top text-slate-700">
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {isMobile ? (
+        <div className="space-y-2">
+          {items.map((item) => (
+            <div
+              key={item.id}
+              onClick={() => onRowClick(item.id)}
+              className="cursor-pointer rounded-xl border bg-card p-3 active:bg-muted/40"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-primary">{item.internalNumber}</span>
+                <WorkOrderStatusBadge status={item.status} />
+              </div>
+              <p className="mt-1 truncate text-sm font-medium">{item.customer?.name ?? 'Pendiente asignar'}</p>
+              <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                <span>{item.vehicle?.plate ?? 'Sin matrícula'}</span>
+                <span>·</span>
+                <span>{getVehicleBrandModel(item)}</span>
+              </div>
+              {item.tags.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {item.tags.map((tag) => (
+                    <TagChip
+                      key={tag}
+                      tag={tag}
+                      colorKey={item.tagColors?.[tag] as WorkflowTagColorKey | undefined}
+                      editable={false}
+                    />
+                  ))}
+                </div>
+              )}
+              <p className="mt-1 text-xs text-muted-foreground">{formatDate(item.createdAt)}</p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full min-w-[980px] text-sm">
+            <thead className="border-b bg-muted/50 text-left">
+              {table.getHeaderGroups().map((headerGroup) => (
+                <tr key={headerGroup.id}>
+                  {headerGroup.headers.map((header) => (
+                    <th key={header.id} className="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(header.column.columnDef.header, header.getContext())}
+                    </th>
+                  ))}
+                </tr>
+              ))}
+            </thead>
+            <tbody>
+              {table.getRowModel().rows.map((row) => (
+                <tr
+                  key={row.id}
+                  onClick={() => onRowClick(row.original.id)}
+                  className="cursor-pointer border-b last:border-b-0 hover:bg-muted/30"
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <td key={cell.id} className="px-3 py-3 align-top text-foreground">
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }

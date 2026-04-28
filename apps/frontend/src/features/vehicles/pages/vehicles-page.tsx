@@ -1,50 +1,51 @@
-import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button } from '@/components/ui/button'
-import { getCustomersRequest } from '@/features/customers/api/customers-api'
-import type { Customer } from '@/features/customers/model/types'
-import { useAuth } from '@/features/auth/model/auth-store'
-import { queryKeys } from '@/shared/api/query-keys'
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { getCustomersRequest } from "@/features/customers/api/customers-api";
+import type { Customer } from "@/features/customers/model/types";
+import { useAuth } from "@/features/auth/model/auth-store";
+import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
+import { queryKeys } from "@/shared/api/query-keys";
 import {
   deleteVehicleRequest,
   getVehiclesRequest,
-} from '@/features/vehicles/api/vehicles-api'
-import { CreateVehicleForm } from '@/features/vehicles/components/create-vehicle-form'
-import { VehicleList } from '@/features/vehicles/components/vehicle-list'
-import type { Vehicle } from '@/features/vehicles/model/types'
-import { FormModal } from '@/shared/ui/form-modal'
-import { PageContainer } from '@/shared/ui/page-container'
-import { ErrorState, LoadingState } from '@/shared/ui/states'
+} from "@/features/vehicles/api/vehicles-api";
+import { CreateVehicleForm } from "@/features/vehicles/components/create-vehicle-form";
+import { VehicleList } from "@/features/vehicles/components/vehicle-list";
+import type { Vehicle } from "@/features/vehicles/model/types";
+import { FormModal } from "@/shared/ui/form-modal";
+import { PageContainer } from "@/shared/ui/page-container";
+import { ErrorState, LoadingState } from "@/shared/ui/states";
 
 export function VehiclesPage() {
-  const { user } = useAuth()
-  const canWrite = user?.role === 'ADMIN'
-  const queryClient = useQueryClient()
+  const { user } = useAuth();
+  const canWrite = canWriteAdminFeatures(user?.role);
+  const queryClient = useQueryClient();
 
-  const [filterCustomerId, setFilterCustomerId] = useState('')
-  const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [filterCustomerId, setFilterCustomerId] = useState("");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
 
-  const [isCreateOpen, setIsCreateOpen] = useState(false)
-  const [isCreateSubmitting, setIsCreateSubmitting] = useState(false)
-  const [createError, setCreateError] = useState<string>()
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isCreateSubmitting, setIsCreateSubmitting] = useState(false);
+  const [createError, setCreateError] = useState<string>();
 
-  const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null)
-  const [isEditOpen, setIsEditOpen] = useState(false)
-  const [editIsSubmitting, setEditIsSubmitting] = useState(false)
-  const [editError, setEditError] = useState<string>()
+  const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editIsSubmitting, setEditIsSubmitting] = useState(false);
+  const [editError, setEditError] = useState<string>();
 
-  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
-    clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => setDebouncedSearch(search), 300)
-    return () => clearTimeout(timerRef.current)
-  }, [search])
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timerRef.current);
+  }, [search]);
 
   const customersQuery = useQuery({
     queryKey: queryKeys.customers(),
     queryFn: () => getCustomersRequest(),
-  })
+  });
 
   const vehiclesQuery = useQuery({
     queryKey: queryKeys.vehicles({
@@ -56,14 +57,15 @@ export function VehiclesPage() {
         customerId: filterCustomerId || undefined,
         search: debouncedSearch || undefined,
       }),
-  })
+  });
 
   const deleteMutation = useMutation({
     mutationFn: deleteVehicleRequest,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.vehicles() }),
-  })
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.vehicles() }),
+  });
 
-  const customers: Customer[] = customersQuery.data ?? []
+  const customers: Customer[] = customersQuery.data ?? [];
 
   return (
     <PageContainer className="space-y-4">
@@ -92,7 +94,10 @@ export function VehiclesPage() {
           </select>
 
           {canWrite ? (
-            <Button onClick={() => setIsCreateOpen(true)} disabled={customers.length === 0}>
+            <Button
+              onClick={() => setIsCreateOpen(true)}
+              disabled={customers.length === 0}
+            >
               Nuevo vehículo
             </Button>
           ) : null}
@@ -103,10 +108,10 @@ export function VehiclesPage() {
       <FormModal
         open={isCreateOpen}
         onOpenChange={(open) => {
-          setIsCreateOpen(open)
+          setIsCreateOpen(open);
           if (!open) {
-            setCreateError(undefined)
-            setIsCreateSubmitting(false)
+            setCreateError(undefined);
+            setIsCreateSubmitting(false);
           }
         }}
         title="Nuevo vehículo"
@@ -122,8 +127,8 @@ export function VehiclesPage() {
           formId="create-vehicle-modal-form"
           hideSubmitButton
           onSuccess={() => {
-            setIsCreateOpen(false)
-            setCreateError(undefined)
+            setIsCreateOpen(false);
+            setCreateError(undefined);
           }}
           onSubmittingChange={setIsCreateSubmitting}
           onErrorMessageChange={setCreateError}
@@ -134,11 +139,11 @@ export function VehiclesPage() {
       <FormModal
         open={isEditOpen}
         onOpenChange={(open) => {
-          setIsEditOpen(open)
+          setIsEditOpen(open);
           if (!open) {
-            setEditingVehicle(null)
-            setEditError(undefined)
-            setEditIsSubmitting(false)
+            setEditingVehicle(null);
+            setEditError(undefined);
+            setEditIsSubmitting(false);
           }
         }}
         title="Editar vehículo"
@@ -156,9 +161,9 @@ export function VehiclesPage() {
             hideSubmitButton
             initialData={editingVehicle}
             onSuccess={() => {
-              setIsEditOpen(false)
-              setEditingVehicle(null)
-              setEditError(undefined)
+              setIsEditOpen(false);
+              setEditingVehicle(null);
+              setEditError(undefined);
             }}
             onSubmittingChange={setEditIsSubmitting}
             onErrorMessageChange={setEditError}
@@ -169,23 +174,31 @@ export function VehiclesPage() {
       {customersQuery.isLoading || vehiclesQuery.isLoading ? (
         <LoadingState label="Cargando vehículos..." />
       ) : null}
-      {customersQuery.error ? <ErrorState message={customersQuery.error.message} /> : null}
-      {vehiclesQuery.error ? <ErrorState message={vehiclesQuery.error.message} /> : null}
+      {customersQuery.error ? (
+        <ErrorState message={customersQuery.error.message} />
+      ) : null}
+      {vehiclesQuery.error ? (
+        <ErrorState message={vehiclesQuery.error.message} />
+      ) : null}
       {vehiclesQuery.data ? (
         <VehicleList
           vehicles={vehiclesQuery.data}
           canWrite={canWrite}
           onEdit={(v) => {
-            setEditingVehicle(v)
-            setIsEditOpen(true)
+            setEditingVehicle(v);
+            setIsEditOpen(true);
           }}
           onDelete={(v) => {
-            if (window.confirm(`¿Eliminar el vehículo ${v.plate}? Esta acción no se puede deshacer.`)) {
-              deleteMutation.mutate(v.id)
+            if (
+              window.confirm(
+                `¿Eliminar el vehículo ${v.plate}? Esta acción no se puede deshacer.`,
+              )
+            ) {
+              deleteMutation.mutate(v.id);
             }
           }}
         />
       ) : null}
     </PageContainer>
-  )
+  );
 }

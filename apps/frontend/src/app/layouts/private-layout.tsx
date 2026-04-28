@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '@/features/auth/model/auth-store'
 import { DesktopSidebar, MobileSidebar } from '@/shared/ui/app-shell/sidebar'
+import { MobileBottomNav } from '@/shared/ui/app-shell/mobile-bottom-nav'
 import { Topbar } from '@/shared/ui/app-shell/topbar'
 import { cn } from '@/lib/utils'
 
@@ -17,7 +18,7 @@ export function PrivateLayout() {
   }, [location.pathname, location.search])
 
   return (
-    <div className="min-h-screen h-dvh overflow-hidden bg-app text-slate-900">
+    <div className="min-h-dvh bg-app text-foreground md:h-dvh md:overflow-hidden">
       <DesktopSidebar
         collapsed={collapsed}
         onToggle={() => setCollapsed((prev) => !prev)}
@@ -27,7 +28,7 @@ export function PrivateLayout() {
 
       <div
         className={cn(
-          'min-h-screen h-dvh min-w-0 overflow-hidden transition-[margin] duration-300 ease-in-out md:flex md:flex-col',
+          'flex min-h-dvh min-w-0 flex-col transition-[margin] duration-300 ease-in-out md:h-dvh md:overflow-hidden',
           collapsed ? 'md:ml-[72px]' : 'md:ml-[248px]',
         )}
       >
@@ -39,10 +40,12 @@ export function PrivateLayout() {
           onLogout={logout}
         />
 
-        <main ref={scrollContainerRef} className="flex-1 min-h-0 min-w-0 overflow-y-auto">
+        <main ref={scrollContainerRef} className="flex-1 min-h-0 min-w-0 overflow-y-auto pb-14 md:pb-0">
           <Outlet />
         </main>
       </div>
+
+      <MobileBottomNav userRole={user?.role} onOpenMenu={() => setMobileOpen(true)} />
     </div>
   )
 }

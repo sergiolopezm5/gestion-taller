@@ -1,33 +1,34 @@
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { useAuth } from '@/features/auth/model/auth-store'
-import { getSuppliersRequest } from '@/features/suppliers/api/suppliers-api'
-import { CreateSupplierForm } from '@/features/suppliers/components/create-supplier-form'
-import { SuppliersList } from '@/features/suppliers/components/suppliers-list'
-import { InventoryTabShell } from '@/features/inventory/components/inventory-tab-shell'
-import { queryKeys } from '@/shared/api/query-keys'
-import { FormModal } from '@/shared/ui/form-modal'
-import { ErrorState, LoadingState } from '@/shared/ui/states'
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/features/auth/model/auth-store";
+import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
+import { getSuppliersRequest } from "@/features/suppliers/api/suppliers-api";
+import { CreateSupplierForm } from "@/features/suppliers/components/create-supplier-form";
+import { SuppliersList } from "@/features/suppliers/components/suppliers-list";
+import { InventoryTabShell } from "@/features/inventory/components/inventory-tab-shell";
+import { queryKeys } from "@/shared/api/query-keys";
+import { FormModal } from "@/shared/ui/form-modal";
+import { ErrorState, LoadingState } from "@/shared/ui/states";
 
 export function SuppliersListPage() {
-  const { user } = useAuth()
-  const canWrite = user?.role === 'ADMIN'
-  const [isCreateOpen, setIsCreateOpen] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string>()
-  const [submitDisabled, setSubmitDisabled] = useState(true)
+  const { user } = useAuth();
+  const canWrite = canWriteAdminFeatures(user?.role);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string>();
+  const [submitDisabled, setSubmitDisabled] = useState(true);
 
   const suppliersQuery = useQuery({
-    queryKey: queryKeys.suppliers('all'),
-    queryFn: () => getSuppliersRequest('all'),
-  })
+    queryKey: queryKeys.suppliers("all"),
+    queryFn: () => getSuppliersRequest("all"),
+  });
 
   if (suppliersQuery.isLoading) {
-    return <LoadingState label="Cargando proveedores..." />
+    return <LoadingState label="Cargando proveedores..." />;
   }
 
   if (suppliersQuery.error) {
-    return <ErrorState message={suppliersQuery.error.message} />
+    return <ErrorState message={suppliersQuery.error.message} />;
   }
 
   return (
@@ -38,10 +39,10 @@ export function SuppliersListPage() {
       <FormModal
         open={isCreateOpen}
         onOpenChange={(open) => {
-          setIsCreateOpen(open)
+          setIsCreateOpen(open);
           if (!open) {
-            setErrorMessage(undefined)
-            setIsSubmitting(false)
+            setErrorMessage(undefined);
+            setIsSubmitting(false);
           }
         }}
         title="Nuevo proveedor"
@@ -52,8 +53,8 @@ export function SuppliersListPage() {
         submitDisabled={submitDisabled}
         errorMessage={errorMessage}
         onCancel={() => {
-          setErrorMessage(undefined)
-          setIsSubmitting(false)
+          setErrorMessage(undefined);
+          setIsSubmitting(false);
         }}
       >
         {canWrite ? (
@@ -61,9 +62,9 @@ export function SuppliersListPage() {
             formId="create-supplier-modal-form"
             hideSubmitButton
             onSuccess={() => {
-              setIsCreateOpen(false)
-              setErrorMessage(undefined)
-              setIsSubmitting(false)
+              setIsCreateOpen(false);
+              setErrorMessage(undefined);
+              setIsSubmitting(false);
             }}
             onSubmittingChange={setIsSubmitting}
             onErrorMessageChange={setErrorMessage}
@@ -78,5 +79,5 @@ export function SuppliersListPage() {
         onCreate={() => setIsCreateOpen(true)}
       />
     </InventoryTabShell>
-  )
+  );
 }

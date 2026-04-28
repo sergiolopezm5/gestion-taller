@@ -20,14 +20,14 @@ export function InspectionStatusChip({
         type="button"
         onClick={() => onClick(filter)}
         className={cn(
-          'inline-flex min-w-[104px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors',
+          'inline-flex min-w-[80px] items-center justify-between gap-1.5 rounded-xl border px-2 py-2 text-left text-xs font-medium transition-colors md:min-w-[104px] md:gap-2 md:px-3',
           active
             ? 'border-primary/30 bg-primary/10 text-primary ring-1 ring-primary/20'
-            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+            : 'border-border bg-card text-foreground hover:bg-muted/50',
         )}
       >
         <span>Todos</span>
-        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">
+        <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
           {count}
         </span>
       </button>
@@ -42,7 +42,7 @@ export function InspectionStatusChip({
       type="button"
       onClick={() => onClick(filter)}
       className={cn(
-        'inline-flex min-w-[132px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors',
+        'inline-flex min-w-[80px] items-center justify-between gap-1.5 rounded-xl border px-2 py-2 text-left text-xs font-medium transition-colors md:min-w-[132px] md:gap-2 md:px-3',
         active ? meta.activeChipClassName : meta.chipClassName,
       )}
     >

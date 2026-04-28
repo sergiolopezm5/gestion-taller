@@ -1,8 +1,11 @@
-import { useAuth } from '@/features/auth/model/auth-store'
-import { InventoryLowStockSection } from '@/features/inventory/components/inventory-low-stock-section'
+import { useAuth } from "@/features/auth/model/auth-store";
+import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
+import { InventoryLowStockSection } from "@/features/inventory/components/inventory-low-stock-section";
 
 export function InventoryLowStockPage() {
-  const { user } = useAuth()
+  const { user } = useAuth();
 
-  return <InventoryLowStockSection canWrite={user?.role === 'ADMIN'} />
+  return (
+    <InventoryLowStockSection canWrite={canWriteAdminFeatures(user?.role)} />
+  );
 }

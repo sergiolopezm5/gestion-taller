@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getWorkOrderProcurementSummaryRequest } from '@/features/workOrders/api/work-orders-api'
 import { queryKeys } from '@/shared/api/query-keys'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { formatDateOnly, formatDecimal } from '@/shared/lib/format'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 
@@ -48,6 +49,7 @@ export function WorkOrderProcurementTab({
   canCreatePurchaseRequest: boolean
   onCreatePurchaseRequest: () => void
 }) {
+  const isMobile = useIsMobile()
   const [search, setSearch] = useState('')
 
   const summaryQuery = useQuery({
@@ -169,7 +171,7 @@ export function WorkOrderProcurementTab({
 
       {purchaseRequests.map((request) => (
         <article key={request.id} className="rounded-2xl border bg-white p-4 shadow-sm">
-          <div className="mb-3 grid gap-2 md:grid-cols-4">
+          <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4">
             <HeaderInfo label="Solicitud" value={request.internalNumber} />
             <HeaderInfo label="Estado" value={request.status} />
             <HeaderInfo label="Solicitada" value={formatDateOnly(request.requestedAt ?? request.createdAt)} />
@@ -182,68 +184,103 @@ export function WorkOrderProcurementTab({
             </p>
           ) : null}
 
-          <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full table-fixed text-sm">
-              <colgroup>
-                <col style={{ width: '12%' }} />
-                <col style={{ width: '24%' }} />
-                <col style={{ width: '9%' }} />
-                <col style={{ width: '9%' }} />
-                <col style={{ width: '9%' }} />
-                <col style={{ width: '9%' }} />
-                <col style={{ width: '14%' }} />
-                <col style={{ width: '14%' }} />
-              </colgroup>
-              <thead className="bg-muted/40 text-left">
-                <tr>
-                  <th className="px-3 py-2">Referencia</th>
-                  <th className="px-3 py-2">Material</th>
-                  <th className="px-3 py-2">Solicitada</th>
-                  <th className="px-3 py-2">Pedida</th>
-                  <th className="px-3 py-2">Recibida</th>
-                  <th className="px-3 py-2">Pendiente</th>
-                  <th className="px-3 py-2">Estado línea</th>
-                  <th className="px-3 py-2">Pedidos</th>
-                </tr>
-              </thead>
-              <tbody>
-                {request.lines.map((line) => (
-                  <tr key={line.id} className="border-t align-top">
-                    <td className="max-w-0 truncate px-3 py-2">{line.estimatedReference ?? '-'}</td>
-                    <td className="max-w-0 truncate px-3 py-2 font-medium">{line.description}</td>
-                    <td className="px-3 py-2">{formatDecimal(line.requestedQuantity, 3)}</td>
-                    <td className="px-3 py-2">{formatDecimal(line.orderedQuantity, 3)}</td>
-                    <td className="px-3 py-2">{formatDecimal(line.receivedQuantity, 3)}</td>
-                    <td className="px-3 py-2">{formatDecimal(line.pendingQuantity, 3)}</td>
-                    <td className="px-3 py-2">
-                      <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${lineStatusBadge(line.status)}`}>
-                        {lineStatusLabel(line.status)}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2">
-                      {line.linkedPurchaseOrders.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {line.linkedPurchaseOrders.map((order) => (
-                            <span key={order.id} className="inline-flex rounded-full border bg-muted/20 px-2 py-0.5 text-xs">
-                              {order.internalNumber}
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Sin pedido</span>
-                      )}
-                    </td>
+          {isMobile ? (
+            <div className="space-y-2">
+              {request.lines.map((line) => (
+                <div key={line.id} className="rounded-lg border bg-card p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">{line.description}</p>
+                      {line.estimatedReference ? (
+                        <p className="text-xs text-muted-foreground">{line.estimatedReference}</p>
+                      ) : null}
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${lineStatusBadge(line.status)}`}>
+                      {lineStatusLabel(line.status)}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span>Sol: {formatDecimal(line.requestedQuantity, 3)}</span>
+                    <span>Ped: {formatDecimal(line.orderedQuantity, 3)}</span>
+                    <span>Rec: {formatDecimal(line.receivedQuantity, 3)}</span>
+                    <span>Pend: {formatDecimal(line.pendingQuantity, 3)}</span>
+                  </div>
+                  {line.linkedPurchaseOrders.length > 0 ? (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {line.linkedPurchaseOrders.map((order) => (
+                        <span key={order.id} className="inline-flex rounded-full border bg-muted/20 px-2 py-0.5 text-xs">
+                          {order.internalNumber}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border">
+              <table className="w-full table-fixed text-sm">
+                <colgroup>
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '24%' }} />
+                  <col style={{ width: '9%' }} />
+                  <col style={{ width: '9%' }} />
+                  <col style={{ width: '9%' }} />
+                  <col style={{ width: '9%' }} />
+                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '14%' }} />
+                </colgroup>
+                <thead className="bg-muted/40 text-left">
+                  <tr>
+                    <th className="px-3 py-2">Referencia</th>
+                    <th className="px-3 py-2">Material</th>
+                    <th className="px-3 py-2">Solicitada</th>
+                    <th className="px-3 py-2">Pedida</th>
+                    <th className="px-3 py-2">Recibida</th>
+                    <th className="px-3 py-2">Pendiente</th>
+                    <th className="px-3 py-2">Estado línea</th>
+                    <th className="px-3 py-2">Pedidos</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {request.lines.map((line) => (
+                    <tr key={line.id} className="border-t align-top">
+                      <td className="max-w-0 truncate px-3 py-2">{line.estimatedReference ?? '-'}</td>
+                      <td className="max-w-0 truncate px-3 py-2 font-medium">{line.description}</td>
+                      <td className="px-3 py-2">{formatDecimal(line.requestedQuantity, 3)}</td>
+                      <td className="px-3 py-2">{formatDecimal(line.orderedQuantity, 3)}</td>
+                      <td className="px-3 py-2">{formatDecimal(line.receivedQuantity, 3)}</td>
+                      <td className="px-3 py-2">{formatDecimal(line.pendingQuantity, 3)}</td>
+                      <td className="px-3 py-2">
+                        <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${lineStatusBadge(line.status)}`}>
+                          {lineStatusLabel(line.status)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2">
+                        {line.linkedPurchaseOrders.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {line.linkedPurchaseOrders.map((order) => (
+                              <span key={order.id} className="inline-flex rounded-full border bg-muted/20 px-2 py-0.5 text-xs">
+                                {order.internalNumber}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Sin pedido</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </article>
       ))}
 
       {orphanOrders.map((order) => (
         <article key={order.id} className="rounded-2xl border border-dashed bg-white p-4 shadow-sm">
-          <div className="mb-3 grid gap-2 md:grid-cols-4">
+          <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4">
             <HeaderInfo label="Solicitud" value="Sin solicitud" />
             <HeaderInfo label="Pedido" value={order.internalNumber} />
             <HeaderInfo label="Estado" value={order.status} />
@@ -256,44 +293,69 @@ export function WorkOrderProcurementTab({
             </p>
           ) : null}
 
-          <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full table-fixed text-sm">
-              <colgroup>
-                <col style={{ width: '15%' }} />
-                <col style={{ width: '35%' }} />
-                <col style={{ width: '12%' }} />
-                <col style={{ width: '12%' }} />
-                <col style={{ width: '12%' }} />
-                <col style={{ width: '14%' }} />
-              </colgroup>
-              <thead className="bg-muted/40 text-left">
-                <tr>
-                  <th className="px-3 py-2">Referencia</th>
-                  <th className="px-3 py-2">Material</th>
-                  <th className="px-3 py-2">Pedida</th>
-                  <th className="px-3 py-2">Recibida</th>
-                  <th className="px-3 py-2">Pendiente</th>
-                  <th className="px-3 py-2">Estado línea</th>
-                </tr>
-              </thead>
-              <tbody>
-                {order.lines.map((line) => (
-                  <tr key={line.id} className="border-t align-top">
-                    <td className="max-w-0 truncate px-3 py-2">{line.estimatedReferenceSnapshot ?? '-'}</td>
-                    <td className="max-w-0 truncate px-3 py-2 font-medium">{line.nameSnapshot}</td>
-                    <td className="px-3 py-2">{formatDecimal(line.orderedQuantity, 3)}</td>
-                    <td className="px-3 py-2">{formatDecimal(line.receivedQuantity, 3)}</td>
-                    <td className="px-3 py-2">{formatDecimal(line.pendingQuantity, 3)}</td>
-                    <td className="px-3 py-2">
-                      <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${lineStatusBadge(line.status)}`}>
-                        {lineStatusLabel(line.status)}
-                      </span>
-                    </td>
+          {isMobile ? (
+            <div className="space-y-2">
+              {order.lines.map((line) => (
+                <div key={line.id} className="rounded-lg border bg-card p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">{line.nameSnapshot}</p>
+                      {line.estimatedReferenceSnapshot ? (
+                        <p className="text-xs text-muted-foreground">{line.estimatedReferenceSnapshot}</p>
+                      ) : null}
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${lineStatusBadge(line.status)}`}>
+                      {lineStatusLabel(line.status)}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span>Ped: {formatDecimal(line.orderedQuantity, 3)}</span>
+                    <span>Rec: {formatDecimal(line.receivedQuantity, 3)}</span>
+                    <span>Pend: {formatDecimal(line.pendingQuantity, 3)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border">
+              <table className="w-full table-fixed text-sm">
+                <colgroup>
+                  <col style={{ width: '15%' }} />
+                  <col style={{ width: '35%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '14%' }} />
+                </colgroup>
+                <thead className="bg-muted/40 text-left">
+                  <tr>
+                    <th className="px-3 py-2">Referencia</th>
+                    <th className="px-3 py-2">Material</th>
+                    <th className="px-3 py-2">Pedida</th>
+                    <th className="px-3 py-2">Recibida</th>
+                    <th className="px-3 py-2">Pendiente</th>
+                    <th className="px-3 py-2">Estado línea</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {order.lines.map((line) => (
+                    <tr key={line.id} className="border-t align-top">
+                      <td className="max-w-0 truncate px-3 py-2">{line.estimatedReferenceSnapshot ?? '-'}</td>
+                      <td className="max-w-0 truncate px-3 py-2 font-medium">{line.nameSnapshot}</td>
+                      <td className="px-3 py-2">{formatDecimal(line.orderedQuantity, 3)}</td>
+                      <td className="px-3 py-2">{formatDecimal(line.receivedQuantity, 3)}</td>
+                      <td className="px-3 py-2">{formatDecimal(line.pendingQuantity, 3)}</td>
+                      <td className="px-3 py-2">
+                        <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${lineStatusBadge(line.status)}`}>
+                          {lineStatusLabel(line.status)}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </article>
       ))}
     </section>

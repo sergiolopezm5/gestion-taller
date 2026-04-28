@@ -25,7 +25,7 @@ model Tenant {
   workorders                        WorkOrder[]
   workOrderColumns                  WorkOrderColumn[]
   userWorkOrderCardPrefs            UserWorkOrderCardPrefs[]
-  worktasks                         WorkTask[]
+  timeEntries                       TimeEntry[]
   settings                          TenantSettings?
   suppliers                         Supplier[]
   materials                         Material[]
@@ -78,7 +78,7 @@ model User {
   tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id])
 
-  worktasks                     WorkTask[]
+  timeEntries                   TimeEntry[]
   appointmentsCreated           Appointment[]
   workOrderCardPrefs            UserWorkOrderCardPrefs[]
   workOrderServiceLabors        WorkOrderServiceLabor[]
@@ -88,7 +88,10 @@ model User {
 }
 
 enum Role {
+  SUPERADMIN
   ADMIN
+  RECEPTIONIST
+  ADMINISTRATION
   MECHANIC
 }
 
@@ -234,7 +237,7 @@ model WorkOrder {
   vehicle         Vehicle?         @relation(fields: [vehicleId], references: [id])
   workOrderColumn WorkOrderColumn? @relation(fields: [workOrderColumnId], references: [id])
 
-  worktasks              WorkTask[]
+  timeEntries            TimeEntry[]
   workOrderServices      WorkOrderService[]
   workOrderServiceLabors WorkOrderServiceLabor[]
   inspections            WorkOrderInspection[]
@@ -297,40 +300,27 @@ model UserWorkOrderCardPrefs {
   @@index([userId])
 }
 
-enum WorkTaskStatus {
-  PENDING
-  IN_PROGRESS
-  DONE
-  BLOCKED
-  CANCELLED
-}
+model TimeEntry {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  workOrderId        String
+  userId             String
+  workOrderServiceId String?
+  startedAt          DateTime
+  finishedAt         DateTime?
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-model WorkTask {
-  id          String @id @default(uuid())
-  tenantId    String
-  workOrderId String
-
-  title       String
-  description String?
-  status      WorkTaskStatus @default(PENDING)
-  type        String? // "URGENT" / "NORMAL" (MVP como string)
-
-  assignedUserId String?
-  assignedUser   User?   @relation(fields: [assignedUserId], references: [id])
-
-  startedAt    DateTime?
-  finishedAt   DateTime?
-  minutesSpent Int       @default(0)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  tenant    Tenant    @relation(fields: [tenantId], references: [id])
-  workOrder WorkOrder @relation(fields: [workOrderId], references: [id])
+  tenant           Tenant            @relation(fields: [tenantId], references: [id])
+  workOrder        WorkOrder         @relation(fields: [workOrderId], references: [id])
+  user             User              @relation(fields: [userId], references: [id])
+  workOrderService WorkOrderService? @relation(fields: [workOrderServiceId], references: [id])
 
   @@index([tenantId])
   @@index([tenantId, workOrderId])
-  @@index([tenantId, assignedUserId])
+  @@index([tenantId, userId])
+  @@index([tenantId, finishedAt])
 }
 
 enum AgendaMode {
@@ -741,6 +731,7 @@ model WorkOrderService {
   labors    WorkOrderServiceLabor[]
   parts     WorkOrderPart[]
   inspectionLinks WorkOrderServiceInspectionLink[]
+  timeEntries     TimeEntry[]
 
   @@index([tenantId, workOrderId])
   @@index([tenantId, workOrderId, position])

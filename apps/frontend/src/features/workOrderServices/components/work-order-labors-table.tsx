@@ -1,6 +1,7 @@
 import { Wrench, X } from 'lucide-react'
 import type { WorkOrderServiceLabor } from '@/features/workOrderServices/model/types'
 import { formatCurrency } from '@/shared/lib/format'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 
 function minutesLabel(labor: WorkOrderServiceLabor) {
   const minutes = labor.billedMinutes ?? labor.estimatedMinutes
@@ -18,6 +19,43 @@ export function WorkOrderLaborsTable({
   onSelect: (labor: WorkOrderServiceLabor) => void
   onDelete: (labor: WorkOrderServiceLabor) => void
 }) {
+  const isMobile = useIsMobile()
+
+  if (isMobile) {
+    return (
+      <div className="space-y-2">
+        {labors.map((labor) => {
+          const deleting = deletingLaborId === labor.id
+          return (
+            <div
+              key={labor.id}
+              className="relative rounded-lg border bg-card p-3 active:bg-muted/30"
+              onClick={() => onSelect(labor)}
+            >
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onDelete(labor) }}
+                disabled={deleting}
+                className="absolute right-2 top-2 p-1 text-muted-foreground hover:text-destructive"
+                aria-label="Eliminar labor"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              <p className="pr-6 text-sm font-medium">{labor.name}</p>
+              <p className="text-xs text-muted-foreground">
+                {labor.description?.trim() || labor.tags.join(' · ') || 'Sin detalle'}
+              </p>
+              <div className="mt-2 flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">{minutesLabel(labor)} · {formatCurrency(labor.rateSnapshot)}/hr</span>
+                <span className="font-medium">{formatCurrency(labor.subtotalSnapshot)}</span>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
+
   return (
     <div className="rounded-xl border bg-white">
       <div className="overflow-x-auto">

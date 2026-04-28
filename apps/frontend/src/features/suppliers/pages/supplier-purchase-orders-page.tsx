@@ -1,69 +1,74 @@
-import { useEffect, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   confirmPurchaseOrderRequest,
   deletePurchaseOrderRequest,
   getPurchaseOrdersRequest,
-} from '@/features/purchaseOrders/api/purchase-orders-api'
-import { PurchaseOrderEditorDialog } from '@/features/purchaseOrders/components/purchase-order-editor-dialog'
-import { PurchaseOrdersList } from '@/features/purchaseOrders/components/purchase-orders-list'
-import type { PurchaseOrder } from '@/features/purchaseOrders/model/types'
-import { useAuth } from '@/features/auth/model/auth-store'
-import { InventoryTabShell } from '@/features/inventory/components/inventory-tab-shell'
-import { queryKeys } from '@/shared/api/query-keys'
-import { ErrorState, LoadingState } from '@/shared/ui/states'
+} from "@/features/purchaseOrders/api/purchase-orders-api";
+import { PurchaseOrderEditorDialog } from "@/features/purchaseOrders/components/purchase-order-editor-dialog";
+import { PurchaseOrdersList } from "@/features/purchaseOrders/components/purchase-orders-list";
+import type { PurchaseOrder } from "@/features/purchaseOrders/model/types";
+import { useAuth } from "@/features/auth/model/auth-store";
+import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
+import { InventoryTabShell } from "@/features/inventory/components/inventory-tab-shell";
+import { queryKeys } from "@/shared/api/query-keys";
+import { ErrorState, LoadingState } from "@/shared/ui/states";
 
 export function SupplierPurchaseOrdersPage() {
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
-  const { user } = useAuth()
-  const canWrite = user?.role === 'ADMIN'
-  const [searchParams, setSearchParams] = useSearchParams()
-  const initialMaterialId = searchParams.get('materialId')
-  const [isDialogOpen, setIsDialogOpen] = useState(Boolean(initialMaterialId))
-  const [editingOrder, setEditingOrder] = useState<PurchaseOrder | null>(null)
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const canWrite = canWriteAdminFeatures(user?.role);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialMaterialId = searchParams.get("materialId");
+  const [isDialogOpen, setIsDialogOpen] = useState(Boolean(initialMaterialId));
+  const [editingOrder, setEditingOrder] = useState<PurchaseOrder | null>(null);
   const purchaseOrdersQuery = useQuery({
     queryKey: queryKeys.purchaseOrders,
     queryFn: getPurchaseOrdersRequest,
-  })
+  });
   const confirmMutation = useMutation({
     mutationFn: (item: PurchaseOrder) => confirmPurchaseOrderRequest(item.id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders })
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.purchaseOrders,
+      });
     },
-  })
+  });
   const deleteMutation = useMutation({
     mutationFn: (item: PurchaseOrder) => deletePurchaseOrderRequest(item.id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders })
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.purchaseOrders,
+      });
     },
-  })
+  });
 
   useEffect(() => {
     if (initialMaterialId) {
-      setIsDialogOpen(true)
+      setIsDialogOpen(true);
     }
-  }, [initialMaterialId])
+  }, [initialMaterialId]);
 
   const closeDialog = (open: boolean) => {
-    setIsDialogOpen(open)
+    setIsDialogOpen(open);
     if (!open) {
-      setEditingOrder(null)
-      if (searchParams.has('materialId')) {
-        const next = new URLSearchParams(searchParams)
-        next.delete('materialId')
-        setSearchParams(next, { replace: true })
+      setEditingOrder(null);
+      if (searchParams.has("materialId")) {
+        const next = new URLSearchParams(searchParams);
+        next.delete("materialId");
+        setSearchParams(next, { replace: true });
       }
     }
-  }
+  };
 
   if (purchaseOrdersQuery.isLoading) {
-    return <LoadingState label="Cargando pedidos de compra..." />
+    return <LoadingState label="Cargando pedidos de compra..." />;
   }
 
   if (purchaseOrdersQuery.error) {
-    return <ErrorState message={purchaseOrdersQuery.error.message} />
+    return <ErrorState message={purchaseOrdersQuery.error.message} />;
   }
 
   return (
@@ -76,29 +81,38 @@ export function SupplierPurchaseOrdersPage() {
         onOpenChange={closeDialog}
       />
 
-      <InventoryTabShell title="Pedidos de compra" description="Pedidos minimos para planificar abastecimiento.">
+      <InventoryTabShell
+        title="Pedidos de compra"
+        description="Pedidos minimos para planificar abastecimiento."
+      >
         <PurchaseOrdersList
           items={purchaseOrdersQuery.data ?? []}
           canWrite={canWrite}
           onCreate={() => {
-            setEditingOrder(null)
-            setIsDialogOpen(true)
+            setEditingOrder(null);
+            setIsDialogOpen(true);
           }}
           onEdit={(item) => {
-            setEditingOrder(item)
-            setIsDialogOpen(true)
+            setEditingOrder(item);
+            setIsDialogOpen(true);
           }}
-          onViewDetail={(item) => navigate(`/suppliers/purchase-orders/${item.id}`)}
+          onViewDetail={(item) =>
+            navigate(`/suppliers/purchase-orders/${item.id}`)
+          }
           onConfirm={(item) => confirmMutation.mutate(item)}
           onDelete={(item) => deleteMutation.mutate(item)}
         />
         {confirmMutation.error ? (
-          <p className="text-sm text-destructive">{confirmMutation.error.message}</p>
+          <p className="text-sm text-destructive">
+            {confirmMutation.error.message}
+          </p>
         ) : null}
         {deleteMutation.error ? (
-          <p className="text-sm text-destructive">{deleteMutation.error.message}</p>
+          <p className="text-sm text-destructive">
+            {deleteMutation.error.message}
+          </p>
         ) : null}
       </InventoryTabShell>
     </>
-  )
+  );
 }

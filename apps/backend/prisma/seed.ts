@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Role } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -42,13 +42,13 @@ async function main() {
     where: { email },
     update: {
       tenantId: tenant.id,
-      role: 'ADMIN',
+      role: Role.SUPERADMIN,
       password: passwordHash,
     },
     create: {
       email,
       password: passwordHash,
-      role: 'ADMIN',
+      role: Role.SUPERADMIN,
       tenantId: tenant.id,
     },
   });

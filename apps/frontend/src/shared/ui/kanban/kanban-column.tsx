@@ -21,7 +21,7 @@ export function KanbanColumn({ id, itemIds, header, children, className }: Kanba
     <section
       ref={setNodeRef}
       className={cn(
-        'flex h-full min-h-[360px] w-[320px] shrink-0 flex-col rounded-xl border bg-card',
+        'flex h-full min-h-[360px] w-[280px] shrink-0 flex-col rounded-xl border bg-card sm:w-[320px]',
         isOver && 'border-primary/60 ring-2 ring-primary/20',
         className,
       )}

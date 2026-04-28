@@ -1,75 +1,138 @@
-import type { LucideIcon } from 'lucide-react'
-import { Boxes, CalendarDays, Car, ClipboardList, LayoutDashboard, Settings, Users, Warehouse } from 'lucide-react'
+import type { LucideIcon } from "lucide-react";
+import {
+  Boxes,
+  CalendarDays,
+  Car,
+  ClipboardList,
+  Clock,
+  LayoutDashboard,
+  Settings,
+  Users,
+  Warehouse,
+} from "lucide-react";
+import type { UserRole } from "@/features/auth/model/types";
 
 export type SidebarNavChild = {
-  to: string
-  label: string
-  adminOnly?: boolean
-}
+  to: string;
+  label: string;
+  requiredRoles?: UserRole[];
+};
 
 export type SidebarNavItem = {
-  to: string
-  label: string
-  icon: LucideIcon
-  adminOnly?: boolean
-  children?: SidebarNavChild[]
-}
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  requiredRoles?: UserRole[];
+  children?: SidebarNavChild[];
+};
 
 export type SettingsNavGroup = {
-  title: string
-  items: SidebarNavChild[]
-}
+  title: string;
+  items: SidebarNavChild[];
+};
 
 export const INVENTORY_NAV_ITEMS: SidebarNavChild[] = [
-  { to: '/inventory/materials', label: 'Materiales' },
-  { to: '/inventory/tires', label: 'Neumáticos' },
-  { to: '/inventory/low-stock', label: 'Stock bajo' },
-]
+  { to: "/inventory/materials", label: "Materiales" },
+  { to: "/inventory/tires", label: "Neumáticos" },
+  { to: "/inventory/low-stock", label: "Stock bajo" },
+];
 
 export const SUPPLIERS_NAV_ITEMS: SidebarNavChild[] = [
-  { to: '/suppliers/list', label: 'Proveedores' },
-  { to: '/suppliers/purchase-requests', label: 'Solicitudes de Compra' },
-  { to: '/suppliers/purchase-orders', label: 'Pedidos' },
-  { to: '/suppliers/goods-receipts', label: 'Albaranes' },
-  { to: '/suppliers/invoices', label: 'Facturas' },
-  { to: '/suppliers/returns', label: 'Devoluciones' },
-  { to: '/suppliers/rectifications', label: 'Facturas Rectificativas' },
-]
+  { to: "/suppliers/list", label: "Proveedores" },
+  { to: "/suppliers/purchase-requests", label: "Solicitudes de Compra" },
+  { to: "/suppliers/purchase-orders", label: "Pedidos" },
+  { to: "/suppliers/goods-receipts", label: "Albaranes" },
+  { to: "/suppliers/invoices", label: "Facturas" },
+  { to: "/suppliers/returns", label: "Devoluciones" },
+  { to: "/suppliers/rectifications", label: "Facturas Rectificativas" },
+];
 
 export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
   {
-    title: 'Empresa',
-    items: [{ to: '/settings/empresa', label: 'Datos de empresa' }],
+    title: "Empresa",
+    items: [{ to: "/settings/empresa", label: "Datos de empresa" }],
   },
   {
-    title: 'Operativa',
+    title: "Operativa",
     items: [
-      { to: '/settings/agenda', label: 'Agenda' },
-      { to: '/settings/inspection-templates', label: 'Inspecciones' },
-      { to: '/settings/service-templates', label: 'Servicios predeterminados' },
+      { to: "/settings/agenda", label: "Agenda" },
+      { to: "/settings/inspection-templates", label: "Inspecciones" },
+      { to: "/settings/service-templates", label: "Servicios predeterminados" },
     ],
   },
   {
-    title: 'Inventario',
+    title: "Inventario",
     items: [
-      { to: '/settings/inventory-categories', label: 'Categorías inventario' },
-      { to: '/settings/inventory-configuration', label: 'Configuración inventario' },
+      { to: "/settings/inventory-categories", label: "Categorías inventario" },
+      {
+        to: "/settings/inventory-configuration",
+        label: "Configuración inventario",
+      },
     ],
   },
-]
+  {
+    title: "Usuarios",
+    items: [
+      {
+        to: "/settings/users",
+        label: "Usuarios",
+        requiredRoles: ["SUPERADMIN"],
+      },
+    ],
+  },
+];
 
 export const APP_NAV_ITEMS: SidebarNavItem[] = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/workflow', label: 'Workflow', icon: ClipboardList },
-  { to: '/schedule', label: 'Agenda', icon: CalendarDays },
-  { to: '/customers', label: 'Clientes', icon: Users },
-  { to: '/vehicles', label: 'Vehículos', icon: Car },
-  { to: '/inventory', label: 'Inventario', icon: Boxes, children: INVENTORY_NAV_ITEMS },
-  { to: '/suppliers', label: 'Proveedores', icon: Warehouse, children: SUPPLIERS_NAV_ITEMS },
-]
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  {
+    to: "/workflow",
+    label: "Workflow",
+    icon: ClipboardList,
+    requiredRoles: ["SUPERADMIN", "ADMIN", "MECHANIC"],
+  },
+  {
+    to: "/time-tracking",
+    label: "Ticajes",
+    icon: Clock,
+    requiredRoles: ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION", "MECHANIC"],
+  },
+  {
+    to: "/schedule",
+    label: "Agenda",
+    icon: CalendarDays,
+    requiredRoles: ["SUPERADMIN", "ADMIN"],
+  },
+  {
+    to: "/customers",
+    label: "Clientes",
+    icon: Users,
+    requiredRoles: ["SUPERADMIN", "ADMIN", "MECHANIC"],
+  },
+  {
+    to: "/vehicles",
+    label: "Vehículos",
+    icon: Car,
+    requiredRoles: ["SUPERADMIN", "ADMIN", "MECHANIC"],
+  },
+  {
+    to: "/inventory",
+    label: "Inventario",
+    icon: Boxes,
+    children: INVENTORY_NAV_ITEMS,
+    requiredRoles: ["SUPERADMIN", "ADMIN", "MECHANIC"],
+  },
+  {
+    to: "/suppliers",
+    label: "Proveedores",
+    icon: Warehouse,
+    children: SUPPLIERS_NAV_ITEMS,
+    requiredRoles: ["SUPERADMIN", "ADMIN", "MECHANIC"],
+  },
+];
 
 export const SETTINGS_NAV_ITEM: SidebarNavItem = {
-  to: '/settings',
-  label: 'Settings',
+  to: "/settings",
+  label: "Settings",
   icon: Settings,
-}
+  requiredRoles: ["SUPERADMIN", "ADMIN"],
+};

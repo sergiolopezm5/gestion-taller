@@ -60,14 +60,14 @@ export function WorkOrderDetailHeader({
         isInline
           ? collapsed
             ? 'px-0 py-2'
-            : 'px-0 py-3'
-          : cn('border shadow-sm', collapsed ? 'rounded-xl px-3 py-2' : 'rounded-2xl p-4'),
+            : 'px-0 py-2 md:py-3'
+          : cn('border shadow-sm', collapsed ? 'rounded-xl px-3 py-2' : 'rounded-2xl p-3 md:p-4'),
       )}
     >
       <div
         className={cn(
-          'flex gap-4',
-          collapsed ? 'items-center justify-between' : 'flex-col lg:flex-row lg:items-start lg:justify-between',
+          'flex gap-3 md:gap-4',
+          collapsed ? 'items-center justify-between' : 'items-start justify-between',
         )}
       >
         <div className="min-w-0">
@@ -85,22 +85,17 @@ export function WorkOrderDetailHeader({
             <h2
               className={cn(
                 'truncate font-semibold tracking-tight text-foreground',
-                collapsed ? 'text-base md:text-lg' : isInline ? 'text-xl md:text-2xl' : 'text-xl md:text-3xl',
+                collapsed ? 'text-base md:text-lg' : isInline ? 'text-lg md:text-2xl' : 'text-lg md:text-2xl',
               )}
             >
               #{order.internalNumber}
             </h2>
-            {collapsed ? <WorkOrderStatusBadge status={order.status} showDot={false} /> : null}
+            <WorkOrderStatusBadge status={order.status} showDot={false} />
+            {!collapsed ? <PriorityBadge priority={order.priority} /> : null}
           </div>
-          {!collapsed ? (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-10">
-              <WorkOrderStatusBadge status={order.status} showDot={false} />
-              <PriorityBadge priority={order.priority} />
-            </div>
-          ) : null}
         </div>
 
-        <div className={cn('flex items-center gap-2', collapsed ? 'shrink-0' : 'flex-wrap')}>
+        <div className={cn('flex shrink-0 items-center gap-1.5 md:gap-2', collapsed ? '' : 'flex-wrap')}>
           {canToggleCollapse ? (
             <>
               {!isAutoCollapse ? (
@@ -113,7 +108,7 @@ export function WorkOrderDetailHeader({
                   Auto
                 </Button>
               ) : null}
-              <Button variant="outline" size="icon" onClick={onToggleCollapse} className="bg-white">
+              <Button variant="outline" size="icon" onClick={onToggleCollapse} className="h-8 w-8 bg-white">
                 {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
                 <span className="sr-only">{collapsed ? 'Expandir header' : 'Colapsar header'}</span>
               </Button>
@@ -121,23 +116,23 @@ export function WorkOrderDetailHeader({
           ) : null}
           <Button
             variant="outline"
-            size="sm"
+            size="icon"
             disabled
-            className={cn('bg-blue-50/40 text-primary', collapsed && 'hidden md:inline-flex')}
+            className={cn('h-8 w-8 bg-blue-50/40 text-primary', collapsed && 'hidden md:inline-flex')}
           >
             <Printer className="h-4 w-4" />
-            Print
+            <span className="sr-only">Print</span>
           </Button>
           <Button
             variant="outline"
-            size="sm"
-            className={cn('bg-amber-50/40 text-amber-900', collapsed && 'hidden md:inline-flex')}
+            size="icon"
+            className={cn('h-8 w-8 bg-amber-50/40 text-amber-900', collapsed && 'hidden md:inline-flex')}
             onClick={onOpenPurchaseRequest}
           >
             <PackagePlus className="h-4 w-4" />
-            Solicitud de compra
+            <span className="sr-only">Solicitud de compra</span>
           </Button>
-          <Button variant="outline" size="icon" disabled className="bg-blue-50/40 text-primary">
+          <Button variant="outline" size="icon" disabled className="h-8 w-8 bg-blue-50/40 text-primary">
             <MoreHorizontal className="h-4 w-4" />
             <span className="sr-only">Más acciones</span>
           </Button>

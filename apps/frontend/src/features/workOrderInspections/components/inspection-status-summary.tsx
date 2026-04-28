@@ -17,7 +17,7 @@ export function InspectionStatusSummary({
   onFilterChange: (filter: InspectionItemFilter) => void
 }) {
   return (
-    <div className="flex flex-wrap gap-2 rounded-2xl border bg-slate-50/60 p-3">
+    <div className="flex flex-wrap gap-2 rounded-2xl border bg-muted/40 p-3">
       <InspectionStatusChip
         filter="ALL"
         count={totalItems}

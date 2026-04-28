@@ -24,8 +24,10 @@ import type { Appointment } from '@/features/appointments/model/types'
 import { AppointmentForm } from '@/features/appointments/components/appointment-form'
 import { FullCalendarShell } from '@/features/schedule/components/full-calendar-shell'
 import { AppointmentEventPopover } from '@/features/schedule/components/appointment-event-popover'
+import { MobileAgendaView } from '@/features/schedule/components/mobile-agenda-view'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { cn } from '@/lib/utils'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 
 type CalendarView = 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay' | 'listWeek'
 
@@ -49,12 +51,24 @@ export function SchedulePage() {
   const navigate = useNavigate()
   const { confirm } = useAppAlert()
   const calendarRef = useRef<FullCalendar | null>(null)
-  const [currentView, setCurrentView] = useState<CalendarView>('dayGridMonth')
+  const isMobile = useIsMobile()
+  const [currentView, setCurrentView] = useState<CalendarView>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'listWeek' : 'dayGridMonth',
+  )
   const [calendarTitle, setCalendarTitle] = useState('Agenda')
-  const [visibleRange, setVisibleRange] = useState<{ from: string; to: string }>({
-    from: toDateOnlyLocal(new Date()),
-    to: toDateOnlyLocal(new Date()),
+  const [visibleRange, setVisibleRange] = useState<{ from: string; to: string }>(() => {
+    const now = new Date()
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      const y = now.getFullYear()
+      const m = now.getMonth()
+      return {
+        from: toDateOnlyLocal(new Date(y, m, 1)),
+        to: toDateOnlyLocal(new Date(y, m + 1, 0)),
+      }
+    }
+    return { from: toDateOnlyLocal(now), to: toDateOnlyLocal(now) }
   })
+  const [selectedDate, setSelectedDate] = useState(() => new Date())
   const [pageError, setPageError] = useState<string>()
   const [createModal, setCreateModal] = useState<{ open: boolean; startLocal: string; endLocal: string }>(() => {
     const now = new Date()
@@ -223,63 +237,66 @@ export function SchedulePage() {
   }
 
   return (
-    <PageContainer className="flex h-full flex-col gap-4 overflow-hidden">
-      <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Agenda</h1>
-          <p className="text-sm text-muted-foreground">{calendarTitle}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" onClick={() => navigateCalendar('today')}>
-            Hoy
-          </Button>
-          <Button type="button" variant="outline" size="icon" onClick={() => navigateCalendar('prev')}>
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button type="button" variant="outline" size="icon" onClick={() => navigateCalendar('next')}>
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-          <div className="flex overflow-hidden rounded-lg border">
-            {(
-              [
-                { value: 'dayGridMonth', label: 'Mes' },
-                { value: 'timeGridWeek', label: 'Semana' },
-                { value: 'timeGridDay', label: 'Día' },
-                { value: 'listWeek', label: 'Lista' },
-              ] as const
-            ).map(({ value, label }) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => changeCalendarView(value)}
-                className={cn(
-                  'px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                  currentView === value
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-background text-foreground hover:bg-accent hover:text-accent-foreground',
-                )}
-              >
-                {label}
-              </button>
-            ))}
+    <PageContainer className={cn('flex h-full flex-col gap-4', !isMobile && 'overflow-hidden')}>
+      {!isMobile && (
+        <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold">Agenda</h1>
+            <p className="text-sm text-muted-foreground">{calendarTitle}</p>
           </div>
-          <Button
-            type="button"
-            onClick={() => {
-              const start = new Date()
-              const end = new Date(start.getTime() + 60 * 60 * 1000)
-              setCreateModal({
-                open: true,
-                startLocal: toLocalDateTimeInput(start),
-                endLocal: toLocalDateTimeInput(end),
-              })
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            Nueva cita
-          </Button>
-        </div>
-      </header>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" onClick={() => navigateCalendar('today')}>
+              Hoy
+            </Button>
+            <Button type="button" variant="outline" size="icon" onClick={() => navigateCalendar('prev')}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button type="button" variant="outline" size="icon" onClick={() => navigateCalendar('next')}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+            <div className="flex overflow-hidden rounded-lg border">
+              {(
+                [
+                  { value: 'dayGridMonth', label: 'Mes', mobileHidden: true },
+                  { value: 'timeGridWeek', label: 'Semana', mobileHidden: true },
+                  { value: 'timeGridDay', label: 'Día', mobileHidden: false },
+                  { value: 'listWeek', label: 'Lista', mobileHidden: false },
+                ] as const
+              ).map(({ value, label, mobileHidden }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => changeCalendarView(value)}
+                  className={cn(
+                    'px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                    currentView === value
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-background text-foreground hover:bg-accent hover:text-accent-foreground',
+                    mobileHidden && 'hidden sm:block',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <Button
+              type="button"
+              onClick={() => {
+                const start = new Date()
+                const end = new Date(start.getTime() + 60 * 60 * 1000)
+                setCreateModal({
+                  open: true,
+                  startLocal: toLocalDateTimeInput(start),
+                  endLocal: toLocalDateTimeInput(end),
+                })
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Nueva cita
+            </Button>
+          </div>
+        </header>
+      )}
 
       <FormModal
         open={createModal.open}
@@ -386,96 +403,120 @@ export function SchedulePage() {
         />
       ) : null}
 
-      <div className="relative min-h-0 flex-1">
-        {isLoading ? (
-          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-background/60 backdrop-blur-sm">
-            <p className="text-sm text-muted-foreground">Cargando agenda...</p>
-          </div>
-        ) : null}
-        <FullCalendarShell
-          calendarRef={calendarRef}
-          events={calendarEvents}
-          slotMinTime={settings?.workdayStartTime ?? '08:00'}
-          slotMaxTime={settings?.workdayEndTime ?? '18:00'}
-          businessHours={{
-            daysOfWeek: [1, 2, 3, 4, 5],
-            startTime: settings?.workdayStartTime ?? '08:00',
-            endTime: settings?.workdayEndTime ?? '18:00',
-          }}
-          onDatesSet={(arg) => {
-            setCurrentView(arg.view.type as CalendarView)
-            setCalendarTitle(arg.view.title)
-            const start = new Date(arg.start)
-            const endExclusive = new Date(arg.end)
-            const endInclusive = new Date(endExclusive.getTime() - 24 * 60 * 60 * 1000)
-            setVisibleRange({
-              from: toDateOnlyLocal(start),
-              to: toDateOnlyLocal(endInclusive),
-            })
-          }}
-          onDateClick={(arg) => {
-            const clicked = new Date(arg.date)
-            const start = new Date(clicked)
-            if (arg.allDay) {
-              start.setHours(9, 0, 0, 0)
-            }
-            const end = new Date(start.getTime() + 60 * 60 * 1000)
+      {isMobile ? (
+        <MobileAgendaView
+          appointments={appointmentsQuery.data ?? []}
+          isLoading={isLoading}
+          selectedDate={selectedDate}
+          onSelectedDateChange={setSelectedDate}
+          onVisibleRangeChange={setVisibleRange}
+          onCreateAppointment={(startDate) => {
+            const end = new Date(startDate.getTime() + 60 * 60 * 1000)
             setCreateError(undefined)
             setCreateModal({
               open: true,
-              startLocal: toLocalDateTimeInput(start),
+              startLocal: toLocalDateTimeInput(startDate),
               endLocal: toLocalDateTimeInput(end),
             })
           }}
-          onEventClick={(arg) => {
-            const appointment = arg.event.extendedProps?.appointment as Appointment | undefined
-            if (!appointment) return
-            const jsEvent = arg.jsEvent as MouseEvent
-            const clickRect = new DOMRect(jsEvent.clientX - 1, jsEvent.clientY - 1, 2, 2)
-            setDetailPopover({ open: true, appointment, anchorRect: clickRect })
-          }}
-          onEventDrop={(arg) => {
-            const start = arg.event.start
-            const end = arg.event.end
-            if (!start || !end) {
-              arg.revert()
-              return
-            }
-            setPageError(undefined)
-            updateAppointmentRequest(arg.event.id, {
-              startAt: start.toISOString(),
-              endAt: end.toISOString(),
-            })
-              .then(async () => {
-                await refreshSchedule()
-              })
-              .catch((e: Error) => {
-                arg.revert()
-                setPageError(e.message || 'No se pudo mover la cita')
-              })
-          }}
-          onEventResize={(arg) => {
-            const start = arg.event.start
-            const end = arg.event.end
-            if (!start || !end) {
-              arg.revert()
-              return
-            }
-            setPageError(undefined)
-            updateAppointmentRequest(arg.event.id, {
-              startAt: start.toISOString(),
-              endAt: end.toISOString(),
-            })
-              .then(async () => {
-                await refreshSchedule()
-              })
-              .catch((e: Error) => {
-                arg.revert()
-                setPageError(e.message || 'No se pudo cambiar la duración')
-              })
+          onEventClick={(appointment) => {
+            setEditError(undefined)
+            setEditModal({ open: true, appointment })
           }}
         />
-      </div>
+      ) : (
+        <div className="relative min-h-[500px] flex-1 md:min-h-0">
+          {isLoading ? (
+            <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-background/60 backdrop-blur-sm">
+              <p className="text-sm text-muted-foreground">Cargando agenda...</p>
+            </div>
+          ) : null}
+          <FullCalendarShell
+            calendarRef={calendarRef}
+            events={calendarEvents}
+            editable
+            slotMinTime={settings?.workdayStartTime ?? '08:00'}
+            slotMaxTime={settings?.workdayEndTime ?? '18:00'}
+            businessHours={{
+              daysOfWeek: [1, 2, 3, 4, 5],
+              startTime: settings?.workdayStartTime ?? '08:00',
+              endTime: settings?.workdayEndTime ?? '18:00',
+            }}
+            onDatesSet={(arg) => {
+              setCurrentView(arg.view.type as CalendarView)
+              setCalendarTitle(arg.view.title)
+              const start = new Date(arg.start)
+              const endExclusive = new Date(arg.end)
+              const endInclusive = new Date(endExclusive.getTime() - 24 * 60 * 60 * 1000)
+              setVisibleRange({
+                from: toDateOnlyLocal(start),
+                to: toDateOnlyLocal(endInclusive),
+              })
+            }}
+            onDateClick={(arg) => {
+              const clicked = new Date(arg.date)
+              const start = new Date(clicked)
+              if (arg.allDay) {
+                start.setHours(9, 0, 0, 0)
+              }
+              const end = new Date(start.getTime() + 60 * 60 * 1000)
+              setCreateError(undefined)
+              setCreateModal({
+                open: true,
+                startLocal: toLocalDateTimeInput(start),
+                endLocal: toLocalDateTimeInput(end),
+              })
+            }}
+            onEventClick={(arg) => {
+              const appointment = arg.event.extendedProps?.appointment as Appointment | undefined
+              if (!appointment) return
+              const jsEvent = arg.jsEvent as MouseEvent
+              const clickRect = new DOMRect(jsEvent.clientX - 1, jsEvent.clientY - 1, 2, 2)
+              setDetailPopover({ open: true, appointment, anchorRect: clickRect })
+            }}
+            onEventDrop={(arg) => {
+              const start = arg.event.start
+              const end = arg.event.end
+              if (!start || !end) {
+                arg.revert()
+                return
+              }
+              setPageError(undefined)
+              updateAppointmentRequest(arg.event.id, {
+                startAt: start.toISOString(),
+                endAt: end.toISOString(),
+              })
+                .then(async () => {
+                  await refreshSchedule()
+                })
+                .catch((e: Error) => {
+                  arg.revert()
+                  setPageError(e.message || 'No se pudo mover la cita')
+                })
+            }}
+            onEventResize={(arg) => {
+              const start = arg.event.start
+              const end = arg.event.end
+              if (!start || !end) {
+                arg.revert()
+                return
+              }
+              setPageError(undefined)
+              updateAppointmentRequest(arg.event.id, {
+                startAt: start.toISOString(),
+                endAt: end.toISOString(),
+              })
+                .then(async () => {
+                  await refreshSchedule()
+                })
+                .catch((e: Error) => {
+                  arg.revert()
+                  setPageError(e.message || 'No se pudo cambiar la duración')
+                })
+            }}
+          />
+        </div>
+      )}
     </PageContainer>
   )
 }

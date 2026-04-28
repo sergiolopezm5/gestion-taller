@@ -26,7 +26,7 @@ export class AuthService {
       email,
       passwordHash,
       tenantId: tenant.id,
-      role: Role.ADMIN,
+      role: Role.SUPERADMIN,
     });
 
     return { id: user.id, email: user.email };

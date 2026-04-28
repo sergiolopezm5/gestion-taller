@@ -141,80 +141,82 @@ export function InspectionCard({
 
   return (
     <div className="rounded-2xl border bg-white shadow-sm">
-      <div className="flex flex-col gap-3 border-b px-4 py-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setExpanded((current) => !current)}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border bg-muted/20"
-            aria-label={expanded ? 'Contraer inspección' : 'Expandir inspección'}
-          >
-            {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-          </button>
+      <div className="flex items-start gap-2 border-b px-3 py-2 md:gap-3 md:px-4 md:py-3">
+        <button
+          type="button"
+          onClick={() => setExpanded((current) => !current)}
+          className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg border bg-muted/20"
+          aria-label={expanded ? 'Contraer inspección' : 'Expandir inspección'}
+        >
+          {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        </button>
 
-          <div className="min-w-0">
-            <p className="truncate px-2 py-1 text-lg font-semibold text-foreground">{inspection.nameSnapshot}</p>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span
-                className={cn(
-                  'rounded-md px-2 py-1 font-medium',
-                  inspection.status === 'COMPLETED'
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'bg-amber-50 text-amber-700',
-                )}
-              >
-                {inspection.status === 'COMPLETED' ? 'Completada' : 'En progreso'}
-              </span>
-              <span>{inspection.totalItems} ítems</span>
-              {inspection.completedBy?.name ? (
-                <span>por {inspection.completedBy.name}</span>
-              ) : null}
-              {inspection.completedAt ? (
-                <span>{new Date(inspection.completedAt).toLocaleDateString('es-ES')}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="line-clamp-2 py-0.5 text-base font-semibold text-foreground md:truncate md:text-lg">{inspection.nameSnapshot}</p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground md:mt-1 md:gap-2">
+                <span
+                  className={cn(
+                    'rounded-md px-2 py-1 font-medium',
+                    inspection.status === 'COMPLETED'
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-amber-50 text-amber-700',
+                  )}
+                >
+                  {inspection.status === 'COMPLETED' ? 'Completada' : 'En progreso'}
+                </span>
+                <span>{inspection.totalItems} ítems</span>
+                {inspection.completedBy?.name ? (
+                  <span>por {inspection.completedBy.name}</span>
+                ) : null}
+                {inspection.completedAt ? (
+                  <span>{new Date(inspection.completedAt).toLocaleDateString('es-ES')}</span>
+                ) : null}
+              </div>
+              {inspection.linkedServices.length > 0 ? (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {inspection.linkedServices.map((service) => (
+                    <span
+                      key={service.id}
+                      className="inline-flex rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground"
+                    >
+                      {service.name}
+                    </span>
+                  ))}
+                </div>
               ) : null}
             </div>
-            {inspection.linkedServices.length > 0 ? (
-              <div className="mt-2 flex flex-wrap gap-1.5 px-2">
-                {inspection.linkedServices.map((service) => (
-                  <span
-                    key={service.id}
-                    className="inline-flex rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground"
-                  >
-                    {service.name}
-                  </span>
-                ))}
-              </div>
-            ) : null}
+
+            <div className="flex shrink-0 items-center gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => statusMutation.mutate()}
+                disabled={statusMutation.isPending}
+              >
+                {inspection.status === 'COMPLETED' ? 'Reabrir' : 'Completar'}
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={async () => {
+                  const approved = await confirm({
+                    tone: 'danger',
+                    title: 'Eliminar inspección',
+                    description: `¿Eliminar "${inspection.nameSnapshot}" de la orden?`,
+                    confirmAction: { label: 'Eliminar', variant: 'destructive' },
+                  })
+
+                  if (!approved) return
+                  deleteMutation.mutate()
+                }}
+                disabled={deleteMutation.isPending}
+              >
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            </div>
           </div>
-        </div>
-
-        <div className="flex items-center gap-2 md:justify-end">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => statusMutation.mutate()}
-            disabled={statusMutation.isPending}
-          >
-            {inspection.status === 'COMPLETED' ? 'Reabrir' : 'Completar'}
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={async () => {
-              const approved = await confirm({
-                tone: 'danger',
-                title: 'Eliminar inspección',
-                description: `¿Eliminar "${inspection.nameSnapshot}" de la orden?`,
-                confirmAction: { label: 'Eliminar', variant: 'destructive' },
-              })
-
-              if (!approved) return
-              deleteMutation.mutate()
-            }}
-            disabled={deleteMutation.isPending}
-          >
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
         </div>
       </div>
 

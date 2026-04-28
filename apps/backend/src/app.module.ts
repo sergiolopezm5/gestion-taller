@@ -10,7 +10,7 @@ import { MeModule } from './me/me.module';
 import { CustomersModule } from './customers/customers.module';
 import { VehiclesModule } from './vehicles/vehicles.module';
 import { WorkOrdersModule } from './work-orders/work-orders.module';
-import { WorkTasksModule } from './work-tasks/work-tasks.module';
+import { TimeEntriesModule } from './time-entries/time-entries.module';
 import { SettingsModule } from './settings/settings.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
 import { MaterialsModule } from './materials/materials.module';
@@ -39,7 +39,7 @@ import { SupplierRectificationInvoicesModule } from './supplier-rectification-in
     CustomersModule,
     VehiclesModule,
     WorkOrdersModule,
-    WorkTasksModule,
+    TimeEntriesModule,
     SettingsModule,
     SuppliersModule,
     MaterialsModule,

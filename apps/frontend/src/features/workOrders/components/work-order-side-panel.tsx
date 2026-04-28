@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ServiceTimeEntriesSection } from '@/features/timeEntries/components/service-time-entries-section'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Car, ChevronLeft, ChevronsUpDown, ClipboardPen, FileText, Hammer, Package, Trash2, User, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -40,24 +41,7 @@ import { queryKeys } from '@/shared/api/query-keys'
 import { formatCurrency, formatDate } from '@/shared/lib/format'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { cn } from '@/lib/utils'
-
-function useIsMobile() {
-  const [isMobile, setIsMobile] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false
-    return window.innerWidth < 768
-  })
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const media = window.matchMedia('(max-width: 767px)')
-    const handler = () => setIsMobile(media.matches)
-    handler()
-    media.addEventListener('change', handler)
-    return () => media.removeEventListener('change', handler)
-  }, [])
-
-  return isMobile
-}
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 
 function parseTagsInput(value: string) {
   return value
@@ -815,6 +799,10 @@ export function WorkOrderSidePanel(props: Props) {
           </form>
         ) : null}
 
+        {selection.mode === 'service' && selection.serviceId ? (
+          <ServiceTimeEntriesSection workOrderServiceId={selection.serviceId} />
+        ) : null}
+
         {selection.mode === 'labor' ? (
           <form
             className="space-y-4 rounded-xl border bg-white p-4"
@@ -1401,8 +1389,8 @@ export function WorkOrderSidePanel(props: Props) {
         side="bottom"
         className={
           mobileDetent === 'peek'
-            ? 'h-[42vh] rounded-t-2xl border-t p-0'
-            : 'h-[88vh] rounded-t-2xl border-t p-0'
+            ? 'h-[calc(42vh-64px)] rounded-t-2xl border-t p-0 safe-bottom'
+            : 'h-[calc(88vh-64px)] rounded-t-2xl border-t p-0 safe-bottom'
         }
       >
         <SheetHeader className="sr-only">

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import {
   createColumnHelper,
   flexRender,
@@ -277,6 +278,8 @@ export function InventoryList({
     [categories],
   )
 
+  const isMobile = useIsMobile()
+
   if (items.length === 0) {
     return (
       <EmptyState
@@ -290,6 +293,8 @@ export function InventoryList({
   const totalFiltered = filteredItems.length
   const from = pageIndex * pageSize + 1
   const to = Math.min((pageIndex + 1) * pageSize, totalFiltered)
+
+  const paginatedItems = filteredItems.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize)
 
   return (
     <div className="space-y-3">
@@ -340,7 +345,7 @@ export function InventoryList({
           />
         )}
 
-        <ColumnVisibilityDropdown table={table} />
+        {!isMobile && <ColumnVisibilityDropdown table={table} />}
 
         <div className="ml-auto flex items-center gap-3 text-sm text-muted-foreground">
           <span>
@@ -350,7 +355,50 @@ export function InventoryList({
         </div>
       </div>
 
-      {/* Table */}
+      {/* Mobile cards */}
+      {isMobile ? (
+        <div className="space-y-2">
+          {paginatedItems.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">Sin resultados para los filtros aplicados.</p>
+          ) : (
+            paginatedItems.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => onRowClick(item)}
+                className="flex cursor-pointer items-start justify-between gap-2 rounded-xl border bg-card p-3 active:bg-muted/40"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="truncate font-medium">{item.material.name}</p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                    {item.material.brand ? <span>{item.material.brand}</span> : null}
+                    {item.material.sku ? <span className="font-mono">{item.material.sku}</span> : null}
+                    {mode === 'tires' && item.material.tireWidth ? (
+                      <span className="font-mono">
+                        {formatTireDimensions(item.material.tireWidth, item.material.tireProfile, item.material.tireRim)}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-3 text-xs">
+                    <StockBadge onHand={item.onHand ?? item.quantity} minStock={item.effectiveMinStock} />
+                    <span className="text-muted-foreground">{formatCurrency(item.lastCost)}</span>
+                  </div>
+                </div>
+                <div onClick={(e) => e.stopPropagation()}>
+                  <ActionsCell
+                    item={item}
+                    canWrite={canWrite}
+                    onView={onRowClick}
+                    onEdit={onEditMaterial}
+                    onAdjust={onAdjust}
+                    onDelete={onDelete}
+                  />
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
+      /* Desktop Table */
       <div className="overflow-x-auto rounded-lg border bg-card">
         <table className="w-full min-w-[700px] text-sm">
           <thead className="bg-muted/50 text-left">
@@ -411,6 +459,7 @@ export function InventoryList({
           </tbody>
         </table>
       </div>
+      )}
 
       {/* Pagination */}
       {totalFiltered > pageSize && (

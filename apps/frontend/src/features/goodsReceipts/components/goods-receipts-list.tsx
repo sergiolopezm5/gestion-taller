@@ -10,6 +10,7 @@ import {
 import type { GoodsReceipt } from '@/features/goodsReceipts/model/types'
 import { formatCurrency, formatDateOnly } from '@/shared/lib/format'
 import { EmptyState } from '@/shared/ui/states'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 
 export function GoodsReceiptsList({
   items,
@@ -26,6 +27,8 @@ export function GoodsReceiptsList({
   onViewDetail: (item: GoodsReceipt) => void
   onDelete: (item: GoodsReceipt) => void
 }) {
+  const isMobile = useIsMobile()
+
   if (items.length === 0) {
     return (
       <EmptyState
@@ -33,6 +36,70 @@ export function GoodsReceiptsList({
         subtitle="Registra un albarán de proveedor para incrementar stock real."
         action={canWrite ? <Button onClick={onCreate}>Nuevo albarán</Button> : undefined}
       />
+    )
+  }
+
+  if (isMobile) {
+    return (
+      <div className="space-y-2">
+        {canWrite ? <Button onClick={onCreate}>Nuevo albarán</Button> : null}
+        {items.map((item) => {
+          const total = item.lines.reduce((acc, line) => {
+            const totalNet = Number(line.totalNet ?? 0)
+            const taxPercent = Number(line.supplierTaxPercent ?? 0)
+            return acc + totalNet * (1 + taxPercent / 100)
+          }, 0)
+
+          return (
+            <div
+              key={item.id}
+              className="flex items-start justify-between rounded-lg border bg-card p-3 active:bg-muted/30"
+              onClick={() => onViewDetail(item)}
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">{item.internalNumber}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {item.supplier?.name ?? '-'}
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {formatDateOnly(item.receivedAt)}
+                  {item.purchaseOrder ? ` · PO ${item.purchaseOrder.internalNumber}` : ''}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium">{formatCurrency(total)}</span>
+                <div onClick={(e) => e.stopPropagation()}>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon">
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => onViewDetail(item)}>
+                        Ver detalle
+                      </DropdownMenuItem>
+                      {canWrite ? (
+                        <DropdownMenuItem onClick={() => onEdit(item)}>
+                          Editar
+                        </DropdownMenuItem>
+                      ) : null}
+                      {canWrite ? (
+                        <DropdownMenuItem
+                          onClick={() => onDelete(item)}
+                          className="text-red-600 focus:text-red-600"
+                        >
+                          Eliminar
+                        </DropdownMenuItem>
+                      ) : null}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
     )
   }
 

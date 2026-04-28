@@ -9,6 +9,7 @@ import {
 import type { SupplierInvoice } from '@/features/supplierInvoices/model/types'
 import { formatDateOnly } from '@/shared/lib/format'
 import { EmptyState } from '@/shared/ui/states'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 
 export function SupplierInvoicesList({
   items,
@@ -29,6 +30,8 @@ export function SupplierInvoicesList({
   onLinkReceipts: (item: SupplierInvoice) => void
   onReconcile: (item: SupplierInvoice) => void
 }) {
+  const isMobile = useIsMobile()
+
   if (items.length === 0) {
     return (
       <EmptyState
@@ -36,6 +39,74 @@ export function SupplierInvoicesList({
         subtitle="Crea una factura y vincula sus albaranes."
         action={canWrite ? <Button onClick={onCreate}>Nueva factura</Button> : undefined}
       />
+    )
+  }
+
+  if (isMobile) {
+    return (
+      <div className="space-y-2">
+        {canWrite ? <Button onClick={onCreate}>Nueva factura</Button> : null}
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className="flex items-start justify-between rounded-lg border bg-card p-3 active:bg-muted/30"
+            onClick={() => onViewDetail(item)}
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-medium">{item.internalNumber}</p>
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  {item.reconciliationStatus ?? 'PENDING'}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {item.supplier?.name ?? '-'}
+                {item.invoiceNumber ? ` · ${item.invoiceNumber}` : ''}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {formatDateOnly(item.invoiceDate)} · {item.receipts?.length ?? 0} albaranes · {item.lines?.length ?? 0} líneas
+              </p>
+            </div>
+            <div onClick={(e) => e.stopPropagation()}>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon">
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => onViewDetail(item)}>
+                    Ver detalle
+                  </DropdownMenuItem>
+                  {canWrite ? (
+                    <DropdownMenuItem onClick={() => onEdit(item)}>
+                      Editar
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canWrite ? (
+                    <DropdownMenuItem onClick={() => onLinkReceipts(item)}>
+                      Vincular GR
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canWrite ? (
+                    <DropdownMenuItem onClick={() => onReconcile(item)}>
+                      Conciliar
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canWrite ? (
+                    <DropdownMenuItem
+                      onClick={() => onDelete(item)}
+                      className="text-red-600 focus:text-red-600"
+                    >
+                      Eliminar
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        ))}
+      </div>
     )
   }
 

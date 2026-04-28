@@ -4,6 +4,8 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const corsOriginValidator = createCorsOriginValidator(process.env.CORS_ALLOWED_ORIGINS);
+  const port = Number(process.env.PORT ?? 3000);
+  const host = process.env.HOST?.trim() || '0.0.0.0';
 
   app.enableCors({
     origin: corsOriginValidator,
@@ -11,7 +13,7 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(port, host);
 }
 
 function createCorsOriginValidator(configuredOrigins?: string) {

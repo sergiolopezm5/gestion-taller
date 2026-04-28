@@ -70,7 +70,7 @@ export function Topbar({
 
   return (
     <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
-      <div className="flex h-16 items-center justify-between gap-3 px-4 md:px-6">
+      <div className="flex h-12 items-center justify-between gap-3 px-4 md:h-16 md:px-6">
         <div className="flex min-w-0 items-center gap-2">
           <Button variant="ghost" size="icon" className="md:hidden" onClick={onOpenMobileMenu}>
             <Menu className="h-5 w-5" />
@@ -78,7 +78,7 @@ export function Topbar({
           </Button>
 
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-semibold text-slate-900">{getPageTitle(pathname)}</h1>
+            <h1 className="truncate text-base font-semibold text-foreground md:text-lg">{getPageTitle(pathname)}</h1>
             {/*<p className="truncate text-xs text-muted-foreground">Tenant: {user?.tenantId ?? '-'}</p>*/}
           </div>
         </div>
@@ -86,7 +86,7 @@ export function Topbar({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="h-10 rounded-full px-1">
-              <div className="grid h-9 w-9 place-items-center rounded-full bg-amber-300 text-xs font-semibold text-slate-900">
+              <div className="grid h-9 w-9 place-items-center rounded-full bg-amber-300 text-xs font-semibold text-foreground">
                 {initials}
               </div>
               <span className="sr-only">Abrir menú de usuario</span>

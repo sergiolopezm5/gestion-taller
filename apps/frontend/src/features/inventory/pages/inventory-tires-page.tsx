@@ -1,8 +1,14 @@
-import { useAuth } from '@/features/auth/model/auth-store'
-import { InventoryCatalogSection } from '@/features/inventory/components/inventory-catalog-section'
+import { useAuth } from "@/features/auth/model/auth-store";
+import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
+import { InventoryCatalogSection } from "@/features/inventory/components/inventory-catalog-section";
 
 export function InventoryTiresPage() {
-  const { user } = useAuth()
+  const { user } = useAuth();
 
-  return <InventoryCatalogSection mode="tires" canWrite={user?.role === 'ADMIN'} />
+  return (
+    <InventoryCatalogSection
+      mode="tires"
+      canWrite={canWriteAdminFeatures(user?.role)}
+    />
+  );
 }

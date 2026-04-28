@@ -70,7 +70,7 @@ export function CardCustomizeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-5xl overflow-hidden p-0">
+      <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-5xl overflow-hidden p-0">
         <DialogHeader>
           <DialogTitle>Customize Cards</DialogTitle>
           <DialogDescription>Configura campos visibles y densidad de las tarjetas del workflow.</DialogDescription>
@@ -87,12 +87,12 @@ export function CardCustomizeDialog({
               <TabsContent value={mode} className="space-y-5">
                 {groupedFields.map(([group, fields]) => (
                   <section key={group} className="space-y-2">
-                    <h4 className="text-sm font-semibold text-slate-900">{group}</h4>
+                    <h4 className="text-sm font-semibold text-foreground">{group}</h4>
                     <div className="space-y-2 rounded-lg border p-3">
                       {fields.map((field) => {
                         const checked = visibleFields.includes(field.key)
                         return (
-                          <div key={field.key} className="flex items-center justify-between gap-3 rounded-md px-2 py-2 hover:bg-slate-50">
+                          <div key={field.key} className="flex items-center justify-between gap-3 rounded-md px-2 py-2 hover:bg-muted">
                             <div>
                               <Label htmlFor={`wf-field-${field.key}`} className="text-sm font-medium">
                                 {field.label}
@@ -120,9 +120,9 @@ export function CardCustomizeDialog({
             </Tabs>
           </div>
 
-          <div className="flex min-h-[360px] flex-col bg-slate-50/60 p-6">
+          <div className="hidden min-h-[360px] flex-col bg-muted/60 p-6 md:flex">
             <div className="mb-3">
-              <h4 className="text-sm font-semibold text-slate-900">Preview</h4>
+              <h4 className="text-sm font-semibold text-foreground">Preview</h4>
               <p className="text-xs text-muted-foreground">Vista previa con una OT real si hay datos disponibles.</p>
             </div>
             <div className="flex-1 overflow-auto rounded-xl border border-dashed bg-background p-4">

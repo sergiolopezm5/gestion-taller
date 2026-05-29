@@ -135,7 +135,17 @@ Verificar también:
 - `http://IP_PUBLICA:3000` no es accesible desde Internet.
 - `http://IP_PUBLICA:5432` no es accesible desde Internet.
 
-Crear el primer taller/usuario con `POST /auth/register` y comprobar login desde el navegador.
+Crear el primer taller/usuario contra la URL pública del proxy:
+
+```bash
+curl -X POST http://IP_PUBLICA/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@example.com","password":"Cambiar123!","workshopName":"Mi Taller"}'
+```
+
+La respuesta correcta es un JSON con `id` y `email`.
+
+Importante: en este despliegue la API pública queda detrás de `/api`. Si llamas a `http://IP_PUBLICA/auth/register`, el request no entra en NestJS.
 
 ## 6. Flujo de actualización manual por tags
 

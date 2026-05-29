@@ -159,12 +159,6 @@ export function WorkflowPage() {
     placeholderData: (previousData) => previousData,
   });
 
-  const isCreateDisabled =
-    customersQuery.isLoading ||
-    vehiclesQuery.isLoading ||
-    !customersQuery.data?.length ||
-    !vehiclesQuery.data?.length;
-
   const moveMutation = useMoveWorkflowCard();
   const savePrefsMutation = useUpdateWorkflowCardPrefs();
   const resetPrefsMutation = useResetWorkflowCardPrefs();
@@ -810,8 +804,6 @@ export function WorkflowPage() {
                 size="icon"
                 className="h-9 w-9"
                 onClick={() => setCreateWorkOrderOpen(true)}
-                disabled={isCreateDisabled}
-                title={isCreateDisabled ? "Necesitas al menos un cliente y un vehículo" : undefined}
               >
                 <Plus className="h-4 w-4" />
               </Button>
@@ -860,8 +852,6 @@ export function WorkflowPage() {
               <Button
                 type="button"
                 onClick={() => setCreateWorkOrderOpen(true)}
-                disabled={isCreateDisabled}
-                title={isCreateDisabled ? "Necesitas al menos un cliente y un vehículo" : undefined}
               >
                 <Plus className="mr-2 h-4 w-4" />
                 Nueva OT
@@ -1120,55 +1110,50 @@ export function WorkflowPage() {
         errorMessage={columnsActionError}
       />
 
-      {customersQuery.data && vehiclesQuery.data ? (
-        <FormModal
-          open={createWorkOrderOpen}
-          onOpenChange={(open) => {
-            setCreateWorkOrderOpen(open);
-            if (!open) {
-              setCreateWorkOrderError(undefined);
-              setCreateWorkOrderSubmitting(false);
-            }
-          }}
-          title="Nueva orden de trabajo"
-          description="Crear una OT desde el workflow sin salir de esta vista."
-          formId="workflow-create-work-order-form"
-          submitLabel="Crear OT"
-          isSubmitting={createWorkOrderSubmitting}
-          submitDisabled={
-            !customersQuery.data.length || !vehiclesQuery.data.length
+      <FormModal
+        open={createWorkOrderOpen}
+        onOpenChange={(open) => {
+          setCreateWorkOrderOpen(open);
+          if (!open) {
+            setCreateWorkOrderError(undefined);
+            setCreateWorkOrderSubmitting(false);
           }
-          errorMessage={createWorkOrderError}
-          maxWidthClassName="max-w-3xl"
-        >
-          <CreateWorkOrderForm
-            customers={customersQuery.data}
-            vehicles={vehiclesQuery.data}
-            formId="workflow-create-work-order-form"
-            hideSubmitButton
-            onSuccess={async () => {
-              await Promise.all([
-                queryClient.invalidateQueries({
-                  queryKey: ["workflow-board"],
-                  refetchType: "all",
-                }),
-                queryClient.invalidateQueries({
-                  queryKey: queryKeys.workflowColumns,
-                  refetchType: "all",
-                }),
-                queryClient.invalidateQueries({
-                  queryKey: ["work-orders"],
-                  refetchType: "all",
-                }),
-              ]);
-              setCreateWorkOrderOpen(false);
-              setCreateWorkOrderError(undefined);
-            }}
-            onSubmittingChange={setCreateWorkOrderSubmitting}
-            onErrorMessageChange={setCreateWorkOrderError}
-          />
-        </FormModal>
-      ) : null}
+        }}
+        title="Nueva orden de trabajo"
+        description="Crear una OT desde el workflow. Puedes dejar cliente y vehículo sin asignar y completarlos después."
+        formId="workflow-create-work-order-form"
+        submitLabel="Crear OT"
+        isSubmitting={createWorkOrderSubmitting}
+        errorMessage={createWorkOrderError}
+        maxWidthClassName="max-w-3xl"
+      >
+        <CreateWorkOrderForm
+          customers={customersQuery.data ?? []}
+          vehicles={vehiclesQuery.data ?? []}
+          formId="workflow-create-work-order-form"
+          hideSubmitButton
+          onSuccess={async () => {
+            await Promise.all([
+              queryClient.invalidateQueries({
+                queryKey: ["workflow-board"],
+                refetchType: "all",
+              }),
+              queryClient.invalidateQueries({
+                queryKey: queryKeys.workflowColumns,
+                refetchType: "all",
+              }),
+              queryClient.invalidateQueries({
+                queryKey: ["work-orders"],
+                refetchType: "all",
+              }),
+            ]);
+            setCreateWorkOrderOpen(false);
+            setCreateWorkOrderError(undefined);
+          }}
+          onSubmittingChange={setCreateWorkOrderSubmitting}
+          onErrorMessageChange={setCreateWorkOrderError}
+        />
+      </FormModal>
     </PageContainer>
   );
 }

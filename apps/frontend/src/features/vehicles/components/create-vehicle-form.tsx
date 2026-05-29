@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import type { Customer } from '@/features/customers/model/types'
-import { createVehicleRequest, updateVehicleRequest } from '@/features/vehicles/api/vehicles-api'
+import {
+  createVehicleRequest,
+  lookupVehiclePlateRequest,
+  updateVehicleRequest,
+} from '@/features/vehicles/api/vehicles-api'
 import type { FuelType, Vehicle } from '@/features/vehicles/model/types'
+import { getSettingsRequest } from '@/features/settings/api/settings-api'
 import { queryKeys } from '@/shared/api/query-keys'
 
 const INPUT_CLS = 'w-full rounded-md border bg-background px-3 py-2 text-sm'
@@ -91,6 +96,21 @@ export function CreateVehicleForm({
     initialData?.currentKm != null ? String(initialData.currentKm) : '',
   )
 
+  const [isLookingUp, setIsLookingUp] = useState(false)
+  const [lookupStatus, setLookupStatus] = useState<'idle' | 'found' | 'not_found'>('idle')
+
+  // Settings cacheados — staleTime 20s, no genera llamada extra si ya están en caché
+  const { data: settings } = useQuery({
+    queryKey: queryKeys.settings,
+    queryFn: getSettingsRequest,
+    staleTime: 20_000,
+  })
+
+  const showLookupButton =
+    !isEditMode &&
+    !!settings?.plateLookupAllowed &&
+    !!settings?.plateLookupEnabled
+
   useEffect(() => {
     if (!isEditMode) setCustomerId(initialCustomerId ?? '')
   }, [initialCustomerId, isEditMode])
@@ -98,6 +118,32 @@ export function CreateVehicleForm({
   useEffect(() => {
     if (!isEditMode) setPlate(initialPlate ?? '')
   }, [initialPlate, isEditMode])
+
+  const handleLookup = async () => {
+    if (!plate || plate.length < 4 || isLookingUp) return
+    setIsLookingUp(true)
+    setLookupStatus('idle')
+    try {
+      const data = await lookupVehiclePlateRequest(plate)
+      if (data && typeof data === 'object' && Object.keys(data).length > 0) {
+        if (!brand && data.brand)       setBrand(String(data.brand))
+        if (!model && data.model)       setModel(String(data.model))
+        if (!year && data.year)         setYear(String(data.year))
+        if (!color && data.color)       setColor(String(data.color))
+        if (!vin && data.vin)           setVin(String(data.vin))
+        if (!engineCc && data.engineCc) setEngineCc(String(data.engineCc))
+        if (!engineType && data.engineType) setEngineType(String(data.engineType))
+        if (!fuelType && data.fuelType) setFuelType(data.fuelType as FuelType)
+        setLookupStatus('found')
+      } else {
+        setLookupStatus('not_found')
+      }
+    } catch {
+      setLookupStatus('not_found')
+    } finally {
+      setIsLookingUp(false)
+    }
+  }
 
   const createMutation = useMutation({
     mutationFn: createVehicleRequest,
@@ -181,15 +227,37 @@ export function CreateVehicleForm({
 
       <SectionTitle>Identificación del vehículo</SectionTitle>
 
-      <FormField label="Matrícula">
-        <input
-          required
-          minLength={4}
-          value={plate}
-          onChange={(e) => setPlate(e.target.value.toUpperCase())}
-          placeholder="1234ABC"
-          className={INPUT_CLS}
-        />
+      {/* Matrícula ocupa toda la fila cuando hay botón de consulta */}
+      <FormField label="Matrícula" className={showLookupButton ? 'md:col-span-2' : ''}>
+        <div className="flex gap-2">
+          <input
+            required
+            minLength={4}
+            value={plate}
+            onChange={(e) => {
+              setPlate(e.target.value.toUpperCase())
+              setLookupStatus('idle')
+            }}
+            placeholder="1234ABC"
+            className={`${INPUT_CLS} flex-1`}
+          />
+          {showLookupButton ? (
+            <button
+              type="button"
+              disabled={plate.length < 4 || isLookingUp}
+              onClick={handleLookup}
+              className="shrink-0 rounded-md border bg-background px-3 py-2 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isLookingUp ? 'Consultando...' : 'Consultar DGT'}
+            </button>
+          ) : null}
+        </div>
+        {lookupStatus === 'found' && (
+          <p className="text-xs text-emerald-600 mt-1">✓ Datos obtenidos correctamente</p>
+        )}
+        {lookupStatus === 'not_found' && (
+          <p className="text-xs text-muted-foreground mt-1">Sin datos para esta matrícula — rellena manualmente</p>
+        )}
       </FormField>
 
       <FormField label="Bastidor (VIN)">

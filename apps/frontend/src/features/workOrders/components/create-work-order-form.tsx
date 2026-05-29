@@ -33,7 +33,7 @@ export function CreateWorkOrderForm({
   const [consentGiven, setConsentGiven] = useState(false)
 
   const filteredVehicles = useMemo(
-    () => (customerId ? vehicles.filter((vehicle) => vehicle.customerId === customerId) : []),
+    () => (customerId ? vehicles.filter((vehicle) => vehicle.customerId === customerId) : vehicles),
     [customerId, vehicles],
   )
 
@@ -67,11 +67,11 @@ export function CreateWorkOrderForm({
         event.preventDefault()
 
         mutation.mutate({
-          customerId,
-          vehicleId,
+          customerId: customerId || undefined,
+          vehicleId: vehicleId || undefined,
           km: km ? Number(km) : undefined,
           fuelLevel: fuelLevel ? Number(fuelLevel) : undefined,
-          notes: notes || undefined,
+          notes: notes.trim() || undefined,
           consentGiven,
         })
       }}
@@ -79,7 +79,6 @@ export function CreateWorkOrderForm({
       <div className="space-y-1">
         <label className="text-sm font-medium">Cliente</label>
         <select
-          required
           value={customerId}
           onChange={(event) => {
             setCustomerId(event.target.value)
@@ -87,7 +86,7 @@ export function CreateWorkOrderForm({
           }}
           className="w-full rounded-md border bg-background px-3 py-2 text-sm"
         >
-          <option value="">Seleccionar cliente</option>
+          <option value="">Sin asignar por ahora</option>
           {customers.map((customer) => (
             <option key={customer.id} value={customer.id}>
               {customer.name}
@@ -99,19 +98,30 @@ export function CreateWorkOrderForm({
       <div className="space-y-1">
         <label className="text-sm font-medium">Vehículo</label>
         <select
-          required
           value={vehicleId}
-          onChange={(event) => setVehicleId(event.target.value)}
-          disabled={!customerId}
+          onChange={(event) => {
+            const nextVehicleId = event.target.value
+            setVehicleId(nextVehicleId)
+
+            if (!nextVehicleId) return
+
+            const selectedVehicle = vehicles.find((vehicle) => vehicle.id === nextVehicleId)
+            if (selectedVehicle) {
+              setCustomerId(selectedVehicle.customerId)
+            }
+          }}
           className="w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-70"
         >
-          <option value="">Seleccionar vehículo</option>
+          <option value="">Sin asignar por ahora</option>
           {filteredVehicles.map((vehicle) => (
             <option key={vehicle.id} value={vehicle.id}>
               {vehicle.plate}
             </option>
           ))}
         </select>
+        <p className="text-xs text-muted-foreground">
+          Puedes crear la OT sin cliente ni vehículo y completarlos después desde el detalle.
+        </p>
       </div>
 
       <div className="space-y-1">

@@ -22,6 +22,7 @@ import { SettingsServiceTemplatesPage } from "@/features/settings/pages/settings
 import { SettingsInventoryCategoriesPage } from "@/features/settings/pages/settings-inventory-categories-page";
 import { SettingsInventoryConfigurationPage } from "@/features/settings/pages/settings-inventory-configuration-page";
 import { SettingsUsersPage } from "@/features/settings/pages/settings-users-page";
+import { SettingsIntegracionesPage } from "@/features/settings/pages/settings-integraciones-page";
 import { InventoryPage } from "@/features/inventory/pages/inventory-page";
 import { InventoryMaterialsPage } from "@/features/inventory/pages/inventory-materials-page";
 import { InventoryTiresPage } from "@/features/inventory/pages/inventory-tires-page";
@@ -277,6 +278,10 @@ const router = createBrowserRouter([
           {
             path: "inventory-configuration",
             element: <SettingsInventoryConfigurationPage />,
+          },
+          {
+            path: "integraciones",
+            element: <SettingsIntegracionesPage />,
           },
           {
             path: "users",

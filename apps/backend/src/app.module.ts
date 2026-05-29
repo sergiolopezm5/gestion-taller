@@ -27,6 +27,7 @@ import { SupplierInvoicesModule } from './supplier-invoices/supplier-invoices.mo
 import { PurchaseRequestsModule } from './purchase-requests/purchase-requests.module';
 import { SupplierReturnsModule } from './supplier-returns/supplier-returns.module';
 import { SupplierRectificationInvoicesModule } from './supplier-rectification-invoices/supplier-rectification-invoices.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -56,6 +57,7 @@ import { SupplierRectificationInvoicesModule } from './supplier-rectification-in
     PurchaseRequestsModule,
     SupplierReturnsModule,
     SupplierRectificationInvoicesModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],

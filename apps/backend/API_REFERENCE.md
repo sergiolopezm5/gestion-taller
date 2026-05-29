@@ -6,6 +6,7 @@ Documentacion tecnica de la API backend de Gestion Taller.
 
 - Base URL local: `http://localhost:3000`
 - Base URL en red local: `http://<ip-del-pc>:3000`
+- Base URL publica con reverse proxy: `http://<ip-publica>/api`
 - Prefijo global de API: no existe actualmente
 - Formato de autenticacion: `Authorization: Bearer <jwt>`
 - Multi-tenant: `tenantId` se resuelve desde el JWT. Ningun endpoint recibe `tenantId` por path, query o body.
@@ -16,6 +17,9 @@ Documentacion tecnica de la API backend de Gestion Taller.
 ## 2. Convenciones transversales
 
 ### 2.1 Autenticacion y tenant
+
+- En despliegue con proxy inverso, todos los paths publicos de esta referencia deben prefijarse con `/api`.
+  - Ejemplo: `POST /auth/register` pasa a `POST http://<ip-publica>/api/auth/register`.
 
 - Publicos:
   - `GET /`

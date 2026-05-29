@@ -20,6 +20,10 @@ const contentTypes = {
   ".woff2": "font/woff2",
 };
 
+function isDocumentRequest(method) {
+  return method === "GET" || method === "HEAD";
+}
+
 function sendFile(filePath, res) {
   const ext = path.extname(filePath).toLowerCase();
   const contentType = contentTypes[ext] || "application/octet-stream";
@@ -29,6 +33,7 @@ function sendFile(filePath, res) {
 }
 
 const server = http.createServer((req, res) => {
+  const method = (req.method || "GET").toUpperCase();
   const requestPath = decodeURIComponent((req.url || "/").split("?")[0]);
   const safePath = path.normalize(requestPath).replace(/^(\.\.[/\\])+/, "");
   const targetPath =
@@ -37,6 +42,12 @@ const server = http.createServer((req, res) => {
   fs.stat(targetPath, (error, stats) => {
     if (!error && stats.isFile()) {
       sendFile(targetPath, res);
+      return;
+    }
+
+    if (!isDocumentRequest(method)) {
+      res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ message: "Not found" }));
       return;
     }
 

@@ -71,6 +71,12 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
     ],
   },
   {
+    title: "Integraciones",
+    items: [
+      { to: "/settings/integraciones", label: "Integraciones externas" },
+    ],
+  },
+  {
     title: "Usuarios",
     items: [
       {

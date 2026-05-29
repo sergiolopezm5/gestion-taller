@@ -12,6 +12,8 @@ export type TenantSettings = {
   defaultDailyCapacityMinutes: number | null
   trackInventory: boolean
   allowNegativeStock: boolean
+  plateLookupAllowed: boolean
+  plateLookupEnabled: boolean
   // Datos de empresa
   companyName?: string | null
   companyCif?: string | null
@@ -37,6 +39,7 @@ export type UpdateTenantSettingsDto = {
   defaultDailyCapacityMinutes?: number | null
   trackInventory: boolean
   allowNegativeStock: boolean
+  plateLookupEnabled?: boolean
   // Datos de empresa (siempre opcionales)
   companyName?: string
   companyCif?: string

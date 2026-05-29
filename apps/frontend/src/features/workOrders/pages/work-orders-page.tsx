@@ -59,7 +59,7 @@ export function WorkOrdersPage() {
     },
   })
 
-  const hasError = customersQuery.error || vehiclesQuery.error || workOrdersQuery.error
+  const hasError = workOrdersQuery.error
 
   const summary = useMemo(() => {
     const list: WorkOrderListItem[] = workOrdersQuery.data ?? []
@@ -92,50 +92,42 @@ export function WorkOrdersPage() {
             ))}
           </select>
 
-          <Button
-            onClick={() => setIsCreateOpen(true)}
-            disabled={!customersQuery.data?.length || !vehiclesQuery.data?.length}
-          >
-            Nueva orden
-          </Button>
+          <Button onClick={() => setIsCreateOpen(true)}>Nueva orden</Button>
         </div>
       </header>
 
-      {customersQuery.data && vehiclesQuery.data ? (
-        <FormModal
-          open={isCreateOpen}
-          onOpenChange={(open) => {
-            setIsCreateOpen(open)
-            if (!open) {
-              setFormError(undefined)
-              setIsSubmitting(false)
-            }
-          }}
-          title="Nueva orden de trabajo"
-          description="Registra una nueva orden y vincúlala al cliente y vehículo correctos."
+      <FormModal
+        open={isCreateOpen}
+        onOpenChange={(open) => {
+          setIsCreateOpen(open)
+          if (!open) {
+            setFormError(undefined)
+            setIsSubmitting(false)
+          }
+        }}
+        title="Nueva orden de trabajo"
+        description="Registra una nueva orden. Puedes dejar cliente y vehículo sin asignar y completarlos después."
+        formId="create-work-order-modal-form"
+        submitLabel="Guardar orden"
+        isSubmitting={isSubmitting}
+        errorMessage={formError}
+        maxWidthClassName="max-w-3xl"
+      >
+        <CreateWorkOrderForm
+          customers={customersQuery.data ?? []}
+          vehicles={vehiclesQuery.data ?? []}
           formId="create-work-order-modal-form"
-          submitLabel="Guardar orden"
-          isSubmitting={isSubmitting}
-          submitDisabled={!customersQuery.data.length || !vehiclesQuery.data.length}
-          errorMessage={formError}
-          maxWidthClassName="max-w-3xl"
-        >
-          <CreateWorkOrderForm
-            customers={customersQuery.data}
-            vehicles={vehiclesQuery.data}
-            formId="create-work-order-modal-form"
-            hideSubmitButton
-            onSuccess={() => {
-              setIsCreateOpen(false)
-              setFormError(undefined)
-            }}
-            onSubmittingChange={setIsSubmitting}
-            onErrorMessageChange={setFormError}
-          />
-        </FormModal>
-      ) : null}
+          hideSubmitButton
+          onSuccess={() => {
+            setIsCreateOpen(false)
+            setFormError(undefined)
+          }}
+          onSubmittingChange={setIsSubmitting}
+          onErrorMessageChange={setFormError}
+        />
+      </FormModal>
 
-      {customersQuery.isLoading || vehiclesQuery.isLoading || workOrdersQuery.isLoading ? (
+      {workOrdersQuery.isLoading ? (
         <LoadingState label="Cargando órdenes de trabajo..." />
       ) : null}
 

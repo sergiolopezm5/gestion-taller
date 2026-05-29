@@ -78,11 +78,11 @@ export type WorkOrderDetail = {
 }
 
 export type CreateWorkOrderDto = {
-  customerId: string
-  vehicleId: string
-  km?: number
-  fuelLevel?: number
-  notes?: string
+  customerId?: string | null
+  vehicleId?: string | null
+  km?: number | null
+  fuelLevel?: number | null
+  notes?: string | null
   consentGiven?: boolean
 }
 

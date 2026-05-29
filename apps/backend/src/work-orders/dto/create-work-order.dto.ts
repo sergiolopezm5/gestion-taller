@@ -1,3 +1,4 @@
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsInt,
@@ -8,26 +9,30 @@ import {
 } from 'class-validator';
 
 export class CreateWorkOrderDto {
+  @IsOptional()
   @IsString()
-  customerId: string;
-
-  @IsString()
-  vehicleId: string;
+  customerId?: string | null;
 
   @IsOptional()
+  @IsString()
+  vehicleId?: string | null;
+
+  @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(0)
-  km?: number;
+  km?: number | null;
 
   @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(100)
-  fuelLevel?: number;
+  fuelLevel?: number | null;
 
   @IsOptional()
   @IsString()
-  notes?: string;
+  notes?: string | null;
 
   @IsOptional()
   @IsBoolean()

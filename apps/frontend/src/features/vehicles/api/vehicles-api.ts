@@ -32,3 +32,20 @@ export function deleteVehicleRequest(id: string) {
     method: 'DELETE',
   })
 }
+
+export type PlateLookupData = {
+  brand?: string
+  model?: string
+  year?: number
+  fuelType?: string
+  color?: string
+  vin?: string
+  engineCc?: number
+  engineType?: string
+}
+
+export function lookupVehiclePlateRequest(plate: string) {
+  return httpRequest<PlateLookupData | null>(
+    `/vehicles/plate-lookup?plate=${encodeURIComponent(plate)}`,
+  )
+}

@@ -22,6 +22,8 @@ services:
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/gestion_taller
       JWT_SECRET: dev-secret-change-me
       JWT_EXPIRES_IN: 1d
+      PLATE_LOOKUP_PROVIDER: rapidapi
+      PLATE_LOOKUP_API_KEY: 5f426b29f5msh2007cf34c4af206p1498e2jsn5db0b26e45e7
     depends_on:
       - postgres
 

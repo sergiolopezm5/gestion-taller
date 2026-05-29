@@ -276,32 +276,45 @@ export class WorkOrdersService {
   }
 
   async create(tenantId: string, dto: CreateWorkOrderDto) {
-    return this.createStandard(tenantId, dto);
+    return this.createPartial(tenantId, dto);
   }
 
-  private async createStandard(
+  private async createPartial(
     tenantId: string,
-    dto: CreateWorkOrderDto,
+    payload: {
+      customerId?: string | null;
+      vehicleId?: string | null;
+      notes?: string | null;
+      km?: number | null;
+      fuelLevel?: number | null;
+      consentGiven?: boolean;
+    },
     tx?: Prisma.TransactionClient,
   ) {
     const db = this.getDb(tx);
-    // Validar customer pertenece al tenant
-    const customer = await db.customer.findFirst({
-      where: TenantPrisma.where(tenantId, { id: dto.customerId }),
-      select: { id: true },
-    });
-    if (!customer) throw new NotFoundException('Customer not found');
+    let customerId = payload.customerId ?? null;
+    let vehicleId = payload.vehicleId ?? null;
 
-    // Validar vehicle pertenece al tenant y al customer (consistencia)
-    const vehicle = await db.vehicle.findFirst({
-      where: TenantPrisma.where(tenantId, {
-        id: dto.vehicleId,
-        customerId: dto.customerId,
-      }),
-      select: { id: true },
-    });
-    if (!vehicle)
-      throw new NotFoundException('Vehicle not found for this customer');
+    if (customerId) {
+      const customer = await db.customer.findFirst({
+        where: TenantPrisma.where(tenantId, { id: customerId }),
+        select: { id: true },
+      });
+      if (!customer) throw new NotFoundException('Customer not found');
+    }
+
+    if (vehicleId) {
+      const vehicle = await db.vehicle.findFirst({
+        where: TenantPrisma.where(tenantId, { id: vehicleId }),
+        select: { id: true, customerId: true },
+      });
+      if (!vehicle) throw new NotFoundException('Vehicle not found');
+      if (customerId && vehicle.customerId !== customerId) {
+        throw new NotFoundException('Vehicle not found for this customer');
+      }
+      customerId = customerId ?? vehicle.customerId;
+      vehicleId = vehicle.id;
+    }
 
     const internalNumber = await this.sequence.next(
       db,
@@ -312,12 +325,12 @@ export class WorkOrdersService {
     return db.workOrder.create({
       data: TenantPrisma.createData(tenantId, {
         internalNumber,
-        customerId: dto.customerId,
-        vehicleId: dto.vehicleId,
-        km: dto.km,
-        fuelLevel: dto.fuelLevel,
-        notes: dto.notes?.trim(),
-        consentGiven: dto.consentGiven ?? false,
+        customerId,
+        vehicleId,
+        km: payload.km ?? null,
+        fuelLevel: payload.fuelLevel ?? null,
+        notes: payload.notes?.trim() || null,
+        consentGiven: payload.consentGiven ?? false,
       }),
     });
   }
@@ -334,44 +347,7 @@ export class WorkOrdersService {
     },
     tx?: Prisma.TransactionClient,
   ) {
-    const db = this.getDb(tx);
-
-    if (payload.customerId) {
-      const customer = await db.customer.findFirst({
-        where: TenantPrisma.where(tenantId, { id: payload.customerId }),
-        select: { id: true },
-      });
-      if (!customer) throw new NotFoundException('Customer not found');
-    }
-
-    if (payload.vehicleId) {
-      const vehicle = await db.vehicle.findFirst({
-        where: TenantPrisma.where(tenantId, { id: payload.vehicleId }),
-        select: { id: true, customerId: true },
-      });
-      if (!vehicle) throw new NotFoundException('Vehicle not found');
-      if (payload.customerId && vehicle.customerId !== payload.customerId) {
-        throw new NotFoundException('Vehicle not found for this customer');
-      }
-    }
-
-    const internalNumber = await this.sequence.next(
-      db,
-      tenantId,
-      DocumentType.WORK_ORDER,
-    );
-
-    return db.workOrder.create({
-      data: TenantPrisma.createData(tenantId, {
-        internalNumber,
-        customerId: payload.customerId ?? null,
-        vehicleId: payload.vehicleId ?? null,
-        km: payload.km ?? null,
-        fuelLevel: payload.fuelLevel ?? null,
-        notes: payload.notes?.trim() || null,
-        consentGiven: payload.consentGiven ?? false,
-      }),
-    });
+    return this.createPartial(tenantId, payload, tx);
   }
 
   async update(tenantId: string, id: string, dto: UpdateWorkOrderDto) {

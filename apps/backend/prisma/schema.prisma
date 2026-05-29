@@ -374,6 +374,10 @@ model TenantSettings {
   trackInventory              Boolean      @default(true)
   allowNegativeStock          Boolean      @default(false)
 
+  // Funcionalidades de pago (habilitadas por tenant desde el panel SaaS; activadas por el ADMIN del taller)
+  plateLookupAllowed          Boolean      @default(false)
+  plateLookupEnabled          Boolean      @default(true)
+
   // Datos de empresa (para órdenes de reparación y facturas)
   companyName       String?
   companyCif        String?

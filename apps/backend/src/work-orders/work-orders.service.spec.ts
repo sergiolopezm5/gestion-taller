@@ -7,8 +7,18 @@ import { DocumentSequenceService } from '../procurement/document-sequence.servic
 
 describe('WorkOrdersService', () => {
   let service: WorkOrdersService;
+  const sequence = {
+    next: jest.fn(),
+  };
   const prisma = {
+    customer: {
+      findFirst: jest.fn(),
+    },
+    vehicle: {
+      findFirst: jest.fn(),
+    },
     workOrder: {
+      create: jest.fn(),
       findFirst: jest.fn(),
     },
     purchaseOrder: {
@@ -20,15 +30,19 @@ describe('WorkOrdersService', () => {
   };
 
   beforeEach(async () => {
+    prisma.customer.findFirst.mockReset();
+    prisma.vehicle.findFirst.mockReset();
+    prisma.workOrder.create.mockReset();
     prisma.workOrder.findFirst.mockReset();
     prisma.purchaseOrder.findMany.mockReset();
     prisma.purchaseRequest.findMany.mockReset();
+    sequence.next.mockReset();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkOrdersService,
         { provide: PrismaService, useValue: prisma } as Provider,
-        { provide: DocumentSequenceService, useValue: {} } as Provider,
+        { provide: DocumentSequenceService, useValue: sequence } as Provider,
       ],
     }).compile();
 
@@ -104,6 +118,52 @@ describe('WorkOrdersService', () => {
       id: 'line-1',
       description: 'Filtro de aceite',
       status: 'PENDING',
+    });
+  });
+
+  it('creates a partial work order without customer and vehicle', async () => {
+    sequence.next.mockResolvedValue('OT-2026-000001');
+    prisma.workOrder.create.mockResolvedValue({ id: 'wo-1' });
+
+    await service.create('tenant-1', {
+      notes: '  Recepcion rapida  ',
+      consentGiven: true,
+    });
+
+    expect(prisma.customer.findFirst).not.toHaveBeenCalled();
+    expect(prisma.vehicle.findFirst).not.toHaveBeenCalled();
+    expect(prisma.workOrder.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenantId: 'tenant-1',
+        internalNumber: 'OT-2026-000001',
+        customerId: null,
+        vehicleId: null,
+        notes: 'Recepcion rapida',
+        consentGiven: true,
+      }),
+    });
+  });
+
+  it('infers the customer from the selected vehicle when creating a work order', async () => {
+    prisma.vehicle.findFirst.mockResolvedValue({
+      id: 'veh-1',
+      customerId: 'cust-1',
+    });
+    sequence.next.mockResolvedValue('OT-2026-000002');
+    prisma.workOrder.create.mockResolvedValue({ id: 'wo-2' });
+
+    await service.create('tenant-1', {
+      vehicleId: 'veh-1',
+    });
+
+    expect(prisma.customer.findFirst).not.toHaveBeenCalled();
+    expect(prisma.workOrder.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenantId: 'tenant-1',
+        internalNumber: 'OT-2026-000002',
+        customerId: 'cust-1',
+        vehicleId: 'veh-1',
+      }),
     });
   });
 });

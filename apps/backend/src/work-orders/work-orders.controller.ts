@@ -49,7 +49,11 @@ export class WorkOrdersController {
   }
 
   @Post()
-  create(@TenantId() tenantId: string, @Body() dto: CreateWorkOrderDto) {
+  create(
+    @TenantId() tenantId: string,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: CreateWorkOrderDto,
+  ) {
     return this.service.create(tenantId, dto);
   }
 

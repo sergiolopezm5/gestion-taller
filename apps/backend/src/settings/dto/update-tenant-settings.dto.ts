@@ -94,4 +94,9 @@ export class UpdateTenantSettingsDto {
   @IsOptional()
   @IsString()
   invoiceFooterText?: string;
+
+  // El ADMIN del taller puede activar/desactivar (solo si plateLookupAllowed=true en DB)
+  @IsOptional()
+  @IsBoolean()
+  plateLookupEnabled?: boolean;
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Check, ChevronDown, Plus, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -30,7 +30,17 @@ type EntityPickerProps<T> = {
   onCreateNew?: (search?: string) => void
   createDisabled?: boolean
   renderTemporaryContent?: () => ReactNode
+  renderSearchAddon?: (search: string) => ReactNode
+  renderPendingContent?: (pendingId: string) => ReactNode
+  onSelectMaybePending?: (id: string) => boolean
+  onPendingClose?: (pendingId: string) => void
   onOpenChange?: (open: boolean) => void
+  autoFocusSearch?: boolean
+  inlineCreate?: boolean
+  displayValue?: string
+  initialSearch?: string
+  onCloseWithSearch?: (text: string) => void
+  onClear?: () => void
 }
 
 export function EntityPicker<T>({
@@ -46,16 +56,54 @@ export function EntityPicker<T>({
   searchPlaceholder = 'Buscar...',
   emptyLabel = 'Sin resultados',
   disabled,
-  maxVisibleItems = 10,
+  maxVisibleItems = 5,
   clearOptionLabel,
   createLabel,
   onCreateNew,
   createDisabled,
   renderTemporaryContent,
+  renderSearchAddon,
+  renderPendingContent,
+  onSelectMaybePending,
+  onPendingClose,
   onOpenChange,
+  autoFocusSearch,
+  inlineCreate,
+  displayValue,
+  initialSearch,
+  onCloseWithSearch,
+  onClear,
 }: EntityPickerProps<T>) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [pendingId, setPendingId] = useState<string | null>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const [lockedSide, setLockedSide] = useState<'top' | 'bottom'>('bottom')
+  const [sideLocked, setSideLocked] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      const frame = requestAnimationFrame(() => {
+        const dataSide = contentRef.current?.getAttribute('data-side')
+        if (dataSide === 'top' || dataSide === 'bottom') {
+          setLockedSide(dataSide)
+          setSideLocked(true)
+        }
+      })
+      return () => cancelAnimationFrame(frame)
+    } else {
+      setSideLocked(false)
+      setLockedSide('bottom')
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (open && autoFocusSearch) {
+      const timer = setTimeout(() => searchInputRef.current?.focus(), 0)
+      return () => clearTimeout(timer)
+    }
+  }, [open, autoFocusSearch])
 
   const normalizedSearch = search.trim().toLowerCase()
 
@@ -87,7 +135,16 @@ export function EntityPicker<T>({
         onOpenChange={(nextOpen) => {
           setOpen(nextOpen)
           onOpenChange?.(nextOpen)
-          if (!nextOpen) {
+          if (nextOpen) {
+            if (initialSearch) setSearch(initialSearch)
+          } else {
+            if (pendingId) {
+              onPendingClose?.(pendingId)
+              setPendingId(null)
+            }
+            if (search.trim()) {
+              onCloseWithSearch?.(search.trim())
+            }
             setSearch('')
           }
         }}
@@ -100,42 +157,81 @@ export function EntityPicker<T>({
             disabled={disabled}
             className={cn(
               'h-10 w-full justify-between px-3 font-normal',
-              !selectedItem && 'text-muted-foreground',
+              !selectedItem && !displayValue && 'text-muted-foreground',
             )}
           >
             <span className="truncate text-left">
-              {selectedItem ? getItemLabel(selectedItem) : placeholder}
+              {selectedItem ? getItemLabel(selectedItem) : (displayValue ?? placeholder)}
             </span>
             <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-70" />
           </Button>
         </DropdownMenuTrigger>
 
-        <DropdownMenuContent align="start" className="w-[min(420px,calc(100vw-2rem))] p-0">
+        <DropdownMenuContent
+          ref={contentRef}
+          side={lockedSide}
+          avoidCollisions={!sideLocked}
+          align="start"
+          className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-[240px] p-0"
+        >
           <div className="border-b p-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                placeholder={searchPlaceholder}
-                onChange={(event) => setSearch(event.target.value)}
-                onKeyDown={(event) => event.stopPropagation()}
-                className="pl-8"
-              />
-              {search ? (
+            <div className="flex items-center gap-1.5">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  ref={searchInputRef}
+                  value={search}
+                  placeholder={searchPlaceholder}
+                  onChange={(event) => setSearch(event.target.value)}
+                  onKeyDown={(event) => {
+                    event.stopPropagation()
+                    if (event.key === 'Enter' && search.trim()) {
+                      event.preventDefault()
+                      onCloseWithSearch?.(search.trim())
+                      setSearch('')
+                      setOpen(false)
+                    }
+                  }}
+                  className={cn('pl-8', search ? 'pr-8' : '')}
+                />
+                {search ? (
+                  <button
+                    type="button"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-muted"
+                    onClick={(event) => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      setSearch('')
+                      onSelect(null)
+                      onClear?.()
+                    }}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    <span className="sr-only">Limpiar</span>
+                  </button>
+                ) : null}
+              </div>
+              {inlineCreate && onCreateNew ? (
                 <button
                   type="button"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-muted"
+                  title={resolvedCreateLabel ?? 'Crear nuevo'}
+                  disabled={createDisabled}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-primary bg-background text-primary hover:bg-primary/10 disabled:pointer-events-none disabled:opacity-50"
                   onClick={(event) => {
                     event.preventDefault()
                     event.stopPropagation()
+                    const currentSearch = search.trim()
                     setSearch('')
+                    setOpen(false)
+                    onCreateNew(currentSearch)
                   }}
                 >
-                  <X className="h-3.5 w-3.5" />
-                  <span className="sr-only">Limpiar búsqueda</span>
+                  <Plus className="h-4 w-4" />
+                  <span className="sr-only">{resolvedCreateLabel ?? 'Crear nuevo'}</span>
                 </button>
               ) : null}
             </div>
+            {renderSearchAddon?.(search) ?? null}
           </div>
 
           <div className="p-1">
@@ -158,7 +254,11 @@ export function EntityPicker<T>({
               </button>
             ) : null}
 
-            <div className="overflow-y-auto" style={{ maxHeight: `${maxListHeight}px` }}>
+            <div
+              className="overflow-y-auto"
+              style={{ maxHeight: `${maxListHeight}px` }}
+              onWheel={(e) => e.stopPropagation()}
+            >
               {filteredItems.length ? (
                 filteredItems.map((item) => {
                   const itemId = getItemId(item)
@@ -172,8 +272,18 @@ export function EntityPicker<T>({
                         isSelected && 'bg-accent/60',
                       )}
                       onClick={() => {
+                        if (itemId === pendingId) {
+                          setPendingId(null)
+                          setOpen(false)
+                          return
+                        }
                         onSelect(itemId)
-                        setOpen(false)
+                        if (onSelectMaybePending?.(itemId)) {
+                          setPendingId(itemId)
+                        } else {
+                          setPendingId(null)
+                          setOpen(false)
+                        }
                       }}
                     >
                       <span className="inline-flex w-4 items-center justify-center">
@@ -191,7 +301,7 @@ export function EntityPicker<T>({
             </div>
           </div>
 
-          {onCreateNew ? (
+          {onCreateNew && !inlineCreate ? (
             <>
               <DropdownMenuSeparator />
               <div className="p-2">
@@ -211,6 +321,13 @@ export function EntityPicker<T>({
                   {resolvedCreateLabel ?? 'Crear nuevo'}
                 </Button>
               </div>
+            </>
+          ) : null}
+
+          {pendingId && renderPendingContent ? (
+            <>
+              <DropdownMenuSeparator />
+              <div className="p-3">{renderPendingContent(pendingId)}</div>
             </>
           ) : null}
 

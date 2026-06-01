@@ -322,6 +322,8 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
               disabled={patchWorkOrder.isPending || customersQuery.isLoading}
               createLabel={(search) => (search ? `Nuevo cliente "${search}"` : 'Nuevo cliente')}
               onCreateNew={(search) => setQuickCreate({ mode: 'customer', initialValue: search ?? '' })}
+              autoFocusSearch
+              inlineCreate
               onOpenChange={(open) => {
                 if (open) {
                   setActiveCard('customer')
@@ -388,6 +390,8 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
                 }
                 setActiveCard((current) => (current === 'vehicle' ? null : current))
               }}
+              autoFocusSearch
+              inlineCreate
             />
             {!order.customerId ? (
               <p className="mt-2 text-xs text-muted-foreground">

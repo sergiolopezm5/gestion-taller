@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, Car, CircleDot, ClipboardList, Phone, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -6,10 +7,14 @@ import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { FormModal } from '@/shared/ui/form-modal'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { queryKeys } from '@/shared/api/query-keys'
 import { AppointmentCustomerPicker } from '@/features/appointments/components/appointment-customer-picker'
 import { AppointmentVehiclePicker } from '@/features/appointments/components/appointment-vehicle-picker'
 import { CreateCustomerForm } from '@/features/customers/components/create-customer-form'
 import { CreateVehicleForm } from '@/features/vehicles/components/create-vehicle-form'
+import { getServiceTemplatesRequest } from '@/features/serviceTemplates/api/service-templates-api'
+import { calculateTemplateEstimatedMinutes } from '@/features/serviceTemplates/lib/template-calculations'
+import type { ServiceTemplate } from '@/features/serviceTemplates/model/types'
 import type {
   Appointment,
   AppointmentStatus,
@@ -31,14 +36,11 @@ function toDatetimeLocalInput(value: string) {
   return `${y}-${m}-${d}T${hh}:${mm}`
 }
 
-function toIsoFromLocalInput(value: string) {
-  return new Date(value).toISOString()
-}
-
-function addHourLocalInput(value: string) {
-  const d = new Date(value)
-  d.setHours(d.getHours() + 1)
-  return toDatetimeLocalInput(d.toISOString())
+function computeEndIso(startAtLocal: string, minutes: number | ''): string {
+  const start = new Date(startAtLocal)
+  const mins = typeof minutes === 'number' && minutes > 0 ? minutes : 60
+  start.setMinutes(start.getMinutes() + mins)
+  return start.toISOString()
 }
 
 const statusOptions: AppointmentStatus[] = [
@@ -64,18 +66,13 @@ function mergeUniqueById<T extends { id: string }>(base: T[], extra: T[]) {
   return Array.from(map.values())
 }
 
-function formatDurationLabel(startAtLocal: string, endAtLocal: string) {
-  if (!startAtLocal || !endAtLocal) return 'Duración: -'
-  const start = new Date(startAtLocal)
-  const end = new Date(endAtLocal)
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 'Duración: -'
-  const minutes = Math.floor((end.getTime() - start.getTime()) / 60000)
-  if (minutes <= 0) return 'Duración: -'
+function formatDurationLabel(minutes: number | '') {
+  if (minutes === '' || minutes <= 0) return null
   const hours = Math.floor(minutes / 60)
   const rem = minutes % 60
-  if (hours && rem) return `Duración: ${hours}h ${rem}min`
-  if (hours) return `Duración: ${hours}h`
-  return `Duración: ${minutes}min`
+  if (hours && rem) return `${hours}h ${rem}min`
+  if (hours) return `${hours}h`
+  return `${minutes}min`
 }
 
 export function AppointmentForm({
@@ -111,7 +108,8 @@ export function AppointmentForm({
 }) {
   const [title, setTitle] = useState('')
   const [startAtLocal, setStartAtLocal] = useState(defaultStartLocal ?? '')
-  const [endAtLocal, setEndAtLocal] = useState(defaultEndLocal ?? '')
+  const [durationMinutes, setDurationMinutes] = useState<number | ''>('')
+  const [matchedTemplate, setMatchedTemplate] = useState<ServiceTemplate | null>(null)
   const [customerId, setCustomerId] = useState('')
   const [vehicleId, setVehicleId] = useState('')
   const [customerContactName, setCustomerContactName] = useState('')
@@ -131,11 +129,20 @@ export function AppointmentForm({
   const [createVehicleError, setCreateVehicleError] = useState<string>()
   const { confirm } = useAppAlert()
 
+  const templatesQuery = useQuery({
+    queryKey: queryKeys.serviceTemplates('false'),
+    queryFn: () => getServiceTemplatesRequest({ archived: 'false' }),
+    staleTime: 60_000,
+  })
+
   useEffect(() => {
     if (mode === 'edit' && initialAppointment) {
       setTitle(initialAppointment.title)
       setStartAtLocal(toDatetimeLocalInput(initialAppointment.startAt))
-      setEndAtLocal(toDatetimeLocalInput(initialAppointment.endAt))
+      const diffMs =
+        new Date(initialAppointment.endAt).getTime() - new Date(initialAppointment.startAt).getTime()
+      setDurationMinutes(Math.round(diffMs / 60000) || '')
+      setMatchedTemplate(null)
       setCustomerId(initialAppointment.customerId ?? '')
       setVehicleId(initialAppointment.vehicleId ?? '')
       setCustomerContactName(initialAppointment.customerContactName ?? '')
@@ -149,7 +156,8 @@ export function AppointmentForm({
     if (mode === 'create') {
       setTitle('')
       setStartAtLocal(defaultStartLocal ?? '')
-      setEndAtLocal(defaultEndLocal ?? '')
+      setDurationMinutes('')
+      setMatchedTemplate(null)
       setCustomerId('')
       setVehicleId('')
       setCustomerContactName('')
@@ -175,26 +183,18 @@ export function AppointmentForm({
 
   const validationError = useMemo(() => {
     if (!title.trim()) return 'Debes indicar un título.'
-    if (!startAtLocal || !endAtLocal) return 'Debes indicar inicio y fin.'
-
-    const start = new Date(startAtLocal)
-    const end = new Date(endAtLocal)
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-      return 'Fecha/hora inválida.'
-    }
-    if (start.getTime() >= end.getTime()) return 'La hora fin debe ser posterior al inicio.'
+    if (!startAtLocal) return 'Debes indicar la hora de inicio.'
+    if (Number.isNaN(new Date(startAtLocal).getTime())) return 'Fecha/hora de inicio inválida.'
+    if (durationMinutes !== '' && durationMinutes <= 0) return 'La duración debe ser mayor que 0.'
 
     if (!vehicleId && !vehiclePlateText.trim()) {
       return 'Si no seleccionas un vehículo, debes indicar al menos la matrícula.'
     }
 
     return null
-  }, [title, startAtLocal, endAtLocal, vehicleId, vehiclePlateText])
+  }, [title, startAtLocal, durationMinutes, vehicleId, vehiclePlateText])
 
-  const durationLabel = useMemo(
-    () => formatDurationLabel(startAtLocal, endAtLocal),
-    [startAtLocal, endAtLocal],
-  )
+  const durationLabel = useMemo(() => formatDurationLabel(durationMinutes), [durationMinutes])
 
   const handleCustomerSelect = (nextCustomerId: string | null) => {
     setCustomerId(nextCustomerId ?? '')
@@ -216,9 +216,21 @@ export function AppointmentForm({
     const selected = allVehicles.find((vehicle) => vehicle.id === nextVehicleId)
     if (selected) {
       setVehiclePlateText(selected.plate)
-      if (customerId && selected.customerId !== customerId) {
-        setCustomerId(selected.customerId)
-      }
+      setCustomerId(selected.customerId)
+      setCustomerContactName('')
+      setCustomerContactPhone('')
+    }
+  }
+
+  const handleTitleChange = (next: string) => {
+    setTitle(next)
+    const templates = templatesQuery.data ?? []
+    const normalised = next.trim().toLowerCase()
+    const match = templates.find((t) => t.name.trim().toLowerCase() === normalised) ?? null
+    setMatchedTemplate(match)
+    if (match) {
+      const mins = calculateTemplateEstimatedMinutes(match)
+      if (mins > 0) setDurationMinutes(mins)
     }
   }
 
@@ -267,8 +279,8 @@ export function AppointmentForm({
 
           const payloadBase = {
             title: title.trim(),
-            startAt: toIsoFromLocalInput(startAtLocal),
-            endAt: toIsoFromLocalInput(endAtLocal),
+            startAt: new Date(startAtLocal).toISOString(),
+            endAt: computeEndIso(startAtLocal, durationMinutes),
             customerId: customerId || null,
             vehicleId: vehicleId || null,
             customerContactName: customerContactName.trim() || null,
@@ -291,7 +303,7 @@ export function AppointmentForm({
               <Input
                 id={`${formId}-title`}
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => handleTitleChange(e.target.value)}
                 placeholder="Ej. Revisión pre ITV / Ruidos al frenar"
                 className="h-11 text-base"
               />
@@ -330,30 +342,57 @@ export function AppointmentForm({
                   id={`${formId}-startAt`}
                   type="datetime-local"
                   value={startAtLocal}
-                  onChange={(e) => {
-                    const next = e.target.value
-                    setStartAtLocal(next)
-                    if (!endAtLocal && next) setEndAtLocal(addHourLocalInput(next))
-                  }}
+                  onChange={(e) => setStartAtLocal(e.target.value)}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor={`${formId}-endAt`}>Fin</Label>
+                <Label htmlFor={`${formId}-duration`}>
+                  Duración (minutos)
+                  <span className="ml-1 font-normal text-muted-foreground">— opcional</span>
+                </Label>
                 <Input
-                  id={`${formId}-endAt`}
-                  type="datetime-local"
-                  value={endAtLocal}
-                  onChange={(e) => setEndAtLocal(e.target.value)}
+                  id={`${formId}-duration`}
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={durationMinutes}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setDurationMinutes(val === '' ? '' : Math.max(1, parseInt(val, 10)))
+                  }}
+                  placeholder="60"
                 />
               </div>
             </div>
 
-            <p className="mt-3 text-xs text-muted-foreground">{durationLabel}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              {durationLabel ? <span>{durationLabel}</span> : <span>Sin duración definida — se usarán 60 min por defecto</span>}
+              {matchedTemplate ? (
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">
+                  Estimado de &quot;{matchedTemplate.name}&quot;
+                </span>
+              ) : null}
+            </div>
           </div>
         </section>
 
         <section className="space-y-4 rounded-lg border bg-background p-4">
           <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Car className="h-4 w-4" />
+                Vehículo
+              </div>
+              <AppointmentVehiclePicker
+                vehicles={filteredVehicles}
+                vehicleId={vehicleId}
+                temporaryPlate={vehiclePlateText}
+                onSelectVehicle={handleVehicleSelect}
+                onTemporaryPlateChange={setVehiclePlateText}
+                onCreateNew={openCreateVehicleFlow}
+              />
+            </div>
+
             <div className="space-y-2">
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <User className="h-4 w-4" />
@@ -371,21 +410,6 @@ export function AppointmentForm({
                   setCreateCustomerError(undefined)
                   setCreateCustomerModalOpen(true)
                 }}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Car className="h-4 w-4" />
-                Vehículo
-              </div>
-              <AppointmentVehiclePicker
-                vehicles={filteredVehicles}
-                vehicleId={vehicleId}
-                temporaryPlate={vehiclePlateText}
-                onSelectVehicle={handleVehicleSelect}
-                onTemporaryPlateChange={setVehiclePlateText}
-                onCreateNew={openCreateVehicleFlow}
               />
             </div>
           </div>

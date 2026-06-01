@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useMemo, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import type { Customer } from '@/features/customers/model/types'
+import { WorkOrderQuickCreateEntityDialog } from '@/features/workOrders/components/work-order-quick-create-entity-dialog'
+import { EntityPicker } from '@/shared/ui/entity-picker'
 import {
   createVehicleRequest,
   lookupVehiclePlateRequest,
@@ -98,6 +100,13 @@ export function CreateVehicleForm({
 
   const [isLookingUp, setIsLookingUp] = useState(false)
   const [lookupStatus, setLookupStatus] = useState<'idle' | 'found' | 'not_found'>('idle')
+  const [createdCustomers, setCreatedCustomers] = useState<Customer[]>([])
+  const [quickCreateCustomer, setQuickCreateCustomer] = useState<string | null>(null)
+
+  const allCustomers = useMemo(
+    () => [...customers, ...createdCustomers.filter((c) => !customers.some((x) => x.id === c.id))],
+    [customers, createdCustomers],
+  )
 
   // Settings cacheados — staleTime 20s, no genera llamada extra si ya están en caché
   const { data: settings } = useQuery({
@@ -202,26 +211,38 @@ export function CreateVehicleForm({
   }
 
   return (
+    <>
     <form id={formId} className="grid gap-3 md:grid-cols-2" onSubmit={handleSubmit}>
       {!isEditMode ? (
         <>
           <SectionTitle>Propietario</SectionTitle>
-          <FormField label="Cliente" className="md:col-span-2">
-            <select
-              required
-              value={customerId}
-              onChange={(e) => setCustomerId(e.target.value)}
+          <div className="md:col-span-2">
+            <EntityPicker<Customer>
+              label="Cliente"
+              placeholder="Seleccionar cliente"
+              value={customerId || null}
+              items={allCustomers}
+              getItemId={(c) => c.id}
+              getItemLabel={(c) => c.name}
+              getItemSearchText={(c) => [c.name, c.phone ?? '', c.email ?? ''].join(' ')}
+              renderItem={(c) => (
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{c.name}</div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {c.phone || c.email || 'Sin teléfono/email'}
+                  </div>
+                </div>
+              )}
+              onSelect={(id) => setCustomerId(id ?? '')}
+              searchPlaceholder="Buscar cliente..."
               disabled={lockCustomer}
-              className={INPUT_CLS}
-            >
-              <option value="">Seleccionar cliente</option>
-              {customers.map((customer) => (
-                <option key={customer.id} value={customer.id}>
-                  {customer.name}
-                </option>
-              ))}
-            </select>
-          </FormField>
+              createLabel={(search) => (search ? `Nuevo cliente "${search}"` : 'Nuevo cliente')}
+              onCreateNew={(search) => setQuickCreateCustomer(search ?? '')}
+              createDisabled={lockCustomer}
+              autoFocusSearch
+              inlineCreate
+            />
+          </div>
         </>
       ) : null}
 
@@ -402,5 +423,20 @@ export function CreateVehicleForm({
         <p className="text-sm text-destructive md:col-span-2">{mutation.error.message}</p>
       ) : null}
     </form>
+
+      {quickCreateCustomer !== null ? (
+        <WorkOrderQuickCreateEntityDialog
+          mode="customer"
+          open
+          initialValue={quickCreateCustomer}
+          onOpenChange={(open) => { if (!open) setQuickCreateCustomer(null) }}
+          onCustomerCreated={(customer) => {
+            setCreatedCustomers((prev) => [customer, ...prev])
+            setCustomerId(customer.id)
+            setQuickCreateCustomer(null)
+          }}
+        />
+      ) : null}
+    </>
   )
 }

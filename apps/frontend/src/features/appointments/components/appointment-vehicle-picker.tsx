@@ -1,5 +1,4 @@
 import type { Vehicle } from '@/features/vehicles/model/types'
-import { Input } from '@/components/ui/input'
 import { EntityPicker } from '@/shared/ui/entity-picker'
 
 export function AppointmentVehiclePicker({
@@ -17,6 +16,16 @@ export function AppointmentVehiclePicker({
   onTemporaryPlateChange: (value: string) => void
   onCreateNew: () => void
 }) {
+  const handleCloseWithSearch = (text: string) => {
+    const exactMatch = vehicles.find((v) => v.plate.toLowerCase() === text.toLowerCase())
+    if (exactMatch) {
+      onSelectVehicle(exactMatch.id)
+    } else {
+      onSelectVehicle(null)
+      onTemporaryPlateChange(text.toUpperCase())
+    }
+  }
+
   return (
     <EntityPicker<Vehicle>
       placeholder="Seleccionar vehículo"
@@ -31,31 +40,22 @@ export function AppointmentVehiclePicker({
         <div className="min-w-0">
           <div className="truncate font-medium">{vehicle.plate}</div>
           <div className="truncate text-xs text-muted-foreground">
-            {[vehicle.brand, vehicle.model].filter(Boolean).join(' ' ) || 'Sin marca/modelo'}
+            {[vehicle.brand, vehicle.model].filter(Boolean).join(' ') || 'Sin marca/modelo'}
           </div>
         </div>
       )}
       onSelect={onSelectVehicle}
       searchPlaceholder="Buscar vehículo..."
-      clearOptionLabel="Sin vehículo (usar matrícula temporal)"
+      clearOptionLabel="Vehículo temporal"
       createLabel="Nuevo vehículo"
       onCreateNew={onCreateNew}
-      renderTemporaryContent={() => (
-        <div className="space-y-2">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Vehículo temporal
-          </p>
-          <Input
-            value={temporaryPlate}
-            onChange={(event) => onTemporaryPlateChange(event.target.value.toUpperCase())}
-            placeholder="Matrícula (ej. 1234ABC)"
-            onKeyDown={(event) => event.stopPropagation()}
-          />
-          <p className="text-xs text-muted-foreground">
-            Si no seleccionas vehículo real, se guardará esta matrícula temporal.
-          </p>
-        </div>
-      )}
+      autoFocusSearch
+      inlineCreate
+      displayValue={!vehicleId && temporaryPlate ? temporaryPlate : undefined}
+      initialSearch={!vehicleId && temporaryPlate ? temporaryPlate : ''}
+      onCloseWithSearch={handleCloseWithSearch}
+      onClear={() => onTemporaryPlateChange('')}
+      maxVisibleItems={5}
     />
   )
 }

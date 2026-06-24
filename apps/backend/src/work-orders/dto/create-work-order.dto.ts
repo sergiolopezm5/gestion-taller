@@ -6,7 +6,9 @@ import {
   IsString,
   Max,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import { WorkOrderConsentSignatureDto } from './work-order-consent-signature.dto';
 
 export class CreateWorkOrderDto {
   @IsOptional()
@@ -37,4 +39,9 @@ export class CreateWorkOrderDto {
   @IsOptional()
   @IsBoolean()
   consentGiven?: boolean;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => WorkOrderConsentSignatureDto)
+  consentSignature?: WorkOrderConsentSignatureDto;
 }

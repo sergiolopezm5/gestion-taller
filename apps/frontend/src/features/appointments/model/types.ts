@@ -1,9 +1,30 @@
+import type { WorkOrderConsentSignatureDto } from '@/features/workOrders/model/types'
+
 export type AppointmentStatus =
   | 'SCHEDULED'
   | 'CONFIRMED'
   | 'COMPLETED'
   | 'CANCELLED'
   | 'NO_SHOW'
+
+export type AppointmentJob = {
+  id: string
+  tenantId: string
+  appointmentId: string
+  name: string
+  description: string | null
+  durationMinutes: number
+  position: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type AppointmentJobInput = {
+  name: string
+  description?: string | null
+  durationMinutes: number
+  position?: number
+}
 
 export type Appointment = {
   id: string
@@ -27,6 +48,7 @@ export type Appointment = {
   vehicle?: { id: string; plate: string; brand?: string | null; model?: string | null } | null
   workOrder?: { id: string; status: string } | null
   resource?: { id: string; name: string; type: string } | null
+  jobs?: AppointmentJob[]
 }
 
 export type CreateAppointmentDto = {
@@ -38,9 +60,10 @@ export type CreateAppointmentDto = {
   customerContactName?: string | null
   customerContactPhone?: string | null
   vehiclePlateText?: string | null
-  title: string
+  title?: string
   notes?: string | null
   status?: AppointmentStatus
+  jobs: AppointmentJobInput[]
 }
 
 export type UpdateAppointmentDto = {
@@ -55,4 +78,14 @@ export type UpdateAppointmentDto = {
   title?: string
   notes?: string | null
   status?: AppointmentStatus
+  jobs?: AppointmentJobInput[]
+}
+
+export type ConvertAppointmentToWorkOrderDto = {
+  customerId?: string | null
+  vehicleId?: string | null
+  km?: number | null
+  fuelLevel?: number | null
+  notes?: string | null
+  consentSignature?: WorkOrderConsentSignatureDto
 }

@@ -68,6 +68,8 @@ model Tenant {
   scheduleResources                 ScheduleResource[]
   scheduleSlots                     ScheduleSlot[]
   appointments                      Appointment[]
+  appointmentJobs                   AppointmentJob[]
+  workOrderConsents                 WorkOrderConsent[]
 }
 
 model User {
@@ -83,6 +85,7 @@ model User {
   workOrderCardPrefs            UserWorkOrderCardPrefs[]
   workOrderServiceLabors        WorkOrderServiceLabor[]
   completedWorkOrderInspections WorkOrderInspection[]
+  capturedWorkOrderConsents     WorkOrderConsent[]
 
   createdAt DateTime @default(now())
 }
@@ -208,6 +211,11 @@ enum WorkflowViewMode {
   LIST
 }
 
+enum WorkOrderConsentCaptureMethod {
+  CANVAS
+  HARDWARE
+}
+
 model WorkOrder {
   id                String  @id @default(uuid())
   internalNumber    String
@@ -225,6 +233,9 @@ model WorkOrder {
   km        Int?
   fuelLevel Int? // 0..100 (por ahora entero)
   notes     String?
+  estimatedMinutes Int @default(0)
+  workedMinutes    Int @default(0)
+  billedMinutes    Int @default(0)
 
   // Consentimiento (simple MVP)
   consentGiven Boolean @default(false)
@@ -242,6 +253,7 @@ model WorkOrder {
   workOrderServiceLabors WorkOrderServiceLabor[]
   inspections            WorkOrderInspection[]
   workOrderParts         WorkOrderPart[]
+  consent                WorkOrderConsent?
   purchaseRequests       PurchaseRequest[]
   purchaseRequestLines   PurchaseRequestLine[]
   purchaseOrders         PurchaseOrder[]
@@ -259,6 +271,30 @@ model WorkOrder {
   @@index([tenantId, status])
   @@index([tenantId, workOrderColumnId])
   @@index([tenantId, vehicleId])
+}
+
+model WorkOrderConsent {
+  id                    String                        @id @default(uuid())
+  tenantId              String
+  workOrderId           String                        @unique
+  signatureImageDataUrl String
+  signatureMimeType     String
+  signerName            String?
+  signedAt              DateTime                      @default(now())
+  capturedByUserId      String?
+  captureMethod         WorkOrderConsentCaptureMethod @default(CANVAS)
+  deviceMetadata        Json?
+  consentTextSnapshot   String
+  createdAt             DateTime                      @default(now())
+  updatedAt             DateTime                      @updatedAt
+
+  tenant         Tenant    @relation(fields: [tenantId], references: [id])
+  workOrder      WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  capturedByUser User?     @relation(fields: [capturedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([tenantId, signedAt])
+  @@index([tenantId, capturedByUserId])
 }
 
 model WorkOrderColumn {
@@ -319,6 +355,7 @@ model TimeEntry {
 
   @@index([tenantId])
   @@index([tenantId, workOrderId])
+  @@index([tenantId, workOrderServiceId])
   @@index([tenantId, userId])
   @@index([tenantId, finishedAt])
 }
@@ -462,11 +499,30 @@ model Appointment {
   vehicle       Vehicle?         @relation(fields: [vehicleId], references: [id])
   createdByUser User             @relation(fields: [createdByUserId], references: [id])
   workOrder     WorkOrder?       @relation(fields: [workOrderId], references: [id])
+  jobs          AppointmentJob[]
 
   @@index([tenantId, startAt])
   @@index([tenantId, resourceId, startAt])
   @@index([tenantId, status])
   @@index([tenantId, workOrderId])
+}
+
+model AppointmentJob {
+  id              String   @id @default(uuid())
+  tenantId        String
+  appointmentId   String
+  name            String
+  description     String?
+  durationMinutes Int
+  position        Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, appointmentId, position])
 }
 
 enum InventoryMovementReason {
@@ -727,6 +783,9 @@ model WorkOrderService {
   status      WorkOrderServiceStatus @default(DRAFT)
   tags        String[]               @default([])
   position    Int                    @default(0)
+  estimatedMinutes Int               @default(0)
+  workedMinutes    Int               @default(0)
+  billedMinutes    Int               @default(0)
   createdAt   DateTime               @default(now())
   updatedAt   DateTime               @updatedAt
 

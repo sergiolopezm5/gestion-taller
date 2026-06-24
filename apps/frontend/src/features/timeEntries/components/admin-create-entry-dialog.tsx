@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { FormModal } from "@/shared/ui/form-modal";
 import { EntityPicker } from "@/shared/ui/entity-picker";
@@ -56,6 +56,20 @@ export function AdminCreateEntryDialog({
   const [notes, setNotes] = useState(editingEntry?.notes ?? "");
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    setUserId(editingEntry?.userId ?? null);
+    setWorkOrderId(editingEntry?.workOrderId ?? null);
+    setServiceId(editingEntry?.workOrderServiceId ?? null);
+    setStartedAt(
+      editingEntry ? toLocalDatetimeValue(editingEntry.startedAt) : nowLocalValue(),
+    );
+    setFinishedAt(
+      editingEntry?.finishedAt ? toLocalDatetimeValue(editingEntry.finishedAt) : "",
+    );
+    setNotes(editingEntry?.notes ?? "");
+    setError("");
+  }, [editingEntry, open]);
+
   const usersQuery = useQuery({
     queryKey: queryKeys.tenantUsers,
     queryFn: getTenantUsersRequest,
@@ -77,6 +91,8 @@ export function AdminCreateEntryDialog({
       adminCreateEntryRequest(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["time-entries"] });
+      qc.invalidateQueries({ queryKey: ["work-order-services"] });
+      qc.invalidateQueries({ queryKey: ["work-order-detail"] });
       onOpenChange(false);
     },
     onError: (err) => setError(getErrorMessage(err)),
@@ -87,6 +103,8 @@ export function AdminCreateEntryDialog({
       adminUpdateEntryRequest(editingEntry!.id, payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["time-entries"] });
+      qc.invalidateQueries({ queryKey: ["work-order-services"] });
+      qc.invalidateQueries({ queryKey: ["work-order-detail"] });
       onOpenChange(false);
     },
     onError: (err) => setError(getErrorMessage(err)),
@@ -106,14 +124,14 @@ export function AdminCreateEntryDialog({
       return;
     }
 
-    if (!userId || !workOrderId) {
-      setError("Selecciona un mecánico y una OT");
+    if (!userId || !workOrderId || !serviceId) {
+      setError("Selecciona un mecánico, una OT y un servicio");
       return;
     }
     createMutation.mutate({
       userId,
       workOrderId,
-      workOrderServiceId: serviceId ?? undefined,
+      workOrderServiceId: serviceId,
       startedAt: new Date(startedAt).toISOString(),
       finishedAt: finishedAt ? new Date(finishedAt).toISOString() : undefined,
       notes: notes.trim() || undefined,
@@ -171,14 +189,14 @@ export function AdminCreateEntryDialog({
 
         {workOrderId && (
           <EntityPicker
-            label="Servicio (opcional)"
-            placeholder="Sin servicio específico"
+            label={isEditing ? "Servicio" : "Servicio *"}
+            placeholder="Selecciona un servicio..."
             value={serviceId}
             items={servicesQuery.data ?? []}
             getItemId={(s) => s.id}
             getItemLabel={(s) => s.name}
             onSelect={setServiceId}
-            clearOptionLabel="Sin servicio"
+            clearOptionLabel={isEditing ? "Sin servicio" : undefined}
           />
         )}
 

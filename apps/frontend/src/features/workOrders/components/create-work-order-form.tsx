@@ -5,7 +5,8 @@ import type { Customer } from '@/features/customers/model/types'
 import type { Vehicle } from '@/features/vehicles/model/types'
 import { createWorkOrderRequest } from '@/features/workOrders/api/work-orders-api'
 import { WorkOrderQuickCreateEntityDialog } from '@/features/workOrders/components/work-order-quick-create-entity-dialog'
-import { queryKeys } from '@/shared/api/query-keys'
+import { SignaturePadField } from '@/features/workOrders/components/signature-pad-field'
+import { buildConsentSignaturePayload } from '@/features/workOrders/lib/work-order-consent'
 import { EntityPicker } from '@/shared/ui/entity-picker'
 
 export function CreateWorkOrderForm({
@@ -32,7 +33,9 @@ export function CreateWorkOrderForm({
   const [km, setKm] = useState('')
   const [fuelLevel, setFuelLevel] = useState('')
   const [notes, setNotes] = useState('')
-  const [consentGiven, setConsentGiven] = useState(false)
+  const [signatureImageDataUrl, setSignatureImageDataUrl] = useState<string | null>(null)
+  const [signerName, setSignerName] = useState('')
+  const [signatureResetKey, setSignatureResetKey] = useState(0)
   const [createdCustomers, setCreatedCustomers] = useState<Customer[]>([])
   const [createdVehicles, setCreatedVehicles] = useState<Vehicle[]>([])
   const [quickCreate, setQuickCreate] = useState<
@@ -62,8 +65,13 @@ export function CreateWorkOrderForm({
       setKm('')
       setFuelLevel('')
       setNotes('')
-      setConsentGiven(false)
-      await queryClient.invalidateQueries({ queryKey: queryKeys.workOrders() })
+      setSignatureImageDataUrl(null)
+      setSignerName('')
+      setSignatureResetKey((prev) => prev + 1)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['work-orders'] }),
+        queryClient.invalidateQueries({ queryKey: ['workflow-board'] }),
+      ])
       onSuccess?.()
     },
   })
@@ -90,7 +98,7 @@ export function CreateWorkOrderForm({
             km: km ? Number(km) : undefined,
             fuelLevel: fuelLevel ? Number(fuelLevel) : undefined,
             notes: notes.trim() || undefined,
-            consentGiven,
+            consentSignature: buildConsentSignaturePayload(signatureImageDataUrl, signerName),
           })
         }}
       >
@@ -197,14 +205,22 @@ export function CreateWorkOrderForm({
           />
         </div>
 
-        <label className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm md:col-span-2">
-          <input
-            type="checkbox"
-            checked={consentGiven}
-            onChange={(event) => setConsentGiven(event.target.checked)}
+        <div className="space-y-3 md:col-span-2">
+          <div className="space-y-1">
+            <label className="text-sm font-medium">Nombre del firmante</label>
+            <input
+              value={signerName}
+              onChange={(event) => setSignerName(event.target.value)}
+              placeholder="Opcional, si firma una persona distinta al cliente"
+              className="w-full rounded-md border px-3 py-2 text-sm"
+            />
+          </div>
+          <SignaturePadField
+            description="Opcional. Si no se firma ahora, la OT quedará con consentimiento pendiente."
+            resetKey={signatureResetKey}
+            onChange={setSignatureImageDataUrl}
           />
-          Consentimiento de trabajo aceptado
-        </label>
+        </div>
 
         {!hideSubmitButton ? (
           <Button type="submit" disabled={mutation.isPending} className="md:col-span-2">

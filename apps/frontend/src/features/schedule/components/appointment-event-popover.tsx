@@ -3,6 +3,7 @@ import { X, Clock, User, Car, Pencil, Trash2, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import type { Appointment, AppointmentStatus } from '@/features/appointments/model/types'
+import { getAppointmentDisplayTitle } from '@/features/appointments/lib/appointment-display'
 
 const STATUS_LABELS: Record<AppointmentStatus, string> = {
   SCHEDULED: 'Programada',
@@ -116,7 +117,7 @@ export function AppointmentEventPopover({
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-2 border-b px-4 py-3">
-          <p className="text-sm font-semibold leading-snug">{appointment.title}</p>
+          <p className="text-sm font-semibold leading-snug">{getAppointmentDisplayTitle(appointment)}</p>
           <Button
             variant="ghost"
             size="icon"

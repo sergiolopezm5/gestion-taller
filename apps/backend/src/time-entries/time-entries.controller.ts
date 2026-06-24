@@ -34,11 +34,13 @@ export class TimeEntriesController {
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
     @Query('workOrderId') workOrderId?: string,
+    @Query('workOrderServiceId') workOrderServiceId?: string,
     @Query('userId') userId?: string,
     @Query('active') active?: string,
   ) {
     return this.service.list(tenantId, user.userId, user.role as Role, {
       workOrderId,
+      workOrderServiceId,
       userId,
       active,
     });

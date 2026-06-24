@@ -6,6 +6,7 @@ export type WorkOrderStatus =
   | 'DONE'
   | 'CANCELLED'
 export type WorkOrderPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'
+export type WorkOrderConsentCaptureMethod = 'CANVAS' | 'HARDWARE'
 export type WorkOrderTagColorKey =
   | 'slate'
   | 'gray'
@@ -31,7 +32,11 @@ export type WorkOrderListItem = {
   km?: number | null
   fuelLevel?: number | null
   notes?: string | null
+  estimatedMinutes: number
+  workedMinutes: number
+  billedMinutes: number
   consentGiven: boolean
+  consent?: WorkOrderConsentSummary | null
   createdAt: string
   updatedAt: string
   customer: {
@@ -59,7 +64,11 @@ export type WorkOrderDetail = {
   km?: number | null
   fuelLevel?: number | null
   notes?: string | null
+  estimatedMinutes: number
+  workedMinutes: number
+  billedMinutes: number
   consentGiven: boolean
+  consent?: WorkOrderConsent | null
   createdAt: string
   updatedAt: string
   customer: {
@@ -77,6 +86,34 @@ export type WorkOrderDetail = {
   } | null
 }
 
+export type WorkOrderConsentSummary = {
+  id: string
+  signerName?: string | null
+  signedAt: string
+  captureMethod: WorkOrderConsentCaptureMethod
+  capturedByUserId?: string | null
+}
+
+export type WorkOrderConsent = WorkOrderConsentSummary & {
+  tenantId: string
+  workOrderId: string
+  signatureImageDataUrl: string
+  signatureMimeType: string
+  deviceMetadata?: Record<string, unknown> | null
+  consentTextSnapshot: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type WorkOrderConsentSignatureDto = {
+  signatureImageDataUrl: string
+  signerName?: string | null
+  signedAt?: string
+  captureMethod?: WorkOrderConsentCaptureMethod
+  deviceMetadata?: Record<string, unknown> | null
+  consentTextSnapshot?: string | null
+}
+
 export type CreateWorkOrderDto = {
   customerId?: string | null
   vehicleId?: string | null
@@ -84,6 +121,7 @@ export type CreateWorkOrderDto = {
   fuelLevel?: number | null
   notes?: string | null
   consentGiven?: boolean
+  consentSignature?: WorkOrderConsentSignatureDto
 }
 
 export type UpdateWorkOrderDto = {

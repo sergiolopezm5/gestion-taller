@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
+import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
 import { WorkOrderServicesService } from './work-order-services.service';
 
 describe('WorkOrderServicesService', () => {
@@ -24,6 +25,9 @@ describe('WorkOrderServicesService', () => {
     user: { findFirst: jest.fn() },
     $transaction: jest.fn(),
   };
+  const metricsMock = {
+    recalculateForWorkOrder: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -32,6 +36,7 @@ describe('WorkOrderServicesService', () => {
       providers: [
         WorkOrderServicesService,
         { provide: PrismaService, useValue: prismaMock },
+        { provide: WorkOrderTimeMetricsService, useValue: metricsMock },
       ],
     }).compile();
 
@@ -86,5 +91,9 @@ describe('WorkOrderServicesService', () => {
     });
 
     expect(prismaMock.$transaction).toHaveBeenCalled();
+    expect(metricsMock.recalculateForWorkOrder).toHaveBeenCalledWith(
+      'tenant-1',
+      'wo-1',
+    );
   });
 });

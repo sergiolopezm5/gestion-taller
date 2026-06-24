@@ -4,12 +4,13 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { StartOwnEntryDto } from './dto/start-own-entry.dto';
 import { AdminCreateEntryDto } from './dto/admin-create-entry.dto';
 import { UpdateEntryDto } from './dto/update-entry.dto';
+import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
 
 const ENTRY_INCLUDE = {
   user: { select: { id: true, email: true, role: true } },
@@ -35,13 +36,21 @@ const CAN_CLOCK_IN_ROLES: Role[] = [Role.MECHANIC, Role.ADMIN, Role.SUPERADMIN];
 
 @Injectable()
 export class TimeEntriesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly workOrderTimeMetrics: WorkOrderTimeMetricsService,
+  ) {}
 
   async list(
     tenantId: string,
     currentUserId: string,
     currentRole: Role,
-    query: { workOrderId?: string; userId?: string; active?: string },
+    query: {
+      workOrderId?: string;
+      workOrderServiceId?: string;
+      userId?: string;
+      active?: string;
+    },
   ) {
     const where: Record<string, unknown> = { tenantId };
 
@@ -53,6 +62,10 @@ export class TimeEntriesService {
 
     if (query.workOrderId) {
       where.workOrderId = query.workOrderId;
+    }
+
+    if (query.workOrderServiceId) {
+      where.workOrderServiceId = query.workOrderServiceId;
     }
 
     if (query.active === 'true') {
@@ -68,36 +81,52 @@ export class TimeEntriesService {
   }
 
   async startOwn(tenantId: string, userId: string, dto: StartOwnEntryDto) {
-    const wo = await this.prisma.workOrder.findFirst({
-      where: TenantPrisma.where(tenantId, { id: dto.workOrderId }),
-      select: { id: true },
-    });
-    if (!wo) throw new NotFoundException('Work order not found');
-
-    if (dto.workOrderServiceId) {
-      const svc = await this.prisma.workOrderService.findFirst({
-        where: TenantPrisma.where(tenantId, {
-          id: dto.workOrderServiceId,
-          workOrderId: dto.workOrderId,
-        }),
-        select: { id: true },
-      });
-      if (!svc) throw new NotFoundException('Work order service not found');
+    if (!dto.workOrderServiceId) {
+      throw new BadRequestException('workOrderServiceId is required');
     }
 
-    // Auto-stop any currently running entry for this user
-    await this.autoStopRunning(tenantId, userId);
+    const createdAt = new Date();
 
-    return this.prisma.timeEntry.create({
-      data: {
+    return this.prisma.$transaction(async (tx) => {
+      await this.ensureWorkOrderExists(tenantId, dto.workOrderId, tx);
+      await this.ensureServiceBelongsToWorkOrder(
         tenantId,
-        workOrderId: dto.workOrderId,
-        userId,
-        workOrderServiceId: dto.workOrderServiceId ?? null,
-        startedAt: new Date(),
-        notes: dto.notes ?? null,
-      },
-      include: ENTRY_INCLUDE,
+        dto.workOrderId,
+        dto.workOrderServiceId,
+        tx,
+      );
+
+      const stoppedEntry = await this.autoStopRunning(tenantId, userId, tx, createdAt);
+
+      const entry = await tx.timeEntry.create({
+        data: {
+          tenantId,
+          workOrderId: dto.workOrderId,
+          userId,
+          workOrderServiceId: dto.workOrderServiceId,
+          startedAt: createdAt,
+          notes: dto.notes ?? null,
+        },
+        include: ENTRY_INCLUDE,
+      });
+
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(
+        tenantId,
+        dto.workOrderId,
+        tx,
+        createdAt,
+      );
+
+      if (stoppedEntry && stoppedEntry.workOrderId !== dto.workOrderId) {
+        await this.workOrderTimeMetrics.recalculateForWorkOrder(
+          tenantId,
+          stoppedEntry.workOrderId,
+          tx,
+          createdAt,
+        );
+      }
+
+      return entry;
     });
   }
 
@@ -122,10 +151,23 @@ export class TimeEntriesService {
       throw new BadRequestException('Entry already stopped');
     }
 
-    return this.prisma.timeEntry.update({
-      where: { id: entryId },
-      data: { finishedAt: new Date() },
-      include: ENTRY_INCLUDE,
+    const stoppedAt = new Date();
+
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.timeEntry.update({
+        where: { id: entryId },
+        data: { finishedAt: stoppedAt },
+        include: ENTRY_INCLUDE,
+      });
+
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(
+        tenantId,
+        entry.workOrderId,
+        tx,
+        stoppedAt,
+      );
+
+      return updated;
     });
   }
 
@@ -138,27 +180,8 @@ export class TimeEntriesService {
       throw new ForbiddenException('Not allowed to create entries for others');
     }
 
-    const targetUser = await this.prisma.user.findFirst({
-      where: TenantPrisma.where(tenantId, { id: dto.userId }),
-      select: { id: true },
-    });
-    if (!targetUser) throw new NotFoundException('User not found');
-
-    const wo = await this.prisma.workOrder.findFirst({
-      where: TenantPrisma.where(tenantId, { id: dto.workOrderId }),
-      select: { id: true },
-    });
-    if (!wo) throw new NotFoundException('Work order not found');
-
-    if (dto.workOrderServiceId) {
-      const svc = await this.prisma.workOrderService.findFirst({
-        where: TenantPrisma.where(tenantId, {
-          id: dto.workOrderServiceId,
-          workOrderId: dto.workOrderId,
-        }),
-        select: { id: true },
-      });
-      if (!svc) throw new NotFoundException('Work order service not found');
+    if (!dto.workOrderServiceId) {
+      throw new BadRequestException('workOrderServiceId is required');
     }
 
     const startedAt = new Date(dto.startedAt);
@@ -168,22 +191,55 @@ export class TimeEntriesService {
       throw new BadRequestException('finishedAt must be after startedAt');
     }
 
-    // If creating an open entry (no finishedAt), auto-stop existing running entry
-    if (!finishedAt) {
-      await this.autoStopRunning(tenantId, dto.userId);
-    }
+    return this.prisma.$transaction(async (tx) => {
+      const targetUser = await tx.user.findFirst({
+        where: TenantPrisma.where(tenantId, { id: dto.userId }),
+        select: { id: true },
+      });
+      if (!targetUser) throw new NotFoundException('User not found');
 
-    return this.prisma.timeEntry.create({
-      data: {
+      await this.ensureWorkOrderExists(tenantId, dto.workOrderId, tx);
+      await this.ensureServiceBelongsToWorkOrder(
         tenantId,
-        workOrderId: dto.workOrderId,
-        userId: dto.userId,
-        workOrderServiceId: dto.workOrderServiceId ?? null,
-        startedAt,
-        finishedAt,
-        notes: dto.notes ?? null,
-      },
-      include: ENTRY_INCLUDE,
+        dto.workOrderId,
+        dto.workOrderServiceId,
+        tx,
+      );
+
+      const stoppedEntry = !finishedAt
+        ? await this.autoStopRunning(tenantId, dto.userId, tx, startedAt)
+        : null;
+
+      const entry = await tx.timeEntry.create({
+        data: {
+          tenantId,
+          workOrderId: dto.workOrderId,
+          userId: dto.userId,
+          workOrderServiceId: dto.workOrderServiceId,
+          startedAt,
+          finishedAt,
+          notes: dto.notes ?? null,
+        },
+        include: ENTRY_INCLUDE,
+      });
+
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(
+        tenantId,
+        dto.workOrderId,
+        tx,
+        finishedAt ?? startedAt,
+      );
+
+      if (stoppedEntry && stoppedEntry.workOrderId !== dto.workOrderId) {
+        await this.workOrderTimeMetrics.recalculateForWorkOrder(
+          tenantId,
+          stoppedEntry.workOrderId,
+          tx,
+          startedAt,
+        );
+      }
+
+      return entry;
     });
   }
 
@@ -202,17 +258,6 @@ export class TimeEntriesService {
     });
     if (!entry) throw new NotFoundException('Time entry not found');
 
-    if (dto.workOrderServiceId !== undefined && dto.workOrderServiceId !== null) {
-      const svc = await this.prisma.workOrderService.findFirst({
-        where: TenantPrisma.where(tenantId, {
-          id: dto.workOrderServiceId,
-          workOrderId: entry.workOrderId,
-        }),
-        select: { id: true },
-      });
-      if (!svc) throw new NotFoundException('Work order service not found');
-    }
-
     const startedAt = dto.startedAt ? new Date(dto.startedAt) : entry.startedAt;
     const finishedAt =
       dto.finishedAt === null
@@ -225,18 +270,38 @@ export class TimeEntriesService {
       throw new BadRequestException('finishedAt must be after startedAt');
     }
 
-    return this.prisma.timeEntry.update({
-      where: { id: entryId },
-      data: {
-        workOrderServiceId:
-          dto.workOrderServiceId !== undefined
-            ? dto.workOrderServiceId
-            : entry.workOrderServiceId,
-        startedAt,
-        finishedAt,
-        notes: dto.notes !== undefined ? dto.notes : entry.notes,
-      },
-      include: ENTRY_INCLUDE,
+    return this.prisma.$transaction(async (tx) => {
+      if (dto.workOrderServiceId !== undefined && dto.workOrderServiceId !== null) {
+        await this.ensureServiceBelongsToWorkOrder(
+          tenantId,
+          entry.workOrderId,
+          dto.workOrderServiceId,
+          tx,
+        );
+      }
+
+      const updated = await tx.timeEntry.update({
+        where: { id: entryId },
+        data: {
+          workOrderServiceId:
+            dto.workOrderServiceId !== undefined
+              ? dto.workOrderServiceId
+              : entry.workOrderServiceId,
+          startedAt,
+          finishedAt,
+          notes: dto.notes !== undefined ? dto.notes : entry.notes,
+        },
+        include: ENTRY_INCLUDE,
+      });
+
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(
+        tenantId,
+        entry.workOrderId,
+        tx,
+        finishedAt ?? startedAt,
+      );
+
+      return updated;
     });
   }
 
@@ -250,20 +315,61 @@ export class TimeEntriesService {
     });
     if (!entry) throw new NotFoundException('Time entry not found');
 
-    await this.prisma.timeEntry.delete({ where: { id: entryId } });
-    return { id: entryId };
+    return this.prisma.$transaction(async (tx) => {
+      await tx.timeEntry.delete({ where: { id: entryId } });
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(
+        tenantId,
+        entry.workOrderId,
+        tx,
+      );
+      return { id: entryId };
+    });
   }
 
-  private async autoStopRunning(tenantId: string, userId: string) {
-    const running = await this.prisma.timeEntry.findFirst({
+  private async autoStopRunning(
+    tenantId: string,
+    userId: string,
+    tx: Prisma.TransactionClient,
+    stoppedAt = new Date(),
+  ) {
+    const running = await tx.timeEntry.findFirst({
       where: TenantPrisma.where(tenantId, { userId, finishedAt: null }),
-      select: { id: true },
+      select: { id: true, workOrderId: true },
     });
     if (running) {
-      await this.prisma.timeEntry.update({
+      await tx.timeEntry.update({
         where: { id: running.id },
-        data: { finishedAt: new Date() },
+        data: { finishedAt: stoppedAt },
       });
     }
+    return running;
+  }
+
+  private async ensureWorkOrderExists(
+    tenantId: string,
+    workOrderId: string,
+    tx: Prisma.TransactionClient,
+  ) {
+    const workOrder = await tx.workOrder.findFirst({
+      where: TenantPrisma.where(tenantId, { id: workOrderId }),
+      select: { id: true },
+    });
+    if (!workOrder) throw new NotFoundException('Work order not found');
+  }
+
+  private async ensureServiceBelongsToWorkOrder(
+    tenantId: string,
+    workOrderId: string,
+    serviceId: string,
+    tx: Prisma.TransactionClient,
+  ) {
+    const service = await tx.workOrderService.findFirst({
+      where: TenantPrisma.where(tenantId, {
+        id: serviceId,
+        workOrderId,
+      }),
+      select: { id: true },
+    });
+    if (!service) throw new NotFoundException('Work order service not found');
   }
 }

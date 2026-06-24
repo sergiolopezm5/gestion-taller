@@ -4,9 +4,8 @@ export class StartOwnEntryDto {
   @IsUUID()
   workOrderId: string;
 
-  @IsOptional()
   @IsUUID()
-  workOrderServiceId?: string;
+  workOrderServiceId: string;
 
   @IsOptional()
   @IsString()

@@ -1,6 +1,7 @@
 import { httpRequest } from '@/shared/api/http-client'
 import type {
   Appointment,
+  ConvertAppointmentToWorkOrderDto,
   CreateAppointmentDto,
   UpdateAppointmentDto,
 } from '@/features/appointments/model/types'
@@ -30,10 +31,12 @@ export function deleteAppointmentRequest(id: string) {
   })
 }
 
-export function convertAppointmentToWorkOrderRequest(id: string) {
+export function convertAppointmentToWorkOrderRequest(
+  id: string,
+  payload: ConvertAppointmentToWorkOrderDto = {},
+) {
   return httpRequest<Appointment>(`/appointments/${id}/convert-to-work-order`, {
     method: 'POST',
-    body: {},
+    body: payload,
   })
 }
-

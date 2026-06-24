@@ -1,11 +1,13 @@
 import { Wrench, X } from 'lucide-react'
 import type { WorkOrderServiceLabor } from '@/features/workOrderServices/model/types'
-import { formatCurrency } from '@/shared/lib/format'
+import { formatCurrency, formatMinutes } from '@/shared/lib/format'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
+import { cn } from '@/lib/utils'
 
 function minutesLabel(labor: WorkOrderServiceLabor) {
-  const minutes = labor.billedMinutes ?? labor.estimatedMinutes
-  return minutes != null ? `${minutes} min` : '-'
+  if (labor.billedMinutes != null) return formatMinutes(labor.billedMinutes)
+  if (labor.estimatedMinutes != null) return `Est. ${formatMinutes(labor.estimatedMinutes)}`
+  return '-'
 }
 
 export function WorkOrderLaborsTable({
@@ -13,11 +15,13 @@ export function WorkOrderLaborsTable({
   deletingLaborId,
   onSelect,
   onDelete,
+  embedded,
 }: {
   labors: WorkOrderServiceLabor[]
   deletingLaborId?: string | null
   onSelect: (labor: WorkOrderServiceLabor) => void
   onDelete: (labor: WorkOrderServiceLabor) => void
+  embedded?: boolean
 }) {
   const isMobile = useIsMobile()
 
@@ -57,7 +61,7 @@ export function WorkOrderLaborsTable({
   }
 
   return (
-    <div className="rounded-xl border bg-white">
+    <div className={cn(!embedded && 'rounded-xl border bg-white')}>
       <div className="overflow-x-auto">
         <table className="w-full table-fixed text-sm">
           <colgroup>
@@ -79,7 +83,7 @@ export function WorkOrderLaborsTable({
               <th className="px-2 py-2 font-semibold whitespace-nowrap">M.O.</th>
               <th className="hidden px-2 py-2 font-semibold whitespace-nowrap xl:table-cell">Alcance</th>
               <th className="hidden px-2 py-2 font-semibold whitespace-nowrap xl:table-cell">Estado</th>
-              <th className="px-2 py-2 font-semibold whitespace-nowrap">Horas</th>
+              <th className="px-2 py-2 font-semibold whitespace-nowrap">Fact./Est.</th>
               <th className="px-2 py-2 font-semibold whitespace-nowrap">Rate/hr</th>
               <th className="hidden px-2 py-2 font-semibold whitespace-nowrap lg:table-cell">Descuento</th>
               <th className="px-2 py-2 font-semibold whitespace-nowrap">Subtotal</th>

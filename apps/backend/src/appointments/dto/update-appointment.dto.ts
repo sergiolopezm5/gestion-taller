@@ -1,12 +1,17 @@
 import { AppointmentStatus } from '@prisma/client';
+import { Type } from 'class-transformer';
 import {
+  ArrayMinSize,
+  IsArray,
   IsDateString,
   IsEnum,
   IsOptional,
   IsString,
   MaxLength,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import { AppointmentJobInputDto } from './create-appointment.dto';
 
 export class UpdateAppointmentDto {
   @IsOptional()
@@ -63,4 +68,11 @@ export class UpdateAppointmentDto {
   @IsOptional()
   @IsEnum(AppointmentStatus)
   status?: AppointmentStatus;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => AppointmentJobInputDto)
+  jobs?: AppointmentJobInputDto[];
 }

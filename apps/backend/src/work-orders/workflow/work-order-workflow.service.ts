@@ -178,6 +178,7 @@ export class WorkOrderWorkflowService {
       include: {
         customer: { select: { id: true, name: true, phone: true } },
         vehicle: { select: { id: true, plate: true, brand: true, model: true, vin: true } },
+        consent: { select: { id: true } },
       },
       orderBy: { updatedAt: 'desc' },
     });
@@ -211,7 +212,7 @@ export class WorkOrderWorkflowService {
         tags: order.tags,
         tagColors: order.tagColors,
         km: order.km,
-        consentGiven: order.consentGiven,
+        consentGiven: Boolean(order.consent),
         notes: order.notes,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,

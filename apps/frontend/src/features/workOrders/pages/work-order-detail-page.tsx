@@ -18,6 +18,7 @@ import type {
 import { useAuth } from "@/features/auth/model/auth-store";
 import { canCreatePurchaseRequest } from "@/features/auth/lib/permissions";
 import { WorkOrderDetailHeader } from "@/features/workOrders/components/work-order-detail-header";
+import { WorkOrderConsentSection } from "@/features/workOrders/components/work-order-consent-section";
 import { WorkOrderProcurementTab } from "@/features/workOrders/components/work-order-procurement-tab";
 import { WorkOrderSidePanel } from "@/features/workOrders/components/work-order-side-panel";
 import { WorkOrderSummaryCards } from "@/features/workOrders/components/work-order-summary-cards";
@@ -346,6 +347,7 @@ export function WorkOrderDetailPage() {
                     >
                       <WorkOrderSummaryCards variant="inline" order={order} />
                       <WorkOrderTagsBar variant="inline" order={order} />
+                      {!order.consent ? <WorkOrderConsentSection order={order} /> : null}
                     </div>
                   </div>
                 </div>

@@ -7,9 +7,8 @@ export class AdminCreateEntryDto {
   @IsUUID()
   workOrderId: string;
 
-  @IsOptional()
   @IsUUID()
-  workOrderServiceId?: string;
+  workOrderServiceId: string;
 
   @IsDateString()
   startedAt: string;

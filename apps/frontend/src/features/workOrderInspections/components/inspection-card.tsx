@@ -1,7 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, EllipsisVertical } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import {
@@ -13,6 +19,7 @@ import {
   updateWorkOrderInspectionRequest,
 } from '@/features/workOrderInspections/api/work-order-inspections-api'
 import { InspectionItemRow } from '@/features/workOrderInspections/components/inspection-item-row'
+import { InspectionNoteField } from '@/features/workOrderInspections/components/inspection-note-field'
 import type { WorkOrderInspection } from '@/features/workOrderInspections/model/types'
 import { InspectionStatusSummary } from '@/features/workOrderInspections/components/inspection-status-summary'
 import type { InspectionItemFilter } from '@/features/workOrderInspections/model/ui'
@@ -29,25 +36,7 @@ export function InspectionCard({
   const { confirm } = useAppAlert()
   const [expanded, setExpanded] = useState(true)
   const [activeFilter, setActiveFilter] = useState<InspectionItemFilter>('ALL')
-  const [noteDraft, setNoteDraft] = useState(inspection.note ?? '')
-  const [internalNoteDraft, setInternalNoteDraft] = useState(inspection.internalNote ?? '')
   const [collapsedSectionIds, setCollapsedSectionIds] = useState<string[]>([])
-
-  useEffect(() => {
-    setNoteDraft(inspection.note ?? '')
-  }, [inspection.note])
-
-  useEffect(() => {
-    setInternalNoteDraft(inspection.internalNote ?? '')
-  }, [inspection.internalNote])
-
-  useEffect(() => {
-    setCollapsedSectionIds((current) =>
-      current.filter((sectionId) =>
-        inspection.sections.some((section) => section.id === sectionId),
-      ),
-    )
-  }, [inspection.sections])
 
   const refreshInspections = async () => {
     await queryClient.invalidateQueries({
@@ -154,8 +143,10 @@ export function InspectionCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="line-clamp-2 py-0.5 text-base font-semibold text-foreground md:truncate md:text-lg">{inspection.nameSnapshot}</p>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground md:mt-1 md:gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="line-clamp-2 py-0.5 text-base font-semibold text-foreground md:truncate md:text-lg">
+                  {inspection.nameSnapshot}
+                </p>
                 <span
                   className={cn(
                     'rounded-md px-2 py-1 font-medium',
@@ -166,7 +157,16 @@ export function InspectionCard({
                 >
                   {inspection.status === 'COMPLETED' ? 'Completada' : 'En progreso'}
                 </span>
-                <span>{inspection.totalItems} ítems</span>
+                {inspection.linkedServices.map((service) => (
+                  <span
+                    key={service.id}
+                    className="inline-flex rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground"
+                  >
+                    {service.name}
+                  </span>
+                ))}
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground md:mt-1 md:gap-2">
                 {inspection.completedBy?.name ? (
                   <span>por {inspection.completedBy.name}</span>
                 ) : null}
@@ -174,47 +174,46 @@ export function InspectionCard({
                   <span>{new Date(inspection.completedAt).toLocaleDateString('es-ES')}</span>
                 ) : null}
               </div>
-              {inspection.linkedServices.length > 0 ? (
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {inspection.linkedServices.map((service) => (
-                    <span
-                      key={service.id}
-                      className="inline-flex rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground"
-                    >
-                      {service.name}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => statusMutation.mutate()}
-                disabled={statusMutation.isPending}
-              >
-                {inspection.status === 'COMPLETED' ? 'Reabrir' : 'Completar'}
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={async () => {
-                  const approved = await confirm({
-                    tone: 'danger',
-                    title: 'Eliminar inspección',
-                    description: `¿Eliminar "${inspection.nameSnapshot}" de la orden?`,
-                    confirmAction: { label: 'Eliminar', variant: 'destructive' },
-                  })
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8"
+                    aria-label="Acciones de inspección"
+                  >
+                    <EllipsisVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onClick={() => statusMutation.mutate()}
+                    disabled={statusMutation.isPending}
+                  >
+                    {inspection.status === 'COMPLETED' ? 'Reabrir' : 'Completar'}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-destructive"
+                    disabled={deleteMutation.isPending}
+                    onClick={async () => {
+                      const approved = await confirm({
+                        tone: 'danger',
+                        title: 'Eliminar inspección',
+                        description: `¿Eliminar "${inspection.nameSnapshot}" de la orden?`,
+                        confirmAction: { label: 'Eliminar', variant: 'destructive' },
+                      })
 
-                  if (!approved) return
-                  deleteMutation.mutate()
-                }}
-                disabled={deleteMutation.isPending}
-              >
-                <Trash2 className="h-4 w-4 text-destructive" />
-              </Button>
+                      if (!approved) return
+                      deleteMutation.mutate()
+                    }}
+                  >
+                    Borrar inspección
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </div>
@@ -228,40 +227,32 @@ export function InspectionCard({
             </p>
           ) : null}
 
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(260px,1fr)]">
-            <div className="rounded-2xl border border-border bg-muted/20 p-3">
-              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Nota de inspección
-              </p>
-              <textarea
-                value={noteDraft}
-                onChange={(event) => setNoteDraft(event.target.value)}
-                onBlur={() => {
-                  void commitInspectionField('note', noteDraft, inspection.note)
-                }}
-                placeholder="Añade un resumen visible para esta inspección..."
-                className="min-h-16 w-full resize-y border-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-              />
-            </div>
-
-            <div className="rounded-2xl border border-border bg-white p-3">
-              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Nota interna
-              </p>
-              <textarea
-                value={internalNoteDraft}
-                onChange={(event) => setInternalNoteDraft(event.target.value)}
-                onBlur={() => {
-                  void commitInspectionField(
-                    'internalNote',
-                    internalNoteDraft,
-                    inspection.internalNote,
-                  )
-                }}
-                placeholder="Solo visible internamente..."
-                className="min-h-16 w-full resize-y border-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-              />
-            </div>
+          <div className="space-y-1">
+            <InspectionNoteField
+              key={`inspection-note-${inspection.id}-${inspection.note ?? ''}`}
+              title="Nota de inspección"
+              addLabel="Añadir nota de inspección"
+              placeholder="Añade un resumen visible para esta inspección..."
+              value={inspection.note ?? ''}
+              onCommit={(value) => {
+                void commitInspectionField('note', value, inspection.note)
+              }}
+            />
+            <InspectionNoteField
+              key={`inspection-internal-note-${inspection.id}-${inspection.internalNote ?? ''}`}
+              title="Nota interna"
+              addLabel="Añadir nota interna"
+              placeholder="Solo visible internamente..."
+              value={inspection.internalNote ?? ''}
+              onCommit={(value) => {
+                void commitInspectionField(
+                  'internalNote',
+                  value,
+                  inspection.internalNote,
+                )
+              }}
+              surface="white"
+            />
           </div>
 
           <InspectionStatusSummary
@@ -287,12 +278,11 @@ export function InspectionCard({
                     )}
                     <div className="min-w-0">
                       <p className="font-medium">{section.titleSnapshot}</p>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span>{section.items.length} ítems visibles</span>
-                        {section.descriptionSnapshot ? (
-                          <span className="truncate">{section.descriptionSnapshot}</span>
-                        ) : null}
-                      </div>
+                      {section.descriptionSnapshot ? (
+                        <p className="mt-1 truncate text-xs text-muted-foreground">
+                          {section.descriptionSnapshot}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                 </button>

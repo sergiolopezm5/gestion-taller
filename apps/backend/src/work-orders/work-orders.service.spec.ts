@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException, type Provider } from '@nestjs/common';
+import { BadRequestException, NotFoundException, type Provider } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { WorkOrdersService } from './work-orders.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -11,6 +11,7 @@ describe('WorkOrdersService', () => {
     next: jest.fn(),
   };
   const prisma = {
+    $transaction: jest.fn(),
     customer: {
       findFirst: jest.fn(),
     },
@@ -20,6 +21,10 @@ describe('WorkOrdersService', () => {
     workOrder: {
       create: jest.fn(),
       findFirst: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    workOrderConsent: {
+      upsert: jest.fn(),
     },
     purchaseOrder: {
       findMany: jest.fn(),
@@ -31,12 +36,18 @@ describe('WorkOrdersService', () => {
 
   beforeEach(async () => {
     prisma.customer.findFirst.mockReset();
+    prisma.$transaction.mockReset();
     prisma.vehicle.findFirst.mockReset();
     prisma.workOrder.create.mockReset();
     prisma.workOrder.findFirst.mockReset();
+    prisma.workOrder.updateMany.mockReset();
+    prisma.workOrderConsent.upsert.mockReset();
     prisma.purchaseOrder.findMany.mockReset();
     prisma.purchaseRequest.findMany.mockReset();
     sequence.next.mockReset();
+    prisma.$transaction.mockImplementation((callback: (tx: typeof prisma) => Promise<unknown>) =>
+      callback(prisma),
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -124,8 +135,13 @@ describe('WorkOrdersService', () => {
   it('creates a partial work order without customer and vehicle', async () => {
     sequence.next.mockResolvedValue('OT-2026-000001');
     prisma.workOrder.create.mockResolvedValue({ id: 'wo-1' });
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      consentGiven: true,
+      consent: null,
+    });
 
-    await service.create('tenant-1', {
+    const result = await service.create('tenant-1', {
       notes: '  Recepcion rapida  ',
       consentGiven: true,
     });
@@ -139,9 +155,11 @@ describe('WorkOrdersService', () => {
         customerId: null,
         vehicleId: null,
         notes: 'Recepcion rapida',
-        consentGiven: true,
+        consentGiven: false,
       }),
     });
+    expect(prisma.workOrderConsent.upsert).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ id: 'wo-1', consentGiven: false });
   });
 
   it('infers the customer from the selected vehicle when creating a work order', async () => {
@@ -151,6 +169,11 @@ describe('WorkOrdersService', () => {
     });
     sequence.next.mockResolvedValue('OT-2026-000002');
     prisma.workOrder.create.mockResolvedValue({ id: 'wo-2' });
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-2',
+      consentGiven: false,
+      consent: null,
+    });
 
     await service.create('tenant-1', {
       vehicleId: 'veh-1',
@@ -165,5 +188,55 @@ describe('WorkOrdersService', () => {
         vehicleId: 'veh-1',
       }),
     });
+  });
+
+  it('stores a consent signature when creating a work order with a valid signature', async () => {
+    sequence.next.mockResolvedValue('OT-2026-000003');
+    prisma.workOrder.create.mockResolvedValue({ id: 'wo-3' });
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-3',
+      consentGiven: true,
+      consent: { id: 'consent-1' },
+    });
+    prisma.workOrderConsent.upsert.mockResolvedValue({ id: 'consent-1' });
+    prisma.workOrder.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await service.create(
+      'tenant-1',
+      {
+        consentSignature: {
+          signatureImageDataUrl: 'data:image/png;base64,aGVsbG8=',
+          signerName: '  Cliente  ',
+        },
+      },
+      'user-1',
+    );
+
+    expect(prisma.workOrderConsent.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          tenantId: 'tenant-1',
+          workOrderId: 'wo-3',
+          signatureMimeType: 'image/png',
+          signerName: 'Cliente',
+          capturedByUserId: 'user-1',
+        }),
+      }),
+    );
+    expect(prisma.workOrder.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ tenantId: 'tenant-1', id: 'wo-3' }),
+      data: { consentGiven: true },
+    });
+    expect(result).toMatchObject({ id: 'wo-3', consentGiven: true });
+  });
+
+  it('rejects invalid consent signatures', async () => {
+    prisma.workOrder.findFirst.mockResolvedValue({ id: 'wo-1' });
+
+    await expect(
+      service.captureConsent('tenant-1', 'wo-1', {
+        signatureImageDataUrl: 'data:image/jpeg;base64,aGVsbG8=',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

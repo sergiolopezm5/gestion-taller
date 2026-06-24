@@ -13,10 +13,12 @@ import { EntryDuration } from "./entry-duration";
 export function TimeEntriesTable({
   entries,
   showActions = false,
+  variant = "full",
   onEdit,
 }: {
   entries: TimeEntry[];
   showActions?: boolean;
+  variant?: "full" | "service";
   onEdit?: (entry: TimeEntry) => void;
 }) {
   const { confirm } = useAppAlert();
@@ -24,12 +26,20 @@ export function TimeEntriesTable({
 
   const stopMutation = useMutation({
     mutationFn: (id: string) => stopEntryRequest(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["time-entries"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["time-entries"] });
+      qc.invalidateQueries({ queryKey: ["work-order-services"] });
+      qc.invalidateQueries({ queryKey: ["work-order-detail"] });
+    },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => adminDeleteEntryRequest(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["time-entries"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["time-entries"] });
+      qc.invalidateQueries({ queryKey: ["work-order-services"] });
+      qc.invalidateQueries({ queryKey: ["work-order-detail"] });
+    },
   });
 
   async function handleStop(entry: TimeEntry) {
@@ -69,8 +79,11 @@ export function TimeEntriesTable({
           <thead className="bg-muted/30 text-left">
             <tr>
               <th className="px-3 py-2 font-semibold whitespace-nowrap text-muted-foreground">Mecánico</th>
-              <th className="px-3 py-2 font-semibold whitespace-nowrap text-muted-foreground">Vehículo / OT</th>
-              <th className="px-3 py-2 font-semibold whitespace-nowrap text-muted-foreground">Servicio</th>
+              {variant === "full" && (
+                <>
+                  <th className="px-3 py-2 font-semibold whitespace-nowrap text-muted-foreground">Servicio</th>
+                </>
+              )}
               <th className="px-3 py-2 font-semibold whitespace-nowrap text-muted-foreground">Inicio</th>
               <th className="px-3 py-2 font-semibold whitespace-nowrap text-muted-foreground">Fin</th>
               <th className="px-3 py-2 font-semibold whitespace-nowrap text-muted-foreground">Duración</th>
@@ -83,17 +96,13 @@ export function TimeEntriesTable({
                 <td className="px-3 py-2 font-medium">
                   {entry.user.email}
                 </td>
-                <td className="px-3 py-2">
-                  <span className="font-medium">
-                    {entry.workOrder.vehicle?.plate ?? "—"}
-                  </span>
-                  <span className="ml-1 text-muted-foreground text-xs">
-                    #{entry.workOrder.internalNumber}
-                  </span>
-                </td>
-                <td className="px-3 py-2 text-muted-foreground">
-                  {entry.workOrderService?.name ?? "—"}
-                </td>
+                {variant === "full" && (
+                  <>
+                    <td className="px-3 py-2 text-muted-foreground">
+                      {entry.workOrderService?.name ?? "—"}
+                    </td>
+                  </>
+                )}
                 <td className="px-3 py-2 tabular-nums">
                   {formatDateTime(entry.startedAt)}
                 </td>

@@ -10,6 +10,7 @@ import { decimalMinZero, requireDecimal, toDecimal } from '../common/utils/decim
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { WorkOrderTagColorKey } from '../work-orders/dto/update-work-order-tags.dto';
+import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
 import { ApplyServiceTemplateDto } from './dto/apply-service-template.dto';
 import { CreateWorkOrderLaborDto } from './dto/create-work-order-labor.dto';
 import { CreateWorkOrderServiceLaborDto } from './dto/create-work-order-service-labor.dto';
@@ -22,7 +23,10 @@ import { UpdateWorkOrderServiceDto } from './dto/update-work-order-service.dto';
 
 @Injectable()
 export class WorkOrderServicesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly workOrderTimeMetrics: WorkOrderTimeMetricsService,
+  ) {}
 
   async listServices(tenantId: string, workOrderId: string) {
     await this.ensureWorkOrderExists(tenantId, workOrderId);
@@ -43,7 +47,7 @@ export class WorkOrderServicesService {
           where: TenantPrisma.where(tenantId, { workOrderId }),
         }));
 
-      return tx.workOrderService.create({
+      const service = await tx.workOrderService.create({
         data: TenantPrisma.createData(tenantId, {
           workOrderId,
           name: dto.name.trim(),
@@ -51,8 +55,12 @@ export class WorkOrderServicesService {
           note: dto.note?.trim() || null,
           position: nextPosition,
           tags: normalizeTags(dto.tags),
+          estimatedMinutes: dto.estimatedMinutes ?? 0,
         }),
       });
+
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId, tx);
+      return service;
     });
   }
 
@@ -94,6 +102,10 @@ export class WorkOrderServicesService {
           status: 'DRAFT',
           tags: [],
           position,
+          estimatedMinutes: template.labors.reduce(
+            (sum, labor) => sum + (labor.estimatedMinutes ?? 0),
+            0,
+          ),
         }),
       });
 
@@ -214,6 +226,7 @@ export class WorkOrderServicesService {
         });
       }
 
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId, tx);
       return { serviceId: createdService.id };
     });
   }
@@ -329,8 +342,13 @@ export class WorkOrderServicesService {
         ...(dto.status !== undefined ? { status: dto.status } : {}),
         ...(dto.position !== undefined ? { position: dto.position } : {}),
         ...(dto.tags !== undefined ? { tags: normalizeTags(dto.tags) } : {}),
+        ...(dto.estimatedMinutes !== undefined ? { estimatedMinutes: dto.estimatedMinutes } : {}),
       },
     });
+
+    if (dto.estimatedMinutes !== undefined) {
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId);
+    }
 
     return this.prisma.workOrderService.findFirst({
       where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
@@ -363,6 +381,7 @@ export class WorkOrderServicesService {
       throw new NotFoundException('Work order service not found');
     }
 
+    await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId);
     return { success: true };
   }
 
@@ -478,6 +497,9 @@ export class WorkOrderServicesService {
         }),
         include: this.laborInclude(),
       });
+    }).then(async (labor) => {
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId);
+      return labor;
     });
   }
 
@@ -557,6 +579,8 @@ export class WorkOrderServicesService {
       },
     });
 
+    await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId);
+
     return this.prisma.workOrderServiceLabor.findFirst({
       where: TenantPrisma.where(tenantId, { id: laborId, workOrderId }),
       include: this.laborInclude(),
@@ -596,6 +620,7 @@ export class WorkOrderServicesService {
       throw new NotFoundException('Work order service labor not found');
     }
 
+    await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId);
     return { success: true };
   }
 

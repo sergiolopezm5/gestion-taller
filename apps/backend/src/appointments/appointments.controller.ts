@@ -17,6 +17,7 @@ import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { AppointmentsService } from './appointments.service';
+import { ConvertAppointmentToWorkOrderDto } from './dto/convert-to-work-order.dto';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { ListAppointmentsQueryDto } from './dto/list-appointments-query.dto';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto';
@@ -64,8 +65,11 @@ export class AppointmentsController {
   @Post(':id/convert-to-work-order')
   convertToWorkOrder(
     @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
     @Param('id') id: string,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: ConvertAppointmentToWorkOrderDto,
   ) {
-    return this.appointmentsService.convertToWorkOrder(tenantId, id);
+    return this.appointmentsService.convertToWorkOrder(tenantId, id, dto, user.userId);
   }
 }

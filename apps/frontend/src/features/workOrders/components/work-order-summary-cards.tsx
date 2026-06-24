@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FocusEventHandler, ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Car, ClipboardPen, User, UserPen } from 'lucide-react'
+import { Car, CheckCircle2, ClipboardPen, User, UserPen } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { getCustomersRequest } from '@/features/customers/api/customers-api'
 import type { Customer } from '@/features/customers/model/types'
@@ -23,6 +23,14 @@ type EditableCard = 'customer' | 'vehicle' | 'notes' | 'meta'
 
 function formatFuelLabel(value?: number | null) {
   return value != null ? `${value}%` : 'N/A'
+}
+
+function formatSignedAt(value?: string | null) {
+  if (!value) return null
+  return new Date(value).toLocaleString('es-ES', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  })
 }
 
 function formatNotesPreview(value?: string | null) {
@@ -51,6 +59,7 @@ function CardContainer({
   title,
   lines,
   expanded,
+  interactive = true,
   onActivate,
   onMouseEnter,
   onMouseLeave,
@@ -64,6 +73,7 @@ function CardContainer({
   title: string
   lines: string[]
   expanded: boolean
+  interactive?: boolean
   onActivate?: () => void
   onMouseEnter?: () => void
   onMouseLeave?: () => void
@@ -79,8 +89,8 @@ function CardContainer({
     expanded
       ? (isInline ? 'min-h-[96px] py-2' : 'min-h-[148px]')
       : (isInline ? 'min-h-[52px] py-2' : 'min-h-[120px]'),
-    'hover:border-primary/40 hover:bg-blue-50/10',
-    expanded && 'border-primary/40 bg-blue-50/10',
+    interactive && 'hover:border-primary/40 hover:bg-blue-50/10',
+    expanded && interactive && 'border-primary/40 bg-blue-50/10',
   )
   const iconClassName = cn(
     isInline
@@ -89,7 +99,30 @@ function CardContainer({
     iconAccent ?? 'bg-blue-50 text-primary',
   )
 
+  const summaryContent = (
+    <>
+      <span className={iconClassName}>{icon}</span>
+      <div className="min-w-0 space-y-1">
+        <p className={cn(isInline ? 'truncate text-sm font-medium text-foreground' : 'truncate font-semibold text-foreground')}>
+          {title}
+        </p>
+        {lines.map((line, index) => (
+          <p
+            key={`${title}-${index}`}
+            className="truncate text-xs text-muted-foreground"
+          >
+            {line}
+          </p>
+        ))}
+      </div>
+    </>
+  )
+
   if (!expanded) {
+    if (!interactive) {
+      return <div className={wrapperClassName}>{summaryContent}</div>
+    }
+
     return (
       <button
         type="button"
@@ -98,20 +131,7 @@ function CardContainer({
         onMouseLeave={onMouseLeave}
         className={wrapperClassName}
       >
-        <span className={iconClassName}>{icon}</span>
-        <div className="min-w-0 space-y-1">
-          <p className={cn(isInline ? 'truncate text-sm font-medium text-foreground' : 'truncate font-semibold text-foreground')}>
-            {title}
-          </p>
-          {lines.map((line, index) => (
-            <p
-              key={`${title}-${index}`}
-              className="truncate text-xs text-muted-foreground"
-            >
-              {line}
-            </p>
-          ))}
-        </div>
+        {summaryContent}
       </button>
     )
   }
@@ -159,6 +179,8 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
 
   const customers = customersQuery.data ?? []
   const vehicles = vehiclesQuery.data ?? []
+  const customerLocked = Boolean(order.customerId)
+  const vehicleLocked = Boolean(order.vehicleId)
 
   const visibleVehicles = useMemo(
     () => (order.customerId ? vehicles.filter((vehicle) => vehicle.customerId === order.customerId) : vehicles),
@@ -178,10 +200,11 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
     }
   }, [activeCard, order.fuelLevel, order.km])
 
-  const isCustomerExpanded = activeCard === 'customer' || hoveredCard === 'customer'
-  const isVehicleExpanded = activeCard === 'vehicle' || hoveredCard === 'vehicle'
+  const isCustomerExpanded = !customerLocked && (activeCard === 'customer' || hoveredCard === 'customer')
+  const isVehicleExpanded = !vehicleLocked && (activeCard === 'vehicle' || hoveredCard === 'vehicle')
   const isNotesExpanded = activeCard === 'notes' || hoveredCard === 'notes'
   const isMetaExpanded = activeCard === 'meta' || hoveredCard === 'meta'
+  const consent = order.consent ?? null
 
   async function savePatch(payload: UpdateWorkOrderDto) {
     if (Object.keys(payload).length === 0) return true
@@ -287,52 +310,55 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
           iconAccent="bg-blue-50 text-blue-600"
           title={order.customer?.name ?? 'Cliente sin asignar'}
           lines={[order.customer?.phone || 'Sin teléfono', order.customer?.email || 'Sin email']}
+          interactive={!customerLocked}
           expanded={isCustomerExpanded}
-          onActivate={() => setActiveCard('customer')}
-          onMouseEnter={() => setHoveredCard('customer')}
+          onActivate={!customerLocked ? () => setActiveCard('customer') : undefined}
+          onMouseEnter={!customerLocked ? () => setHoveredCard('customer') : undefined}
           onMouseLeave={() => {
             if (activeCard !== 'customer') setHoveredCard((current) => (current === 'customer' ? null : current))
           }}
-          onFocusCapture={() => setActiveCard('customer')}
+          onFocusCapture={!customerLocked ? () => setActiveCard('customer') : undefined}
         >
-          <div
-            onMouseDownCapture={() => setActiveCard('customer')}
-            onFocusCapture={() => setActiveCard('customer')}
-          >
-            <EntityPicker<Customer>
-              placeholder="Seleccionar cliente"
-              value={order.customerId}
-              items={customers}
-              getItemId={(customer) => customer.id}
-              getItemLabel={(customer) => customer.name}
-              getItemSearchText={(customer) =>
-                [customer.name, customer.phone ?? '', customer.email ?? ''].join(' ')
-              }
-              renderItem={(customer) => (
-                <div className="min-w-0">
-                  <div className="truncate font-medium">{customer.name}</div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    {customer.phone || customer.email || 'Sin teléfono/email'}
-                  </div>
-                </div>
-              )}
-              onSelect={handleCustomerSelect}
-              searchPlaceholder="Buscar cliente..."
-              emptyLabel="No hay clientes"
-              disabled={patchWorkOrder.isPending || customersQuery.isLoading}
-              createLabel={(search) => (search ? `Nuevo cliente "${search}"` : 'Nuevo cliente')}
-              onCreateNew={(search) => setQuickCreate({ mode: 'customer', initialValue: search ?? '' })}
-              autoFocusSearch
-              inlineCreate
-              onOpenChange={(open) => {
-                if (open) {
-                  setActiveCard('customer')
-                  return
+          {!customerLocked ? (
+            <div
+              onMouseDownCapture={() => setActiveCard('customer')}
+              onFocusCapture={() => setActiveCard('customer')}
+            >
+              <EntityPicker<Customer>
+                placeholder="Seleccionar cliente"
+                value={order.customerId}
+                items={customers}
+                getItemId={(customer) => customer.id}
+                getItemLabel={(customer) => customer.name}
+                getItemSearchText={(customer) =>
+                  [customer.name, customer.phone ?? '', customer.email ?? ''].join(' ')
                 }
-                setActiveCard((current) => (current === 'customer' ? null : current))
-              }}
-            />
-          </div>
+                renderItem={(customer) => (
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{customer.name}</div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {customer.phone || customer.email || 'Sin teléfono/email'}
+                    </div>
+                  </div>
+                )}
+                onSelect={handleCustomerSelect}
+                searchPlaceholder="Buscar cliente..."
+                emptyLabel="No hay clientes"
+                disabled={patchWorkOrder.isPending || customersQuery.isLoading}
+                createLabel={(search) => (search ? `Nuevo cliente "${search}"` : 'Nuevo cliente')}
+                onCreateNew={(search) => setQuickCreate({ mode: 'customer', initialValue: search ?? '' })}
+                autoFocusSearch
+                inlineCreate
+                onOpenChange={(open) => {
+                  if (open) {
+                    setActiveCard('customer')
+                    return
+                  }
+                  setActiveCard((current) => (current === 'customer' ? null : current))
+                }}
+              />
+            </div>
+          ) : null}
         </CardContainer>
 
         <CardContainer
@@ -344,61 +370,64 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
             [order.vehicle?.brand, order.vehicle?.model].filter(Boolean).join(' ') || 'Sin marca/modelo',
             order.vehicle?.vin ? `VIN: ${order.vehicle.vin}` : 'VIN no disponible',
           ]}
+          interactive={!vehicleLocked}
           expanded={isVehicleExpanded}
-          onActivate={() => setActiveCard('vehicle')}
-          onMouseEnter={() => setHoveredCard('vehicle')}
+          onActivate={!vehicleLocked ? () => setActiveCard('vehicle') : undefined}
+          onMouseEnter={!vehicleLocked ? () => setHoveredCard('vehicle') : undefined}
           onMouseLeave={() => {
             if (activeCard !== 'vehicle') setHoveredCard((current) => (current === 'vehicle' ? null : current))
           }}
-          onFocusCapture={() => setActiveCard('vehicle')}
+          onFocusCapture={!vehicleLocked ? () => setActiveCard('vehicle') : undefined}
         >
-          <div
-            onMouseDownCapture={() => setActiveCard('vehicle')}
-            onFocusCapture={() => setActiveCard('vehicle')}
-          >
-            <EntityPicker<Vehicle>
-              placeholder="Seleccionar vehículo"
-              value={order.vehicleId}
-              items={visibleVehicles}
-              getItemId={(vehicle) => vehicle.id}
-              getItemLabel={(vehicle) => vehicle.plate}
-              getItemSearchText={(vehicle) =>
-                [vehicle.plate, vehicle.brand ?? '', vehicle.model ?? '', vehicle.vin ?? ''].join(' ')
-              }
-              renderItem={(vehicle) => (
-                <div className="min-w-0">
-                  <div className="truncate font-medium">{vehicle.plate}</div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    {[vehicle.brand, vehicle.model].filter(Boolean).join(' ') || 'Sin marca/modelo'}
-                  </div>
-                </div>
-              )}
-              onSelect={handleVehicleSelect}
-              searchPlaceholder="Buscar vehículo..."
-              emptyLabel={order.customerId ? 'No hay vehículos para este cliente' : 'No hay vehículos'}
-              disabled={patchWorkOrder.isPending || vehiclesQuery.isLoading}
-              createDisabled={!order.customerId}
-              createLabel={(search) => (search ? `Nuevo vehículo "${search}"` : 'Nuevo vehículo')}
-              onCreateNew={(search) => {
-                if (!order.customerId) return
-                setQuickCreate({ mode: 'vehicle', initialValue: search ?? '' })
-              }}
-              onOpenChange={(open) => {
-                if (open) {
-                  setActiveCard('vehicle')
-                  return
+          {!vehicleLocked ? (
+            <div
+              onMouseDownCapture={() => setActiveCard('vehicle')}
+              onFocusCapture={() => setActiveCard('vehicle')}
+            >
+              <EntityPicker<Vehicle>
+                placeholder="Seleccionar vehículo"
+                value={order.vehicleId}
+                items={visibleVehicles}
+                getItemId={(vehicle) => vehicle.id}
+                getItemLabel={(vehicle) => vehicle.plate}
+                getItemSearchText={(vehicle) =>
+                  [vehicle.plate, vehicle.brand ?? '', vehicle.model ?? '', vehicle.vin ?? ''].join(' ')
                 }
-                setActiveCard((current) => (current === 'vehicle' ? null : current))
-              }}
-              autoFocusSearch
-              inlineCreate
-            />
-            {!order.customerId ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Selecciona primero un cliente para crear un vehículo nuevo.
-              </p>
-            ) : null}
-          </div>
+                renderItem={(vehicle) => (
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{vehicle.plate}</div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {[vehicle.brand, vehicle.model].filter(Boolean).join(' ') || 'Sin marca/modelo'}
+                    </div>
+                  </div>
+                )}
+                onSelect={handleVehicleSelect}
+                searchPlaceholder="Buscar vehículo..."
+                emptyLabel={order.customerId ? 'No hay vehículos para este cliente' : 'No hay vehículos'}
+                disabled={patchWorkOrder.isPending || vehiclesQuery.isLoading}
+                createDisabled={!order.customerId}
+                createLabel={(search) => (search ? `Nuevo vehículo "${search}"` : 'Nuevo vehículo')}
+                onCreateNew={(search) => {
+                  if (!order.customerId) return
+                  setQuickCreate({ mode: 'vehicle', initialValue: search ?? '' })
+                }}
+                onOpenChange={(open) => {
+                  if (open) {
+                    setActiveCard('vehicle')
+                    return
+                  }
+                  setActiveCard((current) => (current === 'vehicle' ? null : current))
+                }}
+                autoFocusSearch
+                inlineCreate
+              />
+              {!order.customerId ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Selecciona primero un cliente para crear un vehículo nuevo.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </CardContainer>
 
         <CardContainer
@@ -434,7 +463,11 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
           icon={<ClipboardPen className="h-5 w-5" />}
           iconAccent="bg-blue-50 text-blue-600"
           title="Datos OT"
-          lines={[`Kilómetros: ${order.km != null ? order.km : '-'}`, `Nivel combustible: ${formatFuelLabel(order.fuelLevel)}`]}
+          lines={[
+            `Kilómetros: ${order.km != null ? order.km : '-'}`,
+            `Nivel combustible: ${formatFuelLabel(order.fuelLevel)}`,
+            ...(consent ? ['Consentimiento: firmado'] : []),
+          ]}
           expanded={isMetaExpanded}
           onActivate={() => setActiveCard('meta')}
           onMouseEnter={() => setHoveredCard('meta')}
@@ -473,6 +506,23 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
               />
             </div>
           </div>
+
+          {consent ? (
+            <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-emerald-900">Consentimiento firmado</p>
+                <p className="text-xs text-emerald-800/80">
+                  {[
+                    consent.signerName ? `Firmante: ${consent.signerName}` : null,
+                    formatSignedAt(consent.signedAt),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || 'Firma registrada'}
+                </p>
+              </div>
+            </div>
+          ) : null}
         </CardContainer>
       </div>
 

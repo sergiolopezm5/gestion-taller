@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { FormModal } from "@/shared/ui/form-modal";
 import { EntityPicker } from "@/shared/ui/entity-picker";
@@ -16,10 +16,12 @@ export function StartTimerModal({
   open,
   onOpenChange,
   prefilledWorkOrderId,
+  prefilledServiceId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   prefilledWorkOrderId?: string;
+  prefilledServiceId?: string;
 }) {
   const qc = useQueryClient();
   const [workOrderId, setWorkOrderId] = useState<string | null>(
@@ -28,6 +30,14 @@ export function StartTimerModal({
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setWorkOrderId(prefilledWorkOrderId ?? null);
+  }, [prefilledWorkOrderId]);
+
+  useEffect(() => {
+    setServiceId(prefilledServiceId ?? null);
+  }, [prefilledServiceId]);
 
   const woQuery = useQuery({
     queryKey: queryKeys.workOrders(),
@@ -44,9 +54,11 @@ export function StartTimerModal({
     mutationFn: startOwnEntryRequest,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["time-entries"] });
+      qc.invalidateQueries({ queryKey: ["work-order-services"] });
+      qc.invalidateQueries({ queryKey: ["work-order-detail"] });
       onOpenChange(false);
       setWorkOrderId(prefilledWorkOrderId ?? null);
-      setServiceId(null);
+      setServiceId(prefilledServiceId ?? null);
       setNotes("");
       setError("");
     },
@@ -59,10 +71,14 @@ export function StartTimerModal({
       setError("Selecciona una orden de trabajo");
       return;
     }
+    if (!serviceId) {
+      setError("Selecciona un servicio");
+      return;
+    }
     setError("");
     startMutation.mutate({
       workOrderId,
-      workOrderServiceId: serviceId ?? undefined,
+      workOrderServiceId: serviceId,
       notes: notes.trim() || undefined,
     });
   }
@@ -88,7 +104,7 @@ export function StartTimerModal({
       errorMessage={error}
       onCancel={() => {
         setWorkOrderId(prefilledWorkOrderId ?? null);
-        setServiceId(null);
+        setServiceId(prefilledServiceId ?? null);
         setNotes("");
         setError("");
       }}
@@ -127,15 +143,15 @@ export function StartTimerModal({
 
         {workOrderId && (
           <EntityPicker
-            label="Servicio (opcional)"
-            placeholder="Sin servicio específico"
+            label="Servicio *"
+            placeholder="Selecciona un servicio..."
             value={serviceId}
             items={servicesQuery.data ?? []}
             getItemId={(s) => s.id}
             getItemLabel={(s) => s.name}
             onSelect={setServiceId}
-            clearOptionLabel="Sin servicio"
             searchPlaceholder="Buscar servicio..."
+            disabled={Boolean(prefilledServiceId)}
           />
         )}
 

@@ -60,6 +60,67 @@ function PanelField({ label, value }: { label: string; value: string }) {
   )
 }
 
+function formatConsentSignedAt(value?: string | null) {
+  if (!value) return null
+  return new Date(value).toLocaleString('es-ES', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  })
+}
+
+function WorkOrderConsentPanelBlock({ order }: { order: WorkOrderDetail }) {
+  const consent = order.consent
+
+  if (!consent) {
+    return (
+      <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+        <span className="text-xs font-semibold uppercase tracking-wide text-amber-800">Consentimiento</span>
+        <p className="text-sm font-medium text-amber-900">Pendiente de firma</p>
+        <p className="text-xs text-amber-800/80">
+          La captura de firma está disponible en la cabecera de la OT mientras siga pendiente.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Consentimiento</span>
+        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+          Firmado
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <PanelField label="Firmante" value={consent.signerName ?? 'No indicado'} />
+        <PanelField label="Fecha firma" value={formatConsentSignedAt(consent.signedAt) ?? '-'} />
+      </div>
+      <PanelField label="Método" value={consent.captureMethod === 'HARDWARE' ? 'Dispositivo externo' : 'Pantalla / ratón'} />
+
+      <div className="space-y-1">
+        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Firma</span>
+        <div className="rounded-lg border bg-white p-3">
+          <img
+            src={consent.signatureImageDataUrl}
+            alt="Firma del cliente"
+            className="max-h-40 w-full object-contain"
+          />
+        </div>
+      </div>
+
+      {consent.consentTextSnapshot ? (
+        <div className="space-y-1">
+          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Texto aceptado</span>
+          <p className="rounded-lg border bg-white/80 p-3 text-xs leading-relaxed text-muted-foreground">
+            {consent.consentTextSnapshot}
+          </p>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -95,7 +156,6 @@ export function WorkOrderSidePanel(props: Props) {
     desktopMaxWidth = 520,
     onDesktopWidthChange,
     showDesktopResizeHandle = false,
-    onOpenOverlay,
   } = props
   const isMobile = useIsMobile()
   const [mobileDetent, setMobileDetent] = useState<MobilePanelDetent>('peek')
@@ -167,6 +227,7 @@ export function WorkOrderSidePanel(props: Props) {
     status: 'DRAFT' as WorkOrderService['status'],
     tagsText: '',
     position: '0',
+    estimatedMinutes: '',
   })
   const [laborForm, setLaborForm] = useState({
     serviceId: '',
@@ -205,6 +266,7 @@ export function WorkOrderSidePanel(props: Props) {
       status: (selectedService?.status ?? 'DRAFT') as WorkOrderService['status'],
       tagsText: (selectedService?.tags ?? []).join(', '),
       position: String(selectedService?.position ?? services.length),
+      estimatedMinutes: String(selectedService?.estimatedMinutes ?? 0),
     })
   }, [selection, selectedService, services.length])
 
@@ -322,6 +384,7 @@ export function WorkOrderSidePanel(props: Props) {
         status: serviceForm.status,
         tags: parseTagsInput(serviceForm.tagsText),
         position: Number(serviceForm.position || 0),
+        estimatedMinutes: Number(serviceForm.estimatedMinutes || 0),
       }
       if (selectedService) {
         return updateWorkOrderServiceRequest(workOrderId, selectedService.id, payload)
@@ -343,6 +406,7 @@ export function WorkOrderSidePanel(props: Props) {
                 status: serviceForm.status,
                 tags: parseTagsInput(serviceForm.tagsText),
                 position: Number(serviceForm.position || 0),
+                estimatedMinutes: Number(serviceForm.estimatedMinutes || 0),
               }
             : item,
         ),
@@ -376,7 +440,6 @@ export function WorkOrderSidePanel(props: Props) {
         description: laborForm.description || undefined,
         status: laborForm.status,
         mechanicId: laborForm.mechanicId || null,
-        estimatedMinutes: laborForm.estimatedMinutes ? Number(laborForm.estimatedMinutes) : null,
         billedMinutes: laborForm.billedMinutes ? Number(laborForm.billedMinutes) : null,
         rateSnapshot: laborForm.rateSnapshot || null,
         discountAmount: laborForm.discountAmount || null,
@@ -402,7 +465,6 @@ export function WorkOrderSidePanel(props: Props) {
                 description: laborForm.description || null,
                 status: laborForm.status,
                 mechanicId: laborForm.mechanicId || null,
-                estimatedMinutes: laborForm.estimatedMinutes ? Number(laborForm.estimatedMinutes) : null,
                 billedMinutes: laborForm.billedMinutes ? Number(laborForm.billedMinutes) : null,
                 rateSnapshot: laborForm.rateSnapshot || null,
                 discountAmount: laborForm.discountAmount || null,
@@ -600,7 +662,17 @@ export function WorkOrderSidePanel(props: Props) {
               </div>
               <PanelField label="Estado" value={order.status} />
               {order.priority ? <PanelField label="Prioridad" value={order.priority} /> : null}
+              <PanelField
+                label="Consentimiento"
+                value={
+                  order.consent
+                    ? `Firmado${formatConsentSignedAt(order.consent.signedAt) ? ` · ${formatConsentSignedAt(order.consent.signedAt)}` : ''}`
+                    : 'Pendiente'
+                }
+              />
             </div>
+
+            <WorkOrderConsentPanelBlock order={order} />
 
             <div className="space-y-3 rounded-xl border bg-white p-4">
               <div className="flex items-center gap-2 pb-1">
@@ -610,13 +682,9 @@ export function WorkOrderSidePanel(props: Props) {
               <div className="flex flex-col gap-0.5">
                 <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Cliente</span>
                 {order.customer ? (
-                  <button
-                    type="button"
-                    className="rounded-lg border bg-muted/10 px-3 py-2 text-left text-sm font-medium text-primary transition hover:bg-muted/20"
-                    onClick={() => onOpenOverlay?.({ mode: 'customer' })}
-                  >
+                  <div className="rounded-lg border bg-muted/10 px-3 py-2 text-sm font-medium text-foreground">
                     {order.customer.name}
-                  </button>
+                  </div>
                 ) : (
                   <span className="text-sm font-medium text-foreground">Sin asignar</span>
                 )}
@@ -624,16 +692,12 @@ export function WorkOrderSidePanel(props: Props) {
               <div className="flex flex-col gap-0.5">
                 <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Vehículo</span>
                 {order.vehicle ? (
-                  <button
-                    type="button"
-                    className="rounded-lg border bg-muted/10 px-3 py-2 text-left text-sm font-medium text-primary transition hover:bg-muted/20"
-                    onClick={() => onOpenOverlay?.({ mode: 'vehicle' })}
-                  >
+                  <div className="rounded-lg border bg-muted/10 px-3 py-2 text-sm font-medium text-foreground">
                     {order.vehicle.plate}{' '}
                     {order.vehicle.brand || order.vehicle.model
                       ? `· ${[order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ')}`
                       : ''}
-                  </button>
+                  </div>
                 ) : (
                   <span className="text-sm font-medium text-foreground">Sin asignar</span>
                 )}
@@ -715,7 +779,7 @@ export function WorkOrderSidePanel(props: Props) {
               />
             </div>
             <hr className="border-border" />
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
                 <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Estado</label>
                 <select
@@ -742,6 +806,17 @@ export function WorkOrderSidePanel(props: Props) {
                   min={0}
                   value={serviceForm.position}
                   onChange={(event) => setServiceForm((prev) => ({ ...prev, position: event.target.value }))}
+                  onBlur={triggerServiceAutosave}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Min. estimados</label>
+                <input
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  type="number"
+                  min={0}
+                  value={serviceForm.estimatedMinutes}
+                  onChange={(event) => setServiceForm((prev) => ({ ...prev, estimatedMinutes: event.target.value }))}
                   onBlur={triggerServiceAutosave}
                 />
               </div>
@@ -893,17 +968,6 @@ export function WorkOrderSidePanel(props: Props) {
             </div>
             <hr className="border-border" />
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Min. estimados</label>
-                <input
-                  type="number"
-                  min={0}
-                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                  value={laborForm.estimatedMinutes}
-                  onChange={(event) => setLaborForm((prev) => ({ ...prev, estimatedMinutes: event.target.value }))}
-                  onBlur={triggerLaborAutosave}
-                />
-              </div>
               <div className="space-y-1">
                 <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Min. facturables</label>
                 <input
@@ -1285,6 +1349,14 @@ export function WorkOrderSidePanel(props: Props) {
             <PanelField label="Creada" value={formatDate(order.createdAt)} />
           </div>
           <PanelField label="Estado" value={order.status} />
+          <PanelField
+            label="Consentimiento"
+            value={
+              order.consent
+                ? `Firmado${formatConsentSignedAt(order.consent.signedAt) ? ` · ${formatConsentSignedAt(order.consent.signedAt)}` : ''}`
+                : 'Pendiente'
+            }
+          />
           <hr className="border-border" />
           <PanelField label="Cliente" value={order.customer?.name ?? 'Sin asignar'} />
           <PanelField label="Vehículo" value={order.vehicle?.plate ?? 'Sin asignar'} />
@@ -1303,6 +1375,7 @@ export function WorkOrderSidePanel(props: Props) {
             </>
           ) : null}
         </div>
+        <WorkOrderConsentPanelBlock order={order} />
       </div>
     </div>
   )

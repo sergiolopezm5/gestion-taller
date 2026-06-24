@@ -13,6 +13,9 @@ export type WorkOrderService = {
   status: WorkOrderServiceStatus
   tags: string[]
   position: number
+  estimatedMinutes: number
+  workedMinutes: number
+  billedMinutes: number
   createdAt: string
   updatedAt: string
 }
@@ -50,6 +53,7 @@ export type CreateWorkOrderServiceDto = {
   note?: string
   tags?: string[]
   position?: number
+  estimatedMinutes?: number
 }
 
 export type ApplyServiceTemplateDto = {
@@ -68,6 +72,7 @@ export type UpdateWorkOrderServiceDto = Partial<{
   status: WorkOrderServiceStatus
   tags: string[]
   position: number
+  estimatedMinutes: number
 }>
 
 export type CreateWorkOrderServiceLaborDto = {

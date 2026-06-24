@@ -5,11 +5,13 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CurrentUserDecorator, CurrentUser } from '../common/decorators/current-user.decorator';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { WorkOrdersService } from './work-orders.service';
@@ -17,6 +19,7 @@ import { CreateWorkOrderDto } from './dto/create-work-order.dto';
 import { UpdateWorkOrderDto } from './dto/update-work-order.dto';
 import { UpdateWorkOrderStatusDto } from './dto/update-status.dto';
 import { UpdateWorkOrderTagsDto } from './dto/update-work-order-tags.dto';
+import { WorkOrderConsentSignatureDto } from './dto/work-order-consent-signature.dto';
 import { WorkOrderStatus } from '@prisma/client';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -51,10 +54,22 @@ export class WorkOrdersController {
   @Post()
   create(
     @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
     @Body(new ValidationPipe({ transform: true, whitelist: true }))
     dto: CreateWorkOrderDto,
   ) {
-    return this.service.create(tenantId, dto);
+    return this.service.create(tenantId, dto, user.userId);
+  }
+
+  @Put(':id/consent')
+  captureConsent(
+    @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @Param('id') id: string,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: WorkOrderConsentSignatureDto,
+  ) {
+    return this.service.captureConsent(tenantId, id, dto, user.userId);
   }
 
   @Patch(':id')

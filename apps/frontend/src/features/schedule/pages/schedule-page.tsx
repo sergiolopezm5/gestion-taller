@@ -20,8 +20,10 @@ import {
   getAppointmentsRequest,
   updateAppointmentRequest,
 } from '@/features/appointments/api/appointments-api'
-import type { Appointment } from '@/features/appointments/model/types'
+import type { Appointment, ConvertAppointmentToWorkOrderDto } from '@/features/appointments/model/types'
 import { AppointmentForm } from '@/features/appointments/components/appointment-form'
+import { ConvertAppointmentToWorkOrderDialog } from '@/features/appointments/components/convert-appointment-to-work-order-dialog'
+import { getAppointmentDisplayTitle } from '@/features/appointments/lib/appointment-display'
 import { FullCalendarShell } from '@/features/schedule/components/full-calendar-shell'
 import { AppointmentEventPopover } from '@/features/schedule/components/appointment-event-popover'
 import { MobileAgendaView } from '@/features/schedule/components/mobile-agenda-view'
@@ -86,10 +88,15 @@ export function SchedulePage() {
     appointment?: Appointment
     anchorRect?: DOMRect
   }>({ open: false })
+  const [convertModal, setConvertModal] = useState<{ open: boolean; appointment?: Appointment }>({
+    open: false,
+  })
   const [createSubmitting, setCreateSubmitting] = useState(false)
   const [editSubmitting, setEditSubmitting] = useState(false)
+  const [convertSubmitting, setConvertSubmitting] = useState(false)
   const [createError, setCreateError] = useState<string>()
   const [editError, setEditError] = useState<string>()
+  const [convertError, setConvertError] = useState<string>()
 
   const appointmentsQuery = useQuery({
     queryKey: queryKeys.appointments(visibleRange),
@@ -117,6 +124,7 @@ export function SchedulePage() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['appointments'] }),
       queryClient.invalidateQueries({ queryKey: ['work-orders'] }),
+      queryClient.invalidateQueries({ queryKey: ['workflow-board'] }),
     ])
   }
 
@@ -177,17 +185,29 @@ export function SchedulePage() {
   })
 
   const convertMutation = useMutation({
-    mutationFn: (appointmentId: string) => convertAppointmentToWorkOrderRequest(appointmentId),
+    mutationFn: ({
+      appointmentId,
+      payload,
+    }: {
+      appointmentId: string
+      payload: ConvertAppointmentToWorkOrderDto
+    }) => convertAppointmentToWorkOrderRequest(appointmentId, payload),
     onMutate: async () => {
       setPageError(undefined)
       setEditError(undefined)
+      setConvertError(undefined)
+      setConvertSubmitting(true)
     },
     onSuccess: async () => {
       await refreshSchedule()
+      setConvertSubmitting(false)
       setDetailPopover({ open: false })
+      setEditModal({ open: false })
+      setConvertModal({ open: false })
     },
     onError: (error: Error) => {
-      setEditError(error.message)
+      setConvertSubmitting(false)
+      setConvertError(error.message)
     },
   })
 
@@ -208,7 +228,7 @@ export function SchedulePage() {
     () =>
       (appointmentsQuery.data ?? []).map((appointment) => ({
         id: appointment.id,
-        title: appointment.title,
+        title: getAppointmentDisplayTitle(appointment),
         start: appointment.startAt,
         end: appointment.endAt,
         extendedProps: {
@@ -365,12 +385,36 @@ export function SchedulePage() {
               if (!ok) return
               deleteMutation.mutate(selectedAppointment.id)
             }}
-            onConvertToWorkOrder={() => convertMutation.mutate(selectedAppointment.id)}
-            isConvertingToWorkOrder={convertMutation.isPending}
+            onConvertToWorkOrder={() => {
+              setConvertError(undefined)
+              setConvertModal({ open: true, appointment: selectedAppointment })
+              setEditModal({ open: false })
+            }}
+            isConvertingToWorkOrder={convertSubmitting}
             onOpenWorkOrder={(workOrderId) => navigate(`/work-orders/${workOrderId}`)}
           />
         ) : null}
       </FormModal>
+
+      <ConvertAppointmentToWorkOrderDialog
+        open={convertModal.open}
+        appointment={convertModal.appointment}
+        customers={customers}
+        vehicles={vehicles}
+        isSubmitting={convertSubmitting}
+        errorMessage={convertError}
+        onOpenChange={(open) => {
+          setConvertModal((prev) => ({ ...prev, open }))
+          if (!open) {
+            setConvertError(undefined)
+            setConvertSubmitting(false)
+          }
+        }}
+        onSubmit={(payload) => {
+          if (!convertModal.appointment) return
+          convertMutation.mutate({ appointmentId: convertModal.appointment.id, payload })
+        }}
+      />
 
       {error ? <ErrorState message={error.message} /> : null}
       {pageError ? <ErrorState message={pageError} /> : null}
@@ -397,9 +441,13 @@ export function SchedulePage() {
             setDetailPopover({ open: false })
             deleteMutation.mutate(appt.id)
           }}
-          onConvert={() => convertMutation.mutate(detailPopover.appointment!.id)}
+          onConvert={() => {
+            setConvertError(undefined)
+            setConvertModal({ open: true, appointment: detailPopover.appointment })
+            setDetailPopover({ open: false })
+          }}
           onOpenWorkOrder={(workOrderId) => navigate(`/work-orders/${workOrderId}`)}
-          isConverting={convertMutation.isPending}
+          isConverting={convertSubmitting}
         />
       ) : null}
 

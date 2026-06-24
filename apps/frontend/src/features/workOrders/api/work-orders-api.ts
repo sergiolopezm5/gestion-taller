@@ -2,6 +2,7 @@ import { httpRequest } from '@/shared/api/http-client'
 import type {
   CreateWorkOrderDto,
   UpdateWorkOrderDto,
+  WorkOrderConsentSignatureDto,
   WorkOrderDetail,
   WorkOrderListItem,
   WorkOrderProcurementSummary,
@@ -50,5 +51,12 @@ export function updateWorkOrderStatusRequest(id: string, status: WorkOrderStatus
   return httpRequest<WorkOrderDetail>(`/work-orders/${id}/status`, {
     method: 'PATCH',
     body: { status },
+  })
+}
+
+export function captureWorkOrderConsentRequest(id: string, payload: WorkOrderConsentSignatureDto) {
+  return httpRequest<WorkOrderDetail>(`/work-orders/${id}/consent`, {
+    method: 'PUT',
+    body: payload,
   })
 }

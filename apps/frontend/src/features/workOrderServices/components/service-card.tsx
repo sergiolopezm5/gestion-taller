@@ -10,9 +10,8 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
-  MoreHorizontal,
+  EllipsisVertical,
   Package,
-  Trash2,
   Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +21,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useIsMobile } from "@/shared/hooks/use-is-mobile";
 import { useAuth } from "@/features/auth/model/auth-store";
 import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
 import { SaveServiceAsTemplateDialog } from "@/features/serviceTemplates/components/save-service-as-template-dialog";
@@ -32,6 +30,8 @@ import {
   unlinkServiceInspectionRequest,
 } from "@/features/workOrderInspections/api/work-order-inspections-api";
 import { ApplyInspectionTemplateDialog } from "@/features/workOrderInspections/components/apply-inspection-template-dialog";
+import { StartTimerModal } from "@/features/timeEntries/components/start-timer-modal";
+import { ServiceTimeEntriesSection } from "@/features/timeEntries/components/service-time-entries-section";
 import {
   createWorkOrderServiceLaborRequest,
   deleteWorkOrderServiceLaborRequest,
@@ -187,11 +187,11 @@ export function ServiceCard({
   onEditPart,
 }: Props) {
   const { user } = useAuth();
-  const isMobile = useIsMobile();
   const { confirm } = useAppAlert();
   const [expanded, setExpanded] = useState(Boolean(defaultExpanded));
   const [isSaveTemplateOpen, setIsSaveTemplateOpen] = useState(false);
   const [isInspectionPickerOpen, setIsInspectionPickerOpen] = useState(false);
+  const [inspectionsOpen, setInspectionsOpen] = useState(true);
   const [isEditingName, setIsEditingName] = useState(
     Boolean(autofocusTitle) || service.name === "Nuevo servicio",
   );
@@ -201,6 +201,7 @@ export function ServiceCard({
   const [noteDraft, setNoteDraft] = useState(service.note ?? "");
   const [draftLabors, setDraftLabors] = useState<LaborDraft[]>([]);
   const [draftParts, setDraftParts] = useState<PartDraft[]>([]);
+  const [isStartTimerOpen, setIsStartTimerOpen] = useState(false);
   const [pendingFocusLaborDraftId, setPendingFocusLaborDraftId] = useState<
     string | null
   >(null);
@@ -288,9 +289,17 @@ export function ServiceCard({
         discountAmount: payload.discountAmount || null,
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.workOrderServiceLabors(workOrderId, service.id),
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workOrderServiceLabors(workOrderId, service.id),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workOrderServices(workOrderId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workOrderDetail(workOrderId),
+        }),
+      ]);
     },
   });
 
@@ -332,9 +341,17 @@ export function ServiceCard({
         queryClient.setQueryData(context.key, context.previous);
     },
     onSettled: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.workOrderServiceLabors(workOrderId, service.id),
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workOrderServiceLabors(workOrderId, service.id),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workOrderServices(workOrderId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workOrderDetail(workOrderId),
+        }),
+      ]);
     },
   });
 
@@ -348,6 +365,9 @@ export function ServiceCard({
         }),
         queryClient.invalidateQueries({
           queryKey: queryKeys.workOrderServices(workOrderId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workOrderDetail(workOrderId),
         }),
       ]);
     },
@@ -550,44 +570,6 @@ export function ServiceCard({
       ),
     [inspectionsQuery.data, service.id],
   );
-
-  const serviceTotal = useMemo(() => {
-    const persistedLaborTotal = labors.reduce(
-      (sum, labor) => sum + toNumberOrZero(labor.subtotalSnapshot),
-      0,
-    );
-    const draftLaborTotal = draftLabors.reduce(
-      (sum, labor) =>
-        sum +
-        calculateLaborSubtotal({
-          billedMinutes: labor.billedMinutes,
-          rateSnapshot: labor.rateSnapshot,
-          discountAmount: labor.discountAmount,
-        }),
-      0,
-    );
-    const persistedPartTotal = serviceParts.reduce(
-      (sum, part) => sum + toNumberOrZero(part.subtotalSnapshot),
-      0,
-    );
-    const draftPartTotal = draftParts.reduce(
-      (sum, part) =>
-        sum +
-        calculatePartSubtotal({
-          quantity: part.quantity,
-          unitPriceSnapshot: part.unitPriceSnapshot,
-          discountAmount: part.discountAmount,
-        }),
-      0,
-    );
-
-    return (
-      persistedLaborTotal +
-      draftLaborTotal +
-      persistedPartTotal +
-      draftPartTotal
-    );
-  }, [draftLabors, draftParts, labors, serviceParts]);
 
   async function handleCommitServiceName() {
     const value = nameDraft.trim();
@@ -1289,82 +1271,52 @@ export function ServiceCard({
               {service.name}
             </button>
           )}
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground md:mt-1 md:gap-2">
-            <select
-              value={service.status}
-              onChange={(event) =>
-                servicePatchMutation.mutate({
-                  status: event.target.value as WorkOrderService["status"],
-                })
-              }
-              className="h-6 rounded-md border border-transparent bg-muted/20 px-1.5 py-0.5 text-xs hover:border-border focus:border-primary focus:bg-white md:h-7 md:px-2 md:py-1"
-            >
-              <option value="DRAFT">DRAFT</option>
-              <option value="IN_PROGRESS">IN_PROGRESS</option>
-              <option value="DONE">DONE</option>
-              <option value="CANCELLED">CANCELLED</option>
-            </select>
-            <span className="hidden md:inline">
-              {service.tags.length ? service.tags.join(" · ") : "Sin tags"}
-            </span>
-          </div>
         </div>
 
-        <span className="shrink-0 rounded-lg border px-2 py-1.5 text-xs font-medium md:px-3 md:py-2 md:text-sm">
-          {formatCurrency(serviceTotal)}
-        </span>
-
-        {isMobile ? (
+        <div className="flex shrink-0 items-center gap-2">
+          <select
+            value={service.status}
+            onChange={(event) =>
+              servicePatchMutation.mutate({
+                status: event.target.value as WorkOrderService["status"],
+              })
+            }
+            className="h-8 max-w-[132px] rounded-md border border-transparent bg-transparent px-2 text-xs font-medium text-muted-foreground hover:border-border focus:border-primary focus:bg-white focus:outline-none md:max-w-none"
+          >
+            <option value="DRAFT">Borrador</option>
+            <option value="IN_PROGRESS">En curso</option>
+            <option value="DONE">Completado</option>
+            <option value="CANCELLED">Cancelado</option>
+          </select>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0">
-                <MoreHorizontal className="h-4 w-4" />
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 shrink-0"
+                aria-label="Acciones del servicio"
+              >
+                <EllipsisVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => onEditService(service)}>
-                Panel
-              </DropdownMenuItem>
               {canWriteAdminFeatures(user?.role) ? (
                 <DropdownMenuItem onClick={() => setIsSaveTemplateOpen(true)}>
                   Guardar plantilla
                 </DropdownMenuItem>
               ) : null}
+              <DropdownMenuItem onClick={() => onEditService(service)}>
+                Mostrar en panel
+              </DropdownMenuItem>
               <DropdownMenuItem
                 className="text-destructive"
                 onClick={() => onDeleteService(service)}
               >
-                Eliminar
+                Eliminar servicio
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        ) : (
-          <div className="flex shrink-0 items-center gap-1">
-            {canWriteAdminFeatures(user?.role) ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setIsSaveTemplateOpen(true)}
-              >
-                Guardar plantilla
-              </Button>
-            ) : null}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => onEditService(service)}
-            >
-              Panel
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={() => onDeleteService(service)}
-            >
-              <Trash2 className="h-4 w-4 text-destructive" />
-            </Button>
-          </div>
-        )}
+        </div>
       </div>
 
       <SaveServiceAsTemplateDialog
@@ -1381,6 +1333,12 @@ export function ServiceCard({
         onApply={(templateId) => applyInspectionMutation.mutate(templateId)}
         isSubmitting={applyInspectionMutation.isPending}
         errorMessage={applyInspectionMutation.error?.message}
+      />
+      <StartTimerModal
+        open={isStartTimerOpen}
+        onOpenChange={setIsStartTimerOpen}
+        prefilledWorkOrderId={workOrderId}
+        prefilledServiceId={service.id}
       />
 
       {expanded ? (
@@ -1404,122 +1362,6 @@ export function ServiceCard({
               }
             />
           )}
-
-          <section className="space-y-3 rounded-xl border border-border bg-muted/20 p-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-2">
-                <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    Inspecciones
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Plantillas vinculadas a este servicio y visibles en el tab
-                    global.
-                  </p>
-                </div>
-              </div>
-              {canWriteAdminFeatures(user?.role) ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setIsInspectionPickerOpen(true)}
-                >
-                  Añadir inspección
-                </Button>
-              ) : null}
-            </div>
-
-            {inspectionsQuery.isLoading ? (
-              <p className="text-sm text-muted-foreground">
-                Cargando inspecciones…
-              </p>
-            ) : null}
-
-            {linkedInspections.length === 0 && !inspectionsQuery.isLoading ? (
-              <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed bg-white px-3 py-5 text-center text-sm text-muted-foreground">
-                <ClipboardCheck className="h-5 w-5 text-muted-foreground/50" />
-                No hay inspecciones vinculadas a este servicio.
-              </div>
-            ) : null}
-
-            {linkedInspections.map((inspection: WorkOrderInspection) => {
-              const completedCount =
-                inspection.totalItems - inspection.missingCount;
-              const completedPercent =
-                inspection.totalItems > 0
-                  ? Math.round((completedCount / inspection.totalItems) * 100)
-                  : 0;
-              return (
-                <div
-                  key={inspection.id}
-                  className="rounded-xl border bg-white p-3 shadow-sm transition hover:border-primary/30"
-                >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-foreground">
-                        {inspection.nameSnapshot}
-                      </p>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span
-                          className={
-                            inspection.status === "COMPLETED"
-                              ? "rounded-full bg-emerald-50 px-2 py-1 font-medium text-emerald-700 ring-1 ring-emerald-200"
-                              : "rounded-full bg-amber-50 px-2 py-1 font-medium text-amber-700 ring-1 ring-amber-200"
-                          }
-                        >
-                          {inspection.status === "COMPLETED"
-                            ? "Completada"
-                            : "En progreso"}
-                        </span>
-                        <span>{completedPercent}% completado</span>
-                        <span>{inspection.totalItems} ítems</span>
-                      </div>
-                    </div>
-                    {canWriteAdminFeatures(user?.role) ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="shrink-0"
-                        disabled={unlinkInspectionMutation.isPending}
-                        onClick={async () => {
-                          const approved = await confirm({
-                            tone: "danger",
-                            title: "Desvincular inspección",
-                            description: `¿Desvincular "${inspection.nameSnapshot}" de este servicio?`,
-                            confirmAction: {
-                              label: "Desvincular",
-                              variant: "destructive",
-                            },
-                          });
-                          if (!approved) return;
-                          unlinkInspectionMutation.mutate(inspection.id);
-                        }}
-                      >
-                        Quitar
-                      </Button>
-                    ) : null}
-                  </div>
-                  <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-primary transition-all"
-                      style={{ width: `${completedPercent}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-
-            {applyInspectionMutation.error ||
-            unlinkInspectionMutation.error ||
-            inspectionsQuery.error ? (
-              <p className="text-sm text-destructive">
-                {applyInspectionMutation.error?.message ||
-                  unlinkInspectionMutation.error?.message ||
-                  inspectionsQuery.error?.message}
-              </p>
-            ) : null}
-          </section>
 
           <ReorderableEditableTable
             icon={<Wrench className="h-4 w-4" />}
@@ -1547,7 +1389,7 @@ export function ServiceCard({
                 minWidthPx: 120,
                 hideBelow: "xl",
               },
-              { key: "hours", header: "Horas", width: "8%", minWidthPx: 72 },
+              { key: "hours", header: "Fact.", width: "8%", minWidthPx: 72 },
               { key: "rate", header: "Rate/hr", width: "9%", minWidthPx: 84 },
               {
                 key: "discount",
@@ -1587,6 +1429,12 @@ export function ServiceCard({
                 </>
               );
             }}
+          />
+
+          <ServiceTimeEntriesSection
+            workOrderServiceId={service.id}
+            service={service}
+            onStartTimer={() => setIsStartTimerOpen(true)}
           />
 
           <ReorderableEditableTable
@@ -1657,6 +1505,131 @@ export function ServiceCard({
               );
             }}
           />
+
+          <section className="space-y-3 rounded-xl border border-border bg-muted/20 p-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-2">
+                <ClipboardCheck className="h-4 w-4 shrink-0 text-primary" />
+                <p className="truncate text-sm font-semibold text-foreground">
+                  Inspecciones
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {canWriteAdminFeatures(user?.role) ? (
+                  <Button
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={() => setIsInspectionPickerOpen(true)}
+                  >
+                    Añadir inspección
+                  </Button>
+                ) : null}
+                <button
+                  type="button"
+                  className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white hover:text-foreground"
+                  onClick={() => setInspectionsOpen((value) => !value)}
+                  aria-label={
+                    inspectionsOpen
+                      ? "Contraer inspecciones"
+                      : "Expandir inspecciones"
+                  }
+                >
+                  {inspectionsOpen ? (
+                    <ChevronDown className="h-4 w-4" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {inspectionsOpen && inspectionsQuery.isLoading ? (
+              <p className="text-sm text-muted-foreground">
+                Cargando inspecciones…
+              </p>
+            ) : null}
+
+            {linkedInspections.length > 0 && inspectionsOpen
+              ? linkedInspections.map((inspection: WorkOrderInspection) => {
+                  const completedCount =
+                    inspection.totalItems - inspection.missingCount;
+                  const completedPercent =
+                    inspection.totalItems > 0
+                      ? Math.round(
+                          (completedCount / inspection.totalItems) * 100,
+                        )
+                      : 0;
+                  return (
+                    <div
+                      key={inspection.id}
+                      className="rounded-xl border bg-white p-3 shadow-sm transition hover:border-primary/30"
+                    >
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium text-foreground">
+                            {inspection.nameSnapshot}
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            <span
+                              className={
+                                inspection.status === "COMPLETED"
+                                  ? "rounded-full bg-emerald-50 px-2 py-1 font-medium text-emerald-700 ring-1 ring-emerald-200"
+                                  : "rounded-full bg-amber-50 px-2 py-1 font-medium text-amber-700 ring-1 ring-amber-200"
+                              }
+                            >
+                              {inspection.status === "COMPLETED"
+                                ? "Completada"
+                                : "En progreso"}
+                            </span>
+                            <span>{completedPercent}% completado</span>
+                            <span>{inspection.totalItems} ítems</span>
+                          </div>
+                        </div>
+                        {canWriteAdminFeatures(user?.role) ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="shrink-0"
+                            disabled={unlinkInspectionMutation.isPending}
+                            onClick={async () => {
+                              const approved = await confirm({
+                                tone: "danger",
+                                title: "Desvincular inspección",
+                                description: `¿Desvincular "${inspection.nameSnapshot}" de este servicio?`,
+                                confirmAction: {
+                                  label: "Desvincular",
+                                  variant: "destructive",
+                                },
+                              });
+                              if (!approved) return;
+                              unlinkInspectionMutation.mutate(inspection.id);
+                            }}
+                          >
+                            Quitar
+                          </Button>
+                        ) : null}
+                      </div>
+                      <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-primary transition-all"
+                          style={{ width: `${completedPercent}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+              : null}
+
+            {applyInspectionMutation.error ||
+            unlinkInspectionMutation.error ||
+            inspectionsQuery.error ? (
+              <p className="text-sm text-destructive">
+                {applyInspectionMutation.error?.message ||
+                  unlinkInspectionMutation.error?.message ||
+                  inspectionsQuery.error?.message}
+              </p>
+            ) : null}
+          </section>
 
           {laborsQuery.error ? (
             <p className="text-sm text-destructive">

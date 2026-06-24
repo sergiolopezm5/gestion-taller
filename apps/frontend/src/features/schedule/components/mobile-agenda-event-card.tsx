@@ -1,5 +1,6 @@
 import { Clock, User, Car } from 'lucide-react'
 import type { Appointment } from '@/features/appointments/model/types'
+import { getAppointmentDisplayTitle } from '@/features/appointments/lib/appointment-display'
 import { STATUS_DOT_COLORS, STATUS_LABELS } from '@/features/schedule/lib/status-colors'
 import { cn } from '@/lib/utils'
 
@@ -45,7 +46,7 @@ export function MobileAgendaEventCard({
           <span
             className={cn('h-2 w-2 shrink-0 rounded-full', STATUS_DOT_COLORS[appointment.status])}
           />
-          <span className="truncate text-sm font-medium">{appointment.title}</span>
+          <span className="truncate text-sm font-medium">{getAppointmentDisplayTitle(appointment)}</span>
         </div>
 
         {customerName ? (

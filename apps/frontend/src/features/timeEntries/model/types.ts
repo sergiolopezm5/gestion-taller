@@ -27,14 +27,14 @@ export type TimeEntry = {
 
 export type StartOwnEntryPayload = {
   workOrderId: string;
-  workOrderServiceId?: string;
+  workOrderServiceId: string;
   notes?: string;
 };
 
 export type AdminCreateEntryPayload = {
   userId: string;
   workOrderId: string;
-  workOrderServiceId?: string;
+  workOrderServiceId: string;
   startedAt: string;
   finishedAt?: string;
   notes?: string;

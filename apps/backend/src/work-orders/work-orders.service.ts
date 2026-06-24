@@ -1,5 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { DocumentType, Prisma, WorkOrderStatus } from '@prisma/client';
+import {
+  DocumentType,
+  Prisma,
+  WorkOrderConsentCaptureMethod,
+  WorkOrderStatus,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { CreateWorkOrderDto } from './dto/create-work-order.dto';
@@ -10,6 +15,20 @@ import {
 } from './dto/update-work-order-tags.dto';
 import { UpdateWorkOrderDto } from './dto/update-work-order.dto';
 import { DocumentSequenceService } from '../procurement/document-sequence.service';
+import { WorkOrderConsentSignatureDto } from './dto/work-order-consent-signature.dto';
+
+const DEFAULT_CONSENT_TEXT =
+  'El cliente autoriza al taller a realizar los trabajos de diagnosis, mantenimiento o reparación indicados en la orden de trabajo.';
+
+const MAX_SIGNATURE_BYTES = 512 * 1024;
+
+const workOrderConsentSummarySelect = {
+  id: true,
+  signerName: true,
+  signedAt: true,
+  captureMethod: true,
+  capturedByUserId: true,
+} satisfies Prisma.WorkOrderConsentSelect;
 
 @Injectable()
 export class WorkOrdersService {
@@ -24,7 +43,7 @@ export class WorkOrdersService {
 
   async list(tenantId: string, status?: WorkOrderStatus, searchRaw?: string) {
     const search = searchRaw?.trim();
-    return this.prisma.workOrder.findMany({
+    const workOrders = await this.prisma.workOrder.findMany({
       where: TenantPrisma.where(tenantId, {
         ...(status ? { status } : {}),
         ...(search
@@ -48,8 +67,11 @@ export class WorkOrdersService {
         vehicle: {
           select: { id: true, plate: true, brand: true, model: true },
         },
+        consent: { select: workOrderConsentSummarySelect },
       },
     });
+
+    return workOrders.map((workOrder) => this.withRealConsentStatus(workOrder));
   }
 
   async getById(tenantId: string, id: string) {
@@ -58,11 +80,12 @@ export class WorkOrdersService {
       include: {
         customer: true,
         vehicle: true,
+        consent: true,
       },
     });
 
     if (!wo) throw new NotFoundException('Work order not found');
-    return wo;
+    return this.withRealConsentStatus(wo);
   }
 
   async getProcurementSummary(tenantId: string, id: string) {
@@ -275,8 +298,10 @@ export class WorkOrdersService {
     };
   }
 
-  async create(tenantId: string, dto: CreateWorkOrderDto) {
-    return this.createPartial(tenantId, dto);
+  async create(tenantId: string, dto: CreateWorkOrderDto, capturedByUserId?: string) {
+    return this.prisma.$transaction((tx) =>
+      this.createPartial(tenantId, dto, tx, capturedByUserId),
+    );
   }
 
   private async createPartial(
@@ -288,8 +313,10 @@ export class WorkOrdersService {
       km?: number | null;
       fuelLevel?: number | null;
       consentGiven?: boolean;
+      consentSignature?: WorkOrderConsentSignatureDto;
     },
     tx?: Prisma.TransactionClient,
+    capturedByUserId?: string,
   ) {
     const db = this.getDb(tx);
     let customerId = payload.customerId ?? null;
@@ -322,7 +349,7 @@ export class WorkOrdersService {
       DocumentType.WORK_ORDER,
     );
 
-    return db.workOrder.create({
+    const workOrder = await db.workOrder.create({
       data: TenantPrisma.createData(tenantId, {
         internalNumber,
         customerId,
@@ -330,8 +357,30 @@ export class WorkOrdersService {
         km: payload.km ?? null,
         fuelLevel: payload.fuelLevel ?? null,
         notes: payload.notes?.trim() || null,
-        consentGiven: payload.consentGiven ?? false,
+        consentGiven: false,
       }),
+    });
+
+    if (payload.consentSignature) {
+      await this.upsertConsentRecord(
+        db,
+        tenantId,
+        workOrder.id,
+        payload.consentSignature,
+        capturedByUserId,
+      );
+    }
+
+    return db.workOrder.findFirst({
+      where: TenantPrisma.where(tenantId, { id: workOrder.id }),
+      include: {
+        customer: true,
+        vehicle: true,
+        consent: true,
+      },
+    }).then((created) => {
+      if (!created) throw new NotFoundException('Work order not found');
+      return this.withRealConsentStatus(created);
     });
   }
 
@@ -344,10 +393,26 @@ export class WorkOrdersService {
       km?: number | null;
       fuelLevel?: number | null;
       consentGiven?: boolean;
+      consentSignature?: WorkOrderConsentSignatureDto;
     },
     tx?: Prisma.TransactionClient,
+    capturedByUserId?: string,
   ) {
-    return this.createPartial(tenantId, payload, tx);
+    return this.createPartial(tenantId, payload, tx, capturedByUserId);
+  }
+
+  async captureConsent(
+    tenantId: string,
+    id: string,
+    dto: WorkOrderConsentSignatureDto,
+    capturedByUserId?: string,
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      await this.ensureWorkOrderExists(tx, tenantId, id);
+      await this.upsertConsentRecord(tx, tenantId, id, dto, capturedByUserId);
+    });
+
+    return this.getById(tenantId, id);
   }
 
   async update(tenantId: string, id: string, dto: UpdateWorkOrderDto) {
@@ -491,5 +556,111 @@ export class WorkOrdersService {
       }
     }
     return result;
+  }
+
+  private async ensureWorkOrderExists(
+    db: Prisma.TransactionClient | PrismaService,
+    tenantId: string,
+    id: string,
+  ) {
+    const workOrder = await db.workOrder.findFirst({
+      where: TenantPrisma.where(tenantId, { id }),
+      select: { id: true },
+    });
+    if (!workOrder) throw new NotFoundException('Work order not found');
+    return workOrder;
+  }
+
+  private async upsertConsentRecord(
+    db: Prisma.TransactionClient | PrismaService,
+    tenantId: string,
+    workOrderId: string,
+    dto: WorkOrderConsentSignatureDto,
+    capturedByUserId?: string,
+  ) {
+    const normalized = this.normalizeConsentSignature(dto);
+
+    await db.workOrderConsent.upsert({
+      where: { workOrderId },
+      create: TenantPrisma.createData(tenantId, {
+        workOrderId,
+        signatureImageDataUrl: normalized.signatureImageDataUrl,
+        signatureMimeType: normalized.signatureMimeType,
+        signerName: normalized.signerName,
+        signedAt: normalized.signedAt,
+        capturedByUserId: capturedByUserId ?? null,
+        captureMethod: normalized.captureMethod,
+        deviceMetadata: normalized.deviceMetadata,
+        consentTextSnapshot: normalized.consentTextSnapshot,
+      }),
+      update: {
+        signatureImageDataUrl: normalized.signatureImageDataUrl,
+        signatureMimeType: normalized.signatureMimeType,
+        signerName: normalized.signerName,
+        signedAt: normalized.signedAt,
+        capturedByUserId: capturedByUserId ?? null,
+        captureMethod: normalized.captureMethod,
+        deviceMetadata: normalized.deviceMetadata,
+        consentTextSnapshot: normalized.consentTextSnapshot,
+      },
+    });
+
+    await db.workOrder.updateMany({
+      where: TenantPrisma.where(tenantId, { id: workOrderId }),
+      data: { consentGiven: true },
+    });
+  }
+
+  private normalizeConsentSignature(dto: WorkOrderConsentSignatureDto) {
+    const dataUrl = dto.signatureImageDataUrl?.trim();
+    if (!dataUrl) {
+      throw new BadRequestException('Signature image is required');
+    }
+
+    const match = /^data:(image\/png);base64,([a-zA-Z0-9+/=\s]+)$/.exec(dataUrl);
+    if (!match) {
+      throw new BadRequestException('Signature image must be a PNG data URL');
+    }
+
+    const base64Payload = match[2].replace(/\s/g, '');
+    let bytes: Buffer;
+    try {
+      bytes = Buffer.from(base64Payload, 'base64');
+    } catch {
+      throw new BadRequestException('Signature image is not valid base64');
+    }
+
+    if (bytes.length === 0) {
+      throw new BadRequestException('Signature image is empty');
+    }
+    if (bytes.length > MAX_SIGNATURE_BYTES) {
+      throw new BadRequestException('Signature image is too large');
+    }
+
+    const signedAt = dto.signedAt ? new Date(dto.signedAt) : new Date();
+    if (Number.isNaN(signedAt.getTime())) {
+      throw new BadRequestException('signedAt is invalid');
+    }
+
+    return {
+      signatureImageDataUrl: dataUrl,
+      signatureMimeType: match[1],
+      signerName: dto.signerName?.trim() || null,
+      signedAt,
+      captureMethod: dto.captureMethod ?? WorkOrderConsentCaptureMethod.CANVAS,
+      deviceMetadata: dto.deviceMetadata
+        ? (dto.deviceMetadata as Prisma.InputJsonValue)
+        : Prisma.JsonNull,
+      consentTextSnapshot: dto.consentTextSnapshot?.trim() || DEFAULT_CONSENT_TEXT,
+    };
+  }
+
+  private withRealConsentStatus<T extends { consent?: unknown | null; consentGiven: boolean }>(
+    workOrder: T,
+  ) {
+    return {
+      ...workOrder,
+      consentGiven: Boolean(workOrder.consent),
+    };
   }
 }

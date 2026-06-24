@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
 import type { InspectionRating } from '@/features/inspectionTemplates/model/types'
 import type { WorkOrderInspectionItem } from '@/features/workOrderInspections/model/types'
 import { InspectionItemActionsMenu } from '@/features/workOrderInspections/components/inspection-item-actions-menu'
 import { InspectionItemStatusPicker } from '@/features/workOrderInspections/components/inspection-item-status-picker'
-import { cn } from '@/lib/utils'
+import { InspectionNoteField } from '@/features/workOrderInspections/components/inspection-note-field'
 
 export function InspectionItemRow({
   item,
@@ -22,18 +21,12 @@ export function InspectionItemRow({
   onReset: () => void
   disabled?: boolean
 }) {
-  const [noteDraft, setNoteDraft] = useState(item.note ?? '')
-
-  useEffect(() => {
-    setNoteDraft(item.note ?? '')
-  }, [item.note])
-
-  async function commitNote() {
-    const normalized = noteDraft.trim()
+  function commitField(key: 'note' | 'internalNote', nextDraft: string, currentValue: string | null) {
+    const normalized = nextDraft.trim()
     const nextValue = normalized || null
 
-    if (nextValue === (item.note ?? null)) return
-    onUpdate({ note: nextValue })
+    if (nextValue === (currentValue ?? null)) return
+    onUpdate({ [key]: nextValue })
   }
 
   return (
@@ -44,40 +37,53 @@ export function InspectionItemRow({
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="line-clamp-2 font-medium text-foreground md:truncate">{item.titleSnapshot}</p>
+          <div className="space-y-3">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 font-medium text-foreground md:truncate">
+                  {item.titleSnapshot}
+                </p>
                 {item.descriptionSnapshot ? (
-                  <p className="mt-0.5 text-sm text-muted-foreground">{item.descriptionSnapshot}</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {item.descriptionSnapshot}
+                  </p>
                 ) : null}
               </div>
-              <InspectionItemActionsMenu onReset={onReset} disabled={disabled} />
+              <div className="flex shrink-0 items-center justify-end gap-1.5 md:gap-2">
+                <InspectionItemStatusPicker
+                  value={item.rating}
+                  onChange={(rating) => onUpdate({ rating })}
+                  disabled={disabled}
+                />
+                <InspectionItemActionsMenu onReset={onReset} disabled={disabled} />
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5 md:gap-2">
-              <InspectionItemStatusPicker
-                value={item.rating}
-                onChange={(rating) => onUpdate({ rating })}
+            <div className="space-y-0.25">
+              <InspectionNoteField
+                key={`item-note-${item.id}-${item.note ?? ''}`}
+                title="Nota de inspección"
+                addLabel="Añadir nota de inspección"
+                placeholder="Añade observaciones de inspección..."
+                value={item.note ?? ''}
+                onCommit={(value) => {
+                  commitField('note', value, item.note)
+                }}
                 disabled={disabled}
               />
+              <InspectionNoteField
+                key={`item-internal-note-${item.id}-${item.internalNote ?? ''}`}
+                title="Nota interna"
+                addLabel="Añadir nota interna"
+                placeholder="Solo visible internamente..."
+                value={item.internalNote ?? ''}
+                onCommit={(value) => {
+                  commitField('internalNote', value, item.internalNote)
+                }}
+                disabled={disabled}
+                surface="white"
+              />
             </div>
-          </div>
-
-          <div className="mt-3 rounded-2xl border border-border bg-muted/40 p-3">
-            <textarea
-              value={noteDraft}
-              onChange={(event) => setNoteDraft(event.target.value)}
-              onBlur={() => {
-                void commitNote()
-              }}
-              placeholder="Añade observaciones de inspección..."
-              disabled={disabled}
-              className={cn(
-                'min-h-16 w-full resize-y border-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground',
-                disabled && 'cursor-not-allowed opacity-70',
-              )}
-            />
           </div>
         </div>
       </div>

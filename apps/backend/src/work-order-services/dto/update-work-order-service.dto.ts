@@ -36,4 +36,9 @@ export class UpdateWorkOrderServiceDto {
   @IsInt()
   @Min(0)
   position?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  estimatedMinutes?: number;
 }

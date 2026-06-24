@@ -15,7 +15,11 @@ export function ActiveTimerWidget({
   const qc = useQueryClient();
   const stopMutation = useMutation({
     mutationFn: () => stopEntryRequest(entry.id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["time-entries"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["time-entries"] });
+      qc.invalidateQueries({ queryKey: ["work-order-services"] });
+      qc.invalidateQueries({ queryKey: ["work-order-detail"] });
+    },
   });
   const duration = useLiveDuration(entry.startedAt);
 
@@ -44,7 +48,7 @@ export function ActiveTimerWidget({
                 {entry.workOrderService.name}
               </p>
             ) : (
-              <p className="text-xs text-muted-foreground italic">Sin servicio vinculado</p>
+              <p className="text-xs text-amber-700 italic">Legacy sin servicio vinculado</p>
             )}
           </div>
         </div>

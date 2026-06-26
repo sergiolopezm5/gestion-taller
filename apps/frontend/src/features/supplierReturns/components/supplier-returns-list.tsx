@@ -33,7 +33,7 @@ export function SupplierReturnsList({
       <EmptyState
         title="Sin devoluciones"
         subtitle="Registra devoluciones para ajustar inventario y trazabilidad."
-        action={canWrite ? <Button onClick={onCreate}>Nueva devolución</Button> : undefined}
+        action={canWrite && !isMobile ? <Button onClick={onCreate}>Nueva devolución</Button> : undefined}
       />
     )
   }
@@ -41,7 +41,6 @@ export function SupplierReturnsList({
   if (isMobile) {
     return (
       <div className="space-y-2">
-        {canWrite ? <Button onClick={onCreate}>Nueva devolución</Button> : null}
         {items.map((item) => (
           <div
             key={item.id}

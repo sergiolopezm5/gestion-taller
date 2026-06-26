@@ -13,6 +13,9 @@ export type WorkOrderInspectionItem = {
   rating: InspectionRating | null
   note: string | null
   internalNote: string | null
+  completedAt: string | null
+  completedById: string | null
+  completedBy: { id: string; name: string } | null
   createdAt: string
   updatedAt: string
 }

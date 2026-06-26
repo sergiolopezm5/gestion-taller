@@ -32,6 +32,7 @@ import { getWorkOrderDetailRequest } from "@/features/workOrders/api/work-orders
 import { queryKeys } from "@/shared/api/query-keys";
 import { WorkOrderTimeEntriesTab } from "@/features/timeEntries/components/work-order-time-entries-tab";
 import { getTimeEntriesRequest } from "@/features/timeEntries/api/time-entries-api";
+import { getInventorySettingsRequest } from "@/features/inventory/api/inventory-api";
 import { PageContainer } from "@/shared/ui/page-container";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useParams } from "react-router-dom";
@@ -127,11 +128,17 @@ export function WorkOrderDetailPage() {
     enabled: Boolean(workOrderId),
   });
 
+  const inventorySettingsQuery = useQuery({
+    queryKey: queryKeys.inventorySettings,
+    queryFn: getInventorySettingsRequest,
+  });
+
   const services = servicesQuery.data ?? [];
   const parts = partsQuery.data ?? [];
   const inspections = inspectionsQuery.data ?? [];
   const labors = laborsQuery.data ?? [];
   const timeEntries = timeEntriesQuery.data ?? [];
+  const defaultTaxPercent = inventorySettingsQuery.data?.defaultTaxPercent ?? 0;
   const isAutoCollapseMode = manualHeaderCollapseOverride === null;
   const isHeaderCollapsed = isDesktopSplit
     ? manualHeaderCollapseOverride
@@ -400,7 +407,7 @@ export function WorkOrderDetailPage() {
                 </div>
               </div>
 
-              <div className="px-4 py-4 md:px-6 md:py-6 xl:px-4 xl:py-4">
+              <div className="px-3 py-3 md:px-6 md:py-6 xl:px-4 xl:py-4">
                 <TabsContent value="services" className="mt-0 space-y-0">
                   <ServicesTab
                     workOrderId={workOrderId}
@@ -435,6 +442,7 @@ export function WorkOrderDetailPage() {
                 <TabsContent value="materials" className="mt-0">
                   <MaterialsTab
                     workOrderId={workOrderId}
+                    taxPercent={defaultTaxPercent}
                     onCreatePart={() =>
                       openPanelOverlay({
                         mode: "part",
@@ -453,6 +461,7 @@ export function WorkOrderDetailPage() {
                 <TabsContent value="labors" className="mt-0">
                   <LaborsTab
                     workOrderId={workOrderId}
+                    taxPercent={defaultTaxPercent}
                     onCreateLabor={() =>
                       openPanelOverlay({
                         mode: "labor",

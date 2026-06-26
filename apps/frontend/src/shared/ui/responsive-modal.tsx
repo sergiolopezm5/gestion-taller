@@ -55,13 +55,13 @@ export function ResponsiveModal({
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent>
-          <DrawerHeader>
+        <DrawerContent className="max-h-[calc(100dvh-var(--safe-area-top))]">
+          <DrawerHeader className="shrink-0">
             <DrawerTitle>{title}</DrawerTitle>
             {description ? <DrawerDescription>{description}</DrawerDescription> : null}
           </DrawerHeader>
 
-          <div className="max-h-[60vh] overflow-y-auto px-6 py-4">
+          <div className="min-h-0 flex-1 overscroll-contain overflow-y-auto px-6 py-4 [-webkit-overflow-scrolling:touch]">
             {children}
             {errorMessage ? <p className="mt-3 text-sm text-destructive">{errorMessage}</p> : null}
           </div>

@@ -98,6 +98,7 @@ export type CreateWorkOrderPartDto = {
 export type UpdateWorkOrderPartDto = Partial<{
   serviceId: string | null
   laborId: string | null
+  inventoryItemId: string | null
   isPlaceholder: boolean
   placeholderLabel: string
   placeholderCategory: string | null

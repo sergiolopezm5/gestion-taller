@@ -1,4 +1,5 @@
-import { LogOut, Menu } from 'lucide-react'
+import { ChevronLeft, LogOut, Menu } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -9,6 +10,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { CurrentUser } from '@/features/auth/model/types'
+import { getDesktopRouteTitle, getRouteMeta } from '@/shared/config/app-route-meta'
+import {
+  useCanGoBackWithinApp,
+  useRegisteredMobileDetailTitle,
+} from '@/shared/ui/app-shell/mobile-detail-topbar'
 
 function decodeJwtPayload(token: string | null): Record<string, unknown> | null {
   if (!token) return null
@@ -40,19 +46,6 @@ function getAvatarInitials(user: CurrentUser | null, token: string | null) {
   return source.slice(0, 2).toUpperCase()
 }
 
-function getPageTitle(pathname: string) {
-  if (pathname.startsWith('/customers')) return 'Clientes'
-  if (pathname.startsWith('/vehicles')) return 'Vehículos'
-  if (pathname.startsWith('/work-orders/')) return 'Detalle de orden'
-  if (pathname.startsWith('/work-orders')) return 'Órdenes de trabajo'
-  if (pathname.startsWith('/workflow')) return 'Workflow'
-  if (pathname.startsWith('/inventory')) return 'Inventario'
-  if (pathname.startsWith('/suppliers')) return 'Proveedores'
-  if (pathname.startsWith('/settings')) return 'Settings'
-  if (pathname.startsWith('/schedule')) return 'Agenda'
-  return 'Dashboard'
-}
-
 export function Topbar({
   pathname,
   token,
@@ -66,19 +59,45 @@ export function Topbar({
   onOpenMobileMenu: () => void
   onLogout: () => void
 }) {
+  const navigate = useNavigate()
   const initials = getAvatarInitials(user, token)
+  const routeMeta = getRouteMeta(pathname)
+  const detailTitle = useRegisteredMobileDetailTitle(pathname)
+  const canGoBackWithinApp = useCanGoBackWithinApp()
+
+  const goBack = () => {
+    if (canGoBackWithinApp) {
+      navigate(-1)
+      return
+    }
+    navigate(routeMeta.detailFallback ?? '/dashboard', { replace: true })
+  }
 
   return (
-    <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
+    <header className="mobile-safe-top safe-x sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
       <div className="flex h-12 items-center justify-between gap-3 px-4 md:h-16 md:px-6">
         <div className="flex min-w-0 items-center gap-2">
-          <Button variant="ghost" size="icon" className="md:hidden" onClick={onOpenMobileMenu}>
-            <Menu className="h-5 w-5" />
-            <span className="sr-only">Abrir menú</span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:hidden"
+            onClick={routeMeta.isDetail ? goBack : onOpenMobileMenu}
+          >
+            {routeMeta.isDetail ? (
+              <ChevronLeft className="h-5 w-5" />
+            ) : (
+              <Menu className="h-5 w-5" />
+            )}
+            <span className="sr-only">
+              {routeMeta.isDetail ? 'Volver' : 'Abrir menú'}
+            </span>
           </Button>
 
           <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold text-foreground md:text-lg">{getPageTitle(pathname)}</h1>
+            <h1 className="truncate text-base font-semibold text-foreground md:text-lg">
+              <span className="md:hidden">{detailTitle ?? routeMeta.title}</span>
+              <span className="hidden md:inline">{getDesktopRouteTitle(pathname)}</span>
+            </h1>
             {/*<p className="truncate text-xs text-muted-foreground">Tenant: {user?.tenantId ?? '-'}</p>*/}
           </div>
         </div>

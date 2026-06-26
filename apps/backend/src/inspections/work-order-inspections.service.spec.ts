@@ -10,8 +10,20 @@ describe('WorkOrderInspectionsService', () => {
     workOrder: { findFirst: jest.fn() },
     workOrderService: { findFirst: jest.fn() },
     inspectionTemplate: { findFirst: jest.fn() },
-    workOrderInspection: { findFirst: jest.fn(), deleteMany: jest.fn() },
-    workOrderServiceInspectionLink: { deleteMany: jest.fn() },
+    workOrderInspection: {
+      findFirst: jest.fn(),
+      deleteMany: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    workOrderInspectionItem: {
+      findFirst: jest.fn(),
+      updateMany: jest.fn(),
+      count: jest.fn(),
+    },
+    workOrderServiceInspectionLink: {
+      deleteMany: jest.fn(),
+      createMany: jest.fn(),
+    },
     $transaction: jest.fn(),
   };
 
@@ -25,7 +37,9 @@ describe('WorkOrderInspectionsService', () => {
       ],
     }).compile();
 
-    service = module.get<WorkOrderInspectionsService>(WorkOrderInspectionsService);
+    service = module.get<WorkOrderInspectionsService>(
+      WorkOrderInspectionsService,
+    );
   });
 
   it('reuses existing inspection snapshot when linking a template to a service', async () => {
@@ -75,22 +89,214 @@ describe('WorkOrderInspectionsService', () => {
       sections: [],
     });
 
-    const result = await service.applyTemplateToService('tenant-1', 'wo-1', 'srv-1', {
-      templateId: 'tpl-1',
-    });
+    const result = await service.applyTemplateToService(
+      'tenant-1',
+      'wo-1',
+      'srv-1',
+      {
+        templateId: 'tpl-1',
+      },
+    );
 
     expect(result.id).toBe('insp-1');
-    expect(result.linkedServices).toEqual([{ id: 'srv-1', name: 'Servicio base' }]);
+    expect(result.linkedServices).toEqual([
+      { id: 'srv-1', name: 'Servicio base' },
+    ]);
   });
 
   it('fails unlink when service-inspection link does not exist', async () => {
     prismaMock.workOrder.findFirst.mockResolvedValue({ id: 'wo-1' });
     prismaMock.workOrderService.findFirst.mockResolvedValue({ id: 'srv-1' });
-    prismaMock.workOrderInspection.findFirst.mockResolvedValue({ id: 'insp-1' });
-    prismaMock.workOrderServiceInspectionLink.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.workOrderInspection.findFirst.mockResolvedValue({
+      id: 'insp-1',
+    });
+    prismaMock.workOrderServiceInspectionLink.deleteMany.mockResolvedValue({
+      count: 0,
+    });
 
     await expect(
       service.unlinkServiceInspection('tenant-1', 'wo-1', 'srv-1', 'insp-1'),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it('stores item completion audit on first rating and completes inspection when all items are rated', async () => {
+    prismaMock.$transaction.mockImplementation(async (callback: any) =>
+      callback(prismaMock),
+    );
+    prismaMock.workOrderInspectionItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      rating: null,
+    });
+    prismaMock.workOrderInspectionItem.updateMany.mockResolvedValue({
+      count: 1,
+    });
+    prismaMock.workOrderInspectionItem.count
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(0);
+    prismaMock.workOrderInspection.findFirst
+      .mockResolvedValueOnce({ status: 'IN_PROGRESS' })
+      .mockResolvedValueOnce(buildInspectionResponse());
+    prismaMock.workOrderInspection.updateMany.mockResolvedValue({ count: 1 });
+
+    await service.updateItem(
+      'tenant-1',
+      'wo-1',
+      'insp-1',
+      'item-1',
+      { rating: 'OK' as any },
+      { userId: 'user-1', tenantId: 'tenant-1', role: 'MECHANIC' as any },
+    );
+
+    expect(prismaMock.workOrderInspectionItem.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          rating: 'OK',
+          completedAt: expect.any(Date),
+          completedById: 'user-1',
+        }),
+      }),
+    );
+    expect(prismaMock.workOrderInspection.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: 'COMPLETED',
+          completedAt: expect.any(Date),
+          completedById: 'user-1',
+        }),
+      }),
+    );
+  });
+
+  it('does not overwrite item completion audit when changing an already rated item', async () => {
+    prismaMock.$transaction.mockImplementation(async (callback: any) =>
+      callback(prismaMock),
+    );
+    prismaMock.workOrderInspectionItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      rating: 'OK',
+    });
+    prismaMock.workOrderInspectionItem.updateMany.mockResolvedValue({
+      count: 1,
+    });
+    prismaMock.workOrderInspectionItem.count
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(0);
+    prismaMock.workOrderInspection.findFirst
+      .mockResolvedValueOnce({ status: 'COMPLETED' })
+      .mockResolvedValueOnce(buildInspectionResponse());
+
+    await service.updateItem(
+      'tenant-1',
+      'wo-1',
+      'insp-1',
+      'item-1',
+      { rating: 'NEED_ATTENTION' as any },
+      { userId: 'user-2', tenantId: 'tenant-1', role: 'MECHANIC' as any },
+    );
+
+    expect(prismaMock.workOrderInspectionItem.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.not.objectContaining({
+          completedAt: expect.any(Date),
+          completedById: expect.any(String),
+        }),
+      }),
+    );
+    expect(prismaMock.workOrderInspection.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('clears item audit and marks inspection in progress when resetting an item', async () => {
+    prismaMock.$transaction.mockImplementation(async (callback: any) =>
+      callback(prismaMock),
+    );
+    prismaMock.workOrderInspectionItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      rating: 'OK',
+    });
+    prismaMock.workOrderInspectionItem.updateMany.mockResolvedValue({
+      count: 1,
+    });
+    prismaMock.workOrderInspection.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.workOrderInspection.findFirst.mockResolvedValue(
+      buildInspectionResponse(),
+    );
+
+    await service.resetItem('tenant-1', 'wo-1', 'insp-1', 'item-1');
+
+    expect(prismaMock.workOrderInspectionItem.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          rating: null,
+          completedAt: null,
+          completedById: null,
+        },
+      }),
+    );
+    expect(prismaMock.workOrderInspection.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          status: 'IN_PROGRESS',
+          completedAt: null,
+          completedById: null,
+        },
+      }),
+    );
+  });
+
+  it('does not update an item outside the tenant/work order/inspection scope', async () => {
+    prismaMock.$transaction.mockImplementation(async (callback: any) =>
+      callback(prismaMock),
+    );
+    prismaMock.workOrderInspectionItem.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.updateItem(
+        'tenant-1',
+        'wo-1',
+        'insp-1',
+        'item-1',
+        { rating: 'OK' as any },
+        { userId: 'user-1', tenantId: 'tenant-1', role: 'MECHANIC' as any },
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(prismaMock.workOrderInspectionItem.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId: 'tenant-1',
+          id: 'item-1',
+          inspectionSection: {
+            inspectionId: 'insp-1',
+            inspection: {
+              workOrderId: 'wo-1',
+            },
+          },
+        }),
+      }),
+    );
+    expect(
+      prismaMock.workOrderInspectionItem.updateMany,
+    ).not.toHaveBeenCalled();
+  });
 });
+
+function buildInspectionResponse() {
+  return {
+    id: 'insp-1',
+    tenantId: 'tenant-1',
+    workOrderId: 'wo-1',
+    templateId: 'tpl-1',
+    nameSnapshot: 'Checklist',
+    descriptionSnapshot: null,
+    status: 'IN_PROGRESS',
+    completedAt: null,
+    completedById: null,
+    note: null,
+    internalNote: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    completedBy: null,
+    serviceLinks: [],
+    sections: [],
+  };
+}

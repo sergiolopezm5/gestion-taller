@@ -12,7 +12,7 @@ import {
   requireDecimal,
   toDecimal,
 } from '../common/utils/decimal.util';
-import { calculateSuggestedSaleUnitPrice } from '../inventory/lib/inventory-pricing.util';
+import { calculateSuggestedSaleUnitPriceNet } from '../inventory/lib/inventory-pricing.util';
 import { InventorySettingsResolverService } from '../inventory/lib/inventory-settings-resolver.service';
 import {
   assertNonNegativeAmount,
@@ -41,24 +41,42 @@ export class WorkOrderPartsService {
     return this.prisma.workOrderPart.findMany({
       where: TenantPrisma.where(tenantId, { workOrderId }),
       include: {
-        service: { select: { id: true, name: true, status: true, position: true } },
-        labor: { select: { id: true, name: true, status: true, mechanicId: true } },
+        service: {
+          select: { id: true, name: true, status: true, position: true },
+        },
+        labor: {
+          select: { id: true, name: true, status: true, mechanicId: true },
+        },
         inventoryItem: {
           select: {
             id: true,
             onHand: true,
             reserved: true,
             material: {
-              select: { id: true, sku: true, name: true, brand: true, unit: true },
+              select: {
+                id: true,
+                sku: true,
+                name: true,
+                brand: true,
+                unit: true,
+              },
             },
           },
         },
       },
-      orderBy: [{ service: { position: 'asc' } }, { position: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [
+        { service: { position: 'asc' } },
+        { position: 'asc' },
+        { createdAt: 'asc' },
+      ],
     });
   }
 
-  async create(tenantId: string, workOrderId: string, dto: CreateWorkOrderPartDto) {
+  async create(
+    tenantId: string,
+    workOrderId: string,
+    dto: CreateWorkOrderPartDto,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       await this.ensureWorkOrderExists(tenantId, workOrderId, tx);
 
@@ -76,12 +94,17 @@ export class WorkOrderPartsService {
       });
 
       const unitPriceSnapshot = toDecimal(dto.unitPriceSnapshot);
-      const discountAmount = toDecimal(dto.discountAmount) ?? new Prisma.Decimal(0);
-      const saleUnitPriceSnapshotInput = toDecimal(dto.saleUnitPriceSnapshot) ?? unitPriceSnapshot;
-      const saleDiscountAmountInput = toDecimal(dto.saleDiscountAmount) ?? discountAmount;
+      const discountAmount =
+        toDecimal(dto.discountAmount) ?? new Prisma.Decimal(0);
+      const saleUnitPriceSnapshotInput =
+        toDecimal(dto.saleUnitPriceSnapshot) ?? unitPriceSnapshot;
+      const saleDiscountAmountInput =
+        toDecimal(dto.saleDiscountAmount) ?? discountAmount;
       const saleDiscountPercentInput = toDecimal(dto.saleDiscountPercent);
       const costSnapshotInput = toDecimal(dto.costSnapshot);
-      const supplierDiscountSnapshotInput = toDecimal(dto.supplierDiscountSnapshotPercent);
+      const supplierDiscountSnapshotInput = toDecimal(
+        dto.supplierDiscountSnapshotPercent,
+      );
       if (discountAmount.lessThan(0)) {
         throw new BadRequestException('discountAmount cannot be negative');
       }
@@ -106,9 +129,9 @@ export class WorkOrderPartsService {
       const isPlaceholder = dto.isPlaceholder ?? false;
       let nameSnapshot = dto.nameSnapshot?.trim();
       let referenceSnapshot = dto.referenceSnapshot?.trim() || null;
-      let placeholderLabel = dto.placeholderLabel?.trim() || null;
-      let placeholderCategory = dto.placeholderCategory?.trim() || null;
-      let placeholderRequired = dto.placeholderRequired ?? true;
+      const placeholderLabel = dto.placeholderLabel?.trim() || null;
+      const placeholderCategory = dto.placeholderCategory?.trim() || null;
+      const placeholderRequired = dto.placeholderRequired ?? true;
       let unit = dto.unit?.trim() || null;
       let stockEffect = dto.stockEffect ?? WorkOrderPartStockEffect.NONE;
       let costSnapshot = costSnapshotInput;
@@ -118,17 +141,28 @@ export class WorkOrderPartsService {
       let saleDiscountAmount = saleDiscountAmountInput;
 
       if (isPlaceholder && dto.inventoryItemId) {
-        throw new BadRequestException('inventoryItemId must be empty when isPlaceholder is true');
+        throw new BadRequestException(
+          'inventoryItemId must be empty when isPlaceholder is true',
+        );
       }
 
       if (isPlaceholder && !placeholderLabel) {
-        throw new BadRequestException('placeholderLabel is required when isPlaceholder is true');
+        throw new BadRequestException(
+          'placeholderLabel is required when isPlaceholder is true',
+        );
       }
 
       if (dto.inventoryItemId) {
-        const inventoryItem = await this.getInventoryItemWithMaterial(tenantId, dto.inventoryItemId, tx);
+        const inventoryItem = await this.getInventoryItemWithMaterial(
+          tenantId,
+          dto.inventoryItemId,
+          tx,
+        );
         materialId = inventoryItem.materialId;
-        const allowNegativeStock = await this.getAllowNegativeStock(tenantId, tx);
+        const allowNegativeStock = await this.getAllowNegativeStock(
+          tenantId,
+          tx,
+        );
         const nextOnHand = this.toDec(inventoryItem.onHand).minus(quantity);
 
         if (!allowNegativeStock && nextOnHand.lessThan(0)) {
@@ -168,20 +202,24 @@ export class WorkOrderPartsService {
             }),
           });
           if (!supplierProduct) {
-            throw new BadRequestException('Selected supplier is not linked to this material');
+            throw new BadRequestException(
+              'Selected supplier is not linked to this material',
+            );
           }
           if (!costSnapshot) {
             costSnapshot = supplierProduct.lastCost;
           }
           if (!supplierDiscountSnapshotPercent) {
-            supplierDiscountSnapshotPercent = supplierProduct.lastDiscountPercent;
+            supplierDiscountSnapshotPercent =
+              supplierProduct.lastDiscountPercent;
           }
         } else {
           supplierIdSnapshot = null;
         }
 
         if (!costSnapshot) {
-          costSnapshot = inventoryItem.lastCost ?? inventoryItem.averageCost ?? null;
+          costSnapshot =
+            inventoryItem.lastCost ?? inventoryItem.averageCost ?? null;
         }
 
         if (!saleUnitPriceSnapshot) {
@@ -197,16 +235,22 @@ export class WorkOrderPartsService {
           nameSnapshot = placeholderLabel!;
         }
         if (!nameSnapshot) {
-          throw new BadRequestException('nameSnapshot is required when inventoryItemId is not provided');
+          throw new BadRequestException(
+            'nameSnapshot is required when inventoryItemId is not provided',
+          );
         }
         stockEffect = WorkOrderPartStockEffect.NONE;
       }
 
-      const subtotalSnapshot = this.calculateSubtotalSnapshot({
+      const salePricing = this.resolvePartSalePricing({
         quantity,
         unitPriceSnapshot: saleUnitPriceSnapshot,
-        discountAmount: saleDiscountAmount,
+        discountPercent: saleDiscountPercent,
+        discountAmount:
+          saleDiscountPercent !== null ? null : saleDiscountAmount,
       });
+      saleDiscountPercent = salePricing.discountPercent;
+      saleDiscountAmount = salePricing.discountAmount;
       const tags = normalizeTags(dto.tags);
       const tagColors = this.normalizeTagColorsMap(dto.tagColors, tags);
       const nextPosition =
@@ -237,7 +281,7 @@ export class WorkOrderPartsService {
           quantity,
           unitPriceSnapshot: saleUnitPriceSnapshot,
           discountAmount: saleDiscountAmount,
-          subtotalSnapshot,
+          subtotalSnapshot: salePricing.subtotal,
           supplierIdSnapshot,
           costSnapshot,
           supplierDiscountSnapshotPercent,
@@ -268,8 +312,9 @@ export class WorkOrderPartsService {
       if (!part) throw new NotFoundException('Work order part not found');
 
       const nextServiceId =
-        dto.serviceId !== undefined ? (dto.serviceId || null) : part.serviceId;
-      const nextLaborId = dto.laborId !== undefined ? (dto.laborId || null) : part.laborId;
+        dto.serviceId !== undefined ? dto.serviceId || null : part.serviceId;
+      const nextLaborId =
+        dto.laborId !== undefined ? dto.laborId || null : part.laborId;
 
       const validatedLinks = await this.validatePartLinks({
         tenantId,
@@ -279,25 +324,33 @@ export class WorkOrderPartsService {
         tx,
       });
 
-      const nextQuantity = dto.quantity !== undefined ? requireDecimal(dto.quantity, 'quantity') : this.toDec(part.quantity);
+      const nextQuantity =
+        dto.quantity !== undefined
+          ? requireDecimal(dto.quantity, 'quantity')
+          : this.toDec(part.quantity);
       if (nextQuantity.lessThanOrEqualTo(0)) {
         throw new BadRequestException('quantity must be greater than zero');
       }
 
       const nextUnitPrice =
-        dto.saleUnitPriceSnapshot !== undefined || dto.unitPriceSnapshot !== undefined
-          ? toDecimal(dto.saleUnitPriceSnapshot) ?? toDecimal(dto.unitPriceSnapshot)
+        dto.saleUnitPriceSnapshot !== undefined ||
+        dto.unitPriceSnapshot !== undefined
+          ? (toDecimal(dto.saleUnitPriceSnapshot) ??
+            toDecimal(dto.unitPriceSnapshot))
           : this.toDecOrNull(part.unitPriceSnapshot);
-      const nextDiscount =
+      const nextDiscountAmount =
         dto.saleDiscountAmount !== undefined || dto.discountAmount !== undefined
-          ? toDecimal(dto.saleDiscountAmount) ??
+          ? (toDecimal(dto.saleDiscountAmount) ??
             toDecimal(dto.discountAmount) ??
-            new Prisma.Decimal(0)
-          : this.toDecOrNull(part.discountAmount) ?? new Prisma.Decimal(0);
+            new Prisma.Decimal(0))
+          : (this.toDecOrNull(part.discountAmount) ?? new Prisma.Decimal(0));
       const nextSaleDiscountPercent =
         dto.saleDiscountPercent !== undefined
           ? toDecimal(dto.saleDiscountPercent)
-          : this.toDecOrNull(part.saleDiscountPercent);
+          : dto.saleDiscountAmount !== undefined ||
+              dto.discountAmount !== undefined
+            ? null
+            : this.toDecOrNull(part.saleDiscountPercent);
       const nextCostSnapshot =
         dto.costSnapshot !== undefined
           ? toDecimal(dto.costSnapshot)
@@ -307,7 +360,7 @@ export class WorkOrderPartsService {
           ? toDecimal(dto.supplierDiscountSnapshotPercent)
           : this.toDecOrNull(part.supplierDiscountSnapshotPercent);
 
-      if (nextDiscount.lessThan(0)) {
+      if (nextDiscountAmount.lessThan(0)) {
         throw new BadRequestException('discountAmount cannot be negative');
       }
       assertNonNegativeAmount(dto.costSnapshot, 'costSnapshot');
@@ -318,17 +371,37 @@ export class WorkOrderPartsService {
         'supplierDiscountSnapshotPercent',
       );
       assertXorValues(
-        dto.saleDiscountPercent ?? part.saleDiscountPercent,
-        dto.saleDiscountAmount ?? dto.discountAmount ?? part.saleDiscountAmount ?? part.discountAmount,
+        dto.saleDiscountPercent,
+        dto.saleDiscountAmount ?? dto.discountAmount,
         'saleDiscountPercent',
         'saleDiscountAmount',
       );
 
       let nextInventoryMovementId = part.inventoryMovementId;
-      const nextIsPlaceholder =
-        dto.isPlaceholder !== undefined ? dto.isPlaceholder : part.isPlaceholder;
+      let nextInventoryItemId: string | null = part.inventoryItemId;
+      let nextMaterialId: string | null = part.materialId;
+      let nextStockEffect: WorkOrderPartStockEffect = part.stockEffect;
+      let switchedNameSnapshot: string | undefined;
+      let switchedReferenceSnapshot: string | null | undefined;
+      let switchedUnit: string | null | undefined;
 
-      if (nextIsPlaceholder && part.inventoryItemId) {
+      const requestedInventoryItemId =
+        dto.inventoryItemId !== undefined
+          ? dto.inventoryItemId || null
+          : part.inventoryItemId;
+      const inventoryItemChanged =
+        dto.inventoryItemId !== undefined &&
+        requestedInventoryItemId !== part.inventoryItemId;
+
+      const nextIsPlaceholder =
+        dto.isPlaceholder !== undefined
+          ? dto.isPlaceholder
+          : part.isPlaceholder;
+
+      if (
+        nextIsPlaceholder &&
+        (part.inventoryItemId || requestedInventoryItemId)
+      ) {
         throw new BadRequestException(
           'Cannot mark an inventory-backed part as placeholder',
         );
@@ -340,10 +413,81 @@ export class WorkOrderPartsService {
           : part.placeholderLabel;
 
       if (nextIsPlaceholder && !nextPlaceholderLabel) {
-        throw new BadRequestException('placeholderLabel is required when isPlaceholder is true');
+        throw new BadRequestException(
+          'placeholderLabel is required when isPlaceholder is true',
+        );
       }
 
-      if (part.inventoryItemId) {
+      if (inventoryItemChanged) {
+        // Material switched: fully revert the stock consumed by the old item, then consume the new one.
+        if (part.inventoryItemId && part.stockEffect === 'CONSUME') {
+          const previousItem = await tx.inventoryItem.findFirst({
+            where: TenantPrisma.where(tenantId, { id: part.inventoryItemId }),
+          });
+          if (!previousItem)
+            throw new NotFoundException('Inventory item not found');
+          const previousQty = this.toDec(part.quantity);
+          await tx.inventoryItem.update({
+            where: { id: previousItem.id },
+            data: { onHand: this.toDec(previousItem.onHand).plus(previousQty) },
+          });
+          await tx.inventoryMovement.create({
+            data: TenantPrisma.createData(tenantId, {
+              materialId: previousItem.materialId,
+              inventoryItemId: previousItem.id,
+              reason: 'WORKORDER_REVERT',
+              deltaOnHand: previousQty,
+              deltaReserved: new Prisma.Decimal(0),
+              note: `WO ${workOrderId} switch material part ${part.id}`,
+            }),
+          });
+        }
+
+        if (requestedInventoryItemId) {
+          const newItem = await this.getInventoryItemWithMaterial(
+            tenantId,
+            requestedInventoryItemId,
+            tx,
+          );
+          const allowNegativeStock = await this.getAllowNegativeStock(
+            tenantId,
+            tx,
+          );
+          const newOnHand = this.toDec(newItem.onHand).minus(nextQuantity);
+          if (!allowNegativeStock && newOnHand.lessThan(0)) {
+            throw new BadRequestException(
+              'Not enough stock to switch to this material',
+            );
+          }
+          await tx.inventoryItem.update({
+            where: { id: newItem.id },
+            data: { onHand: newOnHand },
+          });
+          const movement = await tx.inventoryMovement.create({
+            data: TenantPrisma.createData(tenantId, {
+              materialId: newItem.materialId,
+              inventoryItemId: newItem.id,
+              reason: 'WORKORDER_CONSUME',
+              deltaOnHand: nextQuantity.negated(),
+              deltaReserved: new Prisma.Decimal(0),
+              note: `WO ${workOrderId} switch material part ${part.id}`,
+            }),
+          });
+          nextInventoryItemId = newItem.id;
+          nextMaterialId = newItem.materialId;
+          nextInventoryMovementId = movement.id;
+          nextStockEffect = WorkOrderPartStockEffect.CONSUME;
+          switchedNameSnapshot = newItem.material.name;
+          switchedReferenceSnapshot = newItem.material.sku ?? null;
+          switchedUnit = newItem.material.unit ?? null;
+        } else {
+          // Switched to a non-inventoried (temporary) material.
+          nextInventoryItemId = null;
+          nextMaterialId = null;
+          nextInventoryMovementId = null;
+          nextStockEffect = WorkOrderPartStockEffect.NONE;
+        }
+      } else if (part.inventoryItemId) {
         const currentQuantity = this.toDec(part.quantity);
         const delta = nextQuantity.minus(currentQuantity);
         if (!decimalIsZero(delta)) {
@@ -351,9 +495,13 @@ export class WorkOrderPartsService {
             where: TenantPrisma.where(tenantId, { id: part.inventoryItemId }),
             include: { material: { select: { id: true } } },
           });
-          if (!inventoryItem) throw new NotFoundException('Inventory item not found');
+          if (!inventoryItem)
+            throw new NotFoundException('Inventory item not found');
 
-          const allowNegativeStock = await this.getAllowNegativeStock(tenantId, tx);
+          const allowNegativeStock = await this.getAllowNegativeStock(
+            tenantId,
+            tx,
+          );
           const currentOnHand = this.toDec(inventoryItem.onHand);
           let nextOnHand = currentOnHand;
           let reason: 'WORKORDER_CONSUME' | 'WORKORDER_REVERT';
@@ -362,7 +510,9 @@ export class WorkOrderPartsService {
           if (delta.greaterThan(0)) {
             nextOnHand = currentOnHand.minus(delta);
             if (!allowNegativeStock && nextOnHand.lessThan(0)) {
-              throw new BadRequestException('Not enough stock to increase this part quantity');
+              throw new BadRequestException(
+                'Not enough stock to increase this part quantity',
+              );
             }
             reason = 'WORKORDER_CONSUME';
             movementDeltaOnHand = delta.negated();
@@ -395,13 +545,24 @@ export class WorkOrderPartsService {
         }
       }
 
-      const subtotalSnapshot = this.calculateSubtotalSnapshot({
-        quantity: nextQuantity,
-        unitPriceSnapshot: nextUnitPrice,
-        discountAmount: nextDiscount,
-      });
-      const hasScopeChange =
-        validatedLinks.serviceId !== part.serviceId;
+      const shouldRecalculateSale =
+        dto.quantity !== undefined ||
+        dto.saleUnitPriceSnapshot !== undefined ||
+        dto.unitPriceSnapshot !== undefined ||
+        dto.saleDiscountPercent !== undefined ||
+        dto.saleDiscountAmount !== undefined ||
+        dto.discountAmount !== undefined;
+      const salePricing = shouldRecalculateSale
+        ? this.resolvePartSalePricing({
+            quantity: nextQuantity,
+            unitPriceSnapshot: nextUnitPrice,
+            discountPercent: nextSaleDiscountPercent,
+            discountAmount:
+              nextSaleDiscountPercent !== null ? null : nextDiscountAmount,
+          })
+        : null;
+      const subtotalSnapshot = salePricing?.subtotal ?? part.subtotalSnapshot;
+      const hasScopeChange = validatedLinks.serviceId !== part.serviceId;
       const nextPosition = hasScopeChange
         ? await tx.workOrderPart.count({
             where: TenantPrisma.where(tenantId, {
@@ -411,7 +572,8 @@ export class WorkOrderPartsService {
           })
         : (dto.position ?? part.position);
 
-      const nextTags = dto.tags !== undefined ? normalizeTags(dto.tags) : part.tags;
+      const nextTags =
+        dto.tags !== undefined ? normalizeTags(dto.tags) : part.tags;
       const nextTagColors =
         dto.tags !== undefined || dto.tagColors !== undefined
           ? this.normalizeTagColorsMap(
@@ -424,22 +586,31 @@ export class WorkOrderPartsService {
 
       await tx.workOrderPart.updateMany({
         where: TenantPrisma.where(tenantId, { id: partId, workOrderId }),
-          data: {
+        data: {
           serviceId: validatedLinks.serviceId,
           laborId: validatedLinks.laborId,
           position: nextPosition,
-          ...(dto.isPlaceholder !== undefined ? { isPlaceholder: nextIsPlaceholder } : {}),
-          ...(dto.placeholderLabel !== undefined || dto.isPlaceholder !== undefined
-            ? { placeholderLabel: nextIsPlaceholder ? nextPlaceholderLabel : null }
+          ...(dto.isPlaceholder !== undefined
+            ? { isPlaceholder: nextIsPlaceholder }
             : {}),
-          ...(dto.placeholderCategory !== undefined || dto.isPlaceholder !== undefined
+          ...(dto.placeholderLabel !== undefined ||
+          dto.isPlaceholder !== undefined
+            ? {
+                placeholderLabel: nextIsPlaceholder
+                  ? nextPlaceholderLabel
+                  : null,
+              }
+            : {}),
+          ...(dto.placeholderCategory !== undefined ||
+          dto.isPlaceholder !== undefined
             ? {
                 placeholderCategory: nextIsPlaceholder
                   ? dto.placeholderCategory?.trim() || null
                   : null,
               }
             : {}),
-          ...(dto.placeholderRequired !== undefined || dto.isPlaceholder !== undefined
+          ...(dto.placeholderRequired !== undefined ||
+          dto.isPlaceholder !== undefined
             ? {
                 placeholderRequired: nextIsPlaceholder
                   ? (dto.placeholderRequired ?? part.placeholderRequired)
@@ -453,25 +624,48 @@ export class WorkOrderPartsService {
             ? { referenceSnapshot: dto.referenceSnapshot?.trim() || null }
             : {}),
           ...(dto.unit !== undefined ? { unit: dto.unit?.trim() || null } : {}),
+          ...(inventoryItemChanged
+            ? {
+                inventoryItemId: nextInventoryItemId,
+                materialId: nextMaterialId,
+                stockEffect: nextStockEffect,
+              }
+            : {}),
+          ...(switchedNameSnapshot !== undefined
+            ? { nameSnapshot: switchedNameSnapshot }
+            : {}),
+          ...(switchedReferenceSnapshot !== undefined
+            ? { referenceSnapshot: switchedReferenceSnapshot }
+            : {}),
+          ...(switchedUnit !== undefined ? { unit: switchedUnit } : {}),
           quantity: nextQuantity,
           unitPriceSnapshot: nextUnitPrice,
-          discountAmount: nextDiscount,
+          discountAmount: salePricing?.discountAmount ?? nextDiscountAmount,
           subtotalSnapshot,
           ...(dto.supplierIdSnapshot !== undefined
             ? { supplierIdSnapshot: dto.supplierIdSnapshot?.trim() || null }
             : {}),
-          ...(dto.costSnapshot !== undefined ? { costSnapshot: nextCostSnapshot } : {}),
-          ...(dto.supplierDiscountSnapshotPercent !== undefined
-            ? { supplierDiscountSnapshotPercent: nextSupplierDiscountSnapshotPercent }
+          ...(dto.costSnapshot !== undefined
+            ? { costSnapshot: nextCostSnapshot }
             : {}),
-          ...(dto.saleUnitPriceSnapshot !== undefined || dto.unitPriceSnapshot !== undefined
+          ...(dto.supplierDiscountSnapshotPercent !== undefined
+            ? {
+                supplierDiscountSnapshotPercent:
+                  nextSupplierDiscountSnapshotPercent,
+              }
+            : {}),
+          ...(dto.saleUnitPriceSnapshot !== undefined ||
+          dto.unitPriceSnapshot !== undefined
             ? { saleUnitPriceSnapshot: nextUnitPrice }
             : {}),
-          ...(dto.saleDiscountPercent !== undefined
-            ? { saleDiscountPercent: nextSaleDiscountPercent }
+          ...(shouldRecalculateSale
+            ? { saleDiscountPercent: salePricing?.discountPercent ?? null }
             : {}),
-          ...(dto.saleDiscountAmount !== undefined || dto.discountAmount !== undefined
-            ? { saleDiscountAmount: nextDiscount }
+          ...(shouldRecalculateSale
+            ? {
+                saleDiscountAmount:
+                  salePricing?.discountAmount ?? nextDiscountAmount,
+              }
             : {}),
           ...(dto.tags !== undefined ? { tags: nextTags } : {}),
           ...(nextTagColors !== undefined ? { tagColors: nextTagColors } : {}),
@@ -497,11 +691,16 @@ export class WorkOrderPartsService {
       });
       if (!part) throw new NotFoundException('Work order part not found');
 
-      if (part.inventoryMovementId && part.inventoryItemId && part.stockEffect === 'CONSUME') {
+      if (
+        part.inventoryMovementId &&
+        part.inventoryItemId &&
+        part.stockEffect === 'CONSUME'
+      ) {
         const inventoryItem = await tx.inventoryItem.findFirst({
           where: TenantPrisma.where(tenantId, { id: part.inventoryItemId }),
         });
-        if (!inventoryItem) throw new NotFoundException('Inventory item not found');
+        if (!inventoryItem)
+          throw new NotFoundException('Inventory item not found');
 
         const qty = this.toDec(part.quantity);
         await tx.inventoryItem.update({
@@ -538,17 +737,24 @@ export class WorkOrderPartsService {
   ) {
     await this.ensureWorkOrderExists(tenantId, workOrderId);
     const scopeServiceId = dto.serviceId ?? null;
-    const cleanIds = Array.from(new Set(dto.orderedIds.map((value) => value.trim()).filter(Boolean)));
+    const cleanIds = Array.from(
+      new Set(dto.orderedIds.map((value) => value.trim()).filter(Boolean)),
+    );
 
     const existing = await this.prisma.workOrderPart.findMany({
-      where: TenantPrisma.where(tenantId, { workOrderId, serviceId: scopeServiceId }),
+      where: TenantPrisma.where(tenantId, {
+        workOrderId,
+        serviceId: scopeServiceId,
+      }),
       select: { id: true },
       orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
     });
 
     if (existing.length === 0) return { success: true };
     if (cleanIds.length !== existing.length) {
-      throw new BadRequestException('Ordered ids must include all scoped parts exactly once');
+      throw new BadRequestException(
+        'Ordered ids must include all scoped parts exactly once',
+      );
     }
 
     const existingIds = new Set(existing.map((item) => item.id));
@@ -576,15 +782,25 @@ export class WorkOrderPartsService {
 
   private partInclude() {
     return {
-      service: { select: { id: true, name: true, status: true, position: true } },
-      labor: { select: { id: true, name: true, status: true, mechanicId: true } },
+      service: {
+        select: { id: true, name: true, status: true, position: true },
+      },
+      labor: {
+        select: { id: true, name: true, status: true, mechanicId: true },
+      },
       inventoryItem: {
         select: {
           id: true,
           onHand: true,
           reserved: true,
           material: {
-            select: { id: true, sku: true, name: true, brand: true, unit: true },
+            select: {
+              id: true,
+              sku: true,
+              name: true,
+              brand: true,
+              unit: true,
+            },
           },
         },
       },
@@ -628,7 +844,9 @@ export class WorkOrderPartsService {
       if (!labor) throw new NotFoundException('Work order labor not found');
 
       if (serviceId && labor.serviceId !== serviceId) {
-        throw new BadRequestException('Labor does not belong to the provided service');
+        throw new BadRequestException(
+          'Labor does not belong to the provided service',
+        );
       }
       resolvedServiceId = labor.serviceId;
     }
@@ -660,17 +878,46 @@ export class WorkOrderPartsService {
     return inventoryItem;
   }
 
-  private calculateSubtotalSnapshot({
+  private resolvePartSalePricing({
     quantity,
     unitPriceSnapshot,
+    discountPercent,
     discountAmount,
   }: {
     quantity: Prisma.Decimal;
     unitPriceSnapshot: Prisma.Decimal | null;
+    discountPercent: Prisma.Decimal | null;
     discountAmount: Prisma.Decimal;
   }) {
-    if (!unitPriceSnapshot) return null;
-    return decimalMinZero(unitPriceSnapshot.mul(quantity).minus(discountAmount));
+    if (!unitPriceSnapshot) {
+      return {
+        discountPercent,
+        discountAmount,
+        subtotal: null,
+      };
+    }
+
+    const base = unitPriceSnapshot.mul(quantity);
+    let percent = discountPercent;
+    if (!percent && discountAmount.greaterThan(0)) {
+      percent = base.greaterThan(0)
+        ? Prisma.Decimal.min(
+            new Prisma.Decimal(100),
+            discountAmount.div(base).mul(100),
+          ).toDecimalPlaces(2)
+        : null;
+    }
+
+    const resolvedAmount = base
+      .mul(percent ?? new Prisma.Decimal(0))
+      .div(100)
+      .toDecimalPlaces(2);
+
+    return {
+      discountPercent: percent,
+      discountAmount: resolvedAmount,
+      subtotal: decimalMinZero(base.minus(resolvedAmount)),
+    };
   }
 
   private async ensureWorkOrderExists(
@@ -734,9 +981,13 @@ export class WorkOrderPartsService {
         })
       : null;
     const settings = this.inventorySettingsResolver
-      ? await this.inventorySettingsResolver.resolveForMaterial(tenantId, materialId, tx)
+      ? await this.inventorySettingsResolver.resolveForMaterial(
+          tenantId,
+          materialId,
+          tx,
+        )
       : null;
-    return calculateSuggestedSaleUnitPrice({
+    return calculateSuggestedSaleUnitPriceNet({
       costBase:
         supplierProduct?.lastCost ??
         material.inventoryItem?.lastCost ??
@@ -748,7 +999,10 @@ export class WorkOrderPartsService {
     });
   }
 
-  private normalizeTagColorsMap(value?: Prisma.JsonValue | Record<string, string> | null, tags: string[] = []) {
+  private normalizeTagColorsMap(
+    value?: Prisma.JsonValue | Record<string, string> | null,
+    tags: string[] = [],
+  ) {
     const source =
       value && typeof value === 'object' && !Array.isArray(value)
         ? (value as Record<string, unknown>)

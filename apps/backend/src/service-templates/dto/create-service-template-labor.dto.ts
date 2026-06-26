@@ -44,5 +44,11 @@ export class CreateServiceTemplateLaborDto {
   @Transform(({ value }) => transformDecimalInput(value))
   @IsString()
   @Matches(DECIMAL_INPUT_REGEX)
+  discountPercent?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
   discountAmount?: string | null;
 }

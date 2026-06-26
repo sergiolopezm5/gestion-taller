@@ -1,11 +1,5 @@
 import { Transform } from 'class-transformer';
-import {
-  IsInt,
-  IsOptional,
-  IsString,
-  Matches,
-  Min,
-} from 'class-validator';
+import { IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
 
 const DECIMAL_INPUT_REGEX = /^-?\d+(\.\d+)?$/;
 
@@ -38,6 +32,12 @@ export class UpdateServiceTemplateLaborDto {
   @IsString()
   @Matches(DECIMAL_INPUT_REGEX)
   rateSnapshot?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => transformDecimalInput(value))
+  @IsString()
+  @Matches(DECIMAL_INPUT_REGEX)
+  discountPercent?: string | null;
 
   @IsOptional()
   @Transform(({ value }) => transformDecimalInput(value))

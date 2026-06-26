@@ -33,7 +33,7 @@ function CustomerActionMenu({ customer, canWrite, onEdit, onToggleActive }: {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+        <Button variant="ghost" size="sm" className="h-11 w-11 p-0 md:h-8 md:w-8">
           <MoreVertical className="h-4 w-4" />
           <span className="sr-only">Acciones</span>
         </Button>
@@ -82,12 +82,14 @@ export function CustomerList({
     return (
       <div className="space-y-2">
         {customers.map((customer) => (
-          <Link
+          <div
             key={customer.id}
-            to={`/customers/${customer.id}`}
-            className="flex items-start justify-between rounded-lg border bg-card p-3 active:bg-muted/30"
+            className="flex items-start rounded-lg border bg-card active:bg-muted/30"
           >
-            <div className="min-w-0 flex-1">
+            <Link
+              to={`/customers/${customer.id}`}
+              className="min-w-0 flex-1 p-3"
+            >
               <div className="flex items-center gap-2">
                 <p className="truncate text-sm font-medium">{customer.name}</p>
                 <ActiveBadge isActive={customer.isActive} />
@@ -103,11 +105,11 @@ export function CustomerList({
                   <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{customer.email}</span>
                 ) : null}
               </div>
-            </div>
-            <div onClick={(e) => e.preventDefault()}>
+            </Link>
+            <div className="p-1.5">
               <CustomerActionMenu customer={customer} canWrite={canWrite} onEdit={onEdit} onToggleActive={onToggleActive} />
             </div>
-          </Link>
+          </div>
         ))}
       </div>
     )

@@ -35,7 +35,7 @@ export function PurchaseOrdersList({
       <EmptyState
         title="Sin pedidos de compra"
         subtitle="Crea el primer pedido para agrupar materiales a proveedor."
-        action={canWrite ? <Button onClick={onCreate}>Nuevo pedido</Button> : undefined}
+        action={canWrite && !isMobile ? <Button onClick={onCreate}>Nuevo pedido</Button> : undefined}
       />
     )
   }
@@ -43,7 +43,6 @@ export function PurchaseOrdersList({
   if (isMobile) {
     return (
       <div className="space-y-2">
-        {canWrite ? <Button onClick={onCreate}>Nuevo pedido</Button> : null}
         {items.map((item) => (
           <div
             key={item.id}

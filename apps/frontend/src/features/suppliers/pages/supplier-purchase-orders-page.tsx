@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -13,6 +13,7 @@ import { useAuth } from "@/features/auth/model/auth-store";
 import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
 import { InventoryTabShell } from "@/features/inventory/components/inventory-tab-shell";
 import { queryKeys } from "@/shared/api/query-keys";
+import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 
 export function SupplierPurchaseOrdersPage() {
@@ -24,6 +25,8 @@ export function SupplierPurchaseOrdersPage() {
   const initialMaterialId = searchParams.get("materialId");
   const [isDialogOpen, setIsDialogOpen] = useState(Boolean(initialMaterialId));
   const [editingOrder, setEditingOrder] = useState<PurchaseOrder | null>(null);
+  const { requested: createRequested, clear: clearCreateIntent } =
+    useCreateIntent("purchase-order");
   const purchaseOrdersQuery = useQuery({
     queryKey: queryKeys.purchaseOrders,
     queryFn: getPurchaseOrdersRequest,
@@ -45,20 +48,23 @@ export function SupplierPurchaseOrdersPage() {
     },
   });
 
-  useEffect(() => {
-    if (initialMaterialId) {
-      setIsDialogOpen(true);
-    }
-  }, [initialMaterialId]);
-
   const closeDialog = (open: boolean) => {
     setIsDialogOpen(open);
     if (!open) {
       setEditingOrder(null);
+      clearCreateIntent();
       if (searchParams.has("materialId")) {
-        const next = new URLSearchParams(searchParams);
-        next.delete("materialId");
-        setSearchParams(next, { replace: true });
+        setSearchParams(
+          (current) => {
+            const next = new URLSearchParams(current);
+            next.delete("materialId");
+            next.delete("create");
+            next.delete("date");
+            next.delete("mode");
+            return next;
+          },
+          { replace: true },
+        );
       }
     }
   };
@@ -74,16 +80,17 @@ export function SupplierPurchaseOrdersPage() {
   return (
     <>
       <PurchaseOrderEditorDialog
-        open={isDialogOpen}
+        open={isDialogOpen || createRequested || Boolean(initialMaterialId)}
         canWrite={canWrite}
-        order={editingOrder}
-        initialMaterialId={editingOrder ? null : initialMaterialId}
+        order={createRequested ? null : editingOrder}
+        initialMaterialId={editingOrder && !createRequested ? null : initialMaterialId}
         onOpenChange={closeDialog}
       />
 
       <InventoryTabShell
         title="Pedidos de compra"
         description="Pedidos minimos para planificar abastecimiento."
+        mobileCompact
       >
         <PurchaseOrdersList
           items={purchaseOrdersQuery.data ?? []}

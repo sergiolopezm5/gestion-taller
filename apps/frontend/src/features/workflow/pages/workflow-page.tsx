@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/features/auth/model/auth-store";
 import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
 import { getCustomersRequest } from "@/features/customers/api/customers-api";
@@ -64,6 +65,7 @@ import type { KanbanItemsByColumn } from "@/shared/ui/kanban/types";
 import { PageContainer } from "@/shared/ui/page-container";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/ui/states";
 import { useAppAlert } from "@/shared/ui/use-app-alert";
+import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 
 function normalizeCardsByColumn(data: WorkflowBoardResponse | undefined) {
   if (!data) return {} as KanbanItemsByColumn<WorkflowCard>;
@@ -115,6 +117,7 @@ export function WorkflowPage() {
   const { confirm, prompt } = useAppAlert();
   const isAdmin = canWriteAdminFeatures(user?.role);
   const navigate = useNavigate();
+  const createIntent = useCreateIntent("work-order");
 
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
@@ -309,13 +312,14 @@ export function WorkflowPage() {
   async function handleResetPrefs() {
     setActionError(null);
     try {
-      await resetPrefsMutation.mutateAsync();
+      return await resetPrefsMutation.mutateAsync();
     } catch (err) {
       setActionError(
         err instanceof Error
           ? err.message
           : "No se pudieron resetear las preferencias",
       );
+      return undefined;
     }
   }
 
@@ -770,63 +774,67 @@ export function WorkflowPage() {
   }
 
   return (
-    <PageContainer className="space-y-4">
-      <header className="rounded-xl border bg-card p-3 md:p-4">
+    <PageContainer
+      size="none"
+      className={
+        viewMode === "columns"
+          ? "flex h-[calc(100dvh-var(--safe-area-top)-var(--mobile-topbar-height)-var(--mobile-nav-height)-var(--safe-area-bottom))] min-h-0 flex-col overflow-hidden md:block md:h-auto md:space-y-4 md:overflow-visible md:px-6 md:py-6"
+          : "space-y-3 px-4 py-4 md:space-y-4 md:px-6 md:py-6"
+      }
+    >
+      <header
+        className={cn(
+          "shrink-0 border-y bg-white px-3 py-2.5 md:rounded-xl md:border md:bg-card md:p-4",
+          viewMode === "list" && "-mx-4 -mt-4 md:mx-0 md:mt-0",
+        )}
+      >
         <div className="space-y-3 md:space-y-4">
-          <div className="flex items-center justify-between">
-            <h1 className="text-xl font-semibold tracking-tight text-foreground md:text-3xl">
+          <div className="hidden items-center justify-between md:flex">
+            <h1 className="text-3xl font-semibold tracking-tight text-foreground">
               Workflow
             </h1>
-            <div className="flex items-center gap-2 md:hidden">
-              {viewMode === "columns" ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="icon" type="button" className="h-9 w-9">
-                      <SlidersHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => setCustomizeOpen(true)}>
-                      Modificar tarjetas
-                    </DropdownMenuItem>
-                    {isAdmin ? (
-                      <DropdownMenuItem
-                        onClick={() => setColumnsDialogOpen(true)}
-                      >
-                        Modificar columnas
-                      </DropdownMenuItem>
-                    ) : null}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
-              <Button
-                type="button"
-                size="icon"
-                className="h-9 w-9"
-                onClick={() => setCreateWorkOrderOpen(true)}
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <WorkflowViewSwitch
-              value={viewMode}
-              onValueChange={handleViewModeChange}
-            />
-
-            <div className="relative min-w-0 flex-1 lg:min-w-[240px] lg:max-w-md">
+            <div className="relative order-1 min-w-0 flex-1 md:order-2 lg:min-w-[240px] lg:max-w-md">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                className="pl-9"
+                className="h-11 pl-9 md:h-9"
                 placeholder="Buscar órdenes..."
               />
             </div>
 
-            <div className="hidden items-center gap-2 md:flex">
+            <div className="order-2 md:order-1">
+              <WorkflowViewSwitch
+                value={viewMode}
+                onValueChange={handleViewModeChange}
+              />
+            </div>
+
+            {viewMode === "columns" ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" type="button" className="order-3 h-11 w-11 md:hidden">
+                    <SlidersHorizontal className="h-4 w-4" />
+                    <span className="sr-only">Modificar workflow</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setCustomizeOpen(true)}>
+                    Modificar tarjetas
+                  </DropdownMenuItem>
+                  {isAdmin ? (
+                    <DropdownMenuItem onClick={() => setColumnsDialogOpen(true)}>
+                      Modificar columnas
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+
+            <div className="order-3 hidden items-center gap-2 md:flex">
               {viewMode === "columns" ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -851,7 +859,7 @@ export function WorkflowPage() {
 
               <Button
                 type="button"
-                onClick={() => setCreateWorkOrderOpen(true)}
+                onClick={() => createIntent.request()}
               >
                 <Plus className="mr-2 h-4 w-4" />
                 Nueva OT
@@ -874,7 +882,7 @@ export function WorkflowPage() {
             subtitle="Crea columnas desde backend o verifica la migración/seed."
           />
         ) : (
-          <div className="h-[calc(100vh-260px)] min-h-[460px] rounded-xl border bg-gradient-to-b from-slate-50 to-white p-3">
+          <div className="min-h-0 flex-1 overflow-hidden bg-gradient-to-b from-slate-50 to-white p-3 md:h-[calc(100dvh-260px)] md:min-h-[460px] md:rounded-xl md:border">
             <KanbanBoard
               columns={columns}
               itemsByColumn={cardsByColumn}
@@ -1111,10 +1119,11 @@ export function WorkflowPage() {
       />
 
       <FormModal
-        open={createWorkOrderOpen}
+        open={createWorkOrderOpen || createIntent.requested}
         onOpenChange={(open) => {
           setCreateWorkOrderOpen(open);
           if (!open) {
+            createIntent.clear();
             setCreateWorkOrderError(undefined);
             setCreateWorkOrderSubmitting(false);
           }
@@ -1148,6 +1157,7 @@ export function WorkflowPage() {
               }),
             ]);
             setCreateWorkOrderOpen(false);
+            createIntent.clear();
             setCreateWorkOrderError(undefined);
           }}
           onSubmittingChange={setCreateWorkOrderSubmitting}

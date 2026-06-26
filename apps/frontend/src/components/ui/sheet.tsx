@@ -28,10 +28,12 @@ type SheetContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.C
 }
 
 const sideClasses: Record<NonNullable<SheetContentProps['side']>, string> = {
-  top: 'inset-x-0 top-0 border-b',
-  right: 'inset-y-0 right-0 h-full w-4/5 border-l sm:max-w-sm',
-  bottom: 'inset-x-0 bottom-0 border-t',
-  left: 'inset-y-0 left-0 h-full w-4/5 border-r sm:max-w-sm',
+  top: 'inset-x-0 top-0 border-b pt-[calc(1rem+var(--safe-area-top))]',
+  right:
+    'inset-y-0 right-0 h-[100dvh] w-4/5 border-l pb-[calc(1rem+var(--safe-area-bottom))] pt-[calc(1rem+var(--safe-area-top))] sm:max-w-sm md:py-4',
+  bottom: 'inset-x-0 bottom-0 border-t pb-[calc(1rem+var(--safe-area-bottom))]',
+  left:
+    'inset-y-0 left-0 h-[100dvh] w-4/5 border-r pb-[calc(1rem+var(--safe-area-bottom))] pt-[calc(1rem+var(--safe-area-top))] sm:max-w-sm md:py-4',
 }
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, SheetContentProps>(
@@ -49,7 +51,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Co
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-1 focus:ring-ring disabled:pointer-events-none">
+        <DialogPrimitive.Close className="absolute right-2 top-[calc(0.5rem+var(--safe-area-top))] inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-md opacity-70 transition-colors hover:bg-accent hover:opacity-100 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none md:right-4 md:top-4 md:h-8 md:w-8">
           <X className="h-4 w-4" />
           <span className="sr-only">Cerrar</span>
         </DialogPrimitive.Close>

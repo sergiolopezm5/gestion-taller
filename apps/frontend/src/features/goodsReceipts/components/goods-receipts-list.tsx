@@ -34,7 +34,7 @@ export function GoodsReceiptsList({
       <EmptyState
         title="Sin albaranes de proveedor"
         subtitle="Registra un albarán de proveedor para incrementar stock real."
-        action={canWrite ? <Button onClick={onCreate}>Nuevo albarán</Button> : undefined}
+        action={canWrite && !isMobile ? <Button onClick={onCreate}>Nuevo albarán</Button> : undefined}
       />
     )
   }
@@ -42,7 +42,6 @@ export function GoodsReceiptsList({
   if (isMobile) {
     return (
       <div className="space-y-2">
-        {canWrite ? <Button onClick={onCreate}>Nuevo albarán</Button> : null}
         {items.map((item) => {
           const total = item.lines.reduce((acc, line) => {
             const totalNet = Number(line.totalNet ?? 0)

@@ -57,7 +57,9 @@ describe('WorkOrderServicesService', () => {
   it('blocks labor delete when it has parts', async () => {
     prismaMock.workOrder.findFirst.mockResolvedValue({ id: 'wo-1' });
     prismaMock.workOrderService.findFirst.mockResolvedValue({ id: 'srv-1' });
-    prismaMock.workOrderServiceLabor.findFirst.mockResolvedValue({ id: 'lab-1' });
+    prismaMock.workOrderServiceLabor.findFirst.mockResolvedValue({
+      id: 'lab-1',
+    });
     prismaMock.workOrderPart.count.mockResolvedValue(2);
 
     await expect(
@@ -76,14 +78,18 @@ describe('WorkOrderServicesService', () => {
 
   it('creates an extra work-order labor without service association', async () => {
     prismaMock.workOrder.findFirst.mockResolvedValue({ id: 'wo-1' });
-    prismaMock.$transaction = jest.fn().mockImplementation(async (callback: any) =>
-      callback({
-        workOrderServiceLabor: {
-          count: jest.fn().mockResolvedValue(0),
-          create: jest.fn().mockResolvedValue({ id: 'lab-1', serviceId: null }),
-        },
-      }),
-    );
+    prismaMock.$transaction = jest
+      .fn()
+      .mockImplementation(async (callback: any) =>
+        callback({
+          workOrderServiceLabor: {
+            count: jest.fn().mockResolvedValue(0),
+            create: jest
+              .fn()
+              .mockResolvedValue({ id: 'lab-1', serviceId: null }),
+          },
+        }),
+      );
 
     await service.createWorkOrderLabor('tenant-1', 'wo-1', {
       name: 'Extra labor',
@@ -95,5 +101,71 @@ describe('WorkOrderServicesService', () => {
       'tenant-1',
       'wo-1',
     );
+  });
+
+  it('calculates labor subtotal from hourly rate, billed minutes and discount', async () => {
+    prismaMock.workOrder.findFirst.mockResolvedValue({ id: 'wo-1' });
+    const create = jest
+      .fn()
+      .mockResolvedValue({ id: 'lab-1', serviceId: null });
+    prismaMock.$transaction = jest
+      .fn()
+      .mockImplementation(async (callback: any) =>
+        callback({
+          workOrderServiceLabor: {
+            count: jest.fn().mockResolvedValue(0),
+            create,
+          },
+        }),
+      );
+
+    await service.createWorkOrderLabor('tenant-1', 'wo-1', {
+      name: 'Diagnosis',
+      status: 'PENDING',
+      billedMinutes: 90,
+      rateSnapshot: '40',
+      discountAmount: '10',
+    });
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          subtotalSnapshot: expect.objectContaining({
+            toString: expect.any(Function),
+          }),
+        }),
+      }),
+    );
+    const subtotal = create.mock.calls[0][0].data.subtotalSnapshot;
+    expect(subtotal.toString()).toBe('50');
+  });
+
+  it('stores percentage and derives labor discount amount', async () => {
+    prismaMock.workOrder.findFirst.mockResolvedValue({ id: 'wo-1' });
+    const create = jest
+      .fn()
+      .mockResolvedValue({ id: 'lab-1', serviceId: null });
+    prismaMock.$transaction = jest
+      .fn()
+      .mockImplementation(async (callback: any) =>
+        callback({
+          workOrderServiceLabor: {
+            count: jest.fn().mockResolvedValue(0),
+            create,
+          },
+        }),
+      );
+
+    await service.createWorkOrderLabor('tenant-1', 'wo-1', {
+      name: 'Diagnosis',
+      billedMinutes: 90,
+      rateSnapshot: '40',
+      discountPercent: '25',
+    });
+
+    const data = create.mock.calls[0][0].data;
+    expect(data.discountPercent.toString()).toBe('25');
+    expect(data.discountAmount.toString()).toBe('15');
+    expect(data.subtotalSnapshot.toString()).toBe('45');
   });
 });

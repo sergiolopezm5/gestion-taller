@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/features/auth/model/auth-store";
@@ -17,6 +17,7 @@ import type { PurchaseRequest } from "@/features/purchaseRequests/model/types";
 import { getSuppliersRequest } from "@/features/suppliers/api/suppliers-api";
 import { InventoryTabShell } from "@/features/inventory/components/inventory-tab-shell";
 import { queryKeys } from "@/shared/api/query-keys";
+import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { Select } from "@/components/ui/select";
 import { FormModal } from "@/shared/ui/form-modal";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
@@ -40,14 +41,15 @@ export function SupplierPurchaseRequestsPage() {
   const [supplierByLine, setSupplierByLine] = useState<Record<string, string>>(
     {},
   );
-  const [prefillOpened, setPrefillOpened] = useState(false);
-
-  useEffect(() => {
-    if (initialWorkOrderId && !editingRequest && !prefillOpened) {
-      setIsDialogOpen(true);
-      setPrefillOpened(true);
-    }
-  }, [editingRequest, initialWorkOrderId, prefillOpened]);
+  const prefillKey =
+    initialWorkOrderId && `${initialWorkOrderId}:${initialVehicleId ?? ""}`;
+  const [dismissedPrefillKey, setDismissedPrefillKey] = useState<string | null>(
+    null,
+  );
+  const { requested: createRequested, clear: clearCreateIntent } =
+    useCreateIntent("purchase-request");
+  const prefillRequested =
+    Boolean(initialWorkOrderId) && dismissedPrefillKey !== prefillKey;
 
   const requestsQuery = useQuery({
     queryKey: queryKeys.purchaseRequests,
@@ -124,14 +126,18 @@ export function SupplierPurchaseRequestsPage() {
   return (
     <>
       <PurchaseRequestEditorDialog
-        open={isDialogOpen}
+        open={isDialogOpen || createRequested || prefillRequested}
         canWrite={canManage}
-        request={editingRequest}
-        initialWorkOrderId={editingRequest ? null : initialWorkOrderId}
-        initialVehicleId={editingRequest ? null : initialVehicleId}
+        request={createRequested ? null : editingRequest}
+        initialWorkOrderId={editingRequest && !createRequested ? null : initialWorkOrderId}
+        initialVehicleId={editingRequest && !createRequested ? null : initialVehicleId}
         onOpenChange={(open) => {
           setIsDialogOpen(open);
-          if (!open) setEditingRequest(null);
+          if (!open) {
+            setEditingRequest(null);
+            if (prefillKey) setDismissedPrefillKey(prefillKey);
+            clearCreateIntent();
+          }
         }}
       />
       <FormModal
@@ -209,6 +215,7 @@ export function SupplierPurchaseRequestsPage() {
       <InventoryTabShell
         title="Solicitudes de compra"
         description="Necesidades de material desde OT con conversión parcial a pedido."
+        mobileCompact
       >
         <PurchaseRequestsList
           items={requestsQuery.data ?? []}

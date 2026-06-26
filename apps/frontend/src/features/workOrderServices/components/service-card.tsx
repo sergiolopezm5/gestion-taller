@@ -9,10 +9,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ChevronDown,
   ChevronRight,
+  Check,
+  Clock3,
   ClipboardCheck,
   EllipsisVertical,
   Package,
+  Pencil,
+  Plus,
   Wrench,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -66,6 +71,14 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { formatCurrency } from "@/shared/lib/format";
 import { useAppAlert } from "@/shared/ui/use-app-alert";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/shared/hooks/use-is-mobile";
+import {
+  calculateGrossFromNet,
+  calculateLaborNetSubtotal,
+  calculatePartNetSubtotal,
+  toFiniteNumber,
+} from "@/features/workOrders/lib/work-order-pricing";
+import { DurationInput } from "@/shared/ui/duration-input";
 
 type Props = {
   workOrderId: string;
@@ -79,9 +92,11 @@ type Props = {
   onDeleteService: (service: WorkOrderService) => void;
   onEditLabor: (
     service: WorkOrderService,
-    labor: WorkOrderServiceLabor,
+    labor?: WorkOrderServiceLabor | null,
   ) => void;
   onEditPart: (part: WorkOrderPart) => void;
+  onCreatePart: (serviceId: string) => void;
+  taxPercent?: string | number | null;
 };
 
 type LaborDraft = {
@@ -92,7 +107,7 @@ type LaborDraft = {
   status: WorkOrderServiceLabor["status"];
   billedMinutes: string;
   rateSnapshot: string;
-  discountAmount: string;
+  discountPercent: string;
 };
 
 type PartDraft = {
@@ -104,9 +119,9 @@ type PartDraft = {
   tagColors: Record<string, WorkflowTagColorKey>;
   quantity: string;
   unitPriceSnapshot: string;
-  discountAmount: string;
+  discountPercent: string;
   saleUnitPriceSnapshot?: string | null;
-  saleDiscountAmount?: string | null;
+  saleDiscountPercent?: string | null;
 };
 
 function inlineInputClassName() {
@@ -133,45 +148,57 @@ function newDraftId(prefix: string) {
   return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function toNumberOrZero(value: string | number | null | undefined) {
-  if (value === null || value === undefined || value === "") return 0;
-  const numeric = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(numeric) ? numeric : 0;
-}
-
 function calculateLaborSubtotal({
   billedMinutes,
   rateSnapshot,
-  discountAmount,
+  discountPercent,
 }: {
   billedMinutes: string | number | null | undefined;
   rateSnapshot: string | number | null | undefined;
-  discountAmount: string | number | null | undefined;
+  discountPercent: string | number | null | undefined;
 }) {
-  const base = toNumberOrZero(billedMinutes) * toNumberOrZero(rateSnapshot);
-  return base - toNumberOrZero(discountAmount);
+  return calculateLaborNetSubtotal({
+    billedMinutes,
+    hourlyRate: rateSnapshot,
+    discountPercent,
+  });
 }
 
 function calculatePartSubtotal({
   quantity,
   unitPriceSnapshot,
-  discountAmount,
+  discountPercent,
 }: {
   quantity: string | number | null | undefined;
   unitPriceSnapshot: string | number | null | undefined;
-  discountAmount: string | number | null | undefined;
+  discountPercent: string | number | null | undefined;
 }) {
-  const base = toNumberOrZero(quantity) * toNumberOrZero(unitPriceSnapshot);
-  return base - toNumberOrZero(discountAmount);
+  return calculatePartNetSubtotal({
+    quantity,
+    unitPrice: unitPriceSnapshot,
+    discountPercent,
+  });
 }
 
 function getPartUnitPrice(part: WorkOrderPart) {
   return part.saleUnitPriceSnapshot ?? part.unitPriceSnapshot;
 }
 
-function getPartDiscountAmount(part: WorkOrderPart) {
-  return part.saleDiscountAmount ?? part.discountAmount;
+function getPartDiscountPercent(part: WorkOrderPart) {
+  return part.saleDiscountPercent;
 }
+
+const SERVICE_STATUS_OPTIONS: Array<{
+  value: WorkOrderService["status"];
+  label: string;
+  icon: typeof Pencil;
+  className: string;
+}> = [
+  { value: "DRAFT", label: "Borrador", icon: Pencil, className: "text-slate-600 bg-slate-50" },
+  { value: "IN_PROGRESS", label: "En curso", icon: Clock3, className: "text-blue-700 bg-blue-50" },
+  { value: "DONE", label: "Completado", icon: Check, className: "text-emerald-700 bg-emerald-50" },
+  { value: "CANCELLED", label: "Cancelado", icon: X, className: "text-rose-700 bg-rose-50" },
+];
 
 export function ServiceCard({
   workOrderId,
@@ -185,7 +212,10 @@ export function ServiceCard({
   onDeleteService,
   onEditLabor,
   onEditPart,
+  onCreatePart,
+  taxPercent = 0,
 }: Props) {
+  const isMobile = useIsMobile();
   const { user } = useAuth();
   const { confirm } = useAppAlert();
   const [expanded, setExpanded] = useState(Boolean(defaultExpanded));
@@ -286,7 +316,7 @@ export function ServiceCard({
           ? Number(payload.billedMinutes)
           : null,
         rateSnapshot: payload.rateSnapshot || null,
-        discountAmount: payload.discountAmount || null,
+        discountPercent: payload.discountPercent || null,
       }),
     onSuccess: async () => {
       await Promise.all([
@@ -329,7 +359,7 @@ export function ServiceCard({
             subtotalSnapshot: calculateLaborSubtotal({
               billedMinutes: next.billedMinutes,
               rateSnapshot: next.rateSnapshot,
-              discountAmount: next.discountAmount,
+              discountPercent: next.discountPercent,
             }),
           };
         }),
@@ -415,7 +445,8 @@ export function ServiceCard({
         tagColors: payload.tagColors,
         quantity: payload.quantity || "1",
         unitPriceSnapshot: payload.unitPriceSnapshot || null,
-        discountAmount: payload.discountAmount || null,
+        saleUnitPriceSnapshot: payload.unitPriceSnapshot || null,
+        saleDiscountPercent: payload.discountPercent || null,
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
@@ -443,8 +474,9 @@ export function ServiceCard({
             ...next,
             subtotalSnapshot: calculatePartSubtotal({
               quantity: next.quantity,
-              unitPriceSnapshot: next.unitPriceSnapshot,
-              discountAmount: next.discountAmount,
+              unitPriceSnapshot:
+                next.saleUnitPriceSnapshot ?? next.unitPriceSnapshot,
+              discountPercent: next.saleDiscountPercent,
             }),
           };
         }),
@@ -596,7 +628,7 @@ export function ServiceCard({
         status: "PENDING",
         billedMinutes: "",
         rateSnapshot: "",
-        discountAmount: "",
+        discountPercent: "",
       },
     ]);
     setPendingFocusLaborDraftId(draftId);
@@ -614,7 +646,7 @@ export function ServiceCard({
       status: draft.status,
       billedMinutes: draft.billedMinutes,
       rateSnapshot: draft.rateSnapshot,
-      discountAmount: draft.discountAmount,
+      discountPercent: draft.discountPercent,
     });
     setDraftLabors((prev) => prev.filter((item) => item.id !== draftId));
   }
@@ -631,7 +663,7 @@ export function ServiceCard({
         tagColors: {},
         quantity: "1",
         unitPriceSnapshot: "",
-        discountAmount: "0",
+        discountPercent: "0",
       },
     ]);
   }
@@ -650,8 +682,8 @@ export function ServiceCard({
       quantity: draft.quantity,
       unitPriceSnapshot: draft.unitPriceSnapshot,
       saleUnitPriceSnapshot: draft.unitPriceSnapshot || null,
-      discountAmount: draft.discountAmount,
-      saleDiscountAmount: draft.discountAmount || null,
+      discountPercent: draft.discountPercent,
+      saleDiscountPercent: draft.discountPercent || null,
     });
     setDraftParts((prev) => prev.filter((item) => item.id !== draftId));
   }
@@ -713,16 +745,11 @@ export function ServiceCard({
           <option value="DONE">DONE</option>
           <option value="CANCELLED">CANCELLED</option>
         </select>,
-        <input
+        <DurationInput
           key="hours"
-          defaultValue={
-            labor.billedMinutes != null ? String(labor.billedMinutes) : ""
-          }
-          className={numericInputClassName()}
-          onBlur={(event) => {
-            const billedMinutes = event.target.value
-              ? Number(event.target.value)
-              : null;
+          compact
+          value={labor.billedMinutes}
+          onCommit={(billedMinutes) => {
             laborPatchMutation.mutate({
               laborId: labor.id,
               payload: {
@@ -730,7 +757,7 @@ export function ServiceCard({
                 subtotalSnapshot: calculateLaborSubtotal({
                   billedMinutes,
                   rateSnapshot: labor.rateSnapshot,
-                  discountAmount: labor.discountAmount,
+                  discountPercent: labor.discountPercent,
                 }),
               },
             });
@@ -750,7 +777,7 @@ export function ServiceCard({
                 subtotalSnapshot: calculateLaborSubtotal({
                   billedMinutes: labor.billedMinutes,
                   rateSnapshot: event.target.value || null,
-                  discountAmount: labor.discountAmount,
+                  discountPercent: labor.discountPercent,
                 }),
               },
             })
@@ -758,19 +785,23 @@ export function ServiceCard({
         />,
         <input
           key="discount"
+          type="number"
+          min={0}
+          max={100}
+          step="0.01"
           defaultValue={
-            labor.discountAmount != null ? String(labor.discountAmount) : ""
+            labor.discountPercent != null ? String(labor.discountPercent) : ""
           }
           className={numericInputClassName()}
           onBlur={(event) =>
             laborPatchMutation.mutate({
               laborId: labor.id,
               payload: {
-                discountAmount: event.target.value || null,
+                discountPercent: event.target.value || null,
                 subtotalSnapshot: calculateLaborSubtotal({
                   billedMinutes: labor.billedMinutes,
                   rateSnapshot: labor.rateSnapshot,
-                  discountAmount: event.target.value || null,
+                  discountPercent: event.target.value || null,
                 }),
               },
             })
@@ -845,15 +876,15 @@ export function ServiceCard({
           <option value="DONE">DONE</option>
           <option value="CANCELLED">CANCELLED</option>
         </select>,
-        <input
+        <DurationInput
           key="hours"
+          compact
           value={draft.billedMinutes}
-          className={numericInputClassName()}
-          onChange={(event) =>
+          onChange={(minutes) =>
             setDraftLabors((prev) =>
               prev.map((item) =>
                 item.id === draft.id
-                  ? { ...item, billedMinutes: event.target.value }
+                  ? { ...item, billedMinutes: minutes === null ? "" : String(minutes) }
                   : item,
               ),
             )
@@ -875,13 +906,17 @@ export function ServiceCard({
         />,
         <input
           key="discount"
-          value={draft.discountAmount}
+          type="number"
+          min={0}
+          max={100}
+          step="0.01"
+          value={draft.discountPercent}
           className={numericInputClassName()}
           onChange={(event) =>
             setDraftLabors((prev) =>
               prev.map((item) =>
                 item.id === draft.id
-                  ? { ...item, discountAmount: event.target.value }
+                  ? { ...item, discountPercent: event.target.value }
                   : item,
               ),
             )
@@ -892,7 +927,7 @@ export function ServiceCard({
             calculateLaborSubtotal({
               billedMinutes: draft.billedMinutes,
               rateSnapshot: draft.rateSnapshot,
-              discountAmount: draft.discountAmount,
+              discountPercent: draft.discountPercent,
             }),
           )}
         </span>,
@@ -984,7 +1019,7 @@ export function ServiceCard({
                 subtotalSnapshot: calculatePartSubtotal({
                   quantity: event.target.value,
                   unitPriceSnapshot: getPartUnitPrice(part),
-                  discountAmount: getPartDiscountAmount(part),
+                  discountPercent: getPartDiscountPercent(part),
                 }),
               },
             })
@@ -1005,7 +1040,7 @@ export function ServiceCard({
                 subtotalSnapshot: calculatePartSubtotal({
                   quantity: part.quantity,
                   unitPriceSnapshot: event.target.value || null,
-                  discountAmount: getPartDiscountAmount(part),
+                  discountPercent: getPartDiscountPercent(part),
                 }),
               },
             })
@@ -1013,9 +1048,13 @@ export function ServiceCard({
         />,
         <input
           key="discount"
+          type="number"
+          min={0}
+          max={100}
+          step="0.01"
           defaultValue={
-            getPartDiscountAmount(part) != null
-              ? String(getPartDiscountAmount(part))
+            getPartDiscountPercent(part) != null
+              ? String(getPartDiscountPercent(part))
               : "0"
           }
           className={numericInputClassName()}
@@ -1023,12 +1062,11 @@ export function ServiceCard({
             partPatchMutation.mutate({
               partId: part.id,
               payload: {
-                discountAmount: event.target.value || null,
-                saleDiscountAmount: event.target.value || null,
+                saleDiscountPercent: event.target.value || null,
                 subtotalSnapshot: calculatePartSubtotal({
                   quantity: part.quantity,
                   unitPriceSnapshot: getPartUnitPrice(part),
-                  discountAmount: event.target.value || null,
+                  discountPercent: event.target.value || null,
                 }),
               },
             })
@@ -1171,13 +1209,17 @@ export function ServiceCard({
         />,
         <input
           key="discount"
+          type="number"
+          min={0}
+          max={100}
+          step="0.01"
           className={numericInputClassName()}
-          value={draft.discountAmount}
+          value={draft.discountPercent}
           onChange={(event) =>
             setDraftParts((prev) =>
               prev.map((item) =>
                 item.id === draft.id
-                  ? { ...item, discountAmount: event.target.value }
+                  ? { ...item, discountPercent: event.target.value }
                   : item,
               ),
             )
@@ -1188,7 +1230,7 @@ export function ServiceCard({
             calculatePartSubtotal({
               quantity: draft.quantity,
               unitPriceSnapshot: draft.unitPriceSnapshot,
-              discountAmount: draft.discountAmount,
+              discountPercent: draft.discountPercent,
             }),
           )}
         </span>,
@@ -1208,7 +1250,7 @@ export function ServiceCard({
           type="button"
           {...dragHandleProps}
           onClick={() => setExpanded((prev) => !prev)}
-          className="grid h-8 w-8 shrink-0 cursor-grab place-items-center rounded-lg border bg-muted/20 active:cursor-grabbing"
+          className="grid h-11 w-11 shrink-0 touch-none cursor-grab place-items-center rounded-lg border bg-muted/20 active:cursor-grabbing md:h-8 md:w-8"
           aria-label={expanded ? "Contraer servicio" : "Expandir servicio"}
         >
           {expanded ? (
@@ -1258,7 +1300,7 @@ export function ServiceCard({
               }}
               className={cn(
                 inlineInputClassName(),
-                "h-8 text-base font-semibold md:h-9 md:text-lg",
+                "h-11 text-base font-semibold md:h-9 md:text-lg",
                 !isEditingName && "cursor-text text-foreground",
               )}
             />
@@ -1266,7 +1308,7 @@ export function ServiceCard({
             <button
               type="button"
               onClick={() => setIsEditingName(true)}
-              className="truncate rounded-md px-2 py-0.5 text-left text-base font-semibold hover:bg-white hover:text-primary md:py-1 md:text-lg"
+              className="min-h-11 touch-manipulation truncate rounded-md px-2 py-0.5 text-left text-base font-semibold hover:bg-white hover:text-primary active:bg-white md:min-h-0 md:py-1 md:text-lg"
             >
               {service.name}
             </button>
@@ -1281,7 +1323,7 @@ export function ServiceCard({
                 status: event.target.value as WorkOrderService["status"],
               })
             }
-            className="h-8 max-w-[132px] rounded-md border border-transparent bg-transparent px-2 text-xs font-medium text-muted-foreground hover:border-border focus:border-primary focus:bg-white focus:outline-none md:max-w-none"
+            className="hidden h-8 max-w-none rounded-md border border-transparent bg-transparent px-2 text-xs font-medium text-muted-foreground hover:border-border focus:border-primary focus:bg-white focus:outline-none md:block"
           >
             <option value="DRAFT">Borrador</option>
             <option value="IN_PROGRESS">En curso</option>
@@ -1291,9 +1333,45 @@ export function ServiceCard({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                className={cn(
+                  "h-11 w-11 shrink-0 md:hidden",
+                  SERVICE_STATUS_OPTIONS.find((option) => option.value === service.status)?.className,
+                )}
+                aria-label={`Estado: ${SERVICE_STATUS_OPTIONS.find((option) => option.value === service.status)?.label ?? service.status}`}
+              >
+                {(() => {
+                  const Icon =
+                    SERVICE_STATUS_OPTIONS.find((option) => option.value === service.status)?.icon ??
+                    Pencil;
+                  return <Icon className="h-4 w-4" />;
+                })()}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {SERVICE_STATUS_OPTIONS.map((option) => {
+                const Icon = option.icon;
+                return (
+                  <DropdownMenuItem
+                    key={option.value}
+                    className={cn("gap-2", option.className)}
+                    onClick={() => servicePatchMutation.mutate({ status: option.value })}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {option.label}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
                 size="icon"
                 variant="ghost"
-                className="h-8 w-8 shrink-0"
+                className="h-11 w-11 shrink-0 md:h-8 md:w-8"
                 aria-label="Acciones del servicio"
               >
                 <EllipsisVertical className="h-4 w-4" />
@@ -1342,7 +1420,7 @@ export function ServiceCard({
       />
 
       {expanded ? (
-        <div className="space-y-4 p-4">
+        <div className="space-y-4 p-3 md:p-4">
           {!noteOpen ? (
             <button
               type="button"
@@ -1389,11 +1467,11 @@ export function ServiceCard({
                 minWidthPx: 120,
                 hideBelow: "xl",
               },
-              { key: "hours", header: "Fact.", width: "8%", minWidthPx: 72 },
+              { key: "hours", header: "Fact.", width: "14%", minWidthPx: 128 },
               { key: "rate", header: "Rate/hr", width: "9%", minWidthPx: 84 },
               {
                 key: "discount",
-                header: "Descuento",
+                header: "Dto. %",
                 width: "14%",
                 minWidthPx: 72,
               },
@@ -1406,8 +1484,15 @@ export function ServiceCard({
             ]}
             rows={laborRows}
             addLabel="Añadir M.O."
-            onAdd={addLaborDraft}
+            onAdd={() => {
+              if (isMobile) {
+                onEditLabor(service, null);
+                return;
+              }
+              addLaborDraft();
+            }}
             onReorder={(orderedIds) => reorderLaborsMutation.mutate(orderedIds)}
+            showMobileDelete={false}
             mobileCardRenderer={(row) => {
               const labor = labors.find((l) => l.id === row.id);
               const draft = draftLabors.find((d) => d.id === row.id);
@@ -1417,14 +1502,32 @@ export function ServiceCard({
               const subtotal = labor
                 ? labor.subtotalSnapshot
                 : draft
-                  ? calculateLaborSubtotal({ billedMinutes: draft.billedMinutes, rateSnapshot: draft.rateSnapshot, discountAmount: draft.discountAmount })
+                  ? calculateLaborNetSubtotal({ billedMinutes: draft.billedMinutes, hourlyRate: draft.rateSnapshot, discountPercent: draft.discountPercent })
                   : 0;
+              const discount = labor?.discountPercent ?? draft?.discountPercent ?? 0;
+              const tags = labor?.tags ?? parseTags(draft?.tagsText ?? "");
+              const hours = toFiniteNumber(minutes) / 60;
+              const hasMinutes = minutes !== "" && minutes !== null && minutes !== undefined;
+              const hasRate = rate !== "" && rate !== null && rate !== undefined;
               return (
                 <>
-                  <p className="text-sm font-medium">{name}</p>
-                  <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-                    <span>{minutes ? `${minutes} min` : "–"} · {rate ? `${rate}/hr` : "–"}</span>
-                    <span className="font-medium text-foreground">{formatCurrency(subtotal)}</span>
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 flex-1 text-sm font-medium">{name}</p>
+                  </div>
+                  {tags.length > 0 ? (
+                    <p className="mt-0.5 text-xs text-muted-foreground">{tags.join(" · ")}</p>
+                  ) : null}
+                  <div className="mt-2 flex items-end justify-between gap-3 text-xs text-muted-foreground">
+                    <span>
+                      {hasMinutes ? `${hours.toLocaleString("es-ES", { maximumFractionDigits: 2 })} h` : "—"}
+                      {" × "}
+                      {hasRate ? `${formatCurrency(rate)}/h` : "—"}
+                    </span>
+                    <div className="text-right">
+                      {toFiniteNumber(discount) > 0 ? <p>Dto. {discount}%</p> : null}
+                      <p className="font-medium text-foreground">{formatCurrency(subtotal)} neto</p>
+                      <p>{formatCurrency(calculateGrossFromNet(subtotal, taxPercent))} IVA inc.</p>
+                    </div>
                   </div>
                 </>
               );
@@ -1435,6 +1538,11 @@ export function ServiceCard({
             workOrderServiceId={service.id}
             service={service}
             onStartTimer={() => setIsStartTimerOpen(true)}
+            canStartTimer={
+              user?.role === "MECHANIC" ||
+              user?.role === "ADMIN" ||
+              user?.role === "SUPERADMIN"
+            }
           />
 
           <ReorderableEditableTable
@@ -1466,7 +1574,7 @@ export function ServiceCard({
               { key: "price", header: "Precio", width: "12%", minWidthPx: 84 },
               {
                 key: "discount",
-                header: "Descuento",
+                header: "Dto. %",
                 width: "14%",
                 minWidthPx: 72,
               },
@@ -1479,8 +1587,15 @@ export function ServiceCard({
             ]}
             rows={partRows}
             addLabel="Añadir Material"
-            onAdd={addPartDraft}
+            onAdd={() => {
+              if (isMobile) {
+                onCreatePart(service.id);
+                return;
+              }
+              addPartDraft();
+            }}
             onReorder={(orderedIds) => reorderPartsMutation.mutate(orderedIds)}
+            showMobileDelete={false}
             mobileCardRenderer={(row) => {
               const part = serviceParts.find((p) => p.id === row.id);
               const draft = draftParts.find((d) => d.id === row.id);
@@ -1491,42 +1606,60 @@ export function ServiceCard({
               const subtotal = part
                 ? part.subtotalSnapshot
                 : draft
-                  ? calculatePartSubtotal({ quantity: draft.quantity, unitPriceSnapshot: draft.unitPriceSnapshot, discountAmount: draft.discountAmount })
+                  ? calculatePartSubtotal({ quantity: draft.quantity, unitPriceSnapshot: draft.unitPriceSnapshot, discountPercent: draft.discountPercent })
                   : 0;
+              const discount = part ? getPartDiscountPercent(part) : draft?.discountPercent ?? 0;
+              const tags = part?.tags ?? parseTags(draft?.tagsText ?? "");
+              const hasQuantity = qty !== "" && qty !== null && qty !== undefined;
+              const hasPrice = price !== "" && price !== null && price !== undefined;
               return (
                 <>
-                  <p className="text-sm font-medium">{name || "–"}</p>
-                  {ref ? <p className="text-xs text-muted-foreground">{ref}</p> : null}
-                  <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-                    <span>{qty} × {price || "–"}</span>
-                    <span className="font-medium text-foreground">{formatCurrency(subtotal)}</span>
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 flex-1 text-sm font-medium">{name || "–"}</p>
+                  </div>
+                  {tags.length > 0 ? (
+                    <p className="mt-0.5 text-xs text-muted-foreground">{tags.join(" · ")}</p>
+                  ) : ref ? <p className="text-xs text-muted-foreground">{ref}</p> : null}
+                  <div className="mt-2 flex items-end justify-between gap-3 text-xs text-muted-foreground">
+                    <span>
+                      {hasQuantity ? qty : "—"}
+                      {" × "}
+                      {hasPrice ? formatCurrency(price) : "—"}
+                    </span>
+                    <div className="text-right">
+                      {toFiniteNumber(discount) > 0 ? <p>Dto. {discount}%</p> : null}
+                      <p className="font-medium text-foreground">{formatCurrency(subtotal)} neto</p>
+                      <p>{formatCurrency(calculateGrossFromNet(subtotal, taxPercent))} IVA inc.</p>
+                    </div>
                   </div>
                 </>
               );
             }}
           />
 
-          <section className="space-y-3 rounded-xl border border-border bg-muted/20 p-3">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <section className="space-y-3 rounded-xl border border-border bg-white p-3">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <ClipboardCheck className="h-4 w-4 shrink-0 text-primary" />
                 <p className="truncate text-sm font-semibold text-foreground">
                   Inspecciones
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 {canWriteAdminFeatures(user?.role) ? (
                   <Button
-                    size="sm"
-                    className="gap-1.5"
+                    size="icon"
+                    className="h-11 w-11 md:h-8 md:w-auto md:px-3"
                     onClick={() => setIsInspectionPickerOpen(true)}
                   >
-                    Añadir inspección
+                    <Plus className="h-4 w-4" />
+                    <span className="hidden md:inline">Añadir inspección</span>
+                    <span className="sr-only md:hidden">Añadir inspección</span>
                   </Button>
                 ) : null}
                 <button
                   type="button"
-                  className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white hover:text-foreground"
+                  className="grid h-11 w-11 touch-manipulation place-items-center rounded-md text-muted-foreground hover:bg-white hover:text-foreground active:bg-white md:h-8 md:w-8"
                   onClick={() => setInspectionsOpen((value) => !value)}
                   aria-label={
                     inspectionsOpen

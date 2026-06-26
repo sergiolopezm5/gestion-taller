@@ -26,10 +26,10 @@ export function MobileAgendaHeader({
         <Button variant="ghost" size="sm" onClick={onToday}>
           Hoy
         </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onPrevWeek}>
+        <Button variant="ghost" size="icon" onClick={onPrevWeek}>
           <ChevronLeft className="h-4 w-4" />
         </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onNextWeek}>
+        <Button variant="ghost" size="icon" onClick={onNextWeek}>
           <ChevronRight className="h-4 w-4" />
         </Button>
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -27,24 +27,32 @@ import { FormModal } from '@/shared/ui/form-modal'
 import { LoadingState } from '@/shared/ui/states'
 
 export function InspectionTemplateEditorDialog({
+  ...props
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onCreateSuccess?: () => void
+  template: InspectionTemplate | null
+}) {
+  const instanceKey = props.open ? (props.template?.id ?? 'new') : 'closed'
+
+  return <InspectionTemplateEditorDialogContent key={instanceKey} {...props} />
+}
+
+function InspectionTemplateEditorDialogContent({
   open,
   onOpenChange,
+  onCreateSuccess,
   template,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  onCreateSuccess?: () => void
   template: InspectionTemplate | null
 }) {
-  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null)
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-
-  useEffect(() => {
-    if (!open) return
-    setActiveTemplateId(template?.id ?? null)
-    setName(template?.name ?? '')
-    setDescription(template?.description ?? '')
-  }, [open, template])
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(template?.id ?? null)
+  const [name, setName] = useState(template?.name ?? '')
+  const [description, setDescription] = useState(template?.description ?? '')
 
   const detailQuery = useQuery({
     queryKey: activeTemplateId
@@ -78,8 +86,10 @@ export function InspectionTemplateEditorDialog({
       })
     },
     onSuccess: async (saved) => {
+      const created = !activeTemplateId
       setActiveTemplateId(saved.id)
       await refreshTemplates(saved.id)
+      if (created) onCreateSuccess?.()
     },
   })
 

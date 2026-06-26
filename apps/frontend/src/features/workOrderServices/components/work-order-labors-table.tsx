@@ -2,6 +2,7 @@ import { Wrench, X } from 'lucide-react'
 import type { WorkOrderServiceLabor } from '@/features/workOrderServices/model/types'
 import { formatCurrency, formatMinutes } from '@/shared/lib/format'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
+import { calculateGrossFromNet } from '@/features/workOrders/lib/work-order-pricing'
 import { cn } from '@/lib/utils'
 
 function minutesLabel(labor: WorkOrderServiceLabor) {
@@ -16,44 +17,43 @@ export function WorkOrderLaborsTable({
   onSelect,
   onDelete,
   embedded,
+  taxPercent = 0,
 }: {
   labors: WorkOrderServiceLabor[]
   deletingLaborId?: string | null
   onSelect: (labor: WorkOrderServiceLabor) => void
   onDelete: (labor: WorkOrderServiceLabor) => void
   embedded?: boolean
+  taxPercent?: string | number | null
 }) {
   const isMobile = useIsMobile()
 
   if (isMobile) {
     return (
-      <div className="space-y-2">
+      <div className="overflow-hidden rounded-xl border bg-white divide-y">
         {labors.map((labor) => {
-          const deleting = deletingLaborId === labor.id
           return (
-            <div
+            <button
+              type="button"
               key={labor.id}
-              className="relative rounded-lg border bg-card p-3 active:bg-muted/30"
+              className="w-full px-3 py-3 text-left active:bg-muted/30"
               onClick={() => onSelect(labor)}
             >
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onDelete(labor) }}
-                disabled={deleting}
-                className="absolute right-2 top-2 p-1 text-muted-foreground hover:text-destructive"
-                aria-label="Eliminar labor"
-              >
-                <X className="h-4 w-4" />
-              </button>
-              <p className="pr-6 text-sm font-medium">{labor.name}</p>
+              <p className="text-sm font-medium">{labor.name}</p>
               <p className="text-xs text-muted-foreground">
                 {labor.description?.trim() || labor.tags.join(' · ') || 'Sin detalle'}
               </p>
               <div className="mt-2 flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">{minutesLabel(labor)} · {formatCurrency(labor.rateSnapshot)}/hr</span>
-                <span className="font-medium">{formatCurrency(labor.subtotalSnapshot)}</span>
+                <span className="text-right">
+                  {labor.discountPercent ? <span className="block text-xs text-muted-foreground">Dto. {labor.discountPercent}%</span> : null}
+                  <span className="block font-medium">{formatCurrency(labor.subtotalSnapshot)} neto</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {formatCurrency(calculateGrossFromNet(labor.subtotalSnapshot, taxPercent))} IVA inc.
+                  </span>
+                </span>
               </div>
-            </div>
+            </button>
           )
         })}
       </div>
@@ -85,8 +85,8 @@ export function WorkOrderLaborsTable({
               <th className="hidden px-2 py-2 font-semibold whitespace-nowrap xl:table-cell">Estado</th>
               <th className="px-2 py-2 font-semibold whitespace-nowrap">Fact./Est.</th>
               <th className="px-2 py-2 font-semibold whitespace-nowrap">Rate/hr</th>
-              <th className="hidden px-2 py-2 font-semibold whitespace-nowrap lg:table-cell">Descuento</th>
-              <th className="px-2 py-2 font-semibold whitespace-nowrap">Subtotal</th>
+              <th className="hidden px-2 py-2 font-semibold whitespace-nowrap lg:table-cell">Dto. %</th>
+              <th className="px-2 py-2 font-semibold whitespace-nowrap">Total</th>
               <th className="w-11 px-2 py-2" />
             </tr>
           </thead>
@@ -131,10 +131,13 @@ export function WorkOrderLaborsTable({
                     {formatCurrency(labor.rateSnapshot)}
                   </td>
                   <td className="hidden px-2 py-1.5 text-right tabular-nums lg:table-cell">
-                    {formatCurrency(labor.discountAmount)}
+                    {labor.discountPercent != null ? `${labor.discountPercent}%` : '-'}
                   </td>
-                  <td className="px-2 py-1.5 text-right tabular-nums font-medium">
-                    {formatCurrency(labor.subtotalSnapshot)}
+                  <td className="px-2 py-1.5 text-right tabular-nums">
+                    <span className="block font-medium">{formatCurrency(labor.subtotalSnapshot)}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {formatCurrency(calculateGrossFromNet(labor.subtotalSnapshot, taxPercent))} IVA inc.
+                    </span>
                   </td>
                   <td className="w-11 py-1.5 pl-0 pr-2 text-right">
                     <button

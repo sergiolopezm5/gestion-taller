@@ -53,7 +53,11 @@ export class WorkOrderInspectionsService {
     dto: ApplyInspectionTemplateDto,
   ) {
     await this.ensureWorkOrderExists(tenantId, workOrderId);
-    await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId);
+    await this.ensureServiceBelongsToWorkOrder(
+      tenantId,
+      workOrderId,
+      serviceId,
+    );
     const template = await this.getTemplateOrThrow(tenantId, dto.templateId);
 
     const inspection = await this.prisma.$transaction(async (tx) => {
@@ -86,8 +90,16 @@ export class WorkOrderInspectionsService {
     serviceId: string,
     inspectionId: string,
   ) {
-    await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId);
-    await this.ensureInspectionBelongsToWorkOrder(tenantId, workOrderId, inspectionId);
+    await this.ensureServiceBelongsToWorkOrder(
+      tenantId,
+      workOrderId,
+      serviceId,
+    );
+    await this.ensureInspectionBelongsToWorkOrder(
+      tenantId,
+      workOrderId,
+      inspectionId,
+    );
 
     const result = await this.prisma.workOrderServiceInspectionLink.deleteMany({
       where: TenantPrisma.where(tenantId, {
@@ -104,7 +116,11 @@ export class WorkOrderInspectionsService {
   }
 
   async remove(tenantId: string, workOrderId: string, inspectionId: string) {
-    await this.ensureInspectionBelongsToWorkOrder(tenantId, workOrderId, inspectionId);
+    await this.ensureInspectionBelongsToWorkOrder(
+      tenantId,
+      workOrderId,
+      inspectionId,
+    );
 
     await this.prisma.workOrderInspection.deleteMany({
       where: TenantPrisma.where(tenantId, { id: inspectionId, workOrderId }),
@@ -119,13 +135,19 @@ export class WorkOrderInspectionsService {
     inspectionId: string,
     dto: UpdateWorkOrderInspectionDto,
   ) {
-    await this.ensureInspectionBelongsToWorkOrder(tenantId, workOrderId, inspectionId);
+    await this.ensureInspectionBelongsToWorkOrder(
+      tenantId,
+      workOrderId,
+      inspectionId,
+    );
 
     const result = await this.prisma.workOrderInspection.updateMany({
       where: TenantPrisma.where(tenantId, { id: inspectionId, workOrderId }),
       data: {
         ...(dto.note !== undefined ? { note: dto.note } : {}),
-        ...(dto.internalNote !== undefined ? { internalNote: dto.internalNote } : {}),
+        ...(dto.internalNote !== undefined
+          ? { internalNote: dto.internalNote }
+          : {}),
       },
     });
 
@@ -142,21 +164,59 @@ export class WorkOrderInspectionsService {
     inspectionId: string,
     itemId: string,
     dto: UpdateWorkOrderInspectionItemDto,
+    currentUser: CurrentUser,
   ) {
-    await this.ensureItemBelongsToInspection(tenantId, workOrderId, inspectionId, itemId);
+    await this.prisma.$transaction(async (tx) => {
+      const item = await this.getInspectionItemOrThrow(
+        tx,
+        tenantId,
+        workOrderId,
+        inspectionId,
+        itemId,
+      );
 
-    const result = await this.prisma.workOrderInspectionItem.updateMany({
-      where: TenantPrisma.where(tenantId, { id: itemId }),
-      data: {
-        ...(dto.rating !== undefined ? { rating: dto.rating } : {}),
-        ...(dto.note !== undefined ? { note: dto.note } : {}),
-        ...(dto.internalNote !== undefined ? { internalNote: dto.internalNote } : {}),
-      },
+      const ratingChanged = dto.rating !== undefined;
+      const isFirstCompletion =
+        ratingChanged && item.rating === null && dto.rating !== null;
+      const isRatingCleared = ratingChanged && dto.rating === null;
+
+      const result = await tx.workOrderInspectionItem.updateMany({
+        where: TenantPrisma.where(tenantId, { id: itemId }),
+        data: {
+          ...(ratingChanged ? { rating: dto.rating } : {}),
+          ...(isFirstCompletion
+            ? {
+                completedAt: new Date(),
+                completedById: currentUser.userId,
+              }
+            : {}),
+          ...(isRatingCleared
+            ? {
+                completedAt: null,
+                completedById: null,
+              }
+            : {}),
+          ...(dto.note !== undefined ? { note: dto.note } : {}),
+          ...(dto.internalNote !== undefined
+            ? { internalNote: dto.internalNote }
+            : {}),
+        },
+      });
+
+      if (result.count === 0) {
+        throw new NotFoundException('Work order inspection item not found');
+      }
+
+      if (ratingChanged) {
+        await this.synchronizeInspectionCompletionStatus(
+          tx,
+          tenantId,
+          workOrderId,
+          inspectionId,
+          currentUser,
+        );
+      }
     });
-
-    if (result.count === 0) {
-      throw new NotFoundException('Work order inspection item not found');
-    }
 
     return this.getById(tenantId, workOrderId, inspectionId);
   }
@@ -167,11 +227,32 @@ export class WorkOrderInspectionsService {
     inspectionId: string,
     itemId: string,
   ) {
-    await this.ensureItemBelongsToInspection(tenantId, workOrderId, inspectionId, itemId);
+    await this.prisma.$transaction(async (tx) => {
+      await this.getInspectionItemOrThrow(
+        tx,
+        tenantId,
+        workOrderId,
+        inspectionId,
+        itemId,
+      );
 
-    await this.prisma.workOrderInspectionItem.updateMany({
-      where: TenantPrisma.where(tenantId, { id: itemId }),
-      data: { rating: null },
+      await tx.workOrderInspectionItem.updateMany({
+        where: TenantPrisma.where(tenantId, { id: itemId }),
+        data: {
+          rating: null,
+          completedAt: null,
+          completedById: null,
+        },
+      });
+
+      await tx.workOrderInspection.updateMany({
+        where: TenantPrisma.where(tenantId, { id: inspectionId, workOrderId }),
+        data: {
+          status: WorkOrderInspectionStatus.IN_PROGRESS,
+          completedAt: null,
+          completedById: null,
+        },
+      });
     });
 
     return this.getById(tenantId, workOrderId, inspectionId);
@@ -183,7 +264,11 @@ export class WorkOrderInspectionsService {
     inspectionId: string,
     currentUser: CurrentUser,
   ) {
-    await this.ensureInspectionBelongsToWorkOrder(tenantId, workOrderId, inspectionId);
+    await this.ensureInspectionBelongsToWorkOrder(
+      tenantId,
+      workOrderId,
+      inspectionId,
+    );
 
     await this.prisma.workOrderInspection.updateMany({
       where: TenantPrisma.where(tenantId, { id: inspectionId, workOrderId }),
@@ -197,8 +282,16 @@ export class WorkOrderInspectionsService {
     return this.getById(tenantId, workOrderId, inspectionId);
   }
 
-  async uncomplete(tenantId: string, workOrderId: string, inspectionId: string) {
-    await this.ensureInspectionBelongsToWorkOrder(tenantId, workOrderId, inspectionId);
+  async uncomplete(
+    tenantId: string,
+    workOrderId: string,
+    inspectionId: string,
+  ) {
+    await this.ensureInspectionBelongsToWorkOrder(
+      tenantId,
+      workOrderId,
+      inspectionId,
+    );
 
     await this.prisma.workOrderInspection.updateMany({
       where: TenantPrisma.where(tenantId, { id: inspectionId, workOrderId }),
@@ -212,8 +305,16 @@ export class WorkOrderInspectionsService {
     return this.getById(tenantId, workOrderId, inspectionId);
   }
 
-  async getSummary(tenantId: string, workOrderId: string, inspectionId: string) {
-    await this.ensureInspectionBelongsToWorkOrder(tenantId, workOrderId, inspectionId);
+  async getSummary(
+    tenantId: string,
+    workOrderId: string,
+    inspectionId: string,
+  ) {
+    await this.ensureInspectionBelongsToWorkOrder(
+      tenantId,
+      workOrderId,
+      inspectionId,
+    );
 
     const items = await this.prisma.workOrderInspectionItem.findMany({
       where: TenantPrisma.where(tenantId, {
@@ -227,7 +328,11 @@ export class WorkOrderInspectionsService {
     return this.summarizeItems(items);
   }
 
-  private async getById(tenantId: string, workOrderId: string, inspectionId: string) {
+  private async getById(
+    tenantId: string,
+    workOrderId: string,
+    inspectionId: string,
+  ) {
     const inspection = await this.prisma.workOrderInspection.findFirst({
       where: TenantPrisma.where(tenantId, { id: inspectionId, workOrderId }),
       include: this.inspectionInclude(),
@@ -258,13 +363,27 @@ export class WorkOrderInspectionsService {
             },
           },
         },
-        orderBy: [{ service: { position: 'asc' as const } }, { createdAt: 'asc' as const }],
+        orderBy: [
+          { service: { position: 'asc' as const } },
+          { createdAt: 'asc' as const },
+        ],
       },
       sections: {
         orderBy: [{ position: 'asc' as const }, { createdAt: 'asc' as const }],
         include: {
           items: {
-            orderBy: [{ position: 'asc' as const }, { createdAt: 'asc' as const }],
+            orderBy: [
+              { position: 'asc' as const },
+              { createdAt: 'asc' as const },
+            ],
+            include: {
+              completedBy: {
+                select: {
+                  id: true,
+                  email: true,
+                },
+              },
+            },
           },
         },
       },
@@ -283,6 +402,18 @@ export class WorkOrderInspectionsService {
             name: inspection.completedBy.email,
           }
         : null,
+      sections: inspection.sections.map((section) => ({
+        ...section,
+        items: section.items.map((item) => ({
+          ...item,
+          completedBy: item.completedBy
+            ? {
+                id: item.completedBy.id,
+                name: item.completedBy.email,
+              }
+            : null,
+        })),
+      })),
       linkedServices: inspection.serviceLinks.map((link) => ({
         id: link.service.id,
         name: link.service.name,
@@ -388,6 +519,92 @@ export class WorkOrderInspectionsService {
     }
   }
 
+  private async getInspectionItemOrThrow(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    workOrderId: string,
+    inspectionId: string,
+    itemId: string,
+  ) {
+    const item = await tx.workOrderInspectionItem.findFirst({
+      where: TenantPrisma.where(tenantId, {
+        id: itemId,
+        inspectionSection: {
+          inspectionId,
+          inspection: {
+            workOrderId,
+          },
+        },
+      }),
+      select: {
+        id: true,
+        rating: true,
+      },
+    });
+
+    if (!item) {
+      throw new NotFoundException('Work order inspection item not found');
+    }
+
+    return item;
+  }
+
+  private async synchronizeInspectionCompletionStatus(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    workOrderId: string,
+    inspectionId: string,
+    currentUser: CurrentUser,
+  ) {
+    const inspection = await tx.workOrderInspection.findFirst({
+      where: TenantPrisma.where(tenantId, { id: inspectionId, workOrderId }),
+      select: { status: true },
+    });
+
+    const totalItems = await tx.workOrderInspectionItem.count({
+      where: TenantPrisma.where(tenantId, {
+        inspectionSection: { inspectionId },
+      }),
+    });
+
+    const missingItems = await tx.workOrderInspectionItem.count({
+      where: TenantPrisma.where(tenantId, {
+        rating: null,
+        inspectionSection: { inspectionId },
+      }),
+    });
+
+    if (!inspection) {
+      throw new NotFoundException('Work order inspection not found');
+    }
+
+    if (totalItems > 0 && missingItems === 0) {
+      if (inspection.status !== WorkOrderInspectionStatus.COMPLETED) {
+        await tx.workOrderInspection.updateMany({
+          where: TenantPrisma.where(tenantId, {
+            id: inspectionId,
+            workOrderId,
+          }),
+          data: {
+            status: WorkOrderInspectionStatus.COMPLETED,
+            completedAt: new Date(),
+            completedById: currentUser.userId,
+          },
+        });
+      }
+      return;
+    }
+
+    await tx.workOrderInspection.updateMany({
+      where: TenantPrisma.where(tenantId, { id: inspectionId, workOrderId }),
+      data: {
+        status: WorkOrderInspectionStatus.IN_PROGRESS,
+        completedAt: null,
+        completedById: null,
+      },
+    });
+  }
+
   private async getTemplateOrThrow(tenantId: string, templateId: string) {
     const template = await this.prisma.inspectionTemplate.findFirst({
       where: TenantPrisma.where(tenantId, { id: templateId }),
@@ -408,7 +625,9 @@ export class WorkOrderInspectionsService {
     }
 
     if (template.isArchived) {
-      throw new BadRequestException('Archived inspection templates cannot be applied');
+      throw new BadRequestException(
+        'Archived inspection templates cannot be applied',
+      );
     }
 
     return template;
@@ -418,7 +637,9 @@ export class WorkOrderInspectionsService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     workOrderId: string,
-    template: Awaited<ReturnType<WorkOrderInspectionsService['getTemplateOrThrow']>>,
+    template: Awaited<
+      ReturnType<WorkOrderInspectionsService['getTemplateOrThrow']>
+    >,
   ) {
     const existing = await tx.workOrderInspection.findFirst({
       where: TenantPrisma.where(tenantId, {

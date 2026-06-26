@@ -12,6 +12,7 @@ import { EditMaterialForm } from '@/features/materials/components/edit-material-
 import { deleteMaterialRequest } from '@/features/materials/api/materials-api'
 import type { Material } from '@/features/materials/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
+import { useCreateIntent } from '@/shared/hooks/use-create-intent'
 import { FormModal } from '@/shared/ui/form-modal'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
@@ -34,6 +35,8 @@ export function InventoryCatalogSection({
   const [editingMaterial, setEditingMaterial] = useState<Material | null>(null)
   const [editIsSubmitting, setEditIsSubmitting] = useState(false)
   const [editError, setEditError] = useState<string>()
+  const createIntent = mode === 'materials' ? 'material' : 'tire'
+  const { requested: createRequested, clear: clearCreateIntent } = useCreateIntent(createIntent)
 
   const { categories, getCategoryName, getSubcategoryName } = useInventoryLookup()
 
@@ -73,10 +76,11 @@ export function InventoryCatalogSection({
 
       {/* Create modal */}
       <FormModal
-        open={isCreateOpen}
+        open={isCreateOpen || createRequested}
         onOpenChange={(open) => {
           setIsCreateOpen(open)
           if (!open) {
+            clearCreateIntent()
             setCreateIsSubmitting(false)
             setCreateError(undefined)
           }
@@ -99,6 +103,7 @@ export function InventoryCatalogSection({
           mode={mode === 'materials' ? 'STANDARD' : 'TIRE'}
           onSuccess={() => {
             setIsCreateOpen(false)
+            clearCreateIntent()
             setCreateError(undefined)
           }}
           onSubmittingChange={setCreateIsSubmitting}
@@ -212,7 +217,7 @@ export function InventoryCatalogSection({
       {inventoryQuery.error ? <ErrorState message={inventoryQuery.error.message} /> : null}
 
       {!inventoryQuery.isLoading && !inventoryQuery.error ? (
-        <InventoryTabShell title={headerTitle} description={headerDescription}>
+        <InventoryTabShell title={headerTitle} description={headerDescription} mobileCompact>
           <InventoryList
             items={typeFilteredItems}
             canWrite={canWrite}

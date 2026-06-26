@@ -32,6 +32,7 @@ import {
 import { PageContainer } from "@/shared/ui/page-container";
 import { FormModal } from "@/shared/ui/form-modal";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
+import { useMobileDetailTopbar } from "@/shared/ui/app-shell/mobile-detail-topbar";
 
 const SEASON_LABELS: Record<string, string> = {
   SUMMER: "Verano",
@@ -76,6 +77,9 @@ export function InventoryItemDetailPage() {
 
   const item =
     inventoryQuery.data?.find((i) => i.materialId === materialId) ?? null;
+  useMobileDetailTopbar(
+    item?.material.type === "TIRE" ? "Neumático" : item ? "Material" : undefined,
+  );
 
   if (inventoryQuery.isLoading) {
     return (
@@ -118,13 +122,13 @@ export function InventoryItemDetailPage() {
     <PageContainer>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div className="flex items-start gap-3">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => navigate(backPath)}
-              className="mt-0.5 shrink-0"
+              className="mt-0.5 hidden shrink-0 md:inline-flex"
             >
               <ArrowLeft className="mr-1 h-4 w-4" />
               Volver
@@ -158,7 +162,7 @@ export function InventoryItemDetailPage() {
           </div>
 
           {canWrite ? (
-            <div className="flex shrink-0 gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2">
               <Button
                 variant="outline"
                 size="sm"

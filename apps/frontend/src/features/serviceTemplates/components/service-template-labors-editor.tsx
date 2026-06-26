@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { DurationInput } from '@/shared/ui/duration-input'
 import type {
   CreateServiceTemplateLaborDto,
   ServiceTemplateLabor,
@@ -14,7 +15,7 @@ type Draft = {
   estimatedMinutes: string
   billedMinutes: string
   rateSnapshot: string
-  discountAmount: string
+  discountPercent: string
 }
 
 const emptyDraft: Draft = {
@@ -23,7 +24,7 @@ const emptyDraft: Draft = {
   estimatedMinutes: '',
   billedMinutes: '',
   rateSnapshot: '',
-  discountAmount: '',
+  discountPercent: '',
 }
 
 function toPayload(draft: Draft): CreateServiceTemplateLaborDto {
@@ -33,7 +34,7 @@ function toPayload(draft: Draft): CreateServiceTemplateLaborDto {
     estimatedMinutes: draft.estimatedMinutes ? Number(draft.estimatedMinutes) : null,
     billedMinutes: draft.billedMinutes ? Number(draft.billedMinutes) : null,
     rateSnapshot: draft.rateSnapshot || null,
-    discountAmount: draft.discountAmount || null,
+    discountPercent: draft.discountPercent || null,
   }
 }
 
@@ -80,11 +81,10 @@ export function ServiceTemplateLaborsEditor({
               defaultValue={labor.estimatedMinutes != null ? String(labor.estimatedMinutes) : ''}
               onCommit={(value) => onUpdate(labor.id, { estimatedMinutes: value ? Number(value) : null })}
             />
-            <InlineField
-              label="Fact. min"
-              type="number"
-              defaultValue={labor.billedMinutes != null ? String(labor.billedMinutes) : ''}
-              onCommit={(value) => onUpdate(labor.id, { billedMinutes: value ? Number(value) : null })}
+            <DurationInput
+              compact
+              value={labor.billedMinutes}
+              onCommit={(minutes) => onUpdate(labor.id, { billedMinutes: minutes })}
             />
             <InlineField
               label="Tarifa"
@@ -92,12 +92,15 @@ export function ServiceTemplateLaborsEditor({
               onCommit={(value) => onUpdate(labor.id, { rateSnapshot: value || null })}
             />
             <div className="space-y-1">
-              <Label className="text-xs">Descuento</Label>
+              <Label className="text-xs">Descuento %</Label>
               <div className="flex gap-2">
                 <Input
                   type="number"
-                  defaultValue={labor.discountAmount != null ? String(labor.discountAmount) : ''}
-                  onBlur={(event) => onUpdate(labor.id, { discountAmount: event.target.value || null })}
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  defaultValue={labor.discountPercent != null ? String(labor.discountPercent) : ''}
+                  onBlur={(event) => onUpdate(labor.id, { discountPercent: event.target.value || null })}
                 />
                 <Button variant="outline" size="sm" type="button" onClick={() => onDelete(labor.id)}>
                   Eliminar
@@ -112,15 +115,27 @@ export function ServiceTemplateLaborsEditor({
         <Field label="Nombre" value={draft.name} onChange={(value) => setDraft((prev) => ({ ...prev, name: value }))} />
         <Field label="Descripción" value={draft.description} onChange={(value) => setDraft((prev) => ({ ...prev, description: value }))} />
         <Field label="Est. min" type="number" value={draft.estimatedMinutes} onChange={(value) => setDraft((prev) => ({ ...prev, estimatedMinutes: value }))} />
-        <Field label="Fact. min" type="number" value={draft.billedMinutes} onChange={(value) => setDraft((prev) => ({ ...prev, billedMinutes: value }))} />
+        <DurationInput
+          compact
+          value={draft.billedMinutes}
+          onChange={(minutes) =>
+            setDraft((prev) => ({
+              ...prev,
+              billedMinutes: minutes === null ? '' : String(minutes),
+            }))
+          }
+        />
         <Field label="Tarifa" value={draft.rateSnapshot} onChange={(value) => setDraft((prev) => ({ ...prev, rateSnapshot: value }))} />
         <div className="space-y-1">
-          <Label className="text-xs">Descuento</Label>
+          <Label className="text-xs">Descuento %</Label>
           <div className="flex gap-2">
             <Input
-              value={draft.discountAmount}
+              value={draft.discountPercent}
               type="number"
-              onChange={(event) => setDraft((prev) => ({ ...prev, discountAmount: event.target.value }))}
+              min={0}
+              max={100}
+              step="0.01"
+              onChange={(event) => setDraft((prev) => ({ ...prev, discountPercent: event.target.value }))}
             />
             <Button
               type="button"

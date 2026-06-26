@@ -20,7 +20,12 @@ import {
   getAppointmentsRequest,
   updateAppointmentRequest,
 } from '@/features/appointments/api/appointments-api'
-import type { Appointment, ConvertAppointmentToWorkOrderDto } from '@/features/appointments/model/types'
+import type {
+  Appointment,
+  ConvertAppointmentToWorkOrderDto,
+  CreateAppointmentDto,
+  UpdateAppointmentDto,
+} from '@/features/appointments/model/types'
 import { AppointmentForm } from '@/features/appointments/components/appointment-form'
 import { ConvertAppointmentToWorkOrderDialog } from '@/features/appointments/components/convert-appointment-to-work-order-dialog'
 import { getAppointmentDisplayTitle } from '@/features/appointments/lib/appointment-display'
@@ -30,6 +35,8 @@ import { MobileAgendaView } from '@/features/schedule/components/mobile-agenda-v
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
+import { useCreateIntent } from '@/shared/hooks/use-create-intent'
+import { useMobileCreateActions } from '@/shared/ui/app-shell/mobile-create-actions'
 
 type CalendarView = 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay' | 'listWeek'
 
@@ -54,6 +61,7 @@ export function SchedulePage() {
   const { confirm } = useAppAlert()
   const calendarRef = useRef<FullCalendar | null>(null)
   const isMobile = useIsMobile()
+  const createIntent = useCreateIntent('appointment')
   const [currentView, setCurrentView] = useState<CalendarView>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768 ? 'listWeek' : 'dayGridMonth',
   )
@@ -98,6 +106,28 @@ export function SchedulePage() {
   const [editError, setEditError] = useState<string>()
   const [convertError, setConvertError] = useState<string>()
 
+  useMobileCreateActions([
+    {
+      intent: 'appointment',
+      prefill: { date: toDateOnlyLocal(selectedDate) },
+    },
+  ])
+
+  const requestedCreateModal = useMemo(() => {
+    const explicitStart = createIntent.params.get('start')
+    const requestedDate = createIntent.params.get('date')
+    const start = explicitStart ? new Date(explicitStart) : new Date(`${requestedDate ?? toDateOnlyLocal(selectedDate)}T09:00`)
+    const safeStart = Number.isNaN(start.getTime()) ? new Date() : start
+    if (!explicitStart) safeStart.setHours(9, 0, 0, 0)
+    const end = new Date(safeStart.getTime() + 60 * 60 * 1000)
+    return {
+      open: createIntent.requested,
+      startLocal: toLocalDateTimeInput(safeStart),
+      endLocal: toLocalDateTimeInput(end),
+    }
+  }, [createIntent.params, createIntent.requested, selectedDate])
+  const visibleCreateModal = createIntent.requested ? requestedCreateModal : createModal
+
   const appointmentsQuery = useQuery({
     queryKey: queryKeys.appointments(visibleRange),
     queryFn: () => getAppointmentsRequest(visibleRange),
@@ -139,6 +169,7 @@ export function SchedulePage() {
       await refreshSchedule()
       setCreateSubmitting(false)
       setCreateModal((prev) => ({ ...prev, open: false }))
+      createIntent.clear()
     },
     onError: (error: Error) => {
       setCreateSubmitting(false)
@@ -303,12 +334,7 @@ export function SchedulePage() {
               type="button"
               onClick={() => {
                 const start = new Date()
-                const end = new Date(start.getTime() + 60 * 60 * 1000)
-                setCreateModal({
-                  open: true,
-                  startLocal: toLocalDateTimeInput(start),
-                  endLocal: toLocalDateTimeInput(end),
-                })
+                createIntent.request({ start: start.toISOString() })
               }}
             >
               <Plus className="h-4 w-4" />
@@ -319,10 +345,11 @@ export function SchedulePage() {
       )}
 
       <FormModal
-        open={createModal.open}
+        open={visibleCreateModal.open}
         onOpenChange={(open) => {
           setCreateModal((prev) => ({ ...prev, open }))
           if (!open) {
+            createIntent.clear()
             setCreateError(undefined)
             setCreateSubmitting(false)
           }
@@ -337,13 +364,14 @@ export function SchedulePage() {
         <AppointmentForm
           formId="create-appointment-form"
           mode="create"
-          defaultStartLocal={createModal.startLocal}
-          defaultEndLocal={createModal.endLocal}
+          key={`${visibleCreateModal.startLocal}-${visibleCreateModal.endLocal}`}
+          defaultStartLocal={visibleCreateModal.startLocal}
+          defaultEndLocal={visibleCreateModal.endLocal}
           customers={customers}
           vehicles={vehicles}
           hideSubmitButton
           isSubmitting={createSubmitting}
-          onSubmit={(payload) => createMutation.mutate(payload as any)}
+          onSubmit={(payload) => createMutation.mutate(payload as CreateAppointmentDto)}
         />
       </FormModal>
 
@@ -373,7 +401,10 @@ export function SchedulePage() {
             hideSubmitButton
             isSubmitting={editSubmitting}
             onSubmit={(payload) =>
-              updateMutation.mutate({ id: selectedAppointment.id, payload: payload as any })
+              updateMutation.mutate({
+                id: selectedAppointment.id,
+                payload: payload as UpdateAppointmentDto,
+              })
             }
             onDelete={async () => {
               const ok = await confirm({
@@ -458,15 +489,6 @@ export function SchedulePage() {
           selectedDate={selectedDate}
           onSelectedDateChange={setSelectedDate}
           onVisibleRangeChange={setVisibleRange}
-          onCreateAppointment={(startDate) => {
-            const end = new Date(startDate.getTime() + 60 * 60 * 1000)
-            setCreateError(undefined)
-            setCreateModal({
-              open: true,
-              startLocal: toLocalDateTimeInput(startDate),
-              endLocal: toLocalDateTimeInput(end),
-            })
-          }}
           onEventClick={(appointment) => {
             setEditError(undefined)
             setEditModal({ open: true, appointment })

@@ -1,14 +1,12 @@
-import { Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { applyInspectionTemplateToWorkOrderRequest, getWorkOrderInspectionsRequest } from '@/features/workOrderInspections/api/work-order-inspections-api'
 import { ApplyInspectionTemplateDialog } from '@/features/workOrderInspections/components/apply-inspection-template-dialog'
 import { InspectionCard } from '@/features/workOrderInspections/components/inspection-card'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
+import { WorkOrderTabToolbar } from '@/features/workOrders/components/work-order-tab-toolbar'
 
 export function InspectionsTab({ workOrderId }: { workOrderId: string }) {
   const [search, setSearch] = useState('')
@@ -42,23 +40,13 @@ export function InspectionsTab({ workOrderId }: { workOrderId: string }) {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-2xl border bg-white p-3 shadow-sm">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar inspecciones..."
-              className="pl-9"
-            />
-          </div>
-          <Button onClick={() => setDialogOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Nueva inspección
-          </Button>
-        </div>
-      </div>
+      <WorkOrderTabToolbar
+        search={search}
+        onSearchChange={setSearch}
+        placeholder="Buscar inspecciones..."
+        onAction={() => setDialogOpen(true)}
+        actionLabel="Nueva inspección"
+      />
 
       {inspectionsQuery.isLoading ? <LoadingState label="Cargando inspecciones..." /> : null}
       {inspectionsQuery.error ? <ErrorState message={inspectionsQuery.error.message} /> : null}

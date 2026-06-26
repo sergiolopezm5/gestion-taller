@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,10 @@ import { StartTimerModal } from "../components/start-timer-modal";
 import { ActiveEntriesList } from "../components/active-entries-list";
 import { AdminCreateEntryDialog } from "../components/admin-create-entry-dialog";
 import { TimeEntriesTable } from "../components/time-entries-table";
+import { ListPageHeader } from "@/shared/ui/list-page-header";
+import { useCreateIntent } from "@/shared/hooks/use-create-intent";
+import { useMobileCreateActions } from "@/shared/ui/app-shell/mobile-create-actions";
+import { GLOBAL_CREATE_ACTIONS } from "@/shared/config/create-actions";
 
 const CAN_CLOCK_IN_ROLES = ["MECHANIC", "ADMIN", "SUPERADMIN"] as const;
 const MANAGEMENT_ROLES = [
@@ -35,6 +39,7 @@ function canManage(role: string | undefined): boolean {
 export function TimeTrackingPage() {
   const { user } = useAuth();
   const role = user?.role;
+  const createIntent = useCreateIntent("time-entry");
 
   const [startModalOpen, setStartModalOpen] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -58,6 +63,38 @@ export function TimeTrackingPage() {
 
   const myEntries = myEntriesQuery.data ?? [];
   const myActiveEntry = myEntries.find((e) => !e.finishedAt && e.userId === user?.userId) ?? null;
+  const canStartNow = canClockIn(role) && !myActiveEntry;
+  const canCreateManual = canManage(role);
+
+  const mobileCreateActions = useMemo(() => {
+    if (canStartNow) {
+      return [{ intent: "time-entry" as const, prefill: { mode: "start" } }];
+    }
+    if (canCreateManual) {
+      return [{ intent: "time-entry" as const, prefill: { mode: "manual" } }];
+    }
+    return GLOBAL_CREATE_ACTIONS;
+  }, [canCreateManual, canStartNow]);
+
+  useMobileCreateActions(mobileCreateActions);
+
+  const requestedMode = createIntent.params.get("mode");
+  const requestedStart =
+    createIntent.requested &&
+    canStartNow &&
+    (requestedMode === null || requestedMode === "start");
+  const requestedManual =
+    createIntent.requested &&
+    canCreateManual &&
+    (requestedMode === "manual" ||
+      (requestedMode === null && !canStartNow));
+  const unsupportedRequest =
+    createIntent.requested && !requestedStart && !requestedManual;
+  const clearCreateIntent = createIntent.clear;
+
+  useEffect(() => {
+    if (unsupportedRequest) clearCreateIntent();
+  }, [clearCreateIntent, unsupportedRequest]);
 
   const isLoading = myEntriesQuery.isLoading || allEntriesQuery.isLoading;
   const isError = myEntriesQuery.isError || allEntriesQuery.isError;
@@ -67,37 +104,34 @@ export function TimeTrackingPage() {
 
   return (
     <PageContainer>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">Ticajes</h1>
-            <p className="text-sm text-muted-foreground">
-              Registro de tiempo en vehículos
-            </p>
-          </div>
-          <div className="flex gap-2">
-            {canManage(role) && (
-              <Button
-                variant="outline"
-                className="gap-2"
-                onClick={() => setCreateDialogOpen(true)}
-              >
-                <Plus className="h-4 w-4" />
-                Crear ticaje
-              </Button>
-            )}
-            {canClockIn(role) && !myActiveEntry && (
-              <Button
-                className="gap-2"
-                onClick={() => setStartModalOpen(true)}
-              >
-                <Plus className="h-4 w-4" />
-                Iniciar ticaje
-              </Button>
-            )}
-          </div>
-        </div>
+      <div className="space-y-4 md:space-y-6">
+        <ListPageHeader
+          title="Ticajes"
+          description="Registro de tiempo en vehículos"
+          desktopAction={
+            <div className="flex gap-2">
+              {canManage(role) && (
+                <Button
+                  variant="outline"
+                  className="gap-2"
+                  onClick={() => createIntent.request({ mode: "manual" })}
+                >
+                  <Plus className="h-4 w-4" />
+                  Crear ticaje
+                </Button>
+              )}
+              {canClockIn(role) && !myActiveEntry && (
+                <Button
+                  className="gap-2"
+                  onClick={() => createIntent.request({ mode: "start" })}
+                >
+                  <Plus className="h-4 w-4" />
+                  Iniciar ticaje
+                </Button>
+              )}
+            </div>
+          }
+        />
 
         {/* My active timer - for mechanics and admins who can clock in */}
         {canClockIn(role) && (
@@ -155,14 +189,18 @@ export function TimeTrackingPage() {
 
       {/* Modals */}
       <StartTimerModal
-        open={startModalOpen}
-        onOpenChange={setStartModalOpen}
+        open={startModalOpen || requestedStart}
+        onOpenChange={(open) => {
+          setStartModalOpen(open);
+          if (!open) createIntent.clear();
+        }}
       />
 
       <AdminCreateEntryDialog
-        open={createDialogOpen || Boolean(editingEntry)}
+        open={createDialogOpen || Boolean(editingEntry) || requestedManual}
         onOpenChange={(v) => {
           if (!v) {
+            createIntent.clear();
             setCreateDialogOpen(false);
             setEditingEntry(null);
             setLinkServiceEntry(null);

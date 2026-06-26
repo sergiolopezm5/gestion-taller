@@ -41,7 +41,7 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm text-muted-foreground opacity-80 transition-opacity hover:opacity-100 focus:outline-none focus:ring-1 focus:ring-ring">
+      <DialogPrimitive.Close className="absolute right-2 top-2 inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-md text-muted-foreground opacity-80 transition-colors hover:bg-accent hover:text-accent-foreground hover:opacity-100 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:right-4 md:top-4 md:h-8 md:w-8">
         <X className="h-4 w-4" />
         <span className="sr-only">Cerrar</span>
       </DialogPrimitive.Close>
@@ -56,7 +56,13 @@ const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 DialogHeader.displayName = 'DialogHeader'
 
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('flex flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-end', className)} {...props} />
+  <div
+    className={cn(
+      'flex flex-col-reverse gap-2 border-t px-6 pb-[calc(1rem+var(--safe-area-bottom))] pt-4 sm:flex-row sm:items-center sm:justify-end md:py-4',
+      className,
+    )}
+    {...props}
+  />
 )
 DialogFooter.displayName = 'DialogFooter'
 

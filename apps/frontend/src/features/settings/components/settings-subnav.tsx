@@ -6,27 +6,44 @@ import { cn } from "@/lib/utils";
 
 export function SettingsSubnav() {
   const { user } = useAuth();
+  const visibleGroups = SETTINGS_NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter(
+      (item) =>
+        !item.requiredRoles ||
+        hasRequiredRole(user?.role, item.requiredRoles),
+    ),
+  })).filter((group) => group.items.length > 0);
 
   return (
-    <nav className="space-y-6 p-4 md:p-5">
-      {SETTINGS_NAV_GROUPS.map((group) => {
-        const visibleItems = group.items.filter(
-          (item) =>
-            !item.requiredRoles ||
-            hasRequiredRole(user?.role, item.requiredRoles),
-        );
+    <>
+      <nav className="scrollbar-hide flex gap-2 overflow-x-auto px-3 py-2 md:hidden">
+        {visibleGroups.flatMap((group) => group.items).map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            className={({ isActive }) =>
+              cn(
+                "flex min-h-11 shrink-0 touch-manipulation items-center rounded-lg px-3 text-sm font-medium",
+                isActive
+                  ? "bg-slate-100 text-slate-900"
+                  : "text-slate-700 active:bg-slate-50",
+              )
+            }
+          >
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
 
-        if (visibleItems.length === 0) {
-          return null;
-        }
-
-        return (
+      <nav className="hidden space-y-6 p-5 md:block">
+        {visibleGroups.map((group) => (
           <section key={group.title} className="space-y-2">
             <p className="px-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               {group.title}
             </p>
             <div className="space-y-1">
-              {visibleItems.map((item) => (
+              {group.items.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -44,8 +61,8 @@ export function SettingsSubnav() {
               ))}
             </div>
           </section>
-        );
-      })}
-    </nav>
+        ))}
+      </nav>
+    </>
   );
 }

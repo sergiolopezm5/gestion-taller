@@ -36,6 +36,7 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/ui/states";
 import { useAppAlert } from "@/shared/ui/use-app-alert";
 import { cn } from "@/lib/utils";
+import { getInventorySettingsRequest } from "@/features/inventory/api/inventory-api";
 
 function SortableServiceCard({
   service,
@@ -117,6 +118,10 @@ export function ServicesTab({
     queryKey: queryKeys.workOrderParts(workOrderId),
     queryFn: () => getWorkOrderPartsRequest(workOrderId),
     enabled: Boolean(workOrderId),
+  });
+  const inventorySettingsQuery = useQuery({
+    queryKey: queryKeys.inventorySettings,
+    queryFn: getInventorySettingsRequest,
   });
 
   const createDefaultServiceMutation = useMutation({
@@ -276,6 +281,8 @@ export function ServicesTab({
         onOpenLaborPanel(nextService.id, labor)
       }
       onEditPart={(part) => onOpenPartPanel({ part })}
+      onCreatePart={(serviceId) => onOpenPartPanel({ serviceId })}
+      taxPercent={inventorySettingsQuery.data?.defaultTaxPercent ?? 0}
     />
   );
 

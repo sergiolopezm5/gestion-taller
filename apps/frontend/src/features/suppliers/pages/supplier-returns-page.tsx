@@ -12,6 +12,7 @@ import { SupplierReturnsList } from "@/features/supplierReturns/components/suppl
 import type { SupplierReturn } from "@/features/supplierReturns/model/types";
 import { InventoryTabShell } from "@/features/inventory/components/inventory-tab-shell";
 import { queryKeys } from "@/shared/api/query-keys";
+import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 
 export function SupplierReturnsPage() {
@@ -22,6 +23,8 @@ export function SupplierReturnsPage() {
   const [editingReturn, setEditingReturn] = useState<SupplierReturn | null>(
     null,
   );
+  const { requested: createRequested, clear: clearCreateIntent } =
+    useCreateIntent("supplier-return");
 
   const returnsQuery = useQuery({
     queryKey: queryKeys.supplierReturns,
@@ -60,18 +63,22 @@ export function SupplierReturnsPage() {
   return (
     <>
       <SupplierReturnEditorDialog
-        open={isDialogOpen}
+        open={isDialogOpen || createRequested}
         canWrite={canWrite}
-        item={editingReturn}
+        item={createRequested ? null : editingReturn}
         onOpenChange={(open) => {
           setIsDialogOpen(open);
-          if (!open) setEditingReturn(null);
+          if (!open) {
+            setEditingReturn(null);
+            clearCreateIntent();
+          }
         }}
       />
 
       <InventoryTabShell
         title="Devoluciones a proveedor"
         description="Documento físico de salida que ajusta stock al confirmarse."
+        mobileCompact
       >
         <SupplierReturnsList
           items={returnsQuery.data ?? []}

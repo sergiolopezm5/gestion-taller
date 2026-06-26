@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -14,6 +14,7 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import { cn } from '@/lib/utils'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import type { KanbanColumnBase, KanbanCommitMeta, KanbanItemsByColumn } from '@/shared/ui/kanban/types'
 
 type KanbanBoardProps<TColumn extends KanbanColumnBase, TItem> = {
@@ -39,20 +40,18 @@ export function KanbanBoard<TColumn extends KanbanColumnBase, TItem>({
   disabled = false,
   className,
 }: KanbanBoardProps<TColumn, TItem>) {
+  const isMobile = useIsMobile()
+  const pointerSensor = useSensor(PointerSensor, {
+    activationConstraint: { delay: 200, tolerance: 6 },
+  })
+  const touchSensor = useSensor(TouchSensor, {
+    activationConstraint: { delay: 350, tolerance: 8 },
+  })
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: { delay: 200, tolerance: 6 },
-    }),
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: 250, tolerance: 8 },
-    }),
+    isMobile ? touchSensor : pointerSensor,
   )
   const [activeId, setActiveId] = useState<string | null>(null)
   const [dragStartSnapshot, setDragStartSnapshot] = useState<KanbanItemsByColumn<TItem> | null>(null)
-
-  useEffect(() => {
-    if (activeId == null) setDragStartSnapshot(null)
-  }, [activeId])
 
   const activeItem = useMemo(() => {
     if (!activeId) return null
@@ -137,7 +136,14 @@ export function KanbanBoard<TColumn extends KanbanColumnBase, TItem>({
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
-      <div className={cn('flex h-full gap-4 overflow-x-auto pb-2', className)}>{columns.map((column) => renderColumn({ column, items: itemsByColumn[column.id] ?? [] }))}</div>
+      <div
+        className={cn(
+          'flex h-full gap-3 overflow-x-auto overscroll-x-contain [touch-action:pan-x_pan-y] [-webkit-overflow-scrolling:touch] md:gap-4 md:pb-2',
+          className,
+        )}
+      >
+        {columns.map((column) => renderColumn({ column, items: itemsByColumn[column.id] ?? [] }))}
+      </div>
       <DragOverlay>{activeItem && renderOverlayCard ? renderOverlayCard(activeItem) : null}</DragOverlay>
     </DndContext>
   )

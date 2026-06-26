@@ -5,6 +5,10 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { requireDecimal, toDecimal } from '../common/utils/decimal.util';
+import {
+  assertPercentRange,
+  assertXorValues,
+} from '../inventory/lib/inventory-stock.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { CreateServiceTemplateDto } from './dto/create-service-template.dto';
@@ -98,6 +102,7 @@ export class ServiceTemplatesService {
               estimatedMinutes: labor.estimatedMinutes,
               billedMinutes: labor.billedMinutes,
               rateSnapshot: labor.rateSnapshot,
+              discountPercent: labor.discountPercent,
               discountAmount: labor.discountAmount,
             }),
           ),
@@ -171,6 +176,12 @@ export class ServiceTemplatesService {
   ) {
     await this.ensureTemplateExists(tenantId, templateId);
 
+    const pricing = this.resolveLaborDiscount({
+      billedMinutes: dto.billedMinutes,
+      rateSnapshot: dto.rateSnapshot,
+      discountPercent: dto.discountPercent,
+      discountAmount: dto.discountAmount,
+    });
     const prisma = this.prisma as any;
     return prisma.serviceTemplateLabor.create({
       data: TenantPrisma.createData(tenantId, {
@@ -180,7 +191,8 @@ export class ServiceTemplatesService {
         estimatedMinutes: dto.estimatedMinutes ?? null,
         billedMinutes: dto.billedMinutes ?? null,
         rateSnapshot: toDecimal(dto.rateSnapshot),
-        discountAmount: this.normalizeDiscount(dto.discountAmount),
+        discountPercent: pricing.discountPercent,
+        discountAmount: pricing.discountAmount,
       }),
     });
   }
@@ -191,7 +203,42 @@ export class ServiceTemplatesService {
     laborId: string,
     dto: UpdateServiceTemplateLaborDto,
   ) {
-    await this.ensureLaborBelongsToTemplate(tenantId, templateId, laborId);
+    const currentLabor = await this.ensureLaborBelongsToTemplate(
+      tenantId,
+      templateId,
+      laborId,
+    );
+    const shouldRecalculateDiscount =
+      dto.billedMinutes !== undefined ||
+      dto.rateSnapshot !== undefined ||
+      dto.discountPercent !== undefined ||
+      dto.discountAmount !== undefined;
+    const pricing = shouldRecalculateDiscount
+      ? this.resolveLaborDiscount({
+          billedMinutes:
+            dto.billedMinutes !== undefined
+              ? dto.billedMinutes
+              : currentLabor.billedMinutes,
+          rateSnapshot:
+            dto.rateSnapshot !== undefined
+              ? dto.rateSnapshot
+              : currentLabor.rateSnapshot,
+          discountPercent:
+            dto.discountPercent !== undefined
+              ? dto.discountPercent
+              : dto.discountAmount !== undefined
+                ? null
+                : currentLabor.discountPercent,
+          discountAmount:
+            dto.discountAmount !== undefined
+              ? dto.discountAmount
+              : dto.discountPercent !== undefined
+                ? null
+                : currentLabor.discountPercent !== null
+                  ? null
+                  : currentLabor.discountAmount,
+        })
+      : null;
 
     const prisma = this.prisma as any;
     await prisma.serviceTemplateLabor.updateMany({
@@ -202,8 +249,11 @@ export class ServiceTemplatesService {
         ...(dto.estimatedMinutes !== undefined ? { estimatedMinutes: dto.estimatedMinutes ?? null } : {}),
         ...(dto.billedMinutes !== undefined ? { billedMinutes: dto.billedMinutes ?? null } : {}),
         ...(dto.rateSnapshot !== undefined ? { rateSnapshot: toDecimal(dto.rateSnapshot) } : {}),
-        ...(dto.discountAmount !== undefined
-          ? { discountAmount: this.normalizeDiscount(dto.discountAmount) }
+        ...(pricing
+          ? {
+              discountPercent: pricing.discountPercent,
+              discountAmount: pricing.discountAmount,
+            }
           : {}),
       },
     });
@@ -472,11 +522,59 @@ export class ServiceTemplatesService {
     };
   }
 
-  private normalizeDiscount(value?: string | Prisma.Decimal | null) {
+  private normalizeDiscount(value?: string | number | Prisma.Decimal | null) {
     const discount = toDecimal(value) ?? new Prisma.Decimal(0);
     if (discount.lessThan(0)) {
       throw new BadRequestException('discountAmount cannot be negative');
     }
     return discount;
+  }
+
+  private resolveLaborDiscount({
+    billedMinutes,
+    rateSnapshot,
+    discountPercent,
+    discountAmount,
+  }: {
+    billedMinutes: number | null | undefined;
+    rateSnapshot: Prisma.Decimal | string | number | null | undefined;
+    discountPercent: Prisma.Decimal | string | number | null | undefined;
+    discountAmount: Prisma.Decimal | string | number | null | undefined;
+  }) {
+    assertPercentRange(discountPercent, 'discountPercent');
+    assertXorValues(
+      discountPercent,
+      discountAmount,
+      'discountPercent',
+      'discountAmount',
+    );
+
+    const rate = toDecimal(rateSnapshot);
+    const amount = this.normalizeDiscount(discountAmount);
+    if (!rate || billedMinutes === null || billedMinutes === undefined) {
+      return {
+        discountPercent: toDecimal(discountPercent),
+        discountAmount: amount,
+      };
+    }
+
+    const base = new Prisma.Decimal(billedMinutes).div(60).mul(rate);
+    let percent = toDecimal(discountPercent);
+    if (!percent && discountAmount !== null && discountAmount !== undefined) {
+      percent = base.greaterThan(0)
+        ? Prisma.Decimal.min(
+            new Prisma.Decimal(100),
+            amount.div(base).mul(100),
+          ).toDecimalPlaces(2)
+        : null;
+    }
+
+    return {
+      discountPercent: percent,
+      discountAmount: base
+        .mul(percent ?? new Prisma.Decimal(0))
+        .div(100)
+        .toDecimalPlaces(2),
+    };
   }
 }

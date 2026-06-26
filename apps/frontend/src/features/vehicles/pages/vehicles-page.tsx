@@ -15,12 +15,15 @@ import { VehicleList } from "@/features/vehicles/components/vehicle-list";
 import type { Vehicle } from "@/features/vehicles/model/types";
 import { FormModal } from "@/shared/ui/form-modal";
 import { PageContainer } from "@/shared/ui/page-container";
+import { ListPageHeader } from "@/shared/ui/list-page-header";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
+import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 
 export function VehiclesPage() {
   const { user } = useAuth();
   const canWrite = canWriteAdminFeatures(user?.role);
   const queryClient = useQueryClient();
+  const createIntent = useCreateIntent("vehicle");
 
   const [filterCustomerId, setFilterCustomerId] = useState("");
   const [search, setSearch] = useState("");
@@ -69,21 +72,22 @@ export function VehiclesPage() {
 
   return (
     <PageContainer className="space-y-4">
-      <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <h1 className="text-2xl font-semibold">Vehículos</h1>
-
-        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+      <ListPageHeader
+        title="Vehículos"
+        controls={
+          <>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar matrícula, marca, bastidor..."
-            className="rounded-md border bg-background px-3 py-2 text-sm md:w-64"
+            className="h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm md:h-9 md:w-64 md:flex-none"
           />
 
           <select
             value={filterCustomerId}
             onChange={(e) => setFilterCustomerId(e.target.value)}
-            className="rounded-md border bg-background px-3 py-2 text-sm md:w-56"
+            aria-label="Filtrar por cliente"
+            className="h-11 min-w-0 max-w-[42%] rounded-md border bg-background px-2 text-sm md:h-9 md:w-56 md:max-w-none"
           >
             <option value="">Todos los clientes</option>
             {customers.map((customer) => (
@@ -93,23 +97,27 @@ export function VehiclesPage() {
             ))}
           </select>
 
-          {canWrite ? (
+          </>
+        }
+        desktopAction={
+          canWrite ? (
             <Button
-              onClick={() => setIsCreateOpen(true)}
+              onClick={() => createIntent.request()}
               disabled={customers.length === 0}
             >
               Nuevo vehículo
             </Button>
-          ) : null}
-        </div>
-      </header>
+          ) : null
+        }
+      />
 
       {/* Create modal */}
       <FormModal
-        open={isCreateOpen}
+        open={isCreateOpen || createIntent.requested}
         onOpenChange={(open) => {
           setIsCreateOpen(open);
           if (!open) {
+            createIntent.clear();
             setCreateError(undefined);
             setIsCreateSubmitting(false);
           }
@@ -128,6 +136,7 @@ export function VehiclesPage() {
           hideSubmitButton
           onSuccess={() => {
             setIsCreateOpen(false);
+            createIntent.clear();
             setCreateError(undefined);
           }}
           onSubmittingChange={setIsCreateSubmitting}

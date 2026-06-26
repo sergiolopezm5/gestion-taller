@@ -7,6 +7,7 @@ import { CreateSupplierForm } from "@/features/suppliers/components/create-suppl
 import { SuppliersList } from "@/features/suppliers/components/suppliers-list";
 import { InventoryTabShell } from "@/features/inventory/components/inventory-tab-shell";
 import { queryKeys } from "@/shared/api/query-keys";
+import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { FormModal } from "@/shared/ui/form-modal";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 
@@ -17,6 +18,8 @@ export function SuppliersListPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>();
   const [submitDisabled, setSubmitDisabled] = useState(true);
+  const { requested: createRequested, clear: clearCreateIntent } =
+    useCreateIntent("supplier");
 
   const suppliersQuery = useQuery({
     queryKey: queryKeys.suppliers("all"),
@@ -35,12 +38,14 @@ export function SuppliersListPage() {
     <InventoryTabShell
       title="Listado de proveedores"
       description="Base de proveedores disponible para compras, albaranes y facturas."
+      mobileCompact
     >
       <FormModal
-        open={isCreateOpen}
+        open={isCreateOpen || createRequested}
         onOpenChange={(open) => {
           setIsCreateOpen(open);
           if (!open) {
+            clearCreateIntent();
             setErrorMessage(undefined);
             setIsSubmitting(false);
           }
@@ -63,6 +68,7 @@ export function SuppliersListPage() {
             hideSubmitButton
             onSuccess={() => {
               setIsCreateOpen(false);
+              clearCreateIntent();
               setErrorMessage(undefined);
               setIsSubmitting(false);
             }}

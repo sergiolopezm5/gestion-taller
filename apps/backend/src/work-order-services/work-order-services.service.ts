@@ -7,6 +7,10 @@ import {
 import { Prisma } from '@prisma/client';
 import { normalizeTags } from '../common/utils/tags.util';
 import { decimalMinZero, requireDecimal, toDecimal } from '../common/utils/decimal.util';
+import {
+  assertPercentRange,
+  assertXorValues,
+} from '../inventory/lib/inventory-stock.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { WorkOrderTagColorKey } from '../work-orders/dto/update-work-order-tags.dto';
@@ -110,6 +114,13 @@ export class WorkOrderServicesService {
       });
 
       for (const [index, labor] of template.labors.entries()) {
+        const laborPricing = this.resolveLaborPricing({
+          billedMinutes: labor.billedMinutes,
+          rateSnapshot: labor.rateSnapshot,
+          discountPercent: labor.discountPercent,
+          discountAmount:
+            labor.discountPercent !== null ? null : labor.discountAmount,
+        });
         await tx.workOrderServiceLabor.create({
           data: TenantPrisma.createData(tenantId, {
             workOrderId,
@@ -124,11 +135,9 @@ export class WorkOrderServicesService {
             estimatedMinutes: labor.estimatedMinutes,
             billedMinutes: labor.billedMinutes,
             rateSnapshot: labor.rateSnapshot,
-            discountAmount: labor.discountAmount,
-            subtotalSnapshot: this.calculateFlatSubtotal(
-              labor.rateSnapshot,
-              labor.discountAmount,
-            ),
+            discountPercent: laborPricing.discountPercent,
+            discountAmount: laborPricing.discountAmount,
+            subtotalSnapshot: laborPricing.subtotal,
           }),
         });
       }
@@ -136,6 +145,11 @@ export class WorkOrderServicesService {
       const allowNegativeStock = await this.getAllowNegativeStock(tenantId, tx);
 
       for (const [index, part] of template.parts.entries()) {
+        const partPricing = this.resolveTemplatePartPricing({
+          quantity: part.quantity,
+          unitPriceSnapshot: part.unitPriceSnapshot,
+          discountAmount: part.discountAmount,
+        });
         const baseData = {
           workOrderId,
           serviceId: createdService.id,
@@ -143,12 +157,11 @@ export class WorkOrderServicesService {
           position: index,
           quantity: part.quantity,
           unitPriceSnapshot: part.unitPriceSnapshot,
-          discountAmount: part.discountAmount,
-          subtotalSnapshot: this.calculatePartSubtotal({
-            quantity: part.quantity,
-            unitPriceSnapshot: part.unitPriceSnapshot,
-            discountAmount: part.discountAmount,
-          }),
+          discountAmount: partPricing.discountAmount,
+          subtotalSnapshot: partPricing.subtotal,
+          saleUnitPriceSnapshot: part.unitPriceSnapshot,
+          saleDiscountPercent: partPricing.discountPercent,
+          saleDiscountAmount: partPricing.discountAmount,
           tags: [],
           tagColors: {},
         };
@@ -283,6 +296,7 @@ export class WorkOrderServicesService {
               estimatedMinutes: labor.estimatedMinutes,
               billedMinutes: labor.billedMinutes,
               rateSnapshot: labor.rateSnapshot,
+              discountPercent: labor.discountPercent,
               discountAmount: labor.discountAmount,
             }),
           ),
@@ -477,6 +491,12 @@ export class WorkOrderServicesService {
 
       const tags = normalizeTags(dto.tags);
       const tagColors = this.normalizeTagColorsMap(dto.tagColors, tags);
+      const laborPricing = this.resolveLaborPricing({
+        billedMinutes: dto.billedMinutes,
+        rateSnapshot: dto.rateSnapshot,
+        discountPercent: dto.discountPercent,
+        discountAmount: dto.discountAmount,
+      });
 
       return tx.workOrderServiceLabor.create({
         data: TenantPrisma.createData(tenantId, {
@@ -492,8 +512,9 @@ export class WorkOrderServicesService {
           estimatedMinutes: dto.estimatedMinutes ?? null,
           billedMinutes: dto.billedMinutes ?? null,
           rateSnapshot: toDecimal(dto.rateSnapshot),
-          discountAmount: toDecimal(dto.discountAmount),
-          subtotalSnapshot: toDecimal(dto.subtotalSnapshot),
+          discountPercent: laborPricing.discountPercent,
+          discountAmount: laborPricing.discountAmount,
+          subtotalSnapshot: laborPricing.subtotal,
         }),
         include: this.laborInclude(),
       });
@@ -556,6 +577,38 @@ export class WorkOrderServicesService {
       ? await this.countLaborsInScope(tenantId, workOrderId, nextServiceId)
       : (dto.position ?? currentLabor.position);
 
+    const shouldRecalculateSubtotal =
+      dto.billedMinutes !== undefined ||
+      dto.rateSnapshot !== undefined ||
+      dto.discountPercent !== undefined ||
+      dto.discountAmount !== undefined;
+    const nextBilledMinutes =
+      dto.billedMinutes !== undefined ? dto.billedMinutes : currentLabor.billedMinutes;
+    const nextRateSnapshot =
+      dto.rateSnapshot !== undefined ? dto.rateSnapshot : currentLabor.rateSnapshot;
+    const nextDiscountPercent =
+      dto.discountPercent !== undefined
+        ? dto.discountPercent
+        : dto.discountAmount !== undefined
+          ? null
+          : currentLabor.discountPercent;
+    const nextDiscountAmount =
+      dto.discountAmount !== undefined
+        ? dto.discountAmount
+        : dto.discountPercent !== undefined
+          ? null
+          : currentLabor.discountPercent !== null
+            ? null
+            : currentLabor.discountAmount;
+    const laborPricing = shouldRecalculateSubtotal
+      ? this.resolveLaborPricing({
+          billedMinutes: nextBilledMinutes,
+          rateSnapshot: nextRateSnapshot,
+          discountPercent: nextDiscountPercent,
+          discountAmount: nextDiscountAmount,
+        })
+      : null;
+
     await this.prisma.workOrderServiceLabor.updateMany({
       where: TenantPrisma.where(tenantId, { id: laborId, workOrderId }),
       data: {
@@ -570,11 +623,16 @@ export class WorkOrderServicesService {
         ...(dto.estimatedMinutes !== undefined ? { estimatedMinutes: dto.estimatedMinutes ?? null } : {}),
         ...(dto.billedMinutes !== undefined ? { billedMinutes: dto.billedMinutes ?? null } : {}),
         ...(dto.rateSnapshot !== undefined ? { rateSnapshot: toDecimal(dto.rateSnapshot) } : {}),
-        ...(dto.discountAmount !== undefined
-          ? { discountAmount: toDecimal(dto.discountAmount) }
+        ...(laborPricing
+          ? {
+              discountPercent: laborPricing.discountPercent,
+              discountAmount: laborPricing.discountAmount,
+            }
           : {}),
-        ...(dto.subtotalSnapshot !== undefined
-          ? { subtotalSnapshot: toDecimal(dto.subtotalSnapshot) }
+        ...(shouldRecalculateSubtotal
+          ? {
+              subtotalSnapshot: laborPricing?.subtotal ?? null,
+            }
           : {}),
       },
     });
@@ -752,6 +810,10 @@ export class WorkOrderServicesService {
         position: true,
         tags: true,
         tagColors: true,
+        billedMinutes: true,
+        rateSnapshot: true,
+        discountPercent: true,
+        discountAmount: true,
       },
     });
 
@@ -811,20 +873,65 @@ export class WorkOrderServicesService {
     });
   }
 
-  private calculateFlatSubtotal(
-    rateSnapshot: Prisma.Decimal | string | number | null | undefined,
-    discountAmount: Prisma.Decimal | string | number | null | undefined,
-  ) {
+  private resolveLaborPricing({
+    billedMinutes,
+    rateSnapshot,
+    discountPercent,
+    discountAmount,
+  }: {
+    billedMinutes: number | null | undefined;
+    rateSnapshot: Prisma.Decimal | string | number | null | undefined;
+    discountPercent: Prisma.Decimal | string | number | null | undefined;
+    discountAmount: Prisma.Decimal | string | number | null | undefined;
+  }) {
+    assertPercentRange(discountPercent, 'discountPercent');
+    assertXorValues(
+      discountPercent,
+      discountAmount,
+      'discountPercent',
+      'discountAmount',
+    );
+
     const rate = toDecimal(rateSnapshot);
-    if (!rate) {
-      return null;
+    if (!rate || billedMinutes === null || billedMinutes === undefined) {
+      return {
+        discountPercent: toDecimal(discountPercent),
+        discountAmount: toDecimal(discountAmount) ?? new Prisma.Decimal(0),
+        subtotal: null,
+      };
     }
 
-    const discount = toDecimal(discountAmount) ?? new Prisma.Decimal(0);
-    return decimalMinZero(rate.minus(discount));
+    const hours = new Prisma.Decimal(billedMinutes).div(60);
+    const base = hours.mul(rate);
+    let percent = toDecimal(discountPercent);
+
+    if (!percent && discountAmount !== null && discountAmount !== undefined) {
+      const legacyAmount = toDecimal(discountAmount) ?? new Prisma.Decimal(0);
+      percent = base.greaterThan(0)
+        ? Prisma.Decimal.min(
+            new Prisma.Decimal(100),
+            Prisma.Decimal.max(
+              new Prisma.Decimal(0),
+              legacyAmount.div(base).mul(100),
+            ),
+          ).toDecimalPlaces(2)
+        : null;
+    }
+
+    const resolvedPercent = percent ?? new Prisma.Decimal(0);
+    const resolvedAmount = base
+      .mul(resolvedPercent)
+      .div(100)
+      .toDecimalPlaces(2);
+
+    return {
+      discountPercent: percent,
+      discountAmount: resolvedAmount,
+      subtotal: decimalMinZero(base.minus(resolvedAmount)),
+    };
   }
 
-  private calculatePartSubtotal({
+  private resolveTemplatePartPricing({
     quantity,
     unitPriceSnapshot,
     discountAmount,
@@ -834,13 +941,32 @@ export class WorkOrderServicesService {
     discountAmount: Prisma.Decimal | string | number | null | undefined;
   }) {
     const unitPrice = toDecimal(unitPriceSnapshot);
+    const legacyAmount = toDecimal(discountAmount) ?? new Prisma.Decimal(0);
     if (!unitPrice) {
-      return null;
+      return {
+        discountPercent: null,
+        discountAmount: legacyAmount,
+        subtotal: null,
+      };
     }
 
-    const qty = requireDecimal(quantity, 'quantity');
-    const discount = toDecimal(discountAmount) ?? new Prisma.Decimal(0);
-    return decimalMinZero(unitPrice.mul(qty).minus(discount));
+    const base = requireDecimal(quantity, 'quantity').mul(unitPrice);
+    const discountPercent = base.greaterThan(0)
+      ? Prisma.Decimal.min(
+          new Prisma.Decimal(100),
+          legacyAmount.div(base).mul(100),
+        ).toDecimalPlaces(2)
+      : null;
+    const resolvedAmount = base
+      .mul(discountPercent ?? new Prisma.Decimal(0))
+      .div(100)
+      .toDecimalPlaces(2);
+
+    return {
+      discountPercent,
+      discountAmount: resolvedAmount,
+      subtotal: decimalMinZero(base.minus(resolvedAmount)),
+    };
   }
 
   private normalizeTagColorsMap(value?: Prisma.JsonValue | Record<string, string> | null, tags: string[] = []) {

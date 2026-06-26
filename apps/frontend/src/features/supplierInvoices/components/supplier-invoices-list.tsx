@@ -37,7 +37,7 @@ export function SupplierInvoicesList({
       <EmptyState
         title="Sin facturas de proveedor"
         subtitle="Crea una factura y vincula sus albaranes."
-        action={canWrite ? <Button onClick={onCreate}>Nueva factura</Button> : undefined}
+        action={canWrite && !isMobile ? <Button onClick={onCreate}>Nueva factura</Button> : undefined}
       />
     )
   }
@@ -45,7 +45,6 @@ export function SupplierInvoicesList({
   if (isMobile) {
     return (
       <div className="space-y-2">
-        {canWrite ? <Button onClick={onCreate}>Nueva factura</Button> : null}
         {items.map((item) => (
           <div
             key={item.id}

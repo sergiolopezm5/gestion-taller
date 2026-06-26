@@ -19,12 +19,14 @@ import {
   type MaterialFormState,
 } from '@/features/materials/lib/material-form'
 import { MaterialFormFields } from '@/features/materials/components/material-form-fields'
+import type { Material } from '@/features/materials/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
 
 export function CreateMaterialForm({
   formId = 'create-material-form',
   hideSubmitButton = false,
   mode,
+  initialName,
   onSuccess,
   onSubmittingChange,
   onErrorMessageChange,
@@ -32,12 +34,16 @@ export function CreateMaterialForm({
   formId?: string
   hideSubmitButton?: boolean
   mode: MaterialFormMode
-  onSuccess?: () => void
+  initialName?: string
+  onSuccess?: (material: Material) => void
   onSubmittingChange?: (isSubmitting: boolean) => void
   onErrorMessageChange?: (message?: string) => void
 }) {
   const queryClient = useQueryClient()
-  const [form, setForm] = useState<MaterialFormState>(() => createEmptyMaterialFormState(mode))
+  const [form, setForm] = useState<MaterialFormState>(() => ({
+    ...createEmptyMaterialFormState(mode),
+    name: initialName ?? '',
+  }))
   const [initialStock, setInitialStock] = useState('0')
   const previewPayload = getSkuPreviewRequestPayload(form)
   const deferredPreviewPayload = {
@@ -82,11 +88,11 @@ export function CreateMaterialForm({
 
       return material
     },
-    onSuccess: async () => {
+    onSuccess: async (material) => {
       setForm(createEmptyMaterialFormState(mode))
       setInitialStock('0')
       await invalidateMaterialQueries(queryClient)
-      onSuccess?.()
+      onSuccess?.(material)
     },
   })
 
@@ -99,9 +105,10 @@ export function CreateMaterialForm({
   }, [mutation.error, onErrorMessageChange])
 
   useEffect(() => {
-    setForm(createEmptyMaterialFormState(mode))
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setForm({ ...createEmptyMaterialFormState(mode), name: initialName ?? '' })
     setInitialStock('0')
-  }, [mode])
+  }, [mode, initialName])
 
   const skuValue = skuPreviewQuery.data?.sku ?? getSkuPreviewPlaceholder(mode)
   const skuHelperText = skuPreviewQuery.isFetching

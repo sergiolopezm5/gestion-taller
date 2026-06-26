@@ -7,6 +7,7 @@ import { InventoryTabShell } from '@/features/inventory/components/inventory-tab
 import { queryKeys } from '@/shared/api/query-keys'
 import { formatDateOnly, formatDecimal } from '@/shared/lib/format'
 import { formatVehicleDisplay, formatWorkOrderDisplay } from '@/shared/lib/procurement-display'
+import { useMobileDetailTopbar } from '@/shared/ui/app-shell/mobile-detail-topbar'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
 function getLineStatus(ordered: number, received: number, requested: number) {
@@ -27,6 +28,10 @@ export function SupplierPurchaseRequestDetailPage() {
     enabled: Boolean(id),
   })
 
+  useMobileDetailTopbar(
+    detailQuery.data?.internalNumber,
+  )
+
   if (!id) {
     return <ErrorState message="Falta el id de la solicitud." />
   }
@@ -45,6 +50,7 @@ export function SupplierPurchaseRequestDetailPage() {
     <InventoryTabShell
       title={`Solicitud ${request.internalNumber}`}
       description="Detalle de materiales solicitados, conversión y recepciones por línea."
+      mobileCompact
       actions={
         <Button variant="outline" onClick={() => navigate('/suppliers/purchase-requests')}>
           <ArrowLeft className="h-4 w-4" />

@@ -112,6 +112,8 @@ export type SuggestedSalePrice = {
   materialId: string
   supplierId: string | null
   suggestedSaleUnitPrice: number | null
+  suggestedNetUnitPrice: number | null
+  effectiveTaxPercent: number | null
 }
 
 export type PendingNormalizationMaterial = {

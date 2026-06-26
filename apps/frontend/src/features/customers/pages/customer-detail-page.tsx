@@ -18,6 +18,7 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { FormModal } from "@/shared/ui/form-modal";
 import { PageContainer } from "@/shared/ui/page-container";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
+import { useMobileDetailTopbar } from "@/shared/ui/app-shell/mobile-detail-topbar";
 
 const WO_STATUS_LABELS: Record<string, string> = {
   RECEIVED: "Recibida",
@@ -90,6 +91,7 @@ export function CustomerDetailPage() {
     queryFn: () => getCustomerRequest(id!),
     enabled: !!id,
   });
+  useMobileDetailTopbar(customerQuery.data?.name);
 
   const vehiclesQuery = useQuery({
     queryKey: queryKeys.vehicles({ customerId: id }),
@@ -147,20 +149,22 @@ export function CustomerDetailPage() {
     <PageContainer>
       <div className="space-y-5">
         {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div className="flex items-start gap-3">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => navigate("/customers")}
-              className="mt-0.5 shrink-0"
+              className="mt-0.5 hidden shrink-0 md:inline-flex"
             >
               <ArrowLeft className="mr-1 h-4 w-4" />
               Clientes
             </Button>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-semibold">{customer.name}</h1>
+                <h1 className="hidden text-xl font-semibold md:block">
+                  {customer.name}
+                </h1>
                 <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                   {customer.customerType === "COMPANY"
                     ? "Empresa"
@@ -185,7 +189,7 @@ export function CustomerDetailPage() {
           </div>
 
           {canWrite ? (
-            <div className="flex shrink-0 gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2">
               <Button size="sm" onClick={() => setIsEditOpen(true)}>
                 Editar
               </Button>

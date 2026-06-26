@@ -84,8 +84,8 @@ function SortableRow({
         <button
           type="button"
           className={cn(
-            'inline-flex h-7 w-7 items-center justify-center rounded-md border border-transparent transition hover:border-border hover:bg-white',
-            hideDragHandleUntilHover && 'opacity-0 group-hover:opacity-100',
+            'inline-flex h-11 w-11 touch-none items-center justify-center rounded-md border border-transparent transition hover:border-border hover:bg-white md:h-7 md:w-7',
+            hideDragHandleUntilHover && 'md:opacity-0 md:group-hover:opacity-100',
           )}
           {...attributes}
           {...listeners}
@@ -117,7 +117,7 @@ function SortableRow({
               row.onDelete?.()
             }}
             disabled={row.deleting}
-            className="text-lg leading-none text-muted-foreground hover:text-destructive"
+            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center text-lg leading-none text-muted-foreground hover:text-destructive md:h-7 md:w-7"
             aria-label="Eliminar fila"
           >
             <X className="h-4 w-4" />
@@ -131,9 +131,11 @@ function SortableRow({
 function SortableMobileCard({
   row,
   mobileCardRenderer,
+  showDelete,
 }: {
   row: TableRow
   mobileCardRenderer: (row: TableRow) => ReactNode
+  showDelete: boolean
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: row.id,
@@ -148,30 +150,33 @@ function SortableMobileCard({
           : undefined,
         transition,
       }}
-      className={cn('group relative', isDragging && 'z-10 opacity-80')}
+      className={cn('group relative bg-white', isDragging && 'z-10 opacity-80 shadow-lg')}
     >
-      <div className="relative rounded-lg border bg-card p-3 active:bg-muted/30">
+      <div className="relative min-h-20 active:bg-muted/30">
         <button
           type="button"
-          className="absolute left-1 top-1/2 -translate-y-1/2 touch-none p-1 text-muted-foreground"
+          className="absolute inset-y-0 left-0 flex w-11 touch-none items-center justify-center text-muted-foreground"
           {...attributes}
           {...listeners}
           aria-label="Reordenar fila"
         >
           <GripVertical className="h-4 w-4" />
         </button>
-        {row.onDelete ? (
+        {row.onDelete && showDelete ? (
           <button
             type="button"
             onClick={() => row.onDelete?.()}
             disabled={row.deleting}
-            className="absolute right-2 top-2 p-1 text-muted-foreground"
+            className="absolute right-0 top-0 flex h-11 w-11 touch-manipulation items-center justify-center text-muted-foreground"
             aria-label="Eliminar"
           >
             <X className="h-4 w-4" />
           </button>
         ) : null}
-        <div className="pl-5 pr-5" onClick={() => row.onClick?.()}>
+        <div
+          className={cn('min-h-20 py-3 pl-11 pr-3', showDelete && row.onDelete && 'pr-11')}
+          onClick={() => row.onClick?.()}
+        >
           {mobileCardRenderer(row)}
         </div>
       </div>
@@ -194,6 +199,7 @@ export function ReorderableEditableTable({
   allowHorizontalScrollFallback = true,
   responsiveMode = 'hide-secondary',
   mobileCardRenderer,
+  showMobileDelete = true,
 }: {
   title?: ReactNode
   icon?: ReactNode
@@ -210,6 +216,7 @@ export function ReorderableEditableTable({
   allowHorizontalScrollFallback?: boolean
   responsiveMode?: 'hide-secondary' | 'scroll' | 'expandable'
   mobileCardRenderer?: (row: TableRow) => ReactNode
+  showMobileDelete?: boolean
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
   const rowIds = rows.map((row) => row.id)
@@ -253,10 +260,10 @@ export function ReorderableEditableTable({
 
   if (isMobile && mobileCardRenderer) {
     return (
-      <div className="rounded-xl border bg-white">
-        <div className="space-y-2 p-2">
+      <div className="overflow-hidden rounded-xl border bg-white">
+        <div className="divide-y">
           {rows.length === 0 && placeholderRow ? (
-            <div className="px-2 py-4 text-center text-sm text-muted-foreground">Sin elementos</div>
+            <div className="px-3 py-4 text-center text-sm text-muted-foreground">Sin elementos</div>
           ) : null}
           {rows.length > 0 ? (
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -266,12 +273,18 @@ export function ReorderableEditableTable({
                     key={row.id}
                     row={row}
                     mobileCardRenderer={mobileCardRenderer}
+                    showDelete={showMobileDelete}
                   />
                 ))}
               </SortableContext>
             </DndContext>
           ) : null}
-          <Button className="w-full text-primary" type="button" variant="ghost" size="sm" onClick={onAdd}>
+          <Button
+            className="h-12 w-full justify-start rounded-none px-4 text-primary"
+            type="button"
+            variant="ghost"
+            onClick={onAdd}
+          >
             <Plus className="h-4 w-4 text-primary" />
             {addLabel}
           </Button>

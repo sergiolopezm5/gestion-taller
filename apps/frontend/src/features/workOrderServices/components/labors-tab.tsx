@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Clock3, Layers3, Plus, Search, Wrench } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Clock3, Layers3, Wrench } from 'lucide-react'
 import {
   deleteWorkOrderLaborRequest,
   getWorkOrderLaborsRequest,
@@ -15,6 +13,7 @@ import { queryKeys } from '@/shared/api/query-keys'
 import { formatMinutes } from '@/shared/lib/format'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { WorkOrderTabToolbar } from '@/features/workOrders/components/work-order-tab-toolbar'
 
 function laborMatchesSearch(labor: WorkOrderServiceLabor, query: string) {
   return [
@@ -55,6 +54,7 @@ function LaborGroupSection({
   deletingLaborId,
   onEditLabor,
   onDeleteLabor,
+  taxPercent,
 }: {
   title: string
   subtitle: string
@@ -63,6 +63,7 @@ function LaborGroupSection({
   deletingLaborId?: string | null
   onEditLabor: (labor: WorkOrderServiceLabor) => void
   onDeleteLabor: (labor: WorkOrderServiceLabor) => void
+  taxPercent?: string | number | null
 }) {
   return (
     <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
@@ -96,6 +97,7 @@ function LaborGroupSection({
         <WorkOrderLaborsTable
           labors={labors}
           deletingLaborId={deletingLaborId}
+          taxPercent={taxPercent}
           onSelect={onEditLabor}
           onDelete={onDeleteLabor}
           embedded
@@ -111,10 +113,12 @@ function LaborGroupSection({
 
 export function LaborsTab({
   workOrderId,
+  taxPercent = 0,
   onCreateLabor,
   onEditLabor,
 }: {
   workOrderId: string
+  taxPercent?: string | number | null
   onCreateLabor: () => void
   onEditLabor: (labor: WorkOrderServiceLabor) => void
 }) {
@@ -192,23 +196,13 @@ export function LaborsTab({
 
   return (
     <section className="space-y-4">
-      <div className="rounded-2xl border bg-white p-3 shadow-sm">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Buscar mano de obra de la OT..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="pl-9"
-            />
-          </div>
-          <Button onClick={onCreateLabor}>
-            <Plus className="h-4 w-4" />
-            Nueva M.O.
-          </Button>
-        </div>
-      </div>
+      <WorkOrderTabToolbar
+        search={search}
+        onSearchChange={setSearch}
+        placeholder="Buscar mano de obra de la OT..."
+        onAction={onCreateLabor}
+        actionLabel="Nueva M.O."
+      />
 
       {laborsQuery.isLoading || servicesQuery.isLoading ? <LoadingState label="Cargando mano de obra..." /> : null}
       {error ? <ErrorState message={error.message} /> : null}
@@ -230,6 +224,7 @@ export function LaborsTab({
               service={service}
               labors={labors}
               deletingLaborId={deleteLaborMutation.variables}
+              taxPercent={taxPercent}
               onEditLabor={onEditLabor}
               onDeleteLabor={async (labor) => {
                 const approved = await confirm({
@@ -250,6 +245,7 @@ export function LaborsTab({
               subtitle="Líneas comerciales sin servicio operativo asociado"
               labors={groupedLabors.extras}
               deletingLaborId={deleteLaborMutation.variables}
+              taxPercent={taxPercent}
               onEditLabor={onEditLabor}
               onDeleteLabor={async (labor) => {
                 const approved = await confirm({

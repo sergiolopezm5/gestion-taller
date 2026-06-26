@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Plus, Search, X } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { getWorkOrderProcurementSummaryRequest } from '@/features/workOrders/api/work-orders-api'
 import { queryKeys } from '@/shared/api/query-keys'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { formatDateOnly, formatDecimal } from '@/shared/lib/format'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
+import { WorkOrderTabToolbar } from '@/features/workOrders/components/work-order-tab-toolbar'
+import { formatPurchaseRequestStatus } from '@/features/purchaseRequests/model/status'
 
 function lineStatusBadge(status: string) {
   switch (status) {
@@ -149,7 +150,7 @@ export function WorkOrderProcurementTab({
           }
           action={
             canCreatePurchaseRequest ? (
-              <Button onClick={onCreatePurchaseRequest}>
+              <Button className="hidden md:inline-flex" onClick={onCreatePurchaseRequest}>
                 <Plus className="h-4 w-4" />
                 Solicitud de compra
               </Button>
@@ -173,7 +174,7 @@ export function WorkOrderProcurementTab({
         <article key={request.id} className="rounded-2xl border bg-white p-4 shadow-sm">
           <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4">
             <HeaderInfo label="Solicitud" value={request.internalNumber} />
-            <HeaderInfo label="Estado" value={request.status} />
+            <HeaderInfo label="Estado" value={formatPurchaseRequestStatus(request.status)} />
             <HeaderInfo label="Solicitada" value={formatDateOnly(request.requestedAt ?? request.createdAt)} />
             <HeaderInfo label="Creada" value={formatDateOnly(request.createdAt)} />
           </div>
@@ -374,38 +375,13 @@ function Toolbar({
   onSearchChange: (value: string) => void
 }) {
   return (
-    <div className="rounded-2xl border bg-white p-3 shadow-sm">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(event) => onSearchChange(event.target.value)}
-              placeholder="Buscar solicitud, pedido, proveedor, referencia o material..."
-              className="pl-9 pr-9"
-            />
-            {search ? (
-              <button
-                type="button"
-                onClick={() => onSearchChange('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-                <span className="sr-only">Limpiar búsqueda</span>
-              </button>
-            ) : null}
-          </div>
-        </div>
-
-        {canCreatePurchaseRequest ? (
-          <Button onClick={onCreatePurchaseRequest}>
-            <Plus className="h-4 w-4" />
-            Solicitud de compra
-          </Button>
-        ) : null}
-      </div>
-    </div>
+    <WorkOrderTabToolbar
+      search={search}
+      onSearchChange={onSearchChange}
+      placeholder="Buscar solicitud, pedido, proveedor, referencia o material..."
+      onAction={canCreatePurchaseRequest ? onCreatePurchaseRequest : undefined}
+      actionLabel={canCreatePurchaseRequest ? 'Solicitud de compra' : undefined}
+    />
   )
 }
 

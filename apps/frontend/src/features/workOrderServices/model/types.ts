@@ -35,6 +35,7 @@ export type WorkOrderServiceLabor = {
   estimatedMinutes: number | null
   billedMinutes: number | null
   rateSnapshot: DecimalLike | null
+  discountPercent: DecimalLike | null
   discountAmount: DecimalLike | null
   subtotalSnapshot: DecimalLike | null
   createdAt: string
@@ -86,6 +87,7 @@ export type CreateWorkOrderServiceLaborDto = {
   estimatedMinutes?: number | null
   billedMinutes?: number | null
   rateSnapshot?: DecimalLike | null
+  discountPercent?: DecimalLike | null
   discountAmount?: DecimalLike | null
   subtotalSnapshot?: DecimalLike | null
 }

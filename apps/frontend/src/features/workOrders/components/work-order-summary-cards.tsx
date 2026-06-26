@@ -7,6 +7,7 @@ import { getCustomersRequest } from '@/features/customers/api/customers-api'
 import type { Customer } from '@/features/customers/model/types'
 import { getVehiclesRequest } from '@/features/vehicles/api/vehicles-api'
 import type { Vehicle } from '@/features/vehicles/model/types'
+import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { WorkOrderQuickCreateEntityDialog } from '@/features/workOrders/components/work-order-quick-create-entity-dialog'
 import { useOptimisticWorkOrderPatch } from '@/features/workOrders/hooks/use-optimistic-work-order-patches'
 import type { UpdateWorkOrderDto, WorkOrderDetail } from '@/features/workOrders/model/types'
@@ -66,6 +67,7 @@ function CardContainer({
   onBlurCapture,
   onFocusCapture,
   children,
+  multilineLines = false,
 }: {
   variant: 'card' | 'inline'
   icon: ReactNode
@@ -80,11 +82,12 @@ function CardContainer({
   onBlurCapture?: FocusEventHandler<HTMLDivElement>
   onFocusCapture?: FocusEventHandler<HTMLDivElement>
   children?: ReactNode
+  multilineLines?: boolean
 }) {
   const isInline = variant === 'inline'
   const wrapperClassName = cn(
     isInline
-      ? 'flex w-full items-start gap-3 rounded-lg border bg-white px-3 text-left transition'
+      ? 'flex w-full min-w-0 max-w-full items-start gap-3 overflow-hidden rounded-lg border bg-white px-3 text-left transition'
       : 'flex w-full items-start gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm transition',
     expanded
       ? (isInline ? 'min-h-[96px] py-2' : 'min-h-[148px]')
@@ -102,14 +105,19 @@ function CardContainer({
   const summaryContent = (
     <>
       <span className={iconClassName}>{icon}</span>
-      <div className="min-w-0 space-y-1">
+      <div className="min-w-0 max-w-full flex-1 space-y-1 overflow-hidden">
         <p className={cn(isInline ? 'truncate text-sm font-medium text-foreground' : 'truncate font-semibold text-foreground')}>
           {title}
         </p>
         {lines.map((line, index) => (
           <p
             key={`${title}-${index}`}
-            className="truncate text-xs text-muted-foreground"
+            className={cn(
+              'text-xs text-muted-foreground',
+              multilineLines
+                ? 'whitespace-normal break-words [overflow-wrap:anywhere] md:truncate'
+                : 'truncate',
+            )}
           >
             {line}
           </p>
@@ -160,7 +168,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
   const [hoveredCard, setHoveredCard] = useState<EditableCard | null>(null)
   const [notesDraft, setNotesDraft] = useState(order.notes ?? '')
   const [kmDraft, setKmDraft] = useState(order.km != null ? String(order.km) : '')
-  const [fuelDraft, setFuelDraft] = useState(order.fuelLevel != null ? String(order.fuelLevel) : '')
+  const [fuelDraft, setFuelDraft] = useState<number | null>(order.fuelLevel ?? null)
   const [quickCreate, setQuickCreate] = useState<
     | { mode: 'customer'; initialValue: string }
     | { mode: 'vehicle'; initialValue: string }
@@ -196,7 +204,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
   useEffect(() => {
     if (activeCard !== 'meta') {
       setKmDraft(order.km != null ? String(order.km) : '')
-      setFuelDraft(order.fuelLevel != null ? String(order.fuelLevel) : '')
+      setFuelDraft(order.fuelLevel ?? null)
     }
   }, [activeCard, order.fuelLevel, order.km])
 
@@ -266,12 +274,8 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
 
   async function handleMetaSave() {
     const nextKm = parseOptionalInteger(kmDraft)
-    const nextFuel = parseOptionalInteger(fuelDraft)
 
-    if ((kmDraft.trim() && nextKm == null) || (fuelDraft.trim() && nextFuel == null)) {
-      return
-    }
-    if (nextFuel != null && (nextFuel < 0 || nextFuel > 100)) {
+    if (kmDraft.trim() && nextKm == null) {
       return
     }
 
@@ -279,8 +283,8 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
     if (nextKm !== order.km) {
       payload.km = nextKm
     }
-    if (nextFuel !== order.fuelLevel) {
-      payload.fuelLevel = nextFuel
+    if (fuelDraft !== order.fuelLevel) {
+      payload.fuelLevel = fuelDraft
     }
 
     const saved = await savePatch(payload)
@@ -436,6 +440,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
           iconAccent="bg-blue-50 text-blue-600"
           title="Notas Cliente"
           lines={[formatNotesPreview(order.notes)]}
+          multilineLines
           expanded={isNotesExpanded}
           onActivate={() => setActiveCard('notes')}
           onMouseEnter={() => setHoveredCard('notes')}
@@ -495,14 +500,11 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
             </div>
             <div>
               <label className="text-xs uppercase tracking-wide text-muted-foreground">Nivel combustible</label>
-              <Input
-                type="number"
-                min={0}
-                max={100}
+              <FuelLevelSelector
                 value={fuelDraft}
-                onChange={(event) => setFuelDraft(event.target.value)}
-                onFocus={() => setActiveCard('meta')}
-                placeholder="N/A"
+                onChange={setFuelDraft}
+                disabled={patchWorkOrder.isPending}
+                className="pt-1"
               />
             </div>
           </div>

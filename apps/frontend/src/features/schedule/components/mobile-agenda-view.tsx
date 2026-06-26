@@ -1,6 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { CalendarDays, Plus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { CalendarDays } from 'lucide-react'
 import type { Appointment } from '@/features/appointments/model/types'
 import { MobileAgendaHeader } from './mobile-agenda-header'
 import { MobileDateStrip } from './mobile-date-strip'
@@ -35,7 +34,6 @@ export function MobileAgendaView({
   selectedDate,
   onSelectedDateChange,
   onVisibleRangeChange,
-  onCreateAppointment,
   onEventClick,
 }: {
   appointments: Appointment[]
@@ -43,7 +41,6 @@ export function MobileAgendaView({
   selectedDate: Date
   onSelectedDateChange: (date: Date) => void
   onVisibleRangeChange: (range: { from: string; to: string }) => void
-  onCreateAppointment: (startDate: Date) => void
   onEventClick: (appointment: Appointment) => void
 }) {
   const dayAppointments = useMemo(() => {
@@ -90,12 +87,6 @@ export function MobileAgendaView({
     onVisibleRangeChange(getMonthRange(today))
   }, [onSelectedDateChange, onVisibleRangeChange])
 
-  const handleCreateOnSelectedDate = useCallback(() => {
-    const start = new Date(selectedDate)
-    start.setHours(9, 0, 0, 0)
-    onCreateAppointment(start)
-  }, [selectedDate, onCreateAppointment])
-
   const dayLabel = selectedDate.toLocaleDateString('es-ES', {
     weekday: 'long',
     day: 'numeric',
@@ -104,21 +95,20 @@ export function MobileAgendaView({
 
   return (
     <div className="flex flex-1 flex-col">
-      {/* Header: week navigation */}
-      <MobileAgendaHeader
-        selectedDate={selectedDate}
-        onPrevWeek={handlePrevWeek}
-        onNextWeek={handleNextWeek}
-        onToday={handleToday}
-      />
-
-      {/* Date strip */}
-      <div className="mt-2 rounded-xl border bg-card p-1 shadow-sm">
-        <MobileDateStrip
+      <div className="-mx-4 -mt-4 border-b bg-white px-4 pb-3 pt-2">
+        <MobileAgendaHeader
           selectedDate={selectedDate}
-          onSelectDate={handleSelectDate}
-          appointments={appointments}
+          onPrevWeek={handlePrevWeek}
+          onNextWeek={handleNextWeek}
+          onToday={handleToday}
         />
+        <div className="mt-2">
+          <MobileDateStrip
+            selectedDate={selectedDate}
+            onSelectDate={handleSelectDate}
+            appointments={appointments}
+          />
+        </div>
       </div>
 
       {/* Day label */}
@@ -138,13 +128,6 @@ export function MobileAgendaView({
             <p className="text-sm text-muted-foreground">
               No hay citas para este día
             </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleCreateOnSelectedDate}
-            >
-              <Plus className="mr-1 h-3.5 w-3.5" /> Crear cita
-            </Button>
           </div>
         ) : (
           dayAppointments.map((appt) => (
@@ -157,13 +140,6 @@ export function MobileAgendaView({
         )}
       </div>
 
-      {/* FAB */}
-      <Button
-        className="fixed bottom-20 right-4 z-30 h-14 w-14 rounded-full shadow-lg"
-        onClick={handleCreateOnSelectedDate}
-      >
-        <Plus className="h-6 w-6" />
-      </Button>
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { getSupplierInvoiceRequest } from '@/features/supplierInvoices/api/suppl
 import { InventoryTabShell } from '@/features/inventory/components/inventory-tab-shell'
 import { queryKeys } from '@/shared/api/query-keys'
 import { formatCurrency, formatDateOnly, formatDecimal } from '@/shared/lib/format'
+import { useMobileDetailTopbar } from '@/shared/ui/app-shell/mobile-detail-topbar'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
 export function SupplierInvoiceDetailPage() {
@@ -19,6 +20,10 @@ export function SupplierInvoiceDetailPage() {
     queryFn: () => getSupplierInvoiceRequest(id),
     enabled: Boolean(id),
   })
+
+  useMobileDetailTopbar(
+    detailQuery.data?.internalNumber,
+  )
 
   const totals = useMemo(() => {
     const lines = detailQuery.data?.lines ?? []
@@ -55,6 +60,7 @@ export function SupplierInvoiceDetailPage() {
     <InventoryTabShell
       title={`Factura ${invoice.internalNumber}`}
       description="Detalle de líneas, albaranes vinculados y conciliación."
+      mobileCompact
       actions={
         <Button variant="outline" onClick={() => navigate('/suppliers/invoices')}>
           <ArrowLeft className="h-4 w-4" />

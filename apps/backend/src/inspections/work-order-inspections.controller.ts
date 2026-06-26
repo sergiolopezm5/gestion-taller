@@ -91,6 +91,7 @@ export class WorkOrderInspectionsController {
     @Param('workOrderId') workOrderId: string,
     @Param('inspectionId') inspectionId: string,
     @Param('itemId') itemId: string,
+    @CurrentUserDecorator() currentUser: CurrentUser,
     @Body(new ValidationPipe({ transform: true, whitelist: true }))
     dto: UpdateWorkOrderInspectionItemDto,
   ) {
@@ -100,6 +101,7 @@ export class WorkOrderInspectionsController {
       inspectionId,
       itemId,
       dto,
+      currentUser,
     );
   }
 

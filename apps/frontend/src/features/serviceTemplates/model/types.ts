@@ -22,6 +22,7 @@ export type ServiceTemplateLabor = {
   estimatedMinutes: number | null
   billedMinutes: number | null
   rateSnapshot: DecimalLike | null
+  discountPercent: DecimalLike | null
   discountAmount: DecimalLike | null
   createdAt: string
   updatedAt: string
@@ -74,6 +75,7 @@ export type CreateServiceTemplateLaborDto = {
   estimatedMinutes?: number | null
   billedMinutes?: number | null
   rateSnapshot?: DecimalLike | null
+  discountPercent?: DecimalLike | null
   discountAmount?: DecimalLike | null
 }
 

@@ -2,47 +2,47 @@ import { Package, X } from 'lucide-react'
 import type { WorkOrderPart } from '@/features/workOrderParts/model/types'
 import { formatCurrency } from '@/shared/lib/format'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
+import { calculateGrossFromNet } from '@/features/workOrders/lib/work-order-pricing'
 
 export function WorkOrderPartsTable({
   parts,
   deletingPartId,
   onSelect,
   onDelete,
+  taxPercent = 0,
 }: {
   parts: WorkOrderPart[]
   deletingPartId?: string | null
   onSelect: (part: WorkOrderPart) => void
   onDelete: (part: WorkOrderPart) => void
+  taxPercent?: string | number | null
 }) {
   const isMobile = useIsMobile()
 
   if (isMobile) {
     return (
-      <div className="space-y-2">
+      <div className="overflow-hidden rounded-xl border bg-white divide-y">
         {parts.map((part) => {
-          const deleting = deletingPartId === part.id
           return (
-            <div
+            <button
+              type="button"
               key={part.id}
-              className="relative rounded-lg border bg-card p-3 active:bg-muted/30"
+              className="w-full px-3 py-3 text-left active:bg-muted/30"
               onClick={() => onSelect(part)}
             >
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onDelete(part) }}
-                disabled={deleting}
-                className="absolute right-2 top-2 p-1 text-muted-foreground hover:text-destructive"
-                aria-label="Eliminar material"
-              >
-                <X className="h-4 w-4" />
-              </button>
-              <p className="pr-6 text-sm font-medium">{part.nameSnapshot}</p>
+              <p className="text-sm font-medium">{part.nameSnapshot}</p>
               <p className="text-xs text-muted-foreground">{part.referenceSnapshot ?? 'Sin referencia'}</p>
               <div className="mt-2 flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">{part.quantity} × {formatCurrency(part.saleUnitPriceSnapshot ?? part.unitPriceSnapshot)}</span>
-                <span className="font-medium">{formatCurrency(part.subtotalSnapshot)}</span>
+                <span className="text-right">
+                  {part.saleDiscountPercent ? <span className="block text-xs text-muted-foreground">Dto. {part.saleDiscountPercent}%</span> : null}
+                  <span className="block font-medium">{formatCurrency(part.subtotalSnapshot)} neto</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {formatCurrency(calculateGrossFromNet(part.subtotalSnapshot, taxPercent))} IVA inc.
+                  </span>
+                </span>
               </div>
-            </div>
+            </button>
           )
         })}
       </div>
@@ -74,8 +74,8 @@ export function WorkOrderPartsTable({
               <th className="hidden px-2 py-2 font-semibold whitespace-nowrap xl:table-cell">Alcance</th>
               <th className="px-2 py-2 font-semibold whitespace-nowrap">Cantidad</th>
               <th className="px-2 py-2 font-semibold whitespace-nowrap">Precio</th>
-              <th className="hidden px-2 py-2 font-semibold whitespace-nowrap lg:table-cell">Descuento</th>
-              <th className="px-2 py-2 font-semibold whitespace-nowrap">Subtotal</th>
+              <th className="hidden px-2 py-2 font-semibold whitespace-nowrap lg:table-cell">Dto. %</th>
+              <th className="px-2 py-2 font-semibold whitespace-nowrap">Total</th>
               <th className="w-11 px-2 py-2" />
             </tr>
           </thead>
@@ -119,10 +119,13 @@ export function WorkOrderPartsTable({
                     {formatCurrency(part.saleUnitPriceSnapshot ?? part.unitPriceSnapshot)}
                   </td>
                   <td className="hidden px-2 py-1.5 text-right tabular-nums lg:table-cell">
-                    {formatCurrency(part.saleDiscountAmount ?? part.discountAmount)}
+                    {part.saleDiscountPercent != null ? `${part.saleDiscountPercent}%` : '-'}
                   </td>
-                  <td className="px-2 py-1.5 text-right tabular-nums font-medium">
-                    {formatCurrency(part.subtotalSnapshot)}
+                  <td className="px-2 py-1.5 text-right tabular-nums">
+                    <span className="block font-medium">{formatCurrency(part.subtotalSnapshot)}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {formatCurrency(calculateGrossFromNet(part.subtotalSnapshot, taxPercent))} IVA inc.
+                    </span>
                   </td>
                   <td className="w-11 py-1.5 pl-0 pr-2 text-right">
                     <button

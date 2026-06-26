@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import type { ComponentType, SVGProps } from 'react'
 import { cn } from '@/lib/utils'
+
+type IconComponent = ComponentType<SVGProps<SVGSVGElement>>
 
 export function InspectionNoteField({
   title,
@@ -9,6 +12,7 @@ export function InspectionNoteField({
   onCommit,
   disabled,
   surface = 'muted',
+  forceOpen = false,
 }: {
   title: string
   addLabel: string
@@ -17,18 +21,19 @@ export function InspectionNoteField({
   onCommit: (value: string) => void
   disabled?: boolean
   surface?: 'muted' | 'white'
+  forceOpen?: boolean
 }) {
   const [open, setOpen] = useState(Boolean(value))
   const [draft, setDraft] = useState(value)
 
-  if (!open) {
+  if (!open && !forceOpen) {
     return (
       <button
         type="button"
         onClick={() => setOpen(true)}
         disabled={disabled}
         className={cn(
-          'rounded-xl border border-dashed px-4 mr-2 py-3 text-sm text-primary transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-70',
+          'mr-2 min-h-11 touch-manipulation rounded-xl border border-dashed px-4 py-3 text-sm text-primary transition-colors hover:border-primary/40 hover:bg-primary/5 active:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-70',
         )}
       >
         + {addLabel}
@@ -58,5 +63,38 @@ export function InspectionNoteField({
         )}
       />
     </div>
+  )
+}
+
+export function InspectionNoteActionButton({
+  label,
+  icon: Icon,
+  active,
+  disabled,
+  onClick,
+}: {
+  label: string
+  icon: IconComponent
+  active?: boolean
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      className={cn(
+        'grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-xl border border-dashed text-primary transition-colors',
+        'hover:border-primary/40 hover:bg-primary/5 active:bg-primary/10',
+        active && 'border-primary/50 bg-primary/10 ring-1 ring-primary/15',
+        disabled && 'cursor-not-allowed opacity-60',
+      )}
+    >
+      <Icon className="h-5 w-5" />
+    </button>
   )
 }

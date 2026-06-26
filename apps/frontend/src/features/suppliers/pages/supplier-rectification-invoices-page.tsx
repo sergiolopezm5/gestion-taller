@@ -11,6 +11,7 @@ import { SupplierRectificationInvoicesList } from "@/features/supplierRectificat
 import type { SupplierRectificationInvoice } from "@/features/supplierRectificationInvoices/model/types";
 import { InventoryTabShell } from "@/features/inventory/components/inventory-tab-shell";
 import { queryKeys } from "@/shared/api/query-keys";
+import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 
 export function SupplierRectificationInvoicesPage() {
@@ -20,6 +21,8 @@ export function SupplierRectificationInvoicesPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingRectification, setEditingRectification] =
     useState<SupplierRectificationInvoice | null>(null);
+  const { requested: createRequested, clear: clearCreateIntent } =
+    useCreateIntent("rectification-invoice");
 
   const rectificationsQuery = useQuery({
     queryKey: queryKeys.supplierRectificationInvoices,
@@ -46,18 +49,22 @@ export function SupplierRectificationInvoicesPage() {
   return (
     <>
       <SupplierRectificationInvoiceEditorDialog
-        open={isDialogOpen}
+        open={isDialogOpen || createRequested}
         canWrite={canWrite}
-        item={editingRectification}
+        item={createRequested ? null : editingRectification}
         onOpenChange={(open) => {
           setIsDialogOpen(open);
-          if (!open) setEditingRectification(null);
+          if (!open) {
+            setEditingRectification(null);
+            clearCreateIntent();
+          }
         }}
       />
 
       <InventoryTabShell
         title="Facturas rectificativas"
         description="Rectificaciones parciales o totales vinculadas a facturas y devoluciones."
+        mobileCompact
       >
         <SupplierRectificationInvoicesList
           items={rectificationsQuery.data ?? []}

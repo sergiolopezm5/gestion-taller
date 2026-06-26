@@ -12,6 +12,7 @@ import { GoodsReceiptsList } from "@/features/goodsReceipts/components/goods-rec
 import type { GoodsReceipt } from "@/features/goodsReceipts/model/types";
 import { InventoryTabShell } from "@/features/inventory/components/inventory-tab-shell";
 import { queryKeys } from "@/shared/api/query-keys";
+import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 
 export function SupplierGoodsReceiptsPage() {
@@ -23,6 +24,8 @@ export function SupplierGoodsReceiptsPage() {
   const [editingReceipt, setEditingReceipt] = useState<GoodsReceipt | null>(
     null,
   );
+  const { requested: createRequested, clear: clearCreateIntent } =
+    useCreateIntent("goods-receipt");
   const goodsReceiptsQuery = useQuery({
     queryKey: queryKeys.goodsReceipts,
     queryFn: getGoodsReceiptsRequest,
@@ -50,19 +53,23 @@ export function SupplierGoodsReceiptsPage() {
   return (
     <>
       <GoodsReceiptEditorDialog
-        open={isDialogOpen}
+        open={isDialogOpen || createRequested}
         canWrite={canWrite}
-        receipt={editingReceipt}
+        receipt={createRequested ? null : editingReceipt}
         initialPurchaseOrderId={null}
         onOpenChange={(open) => {
           setIsDialogOpen(open);
-          if (!open) setEditingReceipt(null);
+          if (!open) {
+            setEditingReceipt(null);
+            clearCreateIntent();
+          }
         }}
       />
 
       <InventoryTabShell
         title="Albaranes"
         description="Entradas de material ligadas opcionalmente a pedidos."
+        mobileCompact
       >
         <GoodsReceiptsList
           items={goodsReceiptsQuery.data ?? []}

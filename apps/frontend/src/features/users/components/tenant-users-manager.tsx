@@ -28,6 +28,8 @@ import {
 } from "@/features/users/model/types";
 import { queryKeys } from "@/shared/api/query-keys";
 import { ApiError } from "@/shared/api/http-client";
+import { useCreateIntent } from "@/shared/hooks/use-create-intent";
+import { useIsMobile } from "@/shared/hooks/use-is-mobile";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -87,6 +89,8 @@ function roleBadgeClassName(role: TenantUser["role"]) {
 
 export function TenantUsersManager() {
   const { user } = useAuth();
+  const { requested, clear } = useCreateIntent("tenant-user");
+  const isMobile = useIsMobile();
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<TenantUser | null>(null);
@@ -113,6 +117,7 @@ export function TenantUsersManager() {
       await invalidateUsers();
       setIsDialogOpen(false);
       setForm(DEFAULT_FORM);
+      if (requested) clear();
     },
   });
 
@@ -144,7 +149,7 @@ export function TenantUsersManager() {
     createUserMutation.error ??
     updateUserMutation.error ??
     deleteUserMutation.error;
-  const users = usersQuery.data ?? [];
+  const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
   const formTitle = editingUser ? "Editar usuario" : "Nuevo usuario";
   const formDescription = editingUser
     ? "Actualiza el email o el rol del usuario seleccionado."
@@ -193,7 +198,7 @@ export function TenantUsersManager() {
 
   return (
     <div className="space-y-4">
-      <header className="space-y-1 rounded-2xl border bg-white p-5 shadow-sm">
+      <header className="hidden space-y-1 rounded-2xl border bg-white p-5 shadow-sm md:block">
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
             <h2 className="text-lg font-semibold">Usuarios del taller</h2>
@@ -234,9 +239,11 @@ export function TenantUsersManager() {
             title="No hay usuarios todavía"
             subtitle="Crea el primer usuario adicional del tenant desde esta pantalla."
             action={
-              <Button type="button" onClick={openCreateDialog}>
+              !isMobile ? (
+                <Button type="button" onClick={openCreateDialog}>
                 Crear usuario
               </Button>
+              ) : undefined
             }
           />
         ) : (
@@ -317,12 +324,13 @@ export function TenantUsersManager() {
       ) : null}
 
       <Dialog
-        open={isDialogOpen}
+        open={isDialogOpen || requested}
         onOpenChange={(open) => {
           setIsDialogOpen(open);
           if (!open) {
             setEditingUser(null);
             setForm(DEFAULT_FORM);
+            if (requested) clear();
           }
         }}
       >
@@ -407,6 +415,7 @@ export function TenantUsersManager() {
                   setIsDialogOpen(false);
                   setEditingUser(null);
                   setForm(DEFAULT_FORM);
+                  if (requested) clear();
                 }}
               >
                 Cancelar

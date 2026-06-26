@@ -7,6 +7,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { PurchaseRequest } from '@/features/purchaseRequests/model/types'
+import {
+  formatPurchaseRequestStatus,
+  purchaseRequestStatusClassName,
+} from '@/features/purchaseRequests/model/status'
 import { formatDateOnly } from '@/shared/lib/format'
 import { formatVehicleDisplay, formatWorkOrderDisplay } from '@/shared/lib/procurement-display'
 import { EmptyState } from '@/shared/ui/states'
@@ -40,7 +44,7 @@ export function PurchaseRequestsList({
       <EmptyState
         title="Sin solicitudes de compra"
         subtitle="Crea la primera solicitud para agrupar necesidades de OT."
-        action={canManage ? <Button onClick={onCreate}>Nueva solicitud</Button> : undefined}
+        action={canManage && !isMobile ? <Button onClick={onCreate}>Nueva solicitud</Button> : undefined}
       />
     )
   }
@@ -48,7 +52,6 @@ export function PurchaseRequestsList({
   if (isMobile) {
     return (
       <div className="space-y-2">
-        {canManage ? <Button onClick={onCreate}>Nueva solicitud</Button> : null}
         {items.map((item) => {
           const canConvertItem =
             canConvert &&
@@ -65,8 +68,8 @@ export function PurchaseRequestsList({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-medium">{item.internalNumber}</p>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                    {item.status}
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${purchaseRequestStatusClassName(item.status)}`}>
+                    {formatPurchaseRequestStatus(item.status)}
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">
@@ -153,7 +156,11 @@ export function PurchaseRequestsList({
                 onClick={() => onViewDetail(item)}
               >
                 <td className="px-3 py-2 font-medium">{item.internalNumber}</td>
-                <td className="px-3 py-2">{item.status}</td>
+                <td className="px-3 py-2">
+                  <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${purchaseRequestStatusClassName(item.status)}`}>
+                    {formatPurchaseRequestStatus(item.status)}
+                  </span>
+                </td>
                 <td className="px-3 py-2">
                   {formatWorkOrderDisplay(item.workOrder)}
                 </td>

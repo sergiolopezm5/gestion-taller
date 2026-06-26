@@ -20,7 +20,7 @@ export function SuppliersList({
       <EmptyState
         title="Sin proveedores"
         subtitle="Crea el primer proveedor para centralizar compras y albaranes."
-        action={canWrite ? <Button onClick={onCreate}>Nuevo proveedor</Button> : undefined}
+        action={canWrite && !isMobile ? <Button onClick={onCreate}>Nuevo proveedor</Button> : undefined}
       />
     )
   }
@@ -28,7 +28,6 @@ export function SuppliersList({
   if (isMobile) {
     return (
       <div className="space-y-2">
-        {canWrite ? <Button onClick={onCreate}>Nuevo proveedor</Button> : null}
         {items.map((item) => (
           <div
             key={item.id}

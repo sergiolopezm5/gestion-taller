@@ -15,6 +15,7 @@ import { SupplierInvoiceEditorDialog } from "@/features/supplierInvoices/compone
 import { SupplierInvoicesList } from "@/features/supplierInvoices/components/supplier-invoices-list";
 import type { SupplierInvoice } from "@/features/supplierInvoices/model/types";
 import { queryKeys } from "@/shared/api/query-keys";
+import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 
 export function SupplierInvoicesPage() {
@@ -29,6 +30,8 @@ export function SupplierInvoicesPage() {
   const [invoiceToLink, setInvoiceToLink] = useState<SupplierInvoice | null>(
     null,
   );
+  const { requested: createRequested, clear: clearCreateIntent } =
+    useCreateIntent("supplier-invoice");
 
   const invoicesQuery = useQuery({
     queryKey: queryKeys.supplierInvoices,
@@ -70,12 +73,15 @@ export function SupplierInvoicesPage() {
   return (
     <>
       <SupplierInvoiceEditorDialog
-        open={isDialogOpen}
+        open={isDialogOpen || createRequested}
         canWrite={canWrite}
-        invoice={editingInvoice}
+        invoice={createRequested ? null : editingInvoice}
         onOpenChange={(open) => {
           setIsDialogOpen(open);
-          if (!open) setEditingInvoice(null);
+          if (!open) {
+            setEditingInvoice(null);
+            clearCreateIntent();
+          }
         }}
       />
       <LinkReceiptsDialog
@@ -91,6 +97,7 @@ export function SupplierInvoicesPage() {
       <InventoryTabShell
         title="Facturas de proveedor"
         description="Alta de factura y enlace de albaranes compatibles."
+        mobileCompact
       >
         <SupplierInvoicesList
           items={invoicesQuery.data ?? []}

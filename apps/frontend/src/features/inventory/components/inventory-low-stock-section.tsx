@@ -107,6 +107,7 @@ export function InventoryLowStockSection({ canWrite }: { canWrite: boolean }) {
         <InventoryTabShell
           title="Alertas de stock"
           description="Productos por debajo del mínimo efectivo, ordenados por urgencia."
+          mobileCompact
         >
           <div className="space-y-4">
             <LowStockSummary count={items.length} totalUnitsBelow={totalUnitsBelow} />

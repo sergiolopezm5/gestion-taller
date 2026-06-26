@@ -14,7 +14,10 @@ import {
 const DECIMAL_INPUT_REGEX = /^-?\d+(\.\d+)?$/;
 
 function transformDecimalInput(value: unknown) {
-  if (value === null || value === undefined || value === '') return undefined;
+  // An absent key stays undefined (partial update: leave stored value untouched), while an
+  // explicit null/empty string means "clear this field" and must reach the service as null.
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
   return String(value);
 }
 
@@ -26,6 +29,10 @@ export class UpdateWorkOrderPartDto {
   @IsOptional()
   @IsString()
   laborId?: string | null;
+
+  @IsOptional()
+  @IsString()
+  inventoryItemId?: string | null;
 
   @IsOptional()
   @IsBoolean()

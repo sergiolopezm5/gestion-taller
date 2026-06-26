@@ -1,92 +1,168 @@
-import { useLocation, useNavigate } from "react-router-dom";
+import { useMemo } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   CalendarDays,
   ClipboardList,
+  Clock,
   LayoutDashboard,
   Menu,
-  Users,
-} from "lucide-react";
-import type { UserRole } from "@/features/auth/model/types";
-import { hasRequiredRole } from "@/features/auth/lib/permissions";
-import { cn } from "@/lib/utils";
+  Plus,
+} from 'lucide-react'
+import type { UserRole } from '@/features/auth/model/types'
+import { hasRequiredRole } from '@/features/auth/lib/permissions'
+import {
+  CREATE_ACTIONS,
+  GLOBAL_CREATE_ACTIONS,
+  canUseCreateIntent,
+  type CreateActionRequest,
+} from '@/shared/config/create-actions'
+import { getRouteMeta } from '@/shared/config/app-route-meta'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { useRegisteredMobileCreateActions } from '@/shared/ui/app-shell/mobile-create-actions'
+import { cn } from '@/lib/utils'
 
 type BottomNavItem = {
-  to: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  requiredRoles?: UserRole[];
-  /** Instead of navigating, fires onMore */
-  isMore?: boolean;
-};
+  to: string
+  label: string
+  icon: React.ComponentType<{ className?: string }>
+  requiredRoles?: UserRole[]
+  isMore?: boolean
+}
 
 const BOTTOM_NAV_ITEMS: BottomNavItem[] = [
-  { to: "/dashboard", label: "Inicio", icon: LayoutDashboard },
+  { to: '/dashboard', label: 'Inicio', icon: LayoutDashboard },
   {
-    to: "/workflow",
-    label: "Workflow",
+    to: '/workflow',
+    label: 'Workflow',
     icon: ClipboardList,
-    requiredRoles: ["SUPERADMIN", "ADMIN", "MECHANIC"],
+    requiredRoles: ['SUPERADMIN', 'ADMIN', 'MECHANIC'],
   },
   {
-    to: "/schedule",
-    label: "Agenda",
+    to: '/schedule',
+    label: 'Agenda',
     icon: CalendarDays,
-    requiredRoles: ["SUPERADMIN", "ADMIN"],
+    requiredRoles: ['SUPERADMIN', 'ADMIN'],
   },
   {
-    to: "/customers",
-    label: "Clientes",
-    icon: Users,
-    requiredRoles: ["SUPERADMIN", "ADMIN", "MECHANIC"],
+    to: '/time-tracking',
+    label: 'Ticajes',
+    icon: Clock,
+    requiredRoles: ['SUPERADMIN', 'ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'],
   },
-  { to: "", label: "Más", icon: Menu, isMore: true },
-];
+  { to: '', label: 'Más', icon: Menu, isMore: true },
+]
 
 export function MobileBottomNav({
   userRole,
   onOpenMenu,
 }: {
-  userRole?: UserRole;
-  onOpenMenu: () => void;
+  userRole?: UserRole
+  onOpenMenu: () => void
 }) {
-  const location = useLocation();
-  const navigate = useNavigate();
+  const location = useLocation()
+  const navigate = useNavigate()
+  const registeredActions = useRegisteredMobileCreateActions()
 
   const items = BOTTOM_NAV_ITEMS.filter(
-    (item) =>
-      !item.requiredRoles || hasRequiredRole(userRole, item.requiredRoles),
-  );
+    (item) => !item.requiredRoles || hasRequiredRole(userRole, item.requiredRoles),
+  )
+
+  const createActions = useMemo(() => {
+    const routeIntent = getRouteMeta(location.pathname).createIntent
+    const candidates: CreateActionRequest[] =
+      registeredActions ??
+      (routeIntent ? [{ intent: routeIntent }] : GLOBAL_CREATE_ACTIONS)
+
+    return candidates.filter((action) => canUseCreateIntent(action.intent, userRole))
+  }, [location.pathname, registeredActions, userRole])
+
+  const openCreateAction = (action: CreateActionRequest) => {
+    const definition = CREATE_ACTIONS[action.intent]
+    const params =
+      definition.path === location.pathname
+        ? new URLSearchParams(location.search)
+        : new URLSearchParams()
+    params.set('create', action.intent)
+    Object.entries(action.prefill ?? {}).forEach(([key, value]) => params.set(key, value))
+    navigate(`${definition.path}?${params.toString()}`)
+  }
+
+  const createButton = (
+    <button
+      type="button"
+      onClick={() => {
+        if (createActions.length === 1) openCreateAction(createActions[0])
+      }}
+      className="mx-1 my-2 grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/25 active:scale-95"
+      aria-label={
+        createActions.length === 1
+          ? CREATE_ACTIONS[createActions[0].intent].label
+          : 'Abrir acciones de creación'
+      }
+    >
+      <Plus className="h-6 w-6" />
+    </button>
+  )
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur safe-bottom md:hidden">
-      <div className="flex h-14 items-stretch">
-        {items.map((item) => {
-          const isActive =
-            !item.isMore && location.pathname.startsWith(item.to);
-          const Icon = item.icon;
+    <nav className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur md:hidden">
+      <div className="flex h-16 items-stretch px-1">
+        <div className="flex min-w-0 flex-1 items-stretch">
+          {items.map((item) => {
+            const isActive = !item.isMore && location.pathname.startsWith(item.to)
+            const Icon = item.icon
 
-          return (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => {
-                if (item.isMore) {
-                  onOpenMenu();
-                } else {
-                  navigate(item.to);
-                }
-              }}
-              className={cn(
-                "flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors",
-                isActive ? "text-primary" : "text-muted-foreground",
-              )}
-            >
-              <Icon className={cn("h-5 w-5", isActive && "text-primary")} />
-              {item.label}
-            </button>
-          );
-        })}
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => {
+                  if (item.isMore) onOpenMenu()
+                  else navigate(item.to)
+                }}
+                className={cn(
+                  'flex min-w-0 flex-1 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-md px-0.5 text-[10px] font-medium transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                  isActive ? 'text-primary' : 'text-muted-foreground',
+                )}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                <Icon className={cn('h-5 w-5', isActive && 'text-primary')} />
+                <span className="max-w-full truncate">{item.label}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        {createActions.length === 1 ? (
+          createButton
+        ) : (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>{createButton}</DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="end" className="mb-2 w-56">
+              {createActions.length === 0 ? (
+                <DropdownMenuItem disabled>No hay acciones disponibles</DropdownMenuItem>
+              ) : createActions.map((action) => {
+                const definition = CREATE_ACTIONS[action.intent]
+                const Icon = definition.icon
+                return (
+                  <DropdownMenuItem
+                    key={`${action.intent}-${JSON.stringify(action.prefill ?? {})}`}
+                    onSelect={() => openCreateAction(action)}
+                  >
+                    <Icon className="mr-2 h-4 w-4" />
+                    {definition.label}
+                  </DropdownMenuItem>
+                )
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </nav>
-  );
+  )
 }

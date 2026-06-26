@@ -32,7 +32,7 @@ export function SupplierRectificationInvoicesList({
       <EmptyState
         title="Sin rectificativas"
         subtitle="Registra rectificativas vinculadas a facturas/devoluciones."
-        action={canWrite ? <Button onClick={onCreate}>Nueva rectificativa</Button> : undefined}
+        action={canWrite && !isMobile ? <Button onClick={onCreate}>Nueva rectificativa</Button> : undefined}
       />
     )
   }
@@ -40,7 +40,6 @@ export function SupplierRectificationInvoicesList({
   if (isMobile) {
     return (
       <div className="space-y-2">
-        {canWrite ? <Button onClick={onCreate}>Nueva rectificativa</Button> : null}
         {items.map((item) => (
           <div
             key={item.id}

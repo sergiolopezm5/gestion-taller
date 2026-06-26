@@ -2,6 +2,7 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import type { UniqueIdentifier } from '@dnd-kit/core'
 import { cn } from '@/lib/utils'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 
 type KanbanCardProps = {
   id: UniqueIdentifier
@@ -20,6 +21,7 @@ function transformStyle(transform?: { x: number; y: number } | null) {
 }
 
 export function KanbanCard({ id, columnId, disabled, className, onClick, children }: KanbanCardProps) {
+  const isMobile = useIsMobile()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
     disabled,
@@ -54,8 +56,17 @@ export function KanbanCard({ id, columnId, disabled, className, onClick, childre
     <div
       ref={setNodeRef}
       style={{ ...transformStyle(transform), transition }}
-      className={cn(isDragging && 'opacity-60', className)}
+      className={cn(
+        'relative',
+        isDragging && 'opacity-60',
+        !disabled && !isMobile && 'touch-none',
+        !disabled && isMobile && 'select-none [-webkit-touch-callout:none]',
+        className,
+      )}
       onClick={handleClick}
+      onContextMenu={(event) => {
+        if (!disabled && isMobile) event.preventDefault()
+      }}
       {...attributes}
       {...listeners}
     >

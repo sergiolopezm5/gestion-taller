@@ -13,11 +13,13 @@ import { InspectionTemplateEditorDialog } from '@/features/inspectionTemplates/c
 import type { InspectionTemplate } from '@/features/inspectionTemplates/model/types'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { useCreateIntent } from '@/shared/hooks/use-create-intent'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 
 export function InspectionTemplatesSettingsPage() {
   const { confirm } = useAppAlert()
+  const { requested, clear } = useCreateIntent('inspection-template')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'false' | 'true' | 'all'>('false')
   const [editingTemplate, setEditingTemplate] = useState<InspectionTemplate | null>(null)
@@ -58,9 +60,9 @@ export function InspectionTemplatesSettingsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border bg-white p-5 shadow-sm">
+      <div className="-mx-4 border-y bg-white p-3 md:mx-0 md:rounded-2xl md:border md:p-5 md:shadow-sm">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
+          <div className="hidden md:block">
             <h2 className="text-lg font-semibold">Plantillas de inspección</h2>
             <p className="text-sm text-muted-foreground">
               Configura checklists reutilizables por tenant para aplicarlos como snapshot en las OT.
@@ -71,6 +73,7 @@ export function InspectionTemplatesSettingsPage() {
               setEditingTemplate(null)
               setEditorOpen(true)
             }}
+            className="hidden md:inline-flex"
           >
             <Plus className="h-4 w-4" />
             Nueva plantilla
@@ -87,7 +90,7 @@ export function InspectionTemplatesSettingsPage() {
               className="pl-9"
             />
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 overflow-x-auto">
             <FilterButton label="Activas" active={filter === 'false'} onClick={() => setFilter('false')} />
             <FilterButton label="Archivadas" active={filter === 'true'} onClick={() => setFilter('true')} />
             <FilterButton label="Todas" active={filter === 'all'} onClick={() => setFilter('all')} />
@@ -166,9 +169,23 @@ export function InspectionTemplatesSettingsPage() {
       ) : null}
 
       <InspectionTemplateEditorDialog
-        open={editorOpen}
-        onOpenChange={setEditorOpen}
-        template={editingTemplate}
+        open={editorOpen || requested}
+        onOpenChange={(open) => {
+          setEditorOpen(open)
+          if (!open) {
+            setEditingTemplate(null)
+            if (requested) clear()
+          }
+        }}
+        onCreateSuccess={
+          requested
+            ? () => {
+                setEditorOpen(true)
+                clear()
+              }
+            : undefined
+        }
+        template={requested ? null : editingTemplate}
       />
     </div>
   )

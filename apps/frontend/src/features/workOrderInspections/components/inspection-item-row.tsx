@@ -1,8 +1,14 @@
+import { useState } from 'react'
+import { File, FileLock, ImagePlus } from 'lucide-react'
 import type { InspectionRating } from '@/features/inspectionTemplates/model/types'
 import type { WorkOrderInspectionItem } from '@/features/workOrderInspections/model/types'
 import { InspectionItemActionsMenu } from '@/features/workOrderInspections/components/inspection-item-actions-menu'
 import { InspectionItemStatusPicker } from '@/features/workOrderInspections/components/inspection-item-status-picker'
-import { InspectionNoteField } from '@/features/workOrderInspections/components/inspection-note-field'
+import {
+  InspectionNoteActionButton,
+  InspectionNoteField,
+} from '@/features/workOrderInspections/components/inspection-note-field'
+import { cn } from '@/lib/utils'
 
 export function InspectionItemRow({
   item,
@@ -21,6 +27,8 @@ export function InspectionItemRow({
   onReset: () => void
   disabled?: boolean
 }) {
+  const [openNote, setOpenNote] = useState<'note' | 'internalNote' | null>(null)
+
   function commitField(key: 'note' | 'internalNote', nextDraft: string, currentValue: string | null) {
     const normalized = nextDraft.trim()
     const nextValue = normalized || null
@@ -30,61 +38,101 @@ export function InspectionItemRow({
   }
 
   return (
-    <div className="rounded-2xl border bg-white p-3 shadow-sm md:p-4">
-      <div className="flex items-start gap-2 md:gap-3">
-        <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-[11px] font-semibold text-muted-foreground">
-          {itemNumber}
+    <div className="bg-white px-3 py-3 md:px-4 md:py-4">
+      <div className="space-y-3">
+        <div className="flex min-w-0 items-start gap-2 md:gap-3">
+          <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-[11px] font-semibold text-muted-foreground">
+            {itemNumber}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="line-clamp-2 font-medium text-foreground md:truncate">
+              {item.titleSnapshot}
+            </p>
+            {item.descriptionSnapshot ? (
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {item.descriptionSnapshot}
+              </p>
+            ) : null}
+          </div>
+          <div className="shrink-0">
+            <InspectionItemActionsMenu
+              onReset={onReset}
+              completedAt={item.completedAt}
+              completedBy={item.completedBy}
+              disabled={disabled}
+            />
+          </div>
         </div>
 
-        <div className="min-w-0 flex-1">
-          <div className="space-y-3">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-              <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 font-medium text-foreground md:truncate">
-                  {item.titleSnapshot}
-                </p>
-                {item.descriptionSnapshot ? (
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    {item.descriptionSnapshot}
-                  </p>
-                ) : null}
-              </div>
-              <div className="flex shrink-0 items-center justify-end gap-1.5 md:gap-2">
-                <InspectionItemStatusPicker
-                  value={item.rating}
-                  onChange={(rating) => onUpdate({ rating })}
-                  disabled={disabled}
-                />
-                <InspectionItemActionsMenu onReset={onReset} disabled={disabled} />
-              </div>
-            </div>
+        <div className="ml-8 md:ml-9">
+          <InspectionItemStatusPicker
+            value={item.rating}
+            onChange={(rating) => onUpdate({ rating })}
+            disabled={disabled}
+          />
+        </div>
 
-            <div className="space-y-0.25">
-              <InspectionNoteField
-                key={`item-note-${item.id}-${item.note ?? ''}`}
-                title="Nota de inspección"
-                addLabel="Añadir nota de inspección"
-                placeholder="Añade observaciones de inspección..."
-                value={item.note ?? ''}
-                onCommit={(value) => {
-                  commitField('note', value, item.note)
-                }}
-                disabled={disabled}
-              />
-              <InspectionNoteField
-                key={`item-internal-note-${item.id}-${item.internalNote ?? ''}`}
-                title="Nota interna"
-                addLabel="Añadir nota interna"
-                placeholder="Solo visible internamente..."
-                value={item.internalNote ?? ''}
-                onCommit={(value) => {
-                  commitField('internalNote', value, item.internalNote)
-                }}
-                disabled={disabled}
-                surface="white"
-              />
-            </div>
-          </div>
+        <div className="ml-8 flex items-center gap-2 md:ml-9">
+          <InspectionNoteActionButton
+            label="Nota de inspección"
+            icon={File}
+            active={openNote === 'note' || Boolean(item.note)}
+            disabled={disabled}
+            onClick={() => setOpenNote((current) => (current === 'note' ? null : 'note'))}
+          />
+          <InspectionNoteActionButton
+            label="Nota interna"
+            icon={FileLock}
+            active={openNote === 'internalNote' || Boolean(item.internalNote)}
+            disabled={disabled}
+            onClick={() =>
+              setOpenNote((current) => (current === 'internalNote' ? null : 'internalNote'))
+            }
+          />
+          <button
+            type="button"
+            disabled
+            title="Adjuntar imagen no disponible todavía"
+            aria-label="Adjuntar imagen no disponible todavía"
+            className={cn(
+              'grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-dashed text-muted-foreground opacity-60',
+              'disabled:cursor-not-allowed',
+            )}
+          >
+            <ImagePlus className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="ml-8 space-y-2 md:ml-9">
+          {openNote === 'note' || item.note ? (
+            <InspectionNoteField
+              key={`item-note-${item.id}-${item.note ?? ''}`}
+              title="Nota de inspección"
+              addLabel="Añadir nota de inspección"
+              placeholder="Añade observaciones de inspección..."
+              value={item.note ?? ''}
+              onCommit={(value) => {
+                commitField('note', value, item.note)
+              }}
+              disabled={disabled}
+              forceOpen
+            />
+          ) : null}
+          {openNote === 'internalNote' || item.internalNote ? (
+            <InspectionNoteField
+              key={`item-internal-note-${item.id}-${item.internalNote ?? ''}`}
+              title="Nota interna"
+              addLabel="Añadir nota interna"
+              placeholder="Solo visible internamente..."
+              value={item.internalNote ?? ''}
+              onCommit={(value) => {
+                commitField('internalNote', value, item.internalNote)
+              }}
+              disabled={disabled}
+              surface="white"
+              forceOpen
+            />
+          ) : null}
         </div>
       </div>
     </div>

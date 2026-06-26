@@ -10,6 +10,7 @@ export function SettingsInventoryCategoriesPage() {
     <InventoryTabShell
       title="Categorías y subcategorías"
       description="Estructura taxonómica del catálogo para pricing y mínimos por jerarquía."
+      mobileCompact
     >
       <CategoryManager canWrite={canWriteAdminFeatures(user?.role)} />
     </InventoryTabShell>

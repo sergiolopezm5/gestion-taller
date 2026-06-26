@@ -11,9 +11,12 @@ function toNumber(value: DecimalLike | null | undefined) {
   return Number.isFinite(numeric) ? numeric : 0
 }
 
-export function calculateTemplateLaborSubtotal(labor: Pick<ServiceTemplateLabor, 'rateSnapshot' | 'discountAmount'>) {
+export function calculateTemplateLaborSubtotal(
+  labor: Pick<ServiceTemplateLabor, 'billedMinutes' | 'rateSnapshot' | 'discountPercent'>,
+) {
   if (labor.rateSnapshot === null || labor.rateSnapshot === undefined || labor.rateSnapshot === '') return null
-  return Math.max(0, toNumber(labor.rateSnapshot) - toNumber(labor.discountAmount))
+  const base = (toNumber(labor.billedMinutes) / 60) * toNumber(labor.rateSnapshot)
+  return Math.max(0, base * (1 - toNumber(labor.discountPercent) / 100))
 }
 
 export function calculateTemplatePartSubtotal(

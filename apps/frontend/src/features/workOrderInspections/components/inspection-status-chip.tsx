@@ -20,7 +20,7 @@ export function InspectionStatusChip({
         type="button"
         onClick={() => onClick(filter)}
         className={cn(
-          'inline-flex min-w-[80px] items-center justify-between gap-1.5 rounded-xl border px-2 py-2 text-left text-xs font-medium transition-colors md:min-w-[104px] md:gap-2 md:px-3',
+          'inline-flex min-h-11 min-w-[80px] touch-manipulation items-center justify-between gap-1.5 rounded-xl border px-2 py-2 text-left text-xs font-medium transition-colors md:min-h-0 md:min-w-[104px] md:gap-2 md:px-3',
           active
             ? 'border-primary/30 bg-primary/10 text-primary ring-1 ring-primary/20'
             : 'border-border bg-card text-foreground hover:bg-muted/50',
@@ -42,7 +42,7 @@ export function InspectionStatusChip({
       type="button"
       onClick={() => onClick(filter)}
       className={cn(
-        'inline-flex min-w-[80px] items-center justify-between gap-1.5 rounded-xl border px-2 py-2 text-left text-xs font-medium transition-colors md:min-w-[132px] md:gap-2 md:px-3',
+        'inline-flex min-h-11 min-w-[80px] touch-manipulation items-center justify-between gap-1.5 rounded-xl border px-2 py-2 text-left text-xs font-medium transition-colors md:min-h-0 md:min-w-[132px] md:gap-2 md:px-3',
         active ? meta.activeChipClassName : meta.chipClassName,
       )}
     >
@@ -56,4 +56,3 @@ export function InspectionStatusChip({
     </button>
   )
 }
-

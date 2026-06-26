@@ -14,12 +14,15 @@ import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
 import { queryKeys } from "@/shared/api/query-keys";
 import { FormModal } from "@/shared/ui/form-modal";
 import { PageContainer } from "@/shared/ui/page-container";
+import { ListPageHeader } from "@/shared/ui/list-page-header";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
+import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 
 export function CustomersPage() {
   const { user } = useAuth();
   const canWrite = canWriteAdminFeatures(user?.role);
   const queryClient = useQueryClient();
+  const createIntent = useCreateIntent("customer");
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isCreateSubmitting, setIsCreateSubmitting] = useState(false);
@@ -67,17 +70,17 @@ export function CustomersPage() {
 
   return (
     <PageContainer className="space-y-4">
-      <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <h1 className="text-2xl font-semibold">Clientes</h1>
-
-        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+      <ListPageHeader
+        title="Clientes"
+        controls={
+          <>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar por nombre, NIF, teléfono..."
-            className="rounded-md border bg-background px-3 py-2 text-sm md:w-72"
+            className="h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm md:h-9 md:w-72 md:flex-none"
           />
-          <label className="flex cursor-pointer items-center gap-1.5 text-sm text-muted-foreground">
+          <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 text-sm text-muted-foreground md:min-h-0">
             <input
               type="checkbox"
               checked={showInactive}
@@ -86,18 +89,22 @@ export function CustomersPage() {
             />
             Ver inactivos
           </label>
-          {canWrite ? (
-            <Button onClick={() => setIsCreateOpen(true)}>Nuevo cliente</Button>
-          ) : null}
-        </div>
-      </header>
+          </>
+        }
+        desktopAction={
+          canWrite ? (
+            <Button onClick={() => createIntent.request()}>Nuevo cliente</Button>
+          ) : null
+        }
+      />
 
       {/* Create modal */}
       <FormModal
-        open={isCreateOpen}
+        open={isCreateOpen || createIntent.requested}
         onOpenChange={(open) => {
           setIsCreateOpen(open);
           if (!open) {
+            createIntent.clear();
             setCreateError(undefined);
             setIsCreateSubmitting(false);
           }
@@ -114,6 +121,7 @@ export function CustomersPage() {
           hideSubmitButton
           onSuccess={() => {
             setIsCreateOpen(false);
+            createIntent.clear();
             setCreateError(undefined);
           }}
           onSubmittingChange={setIsCreateSubmitting}

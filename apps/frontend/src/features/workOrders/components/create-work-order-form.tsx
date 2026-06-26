@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import type { Customer } from '@/features/customers/model/types'
 import type { Vehicle } from '@/features/vehicles/model/types'
 import { createWorkOrderRequest } from '@/features/workOrders/api/work-orders-api'
+import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { WorkOrderQuickCreateEntityDialog } from '@/features/workOrders/components/work-order-quick-create-entity-dialog'
 import { SignaturePadField } from '@/features/workOrders/components/signature-pad-field'
 import { buildConsentSignaturePayload } from '@/features/workOrders/lib/work-order-consent'
@@ -31,7 +32,7 @@ export function CreateWorkOrderForm({
   const [customerId, setCustomerId] = useState('')
   const [vehicleId, setVehicleId] = useState('')
   const [km, setKm] = useState('')
-  const [fuelLevel, setFuelLevel] = useState('')
+  const [fuelLevel, setFuelLevel] = useState<number | null>(null)
   const [notes, setNotes] = useState('')
   const [signatureImageDataUrl, setSignatureImageDataUrl] = useState<string | null>(null)
   const [signerName, setSignerName] = useState('')
@@ -63,7 +64,7 @@ export function CreateWorkOrderForm({
       setCustomerId('')
       setVehicleId('')
       setKm('')
-      setFuelLevel('')
+      setFuelLevel(null)
       setNotes('')
       setSignatureImageDataUrl(null)
       setSignerName('')
@@ -96,7 +97,7 @@ export function CreateWorkOrderForm({
             customerId: customerId || undefined,
             vehicleId: vehicleId || undefined,
             km: km ? Number(km) : undefined,
-            fuelLevel: fuelLevel ? Number(fuelLevel) : undefined,
+            fuelLevel: fuelLevel ?? undefined,
             notes: notes.trim() || undefined,
             consentSignature: buildConsentSignaturePayload(signatureImageDataUrl, signerName),
           })
@@ -184,14 +185,10 @@ export function CreateWorkOrderForm({
 
         <div className="space-y-1">
           <label className="text-sm font-medium">Nivel de combustible</label>
-          <input
-            type="number"
-            min={0}
-            max={100}
+          <FuelLevelSelector
             value={fuelLevel}
-            onChange={(event) => setFuelLevel(event.target.value)}
-            placeholder="0 - 100"
-            className="w-full rounded-md border px-3 py-2 text-sm"
+            onChange={setFuelLevel}
+            disabled={mutation.isPending}
           />
         </div>
 

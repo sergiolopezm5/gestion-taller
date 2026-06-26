@@ -13,7 +13,10 @@ import { UpdateInventoryScopeSettingsDto } from './dto/update-inventory-scope-se
 import { UpdateInventorySubcategoryDto } from './dto/update-inventory-subcategory.dto';
 import { UpdateSupplierProductDto } from './dto/update-supplier-product.dto';
 import { UpdateTenantInventorySettingsDto } from './dto/update-tenant-inventory-settings.dto';
-import { calculateSuggestedSaleUnitPrice } from './lib/inventory-pricing.util';
+import {
+  calculateSuggestedSaleUnitPrice,
+  calculateSuggestedSaleUnitPriceNet,
+} from './lib/inventory-pricing.util';
 import { InventorySettingsResolverService } from './lib/inventory-settings-resolver.service';
 import {
   assertNonNegativeAmount,
@@ -493,10 +496,13 @@ export class InventoryService {
     ]);
 
     if (material.salePriceBase) {
+      const taxPercent = settings?.taxPercent ?? null;
       return {
         materialId,
         supplierId: supplierId ?? null,
         suggestedSaleUnitPrice: decimalToNumber(material.salePriceBase),
+        suggestedNetUnitPrice: decimalToNumber(material.salePriceBase),
+        effectiveTaxPercent: decimalToNumber(taxPercent),
       };
     }
 
@@ -512,11 +518,19 @@ export class InventoryService {
       taxPercent: settings?.taxPercent ?? null,
       discountPercent: settings?.discountPercent ?? null,
     });
+    const suggestedNet = calculateSuggestedSaleUnitPriceNet({
+      costBase,
+      marginPercent: settings?.marginPercent ?? null,
+      taxPercent: settings?.taxPercent ?? null,
+      discountPercent: settings?.discountPercent ?? null,
+    });
 
     return {
       materialId,
       supplierId: supplierId ?? null,
       suggestedSaleUnitPrice: decimalToNumber(suggested),
+      suggestedNetUnitPrice: decimalToNumber(suggestedNet),
+      effectiveTaxPercent: decimalToNumber(settings?.taxPercent ?? null),
     };
   }
 

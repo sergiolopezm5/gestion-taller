@@ -7,6 +7,7 @@ import { getGoodsReceiptRequest } from '@/features/goodsReceipts/api/goods-recei
 import { InventoryTabShell } from '@/features/inventory/components/inventory-tab-shell'
 import { queryKeys } from '@/shared/api/query-keys'
 import { formatCurrency, formatDateOnly, formatDecimal } from '@/shared/lib/format'
+import { useMobileDetailTopbar } from '@/shared/ui/app-shell/mobile-detail-topbar'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
 export function SupplierGoodsReceiptDetailPage() {
@@ -19,6 +20,10 @@ export function SupplierGoodsReceiptDetailPage() {
     queryFn: () => getGoodsReceiptRequest(id),
     enabled: Boolean(id),
   })
+
+  useMobileDetailTopbar(
+    detailQuery.data?.internalNumber,
+  )
 
   if (!id) {
     return <ErrorState message="Falta el id del albarán." />
@@ -38,6 +43,7 @@ export function SupplierGoodsReceiptDetailPage() {
     <InventoryTabShell
       title={`Albarán ${receipt.internalNumber}`}
       description="Detalle de recepción de material y trazabilidad documental."
+      mobileCompact
       actions={
         <Button variant="outline" onClick={() => navigate('/suppliers/goods-receipts')}>
           <ArrowLeft className="h-4 w-4" />

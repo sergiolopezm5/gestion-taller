@@ -1,14 +1,30 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Clock, Play } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, ChevronRight, Clock, Pencil, Play, Square, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { queryKeys } from "@/shared/api/query-keys";
-import { formatMinutes } from "@/shared/lib/format";
-import { getTimeEntriesRequest } from "../api/time-entries-api";
-import type { TimeEntry } from "../model/types";
+import { useAuth } from "@/features/auth/model/auth-store";
 import type { WorkOrderService } from "@/features/workOrderServices/model/types";
+import { queryKeys } from "@/shared/api/query-keys";
+import { formatDateTime, formatMinutes } from "@/shared/lib/format";
+import { useIsMobile } from "@/shared/hooks/use-is-mobile";
+import { AdaptiveDrawer } from "@/shared/ui/adaptive-drawer";
+import { useAppAlert } from "@/shared/ui/use-app-alert";
+import {
+  adminDeleteEntryRequest,
+  getTimeEntriesRequest,
+  stopEntryRequest,
+} from "../api/time-entries-api";
+import type { TimeEntry } from "../model/types";
 import { AdminCreateEntryDialog } from "./admin-create-entry-dialog";
+import { EntryDuration } from "./entry-duration";
 import { TimeEntriesTable } from "./time-entries-table";
+
+const CAN_MANAGE_ROLES = [
+  "RECEPTIONIST",
+  "ADMINISTRATION",
+  "ADMIN",
+  "SUPERADMIN",
+] as const;
 
 function formatSignedMinutes(minutes: number) {
   if (minutes === 0) return "0min";
@@ -38,6 +54,15 @@ function MetricPill({
   );
 }
 
+function DetailField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <div className="text-sm font-medium text-foreground">{children}</div>
+    </div>
+  );
+}
+
 export function ServiceTimeEntriesSection({
   workOrderServiceId,
   service,
@@ -51,8 +76,17 @@ export function ServiceTimeEntriesSection({
   onStartTimer?: () => void;
   canStartTimer?: boolean;
 }) {
+  const { user } = useAuth();
+  const isMobile = useIsMobile();
+  const queryClient = useQueryClient();
+  const { confirm } = useAppAlert();
   const [open, setOpen] = useState(defaultOpen);
+  const [selectedEntry, setSelectedEntry] = useState<TimeEntry | null>(null);
   const [editingEntry, setEditingEntry] = useState<TimeEntry | null>(null);
+  const role = user?.role as string | undefined;
+  const canManage = CAN_MANAGE_ROLES.includes(
+    role as (typeof CAN_MANAGE_ROLES)[number],
+  );
 
   const { data, isLoading } = useQuery({
     queryKey: queryKeys.serviceTimeEntries(workOrderServiceId),
@@ -60,76 +94,202 @@ export function ServiceTimeEntriesSection({
     enabled: open,
   });
 
+  const invalidateTimeEntries = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["time-entries"] }),
+      queryClient.invalidateQueries({ queryKey: ["work-order-services"] }),
+      queryClient.invalidateQueries({ queryKey: ["work-order-detail"] }),
+    ]);
+  };
+
+  const stopMutation = useMutation({
+    mutationFn: (id: string) => stopEntryRequest(id),
+    onSuccess: async () => {
+      setSelectedEntry(null);
+      await invalidateTimeEntries();
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => adminDeleteEntryRequest(id),
+    onSuccess: async () => {
+      setSelectedEntry(null);
+      await invalidateTimeEntries();
+    },
+  });
+
   const entries = data ?? [];
   const deviation = service ? service.workedMinutes - service.estimatedMinutes : 0;
+  const metrics = service
+    ? [
+        { label: "Est.", value: formatMinutes(service.estimatedMinutes) },
+        { label: "Trab.", value: formatMinutes(service.workedMinutes) },
+        { label: "Fact.", value: formatMinutes(service.billedMinutes) },
+        { label: "Desv.", value: formatSignedMinutes(deviation), className: getDeviationTone(deviation) },
+      ]
+    : [];
+
+  async function handleStop(entry: TimeEntry) {
+    const accepted = await confirm({
+      tone: "warning",
+      title: "Parar ticaje",
+      description: `¿Confirmas que quieres parar el ticaje de ${entry.user.email}?`,
+      confirmAction: { label: "Parar" },
+    });
+    if (accepted) stopMutation.mutate(entry.id);
+  }
+
+  async function handleDelete(entry: TimeEntry) {
+    const accepted = await confirm({
+      tone: "danger",
+      title: "Eliminar ticaje",
+      description: "¿Eliminar este registro de tiempo? Esta acción no se puede deshacer.",
+      confirmAction: { label: "Eliminar", variant: "destructive" },
+    });
+    if (accepted) deleteMutation.mutate(entry.id);
+  }
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
-      <div className="flex w-full flex-col gap-3 border-b bg-slate-50/70 px-4 py-3 text-left md:flex-row md:items-center md:justify-between">
-        <div className="flex min-w-0 items-center gap-2">
-          <Clock className="h-4 w-4 text-primary" />
-          <div className="min-w-0">
+    <>
+      <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
+        <div className="flex w-full items-center justify-between gap-3 border-b bg-white px-3 py-3 text-left md:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <Clock className="h-4 w-4 shrink-0 text-primary" />
             <p className="truncate text-sm font-semibold text-foreground">
-              Fichajes del servicio
+              <span className="md:hidden">Fichajes</span>
+              <span className="hidden md:inline">Fichajes del servicio</span>
             </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="hidden flex-wrap items-center gap-1.5 md:flex">
+              {metrics.map((metric) => (
+                <MetricPill key={metric.label} {...metric} />
+              ))}
+            </div>
+            {onStartTimer && canStartTimer ? (
+              <Button
+                type="button"
+                size="icon"
+                className="h-11 w-11 md:h-8 md:w-auto md:px-3"
+                onClick={onStartTimer}
+                aria-label="Iniciar ticaje"
+              >
+                <Play className="h-4 w-4" />
+                <span className="hidden md:inline">Iniciar ticaje</span>
+              </Button>
+            ) : null}
+            <button
+              type="button"
+              className="grid h-11 w-11 touch-manipulation place-items-center rounded-md text-muted-foreground hover:bg-muted/30 hover:text-foreground active:bg-muted/40 md:h-8 md:w-8"
+              onClick={() => setOpen((value) => !value)}
+              aria-label={open ? "Contraer fichajes" : "Expandir fichajes"}
+            >
+              {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {service ? (
-            <>
-              <MetricPill label="Est." value={formatMinutes(service.estimatedMinutes)} />
-              <MetricPill label="Trab." value={formatMinutes(service.workedMinutes)} />
-              <MetricPill label="Fact." value={formatMinutes(service.billedMinutes)} />
-              <MetricPill
-                label="Desv."
-                value={formatSignedMinutes(deviation)}
-                className={getDeviationTone(deviation)}
-              />
-            </>
-          ) : null}
-          {onStartTimer && canStartTimer ? (
-            <Button
-              type="button"
-              size="sm"
-              className="gap-1.5"
-              onClick={onStartTimer}
-            >
-              <Play className="h-3.5 w-3.5" />
-              Iniciar ticaje
-            </Button>
-          ) : null}
-          <button
-            type="button"
-            className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white hover:text-foreground"
-            onClick={() => setOpen((v) => !v)}
-            aria-label={open ? "Contraer fichajes" : "Expandir fichajes"}
-          >
-            {open ? (
-              <ChevronDown className="h-4 w-4" />
+        {open ? (
+          <div>
+            {metrics.length > 0 ? (
+              <div className="grid grid-cols-4 border-b bg-white text-center md:hidden">
+                {metrics.map((metric) => (
+                  <div key={metric.label} className="min-w-0 px-1 py-2">
+                    <p className="text-[11px] font-medium text-muted-foreground">{metric.label}</p>
+                    <p className={`truncate text-xs font-semibold ${metric.className ?? "text-foreground"}`}>
+                      {metric.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {isLoading ? (
+              <p className="px-4 py-6 text-center text-sm text-muted-foreground">Cargando ticajes...</p>
             ) : (
-              <ChevronRight className="h-4 w-4" />
+              <TimeEntriesTable
+                entries={entries}
+                showActions={canManage && !isMobile}
+                variant="service"
+                onEdit={canManage ? setEditingEntry : undefined}
+                onSelect={isMobile ? setSelectedEntry : undefined}
+                embedded
+              />
             )}
-          </button>
-        </div>
+          </div>
+        ) : null}
       </div>
 
-      {open ? (
-        <div className="p-3">
-          {isLoading ? (
-            <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-              Cargando ticajes...
-            </p>
-          ) : (
-            <TimeEntriesTable
-              entries={entries}
-              showActions
-              variant="service"
-              onEdit={setEditingEntry}
-            />
-          )}
-        </div>
-      ) : null}
+      <AdaptiveDrawer
+        open={Boolean(selectedEntry)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setSelectedEntry(null);
+        }}
+        title="Detalle del fichaje"
+        initialSnap="compact"
+        footer={
+          selectedEntry && canManage ? (
+            <div className="flex gap-2">
+              {!selectedEntry.finishedAt ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 flex-1 gap-2"
+                  disabled={stopMutation.isPending}
+                  onClick={() => handleStop(selectedEntry)}
+                >
+                  <Square className="h-4 w-4 fill-current text-amber-600" />
+                  Parar
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 flex-1 gap-2"
+                onClick={() => {
+                  setEditingEntry(selectedEntry);
+                  setSelectedEntry(null);
+                }}
+              >
+                <Pencil className="h-4 w-4" />
+                Editar
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="icon"
+                className="h-11 w-11 shrink-0"
+                disabled={deleteMutation.isPending}
+                onClick={() => handleDelete(selectedEntry)}
+                aria-label="Eliminar ticaje"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : undefined
+        }
+      >
+        {selectedEntry ? (
+          <div className="grid grid-cols-2 gap-4">
+            <DetailField label="Mecánico">{selectedEntry.user.email}</DetailField>
+            <DetailField label="Estado">
+              {selectedEntry.finishedAt ? "Finalizado" : <span className="text-emerald-700">Activo</span>}
+            </DetailField>
+            <DetailField label="Inicio">{formatDateTime(selectedEntry.startedAt)}</DetailField>
+            <DetailField label="Fin">
+              {selectedEntry.finishedAt ? formatDateTime(selectedEntry.finishedAt) : "—"}
+            </DetailField>
+            <DetailField label="Duración">
+              <EntryDuration startedAt={selectedEntry.startedAt} finishedAt={selectedEntry.finishedAt} />
+            </DetailField>
+            <DetailField label="Servicio">{selectedEntry.workOrderService?.name ?? "—"}</DetailField>
+            <div className="col-span-2">
+              <DetailField label="Notas">{selectedEntry.notes || "—"}</DetailField>
+            </div>
+          </div>
+        ) : null}
+      </AdaptiveDrawer>
 
       <AdminCreateEntryDialog
         open={Boolean(editingEntry)}
@@ -138,6 +298,6 @@ export function ServiceTimeEntriesSection({
         }}
         editingEntry={editingEntry}
       />
-    </div>
+    </>
   );
 }

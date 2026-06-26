@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import type { WorkOrderDetail, WorkOrderPriority } from '@/features/workOrders/model/types'
 import { WorkOrderStatusBadge } from '@/features/workOrders/components/work-order-status-badge'
 import { cn } from '@/lib/utils'
+import { useMobileDetailTopbar } from '@/shared/ui/app-shell/mobile-detail-topbar'
 
 const PRIORITY_CONFIG: Record<WorkOrderPriority, { label: string; className: string } | null> = {
   LOW: { label: 'Prioridad baja', className: 'bg-muted text-muted-foreground ring-1 ring-border' },
@@ -44,6 +45,7 @@ export function WorkOrderDetailHeader({
 }) {
   const navigate = useNavigate()
   const isInline = variant === 'inline'
+  useMobileDetailTopbar(`#${order.internalNumber}`)
 
   const goBack = () => {
     if (typeof window !== 'undefined' && window.history.length > 1) {
@@ -77,14 +79,17 @@ export function WorkOrderDetailHeader({
               variant="ghost"
               size="icon"
               onClick={goBack}
-              className={cn('h-8 w-8 shrink-0 rounded-full', collapsed && 'h-7 w-7')}
+              className={cn(
+                'hidden h-8 w-8 shrink-0 rounded-full md:inline-flex',
+                collapsed && 'md:h-7 md:w-7',
+              )}
             >
               <ChevronLeft className="h-4 w-4" />
               <span className="sr-only">Volver</span>
             </Button>
             <h2
               className={cn(
-                'truncate font-semibold tracking-tight text-foreground',
+                'hidden truncate font-semibold tracking-tight text-foreground md:block',
                 collapsed ? 'text-base md:text-lg' : isInline ? 'text-lg md:text-2xl' : 'text-lg md:text-2xl',
               )}
             >

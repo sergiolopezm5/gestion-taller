@@ -1,4 +1,4 @@
-import { Plus, Search } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -6,7 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
+import { WorkOrderTabToolbar } from '@/features/workOrders/components/work-order-tab-toolbar'
 
 export function ServiceListToolbar({
   search,
@@ -21,40 +21,39 @@ export function ServiceListToolbar({
   onOpenTemplatePicker: () => void
   canUseTemplates?: boolean
 }) {
+  const action = canUseTemplates ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button className="h-11 w-11 shrink-0 px-0 md:h-9 md:w-auto md:px-4">
+          <Plus className="h-4 w-4" />
+          <span className="hidden md:inline">Nuevo servicio</span>
+          <span className="sr-only md:hidden">Nuevo servicio</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={onCreateEmpty}>Nuevo servicio</DropdownMenuItem>
+        <DropdownMenuItem onClick={onOpenTemplatePicker}>
+          Añadir servicio predeterminado
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : (
+    <Button
+      onClick={onCreateEmpty}
+      className="h-11 w-11 shrink-0 px-0 md:h-9 md:w-auto md:px-4"
+    >
+      <Plus className="h-4 w-4" />
+      <span className="hidden md:inline">Nuevo servicio</span>
+      <span className="sr-only md:hidden">Nuevo servicio</span>
+    </Button>
+  )
+
   return (
-    <div className="rounded-2xl border bg-white p-3 shadow-sm">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Buscar servicios..."
-            className="pl-9"
-          />
-        </div>
-        {canUseTemplates ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button>
-                <Plus className="h-4 w-4" />
-                Nuevo servicio
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={onCreateEmpty}>Nuevo servicio</DropdownMenuItem>
-              <DropdownMenuItem onClick={onOpenTemplatePicker}>
-                Añadir servicio predeterminado
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : (
-          <Button onClick={onCreateEmpty}>
-            <Plus className="h-4 w-4" />
-            Nuevo servicio
-          </Button>
-        )}
-      </div>
-    </div>
+    <WorkOrderTabToolbar
+      search={search}
+      onSearchChange={onSearchChange}
+      placeholder="Buscar servicios..."
+      action={action}
+    />
   )
 }

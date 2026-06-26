@@ -39,7 +39,9 @@ export function PartRow({
       <td className="max-w-0 truncate px-3 py-3 text-muted-foreground">{part.referenceSnapshot ?? '-'}</td>
       <td className="px-3 py-3">{String(part.quantity)}</td>
       <td className="px-3 py-3">{formatCurrency(part.saleUnitPriceSnapshot ?? part.unitPriceSnapshot)}</td>
-      <td className="px-3 py-3">{formatCurrency(part.saleDiscountAmount ?? part.discountAmount)}</td>
+      <td className="px-3 py-3">
+        {part.saleDiscountPercent != null ? `${part.saleDiscountPercent}%` : '-'}
+      </td>
       <td className="px-3 py-3">{formatCurrency(part.subtotalSnapshot)}</td>
       <td className="px-3 py-3 text-right">
         <div className="flex justify-end gap-1">

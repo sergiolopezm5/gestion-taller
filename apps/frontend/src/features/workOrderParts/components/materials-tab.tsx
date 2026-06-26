@@ -1,8 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Plus, Search } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   deleteWorkOrderPartRequest,
   getWorkOrderPartsRequest,
@@ -13,13 +10,16 @@ import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { WorkOrderTabToolbar } from '@/features/workOrders/components/work-order-tab-toolbar'
 
 export function MaterialsTab({
   workOrderId,
+  taxPercent = 0,
   onCreatePart,
   onEditPart,
 }: {
   workOrderId: string
+  taxPercent?: string | number | null
   onCreatePart: () => void
   onEditPart: (part: WorkOrderPart) => void
 }) {
@@ -59,23 +59,13 @@ export function MaterialsTab({
 
   return (
     <section className="space-y-4">
-      <div className="rounded-2xl border bg-white p-3 shadow-sm">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Buscar materiales de la OT..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="pl-9"
-            />
-          </div>
-          <Button onClick={onCreatePart}>
-            <Plus className="h-4 w-4" />
-            Nuevo material
-          </Button>
-        </div>
-      </div>
+      <WorkOrderTabToolbar
+        search={search}
+        onSearchChange={setSearch}
+        placeholder="Buscar materiales de la OT..."
+        onAction={onCreatePart}
+        actionLabel="Nuevo material"
+      />
 
       {partsQuery.isLoading ? <LoadingState label="Cargando materiales..." /> : null}
       {error ? <ErrorState message={error.message} /> : null}
@@ -91,6 +81,7 @@ export function MaterialsTab({
         <WorkOrderPartsTable
           parts={filteredParts}
           deletingPartId={deletePartMutation.variables}
+          taxPercent={taxPercent}
           onSelect={onEditPart}
           onDelete={async (part) => {
             const message = `¿Eliminar "${part.nameSnapshot}" de la OT? Se revertirá stock si aplica.`

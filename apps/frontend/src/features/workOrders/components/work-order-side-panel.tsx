@@ -1,20 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ServiceTimeEntriesSection } from '@/features/timeEntries/components/service-time-entries-section'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Car, ChevronLeft, ChevronsUpDown, ClipboardPen, FileText, Hammer, Package, Trash2, User, Wrench } from 'lucide-react'
+import { Car, ChevronLeft, ClipboardPen, FileText, Hammer, Package, Trash2, User, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
 import {
   getInventoryRequest,
   getSuggestedSalePriceRequest,
   getSupplierProductsRequest,
 } from '@/features/inventory/api/inventory-api'
-import type { InventoryItem } from '@/features/inventory/model/types'
+import { WorkOrderMaterialPicker } from '@/features/workOrders/components/work-order-material-picker'
 import {
   createWorkOrderPartRequest,
   deleteWorkOrderPartRequest,
@@ -29,12 +23,11 @@ import {
   deleteWorkOrderLaborRequest,
   deleteWorkOrderServiceRequest,
   getWorkOrderLaborsRequest,
-  getWorkOrderServiceLaborsRequest,
   updateWorkOrderLaborRequest,
   updateWorkOrderServiceRequest,
 } from '@/features/workOrderServices/api/work-order-services-api'
 import type { WorkOrderService, WorkOrderServiceLabor } from '@/features/workOrderServices/model/types'
-import type { WorkOrderPanelSelection, MobilePanelDetent } from '@/features/workOrders/model/work-order-detail-ui'
+import type { WorkOrderPanelSelection } from '@/features/workOrders/model/work-order-detail-ui'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
@@ -42,6 +35,8 @@ import { formatCurrency, formatDate } from '@/shared/lib/format'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
+import { AdaptiveDrawer } from '@/shared/ui/adaptive-drawer'
+import { DurationInput } from '@/shared/ui/duration-input'
 
 function parseTagsInput(value: string) {
   return value
@@ -158,13 +153,8 @@ export function WorkOrderSidePanel(props: Props) {
     showDesktopResizeHandle = false,
   } = props
   const isMobile = useIsMobile()
-  const [mobileDetent, setMobileDetent] = useState<MobilePanelDetent>('peek')
   const resizeCleanupRef = useRef<(() => void) | null>(null)
   const selection = overlaySelection ?? baseSelection
-
-  useEffect(() => {
-    if (!open) setMobileDetent('peek')
-  }, [open])
 
   useEffect(() => {
     return () => {
@@ -193,15 +183,6 @@ export function WorkOrderSidePanel(props: Props) {
     queryKey: queryKeys.workOrderLabors(workOrderId),
     queryFn: () => getWorkOrderLaborsRequest(workOrderId),
     enabled: open && (selection.mode === 'labor' || selection.mode === 'part'),
-  })
-
-  const serviceLaborsQuery = useQuery({
-    queryKey:
-      laborServiceId && selection.mode === 'part'
-        ? queryKeys.workOrderServiceLabors(workOrderId, laborServiceId)
-        : ['panel-service-labors-disabled'],
-    queryFn: () => getWorkOrderServiceLaborsRequest(workOrderId, laborServiceId!),
-    enabled: Boolean(laborServiceId) && selection.mode === 'part',
   })
 
   const selectedLabor =
@@ -238,7 +219,7 @@ export function WorkOrderSidePanel(props: Props) {
     estimatedMinutes: '',
     billedMinutes: '',
     rateSnapshot: '',
-    discountAmount: '',
+    discountPercent: '',
     tagsText: '',
   })
   const [partForm, setPartForm] = useState({
@@ -253,12 +234,13 @@ export function WorkOrderSidePanel(props: Props) {
     costSnapshot: '',
     supplierDiscountSnapshotPercent: '',
     saleDiscountPercent: '',
-    discountAmount: '0',
     tagsText: '',
   })
 
   useEffect(() => {
     if (selection.mode !== 'service') return
+    // Synchronize the editable draft when the selected record changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setServiceForm({
       name: selectedService?.name ?? '',
       description: selectedService?.description ?? '',
@@ -272,6 +254,7 @@ export function WorkOrderSidePanel(props: Props) {
 
   useEffect(() => {
     if (selection.mode !== 'labor') return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLaborForm({
       serviceId: selectedLabor?.serviceId ?? selection.serviceId ?? '',
       name: selectedLabor?.name ?? '',
@@ -287,13 +270,15 @@ export function WorkOrderSidePanel(props: Props) {
           ? String(selectedLabor.billedMinutes)
           : '',
       rateSnapshot: selectedLabor?.rateSnapshot != null ? String(selectedLabor.rateSnapshot) : '',
-      discountAmount: selectedLabor?.discountAmount != null ? String(selectedLabor.discountAmount) : '',
+      discountPercent:
+        selectedLabor?.discountPercent != null ? String(selectedLabor.discountPercent) : '',
       tagsText: (selectedLabor?.tags ?? []).join(', '),
     })
   }, [selection, selectedLabor])
 
   useEffect(() => {
     if (selection.mode !== 'part') return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPartForm({
       serviceId:
         selectedPart?.serviceId ?? selection.presetServiceId ?? '',
@@ -317,15 +302,68 @@ export function WorkOrderSidePanel(props: Props) {
           : '',
       saleDiscountPercent:
         selectedPart?.saleDiscountPercent != null ? String(selectedPart.saleDiscountPercent) : '',
-      discountAmount:
-        selectedPart?.saleDiscountAmount != null
-          ? String(selectedPart.saleDiscountAmount)
-          : selectedPart?.discountAmount != null
-            ? String(selectedPart.discountAmount)
-            : '0',
       tagsText: (selectedPart?.tags ?? []).join(', '),
     })
   }, [selection, selectedPart])
+
+  const laborFormBaseline = useMemo(
+    () => ({
+      serviceId: selectedLabor?.serviceId ?? (selection.mode === 'labor' ? selection.serviceId ?? '' : ''),
+      name: selectedLabor?.name ?? '',
+      description: selectedLabor?.description ?? '',
+      status: (selectedLabor?.status ?? 'PENDING') as WorkOrderServiceLabor['status'],
+      mechanicId: selectedLabor?.mechanicId ?? '',
+      estimatedMinutes:
+        selectedLabor?.estimatedMinutes !== null && selectedLabor?.estimatedMinutes !== undefined
+          ? String(selectedLabor.estimatedMinutes)
+          : '',
+      billedMinutes:
+        selectedLabor?.billedMinutes !== null && selectedLabor?.billedMinutes !== undefined
+          ? String(selectedLabor.billedMinutes)
+          : '',
+      rateSnapshot: selectedLabor?.rateSnapshot != null ? String(selectedLabor.rateSnapshot) : '',
+      discountPercent:
+        selectedLabor?.discountPercent != null ? String(selectedLabor.discountPercent) : '',
+      tagsText: (selectedLabor?.tags ?? []).join(', '),
+    }),
+    [selectedLabor, selection],
+  )
+
+  const partFormBaseline = useMemo(
+    () => ({
+      serviceId:
+        selectedPart?.serviceId ?? (selection.mode === 'part' ? selection.presetServiceId ?? '' : ''),
+      laborId:
+        selectedPart?.laborId ?? (selection.mode === 'part' ? selection.presetLaborId ?? '' : ''),
+      inventoryItemId: selectedPart?.inventoryItemId ?? '',
+      supplierIdSnapshot: selectedPart?.supplierIdSnapshot ?? '',
+      nameSnapshot: selectedPart?.nameSnapshot ?? '',
+      referenceSnapshot: selectedPart?.referenceSnapshot ?? '',
+      quantity: selectedPart ? String(selectedPart.quantity) : '1',
+      unitPriceSnapshot:
+        selectedPart?.saleUnitPriceSnapshot != null
+          ? String(selectedPart.saleUnitPriceSnapshot)
+          : selectedPart?.unitPriceSnapshot != null
+            ? String(selectedPart.unitPriceSnapshot)
+            : '',
+      costSnapshot: selectedPart?.costSnapshot != null ? String(selectedPart.costSnapshot) : '',
+      supplierDiscountSnapshotPercent:
+        selectedPart?.supplierDiscountSnapshotPercent != null
+          ? String(selectedPart.supplierDiscountSnapshotPercent)
+          : '',
+      saleDiscountPercent:
+        selectedPart?.saleDiscountPercent != null ? String(selectedPart.saleDiscountPercent) : '',
+      tagsText: (selectedPart?.tags ?? []).join(', '),
+    }),
+    [selectedPart, selection],
+  )
+
+  const hasUnsavedMobileChanges =
+    isMobile &&
+    ((selection.mode === 'labor' &&
+      JSON.stringify(laborForm) !== JSON.stringify(laborFormBaseline)) ||
+      (selection.mode === 'part' &&
+        JSON.stringify(partForm) !== JSON.stringify(partFormBaseline)))
 
   const selectedInventoryForPart =
     selection.mode === 'part' && partForm.inventoryItemId
@@ -442,7 +480,7 @@ export function WorkOrderSidePanel(props: Props) {
         mechanicId: laborForm.mechanicId || null,
         billedMinutes: laborForm.billedMinutes ? Number(laborForm.billedMinutes) : null,
         rateSnapshot: laborForm.rateSnapshot || null,
-        discountAmount: laborForm.discountAmount || null,
+        discountPercent: laborForm.discountPercent || null,
         tags: parseTagsInput(laborForm.tagsText),
       }
       if (selectedLabor) {
@@ -467,7 +505,7 @@ export function WorkOrderSidePanel(props: Props) {
                 mechanicId: laborForm.mechanicId || null,
                 billedMinutes: laborForm.billedMinutes ? Number(laborForm.billedMinutes) : null,
                 rateSnapshot: laborForm.rateSnapshot || null,
-                discountAmount: laborForm.discountAmount || null,
+                discountPercent: laborForm.discountPercent || null,
                 tags: parseTagsInput(laborForm.tagsText),
               }
             : item,
@@ -480,6 +518,7 @@ export function WorkOrderSidePanel(props: Props) {
     },
     onSuccess: async () => {
       await invalidateOrderQueries()
+      if (isMobile || !selectedLabor) onCloseOverlay()
     },
   })
 
@@ -503,18 +542,19 @@ export function WorkOrderSidePanel(props: Props) {
         referenceSnapshot: partForm.referenceSnapshot || null,
         quantity: partForm.quantity,
         unitPriceSnapshot: partForm.unitPriceSnapshot || null,
-        discountAmount: partForm.discountAmount || null,
         supplierIdSnapshot: partForm.supplierIdSnapshot || null,
         costSnapshot: partForm.costSnapshot || null,
         supplierDiscountSnapshotPercent: partForm.supplierDiscountSnapshotPercent || null,
         saleUnitPriceSnapshot: partForm.unitPriceSnapshot || null,
         saleDiscountPercent: partForm.saleDiscountPercent || null,
-        saleDiscountAmount: partForm.discountAmount || null,
         tags: parseTagsInput(partForm.tagsText),
       }
 
       if (selectedPart) {
-        return updateWorkOrderPartRequest(workOrderId, selectedPart.id, payload)
+        return updateWorkOrderPartRequest(workOrderId, selectedPart.id, {
+          ...payload,
+          inventoryItemId: partForm.inventoryItemId || null,
+        })
       }
 
       return createWorkOrderPartRequest(workOrderId, {
@@ -539,13 +579,11 @@ export function WorkOrderSidePanel(props: Props) {
                 referenceSnapshot: partForm.referenceSnapshot || null,
                 quantity: partForm.quantity,
                 unitPriceSnapshot: partForm.unitPriceSnapshot || null,
-                discountAmount: partForm.discountAmount || null,
                 supplierIdSnapshot: partForm.supplierIdSnapshot || null,
                 costSnapshot: partForm.costSnapshot || null,
                 supplierDiscountSnapshotPercent: partForm.supplierDiscountSnapshotPercent || null,
                 saleUnitPriceSnapshot: partForm.unitPriceSnapshot || null,
                 saleDiscountPercent: partForm.saleDiscountPercent || null,
-                saleDiscountAmount: partForm.discountAmount || null,
                 tags: parseTagsInput(partForm.tagsText),
               }
             : item,
@@ -558,6 +596,7 @@ export function WorkOrderSidePanel(props: Props) {
     },
     onSuccess: async () => {
       await invalidateOrderQueries()
+      if (isMobile || !selectedPart) onCloseOverlay()
     },
   })
 
@@ -583,7 +622,7 @@ export function WorkOrderSidePanel(props: Props) {
       case 'service':
         return selectedService ? `Servicio · ${selectedService.name}` : 'Nuevo servicio'
       case 'labor':
-        return selectedLabor ? `Labor · ${selectedLabor.name}` : 'Nueva labor'
+        return selectedLabor ? `M.O. · ${selectedLabor.name}` : 'Nueva M.O.'
       case 'part':
         return selectedPart ? `Material · ${selectedPart.nameSnapshot}` : 'Nuevo material'
       default:
@@ -603,42 +642,82 @@ export function WorkOrderSidePanel(props: Props) {
     }
   }, [selection.mode])
 
-  const selectedServiceLabors = workOrderLaborsQuery.data ?? serviceLaborsQuery.data ?? []
   const canAutosaveService = Boolean(selectedService)
   const canAutosaveLabor = Boolean(selectedLabor)
   const canAutosavePart = Boolean(selectedPart)
+
+  const handleSelectInventoryItem = (inventoryItemId: string | null) => {
+    const id = inventoryItemId ?? ''
+    const selectedInv = (inventoryQuery.data ?? []).find((item) => item.id === id)
+    setPartForm((prev) => ({
+      ...prev,
+      inventoryItemId: id,
+      supplierIdSnapshot: '',
+      costSnapshot: '',
+      supplierDiscountSnapshotPercent: '',
+      nameSnapshot: id ? (selectedInv?.material.name ?? prev.nameSnapshot) : prev.nameSnapshot,
+      referenceSnapshot: id
+        ? (selectedInv?.material.sku ?? prev.referenceSnapshot)
+        : prev.referenceSnapshot,
+    }))
+  }
 
   const triggerServiceAutosave = () => {
     if (!canAutosaveService || serviceSaveMutation.isPending) return
     serviceSaveMutation.mutate()
   }
   const triggerLaborAutosave = () => {
-    if (!canAutosaveLabor || laborSaveMutation.isPending) return
+    if (isMobile || !canAutosaveLabor || laborSaveMutation.isPending) return
     laborSaveMutation.mutate()
   }
   const triggerPartAutosave = () => {
-    if (!canAutosavePart || partSaveMutation.isPending) return
+    if (isMobile || !canAutosavePart || partSaveMutation.isPending) return
     partSaveMutation.mutate()
   }
 
+  const handleDeleteLabor = async () => {
+    if (!selectedLabor) return
+    const shouldDelete = await confirm({
+      tone: 'danger',
+      title: 'Eliminar labor',
+      description: `¿Eliminar labor "${selectedLabor.name}"?`,
+      confirmAction: { label: 'Eliminar', variant: 'destructive' },
+    })
+    if (shouldDelete) laborDeleteMutation.mutate()
+  }
+
+  const handleDeletePart = async () => {
+    if (!selectedPart) return
+    const shouldDelete = await confirm({
+      tone: 'danger',
+      title: 'Eliminar material',
+      description: `¿Eliminar "${selectedPart.nameSnapshot}"?`,
+      confirmAction: { label: 'Eliminar', variant: 'destructive' },
+    })
+    if (shouldDelete) partDeleteMutation.mutate()
+  }
+
+  const requestDrawerClose = async () => {
+    if (!hasUnsavedMobileChanges) return true
+    return confirm({
+      tone: 'warning',
+      title: 'Descartar cambios',
+      description: 'Hay cambios sin guardar. ¿Quieres cerrar el drawer y descartarlos?',
+      confirmAction: { label: 'Descartar', variant: 'destructive' },
+    })
+  }
+
   const panelBody = (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-2 border-b bg-muted/10 px-4 py-3">
+    <div className={cn('flex flex-col', !isMobile && 'h-full')}>
+      <div className={cn(
+        'flex items-center justify-between gap-2 border-b bg-muted/10 px-4 py-3',
+        isMobile && 'hidden',
+      )}>
         <div className="flex min-w-0 items-center gap-2">
           {panelIcon}
           <h3 className="truncate text-lg font-semibold text-foreground">{panelTitle}</h3>
         </div>
         <div className="flex items-center gap-2">
-          {isMobile && selection.mode !== 'work-order' ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setMobileDetent((prev) => (prev === 'peek' ? 'expanded' : 'peek'))}
-            >
-              <ChevronsUpDown className="h-4 w-4" />
-              {mobileDetent === 'peek' ? 'Expandir' : 'Minimizar'}
-            </Button>
-          ) : null}
           {!isMobile && overlaySelection ? (
             <Button size="sm" variant="ghost" onClick={onCloseOverlay} className="gap-1.5">
               <ChevronLeft className="h-4 w-4" />
@@ -648,7 +727,12 @@ export function WorkOrderSidePanel(props: Props) {
         </div>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div
+        className={cn(
+          'space-y-4 p-3 md:p-4',
+          !isMobile && 'flex-1 overflow-y-auto',
+        )}
+      >
         {selection.mode === 'work-order' ? (
           <div className="space-y-4">
             <div className="space-y-3 rounded-xl border bg-white p-4">
@@ -880,32 +964,13 @@ export function WorkOrderSidePanel(props: Props) {
 
         {selection.mode === 'labor' ? (
           <form
-            className="space-y-4 rounded-xl border bg-white p-4"
+            id="work-order-labor-form"
+            className="space-y-4 rounded-xl border bg-white p-3 md:p-4"
             onSubmit={(event) => {
               event.preventDefault()
               laborSaveMutation.mutate()
             }}
           >
-            <div className="space-y-1">
-              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Servicio</label>
-              <select
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                value={laborForm.serviceId}
-                onChange={(event) => {
-                  setLaborForm((prev) => ({ ...prev, serviceId: event.target.value }))
-                  if (canAutosaveLabor) {
-                    setTimeout(triggerLaborAutosave, 0)
-                  }
-                }}
-              >
-                <option value="">Extra OT</option>
-                {services.map((service) => (
-                  <option key={service.id} value={service.id}>
-                    {service.name}
-                  </option>
-                ))}
-              </select>
-            </div>
             <div className="space-y-1">
               <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Nombre</label>
               <input
@@ -967,19 +1032,16 @@ export function WorkOrderSidePanel(props: Props) {
               </div>
             </div>
             <hr className="border-border" />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Min. facturables</label>
-                <input
-                  type="number"
-                  min={0}
-                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                  value={laborForm.billedMinutes}
-                  onChange={(event) => setLaborForm((prev) => ({ ...prev, billedMinutes: event.target.value }))}
-                  onBlur={triggerLaborAutosave}
-                />
-              </div>
-            </div>
+            <DurationInput
+              value={laborForm.billedMinutes}
+              onChange={(minutes) =>
+                setLaborForm((prev) => ({
+                  ...prev,
+                  billedMinutes: minutes === null ? '' : String(minutes),
+                }))
+              }
+              onCommit={triggerLaborAutosave}
+            />
             <hr className="border-border" />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
@@ -992,11 +1054,16 @@ export function WorkOrderSidePanel(props: Props) {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Descuento</label>
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Descuento %</label>
                 <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  step="0.01"
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                  value={laborForm.discountAmount}
-                  onChange={(event) => setLaborForm((prev) => ({ ...prev, discountAmount: event.target.value }))}
+                  value={laborForm.discountPercent}
+                  onChange={(event) => setLaborForm((prev) => ({ ...prev, discountPercent: event.target.value }))}
                   onBlur={triggerLaborAutosave}
                 />
               </div>
@@ -1010,23 +1077,14 @@ export function WorkOrderSidePanel(props: Props) {
                 onBlur={triggerLaborAutosave}
               />
             </div>
-            <div className="flex flex-wrap justify-between gap-2">
+            <div className="hidden flex-wrap justify-between gap-2 md:flex">
               <div>
                 {selectedLabor ? (
                   <Button
                     type="button"
                     variant="destructive"
                     disabled={laborDeleteMutation.isPending}
-                    onClick={async () => {
-                      const shouldDelete = await confirm({
-                        tone: 'danger',
-                        title: 'Eliminar labor',
-                        description: `¿Eliminar labor "${selectedLabor.name}"?`,
-                        confirmAction: { label: 'Eliminar', variant: 'destructive' },
-                      })
-                      if (!shouldDelete) return
-                      laborDeleteMutation.mutate()
-                    }}
+                    onClick={handleDeleteLabor}
                   >
                     <Trash2 className="h-4 w-4" />
                     Eliminar
@@ -1046,124 +1104,45 @@ export function WorkOrderSidePanel(props: Props) {
 
         {selection.mode === 'part' ? (
           <form
-            className="space-y-4 rounded-xl border bg-white p-4"
+            id="work-order-part-form"
+            className="space-y-4 rounded-xl border bg-white p-3 md:p-4"
             onSubmit={(event) => {
               event.preventDefault()
               partSaveMutation.mutate()
             }}
           >
             <div className="space-y-1">
-              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Servicio</label>
-              <select
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                value={partForm.serviceId}
-                onChange={(event) => {
-                  setPartForm((prev) => ({ ...prev, serviceId: event.target.value, laborId: '' }))
-                  if (canAutosavePart) {
-                    setTimeout(triggerPartAutosave, 0)
-                  }
-                }}
-              >
-                <option value="">Adicional OT</option>
-                {services.map((service) => (
-                  <option key={service.id} value={service.id}>
-                    {service.name}
-                  </option>
-                ))}
-              </select>
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Material</label>
+              <WorkOrderMaterialPicker
+                items={inventoryQuery.data ?? []}
+                value={partForm.inventoryItemId}
+                onSelect={handleSelectInventoryItem}
+              />
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Labor (opcional)</label>
-              <select
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                value={partForm.laborId}
-                onChange={(event) => {
-                  setPartForm((prev) => ({ ...prev, laborId: event.target.value }))
-                  if (canAutosavePart) {
-                    setTimeout(triggerPartAutosave, 0)
-                  }
-                }}
-              >
-                <option value="">Sin labor</option>
-                {selectedServiceLabors
-                  .filter((labor) =>
-                    partForm.serviceId ? labor.serviceId === partForm.serviceId : labor.serviceId === null,
-                  )
-                  .map((labor) => (
-                    <option key={labor.id} value={labor.id}>
-                      {labor.name}
-                    </option>
-                  ))}
-              </select>
-            </div>
-
-            {!selectedPart ? (
+            {!partForm.inventoryItemId ? (
               <>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Ítem inventario (opcional)</label>
-                  <select
+                  <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Nombre</label>
+                  <input
                     className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    value={partForm.inventoryItemId}
-                    onChange={(event) => {
-                      const inventoryItemId = event.target.value
-                      const selectedInv = (inventoryQuery.data ?? []).find((item) => item.id === inventoryItemId)
-                      setPartForm((prev) => ({
-                        ...prev,
-                        inventoryItemId,
-                        supplierIdSnapshot: '',
-                        costSnapshot: '',
-                        supplierDiscountSnapshotPercent: '',
-                        nameSnapshot: inventoryItemId ? selectedInv?.material.name ?? prev.nameSnapshot : prev.nameSnapshot,
-                        referenceSnapshot: inventoryItemId ? selectedInv?.material.sku ?? prev.referenceSnapshot : prev.referenceSnapshot,
-                        unitPriceSnapshot: inventoryItemId
-                          ? prev.unitPriceSnapshot
-                          : prev.unitPriceSnapshot,
-                      }))
-                    }}
-                  >
-                    <option value="">Pieza no inventariada</option>
-                    {(inventoryQuery.data ?? []).map((item: InventoryItem) => (
-                      <option key={item.id} value={item.id}>
-                        {item.material.sku} · {item.material.name}
-                      </option>
-                    ))}
-                  </select>
+                    value={partForm.nameSnapshot}
+                    onChange={(event) => setPartForm((prev) => ({ ...prev, nameSnapshot: event.target.value }))}
+                    onBlur={triggerPartAutosave}
+                    required={!partForm.inventoryItemId}
+                  />
                 </div>
-
-                {!partForm.inventoryItemId ? (
-                  <>
-                    <div className="space-y-1">
-                      <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Nombre</label>
-                      <input
-                        className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                        value={partForm.nameSnapshot}
-                        onChange={(event) => setPartForm((prev) => ({ ...prev, nameSnapshot: event.target.value }))}
-                        onBlur={triggerPartAutosave}
-                        required={!partForm.inventoryItemId}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Referencia</label>
-                      <input
-                        className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                        value={partForm.referenceSnapshot}
-                        onChange={(event) => setPartForm((prev) => ({ ...prev, referenceSnapshot: event.target.value }))}
-                        onBlur={triggerPartAutosave}
-                      />
-                    </div>
-                  </>
-                ) : null}
+                <div className="space-y-1">
+                  <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Referencia</label>
+                  <input
+                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                    value={partForm.referenceSnapshot}
+                    onChange={(event) => setPartForm((prev) => ({ ...prev, referenceSnapshot: event.target.value }))}
+                    onBlur={triggerPartAutosave}
+                  />
+                </div>
               </>
-            ) : (
-              <div className="rounded-lg border bg-muted/20 p-3 text-sm">
-                <p className="font-medium">{selectedPart.nameSnapshot}</p>
-                <p className="text-muted-foreground">{selectedPart.referenceSnapshot ?? 'Sin referencia'}</p>
-                {selectedPart.inventoryItemId ? (
-                  <p className="mt-1 text-xs text-primary">Pieza inventariada (inventoryItemId: {selectedPart.inventoryItemId})</p>
-                ) : null}
-              </div>
-            )}
+            ) : null}
 
             <hr className="border-border" />
             <div className="grid gap-3 sm:grid-cols-3">
@@ -1239,33 +1218,29 @@ export function WorkOrderSidePanel(props: Props) {
                   onChange={(event) => setPartForm((prev) => ({ ...prev, unitPriceSnapshot: event.target.value }))}
                   onBlur={triggerPartAutosave}
                 />
-                {suggestedSalePriceQuery.data?.suggestedSaleUnitPrice != null ? (
+                {suggestedSalePriceQuery.data?.suggestedNetUnitPrice != null ? (
                   <button
                     type="button"
                     className="text-xs text-primary"
                     onClick={() =>
                       setPartForm((prev) => ({
                         ...prev,
-                        unitPriceSnapshot: String(suggestedSalePriceQuery.data?.suggestedSaleUnitPrice ?? ''),
+                        unitPriceSnapshot: String(suggestedSalePriceQuery.data?.suggestedNetUnitPrice ?? ''),
                       }))
                     }
                   >
-                    Usar sugerido: {formatCurrency(suggestedSalePriceQuery.data.suggestedSaleUnitPrice)}
+                    Usar sugerido neto: {formatCurrency(suggestedSalePriceQuery.data.suggestedNetUnitPrice)}
                   </button>
                 ) : null}
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Descuento €</label>
-                <input
-                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                  value={partForm.discountAmount}
-                  onChange={(event) => setPartForm((prev) => ({ ...prev, discountAmount: event.target.value }))}
-                  onBlur={triggerPartAutosave}
-                />
-              </div>
-              <div className="space-y-1">
                 <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Descuento %</label>
                 <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  step="0.01"
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   value={partForm.saleDiscountPercent}
                   onChange={(event) => setPartForm((prev) => ({ ...prev, saleDiscountPercent: event.target.value }))}
@@ -1299,23 +1274,14 @@ export function WorkOrderSidePanel(props: Props) {
               </div>
             ) : null}
 
-            <div className="flex flex-wrap justify-between gap-2">
+            <div className="hidden flex-wrap justify-between gap-2 md:flex">
               <div>
                 {selectedPart ? (
                   <Button
                     type="button"
                     variant="destructive"
                     disabled={partDeleteMutation.isPending}
-                    onClick={async () => {
-                      const shouldDelete = await confirm({
-                        tone: 'danger',
-                        title: 'Eliminar material',
-                        description: `¿Eliminar "${selectedPart.nameSnapshot}"?`,
-                        confirmAction: { label: 'Eliminar', variant: 'destructive' },
-                      })
-                      if (!shouldDelete) return
-                      partDeleteMutation.mutate()
-                    }}
+                    onClick={handleDeletePart}
                   >
                     <Trash2 className="h-4 w-4" />
                     Eliminar
@@ -1450,28 +1416,87 @@ export function WorkOrderSidePanel(props: Props) {
     )
   }
 
+  const mobileDrawerFooter =
+    selection.mode === 'labor' ? (
+      selectedLabor ? (
+        <div className="flex w-full gap-2">
+          <Button
+            type="button"
+            variant="destructive"
+            className="h-11 shrink-0"
+            disabled={laborDeleteMutation.isPending}
+            onClick={handleDeleteLabor}
+          >
+            <Trash2 className="h-4 w-4" />
+            Eliminar
+          </Button>
+          <Button
+            type="submit"
+            form="work-order-labor-form"
+            className="h-11 flex-1"
+            disabled={laborSaveMutation.isPending || !hasUnsavedMobileChanges}
+          >
+            {laborSaveMutation.isPending ? 'Guardando...' : 'Guardar'}
+          </Button>
+        </div>
+      ) : (
+        <Button
+          type="submit"
+          form="work-order-labor-form"
+          className="h-11 w-full"
+          disabled={laborSaveMutation.isPending}
+        >
+          {laborSaveMutation.isPending ? 'Guardando...' : 'Crear M.O.'}
+        </Button>
+      )
+    ) : selection.mode === 'part' ? (
+      selectedPart ? (
+        <div className="flex w-full gap-2">
+          <Button
+            type="button"
+            variant="destructive"
+            className="h-11 shrink-0"
+            disabled={partDeleteMutation.isPending}
+            onClick={handleDeletePart}
+          >
+            <Trash2 className="h-4 w-4" />
+            Eliminar
+          </Button>
+          <Button
+            type="submit"
+            form="work-order-part-form"
+            className="h-11 flex-1"
+            disabled={partSaveMutation.isPending || !hasUnsavedMobileChanges}
+          >
+            {partSaveMutation.isPending ? 'Guardando...' : 'Guardar'}
+          </Button>
+        </div>
+      ) : (
+        <Button
+          type="submit"
+          form="work-order-part-form"
+          className="h-11 w-full"
+          disabled={partSaveMutation.isPending}
+        >
+          {partSaveMutation.isPending ? 'Guardando...' : 'Crear material'}
+        </Button>
+      )
+    ) : undefined
+
   return (
-    <Sheet
+    <AdaptiveDrawer
       open={open}
       onOpenChange={(next) => {
         onOpenChange(next)
         if (!next) onCloseOverlay()
       }}
+      title={panelTitle}
+      initialSnap={selection.mode === 'labor' || selection.mode === 'part' ? 'expanded' : 'compact'}
+      contentClassName="p-0"
+      footer={mobileDrawerFooter}
+      onRequestClose={requestDrawerClose}
     >
-      <SheetContent
-        side="bottom"
-        className={
-          mobileDetent === 'peek'
-            ? 'h-[calc(42vh-64px)] rounded-t-2xl border-t p-0 safe-bottom'
-            : 'h-[calc(88vh-64px)] rounded-t-2xl border-t p-0 safe-bottom'
-        }
-      >
-        <SheetHeader className="sr-only">
-          <SheetTitle>{panelTitle}</SheetTitle>
-        </SheetHeader>
-        <div className="mx-auto mt-2 h-1.5 w-12 rounded-full bg-muted" />
-        {panelBody}
-      </SheetContent>
-    </Sheet>
+      {panelBody}
+    </AdaptiveDrawer>
   )
 }

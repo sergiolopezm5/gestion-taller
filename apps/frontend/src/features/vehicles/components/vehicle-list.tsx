@@ -75,13 +75,14 @@ export function VehicleList({
     return (
       <div className="space-y-2">
         {vehicles.map((vehicle) => (
-          <Link
+          <div
             key={vehicle.id}
-            to={`/vehicles/${vehicle.id}`}
-            className="block rounded-lg border bg-card p-3 active:bg-muted/30"
+            className="flex items-start rounded-lg border bg-card active:bg-muted/30"
           >
-            <div className="flex items-start justify-between">
-              <div className="min-w-0 flex-1">
+            <Link
+              to={`/vehicles/${vehicle.id}`}
+              className="min-w-0 flex-1 p-3"
+            >
                 <p className="text-sm font-semibold font-mono">{vehicle.plate}</p>
                 <p className="mt-0.5 text-sm text-foreground">
                   {[vehicle.brand, vehicle.model].filter(Boolean).join(' ') || '-'}
@@ -93,11 +94,11 @@ export function VehicleList({
                 <div className="mt-1.5">
                   <ItvBadge date={vehicle.itvExpiryDate} />
                 </div>
-              </div>
-              <div onClick={(e) => e.preventDefault()}>
+            </Link>
+            <div className="p-1.5">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                    <Button variant="ghost" size="sm" className="h-11 w-11 p-0 md:h-8 md:w-8">
                       <MoreVertical className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -116,9 +117,8 @@ export function VehicleList({
                     ) : null}
                   </DropdownMenuContent>
                 </DropdownMenu>
-              </div>
             </div>
-          </Link>
+          </div>
         ))}
       </div>
     )
@@ -175,7 +175,7 @@ export function VehicleList({
                 <div className="flex justify-end">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                      <Button variant="ghost" size="sm" className="h-11 w-11 p-0 md:h-8 md:w-8">
                         <MoreVertical className="h-4 w-4" />
                         <span className="sr-only">Acciones</span>
                       </Button>

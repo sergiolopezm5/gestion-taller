@@ -1,0 +1,103 @@
+import { useEffect, useState } from 'react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/utils'
+
+function normalizeMinutes(value: string | number | null | undefined) {
+  if (value === null || value === undefined || value === '') return null
+  const numeric = Number(value)
+  return Number.isFinite(numeric) ? Math.max(0, Math.round(numeric)) : null
+}
+
+export function DurationInput({
+  value,
+  onChange,
+  onCommit,
+  disabled,
+  className,
+  label = 'Tiempo facturado',
+  compact = false,
+}: {
+  value: string | number | null | undefined
+  onChange?: (minutes: number | null) => void
+  onCommit?: (minutes: number | null) => void
+  disabled?: boolean
+  className?: string
+  label?: string
+  compact?: boolean
+}) {
+  const normalized = normalizeMinutes(value)
+  const [hours, setHours] = useState(normalized === null ? '' : String(Math.floor(normalized / 60)))
+  const [minutes, setMinutes] = useState(normalized === null ? '' : String(normalized % 60))
+
+  useEffect(() => {
+    const next = normalizeMinutes(value)
+    // Keep the two visible fields synchronized when another record is selected.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHours(next === null ? '' : String(Math.floor(next / 60)))
+    setMinutes(next === null ? '' : String(next % 60))
+  }, [value])
+
+  function emit(nextHours: string, nextMinutes: string, commit = false) {
+    const isEmpty = nextHours === '' && nextMinutes === ''
+    const total = isEmpty
+      ? null
+      : Math.round(
+          Math.max(0, Number(nextHours || 0)) * 60 +
+            Math.min(59, Math.max(0, Number(nextMinutes || 0))),
+        )
+    onChange?.(total)
+    if (commit) onCommit?.(total)
+  }
+
+  return (
+    <fieldset className={cn(compact ? 'space-y-0' : 'space-y-1.5', className)} disabled={disabled}>
+      <legend className={cn(
+        'text-xs font-medium uppercase tracking-wide text-muted-foreground',
+        compact && 'sr-only',
+      )}>
+        {label}
+      </legend>
+      <div className="grid grid-cols-2 gap-2">
+        <div className={cn(!compact && 'space-y-1')}>
+          <Label className={cn('text-xs text-muted-foreground', compact && 'sr-only')}>Horas</Label>
+          <Input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            step={1}
+            placeholder="h"
+            value={hours}
+            className={cn(compact && 'h-8 px-1 text-center text-xs')}
+            onChange={(event) => {
+              const next = event.target.value
+              setHours(next)
+              emit(next, minutes)
+            }}
+            onBlur={() => emit(hours, minutes, true)}
+          />
+        </div>
+        <div className={cn(!compact && 'space-y-1')}>
+          <Label className={cn('text-xs text-muted-foreground', compact && 'sr-only')}>Minutos</Label>
+          <Input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={59}
+            step={1}
+            placeholder="min"
+            value={minutes}
+            className={cn(compact && 'h-8 px-1 text-center text-xs')}
+            onChange={(event) => {
+              const raw = event.target.value
+              const next = raw === '' ? '' : String(Math.min(59, Math.max(0, Number(raw))))
+              setMinutes(next)
+              emit(hours, next)
+            }}
+            onBlur={() => emit(hours, minutes, true)}
+          />
+        </div>
+      </div>
+    </fieldset>
+  )
+}

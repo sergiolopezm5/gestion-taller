@@ -6,6 +6,7 @@ import { getPurchaseOrderRequest } from '@/features/purchaseOrders/api/purchase-
 import { InventoryTabShell } from '@/features/inventory/components/inventory-tab-shell'
 import { queryKeys } from '@/shared/api/query-keys'
 import { formatCurrency, formatDateOnly, formatDecimal } from '@/shared/lib/format'
+import { useMobileDetailTopbar } from '@/shared/ui/app-shell/mobile-detail-topbar'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
 function getLineStatus(ordered: number, received: number, isCancelled: boolean) {
@@ -26,6 +27,10 @@ export function SupplierPurchaseOrderDetailPage() {
     enabled: Boolean(id),
   })
 
+  useMobileDetailTopbar(
+    detailQuery.data?.internalNumber,
+  )
+
   if (!id) {
     return <ErrorState message="Falta el id del pedido." />
   }
@@ -44,6 +49,7 @@ export function SupplierPurchaseOrderDetailPage() {
     <InventoryTabShell
       title={`Pedido ${order.internalNumber}`}
       description="Comparativa por línea entre cantidad pedida y recibida."
+      mobileCompact
       actions={
         <Button variant="outline" onClick={() => navigate('/suppliers/purchase-orders')}>
           <ArrowLeft className="h-4 w-4" />

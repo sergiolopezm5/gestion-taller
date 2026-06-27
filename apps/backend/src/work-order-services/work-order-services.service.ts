@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { WorkOrderTagColorKey } from '../work-orders/dto/update-work-order-tags.dto';
 import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
+import { assertWorkOrderEditable } from '../work-orders/lib/work-order-edit-guard';
 import { ApplyServiceTemplateDto } from './dto/apply-service-template.dto';
 import { CreateWorkOrderLaborDto } from './dto/create-work-order-labor.dto';
 import { CreateWorkOrderServiceLaborDto } from './dto/create-work-order-service-labor.dto';
@@ -42,7 +43,7 @@ export class WorkOrderServicesService {
   }
 
   async createService(tenantId: string, workOrderId: string, dto: CreateWorkOrderServiceDto) {
-    await this.ensureWorkOrderExists(tenantId, workOrderId);
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
 
     return this.prisma.$transaction(async (tx) => {
       const nextPosition =
@@ -75,7 +76,7 @@ export class WorkOrderServicesService {
   ) {
     return this.prisma.$transaction(async (tx) => {
       const txDb = tx as any;
-      await this.ensureWorkOrderExists(tenantId, workOrderId, tx);
+      await assertWorkOrderEditable(tx, tenantId, workOrderId);
 
       const template = await txDb.serviceTemplate.findFirst({
         where: TenantPrisma.where(tenantId, { id: dto.templateId }),
@@ -345,6 +346,7 @@ export class WorkOrderServicesService {
     serviceId: string,
     dto: UpdateWorkOrderServiceDto,
   ) {
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId);
 
     await this.prisma.workOrderService.updateMany({
@@ -370,6 +372,7 @@ export class WorkOrderServicesService {
   }
 
   async deleteService(tenantId: string, workOrderId: string, serviceId: string) {
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId);
 
     const [laborsCount, partsCount] = await Promise.all([
@@ -404,7 +407,7 @@ export class WorkOrderServicesService {
     workOrderId: string,
     orderedIds: ReorderWorkOrderServicesDto['orderedIds'],
   ) {
-    await this.ensureWorkOrderExists(tenantId, workOrderId);
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     const cleanIds = Array.from(new Set(orderedIds.map((value) => value.trim()).filter(Boolean)));
 
     const existing = await this.prisma.workOrderService.findMany({
@@ -476,7 +479,7 @@ export class WorkOrderServicesService {
     dto: CreateWorkOrderLaborDto,
   ) {
     const serviceId = dto.serviceId?.trim() || null;
-    await this.ensureWorkOrderExists(tenantId, workOrderId);
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     if (serviceId) {
       await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId);
     }
@@ -544,6 +547,7 @@ export class WorkOrderServicesService {
     laborId: string,
     dto: UpdateWorkOrderLaborDto,
   ) {
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     const currentLabor = await this.ensureLaborBelongsToWorkOrder(
       tenantId,
       workOrderId,
@@ -660,6 +664,7 @@ export class WorkOrderServicesService {
     workOrderId: string,
     laborId: string,
   ) {
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     await this.ensureLaborBelongsToWorkOrder(tenantId, workOrderId, laborId);
 
     const partsCount = await this.prisma.workOrderPart.count({
@@ -697,6 +702,7 @@ export class WorkOrderServicesService {
     serviceId: string | null,
     orderedIds: string[],
   ) {
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     if (serviceId) {
       await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId);
     } else {

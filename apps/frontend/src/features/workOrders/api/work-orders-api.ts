@@ -16,10 +16,12 @@ export function getWorkOrdersRequest(status?: WorkOrderStatus) {
 export function getWorkOrdersRequestWithSearch(params?: {
   status?: WorkOrderStatus
   search?: string
+  invoiced?: 'true' | 'false'
 }) {
   const query = new URLSearchParams()
   if (params?.status) query.set('status', params.status)
   if (params?.search?.trim()) query.set('search', params.search.trim())
+  if (params?.invoiced) query.set('invoiced', params.invoiced)
 
   const qs = query.toString()
   return httpRequest<WorkOrderListItem[]>(`/work-orders${qs ? `?${qs}` : ''}`)
@@ -58,5 +60,11 @@ export function captureWorkOrderConsentRequest(id: string, payload: WorkOrderCon
   return httpRequest<WorkOrderDetail>(`/work-orders/${id}/consent`, {
     method: 'PUT',
     body: payload,
+  })
+}
+
+export function invoiceWorkOrderRequest(id: string) {
+  return httpRequest<WorkOrderDetail>(`/work-orders/${id}/invoice`, {
+    method: 'POST',
   })
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 
 export function WorkOrderTabToolbar({
   search,
@@ -18,8 +19,10 @@ export function WorkOrderTabToolbar({
   onAction?: () => void
   actionLabel?: string
 }) {
-  const resolvedAction =
-    action ??
+  const readOnly = useWorkOrderReadOnly()
+  const resolvedAction = readOnly
+    ? null
+    : action ??
     (onAction && actionLabel ? (
       <Button type="button" onClick={onAction} className="h-11 w-11 shrink-0 px-0 md:h-9 md:w-auto md:px-4">
         <Plus className="h-4 w-4" />

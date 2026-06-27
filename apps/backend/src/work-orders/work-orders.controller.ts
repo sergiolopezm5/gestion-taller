@@ -34,8 +34,9 @@ export class WorkOrdersController {
     @TenantId() tenantId: string,
     @Query('status') status?: WorkOrderStatus,
     @Query('search') search?: string,
+    @Query('invoiced') invoiced?: string,
   ) {
-    return this.service.list(tenantId, status, search);
+    return this.service.list(tenantId, status, search, invoiced);
   }
 
   @Get(':id/procurement-summary')
@@ -101,5 +102,16 @@ export class WorkOrdersController {
     dto: UpdateWorkOrderTagsDto,
   ) {
     return this.service.updateTags(tenantId, id, dto);
+  }
+
+  @Post(':id/invoice')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  invoice(
+    @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @Param('id') id: string,
+  ) {
+    return this.service.invoice(tenantId, id, user.userId);
   }
 }

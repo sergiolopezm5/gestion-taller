@@ -77,6 +77,19 @@ export const queryKeys = {
       "work-orders",
       { status: status ?? null, search: search ?? null },
     ] as const,
+  documentsWorkOrders: (params?: {
+    status?: string;
+    search?: string;
+    invoiced?: "true" | "false";
+  }) =>
+    [
+      "documents-work-orders",
+      {
+        status: params?.status ?? null,
+        search: params?.search ?? null,
+        invoiced: params?.invoiced ?? null,
+      },
+    ] as const,
   workOrderDetail: (id: string) => ["work-order-detail", id] as const,
   workOrderProcurementSummary: (id: string) =>
     ["work-order-procurement-summary", id] as const,

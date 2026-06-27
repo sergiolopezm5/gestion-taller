@@ -11,6 +11,7 @@ import { StartOwnEntryDto } from './dto/start-own-entry.dto';
 import { AdminCreateEntryDto } from './dto/admin-create-entry.dto';
 import { UpdateEntryDto } from './dto/update-entry.dto';
 import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
+import { assertWorkOrderEditable } from '../work-orders/lib/work-order-edit-guard';
 
 const ENTRY_INCLUDE = {
   user: { select: { id: true, email: true, role: true } },
@@ -88,7 +89,7 @@ export class TimeEntriesService {
     const createdAt = new Date();
 
     return this.prisma.$transaction(async (tx) => {
-      await this.ensureWorkOrderExists(tenantId, dto.workOrderId, tx);
+      await assertWorkOrderEditable(tx, tenantId, dto.workOrderId);
       await this.ensureServiceBelongsToWorkOrder(
         tenantId,
         dto.workOrderId,
@@ -198,7 +199,7 @@ export class TimeEntriesService {
       });
       if (!targetUser) throw new NotFoundException('User not found');
 
-      await this.ensureWorkOrderExists(tenantId, dto.workOrderId, tx);
+      await assertWorkOrderEditable(tx, tenantId, dto.workOrderId);
       await this.ensureServiceBelongsToWorkOrder(
         tenantId,
         dto.workOrderId,
@@ -257,6 +258,7 @@ export class TimeEntriesService {
       where: TenantPrisma.where(tenantId, { id: entryId }),
     });
     if (!entry) throw new NotFoundException('Time entry not found');
+    await assertWorkOrderEditable(this.prisma, tenantId, entry.workOrderId);
 
     const startedAt = dto.startedAt ? new Date(dto.startedAt) : entry.startedAt;
     const finishedAt =
@@ -314,6 +316,7 @@ export class TimeEntriesService {
       where: TenantPrisma.where(tenantId, { id: entryId }),
     });
     if (!entry) throw new NotFoundException('Time entry not found');
+    await assertWorkOrderEditable(this.prisma, tenantId, entry.workOrderId);
 
     return this.prisma.$transaction(async (tx) => {
       await tx.timeEntry.delete({ where: { id: entryId } });
@@ -343,18 +346,6 @@ export class TimeEntriesService {
       });
     }
     return running;
-  }
-
-  private async ensureWorkOrderExists(
-    tenantId: string,
-    workOrderId: string,
-    tx: Prisma.TransactionClient,
-  ) {
-    const workOrder = await tx.workOrder.findFirst({
-      where: TenantPrisma.where(tenantId, { id: workOrderId }),
-      select: { id: true },
-    });
-    if (!workOrder) throw new NotFoundException('Work order not found');
   }
 
   private async ensureServiceBelongsToWorkOrder(

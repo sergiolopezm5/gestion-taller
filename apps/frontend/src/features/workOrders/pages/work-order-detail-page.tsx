@@ -18,6 +18,8 @@ import type {
 import { useAuth } from "@/features/auth/model/auth-store";
 import { canCreatePurchaseRequest } from "@/features/auth/lib/permissions";
 import { WorkOrderDetailHeader } from "@/features/workOrders/components/work-order-detail-header";
+import { WorkOrderReadOnlyContext } from "@/features/workOrders/model/work-order-read-only-context";
+import { InvoiceWorkOrderDialog } from "@/features/workOrders/components/invoice-work-order-dialog";
 import { WorkOrderConsentSection } from "@/features/workOrders/components/work-order-consent-section";
 import { WorkOrderProcurementTab } from "@/features/workOrders/components/work-order-procurement-tab";
 import { WorkOrderSidePanel } from "@/features/workOrders/components/work-order-side-panel";
@@ -71,6 +73,7 @@ export function WorkOrderDetailPage() {
     useState<WorkOrderPanelSelection | null>(null);
   const [isPurchaseRequestDialogOpen, setIsPurchaseRequestDialogOpen] =
     useState(false);
+  const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const isDesktopSplit = useMediaQuery("(min-width: 1280px)");
   const [autoHeaderCollapsed, setAutoHeaderCollapsed] = useState(false);
@@ -261,6 +264,7 @@ export function WorkOrderDetailPage() {
   }
 
   const order = workOrderQuery.data;
+  const isInvoiced = Boolean(order.invoicedAt);
 
   const openPanelOverlay = (selection: WorkOrderPanelSelection) => {
     setPanelOverlaySelection(selection);
@@ -289,6 +293,7 @@ export function WorkOrderDetailPage() {
   };
 
   return (
+    <WorkOrderReadOnlyContext.Provider value={isInvoiced}>
     <PageContainer
       size="none"
       className={cn("bg-app", "xl:h-[calc(100dvh-4rem)] xl:overflow-hidden")}
@@ -331,6 +336,7 @@ export function WorkOrderDetailPage() {
                     onOpenPurchaseRequest={() =>
                       setIsPurchaseRequestDialogOpen(true)
                     }
+                    onInvoice={() => setIsInvoiceDialogOpen(true)}
                   />
 
                   <div
@@ -534,6 +540,16 @@ export function WorkOrderDetailPage() {
         initialVehicleId={order.vehicle?.id ?? null}
         onOpenChange={setIsPurchaseRequestDialogOpen}
       />
+
+      <InvoiceWorkOrderDialog
+        open={isInvoiceDialogOpen}
+        onOpenChange={setIsInvoiceDialogOpen}
+        order={order}
+        serviceCount={services.length}
+        partCount={parts.length}
+        laborCount={labors.length}
+      />
     </PageContainer>
+    </WorkOrderReadOnlyContext.Provider>
   );
 }

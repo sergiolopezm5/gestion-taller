@@ -37,6 +37,8 @@ export type WorkOrderListItem = {
   billedMinutes: number
   consentGiven: boolean
   consent?: WorkOrderConsentSummary | null
+  invoicedAt?: string | null
+  invoiceNumber?: string | null
   createdAt: string
   updatedAt: string
   customer: {
@@ -69,6 +71,8 @@ export type WorkOrderDetail = {
   billedMinutes: number
   consentGiven: boolean
   consent?: WorkOrderConsent | null
+  invoicedAt?: string | null
+  invoiceNumber?: string | null
   createdAt: string
   updatedAt: string
   customer: {

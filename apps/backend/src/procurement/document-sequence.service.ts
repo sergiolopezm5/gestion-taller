@@ -12,6 +12,7 @@ const DOCUMENT_PREFIX: Record<DocumentType, string> = {
   SUPPLIER_INVOICE: 'SI',
   SUPPLIER_RETURN: 'SR',
   SUPPLIER_RECTIFICATION_INVOICE: 'RI',
+  INVOICE: 'FA',
 };
 
 @Injectable()

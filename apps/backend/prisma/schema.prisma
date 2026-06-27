@@ -241,6 +241,11 @@ model WorkOrder {
   // Consentimiento (simple MVP)
   consentGiven Boolean @default(false)
 
+  // Facturación (MVP): una OT facturada sale del workflow y queda bloqueada.
+  invoicedAt       DateTime?
+  invoiceNumber    String?
+  invoicedByUserId String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -272,6 +277,7 @@ model WorkOrder {
   @@index([tenantId, status])
   @@index([tenantId, workOrderColumnId])
   @@index([tenantId, vehicleId])
+  @@index([tenantId, invoicedAt])
 }
 
 model WorkOrderConsent {
@@ -592,6 +598,7 @@ enum DocumentType {
   SUPPLIER_INVOICE
   SUPPLIER_RETURN
   SUPPLIER_RECTIFICATION_INVOICE
+  INVOICE
 }
 
 model Supplier {

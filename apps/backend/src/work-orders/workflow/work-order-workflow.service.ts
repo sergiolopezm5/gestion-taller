@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { Prisma, WorkOrderStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TenantPrisma } from '../../prisma/tenant-prisma';
+import { WORK_ORDER_INVOICED_MESSAGE } from '../lib/work-order-edit-guard';
 import { CreateWorkOrderColumnDto } from './dto/create-work-order-column.dto';
 import { ListWorkflowBoardQueryDto } from './dto/list-workflow-board-query.dto';
 import { MoveWorkOrderWorkflowDto } from './dto/move-work-order-workflow.dto';
@@ -161,6 +162,8 @@ export class WorkOrderWorkflowService {
     const search = query.search?.trim();
     const workOrders = await this.prisma.workOrder.findMany({
       where: TenantPrisma.where(tenantId, {
+        // Las OTs facturadas salen del workflow (siguen visibles en Documentos).
+        invoicedAt: null,
         ...(search
           ? {
               OR: [
@@ -245,9 +248,13 @@ export class WorkOrderWorkflowService {
         select: {
           id: true,
           workOrderColumnId: true,
+          invoicedAt: true,
         },
       });
       if (!workOrder) throw new NotFoundException('Work order not found');
+      if (workOrder.invoicedAt) {
+        throw new ConflictException(WORK_ORDER_INVOICED_MESSAGE);
+      }
 
       const toColumn = await tx.workOrderColumn.findFirst({
         where: TenantPrisma.where(tenantId, { id: dto.toColumnId, isArchived: false }),

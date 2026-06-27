@@ -1,6 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException, type Provider } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  type Provider,
+} from '@nestjs/common';
+import { DocumentType, Prisma } from '@prisma/client';
 import { WorkOrdersService } from './work-orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DocumentSequenceService } from '../procurement/document-sequence.service';
@@ -238,5 +243,65 @@ describe('WorkOrdersService', () => {
         signatureImageDataUrl: 'data:image/jpeg;base64,aGVsbG8=',
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('invoices a work order: allocates an invoice number and sets invoicedAt', async () => {
+    prisma.workOrder.findFirst
+      .mockResolvedValueOnce({ id: 'wo-1', invoicedAt: null })
+      .mockResolvedValueOnce({
+        id: 'wo-1',
+        invoiceNumber: 'FA-2026-000001',
+        invoicedAt: new Date('2026-06-26T10:00:00.000Z'),
+        consent: null,
+      });
+    sequence.next.mockResolvedValue('FA-2026-000001');
+    prisma.workOrder.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await service.invoice('tenant-1', 'wo-1', 'user-1');
+
+    expect(sequence.next).toHaveBeenCalledWith(
+      prisma,
+      'tenant-1',
+      DocumentType.INVOICE,
+    );
+    expect(prisma.workOrder.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ tenantId: 'tenant-1', id: 'wo-1' }),
+      data: expect.objectContaining({
+        invoiceNumber: 'FA-2026-000001',
+        invoicedByUserId: 'user-1',
+        invoicedAt: expect.any(Date),
+      }),
+    });
+    expect(result).toMatchObject({
+      id: 'wo-1',
+      invoiceNumber: 'FA-2026-000001',
+    });
+  });
+
+  it('rejects invoicing a work order that is already invoiced', async () => {
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      invoicedAt: new Date('2026-06-20T10:00:00.000Z'),
+    });
+
+    await expect(
+      service.invoice('tenant-1', 'wo-1', 'user-1'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(sequence.next).not.toHaveBeenCalled();
+    expect(prisma.workOrder.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('blocks editing a work order once it is invoiced', async () => {
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      customerId: null,
+      vehicleId: null,
+      invoicedAt: new Date('2026-06-20T10:00:00.000Z'),
+    });
+
+    await expect(
+      service.update('tenant-1', 'wo-1', { notes: 'nuevo' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.workOrder.updateMany).not.toHaveBeenCalled();
   });
 });

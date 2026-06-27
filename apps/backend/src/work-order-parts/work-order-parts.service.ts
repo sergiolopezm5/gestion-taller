@@ -26,6 +26,7 @@ import { WorkOrderTagColorKey } from '../work-orders/dto/update-work-order-tags.
 import { CreateWorkOrderPartDto } from './dto/create-work-order-part.dto';
 import { ReorderWorkOrderPartsDto } from './dto/reorder-work-order-parts.dto';
 import { UpdateWorkOrderPartDto } from './dto/update-work-order-part.dto';
+import { assertWorkOrderEditable } from '../work-orders/lib/work-order-edit-guard';
 
 @Injectable()
 export class WorkOrderPartsService {
@@ -78,7 +79,7 @@ export class WorkOrderPartsService {
     dto: CreateWorkOrderPartDto,
   ) {
     return this.prisma.$transaction(async (tx) => {
-      await this.ensureWorkOrderExists(tenantId, workOrderId, tx);
+      await assertWorkOrderEditable(tx, tenantId, workOrderId);
 
       const quantity = requireDecimal(dto.quantity, 'quantity');
       if (quantity.lessThanOrEqualTo(0)) {
@@ -304,7 +305,7 @@ export class WorkOrderPartsService {
     dto: UpdateWorkOrderPartDto,
   ) {
     return this.prisma.$transaction(async (tx) => {
-      await this.ensureWorkOrderExists(tenantId, workOrderId, tx);
+      await assertWorkOrderEditable(tx, tenantId, workOrderId);
 
       const part = (await tx.workOrderPart.findFirst({
         where: TenantPrisma.where(tenantId, { id: partId, workOrderId }),
@@ -684,7 +685,7 @@ export class WorkOrderPartsService {
 
   async remove(tenantId: string, workOrderId: string, partId: string) {
     return this.prisma.$transaction(async (tx) => {
-      await this.ensureWorkOrderExists(tenantId, workOrderId, tx);
+      await assertWorkOrderEditable(tx, tenantId, workOrderId);
 
       const part = await tx.workOrderPart.findFirst({
         where: TenantPrisma.where(tenantId, { id: partId, workOrderId }),
@@ -735,7 +736,7 @@ export class WorkOrderPartsService {
     workOrderId: string,
     dto: ReorderWorkOrderPartsDto,
   ) {
-    await this.ensureWorkOrderExists(tenantId, workOrderId);
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     const scopeServiceId = dto.serviceId ?? null;
     const cleanIds = Array.from(
       new Set(dto.orderedIds.map((value) => value.trim()).filter(Boolean)),

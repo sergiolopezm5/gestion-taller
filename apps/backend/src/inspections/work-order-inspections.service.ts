@@ -14,6 +14,7 @@ import { TenantPrisma } from '../prisma/tenant-prisma';
 import { ApplyInspectionTemplateDto } from './dto/apply-inspection-template.dto';
 import { UpdateWorkOrderInspectionDto } from './dto/update-work-order-inspection.dto';
 import { UpdateWorkOrderInspectionItemDto } from './dto/update-work-order-inspection-item.dto';
+import { assertWorkOrderEditable } from '../work-orders/lib/work-order-edit-guard';
 
 @Injectable()
 export class WorkOrderInspectionsService {
@@ -36,7 +37,7 @@ export class WorkOrderInspectionsService {
     workOrderId: string,
     dto: ApplyInspectionTemplateDto,
   ) {
-    await this.ensureWorkOrderExists(tenantId, workOrderId);
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     const template = await this.getTemplateOrThrow(tenantId, dto.templateId);
 
     const inspection = await this.prisma.$transaction(async (tx) => {
@@ -52,7 +53,7 @@ export class WorkOrderInspectionsService {
     serviceId: string,
     dto: ApplyInspectionTemplateDto,
   ) {
-    await this.ensureWorkOrderExists(tenantId, workOrderId);
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     await this.ensureServiceBelongsToWorkOrder(
       tenantId,
       workOrderId,
@@ -90,6 +91,7 @@ export class WorkOrderInspectionsService {
     serviceId: string,
     inspectionId: string,
   ) {
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     await this.ensureServiceBelongsToWorkOrder(
       tenantId,
       workOrderId,
@@ -116,6 +118,7 @@ export class WorkOrderInspectionsService {
   }
 
   async remove(tenantId: string, workOrderId: string, inspectionId: string) {
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     await this.ensureInspectionBelongsToWorkOrder(
       tenantId,
       workOrderId,
@@ -135,6 +138,7 @@ export class WorkOrderInspectionsService {
     inspectionId: string,
     dto: UpdateWorkOrderInspectionDto,
   ) {
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     await this.ensureInspectionBelongsToWorkOrder(
       tenantId,
       workOrderId,
@@ -166,6 +170,7 @@ export class WorkOrderInspectionsService {
     dto: UpdateWorkOrderInspectionItemDto,
     currentUser: CurrentUser,
   ) {
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     await this.prisma.$transaction(async (tx) => {
       const item = await this.getInspectionItemOrThrow(
         tx,
@@ -227,6 +232,7 @@ export class WorkOrderInspectionsService {
     inspectionId: string,
     itemId: string,
   ) {
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     await this.prisma.$transaction(async (tx) => {
       await this.getInspectionItemOrThrow(
         tx,
@@ -264,6 +270,7 @@ export class WorkOrderInspectionsService {
     inspectionId: string,
     currentUser: CurrentUser,
   ) {
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     await this.ensureInspectionBelongsToWorkOrder(
       tenantId,
       workOrderId,
@@ -287,6 +294,7 @@ export class WorkOrderInspectionsService {
     workOrderId: string,
     inspectionId: string,
   ) {
+    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     await this.ensureInspectionBelongsToWorkOrder(
       tenantId,
       workOrderId,

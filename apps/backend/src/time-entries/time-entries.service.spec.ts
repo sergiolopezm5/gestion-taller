@@ -115,6 +115,10 @@ describe('TimeEntriesService', () => {
       finishedAt: new Date('2026-06-01T09:00:00.000Z'),
       notes: null,
     });
+    prismaMock.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      invoicedAt: null,
+    });
     prismaMock.$transaction.mockImplementation(async (callback: any) =>
       callback({
         workOrderService: {

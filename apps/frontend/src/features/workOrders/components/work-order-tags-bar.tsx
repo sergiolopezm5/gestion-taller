@@ -5,6 +5,7 @@ import type { WorkOrderDetail } from '@/features/workOrders/model/types'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { cn } from '@/lib/utils'
+import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 
 export function WorkOrderTagsBar({
   order,
@@ -13,6 +14,7 @@ export function WorkOrderTagsBar({
   order: WorkOrderDetail
   variant?: 'card' | 'inline'
 }) {
+  const readOnly = useWorkOrderReadOnly()
   const addTagMutation = useMutation({
     mutationFn: (payload: { tag: string; colorKey: any }) =>
       updateWorkflowCardTagsRequest(order.id, {
@@ -56,7 +58,7 @@ export function WorkOrderTagsBar({
           <TagChip
             key={tag}
             tag={tag}
-            editable
+            editable={!readOnly}
             disabled={removeTagMutation.isPending}
             colorKey={tagColors[tag] as any}
             onRemove={async () => {
@@ -65,13 +67,15 @@ export function WorkOrderTagsBar({
           />
         ))}
 
-        <AddTagMenu
-          disabled={addTagMutation.isPending}
-          label="Nuevo tag"
-          onAdd={async (payload) => {
-            await addTagMutation.mutateAsync(payload)
-          }}
-        />
+        {!readOnly ? (
+          <AddTagMenu
+            disabled={addTagMutation.isPending}
+            label="Nuevo tag"
+            onAdd={async (payload) => {
+              await addTagMutation.mutateAsync(payload)
+            }}
+          />
+        ) : null}
       </div>
 
       {addTagMutation.error ? (

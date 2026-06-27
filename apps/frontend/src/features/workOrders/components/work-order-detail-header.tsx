@@ -1,6 +1,8 @@
-import { ChevronDown, ChevronLeft, ChevronUp, MoreHorizontal, PackagePlus, Printer } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronUp, Lock, MoreHorizontal, PackagePlus, Printer, Receipt } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/features/auth/model/auth-store'
+import { isAdminLike } from '@/features/auth/lib/permissions'
 import type { WorkOrderDetail, WorkOrderPriority } from '@/features/workOrders/model/types'
 import { WorkOrderStatusBadge } from '@/features/workOrders/components/work-order-status-badge'
 import { cn } from '@/lib/utils'
@@ -33,6 +35,7 @@ export function WorkOrderDetailHeader({
   isAutoCollapse = true,
   onResetAutoCollapse,
   onOpenPurchaseRequest,
+  onInvoice,
 }: {
   order: WorkOrderDetail
   collapsed?: boolean
@@ -42,9 +45,13 @@ export function WorkOrderDetailHeader({
   isAutoCollapse?: boolean
   onResetAutoCollapse?: () => void
   onOpenPurchaseRequest?: () => void
+  onInvoice?: () => void
 }) {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const isInline = variant === 'inline'
+  const isInvoiced = Boolean(order.invoicedAt)
+  const canInvoice = !isInvoiced && isAdminLike(user?.role)
   useMobileDetailTopbar(`#${order.internalNumber}`)
 
   const goBack = () => {
@@ -97,10 +104,22 @@ export function WorkOrderDetailHeader({
             </h2>
             <WorkOrderStatusBadge status={order.status} showDot={false} />
             {!collapsed ? <PriorityBadge priority={order.priority} /> : null}
+            {isInvoiced ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200">
+                <Lock className="h-3 w-3" aria-hidden="true" />
+                Facturada{order.invoiceNumber ? ` · ${order.invoiceNumber}` : ''}
+              </span>
+            ) : null}
           </div>
         </div>
 
         <div className={cn('flex shrink-0 items-center gap-1.5 md:gap-2', collapsed ? '' : 'flex-wrap')}>
+          {canInvoice ? (
+            <Button size="sm" onClick={onInvoice} className="gap-1.5">
+              <Receipt className="h-4 w-4" />
+              Facturar
+            </Button>
+          ) : null}
           {canToggleCollapse ? (
             <>
               {!isAutoCollapse ? (
@@ -143,6 +162,12 @@ export function WorkOrderDetailHeader({
           </Button>
         </div>
       </div>
+      {isInvoiced && !collapsed ? (
+        <div className="mt-2 flex items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs text-indigo-800">
+          <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Esta orden está facturada. La edición está bloqueada.</span>
+        </div>
+      ) : null}
     </header>
   )
 }

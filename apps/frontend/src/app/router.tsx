@@ -15,6 +15,11 @@ import { VehicleDetailPage } from "@/features/vehicles/pages/vehicle-detail-page
 import { SettingsEmpresaPage } from "@/features/settings/pages/settings-empresa-page";
 import { WorkOrderDetailPage } from "@/features/workOrders/pages/work-order-detail-page";
 import { WorkflowPage } from "@/features/workflow/pages/workflow-page";
+import { DocumentsPage } from "@/features/documents/pages/documents-page";
+import { DocumentsQuotesPage } from "@/features/documents/pages/documents-quotes-page";
+import { DocumentsRepairOrdersPage } from "@/features/documents/pages/documents-repair-orders-page";
+import { DocumentsInvoicesPage } from "@/features/documents/pages/documents-invoices-page";
+import { DocumentsRectificationsPage } from "@/features/documents/pages/documents-rectifications-page";
 import { SettingsPage } from "@/features/settings/pages/settings-page";
 import { SettingsAgendaPage } from "@/features/settings/pages/settings-agenda-page";
 import { SettingsInspectionTemplatesPage } from "@/features/settings/pages/settings-inspection-templates-page";
@@ -176,6 +181,24 @@ const router = createBrowserRouter([
             <WorkflowPage />
           </RequireRole>
         ),
+      },
+      {
+        path: "documents",
+        element: (
+          <RequireRole allowed={isOperativeRole}>
+            <DocumentsPage />
+          </RequireRole>
+        ),
+        children: [
+          {
+            index: true,
+            element: <Navigate to="/documents/repair-orders" replace />,
+          },
+          { path: "quotes", element: <DocumentsQuotesPage /> },
+          { path: "repair-orders", element: <DocumentsRepairOrdersPage /> },
+          { path: "invoices", element: <DocumentsInvoicesPage /> },
+          { path: "rectifications", element: <DocumentsRectificationsPage /> },
+        ],
       },
       {
         path: "inventory",

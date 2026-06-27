@@ -5,6 +5,7 @@ import {
   Car,
   ClipboardList,
   Clock,
+  FileText,
   LayoutDashboard,
   Settings,
   Users,
@@ -45,6 +46,13 @@ export const SUPPLIERS_NAV_ITEMS: SidebarNavChild[] = [
   { to: "/suppliers/invoices", label: "Facturas" },
   { to: "/suppliers/returns", label: "Devoluciones" },
   { to: "/suppliers/rectifications", label: "Facturas Rectificativas" },
+];
+
+export const DOCUMENTS_NAV_ITEMS: SidebarNavChild[] = [
+  { to: "/documents/quotes", label: "Presupuestos" },
+  { to: "/documents/repair-orders", label: "Órdenes de reparación" },
+  { to: "/documents/invoices", label: "Facturas" },
+  { to: "/documents/rectifications", label: "Facturas rectificativas" },
 ];
 
 export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
@@ -118,6 +126,13 @@ export const APP_NAV_ITEMS: SidebarNavItem[] = [
     to: "/vehicles",
     label: "Vehículos",
     icon: Car,
+    requiredRoles: ["SUPERADMIN", "ADMIN", "MECHANIC"],
+  },
+  {
+    to: "/documents",
+    label: "Documentos",
+    icon: FileText,
+    children: DOCUMENTS_NAV_ITEMS,
     requiredRoles: ["SUPERADMIN", "ADMIN", "MECHANIC"],
   },
   {

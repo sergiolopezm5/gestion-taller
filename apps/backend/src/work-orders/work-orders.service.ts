@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   DocumentType,
   Prisma,
@@ -16,6 +21,10 @@ import {
 import { UpdateWorkOrderDto } from './dto/update-work-order.dto';
 import { DocumentSequenceService } from '../procurement/document-sequence.service';
 import { WorkOrderConsentSignatureDto } from './dto/work-order-consent-signature.dto';
+import {
+  assertWorkOrderEditable,
+  WORK_ORDER_INVOICED_MESSAGE,
+} from './lib/work-order-edit-guard';
 
 const DEFAULT_CONSENT_TEXT =
   'El cliente autoriza al taller a realizar los trabajos de diagnosis, mantenimiento o reparación indicados en la orden de trabajo.';
@@ -41,11 +50,23 @@ export class WorkOrdersService {
     return tx ?? this.prisma;
   }
 
-  async list(tenantId: string, status?: WorkOrderStatus, searchRaw?: string) {
+  async list(
+    tenantId: string,
+    status?: WorkOrderStatus,
+    searchRaw?: string,
+    invoiced?: string,
+  ) {
     const search = searchRaw?.trim();
+    const invoicedFilter =
+      invoiced === 'true'
+        ? { invoicedAt: { not: null } }
+        : invoiced === 'false'
+          ? { invoicedAt: null }
+          : {};
     const workOrders = await this.prisma.workOrder.findMany({
       where: TenantPrisma.where(tenantId, {
         ...(status ? { status } : {}),
+        ...invoicedFilter,
         ...(search
           ? {
               OR: [
@@ -408,8 +429,38 @@ export class WorkOrdersService {
     capturedByUserId?: string,
   ) {
     await this.prisma.$transaction(async (tx) => {
-      await this.ensureWorkOrderExists(tx, tenantId, id);
+      await assertWorkOrderEditable(tx, tenantId, id);
       await this.upsertConsentRecord(tx, tenantId, id, dto, capturedByUserId);
+    });
+
+    return this.getById(tenantId, id);
+  }
+
+  async invoice(tenantId: string, id: string, invoicedByUserId?: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.workOrder.findFirst({
+        where: TenantPrisma.where(tenantId, { id }),
+        select: { id: true, invoicedAt: true },
+      });
+      if (!existing) throw new NotFoundException('Work order not found');
+      if (existing.invoicedAt) {
+        throw new ConflictException('La orden ya está facturada');
+      }
+
+      const invoiceNumber = await this.sequence.next(
+        tx,
+        tenantId,
+        DocumentType.INVOICE,
+      );
+
+      await tx.workOrder.updateMany({
+        where: TenantPrisma.where(tenantId, { id }),
+        data: {
+          invoicedAt: new Date(),
+          invoiceNumber,
+          invoicedByUserId: invoicedByUserId ?? null,
+        },
+      });
     });
 
     return this.getById(tenantId, id);
@@ -422,10 +473,14 @@ export class WorkOrdersService {
         id: true,
         customerId: true,
         vehicleId: true,
+        invoicedAt: true,
       },
     });
 
     if (!existing) throw new NotFoundException('Work order not found');
+    if (existing.invoicedAt) {
+      throw new ConflictException(WORK_ORDER_INVOICED_MESSAGE);
+    }
 
     const nextCustomerId = Object.prototype.hasOwnProperty.call(dto, 'customerId')
       ? (dto.customerId ?? null)
@@ -484,6 +539,8 @@ export class WorkOrdersService {
   }
 
   async updateStatus(tenantId: string, id: string, status: WorkOrderStatus) {
+    await assertWorkOrderEditable(this.prisma, tenantId, id);
+
     const mappedColumn = await this.prisma.workOrderColumn.findFirst({
       where: TenantPrisma.where(tenantId, {
         mappedStatus: status,
@@ -509,10 +566,13 @@ export class WorkOrdersService {
   async updateTags(tenantId: string, id: string, dto: UpdateWorkOrderTagsDto) {
     const workOrder = await this.prisma.workOrder.findFirst({
       where: TenantPrisma.where(tenantId, { id }),
-      select: { id: true, tags: true, tagColors: true },
+      select: { id: true, tags: true, tagColors: true, invoicedAt: true },
     });
 
     if (!workOrder) throw new NotFoundException('Work order not found');
+    if (workOrder.invoicedAt) {
+      throw new ConflictException(WORK_ORDER_INVOICED_MESSAGE);
+    }
 
     const tag = dto.tag.trim();
     if (!tag) {
@@ -556,19 +616,6 @@ export class WorkOrdersService {
       }
     }
     return result;
-  }
-
-  private async ensureWorkOrderExists(
-    db: Prisma.TransactionClient | PrismaService,
-    tenantId: string,
-    id: string,
-  ) {
-    const workOrder = await db.workOrder.findFirst({
-      where: TenantPrisma.where(tenantId, { id }),
-      select: { id: true },
-    });
-    if (!workOrder) throw new NotFoundException('Work order not found');
-    return workOrder;
   }
 
   private async upsertConsentRecord(

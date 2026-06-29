@@ -8,6 +8,8 @@ export function AppointmentVehiclePicker({
   onSelectVehicle,
   onTemporaryPlateChange,
   onCreateNew,
+  invalid,
+  ariaDescribedBy,
 }: {
   vehicles: Vehicle[]
   vehicleId: string
@@ -15,6 +17,8 @@ export function AppointmentVehiclePicker({
   onSelectVehicle: (id: string | null) => void
   onTemporaryPlateChange: (value: string) => void
   onCreateNew: () => void
+  invalid?: boolean
+  ariaDescribedBy?: string
 }) {
   const handleCloseWithSearch = (text: string) => {
     const exactMatch = vehicles.find((v) => v.plate.toLowerCase() === text.toLowerCase())
@@ -55,7 +59,9 @@ export function AppointmentVehiclePicker({
       initialSearch={!vehicleId && temporaryPlate ? temporaryPlate : ''}
       onCloseWithSearch={handleCloseWithSearch}
       onClear={() => onTemporaryPlateChange('')}
-      maxVisibleItems={5}
+      maxVisibleItems={4}
+      invalid={invalid}
+      ariaDescribedBy={ariaDescribedBy}
     />
   )
 }

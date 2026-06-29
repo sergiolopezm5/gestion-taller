@@ -174,4 +174,38 @@ describe('AppointmentsService', () => {
       txMock,
     );
   });
+
+  it('copies temporary appointment entities into structured work order fields', async () => {
+    txMock.appointment.findFirst.mockResolvedValue({
+      id: 'appt-temp',
+      title: 'Diagnosis',
+      notes: 'Revisar ruido',
+      customerId: null,
+      vehicleId: null,
+      vehiclePlateText: '1234ABC',
+      customerContactName: 'Cliente temporal',
+      customerContactPhone: '600123123',
+      workOrderId: null,
+      startAt: new Date('2026-06-21T08:00:00.000Z'),
+      endAt: new Date('2026-06-21T09:00:00.000Z'),
+      jobs: [{ name: 'Diagnosis', description: null, durationMinutes: 60, position: 0 }],
+    });
+    workOrdersServiceMock.createFromAppointmentPartial.mockResolvedValue({ id: 'wo-temp' });
+    txMock.workOrderService.createMany.mockResolvedValue({ count: 1 });
+    txMock.appointment.update.mockResolvedValue({ id: 'appt-temp', workOrderId: 'wo-temp' });
+
+    await service.convertToWorkOrder('tenant-1', 'appt-temp', {}, 'user-1');
+
+    expect(workOrdersServiceMock.createFromAppointmentPartial).toHaveBeenCalledWith(
+      'tenant-1',
+      expect.objectContaining({
+        customerContactName: 'Cliente temporal',
+        customerContactPhone: '600123123',
+        vehiclePlateText: '1234ABC',
+        notes: expect.not.stringContaining('Matrícula temporal'),
+      }),
+      txMock,
+      'user-1',
+    );
+  });
 });

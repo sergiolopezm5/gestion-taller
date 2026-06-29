@@ -44,6 +44,20 @@
 }
 
 @layer utilities {
+  .appointment-datetime-input {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .appointment-datetime-input::-webkit-date-and-time-value {
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .bg-app {
     background-color: hsl(220 20% 97%);
   }

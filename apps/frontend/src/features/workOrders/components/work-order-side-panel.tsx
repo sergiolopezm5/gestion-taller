@@ -29,6 +29,7 @@ import {
 import type { WorkOrderService, WorkOrderServiceLabor } from '@/features/workOrderServices/model/types'
 import type { WorkOrderPanelSelection } from '@/features/workOrders/model/work-order-detail-ui'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
+import { getWorkOrderCustomerName, getWorkOrderCustomerPhone, getWorkOrderVehiclePlate } from '@/features/workOrders/lib/work-order-display'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { formatCurrency, formatDate } from '@/shared/lib/format'
@@ -814,8 +815,8 @@ export function WorkOrderSidePanel(props: Props) {
               <User className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cliente</span>
             </div>
-            <PanelField label="Nombre" value={order.customer?.name ?? '-'} />
-            <PanelField label="Teléfono" value={order.customer?.phone ?? '-'} />
+            <PanelField label="Nombre" value={getWorkOrderCustomerName(order) ?? '-'} />
+            <PanelField label="Teléfono" value={getWorkOrderCustomerPhone(order) ?? '-'} />
             <PanelField label="Email" value={order.customer?.email ?? '-'} />
           </div>
         ) : null}
@@ -826,7 +827,7 @@ export function WorkOrderSidePanel(props: Props) {
               <Car className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Vehículo</span>
             </div>
-            <PanelField label="Matrícula" value={order.vehicle?.plate ?? '-'} />
+            <PanelField label="Matrícula" value={getWorkOrderVehiclePlate(order) ?? '-'} />
             <PanelField
               label="Marca/Modelo"
               value={[order.vehicle?.brand, order.vehicle?.model].filter(Boolean).join(' ') || '-'}
@@ -1324,8 +1325,8 @@ export function WorkOrderSidePanel(props: Props) {
             }
           />
           <hr className="border-border" />
-          <PanelField label="Cliente" value={order.customer?.name ?? 'Sin asignar'} />
-          <PanelField label="Vehículo" value={order.vehicle?.plate ?? 'Sin asignar'} />
+          <PanelField label="Cliente" value={getWorkOrderCustomerName(order) ?? 'Sin asignar'} />
+          <PanelField label="Vehículo" value={getWorkOrderVehiclePlate(order) ?? 'Sin asignar'} />
           <hr className="border-border" />
           <div className="grid grid-cols-2 gap-3">
             <PanelField label="Kilómetros" value={order.km != null ? String(order.km) : '-'} />

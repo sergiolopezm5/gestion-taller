@@ -223,6 +223,9 @@ model WorkOrder {
   tenantId          String
   customerId        String?
   vehicleId         String?
+  customerContactName  String?
+  customerContactPhone String?
+  vehiclePlateText     String?
   workOrderColumnId String?
 
   status    WorkOrderStatus   @default(RECEIVED)

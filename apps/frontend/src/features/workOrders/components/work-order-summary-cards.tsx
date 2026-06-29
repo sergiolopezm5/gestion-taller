@@ -1,18 +1,32 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FocusEventHandler, ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Car, CheckCircle2, ClipboardPen, User, UserPen } from 'lucide-react'
+import { AlertTriangle, Car, CheckCircle2, ClipboardPen, User, UserPen } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { getCustomersRequest } from '@/features/customers/api/customers-api'
 import type { Customer } from '@/features/customers/model/types'
 import { getVehiclesRequest } from '@/features/vehicles/api/vehicles-api'
 import type { Vehicle } from '@/features/vehicles/model/types'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { WorkOrderQuickCreateEntityDialog } from '@/features/workOrders/components/work-order-quick-create-entity-dialog'
+import {
+  WorkOrderCustomerPicker,
+  WorkOrderVehiclePicker,
+} from '@/features/workOrders/components/work-order-entity-pickers'
 import { useOptimisticWorkOrderPatch } from '@/features/workOrders/hooks/use-optimistic-work-order-patches'
 import type { UpdateWorkOrderDto, WorkOrderDetail } from '@/features/workOrders/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
-import { EntityPicker } from '@/shared/ui/entity-picker'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -21,6 +35,14 @@ type Props = {
 }
 
 type EditableCard = 'customer' | 'vehicle' | 'notes' | 'meta'
+type PendingDefinitiveAssignment =
+  | { kind: 'customer'; customerId: string; customerName: string }
+  | {
+      kind: 'vehicle'
+      vehicle: Vehicle
+      customerName: string | null
+      finalizesCustomer: boolean
+    }
 
 function formatFuelLabel(value?: number | null) {
   return value != null ? `${value}%` : 'N/A'
@@ -169,6 +191,11 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
   const [notesDraft, setNotesDraft] = useState(order.notes ?? '')
   const [kmDraft, setKmDraft] = useState(order.km != null ? String(order.km) : '')
   const [fuelDraft, setFuelDraft] = useState<number | null>(order.fuelLevel ?? null)
+  const [temporaryCustomerName, setTemporaryCustomerName] = useState(order.customerContactName ?? '')
+  const [temporaryCustomerPhone, setTemporaryCustomerPhone] = useState(order.customerContactPhone ?? '')
+  const [temporaryVehiclePlate, setTemporaryVehiclePlate] = useState(order.vehiclePlateText ?? '')
+  const [pendingDefinitiveAssignment, setPendingDefinitiveAssignment] =
+    useState<PendingDefinitiveAssignment | null>(null)
   const [quickCreate, setQuickCreate] = useState<
     | { mode: 'customer'; initialValue: string }
     | { mode: 'vehicle'; initialValue: string }
@@ -224,35 +251,34 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
     }
   }
 
-  async function handleCustomerSelect(nextCustomerId: string | null) {
-    const nextVehiclePayload: Pick<UpdateWorkOrderDto, 'vehicleId'> = {}
-    const currentVehicle = vehicles.find((vehicle) => vehicle.id === order.vehicleId)
-
-    if (order.vehicleId && (!nextCustomerId || currentVehicle?.customerId !== nextCustomerId)) {
-      nextVehiclePayload.vehicleId = null
-    }
-
-    const shouldUpdateCustomer = nextCustomerId !== order.customerId
-    if (!shouldUpdateCustomer && !('vehicleId' in nextVehiclePayload)) {
-      setActiveCard(null)
-      return
-    }
-
-    const saved = await savePatch({
-      ...(shouldUpdateCustomer ? { customerId: nextCustomerId } : {}),
-      ...nextVehiclePayload,
-    })
+  async function finalizeCustomer(nextCustomerId: string) {
+    const saved = await savePatch({ customerId: nextCustomerId })
     if (saved) setActiveCard(null)
   }
 
-  async function handleVehicleSelect(nextVehicleId: string | null) {
-    if (!nextVehicleId) return
-    const vehicle = vehicles.find((item) => item.id === nextVehicleId)
-    if (!vehicle) return
+  function requestCustomerSelection(nextCustomerId: string | null, selectedCustomer?: Customer) {
+    if (!nextCustomerId) return
+    if (
+      order.customerContactName ||
+      order.customerContactPhone ||
+      temporaryCustomerName ||
+      temporaryCustomerPhone
+    ) {
+      const customer = selectedCustomer ?? customers.find((item) => item.id === nextCustomerId)
+      setPendingDefinitiveAssignment({
+        kind: 'customer',
+        customerId: nextCustomerId,
+        customerName: customer?.name ?? 'el cliente seleccionado',
+      })
+      return
+    }
+    void finalizeCustomer(nextCustomerId)
+  }
 
+  async function finalizeVehicle(vehicle: Vehicle) {
     const payload: UpdateWorkOrderDto = {}
-    if (nextVehicleId !== order.vehicleId) {
-      payload.vehicleId = nextVehicleId
+    if (vehicle.id !== order.vehicleId) {
+      payload.vehicleId = vehicle.id
     }
     if (vehicle.customerId !== order.customerId) {
       payload.customerId = vehicle.customerId
@@ -260,6 +286,42 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
 
     const saved = await savePatch(payload)
     if (saved) setActiveCard(null)
+  }
+
+  function requestVehicleSelection(nextVehicleId: string | null, selectedVehicle?: Vehicle) {
+    if (!nextVehicleId) return
+    const vehicle = selectedVehicle ?? vehicles.find((item) => item.id === nextVehicleId)
+    if (!vehicle) return
+
+    if (
+      order.vehiclePlateText ||
+      order.customerContactName ||
+      order.customerContactPhone ||
+      temporaryVehiclePlate ||
+      temporaryCustomerName ||
+      temporaryCustomerPhone
+    ) {
+      const finalizesCustomer = vehicle.customerId !== order.customerId
+      setPendingDefinitiveAssignment({
+        kind: 'vehicle',
+        vehicle,
+        customerName: customers.find((customer) => customer.id === vehicle.customerId)?.name ?? null,
+        finalizesCustomer,
+      })
+      return
+    }
+    void finalizeVehicle(vehicle)
+  }
+
+  async function saveTemporaryCustomer(name: string, phone: string) {
+    await savePatch({
+      customerContactName: name.trim() || null,
+      customerContactPhone: phone.trim() || null,
+    })
+  }
+
+  async function saveTemporaryVehicle(plate: string) {
+    await savePatch({ vehiclePlateText: plate.trim().toUpperCase() || null })
   }
 
   async function handleNotesSave() {
@@ -312,8 +374,10 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
           variant={variant}
           icon={<User className="h-5 w-5" />}
           iconAccent="bg-blue-50 text-blue-600"
-          title={order.customer?.name ?? 'Cliente sin asignar'}
-          lines={[order.customer?.phone || 'Sin teléfono', order.customer?.email || 'Sin email']}
+          title={order.customer?.name ?? order.customerContactName ?? order.customerContactPhone ?? 'Cliente sin asignar'}
+          lines={order.customer
+            ? [order.customer.phone || 'Sin teléfono', order.customer.email || 'Sin email']
+            : [order.customerContactPhone || 'Sin teléfono', order.customerContactName || order.customerContactPhone ? 'Cliente temporal' : 'Sin email']}
           interactive={!customerLocked}
           expanded={isCustomerExpanded}
           onActivate={!customerLocked ? () => setActiveCard('customer') : undefined}
@@ -328,31 +392,17 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
               onMouseDownCapture={() => setActiveCard('customer')}
               onFocusCapture={() => setActiveCard('customer')}
             >
-              <EntityPicker<Customer>
-                placeholder="Seleccionar cliente"
-                value={order.customerId}
-                items={customers}
-                getItemId={(customer) => customer.id}
-                getItemLabel={(customer) => customer.name}
-                getItemSearchText={(customer) =>
-                  [customer.name, customer.phone ?? '', customer.email ?? ''].join(' ')
-                }
-                renderItem={(customer) => (
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{customer.name}</div>
-                    <div className="truncate text-xs text-muted-foreground">
-                      {customer.phone || customer.email || 'Sin teléfono/email'}
-                    </div>
-                  </div>
-                )}
-                onSelect={handleCustomerSelect}
-                searchPlaceholder="Buscar cliente..."
-                emptyLabel="No hay clientes"
+              <WorkOrderCustomerPicker
+                customers={customers}
+                customerId={order.customerId}
+                temporaryName={temporaryCustomerName}
+                temporaryPhone={temporaryCustomerPhone}
                 disabled={patchWorkOrder.isPending || customersQuery.isLoading}
-                createLabel={(search) => (search ? `Nuevo cliente "${search}"` : 'Nuevo cliente')}
-                onCreateNew={(search) => setQuickCreate({ mode: 'customer', initialValue: search ?? '' })}
-                autoFocusSearch
-                inlineCreate
+                onSelectCustomer={requestCustomerSelection}
+                onTemporaryNameChange={setTemporaryCustomerName}
+                onTemporaryPhoneChange={setTemporaryCustomerPhone}
+                onTemporaryCommit={(name, phone) => { void saveTemporaryCustomer(name, phone) }}
+                onCreateNew={(search) => setQuickCreate({ mode: 'customer', initialValue: search })}
                 onOpenChange={(open) => {
                   if (open) {
                     setActiveCard('customer')
@@ -369,9 +419,11 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
           variant={variant}
           icon={<Car className="h-5 w-5" />}
           iconAccent="bg-blue-50 text-blue-600"
-          title={order.vehicle?.plate ?? 'Vehículo sin asignar'}
+          title={order.vehicle?.plate ?? order.vehiclePlateText ?? 'Vehículo sin asignar'}
           lines={[
-            [order.vehicle?.brand, order.vehicle?.model].filter(Boolean).join(' ') || 'Sin marca/modelo',
+            order.vehicle
+              ? [order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ') || 'Sin marca/modelo'
+              : order.vehiclePlateText ? 'Vehículo temporal' : 'Sin marca/modelo',
             order.vehicle?.vin ? `VIN: ${order.vehicle.vin}` : 'VIN no disponible',
           ]}
           interactive={!vehicleLocked}
@@ -388,32 +440,18 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
               onMouseDownCapture={() => setActiveCard('vehicle')}
               onFocusCapture={() => setActiveCard('vehicle')}
             >
-              <EntityPicker<Vehicle>
-                placeholder="Seleccionar vehículo"
-                value={order.vehicleId}
-                items={visibleVehicles}
-                getItemId={(vehicle) => vehicle.id}
-                getItemLabel={(vehicle) => vehicle.plate}
-                getItemSearchText={(vehicle) =>
-                  [vehicle.plate, vehicle.brand ?? '', vehicle.model ?? '', vehicle.vin ?? ''].join(' ')
-                }
-                renderItem={(vehicle) => (
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{vehicle.plate}</div>
-                    <div className="truncate text-xs text-muted-foreground">
-                      {[vehicle.brand, vehicle.model].filter(Boolean).join(' ') || 'Sin marca/modelo'}
-                    </div>
-                  </div>
-                )}
-                onSelect={handleVehicleSelect}
-                searchPlaceholder="Buscar vehículo..."
-                emptyLabel={order.customerId ? 'No hay vehículos para este cliente' : 'No hay vehículos'}
+              <WorkOrderVehiclePicker
+                vehicles={visibleVehicles}
+                vehicleId={order.vehicleId}
+                temporaryPlate={temporaryVehiclePlate}
                 disabled={patchWorkOrder.isPending || vehiclesQuery.isLoading}
                 createDisabled={!order.customerId}
-                createLabel={(search) => (search ? `Nuevo vehículo "${search}"` : 'Nuevo vehículo')}
+                onSelectVehicle={requestVehicleSelection}
+                onTemporaryPlateChange={setTemporaryVehiclePlate}
+                onTemporaryCommit={(plate) => { void saveTemporaryVehicle(plate) }}
                 onCreateNew={(search) => {
                   if (!order.customerId) return
-                  setQuickCreate({ mode: 'vehicle', initialValue: search ?? '' })
+                  setQuickCreate({ mode: 'vehicle', initialValue: search })
                 }}
                 onOpenChange={(open) => {
                   if (open) {
@@ -422,8 +460,6 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
                   }
                   setActiveCard((current) => (current === 'vehicle' ? null : current))
                 }}
-                autoFocusSearch
-                inlineCreate
               />
               {!order.customerId ? (
                 <p className="mt-2 text-xs text-muted-foreground">
@@ -538,11 +574,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
           }}
           onCustomerCreated={(customer) => {
             appendCustomerToCache(customer)
-            void savePatch({
-              customerId: customer.id,
-              ...(order.vehicleId ? { vehicleId: null } : {}),
-            })
-            setActiveCard(null)
+            requestCustomerSelection(customer.id, customer)
           }}
         />
       ) : null}
@@ -559,14 +591,64 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
           }}
           onVehicleCreated={(vehicle) => {
             appendVehicleToCache(vehicle)
-            void savePatch({
-              customerId: vehicle.customerId,
-              vehicleId: vehicle.id,
-            })
-            setActiveCard(null)
+            requestVehicleSelection(vehicle.id, vehicle)
           }}
         />
       ) : null}
+
+      <AlertDialog
+        open={Boolean(pendingDefinitiveAssignment)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDefinitiveAssignment(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <div className="mx-auto mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full border text-amber-600">
+              <AlertTriangle className="h-7 w-7" />
+            </div>
+            <AlertDialogTitle>
+              {pendingDefinitiveAssignment?.kind === 'vehicle'
+                ? 'Establecer vehículo definitivo'
+                : 'Establecer cliente definitivo'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingDefinitiveAssignment?.kind === 'customer'
+                ? `Vas a establecer a ${pendingDefinitiveAssignment.customerName} como cliente definitivo. El cliente temporal será sustituido y después no podrás modificar esta asignación.`
+                : pendingDefinitiveAssignment?.kind === 'vehicle' && pendingDefinitiveAssignment.finalizesCustomer
+                  ? `Vas a establecer el vehículo ${pendingDefinitiveAssignment.vehicle.plate} y a ${pendingDefinitiveAssignment.customerName ?? 'su propietario'} como cliente definitivo. Los datos temporales serán sustituidos y después no podrás modificar estas asignaciones.`
+                  : pendingDefinitiveAssignment?.kind === 'vehicle'
+                    ? `Vas a establecer el vehículo ${pendingDefinitiveAssignment.vehicle.plate} como definitivo. El vehículo temporal será sustituido y después no podrás modificar esta asignación.`
+                    : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel asChild>
+              <Button type="button" variant="outline">Cancelar</Button>
+            </AlertDialogCancel>
+            <AlertDialogAction asChild>
+              <Button
+                type="button"
+                disabled={patchWorkOrder.isPending}
+                onClick={() => {
+                  const assignment = pendingDefinitiveAssignment
+                  setPendingDefinitiveAssignment(null)
+                  if (!assignment) return
+                  if (assignment.kind === 'customer') {
+                    void finalizeCustomer(assignment.customerId)
+                    return
+                  }
+                  void finalizeVehicle(assignment.vehicle)
+                }}
+              >
+                {pendingDefinitiveAssignment?.kind === 'vehicle' && pendingDefinitiveAssignment.finalizesCustomer
+                  ? 'Establecer ambos'
+                  : 'Establecer definitivamente'}
+              </Button>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }

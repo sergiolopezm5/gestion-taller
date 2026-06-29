@@ -6,6 +6,7 @@ import { captureWorkOrderConsentRequest } from '@/features/workOrders/api/work-o
 import { SignaturePadField } from '@/features/workOrders/components/signature-pad-field'
 import { buildConsentSignaturePayload } from '@/features/workOrders/lib/work-order-consent'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
+import { getWorkOrderCustomerName } from '@/features/workOrders/lib/work-order-display'
 import { queryKeys } from '@/shared/api/query-keys'
 
 function formatSignedAt(value?: string | null) {
@@ -19,7 +20,7 @@ function formatSignedAt(value?: string | null) {
 export function WorkOrderConsentSection({ order }: { order: WorkOrderDetail }) {
   const queryClient = useQueryClient()
   const [signatureImageDataUrl, setSignatureImageDataUrl] = useState<string | null>(null)
-  const [signerName, setSignerName] = useState(order.customer?.name ?? '')
+  const [signerName, setSignerName] = useState(getWorkOrderCustomerName(order) ?? '')
   const [signatureResetKey, setSignatureResetKey] = useState(0)
   const consent = order.consent ?? null
 

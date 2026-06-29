@@ -72,6 +72,9 @@ export class WorkOrdersService {
               OR: [
                 { notes: { contains: search, mode: 'insensitive' } },
                 { internalNumber: { contains: search, mode: 'insensitive' } },
+                { customerContactName: { contains: search, mode: 'insensitive' } },
+                { customerContactPhone: { contains: search, mode: 'insensitive' } },
+                { vehiclePlateText: { contains: search, mode: 'insensitive' } },
                 { customer: { is: { name: { contains: search, mode: 'insensitive' } } } },
                 { customer: { is: { phone: { contains: search, mode: 'insensitive' } } } },
                 { vehicle: { is: { plate: { contains: search, mode: 'insensitive' } } } },
@@ -319,10 +322,69 @@ export class WorkOrdersService {
     };
   }
 
-  async create(tenantId: string, dto: CreateWorkOrderDto, capturedByUserId?: string) {
-    return this.prisma.$transaction((tx) =>
-      this.createPartial(tenantId, dto, tx, capturedByUserId),
-    );
+  async create(
+    tenantId: string,
+    dto: CreateWorkOrderDto,
+    capturedByUserId?: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const services = dto.services?.length
+        ? dto.services.map((service, position) => {
+            const name = service.name.trim();
+            if (!name) {
+              throw new BadRequestException('Service name is required');
+            }
+            if (
+              !Number.isInteger(service.estimatedMinutes) ||
+              service.estimatedMinutes <= 0
+            ) {
+              throw new BadRequestException(
+                'Service estimated minutes must be greater than 0',
+              );
+            }
+            return {
+              name,
+              description: service.description?.trim() || null,
+              estimatedMinutes: service.estimatedMinutes,
+              position,
+            };
+          })
+        : [
+            {
+              name: 'Servicio',
+              description: null,
+              estimatedMinutes: 0,
+              position: 0,
+            },
+          ];
+      const estimatedMinutes = services.reduce(
+        (total, service) => total + service.estimatedMinutes,
+        0,
+      );
+      const workOrder = await this.createPartial(
+        tenantId,
+        { ...dto, estimatedMinutes },
+        tx,
+        capturedByUserId,
+      );
+
+      await tx.workOrderService.createMany({
+        data: services.map((service) =>
+          TenantPrisma.createData(tenantId, {
+            workOrderId: workOrder.id,
+            name: service.name,
+            description: service.description,
+            note: null,
+            status: 'DRAFT',
+            tags: [],
+            position: service.position,
+            estimatedMinutes: service.estimatedMinutes,
+          }),
+        ),
+      });
+
+      return workOrder;
+    });
   }
 
   private async createPartial(
@@ -330,9 +392,13 @@ export class WorkOrdersService {
     payload: {
       customerId?: string | null;
       vehicleId?: string | null;
+      customerContactName?: string | null;
+      customerContactPhone?: string | null;
+      vehiclePlateText?: string | null;
       notes?: string | null;
       km?: number | null;
       fuelLevel?: number | null;
+      estimatedMinutes?: number;
       consentGiven?: boolean;
       consentSignature?: WorkOrderConsentSignatureDto;
     },
@@ -375,9 +441,19 @@ export class WorkOrdersService {
         internalNumber,
         customerId,
         vehicleId,
+        customerContactName: customerId
+          ? null
+          : payload.customerContactName?.trim() || null,
+        customerContactPhone: customerId
+          ? null
+          : payload.customerContactPhone?.trim() || null,
+        vehiclePlateText: vehicleId
+          ? null
+          : payload.vehiclePlateText?.trim().toUpperCase() || null,
         km: payload.km ?? null,
         fuelLevel: payload.fuelLevel ?? null,
         notes: payload.notes?.trim() || null,
+        estimatedMinutes: payload.estimatedMinutes ?? 0,
         consentGiven: false,
       }),
     });
@@ -410,6 +486,9 @@ export class WorkOrdersService {
     payload: {
       customerId?: string | null;
       vehicleId?: string | null;
+      customerContactName?: string | null;
+      customerContactPhone?: string | null;
+      vehiclePlateText?: string | null;
       notes?: string | null;
       km?: number | null;
       fuelLevel?: number | null;
@@ -473,6 +552,9 @@ export class WorkOrdersService {
         id: true,
         customerId: true,
         vehicleId: true,
+        customerContactName: true,
+        customerContactPhone: true,
+        vehiclePlateText: true,
         invoicedAt: true,
       },
     });
@@ -482,12 +564,30 @@ export class WorkOrdersService {
       throw new ConflictException(WORK_ORDER_INVOICED_MESSAGE);
     }
 
-    const nextCustomerId = Object.prototype.hasOwnProperty.call(dto, 'customerId')
+    const hasCustomerId = Object.prototype.hasOwnProperty.call(dto, 'customerId');
+    const hasVehicleId = Object.prototype.hasOwnProperty.call(dto, 'vehicleId');
+    const nextCustomerId = hasCustomerId
       ? (dto.customerId ?? null)
       : existing.customerId;
-    const nextVehicleId = Object.prototype.hasOwnProperty.call(dto, 'vehicleId')
+    const nextVehicleId = hasVehicleId
       ? (dto.vehicleId ?? null)
       : existing.vehicleId;
+
+    if (existing.customerId && hasCustomerId && nextCustomerId !== existing.customerId) {
+      throw new ConflictException('El cliente definitivo de la orden no se puede modificar');
+    }
+    if (existing.vehicleId && hasVehicleId && nextVehicleId !== existing.vehicleId) {
+      throw new ConflictException('El vehículo definitivo de la orden no se puede modificar');
+    }
+    if (
+      existing.customerId &&
+      ((dto.customerContactName?.trim() ?? '') || (dto.customerContactPhone?.trim() ?? ''))
+    ) {
+      throw new ConflictException('La orden ya tiene un cliente definitivo');
+    }
+    if (existing.vehicleId && (dto.vehiclePlateText?.trim() ?? '')) {
+      throw new ConflictException('La orden ya tiene un vehículo definitivo');
+    }
 
     if (nextCustomerId) {
       const customer = await this.prisma.customer.findFirst({
@@ -497,24 +597,51 @@ export class WorkOrdersService {
       if (!customer) throw new NotFoundException('Customer not found');
     }
 
+    let resolvedCustomerId = nextCustomerId;
     if (nextVehicleId) {
       const vehicle = await this.prisma.vehicle.findFirst({
         where: TenantPrisma.where(tenantId, { id: nextVehicleId }),
         select: { id: true, customerId: true },
       });
       if (!vehicle) throw new NotFoundException('Vehicle not found');
-      if (nextCustomerId && vehicle.customerId !== nextCustomerId) {
+      if (resolvedCustomerId && vehicle.customerId !== resolvedCustomerId) {
         throw new BadRequestException('Vehicle does not belong to the selected customer');
       }
+      resolvedCustomerId = vehicle.customerId;
     }
 
     const data: Prisma.WorkOrderUncheckedUpdateManyInput = {};
 
-    if (Object.prototype.hasOwnProperty.call(dto, 'customerId')) {
-      data.customerId = dto.customerId ?? null;
+    if (hasCustomerId) {
+      data.customerId = resolvedCustomerId;
+      if (resolvedCustomerId) {
+        data.customerContactName = null;
+        data.customerContactPhone = null;
+      }
     }
-    if (Object.prototype.hasOwnProperty.call(dto, 'vehicleId')) {
+    if (hasVehicleId) {
       data.vehicleId = dto.vehicleId ?? null;
+      if (dto.vehicleId) {
+        data.customerId = resolvedCustomerId;
+        data.customerContactName = null;
+        data.customerContactPhone = null;
+        data.vehiclePlateText = null;
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(dto, 'customerContactName')) {
+      data.customerContactName = resolvedCustomerId
+        ? null
+        : dto.customerContactName?.trim() || null;
+    }
+    if (Object.prototype.hasOwnProperty.call(dto, 'customerContactPhone')) {
+      data.customerContactPhone = resolvedCustomerId
+        ? null
+        : dto.customerContactPhone?.trim() || null;
+    }
+    if (Object.prototype.hasOwnProperty.call(dto, 'vehiclePlateText')) {
+      data.vehiclePlateText = nextVehicleId
+        ? null
+        : dto.vehiclePlateText?.trim().toUpperCase() || null;
     }
     if (Object.prototype.hasOwnProperty.call(dto, 'km')) {
       data.km = dto.km ?? null;
@@ -536,6 +663,89 @@ export class WorkOrdersService {
     });
 
     return this.getById(tenantId, id);
+  }
+
+  async remove(tenantId: string, id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const workOrder = await tx.workOrder.findFirst({
+        where: TenantPrisma.where(tenantId, { id }),
+        select: { id: true, internalNumber: true, invoicedAt: true },
+      });
+      if (!workOrder) throw new NotFoundException('Work order not found');
+      if (workOrder.invoicedAt) {
+        throw new ConflictException('No se puede eliminar una orden facturada');
+      }
+
+      const procurementCounts = await Promise.all([
+        tx.purchaseRequest.count({ where: TenantPrisma.where(tenantId, { workOrderId: id }) }),
+        tx.purchaseRequestLine.count({ where: TenantPrisma.where(tenantId, { workOrderId: id }) }),
+        tx.purchaseOrder.count({ where: TenantPrisma.where(tenantId, { workOrderId: id }) }),
+        tx.purchaseOrderLine.count({ where: TenantPrisma.where(tenantId, { workOrderId: id }) }),
+        tx.goodsReceipt.count({ where: TenantPrisma.where(tenantId, { workOrderId: id }) }),
+        tx.goodsReceiptLine.count({ where: TenantPrisma.where(tenantId, { workOrderId: id }) }),
+        tx.supplierInvoice.count({ where: TenantPrisma.where(tenantId, { workOrderId: id }) }),
+        tx.supplierInvoiceLine.count({ where: TenantPrisma.where(tenantId, { workOrderId: id }) }),
+        tx.supplierReturn.count({ where: TenantPrisma.where(tenantId, { workOrderId: id }) }),
+        tx.supplierReturnLine.count({ where: TenantPrisma.where(tenantId, { workOrderId: id }) }),
+      ]);
+      if (procurementCounts.some((count) => count > 0)) {
+        throw new ConflictException(
+          'No se puede eliminar una orden con documentos de compra vinculados',
+        );
+      }
+
+      const consumedParts = await tx.workOrderPart.findMany({
+        where: TenantPrisma.where(tenantId, {
+          workOrderId: id,
+          stockEffect: 'CONSUME',
+          inventoryMovementId: { not: null },
+          inventoryItemId: { not: null },
+        }),
+        select: { id: true, inventoryItemId: true, quantity: true },
+      });
+
+      for (const part of consumedParts) {
+        if (!part.inventoryItemId) continue;
+        const inventoryItem = await tx.inventoryItem.findFirst({
+          where: TenantPrisma.where(tenantId, { id: part.inventoryItemId }),
+          select: { id: true, materialId: true },
+        });
+        if (!inventoryItem) {
+          throw new ConflictException('No se pudo revertir el stock de la orden');
+        }
+        await tx.inventoryItem.update({
+          where: { id: inventoryItem.id },
+          data: { onHand: { increment: part.quantity } },
+        });
+        await tx.inventoryMovement.create({
+          data: TenantPrisma.createData(tenantId, {
+            materialId: inventoryItem.materialId,
+            inventoryItemId: inventoryItem.id,
+            reason: 'WORKORDER_REVERT',
+            deltaOnHand: part.quantity,
+            deltaReserved: new Prisma.Decimal(0),
+            note: `WO ${workOrder.internalNumber} delete part ${part.id}`,
+          }),
+        });
+      }
+
+      await tx.appointment.updateMany({
+        where: TenantPrisma.where(tenantId, { workOrderId: id }),
+        data: { workOrderId: null },
+      });
+      await tx.timeEntry.deleteMany({ where: TenantPrisma.where(tenantId, { workOrderId: id }) });
+      await tx.workOrderInspection.deleteMany({ where: TenantPrisma.where(tenantId, { workOrderId: id }) });
+      await tx.workOrderPart.deleteMany({ where: TenantPrisma.where(tenantId, { workOrderId: id }) });
+      await tx.workOrderServiceLabor.deleteMany({ where: TenantPrisma.where(tenantId, { workOrderId: id }) });
+      await tx.workOrderService.deleteMany({ where: TenantPrisma.where(tenantId, { workOrderId: id }) });
+      await tx.workOrderConsent.deleteMany({ where: TenantPrisma.where(tenantId, { workOrderId: id }) });
+
+      const result = await tx.workOrder.deleteMany({
+        where: TenantPrisma.where(tenantId, { id }),
+      });
+      if (result.count === 0) throw new NotFoundException('Work order not found');
+      return { success: true };
+    });
   }
 
   async updateStatus(tenantId: string, id: string, status: WorkOrderStatus) {

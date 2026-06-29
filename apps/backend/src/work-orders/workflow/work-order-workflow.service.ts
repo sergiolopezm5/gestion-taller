@@ -168,6 +168,9 @@ export class WorkOrderWorkflowService {
           ? {
               OR: [
                 { notes: { contains: search, mode: 'insensitive' } },
+                { customerContactName: { contains: search, mode: 'insensitive' } },
+                { customerContactPhone: { contains: search, mode: 'insensitive' } },
+                { vehiclePlateText: { contains: search, mode: 'insensitive' } },
                 { customer: { is: { name: { contains: search, mode: 'insensitive' } } } },
                 { customer: { is: { phone: { contains: search, mode: 'insensitive' } } } },
                 { vehicle: { is: { plate: { contains: search, mode: 'insensitive' } } } },
@@ -217,6 +220,9 @@ export class WorkOrderWorkflowService {
         km: order.km,
         consentGiven: Boolean(order.consent),
         notes: order.notes,
+        customerContactName: order.customerContactName,
+        customerContactPhone: order.customerContactPhone,
+        vehiclePlateText: order.vehiclePlateText,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
         customer: order.customer

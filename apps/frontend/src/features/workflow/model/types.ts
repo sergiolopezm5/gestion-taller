@@ -52,6 +52,9 @@ export type WorkflowCard = {
   km: number | null
   consentGiven: boolean
   notes?: string | null
+  customerContactName?: string | null
+  customerContactPhone?: string | null
+  vehiclePlateText?: string | null
   createdAt: string
   updatedAt: string
   customer: {

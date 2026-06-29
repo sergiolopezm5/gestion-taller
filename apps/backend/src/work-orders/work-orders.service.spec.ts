@@ -27,16 +27,36 @@ describe('WorkOrdersService', () => {
       create: jest.fn(),
       findFirst: jest.fn(),
       updateMany: jest.fn(),
+      deleteMany: jest.fn(),
     },
     workOrderConsent: {
       upsert: jest.fn(),
+      deleteMany: jest.fn(),
     },
     purchaseOrder: {
       findMany: jest.fn(),
+      count: jest.fn(),
     },
     purchaseRequest: {
       findMany: jest.fn(),
+      count: jest.fn(),
     },
+    purchaseRequestLine: { count: jest.fn() },
+    purchaseOrderLine: { count: jest.fn() },
+    goodsReceipt: { count: jest.fn() },
+    goodsReceiptLine: { count: jest.fn() },
+    supplierInvoice: { count: jest.fn() },
+    supplierInvoiceLine: { count: jest.fn() },
+    supplierReturn: { count: jest.fn() },
+    supplierReturnLine: { count: jest.fn() },
+    workOrderPart: { findMany: jest.fn(), deleteMany: jest.fn() },
+    inventoryItem: { findFirst: jest.fn(), update: jest.fn() },
+    inventoryMovement: { create: jest.fn() },
+    appointment: { updateMany: jest.fn() },
+    timeEntry: { deleteMany: jest.fn() },
+    workOrderInspection: { deleteMany: jest.fn() },
+    workOrderServiceLabor: { deleteMany: jest.fn() },
+    workOrderService: { createMany: jest.fn(), deleteMany: jest.fn() },
   };
 
   beforeEach(async () => {
@@ -46,10 +66,39 @@ describe('WorkOrdersService', () => {
     prisma.workOrder.create.mockReset();
     prisma.workOrder.findFirst.mockReset();
     prisma.workOrder.updateMany.mockReset();
+    prisma.workOrder.deleteMany.mockReset();
     prisma.workOrderConsent.upsert.mockReset();
+    prisma.workOrderConsent.deleteMany.mockReset();
     prisma.purchaseOrder.findMany.mockReset();
     prisma.purchaseRequest.findMany.mockReset();
     sequence.next.mockReset();
+    for (const model of [
+      prisma.purchaseRequest,
+      prisma.purchaseRequestLine,
+      prisma.purchaseOrder,
+      prisma.purchaseOrderLine,
+      prisma.goodsReceipt,
+      prisma.goodsReceiptLine,
+      prisma.supplierInvoice,
+      prisma.supplierInvoiceLine,
+      prisma.supplierReturn,
+      prisma.supplierReturnLine,
+    ]) {
+      model.count.mockReset();
+      model.count.mockResolvedValue(0);
+    }
+    prisma.workOrderPart.findMany.mockReset();
+    prisma.workOrderPart.findMany.mockResolvedValue([]);
+    prisma.workOrderPart.deleteMany.mockReset();
+    prisma.inventoryItem.findFirst.mockReset();
+    prisma.inventoryItem.update.mockReset();
+    prisma.inventoryMovement.create.mockReset();
+    prisma.appointment.updateMany.mockReset();
+    prisma.timeEntry.deleteMany.mockReset();
+    prisma.workOrderInspection.deleteMany.mockReset();
+    prisma.workOrderServiceLabor.deleteMany.mockReset();
+    prisma.workOrderService.deleteMany.mockReset();
+    prisma.workOrderService.createMany.mockReset();
     prisma.$transaction.mockImplementation((callback: (tx: typeof prisma) => Promise<unknown>) =>
       callback(prisma),
     );
@@ -149,6 +198,7 @@ describe('WorkOrdersService', () => {
     const result = await service.create('tenant-1', {
       notes: '  Recepcion rapida  ',
       consentGiven: true,
+      services: [],
     });
 
     expect(prisma.customer.findFirst).not.toHaveBeenCalled();
@@ -160,11 +210,84 @@ describe('WorkOrdersService', () => {
         customerId: null,
         vehicleId: null,
         notes: 'Recepcion rapida',
+        estimatedMinutes: 0,
         consentGiven: false,
       }),
     });
     expect(prisma.workOrderConsent.upsert).not.toHaveBeenCalled();
+    expect(prisma.workOrderService.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          tenantId: 'tenant-1',
+          workOrderId: 'wo-1',
+          name: 'Servicio',
+          status: 'DRAFT',
+          position: 0,
+          estimatedMinutes: 0,
+        }),
+      ],
+    });
     expect(result).toMatchObject({ id: 'wo-1', consentGiven: false });
+  });
+
+  it('creates the requested services in order and stores their total estimated minutes', async () => {
+    sequence.next.mockResolvedValue('OT-2026-000010');
+    prisma.workOrder.create.mockResolvedValue({ id: 'wo-10' });
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-10',
+      estimatedMinutes: 150,
+      consentGiven: false,
+      consent: null,
+    });
+
+    await service.create('tenant-1', {
+      services: [
+        {
+          name: '  Revisión  ',
+          description: '  General  ',
+          estimatedMinutes: 60,
+        },
+        { name: 'Frenos', description: ' ', estimatedMinutes: 90 },
+      ],
+    });
+
+    expect(prisma.workOrder.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenantId: 'tenant-1',
+        estimatedMinutes: 150,
+      }),
+    });
+    expect(prisma.workOrderService.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          tenantId: 'tenant-1',
+          workOrderId: 'wo-10',
+          name: 'Revisión',
+          description: 'General',
+          position: 0,
+          estimatedMinutes: 60,
+        }),
+        expect.objectContaining({
+          tenantId: 'tenant-1',
+          workOrderId: 'wo-10',
+          name: 'Frenos',
+          description: null,
+          position: 1,
+          estimatedMinutes: 90,
+        }),
+      ],
+    });
+  });
+
+  it('rejects an invalid requested service before creating the work order', async () => {
+    await expect(
+      service.create('tenant-1', {
+        services: [{ name: '  ', estimatedMinutes: 0 }],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.workOrder.create).not.toHaveBeenCalled();
+    expect(prisma.workOrderService.createMany).not.toHaveBeenCalled();
   });
 
   it('infers the customer from the selected vehicle when creating a work order', async () => {
@@ -193,6 +316,50 @@ describe('WorkOrdersService', () => {
         vehicleId: 'veh-1',
       }),
     });
+  });
+
+  it('normalizes and stores temporary customer and vehicle data', async () => {
+    sequence.next.mockResolvedValue('RO26-000004');
+    prisma.workOrder.create.mockResolvedValue({ id: 'wo-4' });
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-4',
+      consentGiven: false,
+      consent: null,
+    });
+
+    await service.create('tenant-1', {
+      customerContactName: '  Cliente ocasional  ',
+      customerContactPhone: ' 600123123 ',
+      vehiclePlateText: ' 1234 abc ',
+    });
+
+    expect(prisma.workOrder.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenantId: 'tenant-1',
+        customerId: null,
+        vehicleId: null,
+        customerContactName: 'Cliente ocasional',
+        customerContactPhone: '600123123',
+        vehiclePlateText: '1234 ABC',
+      }),
+    });
+  });
+
+  it('fails the work-order transaction when the default service cannot be created', async () => {
+    sequence.next.mockResolvedValue('RO26-000005');
+    prisma.workOrder.create.mockResolvedValue({ id: 'wo-5' });
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-5',
+      consentGiven: false,
+      consent: null,
+    });
+    prisma.workOrderService.createMany.mockRejectedValue(
+      new Error('service create failed'),
+    );
+
+    await expect(service.create('tenant-1', {})).rejects.toThrow(
+      'service create failed',
+    );
   });
 
   it('stores a consent signature when creating a work order with a valid signature', async () => {
@@ -303,5 +470,118 @@ describe('WorkOrdersService', () => {
       service.update('tenant-1', 'wo-1', { notes: 'nuevo' }),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(prisma.workOrder.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('prevents replacing a definitive customer', async () => {
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      customerId: 'cust-1',
+      vehicleId: null,
+      invoicedAt: null,
+    });
+
+    await expect(
+      service.update('tenant-1', 'wo-1', { customerId: 'cust-2' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.workOrder.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('sets the selected vehicle and its owner atomically and clears temporary data', async () => {
+    prisma.workOrder.findFirst
+      .mockResolvedValueOnce({
+        id: 'wo-1',
+        customerId: null,
+        vehicleId: null,
+        customerContactName: 'Temporal',
+        customerContactPhone: '600000000',
+        vehiclePlateText: 'TEMP',
+        invoicedAt: null,
+      })
+      .mockResolvedValueOnce({ id: 'wo-1', consentGiven: false, consent: null });
+    prisma.vehicle.findFirst.mockResolvedValue({ id: 'veh-1', customerId: 'cust-1' });
+    prisma.workOrder.updateMany.mockResolvedValue({ count: 1 });
+
+    await service.update('tenant-1', 'wo-1', { vehicleId: 'veh-1' });
+
+    expect(prisma.workOrder.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ tenantId: 'tenant-1', id: 'wo-1' }),
+      data: expect.objectContaining({
+        vehicleId: 'veh-1',
+        customerId: 'cust-1',
+        customerContactName: null,
+        customerContactPhone: null,
+        vehiclePlateText: null,
+      }),
+    });
+  });
+
+  it('blocks deleting a work order with procurement links', async () => {
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      internalNumber: 'RO26-000001',
+      invoicedAt: null,
+    });
+    prisma.purchaseOrderLine.count.mockResolvedValue(1);
+
+    await expect(service.remove('tenant-1', 'wo-1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(prisma.workOrder.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('deletes an operational work order tenant-safely without touching its sequence', async () => {
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      internalNumber: 'RO26-000001',
+      invoicedAt: null,
+    });
+    prisma.workOrder.deleteMany.mockResolvedValue({ count: 1 });
+
+    await expect(service.remove('tenant-1', 'wo-1')).resolves.toEqual({ success: true });
+
+    expect(prisma.appointment.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ tenantId: 'tenant-1', workOrderId: 'wo-1' }),
+      data: { workOrderId: null },
+    });
+    expect(prisma.workOrder.deleteMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ tenantId: 'tenant-1', id: 'wo-1' }),
+    });
+    expect(sequence.next).not.toHaveBeenCalled();
+  });
+
+  it('restores consumed stock before deleting a work order', async () => {
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      internalNumber: 'RO26-000001',
+      invoicedAt: null,
+    });
+    prisma.workOrderPart.findMany.mockResolvedValue([
+      {
+        id: 'part-1',
+        inventoryItemId: 'item-1',
+        quantity: new Prisma.Decimal(2),
+      },
+    ]);
+    prisma.inventoryItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      materialId: 'material-1',
+    });
+    prisma.workOrder.deleteMany.mockResolvedValue({ count: 1 });
+
+    await service.remove('tenant-1', 'wo-1');
+
+    expect(prisma.inventoryItem.update).toHaveBeenCalledWith({
+      where: { id: 'item-1' },
+      data: { onHand: { increment: new Prisma.Decimal(2) } },
+    });
+    expect(prisma.inventoryMovement.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenantId: 'tenant-1',
+        inventoryItemId: 'item-1',
+        materialId: 'material-1',
+        reason: 'WORKORDER_REVERT',
+        deltaOnHand: new Prisma.Decimal(2),
+      }),
+    });
   });
 });

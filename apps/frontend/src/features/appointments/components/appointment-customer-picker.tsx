@@ -127,7 +127,7 @@ export function AppointmentCustomerPicker({
       renderSearchAddon={renderPhoneAddon}
       onSelectMaybePending={handleSelectMaybePending}
       onPendingClose={handlePendingClose}
-      maxVisibleItems={5}
+      maxVisibleItems={4}
     />
   )
 }

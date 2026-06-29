@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { WorkflowCard } from '@/features/workflow/model/types'
+import { getWorkOrderCustomerName, getWorkOrderCustomerPhone, getWorkOrderVehiclePlate } from '@/features/workOrders/lib/work-order-display'
 import { formatDate } from '@/shared/lib/format'
 
 export type WorkflowCardFieldGroup = 'Work order' | 'Customer' | 'Vehicle'
@@ -122,7 +123,7 @@ export const workflowCardFieldCatalog: WorkflowCardFieldDefinition[] = [
     defaultVisibleStandard: true,
     defaultVisibleCondensed: true,
     render: (card) =>
-      card.customer?.name ? <span className="text-xs text-muted-foreground">Cliente: {card.customer.name}</span> : null,
+      getWorkOrderCustomerName(card) ? <span className="text-xs text-muted-foreground">Cliente: {getWorkOrderCustomerName(card)}</span> : null,
   },
   {
     key: 'customer.phone',
@@ -131,7 +132,7 @@ export const workflowCardFieldCatalog: WorkflowCardFieldDefinition[] = [
     defaultVisibleStandard: true,
     defaultVisibleCondensed: false,
     render: (card) =>
-      card.customer?.phone ? <span className="text-xs text-muted-foreground">Tel: {card.customer.phone}</span> : null,
+      getWorkOrderCustomerPhone(card) ? <span className="text-xs text-muted-foreground">Tel: {getWorkOrderCustomerPhone(card)}</span> : null,
   },
   {
     key: 'vehicle.plate',
@@ -140,7 +141,7 @@ export const workflowCardFieldCatalog: WorkflowCardFieldDefinition[] = [
     defaultVisibleStandard: true,
     defaultVisibleCondensed: true,
     render: (card) =>
-      card.vehicle?.plate ? <span className="text-xs text-muted-foreground">Matrícula: {card.vehicle.plate}</span> : null,
+      getWorkOrderVehiclePlate(card) ? <span className="text-xs text-muted-foreground">Matrícula: {getWorkOrderVehiclePlate(card)}</span> : null,
   },
   {
     key: 'vehicle.brandModel',

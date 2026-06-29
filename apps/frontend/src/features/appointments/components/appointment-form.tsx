@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, Car, CircleDot, Clock3, ClipboardList, Phone, Plus, Trash2, User } from 'lucide-react'
+import { CalendarClock, Car, Clock3, Phone, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select } from '@/components/ui/select'
 import { FormModal } from '@/shared/ui/form-modal'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { queryKeys } from '@/shared/api/query-keys'
@@ -14,8 +13,14 @@ import { getAppointmentsRequest } from '@/features/appointments/api/appointments
 import { buildAppointmentTitle, getAppointmentDisplayTitle, sumAppointmentJobMinutes } from '@/features/appointments/lib/appointment-display'
 import { CreateCustomerForm } from '@/features/customers/components/create-customer-form'
 import { CreateVehicleForm } from '@/features/vehicles/components/create-vehicle-form'
-import { getServiceTemplatesRequest } from '@/features/serviceTemplates/api/service-templates-api'
-import { calculateTemplateEstimatedMinutes } from '@/features/serviceTemplates/lib/template-calculations'
+import { PlannedServicesEditor } from '@/features/workOrderServices/components/planned-services-editor'
+import {
+  createPlannedServiceDraft,
+  hasPlannedServiceValidationErrors,
+  normalizePlannedServices,
+  validatePlannedServices,
+} from '@/features/workOrderServices/lib/planned-services'
+import type { PlannedServiceDraft } from '@/features/workOrderServices/lib/planned-services'
 import type {
   Appointment,
   AppointmentJobInput,
@@ -27,12 +32,6 @@ import type { Customer } from '@/features/customers/model/types'
 import type { Vehicle } from '@/features/vehicles/model/types'
 
 type AppointmentFormPayload = CreateAppointmentDto | UpdateAppointmentDto
-type JobFormRow = {
-  rowId: string
-  name: string
-  durationMinutes: number | ''
-  description: string
-}
 
 function toDatetimeLocalInput(value: string) {
   const date = new Date(value)
@@ -75,45 +74,11 @@ function formatTime(value: string) {
   return new Date(value).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
 }
 
-function makeRow(partial?: Partial<JobFormRow>): JobFormRow {
-  return {
-    rowId: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-    name: partial?.name ?? '',
-    durationMinutes: partial?.durationMinutes ?? '',
-    description: partial?.description ?? '',
-  }
-}
-
 function mergeUniqueById<T extends { id: string }>(base: T[], extra: T[]) {
   const map = new Map<string, T>()
   for (const item of base) map.set(item.id, item)
   for (const item of extra) map.set(item.id, item)
   return Array.from(map.values())
-}
-
-function normalizeJobRows(rows: JobFormRow[]): AppointmentJobInput[] {
-  return rows.map((job, index) => ({
-    name: job.name.trim(),
-    description: job.description.trim() || null,
-    durationMinutes: typeof job.durationMinutes === 'number' ? job.durationMinutes : 0,
-    position: index,
-  }))
-}
-
-const statusOptions: AppointmentStatus[] = [
-  'SCHEDULED',
-  'CONFIRMED',
-  'COMPLETED',
-  'CANCELLED',
-  'NO_SHOW',
-]
-
-const statusLabels: Record<AppointmentStatus, string> = {
-  SCHEDULED: 'Programada',
-  CONFIRMED: 'Confirmada',
-  COMPLETED: 'Completada',
-  CANCELLED: 'Cancelada',
-  NO_SHOW: 'No presentado',
 }
 
 export function AppointmentForm({
@@ -148,7 +113,7 @@ export function AppointmentForm({
   onOpenWorkOrder?: (workOrderId: string) => void
 }) {
   const [startAtLocal, setStartAtLocal] = useState(defaultStartLocal ?? '')
-  const [jobs, setJobs] = useState<JobFormRow[]>([makeRow()])
+  const [jobs, setJobs] = useState<PlannedServiceDraft[]>([createPlannedServiceDraft()])
   const [customerId, setCustomerId] = useState('')
   const [vehicleId, setVehicleId] = useState('')
   const [customerContactName, setCustomerContactName] = useState('')
@@ -156,6 +121,7 @@ export function AppointmentForm({
   const [vehiclePlateText, setVehiclePlateText] = useState('')
   const [notes, setNotes] = useState('')
   const [status, setStatus] = useState<AppointmentStatus>('SCHEDULED')
+  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false)
 
   const [createdCustomers, setCreatedCustomers] = useState<Customer[]>([])
   const [createdVehicles, setCreatedVehicles] = useState<Vehicle[]>([])
@@ -167,12 +133,6 @@ export function AppointmentForm({
   const [createCustomerError, setCreateCustomerError] = useState<string>()
   const [createVehicleError, setCreateVehicleError] = useState<string>()
   const { confirm } = useAppAlert()
-
-  const templatesQuery = useQuery({
-    queryKey: queryKeys.serviceTemplates('false'),
-    queryFn: () => getServiceTemplatesRequest({ archived: 'false' }),
-    staleTime: 60_000,
-  })
 
   const selectedDate = useMemo(() => {
     if (!startAtLocal) return null
@@ -193,14 +153,14 @@ export function AppointmentForm({
       const initialJobs =
         initialAppointment.jobs && initialAppointment.jobs.length > 0
           ? initialAppointment.jobs.map((job) =>
-              makeRow({
+              createPlannedServiceDraft({
                 name: job.name,
                 durationMinutes: job.durationMinutes,
                 description: job.description ?? '',
               }),
             )
           : [
-              makeRow({
+              createPlannedServiceDraft({
                 name: initialAppointment.title,
                 durationMinutes: diffMinutes(initialAppointment.startAt, initialAppointment.endAt),
                 description: initialAppointment.notes ?? '',
@@ -216,6 +176,7 @@ export function AppointmentForm({
       setVehiclePlateText(initialAppointment.vehiclePlateText ?? '')
       setNotes(initialAppointment.notes ?? '')
       setStatus(initialAppointment.status)
+      setHasAttemptedSubmit(false)
       return
     }
 
@@ -223,7 +184,7 @@ export function AppointmentForm({
       const defaultDuration =
         defaultStartLocal && defaultEndLocal ? diffMinutes(defaultStartLocal, defaultEndLocal) : 60
       setStartAtLocal(defaultStartLocal ?? '')
-      setJobs([makeRow({ durationMinutes: defaultDuration })])
+      setJobs([createPlannedServiceDraft({ durationMinutes: defaultDuration })])
       setCustomerId('')
       setVehicleId('')
       setCustomerContactName('')
@@ -231,6 +192,7 @@ export function AppointmentForm({
       setVehiclePlateText('')
       setNotes('')
       setStatus('SCHEDULED')
+      setHasAttemptedSubmit(false)
     }
   }, [mode, initialAppointment, defaultStartLocal, defaultEndLocal])
 
@@ -245,51 +207,43 @@ export function AppointmentForm({
     [allVehicles, customerId],
   )
 
-  const normalizedJobs = useMemo(() => normalizeJobRows(jobs), [jobs])
+  const normalizedJobs = useMemo<AppointmentJobInput[]>(
+    () =>
+      normalizePlannedServices(jobs).map((job, index) => ({
+        ...job,
+        position: index,
+      })),
+    [jobs],
+  )
   const totalDurationMinutes = useMemo(() => sumAppointmentJobMinutes(normalizedJobs), [normalizedJobs])
   const title = useMemo(() => buildAppointmentTitle(normalizedJobs), [normalizedJobs])
   const linkedWorkOrderId = initialAppointment?.workOrderId ?? null
 
-  const validationError = useMemo(() => {
-    if (!startAtLocal) return 'Debes indicar la hora de inicio.'
-    if (Number.isNaN(new Date(startAtLocal).getTime())) return 'Fecha/hora de inicio inválida.'
-    if (normalizedJobs.length === 0) return 'Debes añadir al menos un servicio.'
-    if (normalizedJobs.some((job) => !job.name)) return 'Todos los servicios deben tener nombre.'
-    if (normalizedJobs.some((job) => job.durationMinutes <= 0)) return 'Todos los servicios deben tener duración mayor que 0.'
+  const validationErrors = useMemo(
+    () => ({
+      startAt: !startAtLocal
+        ? 'El día y la hora de inicio son obligatorios.'
+        : Number.isNaN(new Date(startAtLocal).getTime())
+          ? 'El día y la hora de inicio no son válidos.'
+          : undefined,
+      vehicle:
+        !vehicleId && !vehiclePlateText.trim()
+          ? 'Selecciona un vehículo o indica una matrícula temporal.'
+          : undefined,
+    }),
+    [startAtLocal, vehicleId, vehiclePlateText],
+  )
+  const serviceValidationErrors = useMemo(() => validatePlannedServices(jobs), [jobs])
 
-    if (!vehicleId && !vehiclePlateText.trim()) {
-      return 'Si no seleccionas un vehículo, debes indicar al menos la matrícula.'
-    }
-
-    return null
-  }, [startAtLocal, normalizedJobs, vehicleId, vehiclePlateText])
-
-  const applyTemplateDuration = (nextName: string, currentDuration: number | '') => {
-    const templates = templatesQuery.data ?? []
-    const normalised = nextName.trim().toLowerCase()
-    const match = templates.find((t) => t.name.trim().toLowerCase() === normalised) ?? null
-    if (!match || currentDuration !== '') return currentDuration
-    const mins = calculateTemplateEstimatedMinutes(match)
-    return mins > 0 ? mins : currentDuration
-  }
-
-  const updateJob = (rowId: string, patch: Partial<JobFormRow>) => {
-    setJobs((prev) => prev.map((job) => (job.rowId === rowId ? { ...job, ...patch } : job)))
-  }
-
-  const handleJobNameChange = (rowId: string, name: string) => {
-    setJobs((prev) =>
-      prev.map((job) =>
-        job.rowId === rowId
-          ? { ...job, name, durationMinutes: applyTemplateDuration(name, job.durationMinutes) }
-          : job,
+  const hasValidationErrors = useMemo(
+    () =>
+      Boolean(
+        validationErrors.startAt ||
+          validationErrors.vehicle ||
+          hasPlannedServiceValidationErrors(serviceValidationErrors),
       ),
-    )
-  }
-
-  const removeJob = (rowId: string) => {
-    setJobs((prev) => (prev.length === 1 ? prev : prev.filter((job) => job.rowId !== rowId)))
-  }
+    [serviceValidationErrors, validationErrors],
+  )
 
   const handleCustomerSelect = (nextCustomerId: string | null) => {
     setCustomerId(nextCustomerId ?? '')
@@ -345,7 +299,8 @@ export function AppointmentForm({
         className="space-y-5"
         onSubmit={async (event) => {
           event.preventDefault()
-          if (validationError) return
+          setHasAttemptedSubmit(true)
+          if (hasValidationErrors) return
 
           const noCustomerAndNoContact =
             !customerId && !customerContactName.trim() && !customerContactPhone.trim()
@@ -380,10 +335,17 @@ export function AppointmentForm({
         <section className="space-y-4 rounded-lg border bg-background p-4">
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Car className="h-4 w-4" />
-                Vehículo
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <Car className="h-4 w-4 text-muted-foreground" />
+                <span>
+                  Vehículo <span className="text-destructive">*</span>
+                </span>
               </div>
+              {hasAttemptedSubmit && validationErrors.vehicle ? (
+                <p id={`${formId}-vehicle-error`} className="text-xs text-destructive">
+                  {validationErrors.vehicle}
+                </p>
+              ) : null}
               <AppointmentVehiclePicker
                 vehicles={filteredVehicles}
                 vehicleId={vehicleId}
@@ -391,12 +353,18 @@ export function AppointmentForm({
                 onSelectVehicle={handleVehicleSelect}
                 onTemporaryPlateChange={setVehiclePlateText}
                 onCreateNew={openCreateVehicleFlow}
+                invalid={Boolean(hasAttemptedSubmit && validationErrors.vehicle)}
+                ariaDescribedBy={
+                  hasAttemptedSubmit && validationErrors.vehicle
+                    ? `${formId}-vehicle-error`
+                    : undefined
+                }
               />
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <User className="h-4 w-4" />
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <User className="h-4 w-4 text-muted-foreground" />
                 Cliente
               </div>
               <AppointmentCustomerPicker
@@ -416,46 +384,51 @@ export function AppointmentForm({
           </div>
         </section>
 
-        <section className="grid gap-4 rounded-lg border bg-background p-4 xl:grid-cols-[360px_1fr]">
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 text-sm font-medium">
-              <CalendarClock className="h-4 w-4 text-muted-foreground" />
-              Programación
-            </div>
+        <PlannedServicesEditor
+          formId={`${formId}-services`}
+          rows={jobs}
+          onRowsChange={setJobs}
+          showValidationErrors={hasAttemptedSubmit}
+        />
 
-            <div className="space-y-2">
-              <Label htmlFor={`${formId}-startAt`}>Día y hora de inicio</Label>
+        <section className="grid min-w-0 gap-4 rounded-lg border bg-background p-4 xl:grid-cols-[360px_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-4">
+            <div className="min-w-0 space-y-2">
+              <Label
+                htmlFor={`${formId}-startAt`}
+                className="flex items-center gap-2 text-sm font-medium text-foreground"
+              >
+                <CalendarClock className="h-4 w-4 text-muted-foreground" />
+                <span>
+                  Día y hora de inicio <span className="text-destructive">*</span>
+                </span>
+              </Label>
+              {hasAttemptedSubmit && validationErrors.startAt ? (
+                <p id={`${formId}-startAt-error`} className="text-xs text-destructive">
+                  {validationErrors.startAt}
+                </p>
+              ) : null}
               <Input
                 id={`${formId}-startAt`}
                 type="datetime-local"
                 value={startAtLocal}
                 onChange={(e) => setStartAtLocal(e.target.value)}
+                className="appointment-datetime-input min-w-0 max-w-full"
+                aria-invalid={Boolean(hasAttemptedSubmit && validationErrors.startAt) || undefined}
+                aria-describedby={
+                  hasAttemptedSubmit && validationErrors.startAt
+                    ? `${formId}-startAt-error`
+                    : undefined
+                }
               />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor={`${formId}-status`} className="flex items-center gap-2">
-                <CircleDot className="h-4 w-4 text-muted-foreground" />
-                Estado
-              </Label>
-              <Select
-                id={`${formId}-status`}
-                value={status}
-                onChange={(e) => setStatus(e.target.value as AppointmentStatus)}
-                className="h-11"
-              >
-                {statusOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {statusLabels[option]}
-                  </option>
-                ))}
-              </Select>
             </div>
 
             <div className="rounded-lg border bg-muted/20 p-3">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm text-muted-foreground">Duración total</span>
-                <span className="text-lg font-semibold tabular-nums">{formatDurationLabel(totalDurationMinutes)}</span>
+                <span className="text-lg font-semibold tabular-nums">
+                  {formatDurationLabel(totalDurationMinutes)}
+                </span>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
                 Calculada automáticamente con la suma de servicios planificados.
@@ -468,111 +441,6 @@ export function AppointmentForm({
             currentAppointmentId={initialAppointment?.id}
             isLoading={dayAppointmentsQuery.isLoading}
             selectedDate={selectedDate}
-          />
-        </section>
-
-        <section className="space-y-4 rounded-lg border bg-background p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <Label className="flex items-center gap-2 text-base">
-                <ClipboardList className="h-4 w-4 text-muted-foreground" />
-                Servicios a realizar
-              </Label>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Cada fila se convertirá en un servicio de la OT con su tiempo estimado.
-              </p>
-            </div>
-            <Button type="button" variant="outline" onClick={() => setJobs((prev) => [...prev, makeRow({ durationMinutes: 60 })])}>
-              <Plus className="mr-2 h-4 w-4" />
-              Añadir servicio
-            </Button>
-          </div>
-
-          <div className="space-y-3">
-            {jobs.map((job, index) => {
-              const matchedTemplate = (templatesQuery.data ?? []).find(
-                (template) => template.name.trim().toLowerCase() === job.name.trim().toLowerCase(),
-              )
-
-              return (
-                <div key={job.rowId} className="rounded-xl border bg-muted/10 p-3">
-                  <div className="grid gap-3 lg:grid-cols-[1fr_150px_40px]">
-                    <div className="space-y-2">
-                      <Label htmlFor={`${formId}-job-${job.rowId}-name`}>Servicio {index + 1}</Label>
-                      <Input
-                        id={`${formId}-job-${job.rowId}-name`}
-                        value={job.name}
-                        onChange={(e) => handleJobNameChange(job.rowId, e.target.value)}
-                        placeholder="Ej. Revisión pre ITV / Sustituir pastillas delanteras"
-                        className="h-11"
-                      />
-                      {matchedTemplate ? (
-                        <span className="inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
-                          Coincide con plantilla: {matchedTemplate.name}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor={`${formId}-job-${job.rowId}-duration`}>Duración</Label>
-                      <Input
-                        id={`${formId}-job-${job.rowId}-duration`}
-                        type="number"
-                        min="1"
-                        step="1"
-                        value={job.durationMinutes}
-                        onChange={(e) => {
-                          const value = e.target.value
-                          updateJob(job.rowId, {
-                            durationMinutes: value === '' ? '' : Math.max(1, parseInt(value, 10)),
-                          })
-                        }}
-                        placeholder="60"
-                      />
-                    </div>
-
-                    <div className="flex items-end">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-10 w-10 text-destructive hover:text-destructive"
-                        onClick={() => removeJob(job.rowId)}
-                        disabled={jobs.length === 1}
-                        title="Eliminar servicio"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 space-y-2">
-                    <Label htmlFor={`${formId}-job-${job.rowId}-description`}>Descripción del servicio</Label>
-                    <textarea
-                      id={`${formId}-job-${job.rowId}-description`}
-                      value={job.description}
-                      onChange={(e) => updateJob(job.rowId, { description: e.target.value })}
-                      className="min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm"
-                      placeholder="Detalle operativo o síntoma asociado a este servicio..."
-                    />
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </section>
-
-        <section className="space-y-3 rounded-lg border bg-background p-4">
-          <Label htmlFor={`${formId}-notes`} className="flex items-center gap-2">
-            <Phone className="h-4 w-4 text-muted-foreground" />
-            Notas generales del cliente
-          </Label>
-          <textarea
-            id={`${formId}-notes`}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm"
-            placeholder="Información general de recepción, contacto o condiciones de la cita..."
           />
         </section>
 
@@ -609,7 +477,22 @@ export function AppointmentForm({
           </section>
         ) : null}
 
-        {validationError ? <p className="text-sm text-destructive">{validationError}</p> : null}
+        <section className="space-y-3 rounded-lg border bg-background p-4">
+          <Label
+            htmlFor={`${formId}-notes`}
+            className="flex items-center gap-2 text-sm font-medium text-foreground"
+          >
+            <Phone className="h-4 w-4 text-muted-foreground" />
+            Notas generales del cliente
+          </Label>
+          <textarea
+            id={`${formId}-notes`}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm"
+            placeholder="Información general de recepción, contacto o condiciones de la cita..."
+          />
+        </section>
 
         <div className="flex flex-col-reverse justify-between gap-3 sm:flex-row sm:items-center">
           {mode === 'edit' && onDelete ? (
@@ -621,7 +504,7 @@ export function AppointmentForm({
           )}
 
           {!hideSubmitButton ? (
-            <Button type="submit" disabled={Boolean(isSubmitting || validationError)}>
+            <Button type="submit" disabled={Boolean(isSubmitting)}>
               {isSubmitting ? 'Guardando...' : mode === 'create' ? 'Crear cita' : 'Guardar cambios'}
             </Button>
           ) : null}

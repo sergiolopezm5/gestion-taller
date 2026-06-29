@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronUp, Lock, MoreHorizontal, PackagePlus, Printer, Receipt } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronUp, Lock, MoreHorizontal, PackagePlus, Printer, Receipt, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/model/auth-store'
@@ -7,6 +7,12 @@ import type { WorkOrderDetail, WorkOrderPriority } from '@/features/workOrders/m
 import { WorkOrderStatusBadge } from '@/features/workOrders/components/work-order-status-badge'
 import { cn } from '@/lib/utils'
 import { useMobileDetailTopbar } from '@/shared/ui/app-shell/mobile-detail-topbar'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 
 const PRIORITY_CONFIG: Record<WorkOrderPriority, { label: string; className: string } | null> = {
   LOW: { label: 'Prioridad baja', className: 'bg-muted text-muted-foreground ring-1 ring-border' },
@@ -36,6 +42,8 @@ export function WorkOrderDetailHeader({
   onResetAutoCollapse,
   onOpenPurchaseRequest,
   onInvoice,
+  onDelete,
+  isDeleting = false,
 }: {
   order: WorkOrderDetail
   collapsed?: boolean
@@ -46,6 +54,8 @@ export function WorkOrderDetailHeader({
   onResetAutoCollapse?: () => void
   onOpenPurchaseRequest?: () => void
   onInvoice?: () => void
+  onDelete?: () => void
+  isDeleting?: boolean
 }) {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -156,10 +166,25 @@ export function WorkOrderDetailHeader({
             <PackagePlus className="h-4 w-4" />
             <span className="sr-only">Solicitud de compra</span>
           </Button>
-          <Button variant="outline" size="icon" disabled className="h-8 w-8 bg-blue-50/40 text-primary">
-            <MoreHorizontal className="h-4 w-4" />
-            <span className="sr-only">Más acciones</span>
-          </Button>
+          {isAdminLike(user?.role) && onDelete && !isInvoiced ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" disabled={isDeleting} className="h-8 w-8 bg-blue-50/40 text-primary">
+                  <MoreHorizontal className="h-4 w-4" />
+                  <span className="sr-only">Más acciones</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                  onSelect={onDelete}
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Eliminar orden
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
         </div>
       </div>
       {isInvoiced && !collapsed ? (

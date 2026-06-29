@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { WorkOrderListItem, WorkOrderStatus } from '@/features/workOrders/model/types'
 import { WorkOrderStatusBadge } from '@/features/workOrders/components/work-order-status-badge'
+import { getWorkOrderCustomerName, getWorkOrderVehiclePlate } from '@/features/workOrders/lib/work-order-display'
 import { EmptyState } from '@/shared/ui/states'
 
 const statusOptions: WorkOrderStatus[] = [
@@ -45,8 +46,8 @@ export function WorkOrderList({
                   {order.internalNumber}
                 </Link>
               </td>
-              <td className="px-3 py-2">{order.customer?.name ?? 'Pendiente asignar'}</td>
-              <td className="px-3 py-2">{order.vehicle?.plate ?? 'Pendiente asignar'}</td>
+              <td className="px-3 py-2">{getWorkOrderCustomerName(order) ?? 'Pendiente asignar'}</td>
+              <td className="px-3 py-2">{getWorkOrderVehiclePlate(order) ?? 'Pendiente asignar'}</td>
               <td className="px-3 py-2">
                 <WorkOrderStatusBadge status={order.status} />
               </td>

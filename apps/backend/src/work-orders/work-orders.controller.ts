@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -81,6 +82,13 @@ export class WorkOrdersController {
     dto: UpdateWorkOrderDto,
   ) {
     return this.service.update(tenantId, id, dto);
+  }
+
+  @Delete(':id')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  remove(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.service.remove(tenantId, id);
   }
 
   @Patch(':id/status')

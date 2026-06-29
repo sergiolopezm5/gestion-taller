@@ -19,6 +19,7 @@ import {
 } from '@/features/workflow/model/workflow-list-columns'
 import { WorkflowListColumnsMenu } from '@/features/workflow/components/workflow-list-columns-menu'
 import { EmptyState } from '@/shared/ui/states'
+import { getWorkOrderCustomerName, getWorkOrderVehiclePlate } from '@/features/workOrders/lib/work-order-display'
 
 function formatDate(value: string) {
   const date = new Date(value)
@@ -101,7 +102,7 @@ export function WorkflowListTable({
           <span className="font-medium text-primary">{row.original.internalNumber}</span>
         ),
       }),
-      columnHelper.accessor((row) => row.customer?.name ?? '', {
+      columnHelper.accessor((row) => getWorkOrderCustomerName(row) ?? '', {
         id: 'customerName',
         header: ({ column }) => (
           <SortHeader
@@ -110,9 +111,9 @@ export function WorkflowListTable({
             onClick={column.getToggleSortingHandler()}
           />
         ),
-        cell: ({ row }) => row.original.customer?.name ?? 'Pendiente asignar',
+        cell: ({ row }) => getWorkOrderCustomerName(row.original) ?? 'Pendiente asignar',
       }),
-      columnHelper.accessor((row) => row.vehicle?.plate ?? '', {
+      columnHelper.accessor((row) => getWorkOrderVehiclePlate(row) ?? '', {
         id: 'vehiclePlate',
         header: ({ column }) => (
           <SortHeader
@@ -121,7 +122,7 @@ export function WorkflowListTable({
             onClick={column.getToggleSortingHandler()}
           />
         ),
-        cell: ({ row }) => row.original.vehicle?.plate ?? 'Pendiente asignar',
+        cell: ({ row }) => getWorkOrderVehiclePlate(row.original) ?? 'Pendiente asignar',
       }),
       columnHelper.accessor((row) => getVehicleBrandModel(row), {
         id: 'vehicleBrandModel',
@@ -306,9 +307,9 @@ export function WorkflowListTable({
                 <span className="font-medium text-primary">{item.internalNumber}</span>
                 <WorkOrderStatusBadge status={item.status} />
               </div>
-              <p className="mt-1 truncate text-sm font-medium">{item.customer?.name ?? 'Pendiente asignar'}</p>
+              <p className="mt-1 truncate text-sm font-medium">{getWorkOrderCustomerName(item) ?? 'Pendiente asignar'}</p>
               <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-                <span>{item.vehicle?.plate ?? 'Sin matrícula'}</span>
+                <span>{getWorkOrderVehiclePlate(item) ?? 'Sin matrícula'}</span>
                 <span>·</span>
                 <span>{getVehicleBrandModel(item)}</span>
               </div>

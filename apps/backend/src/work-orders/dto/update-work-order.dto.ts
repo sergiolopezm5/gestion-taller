@@ -17,6 +17,18 @@ export class UpdateWorkOrderDto {
   vehicleId?: string | null;
 
   @IsOptional()
+  @IsString()
+  customerContactName?: string | null;
+
+  @IsOptional()
+  @IsString()
+  customerContactPhone?: string | null;
+
+  @IsOptional()
+  @IsString()
+  vehiclePlateText?: string | null;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)

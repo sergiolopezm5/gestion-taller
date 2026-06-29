@@ -1,14 +1,34 @@
 import { Type } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
 import { WorkOrderConsentSignatureDto } from './work-order-consent-signature.dto';
+
+export class CreateWorkOrderServiceInputDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  description?: string | null;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  estimatedMinutes: number;
+}
 
 export class CreateWorkOrderDto {
   @IsOptional()
@@ -18,6 +38,18 @@ export class CreateWorkOrderDto {
   @IsOptional()
   @IsString()
   vehicleId?: string | null;
+
+  @IsOptional()
+  @IsString()
+  customerContactName?: string | null;
+
+  @IsOptional()
+  @IsString()
+  customerContactPhone?: string | null;
+
+  @IsOptional()
+  @IsString()
+  vehiclePlateText?: string | null;
 
   @IsOptional()
   @Type(() => Number)
@@ -35,6 +67,12 @@ export class CreateWorkOrderDto {
   @IsOptional()
   @IsString()
   notes?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreateWorkOrderServiceInputDto)
+  services?: CreateWorkOrderServiceInputDto[];
 
   @IsOptional()
   @IsBoolean()

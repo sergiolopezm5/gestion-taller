@@ -37,16 +37,16 @@ type BottomNavItem = {
 const BOTTOM_NAV_ITEMS: BottomNavItem[] = [
   { to: '/dashboard', label: 'Inicio', icon: LayoutDashboard },
   {
-    to: '/workflow',
-    label: 'Workflow',
-    icon: ClipboardList,
-    requiredRoles: ['SUPERADMIN', 'ADMIN', 'MECHANIC'],
-  },
-  {
     to: '/schedule',
     label: 'Agenda',
     icon: CalendarDays,
     requiredRoles: ['SUPERADMIN', 'ADMIN'],
+  },
+  {
+    to: '/workflow',
+    label: 'Workflow',
+    icon: ClipboardList,
+    requiredRoles: ['SUPERADMIN', 'ADMIN', 'MECHANIC'],
   },
   {
     to: '/time-tracking',

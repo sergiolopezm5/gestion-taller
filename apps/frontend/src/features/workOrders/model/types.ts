@@ -25,6 +25,9 @@ export type WorkOrderListItem = {
   tenantId: string
   customerId: string | null
   vehicleId: string | null
+  customerContactName?: string | null
+  customerContactPhone?: string | null
+  vehiclePlateText?: string | null
   status: WorkOrderStatus
   priority: WorkOrderPriority
   tags: string[]
@@ -59,6 +62,9 @@ export type WorkOrderDetail = {
   tenantId: string
   customerId: string | null
   vehicleId: string | null
+  customerContactName?: string | null
+  customerContactPhone?: string | null
+  vehiclePlateText?: string | null
   status: WorkOrderStatus
   priority?: WorkOrderPriority
   tags: string[]
@@ -121,9 +127,17 @@ export type WorkOrderConsentSignatureDto = {
 export type CreateWorkOrderDto = {
   customerId?: string | null
   vehicleId?: string | null
+  customerContactName?: string | null
+  customerContactPhone?: string | null
+  vehiclePlateText?: string | null
   km?: number | null
   fuelLevel?: number | null
   notes?: string | null
+  services?: Array<{
+    name: string
+    description?: string | null
+    estimatedMinutes: number
+  }>
   consentGiven?: boolean
   consentSignature?: WorkOrderConsentSignatureDto
 }
@@ -131,6 +145,9 @@ export type CreateWorkOrderDto = {
 export type UpdateWorkOrderDto = {
   customerId?: string | null
   vehicleId?: string | null
+  customerContactName?: string | null
+  customerContactPhone?: string | null
+  vehiclePlateText?: string | null
   km?: number | null
   fuelLevel?: number | null
   notes?: string | null

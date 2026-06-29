@@ -41,8 +41,8 @@ compose config >/dev/null
 log "Pulling base images"
 compose pull postgres proxy
 
-log "Building application images"
-compose build backend frontend
+log "Building application and migration images"
+compose build backend frontend migrate
 
 log "Starting PostgreSQL"
 compose up -d postgres

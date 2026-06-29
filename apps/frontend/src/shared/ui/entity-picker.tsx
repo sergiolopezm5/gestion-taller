@@ -41,6 +41,8 @@ type EntityPickerProps<T> = {
   initialSearch?: string
   onCloseWithSearch?: (text: string) => void
   onClear?: () => void
+  invalid?: boolean
+  ariaDescribedBy?: string
 }
 
 export function EntityPicker<T>({
@@ -56,7 +58,7 @@ export function EntityPicker<T>({
   searchPlaceholder = 'Buscar...',
   emptyLabel = 'Sin resultados',
   disabled,
-  maxVisibleItems = 5,
+  maxVisibleItems = 4,
   clearOptionLabel,
   createLabel,
   onCreateNew,
@@ -73,6 +75,8 @@ export function EntityPicker<T>({
   initialSearch,
   onCloseWithSearch,
   onClear,
+  invalid,
+  ariaDescribedBy,
 }: EntityPickerProps<T>) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -121,7 +125,7 @@ export function EntityPicker<T>({
     [items, value, getItemId],
   )
 
-  const itemHeightPx = 40
+  const itemHeightPx = 52
   const maxListHeight = Math.max(1, maxVisibleItems) * itemHeightPx
   const resolvedCreateLabel =
     typeof createLabel === 'function' ? createLabel(search.trim()) : createLabel
@@ -155,9 +159,12 @@ export function EntityPicker<T>({
             type="button"
             variant="outline"
             disabled={disabled}
+            aria-invalid={invalid || undefined}
+            aria-describedby={ariaDescribedBy}
             className={cn(
               'h-10 w-full justify-between px-3 font-normal',
               !selectedItem && !displayValue && 'text-muted-foreground',
+              invalid && 'border-destructive focus-visible:ring-destructive',
             )}
           >
             <span className="truncate text-left">
@@ -216,7 +223,7 @@ export function EntityPicker<T>({
                   type="button"
                   title={resolvedCreateLabel ?? 'Crear nuevo'}
                   disabled={createDisabled}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-primary bg-background text-primary hover:bg-primary/10 disabled:pointer-events-none disabled:opacity-50"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-primary bg-background text-primary hover:bg-primary/10 disabled:pointer-events-none disabled:opacity-50"
                   onClick={(event) => {
                     event.preventDefault()
                     event.stopPropagation()
@@ -244,6 +251,7 @@ export function EntityPicker<T>({
                 )}
                 onClick={() => {
                   onSelect(null)
+                  onClear?.()
                   setOpen(false)
                 }}
               >
@@ -255,9 +263,8 @@ export function EntityPicker<T>({
             ) : null}
 
             <div
-              className="overflow-y-auto"
+              className="touch-pan-y overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
               style={{ maxHeight: `${maxListHeight}px` }}
-              onWheel={(e) => e.stopPropagation()}
             >
               {filteredItems.length ? (
                 filteredItems.map((item) => {
@@ -268,7 +275,7 @@ export function EntityPicker<T>({
                       key={itemId}
                       type="button"
                       className={cn(
-                        'flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-accent',
+                        'flex min-h-[52px] w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-accent',
                         isSelected && 'bg-accent/60',
                       )}
                       onClick={() => {

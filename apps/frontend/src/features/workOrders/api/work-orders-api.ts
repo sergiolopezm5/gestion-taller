@@ -49,6 +49,12 @@ export function updateWorkOrderRequest(id: string, payload: UpdateWorkOrderDto) 
   })
 }
 
+export function deleteWorkOrderRequest(id: string) {
+  return httpRequest<{ success: true }>(`/work-orders/${id}`, {
+    method: 'DELETE',
+  })
+}
+
 export function updateWorkOrderStatusRequest(id: string, status: WorkOrderStatus) {
   return httpRequest<WorkOrderDetail>(`/work-orders/${id}/status`, {
     method: 'PATCH',

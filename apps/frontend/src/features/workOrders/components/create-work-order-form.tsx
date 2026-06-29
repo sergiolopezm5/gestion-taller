@@ -6,9 +6,20 @@ import type { Vehicle } from '@/features/vehicles/model/types'
 import { createWorkOrderRequest } from '@/features/workOrders/api/work-orders-api'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { WorkOrderQuickCreateEntityDialog } from '@/features/workOrders/components/work-order-quick-create-entity-dialog'
+import {
+  WorkOrderCustomerPicker,
+  WorkOrderVehiclePicker,
+} from '@/features/workOrders/components/work-order-entity-pickers'
 import { SignaturePadField } from '@/features/workOrders/components/signature-pad-field'
 import { buildConsentSignaturePayload } from '@/features/workOrders/lib/work-order-consent'
-import { EntityPicker } from '@/shared/ui/entity-picker'
+import { PlannedServicesEditor } from '@/features/workOrderServices/components/planned-services-editor'
+import {
+  hasPlannedServiceValidationErrors,
+  normalizePlannedServices,
+  validatePlannedServices,
+} from '@/features/workOrderServices/lib/planned-services'
+import type { PlannedServiceDraft } from '@/features/workOrderServices/lib/planned-services'
+import { useAppAlert } from '@/shared/ui/use-app-alert'
 
 export function CreateWorkOrderForm({
   customers,
@@ -31,11 +42,17 @@ export function CreateWorkOrderForm({
 
   const [customerId, setCustomerId] = useState('')
   const [vehicleId, setVehicleId] = useState('')
+  const [customerContactName, setCustomerContactName] = useState('')
+  const [customerContactPhone, setCustomerContactPhone] = useState('')
+  const [vehiclePlateText, setVehiclePlateText] = useState('')
   const [km, setKm] = useState('')
   const [fuelLevel, setFuelLevel] = useState<number | null>(null)
   const [notes, setNotes] = useState('')
+  const [services, setServices] = useState<PlannedServiceDraft[]>([])
+  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false)
   const [signatureImageDataUrl, setSignatureImageDataUrl] = useState<string | null>(null)
   const [signerName, setSignerName] = useState('')
+  const [signerNameManuallyEdited, setSignerNameManuallyEdited] = useState(false)
   const [signatureResetKey, setSignatureResetKey] = useState(0)
   const [createdCustomers, setCreatedCustomers] = useState<Customer[]>([])
   const [createdVehicles, setCreatedVehicles] = useState<Vehicle[]>([])
@@ -44,6 +61,8 @@ export function CreateWorkOrderForm({
     | { mode: 'vehicle'; initialValue: string }
     | null
   >(null)
+  const [pendingVehicleInitialValue, setPendingVehicleInitialValue] = useState<string | null>(null)
+  const { confirm } = useAppAlert()
 
   const allCustomers = useMemo(
     () => [...customers, ...createdCustomers.filter((c) => !customers.some((x) => x.id === c.id))],
@@ -57,17 +76,51 @@ export function CreateWorkOrderForm({
     () => (customerId ? allVehicles.filter((vehicle) => vehicle.customerId === customerId) : allVehicles),
     [customerId, allVehicles],
   )
+  const serviceValidationErrors = useMemo(
+    () => validatePlannedServices(services),
+    [services],
+  )
+  const hasServiceValidationErrors = useMemo(
+    () => hasPlannedServiceValidationErrors(serviceValidationErrors),
+    [serviceValidationErrors],
+  )
+
+  const openCreateVehicleFlow = async (initialValue: string) => {
+    if (customerId) {
+      setQuickCreate({ mode: 'vehicle', initialValue })
+      return
+    }
+
+    const shouldCreateCustomer = await confirm({
+      tone: 'warning',
+      title: 'Crear vehículo nuevo',
+      description:
+        'Para crear un vehículo real necesitas un cliente asociado. ¿Quieres crear un cliente rápido ahora?',
+      confirmAction: { label: 'Crear cliente rápido' },
+    })
+    if (!shouldCreateCustomer) return
+
+    setPendingVehicleInitialValue(initialValue)
+    setQuickCreate({ mode: 'customer', initialValue: customerContactName })
+  }
 
   const mutation = useMutation({
     mutationFn: createWorkOrderRequest,
     onSuccess: async () => {
       setCustomerId('')
       setVehicleId('')
+      setCustomerContactName('')
+      setCustomerContactPhone('')
+      setVehiclePlateText('')
       setKm('')
       setFuelLevel(null)
       setNotes('')
+      setServices([])
+      setHasAttemptedSubmit(false)
       setSignatureImageDataUrl(null)
       setSignerName('')
+      setSignerNameManuallyEdited(false)
+      setPendingVehicleInitialValue(null)
       setSignatureResetKey((prev) => prev + 1)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['work-orders'] }),
@@ -92,83 +145,92 @@ export function CreateWorkOrderForm({
         className="grid gap-3 md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault()
+          setHasAttemptedSubmit(true)
+          if (hasServiceValidationErrors) return
+
+          const normalizedServices = normalizePlannedServices(services)
 
           mutation.mutate({
             customerId: customerId || undefined,
             vehicleId: vehicleId || undefined,
+            customerContactName: customerId ? undefined : customerContactName.trim() || undefined,
+            customerContactPhone: customerId ? undefined : customerContactPhone.trim() || undefined,
+            vehiclePlateText: vehicleId ? undefined : vehiclePlateText.trim() || undefined,
             km: km ? Number(km) : undefined,
             fuelLevel: fuelLevel ?? undefined,
             notes: notes.trim() || undefined,
+            services:
+              normalizedServices.length > 0
+                ? normalizedServices.map((service) => ({
+                    name: service.name,
+                    description: service.description,
+                    estimatedMinutes: service.durationMinutes,
+                  }))
+                : undefined,
             consentSignature: buildConsentSignaturePayload(signatureImageDataUrl, signerName),
           })
         }}
       >
-        <EntityPicker<Customer>
-          label="Cliente"
-          placeholder="Sin asignar por ahora"
-          value={customerId || null}
-          items={allCustomers}
-          getItemId={(customer) => customer.id}
-          getItemLabel={(customer) => customer.name}
-          getItemSearchText={(customer) =>
-            [customer.name, customer.phone ?? '', customer.email ?? ''].join(' ')
-          }
-          renderItem={(customer) => (
-            <div className="min-w-0">
-              <div className="truncate font-medium">{customer.name}</div>
-              <div className="truncate text-xs text-muted-foreground">
-                {customer.phone || customer.email || 'Sin teléfono/email'}
-              </div>
-            </div>
-          )}
-          onSelect={(id) => {
-            setCustomerId(id ?? '')
-            setVehicleId('')
-          }}
-          searchPlaceholder="Buscar cliente..."
-          clearOptionLabel="Sin asignar"
-          createLabel={(search) => (search ? `Nuevo cliente "${search}"` : 'Nuevo cliente')}
-          onCreateNew={(search) => setQuickCreate({ mode: 'customer', initialValue: search ?? '' })}
-          autoFocusSearch
-          inlineCreate
-        />
-
-        <div>
-          <EntityPicker<Vehicle>
-            label="Vehículo"
-            placeholder="Sin asignar por ahora"
-            value={vehicleId || null}
-            items={filteredVehicles}
-            getItemId={(vehicle) => vehicle.id}
-            getItemLabel={(vehicle) => vehicle.plate}
-            getItemSearchText={(vehicle) =>
-              [vehicle.plate, vehicle.brand ?? '', vehicle.model ?? '', vehicle.vin ?? ''].join(' ')
-            }
-            renderItem={(vehicle) => (
-              <div className="min-w-0">
-                <div className="truncate font-medium">{vehicle.plate}</div>
-                <div className="truncate text-xs text-muted-foreground">
-                  {[vehicle.brand, vehicle.model].filter(Boolean).join(' ') || 'Sin marca/modelo'}
-                </div>
-              </div>
-            )}
-            onSelect={(id) => {
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Vehículo</p>
+          <WorkOrderVehiclePicker
+            vehicles={filteredVehicles}
+            vehicleId={vehicleId || null}
+            temporaryPlate={vehiclePlateText}
+            onSelectVehicle={(id) => {
               setVehicleId(id ?? '')
-              if (id) {
-                const selected = allVehicles.find((vehicle) => vehicle.id === id)
-                if (selected) setCustomerId(selected.customerId)
+              if (!id) return
+              const selected = allVehicles.find((vehicle) => vehicle.id === id)
+              if (!selected) return
+              const selectedCustomer = allCustomers.find(
+                (customer) => customer.id === selected.customerId,
+              )
+              setVehiclePlateText('')
+              setCustomerId(selected.customerId)
+              setCustomerContactName('')
+              setCustomerContactPhone('')
+              if (!signerNameManuallyEdited) {
+                setSignerName(selectedCustomer?.name ?? '')
               }
             }}
-            searchPlaceholder="Buscar vehículo..."
-            clearOptionLabel="Sin asignar"
-            createLabel={(search) => (search ? `Nuevo vehículo "${search}"` : 'Nuevo vehículo')}
-            onCreateNew={(search) => setQuickCreate({ mode: 'vehicle', initialValue: search ?? '' })}
-            autoFocusSearch
-            inlineCreate
+            onTemporaryPlateChange={setVehiclePlateText}
+            onCreateNew={openCreateVehicleFlow}
           />
-          <p className="mt-1 text-xs text-muted-foreground">
-            Puedes crear la OT sin cliente ni vehículo y completarlos después desde el detalle.
-          </p>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Cliente</p>
+          <WorkOrderCustomerPicker
+            customers={allCustomers}
+            customerId={customerId || null}
+            temporaryName={customerContactName}
+            temporaryPhone={customerContactPhone}
+            onSelectCustomer={(id) => {
+              setCustomerId(id ?? '')
+              if (id) {
+                const selectedCustomer = allCustomers.find((customer) => customer.id === id)
+                setCustomerContactName('')
+                setCustomerContactPhone('')
+                if (!signerNameManuallyEdited) {
+                  setSignerName(selectedCustomer?.name ?? '')
+                }
+              } else if (!signerNameManuallyEdited) {
+                setSignerName('')
+              }
+              if (vehicleId) {
+                const selectedVehicle = allVehicles.find((vehicle) => vehicle.id === vehicleId)
+                if (!id || selectedVehicle?.customerId !== id) {
+                  setVehicleId('')
+                }
+              }
+            }}
+            onTemporaryNameChange={(name) => {
+              setCustomerContactName(name)
+              if (!signerNameManuallyEdited) setSignerName(name)
+            }}
+            onTemporaryPhoneChange={setCustomerContactPhone}
+            onCreateNew={(search) => setQuickCreate({ mode: 'customer', initialValue: search })}
+          />
         </div>
 
         <div className="space-y-1">
@@ -192,6 +254,16 @@ export function CreateWorkOrderForm({
           />
         </div>
 
+        <div className="md:col-span-2">
+          <PlannedServicesEditor
+            formId={`${formId}-services`}
+            rows={services}
+            onRowsChange={setServices}
+            showValidationErrors={hasAttemptedSubmit}
+            allowEmpty
+          />
+        </div>
+
         <div className="space-y-1 md:col-span-2">
           <label className="text-sm font-medium">Notas</label>
           <input
@@ -207,7 +279,10 @@ export function CreateWorkOrderForm({
             <label className="text-sm font-medium">Nombre del firmante</label>
             <input
               value={signerName}
-              onChange={(event) => setSignerName(event.target.value)}
+              onChange={(event) => {
+                setSignerName(event.target.value)
+                setSignerNameManuallyEdited(true)
+              }}
               placeholder="Opcional, si firma una persona distinta al cliente"
               className="w-full rounded-md border px-3 py-2 text-sm"
             />
@@ -235,12 +310,25 @@ export function CreateWorkOrderForm({
           mode="customer"
           open
           initialValue={quickCreate.initialValue}
-          onOpenChange={(open) => { if (!open) setQuickCreate(null) }}
+          onOpenChange={(open) => {
+            if (!open) {
+              setQuickCreate(null)
+              setPendingVehicleInitialValue(null)
+            }
+          }}
           onCustomerCreated={(customer) => {
             setCreatedCustomers((prev) => [customer, ...prev])
             setCustomerId(customer.id)
             setVehicleId('')
+            setCustomerContactName('')
+            setCustomerContactPhone('')
+            if (!signerNameManuallyEdited) setSignerName(customer.name)
             setQuickCreate(null)
+            if (pendingVehicleInitialValue !== null) {
+              const initialValue = pendingVehicleInitialValue
+              setPendingVehicleInitialValue(null)
+              setTimeout(() => setQuickCreate({ mode: 'vehicle', initialValue }), 0)
+            }
           }}
         />
       ) : null}
@@ -257,6 +345,15 @@ export function CreateWorkOrderForm({
             setCreatedVehicles((prev) => [vehicle, ...prev])
             setVehicleId(vehicle.id)
             setCustomerId(vehicle.customerId)
+            setVehiclePlateText('')
+            setCustomerContactName('')
+            setCustomerContactPhone('')
+            if (!signerNameManuallyEdited) {
+              const selectedCustomer = allCustomers.find(
+                (customer) => customer.id === vehicle.customerId,
+              )
+              setSignerName(selectedCustomer?.name ?? vehicle.customer?.name ?? '')
+            }
             setQuickCreate(null)
           }}
         />

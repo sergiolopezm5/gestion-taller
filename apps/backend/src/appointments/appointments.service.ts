@@ -260,6 +260,15 @@ export class AppointmentsService {
           vehicleId: Object.prototype.hasOwnProperty.call(dto, 'vehicleId')
             ? (dto.vehicleId ?? null)
             : (appointment.vehicleId ?? null),
+          customerContactName: appointment.customerId
+            ? null
+            : appointment.customerContactName,
+          customerContactPhone: appointment.customerId
+            ? null
+            : appointment.customerContactPhone,
+          vehiclePlateText: appointment.vehicleId
+            ? null
+            : appointment.vehiclePlateText,
           km: dto.km ?? null,
           fuelLevel: dto.fuelLevel ?? null,
           notes: this.buildWorkOrderNotesFromAppointment(appointment, dto.notes),
@@ -420,15 +429,6 @@ export class AppointmentsService {
   }, receptionNotes?: string | null) {
     const lines = [`[Cita] ${appointment.title.trim()}`];
 
-    if (appointment.vehiclePlateText?.trim()) {
-      lines.push(`Matrícula temporal: ${appointment.vehiclePlateText.trim()}`);
-    }
-    if (appointment.customerContactName?.trim()) {
-      lines.push(`Contacto cliente: ${appointment.customerContactName.trim()}`);
-    }
-    if (appointment.customerContactPhone?.trim()) {
-      lines.push(`Teléfono cliente: ${appointment.customerContactPhone.trim()}`);
-    }
     if (appointment.notes?.trim()) {
       lines.push(appointment.notes.trim());
     }

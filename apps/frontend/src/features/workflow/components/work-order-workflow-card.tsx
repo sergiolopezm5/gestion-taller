@@ -39,6 +39,7 @@ import {
   WORKFLOW_TAG_COLORS,
 } from '@/features/workflow/model/tag-colors'
 import type { WorkflowCard, WorkflowCardPrefs, WorkflowTagColorKey } from '@/features/workflow/model/types'
+import { getWorkOrderCustomerName, getWorkOrderCustomerPhone, getWorkOrderVehiclePlate } from '@/features/workOrders/lib/work-order-display'
 
 type WorkOrderWorkflowCardProps = {
   card: WorkflowCard
@@ -383,16 +384,19 @@ export function WorkOrderWorkflowCard({
   const showCreatedAt = visibleFields.has('createdAt')
   const showConsentAction = visibleFields.has('consentGiven')
 
-  const title = card.notes?.trim() || card.vehicle?.plate || card.customer?.name || `OT ${card.internalNumber}`
+  const vehiclePlate = getWorkOrderVehiclePlate(card)
+  const customerName = getWorkOrderCustomerName(card)
+  const customerPhone = getWorkOrderCustomerPhone(card)
+  const title = card.notes?.trim() || vehiclePlate || customerName || `OT ${card.internalNumber}`
   const brandModel = [card.vehicle?.brand, card.vehicle?.model].filter(Boolean).join(' ')
   const createdAtLabel = showCreatedAt ? formatWorkflowCardDate(card.createdAt) : null
   const mobileVehicle = [
     showBrandModel ? brandModel : null,
-    showPlate ? card.vehicle?.plate : null,
+    showPlate ? vehiclePlate : null,
   ].filter(Boolean).join(' - ')
   const mobileCustomer = [
-    showCustomer ? card.customer?.name : null,
-    showCustomerPhone ? card.customer?.phone : null,
+    showCustomer ? customerName : null,
+    showCustomerPhone ? customerPhone : null,
   ].filter(Boolean).join(' - ')
 
   const canEditTagsHere = canEditTags && !isOverlay && Boolean(onAddTag && onRemoveTag)
@@ -491,9 +495,9 @@ export function WorkOrderWorkflowCard({
           </Row>
         ) : null}
 
-        {showPlate && card.vehicle?.plate ? (
+        {showPlate && vehiclePlate ? (
           <Row icon={<RectangleEllipsis className="h-4 w-4" />}>
-            <span>{card.vehicle.plate}</span>
+            <span>{vehiclePlate}</span>
           </Row>
         ) : null}
 
@@ -509,15 +513,15 @@ export function WorkOrderWorkflowCard({
           </Row>
         ) : null}
 
-        {showCustomer && card.customer?.name ? (
+        {showCustomer && customerName ? (
           <Row icon={<User className="h-4 w-4" />}>
-            <span>{card.customer.name}</span>
+            <span>{customerName}</span>
           </Row>
         ) : null}
 
-        {showCustomerPhone && card.customer?.phone ? (
+        {showCustomerPhone && customerPhone ? (
           <Row icon={<Phone className="h-4 w-4" />}>
-            <span>{card.customer.phone}</span>
+            <span>{customerPhone}</span>
           </Row>
         ) : null}
 

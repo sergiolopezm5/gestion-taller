@@ -99,6 +99,12 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
 export const APP_NAV_ITEMS: SidebarNavItem[] = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   {
+    to: "/schedule",
+    label: "Agenda",
+    icon: CalendarDays,
+    requiredRoles: ["SUPERADMIN", "ADMIN"],
+  },
+  {
     to: "/workflow",
     label: "Workflow",
     icon: ClipboardList,
@@ -111,21 +117,15 @@ export const APP_NAV_ITEMS: SidebarNavItem[] = [
     requiredRoles: ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION", "MECHANIC"],
   },
   {
-    to: "/schedule",
-    label: "Agenda",
-    icon: CalendarDays,
-    requiredRoles: ["SUPERADMIN", "ADMIN"],
+    to: "/vehicles",
+    label: "Vehículos",
+    icon: Car,
+    requiredRoles: ["SUPERADMIN", "ADMIN", "MECHANIC"],
   },
   {
     to: "/customers",
     label: "Clientes",
     icon: Users,
-    requiredRoles: ["SUPERADMIN", "ADMIN", "MECHANIC"],
-  },
-  {
-    to: "/vehicles",
-    label: "Vehículos",
-    icon: Car,
     requiredRoles: ["SUPERADMIN", "ADMIN", "MECHANIC"],
   },
   {

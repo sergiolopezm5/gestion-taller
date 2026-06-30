@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import { Pencil, Square, Trash2 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import {
 import type { TimeEntry } from "../model/types";
 import { EntryDuration } from "./entry-duration";
 import { useIsMobile } from "@/shared/hooks/use-is-mobile";
+import { formatElapsedSeconds } from "../hooks/use-live-duration";
 
 export function TimeEntriesTable({
   entries,
@@ -18,6 +20,7 @@ export function TimeEntriesTable({
   onEdit,
   onSelect,
   embedded = false,
+  showTotal = false,
 }: {
   entries: TimeEntry[];
   showActions?: boolean;
@@ -25,10 +28,32 @@ export function TimeEntriesTable({
   onEdit?: (entry: TimeEntry) => void;
   onSelect?: (entry: TimeEntry) => void;
   embedded?: boolean;
+  showTotal?: boolean;
 }) {
   const { confirm } = useAppAlert();
   const qc = useQueryClient();
   const isMobile = useIsMobile();
+  const hasActiveEntry = entries.some((entry) => !entry.finishedAt);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!showTotal || !hasActiveEntry) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasActiveEntry, showTotal]);
+
+  const totalSeconds = useMemo(
+    () =>
+      entries.reduce((total, entry) => {
+        const start = new Date(entry.startedAt).getTime();
+        const end = entry.finishedAt
+          ? new Date(entry.finishedAt).getTime()
+          : now;
+        if (!Number.isFinite(start) || !Number.isFinite(end)) return total;
+        return total + Math.max(0, Math.floor((end - start) / 1000));
+      }, 0),
+    [entries, now],
+  );
 
   const stopMutation = useMutation({
     mutationFn: (id: string) => stopEntryRequest(id),
@@ -114,6 +139,14 @@ export function TimeEntriesTable({
               </span>
             </button>
           ))}
+          {showTotal ? (
+            <div className="flex min-h-12 items-center justify-between gap-4 bg-muted/20 px-3 py-2 text-sm">
+              <span className="font-semibold text-foreground">Total</span>
+              <span className="font-semibold tabular-nums text-foreground">
+                {formatElapsedSeconds(totalSeconds)}
+              </span>
+            </div>
+          ) : null}
         </div>
       </div>
     );
@@ -205,6 +238,18 @@ export function TimeEntriesTable({
                 )}
               </tr>
             ))}
+            {showTotal ? (
+              <tr className="border-t bg-muted/20 font-semibold">
+                <td colSpan={variant === "full" ? 3 : 2} className="px-3 py-2" />
+                <td className="px-3 py-2">
+                  Total
+                </td>
+                <td className="px-3 py-2 tabular-nums">
+                  {formatElapsedSeconds(totalSeconds)}
+                </td>
+                {showActions ? <td className="px-3 py-2" /> : null}
+              </tr>
+            ) : null}
           </tbody>
         </table>
       </div>

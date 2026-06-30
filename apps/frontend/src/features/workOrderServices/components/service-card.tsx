@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -46,7 +47,6 @@ import {
   updateWorkOrderServiceRequest,
 } from "@/features/workOrderServices/api/work-order-services-api";
 import { InlineMultilineTextField } from "@/features/workOrderServices/components/inline-multiline-text-field";
-import { InlineTagsEditor } from "@/features/workOrderServices/components/inline-tags-editor";
 import { MaterialLookupInput } from "@/features/workOrderServices/components/material-lookup-input";
 import { ReorderableEditableTable } from "@/features/workOrderServices/components/reorderable-editable-table";
 import type { WorkflowTagColorKey } from "@/features/workflow/model/types";
@@ -68,16 +68,23 @@ import type {
 import type { WorkOrderInspection } from "@/features/workOrderInspections/model/types";
 import { queryClient } from "@/shared/api/query-client";
 import { queryKeys } from "@/shared/api/query-keys";
-import { formatCurrency } from "@/shared/lib/format";
+import { formatCurrency, formatDecimal } from "@/shared/lib/format";
+import { numberInputNoSpinnerClassName } from "@/shared/lib/input-styles";
 import { useAppAlert } from "@/shared/ui/use-app-alert";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/shared/hooks/use-is-mobile";
 import {
+  calculateDiscountAmountFromPercent,
   calculateGrossFromNet,
   calculateLaborNetSubtotal,
   calculatePartNetSubtotal,
+  calculatePricingTotals,
   toFiniteNumber,
 } from "@/features/workOrders/lib/work-order-pricing";
+import {
+  DesktopPricingTotals,
+  MobilePricingTotals,
+} from "@/features/workOrders/components/work-order-pricing-summary";
 import { DurationInput } from "@/shared/ui/duration-input";
 
 type Props = {
@@ -133,7 +140,7 @@ function textCellClassName() {
 }
 
 function numericInputClassName() {
-  return "h-8 w-full rounded-md border border-transparent bg-transparent px-1 text-right text-xs hover:border-border focus:border-primary focus:bg-white focus:outline-none";
+  return `h-8 w-full rounded-md border border-transparent bg-transparent px-1 text-right text-xs hover:border-border focus:border-primary focus:bg-white focus:outline-none ${numberInputNoSpinnerClassName}`;
 }
 
 function parseTags(value: string) {
@@ -235,7 +242,7 @@ export function ServiceCard({
   const [pendingFocusLaborDraftId, setPendingFocusLaborDraftId] = useState<
     string | null
   >(null);
-  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const nameInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     setExpanded(Boolean(defaultExpanded));
@@ -260,6 +267,13 @@ export function ServiceCard({
     nameInputRef.current?.focus({ preventScroll: true });
     nameInputRef.current?.select();
   }, [isEditingName]);
+
+  useLayoutEffect(() => {
+    const node = nameInputRef.current;
+    if (!node) return;
+    node.style.height = "0px";
+    node.style.height = `${Math.max(node.scrollHeight, 36)}px`;
+  }, [isEditingName, isNameHoverPreview, nameDraft]);
 
   useEffect(() => {
     if (!pendingFocusLaborDraftId) return;
@@ -603,6 +617,62 @@ export function ServiceCard({
     [inspectionsQuery.data, service.id],
   );
 
+  const laborTotals = useMemo(() => {
+    const persistedLines = labors.map((labor) => {
+      const base =
+        (toFiniteNumber(labor.billedMinutes) / 60) *
+        toFiniteNumber(labor.rateSnapshot);
+      return {
+        subtotal: labor.subtotalSnapshot,
+        discount:
+          labor.discountAmount ??
+          calculateDiscountAmountFromPercent(base, labor.discountPercent),
+      };
+    });
+    const draftLines = draftLabors
+      .filter((draft) => draft.name.trim())
+      .map((draft) => {
+        const base =
+          (toFiniteNumber(draft.billedMinutes) / 60) *
+          toFiniteNumber(draft.rateSnapshot);
+        const subtotal = calculateLaborSubtotal(draft);
+        return { subtotal, discount: Math.max(0, base - subtotal) };
+      });
+
+    return calculatePricingTotals(
+      [...persistedLines, ...draftLines],
+      taxPercent,
+    );
+  }, [draftLabors, labors, taxPercent]);
+
+  const partTotals = useMemo(() => {
+    const persistedLines = serviceParts.map((part) => {
+      const base =
+        toFiniteNumber(part.quantity) * toFiniteNumber(getPartUnitPrice(part));
+      return {
+        subtotal: part.subtotalSnapshot,
+        discount:
+          part.saleDiscountAmount ??
+          part.discountAmount ??
+          Math.max(0, base - toFiniteNumber(part.subtotalSnapshot)),
+      };
+    });
+    const draftLines = draftParts
+      .filter((draft) => draft.nameSnapshot.trim())
+      .map((draft) => {
+        const base =
+          toFiniteNumber(draft.quantity) *
+          toFiniteNumber(draft.unitPriceSnapshot);
+        const subtotal = calculatePartSubtotal(draft);
+        return { subtotal, discount: Math.max(0, base - subtotal) };
+      });
+
+    return calculatePricingTotals(
+      [...persistedLines, ...draftLines],
+      taxPercent,
+    );
+  }, [draftParts, serviceParts, taxPercent]);
+
   async function handleCommitServiceName() {
     const value = nameDraft.trim();
     if (!value || value === service.name) {
@@ -716,38 +786,9 @@ export function ServiceCard({
             });
           }}
         />,
-        <InlineTagsEditor
-          key="tags"
-          tags={labor.tags}
-          tagColors={labor.tagColors}
-          onChange={(next) =>
-            laborPatchMutation.mutate({
-              laborId: labor.id,
-              payload: { tags: next.tags, tagColors: next.tagColors },
-            })
-          }
-        />,
-        <select
-          key="status"
-          defaultValue={labor.status}
-          className={inlineInputClassName()}
-          onChange={(event) =>
-            laborPatchMutation.mutate({
-              laborId: labor.id,
-              payload: {
-                status: event.target.value as WorkOrderServiceLabor["status"],
-              },
-            })
-          }
-        >
-          <option value="PENDING">PENDING</option>
-          <option value="IN_PROGRESS">IN_PROGRESS</option>
-          <option value="DONE">DONE</option>
-          <option value="CANCELLED">CANCELLED</option>
-        </select>,
         <DurationInput
           key="hours"
-          compact
+          variant="table-clock"
           value={labor.billedMinutes}
           onCommit={(billedMinutes) => {
             laborPatchMutation.mutate({
@@ -765,6 +806,10 @@ export function ServiceCard({
         />,
         <input
           key="rate"
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="any"
           defaultValue={
             labor.rateSnapshot != null ? String(labor.rateSnapshot) : ""
           }
@@ -786,6 +831,7 @@ export function ServiceCard({
         <input
           key="discount"
           type="number"
+          inputMode="decimal"
           min={0}
           max={100}
           step="0.01"
@@ -807,8 +853,11 @@ export function ServiceCard({
             })
           }
         />,
-        <span key="subtotal" className="px-2 text-sm text-foreground">
-          {formatCurrency(labor.subtotalSnapshot)}
+        <span key="tax" className="block px-2 text-right text-sm tabular-nums text-foreground">
+          {formatDecimal(taxPercent)} %
+        </span>,
+        <span key="total" className="block px-2 text-right text-sm font-medium tabular-nums text-foreground">
+          {formatCurrency(calculateGrossFromNet(labor.subtotalSnapshot, taxPercent))}
         </span>,
       ],
     })),
@@ -836,49 +885,9 @@ export function ServiceCard({
           }
           onCommit={() => void commitLaborDraft(draft.id)}
         />,
-        <InlineTagsEditor
-          key="tags"
-          tags={parseTags(draft.tagsText)}
-          tagColors={draft.tagColors}
-          onChange={(next) =>
-            setDraftLabors((prev) =>
-              prev.map((item) =>
-                item.id === draft.id
-                  ? {
-                      ...item,
-                      tagsText: next.tags.join(", "),
-                      tagColors: next.tagColors,
-                    }
-                  : item,
-              ),
-            )
-          }
-        />,
-        <select
-          key="status"
-          value={draft.status}
-          className={inlineInputClassName()}
-          onChange={(event) =>
-            setDraftLabors((prev) =>
-              prev.map((item) =>
-                item.id === draft.id
-                  ? {
-                      ...item,
-                      status: event.target.value as LaborDraft["status"],
-                    }
-                  : item,
-              ),
-            )
-          }
-        >
-          <option value="PENDING">PENDING</option>
-          <option value="IN_PROGRESS">IN_PROGRESS</option>
-          <option value="DONE">DONE</option>
-          <option value="CANCELLED">CANCELLED</option>
-        </select>,
         <DurationInput
           key="hours"
-          compact
+          variant="table-clock"
           value={draft.billedMinutes}
           onChange={(minutes) =>
             setDraftLabors((prev) =>
@@ -892,6 +901,10 @@ export function ServiceCard({
         />,
         <input
           key="rate"
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="any"
           value={draft.rateSnapshot}
           className={numericInputClassName()}
           onChange={(event) =>
@@ -907,6 +920,7 @@ export function ServiceCard({
         <input
           key="discount"
           type="number"
+          inputMode="decimal"
           min={0}
           max={100}
           step="0.01"
@@ -922,13 +936,19 @@ export function ServiceCard({
             )
           }
         />,
-        <span key="subtotal" className="px-2 text-sm text-muted-foreground">
+        <span key="tax" className="block px-2 text-right text-sm tabular-nums text-muted-foreground">
+          {formatDecimal(taxPercent)} %
+        </span>,
+        <span key="total" className="block px-2 text-right text-sm font-medium tabular-nums text-muted-foreground">
           {formatCurrency(
-            calculateLaborSubtotal({
-              billedMinutes: draft.billedMinutes,
-              rateSnapshot: draft.rateSnapshot,
-              discountPercent: draft.discountPercent,
-            }),
+            calculateGrossFromNet(
+              calculateLaborSubtotal({
+                billedMinutes: draft.billedMinutes,
+                rateSnapshot: draft.rateSnapshot,
+                discountPercent: draft.discountPercent,
+              }),
+              taxPercent,
+            ),
           )}
         </span>,
       ],
@@ -996,19 +1016,12 @@ export function ServiceCard({
             })
           }
         />,
-        <InlineTagsEditor
-          key="tags"
-          tags={part.tags}
-          tagColors={part.tagColors}
-          onChange={(next) =>
-            partPatchMutation.mutate({
-              partId: part.id,
-              payload: { tags: next.tags, tagColors: next.tagColors },
-            })
-          }
-        />,
         <input
           key="qty"
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="any"
           defaultValue={String(part.quantity)}
           className={numericInputClassName()}
           onBlur={(event) =>
@@ -1027,6 +1040,10 @@ export function ServiceCard({
         />,
         <input
           key="price"
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="any"
           defaultValue={
             getPartUnitPrice(part) != null ? String(getPartUnitPrice(part)) : ""
           }
@@ -1049,6 +1066,7 @@ export function ServiceCard({
         <input
           key="discount"
           type="number"
+          inputMode="decimal"
           min={0}
           max={100}
           step="0.01"
@@ -1072,8 +1090,11 @@ export function ServiceCard({
             })
           }
         />,
-        <span key="subtotal" className="px-2 text-sm text-foreground">
-          {formatCurrency(part.subtotalSnapshot)}
+        <span key="tax" className="block px-2 text-right text-sm tabular-nums text-foreground">
+          {formatDecimal(taxPercent)} %
+        </span>,
+        <span key="total" className="block px-2 text-right text-sm font-medium tabular-nums text-foreground">
+          {formatCurrency(calculateGrossFromNet(part.subtotalSnapshot, taxPercent))}
         </span>,
       ],
     })),
@@ -1161,26 +1182,12 @@ export function ServiceCard({
             )
           }
         />,
-        <InlineTagsEditor
-          key="tags"
-          tags={parseTags(draft.tagsText)}
-          tagColors={draft.tagColors}
-          onChange={(next) =>
-            setDraftParts((prev) =>
-              prev.map((item) =>
-                item.id === draft.id
-                  ? {
-                      ...item,
-                      tagsText: next.tags.join(", "),
-                      tagColors: next.tagColors,
-                    }
-                  : item,
-              ),
-            )
-          }
-        />,
         <input
           key="qty"
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="any"
           className={numericInputClassName()}
           value={draft.quantity}
           onChange={(event) =>
@@ -1195,6 +1202,10 @@ export function ServiceCard({
         />,
         <input
           key="price"
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="any"
           className={numericInputClassName()}
           value={draft.unitPriceSnapshot}
           onChange={(event) =>
@@ -1210,6 +1221,7 @@ export function ServiceCard({
         <input
           key="discount"
           type="number"
+          inputMode="decimal"
           min={0}
           max={100}
           step="0.01"
@@ -1225,13 +1237,19 @@ export function ServiceCard({
             )
           }
         />,
-        <span key="subtotal" className="px-2 text-sm text-muted-foreground">
+        <span key="tax" className="block px-2 text-right text-sm tabular-nums text-muted-foreground">
+          {formatDecimal(taxPercent)} %
+        </span>,
+        <span key="total" className="block px-2 text-right text-sm font-medium tabular-nums text-muted-foreground">
           {formatCurrency(
-            calculatePartSubtotal({
-              quantity: draft.quantity,
-              unitPriceSnapshot: draft.unitPriceSnapshot,
-              discountPercent: draft.discountPercent,
-            }),
+            calculateGrossFromNet(
+              calculatePartSubtotal({
+                quantity: draft.quantity,
+                unitPriceSnapshot: draft.unitPriceSnapshot,
+                discountPercent: draft.discountPercent,
+              }),
+              taxPercent,
+            ),
           )}
         </span>,
       ],
@@ -1268,8 +1286,9 @@ export function ServiceCard({
           }}
         >
           {isEditingName || isNameHoverPreview ? (
-            <input
+            <textarea
               ref={nameInputRef}
+              rows={1}
               value={nameDraft}
               readOnly={!isEditingName}
               tabIndex={isEditingName ? 0 : -1}
@@ -1300,7 +1319,7 @@ export function ServiceCard({
               }}
               className={cn(
                 inlineInputClassName(),
-                "h-11 text-base font-semibold md:h-9 md:text-lg",
+                "block min-h-11 resize-none whitespace-normal break-words py-2 text-base font-semibold leading-snug md:min-h-9 md:text-lg",
                 !isEditingName && "cursor-text text-foreground",
               )}
             />
@@ -1308,7 +1327,7 @@ export function ServiceCard({
             <button
               type="button"
               onClick={() => setIsEditingName(true)}
-              className="min-h-11 touch-manipulation truncate rounded-md px-2 py-0.5 text-left text-base font-semibold hover:bg-white hover:text-primary active:bg-white md:min-h-0 md:py-1 md:text-lg"
+              className="min-h-11 w-full touch-manipulation whitespace-normal break-words rounded-md px-2 py-1 text-left text-base font-semibold leading-snug hover:bg-white hover:text-primary active:bg-white md:min-h-0 md:text-lg"
             >
               {service.name}
             </button>
@@ -1447,42 +1466,40 @@ export function ServiceCard({
               {
                 key: "labor",
                 header: "M.O.",
-                width: "30%",
+                width: "34%",
                 minWidthPx: 180,
                 multiline: true,
                 cellClassName: "min-w-0",
               },
-              {
-                key: "tags",
-                header: "Tags",
-                width: "16%",
-                minWidthPx: 120,
-                cellClassName: "min-w-0",
-                hideBelow: "xl",
-              },
-              {
-                key: "status",
-                header: "Estado",
-                width: "14%",
-                minWidthPx: 120,
-                hideBelow: "xl",
-              },
-              { key: "hours", header: "Fact.", width: "14%", minWidthPx: 128 },
-              { key: "rate", header: "Rate/hr", width: "9%", minWidthPx: 84 },
+              { key: "hours", header: "Tiempo", width: "20%", minWidthPx: 124 },
+              { key: "rate", header: "Precio", width: "12%", minWidthPx: 76, headerClassName: "text-right" },
               {
                 key: "discount",
                 header: "Dto. %",
-                width: "14%",
-                minWidthPx: 72,
+                width: "10%",
+                minWidthPx: 64,
+                headerClassName: "text-right",
               },
               {
-                key: "subtotal",
-                header: "Subtotal",
-                width: "10%",
-                minWidthPx: 96,
+                key: "tax",
+                header: "Impuesto",
+                width: "11%",
+                minWidthPx: 72,
+                headerClassName: "text-right",
+              },
+              {
+                key: "total",
+                header: "Total",
+                width: "13%",
+                minWidthPx: 88,
+                headerClassName: "text-right",
               },
             ]}
             rows={laborRows}
+            summary={{
+              desktop: <DesktopPricingTotals totals={laborTotals} />,
+              mobile: <MobilePricingTotals totals={laborTotals} />,
+            }}
             addLabel="Añadir M.O."
             onAdd={() => {
               if (isMobile) {
@@ -1551,41 +1568,46 @@ export function ServiceCard({
               {
                 key: "ref",
                 header: "Referencia",
-                width: "18%",
-                minWidthPx: 140,
+                width: "16%",
+                minWidthPx: 104,
               },
               {
                 key: "name",
                 header: "Material",
-                width: "26%",
-                minWidthPx: 180,
+                width: "30%",
+                minWidthPx: 160,
                 multiline: true,
                 cellClassName: "min-w-0",
               },
-              {
-                key: "tags",
-                header: "Tags",
-                width: "14%",
-                minWidthPx: 112,
-                cellClassName: "min-w-0",
-                hideBelow: "xl",
-              },
-              { key: "qty", header: "Cantidad", width: "10%", minWidthPx: 72 },
-              { key: "price", header: "Precio", width: "12%", minWidthPx: 84 },
+              { key: "qty", header: "Cantidad", width: "10%", minWidthPx: 72, headerClassName: "text-right" },
+              { key: "price", header: "Precio", width: "12%", minWidthPx: 84, headerClassName: "text-right" },
               {
                 key: "discount",
                 header: "Dto. %",
-                width: "14%",
-                minWidthPx: 72,
+                width: "10%",
+                minWidthPx: 64,
+                headerClassName: "text-right",
               },
               {
-                key: "subtotal",
-                header: "Subtotal",
+                key: "tax",
+                header: "Impuesto",
                 width: "10%",
-                minWidthPx: 96,
+                minWidthPx: 72,
+                headerClassName: "text-right",
+              },
+              {
+                key: "total",
+                header: "Total",
+                width: "12%",
+                minWidthPx: 88,
+                headerClassName: "text-right",
               },
             ]}
             rows={partRows}
+            summary={{
+              desktop: <DesktopPricingTotals totals={partTotals} />,
+              mobile: <MobilePricingTotals totals={partTotals} />,
+            }}
             addLabel="Añadir Material"
             onAdd={() => {
               if (isMobile) {

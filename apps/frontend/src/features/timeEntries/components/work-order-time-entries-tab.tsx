@@ -139,6 +139,7 @@ export function WorkOrderTimeEntriesTab({
       <TimeEntriesTable
         entries={entries}
         showActions={canManage}
+        showTotal
         onEdit={canManage ? (e) => setEditingEntry(e) : undefined}
         onSelect={setSelectedEntry}
       />

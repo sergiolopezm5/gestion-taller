@@ -8,11 +8,13 @@ import { MobileDetailTopbarProvider } from '@/shared/ui/app-shell/mobile-detail-
 import { Topbar } from '@/shared/ui/app-shell/topbar'
 import { cn } from '@/lib/utils'
 import { useCreateIntentGuard } from '@/shared/hooks/use-create-intent'
+import { useMyActiveTimeEntry } from '@/features/timeEntries/hooks/use-my-active-time-entry'
 
 export function PrivateLayout() {
   useCreateIntentGuard()
   const location = useLocation()
   const { token, user, logout } = useAuth()
+  const { activeEntry } = useMyActiveTimeEntry()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const scrollContainerRef = useRef<HTMLElement | null>(null)
@@ -29,8 +31,14 @@ export function PrivateLayout() {
             collapsed={collapsed}
             onToggle={() => setCollapsed((prev) => !prev)}
             userRole={user?.role}
+            hasActiveTimer={Boolean(activeEntry)}
           />
-          <MobileSidebar open={mobileOpen} onOpenChange={setMobileOpen} userRole={user?.role} />
+          <MobileSidebar
+            open={mobileOpen}
+            onOpenChange={setMobileOpen}
+            userRole={user?.role}
+            hasActiveTimer={Boolean(activeEntry)}
+          />
 
           <div
             className={cn(
@@ -54,7 +62,11 @@ export function PrivateLayout() {
             </main>
           </div>
 
-          <MobileBottomNav userRole={user?.role} onOpenMenu={() => setMobileOpen(true)} />
+          <MobileBottomNav
+            userRole={user?.role}
+            onOpenMenu={() => setMobileOpen(true)}
+            hasActiveTimer={Boolean(activeEntry)}
+          />
         </div>
       </MobileDetailTopbarProvider>
     </MobileCreateActionsProvider>

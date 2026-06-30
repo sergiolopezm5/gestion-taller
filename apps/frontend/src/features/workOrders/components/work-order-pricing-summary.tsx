@@ -1,0 +1,88 @@
+import { useState } from 'react'
+import type { PricingTotalsBreakdown } from '@/features/workOrders/lib/work-order-pricing'
+import { formatCurrency } from '@/shared/lib/format'
+import { AdaptiveDrawer } from '@/shared/ui/adaptive-drawer'
+
+function PricingBreakdown({ totals }: { totals: PricingTotalsBreakdown }) {
+  const rows = [
+    { label: 'Total', value: totals.total, emphasized: true },
+    { label: 'Subtotal', value: totals.subtotal },
+    { label: 'Descuentos', value: totals.discount > 0 ? -totals.discount : 0 },
+    { label: 'Subtotal sin descuento', value: totals.subtotalBeforeDiscount },
+    { label: 'IVA', value: totals.tax },
+  ]
+
+  return (
+    <div className="divide-y rounded-xl border bg-white">
+      {rows.map((row) => (
+        <div
+          key={row.label}
+          className="flex items-center justify-between gap-4 px-4 py-4"
+        >
+          <span className={row.emphasized ? 'font-semibold text-foreground' : 'text-muted-foreground'}>
+            {row.label}
+          </span>
+          <span className={row.emphasized ? 'font-semibold tabular-nums' : 'tabular-nums'}>
+            {formatCurrency(row.value)}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function DesktopPricingTotals({
+  totals,
+  label = 'Totales',
+}: {
+  totals: PricingTotalsBreakdown
+  label?: string
+}) {
+  return (
+    <div className="flex items-center justify-end gap-6 px-2 py-1 text-sm">
+      <span className="mr-auto font-semibold text-foreground">{label}</span>
+      <span className="text-right tabular-nums text-muted-foreground">
+        <span className="mr-2">Subtotal</span>
+        <strong className="font-semibold text-foreground">{formatCurrency(totals.subtotal)}</strong>
+      </span>
+      <span className="text-right tabular-nums text-muted-foreground">
+        <span className="mr-2">Total</span>
+        <strong className="font-semibold text-foreground">{formatCurrency(totals.total)}</strong>
+      </span>
+    </div>
+  )
+}
+
+export function MobilePricingTotals({
+  totals,
+  label = 'Total',
+}: {
+  totals: PricingTotalsBreakdown
+  label?: string
+}) {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <>
+      <button
+        type="button"
+        className="flex min-h-12 w-full items-center justify-between gap-4 bg-muted/20 px-4 py-3 text-left active:bg-muted/40"
+        onClick={() => setOpen(true)}
+        aria-label="Ver desglose de importes"
+      >
+        <span className="font-semibold text-foreground">{label}</span>
+        <span className="font-semibold tabular-nums text-foreground">
+          {formatCurrency(totals.total)}
+        </span>
+      </button>
+      <AdaptiveDrawer
+        open={open}
+        onOpenChange={setOpen}
+        title="Resumen de importes"
+        initialSnap="compact"
+      >
+        <PricingBreakdown totals={totals} />
+      </AdaptiveDrawer>
+    </>
+  )
+}

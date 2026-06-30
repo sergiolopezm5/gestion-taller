@@ -64,43 +64,42 @@ export function InspectionItemRow({
           </div>
         </div>
 
-        <div className="ml-8 md:ml-9">
+        <div className="ml-8 flex flex-col gap-2 md:ml-9 md:flex-row md:items-center md:justify-between">
           <InspectionItemStatusPicker
             value={item.rating}
             onChange={(rating) => onUpdate({ rating })}
             disabled={disabled}
           />
-        </div>
-
-        <div className="ml-8 flex items-center gap-2 md:ml-9">
-          <InspectionNoteActionButton
-            label="Nota de inspección"
-            icon={File}
-            active={openNote === 'note' || Boolean(item.note)}
-            disabled={disabled}
-            onClick={() => setOpenNote((current) => (current === 'note' ? null : 'note'))}
-          />
-          <InspectionNoteActionButton
-            label="Nota interna"
-            icon={FileLock}
-            active={openNote === 'internalNote' || Boolean(item.internalNote)}
-            disabled={disabled}
-            onClick={() =>
-              setOpenNote((current) => (current === 'internalNote' ? null : 'internalNote'))
-            }
-          />
-          <button
-            type="button"
-            disabled
-            title="Adjuntar imagen no disponible todavía"
-            aria-label="Adjuntar imagen no disponible todavía"
-            className={cn(
-              'grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-dashed text-muted-foreground opacity-60',
-              'disabled:cursor-not-allowed',
-            )}
-          >
-            <ImagePlus className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2 md:ml-auto">
+            <InspectionNoteActionButton
+              label="Nota de inspección"
+              icon={File}
+              active={openNote === 'note' || Boolean(item.note)}
+              disabled={disabled}
+              onClick={() => setOpenNote((current) => (current === 'note' ? null : 'note'))}
+            />
+            <InspectionNoteActionButton
+              label="Nota interna"
+              icon={FileLock}
+              active={openNote === 'internalNote' || Boolean(item.internalNote)}
+              disabled={disabled}
+              onClick={() =>
+                setOpenNote((current) => (current === 'internalNote' ? null : 'internalNote'))
+              }
+            />
+            <button
+              type="button"
+              disabled
+              title="Adjuntar imagen no disponible todavía"
+              aria-label="Adjuntar imagen no disponible todavía"
+              className={cn(
+                'grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-dashed text-muted-foreground opacity-60 md:h-9 md:w-9',
+                'disabled:cursor-not-allowed',
+              )}
+            >
+              <ImagePlus className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <div className="ml-8 space-y-2 md:ml-9">

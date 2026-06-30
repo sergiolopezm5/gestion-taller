@@ -1,9 +1,14 @@
 import { Wrench, X } from 'lucide-react'
 import type { WorkOrderServiceLabor } from '@/features/workOrderServices/model/types'
-import { formatCurrency, formatMinutes } from '@/shared/lib/format'
+import { formatCurrency, formatDecimal, formatMinutes } from '@/shared/lib/format'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { calculateGrossFromNet } from '@/features/workOrders/lib/work-order-pricing'
 import { cn } from '@/lib/utils'
+import type { PricingTotalsBreakdown } from '@/features/workOrders/lib/work-order-pricing'
+import {
+  DesktopPricingTotals,
+  MobilePricingTotals,
+} from '@/features/workOrders/components/work-order-pricing-summary'
 
 function minutesLabel(labor: WorkOrderServiceLabor) {
   if (labor.billedMinutes != null) return formatMinutes(labor.billedMinutes)
@@ -18,6 +23,7 @@ export function WorkOrderLaborsTable({
   onDelete,
   embedded,
   taxPercent = 0,
+  totals,
 }: {
   labors: WorkOrderServiceLabor[]
   deletingLaborId?: string | null
@@ -25,6 +31,7 @@ export function WorkOrderLaborsTable({
   onDelete: (labor: WorkOrderServiceLabor) => void
   embedded?: boolean
   taxPercent?: string | number | null
+  totals: PricingTotalsBreakdown
 }) {
   const isMobile = useIsMobile()
 
@@ -43,6 +50,9 @@ export function WorkOrderLaborsTable({
               <p className="text-xs text-muted-foreground">
                 {labor.description?.trim() || labor.tags.join(' · ') || 'Sin detalle'}
               </p>
+              <p className="mt-0.5 text-xs font-medium text-primary/80">
+                {labor.service?.name ?? 'Extra OT'}
+              </p>
               <div className="mt-2 flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">{minutesLabel(labor)} · {formatCurrency(labor.rateSnapshot)}/hr</span>
                 <span className="text-right">
@@ -56,6 +66,7 @@ export function WorkOrderLaborsTable({
             </button>
           )
         })}
+        <MobilePricingTotals totals={totals} label="Total OT" />
       </div>
     )
   }
@@ -66,12 +77,11 @@ export function WorkOrderLaborsTable({
         <table className="w-full table-fixed text-sm">
           <colgroup>
             <col style={{ width: '40px', minWidth: '40px' }} />
-            <col style={{ width: '30%' }} />
-            <col className="hidden xl:table-column" style={{ width: '14%' }} />
-            <col className="hidden xl:table-column" style={{ width: '14%' }} />
-            <col style={{ width: '10%' }} />
+            <col style={{ width: '38%' }} />
+            <col style={{ width: '18%' }} />
             <col style={{ width: '12%' }} />
-            <col className="hidden lg:table-column" style={{ width: '10%' }} />
+            <col style={{ width: '10%' }} />
+            <col style={{ width: '10%' }} />
             <col style={{ width: '12%' }} />
             <col style={{ width: '44px', minWidth: '44px' }} />
           </colgroup>
@@ -81,12 +91,11 @@ export function WorkOrderLaborsTable({
                 <Wrench className="inline-block h-4 w-4" />
               </th>
               <th className="px-2 py-2 font-semibold whitespace-nowrap">M.O.</th>
-              <th className="hidden px-2 py-2 font-semibold whitespace-nowrap xl:table-cell">Alcance</th>
-              <th className="hidden px-2 py-2 font-semibold whitespace-nowrap xl:table-cell">Estado</th>
-              <th className="px-2 py-2 font-semibold whitespace-nowrap">Fact./Est.</th>
-              <th className="px-2 py-2 font-semibold whitespace-nowrap">Rate/hr</th>
-              <th className="hidden px-2 py-2 font-semibold whitespace-nowrap lg:table-cell">Dto. %</th>
-              <th className="px-2 py-2 font-semibold whitespace-nowrap">Total</th>
+              <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">Tiempo</th>
+              <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">Precio</th>
+              <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">Dto. %</th>
+              <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">Impuesto</th>
+              <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">Total</th>
               <th className="w-11 px-2 py-2" />
             </tr>
           </thead>
@@ -107,37 +116,24 @@ export function WorkOrderLaborsTable({
                   <td className="max-w-0 px-2 py-1.5">
                     <p className="truncate font-medium text-foreground">{labor.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {labor.description?.trim() || labor.tags.join(' · ') || 'Sin detalle'}
+                      {labor.service?.name ?? 'Extra OT'}
+                      {labor.description?.trim() || labor.tags.length > 0
+                        ? ` · ${labor.description?.trim() || labor.tags.join(' · ')}`
+                        : ''}
                     </p>
-                  </td>
-                  <td className="hidden px-2 py-1.5 xl:table-cell">
-                    <span
-                      className={
-                        labor.service
-                          ? 'inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground'
-                          : 'inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700'
-                      }
-                    >
-                      {labor.service?.name ? labor.service.name : 'Extra'}
-                    </span>
-                  </td>
-                  <td className="hidden px-2 py-1.5 xl:table-cell">
-                    <span className="inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                      {labor.status}
-                    </span>
                   </td>
                   <td className="px-2 py-1.5 text-right tabular-nums">{minutesLabel(labor)}</td>
                   <td className="px-2 py-1.5 text-right tabular-nums">
                     {formatCurrency(labor.rateSnapshot)}
                   </td>
-                  <td className="hidden px-2 py-1.5 text-right tabular-nums lg:table-cell">
+                  <td className="px-2 py-1.5 text-right tabular-nums">
                     {labor.discountPercent != null ? `${labor.discountPercent}%` : '-'}
                   </td>
                   <td className="px-2 py-1.5 text-right tabular-nums">
-                    <span className="block font-medium">{formatCurrency(labor.subtotalSnapshot)}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {formatCurrency(calculateGrossFromNet(labor.subtotalSnapshot, taxPercent))} IVA inc.
-                    </span>
+                    {formatDecimal(taxPercent)} %
+                  </td>
+                  <td className="px-2 py-1.5 text-right font-medium tabular-nums">
+                    {formatCurrency(calculateGrossFromNet(labor.subtotalSnapshot, taxPercent))}
                   </td>
                   <td className="w-11 py-1.5 pl-0 pr-2 text-right">
                     <button
@@ -156,6 +152,11 @@ export function WorkOrderLaborsTable({
                 </tr>
               )
             })}
+            <tr className="border-t bg-muted/20">
+              <td colSpan={8} className="px-2 py-2">
+                <DesktopPricingTotals totals={totals} label="Total OT" />
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>

@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/features/auth/model/types";
+import { RunningTimerIcon } from "@/features/timeEntries/components/running-timer-icon";
 import {
   APP_NAV_ITEMS,
   SETTINGS_NAV_ITEM,
@@ -49,10 +50,12 @@ function NavItems({
   collapsed,
   onNavigate,
   userRole,
+  hasActiveTimer,
 }: {
   collapsed: boolean;
   onNavigate?: () => void;
   userRole?: UserRole;
+  hasActiveTimer?: boolean;
 }) {
   const { pathname } = useLocation();
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
@@ -97,6 +100,8 @@ function NavItems({
           !item.requiredRoles || hasRequiredRole(userRole, item.requiredRoles),
       ).map((item) => {
         const Icon = item.icon;
+        const showRunningTimer =
+          item.to === "/time-tracking" && hasActiveTimer;
         const hasChildren = Boolean(item.children?.length);
         const isActive =
           pathname === item.to || pathname.startsWith(`${item.to}/`);
@@ -133,7 +138,14 @@ function NavItems({
                 )}
                 title={collapsed ? item.label : undefined}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                {showRunningTimer ? (
+                  <RunningTimerIcon
+                    className="h-4 w-4 shrink-0"
+                    monochrome={isActive}
+                  />
+                ) : (
+                  <Icon className="h-4 w-4 shrink-0" />
+                )}
                 {!collapsed ? (
                   <span className="truncate">{item.label}</span>
                 ) : null}
@@ -219,10 +231,12 @@ export function DesktopSidebar({
   collapsed,
   onToggle,
   userRole,
+  hasActiveTimer,
 }: {
   collapsed: boolean;
   onToggle: () => void;
   userRole?: UserRole;
+  hasActiveTimer?: boolean;
 }) {
   const canSeeSettings = Boolean(
     !SETTINGS_NAV_ITEM.requiredRoles ||
@@ -238,7 +252,11 @@ export function DesktopSidebar({
       )}
     >
       <Brand collapsed={collapsed} />
-      <NavItems collapsed={collapsed} userRole={userRole} />
+      <NavItems
+        collapsed={collapsed}
+        userRole={userRole}
+        hasActiveTimer={hasActiveTimer}
+      />
       <div
         className={cn(
           "border-t p-2 space-y-1",
@@ -268,10 +286,12 @@ export function MobileSidebar({
   open,
   onOpenChange,
   userRole,
+  hasActiveTimer,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   userRole?: UserRole;
+  hasActiveTimer?: boolean;
 }) {
   const canSeeSettings = Boolean(
     !SETTINGS_NAV_ITEM.requiredRoles ||
@@ -293,6 +313,7 @@ export function MobileSidebar({
             collapsed={false}
             onNavigate={() => onOpenChange(false)}
             userRole={userRole}
+            hasActiveTimer={hasActiveTimer}
           />
           <div className="border-t p-2">
             {canSeeSettings ? (

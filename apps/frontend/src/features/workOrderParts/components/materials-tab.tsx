@@ -11,6 +11,7 @@ import { queryKeys } from '@/shared/api/query-keys'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { WorkOrderTabToolbar } from '@/features/workOrders/components/work-order-tab-toolbar'
+import { calculatePricingTotals, toFiniteNumber } from '@/features/workOrders/lib/work-order-pricing'
 
 export function MaterialsTab({
   workOrderId,
@@ -55,6 +56,26 @@ export function MaterialsTab({
     )
   }, [partsQuery.data, search])
 
+  const totals = useMemo(
+    () =>
+      calculatePricingTotals(
+        (partsQuery.data ?? []).map((part) => {
+          const base =
+            toFiniteNumber(part.quantity) *
+            toFiniteNumber(part.saleUnitPriceSnapshot ?? part.unitPriceSnapshot)
+          return {
+            subtotal: part.subtotalSnapshot,
+            discount:
+              part.saleDiscountAmount ??
+              part.discountAmount ??
+              Math.max(0, base - toFiniteNumber(part.subtotalSnapshot)),
+          }
+        }),
+        taxPercent,
+      ),
+    [partsQuery.data, taxPercent],
+  )
+
   const error = partsQuery.error ?? deletePartMutation.error
 
   return (
@@ -80,6 +101,7 @@ export function MaterialsTab({
       {filteredParts.length > 0 ? (
         <WorkOrderPartsTable
           parts={filteredParts}
+          totals={totals}
           deletingPartId={deletePartMutation.variables}
           taxPercent={taxPercent}
           onSelect={onEditPart}

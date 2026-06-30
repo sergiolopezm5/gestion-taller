@@ -43,3 +43,39 @@ export function calculateGrossFromNet(
 ) {
   return toFiniteNumber(net) * (1 + toFiniteNumber(taxPercent) / 100)
 }
+
+export type PricingTotalsBreakdown = {
+  subtotalBeforeDiscount: number
+  discount: number
+  subtotal: number
+  tax: number
+  total: number
+}
+
+export type PricingLineSnapshot = {
+  subtotal: string | number | null | undefined
+  discount?: string | number | null | undefined
+}
+
+export function calculatePricingTotals(
+  lines: PricingLineSnapshot[],
+  taxPercent: string | number | null | undefined,
+): PricingTotalsBreakdown {
+  const subtotal = lines.reduce(
+    (sum, line) => sum + Math.max(0, toFiniteNumber(line.subtotal)),
+    0,
+  )
+  const discount = lines.reduce(
+    (sum, line) => sum + Math.max(0, toFiniteNumber(line.discount)),
+    0,
+  )
+  const tax = subtotal * (Math.max(0, toFiniteNumber(taxPercent)) / 100)
+
+  return {
+    subtotalBeforeDiscount: subtotal + discount,
+    discount,
+    subtotal,
+    tax,
+    total: subtotal + tax,
+  }
+}

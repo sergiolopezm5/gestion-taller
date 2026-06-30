@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-function calcDuration(startedAt: string): string {
-  const ms = Date.now() - new Date(startedAt).getTime();
+function calcDuration(startedAt: string, now: number): string {
+  const ms = now - new Date(startedAt).getTime();
   if (ms < 0) return "0s";
   const totalSeconds = Math.floor(ms / 1000);
   const h = Math.floor(totalSeconds / 3600);
@@ -13,21 +13,15 @@ function calcDuration(startedAt: string): string {
 }
 
 export function useLiveDuration(startedAt: string | null | undefined): string {
-  const [display, setDisplay] = useState(() =>
-    startedAt ? calcDuration(startedAt) : "--",
-  );
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (!startedAt) {
-      setDisplay("--");
-      return;
-    }
-    setDisplay(calcDuration(startedAt));
-    const id = setInterval(() => setDisplay(calcDuration(startedAt)), 1000);
+    if (!startedAt) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [startedAt]);
 
-  return display;
+  return startedAt ? calcDuration(startedAt, now) : "--";
 }
 
 export function formatDuration(startedAt: string, finishedAt: string): string {
@@ -39,4 +33,14 @@ export function formatDuration(startedAt: string, finishedAt: string): string {
   if (h > 0) return `${h}h ${m}m`;
   if (m > 0) return `${m}m`;
   return `${totalSeconds}s`;
+}
+
+export function formatElapsedSeconds(totalSeconds: number): string {
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(safeSeconds / 3600);
+  const m = Math.floor((safeSeconds % 3600) / 60);
+  const s = safeSeconds % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
 }

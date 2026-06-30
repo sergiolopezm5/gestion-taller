@@ -3,10 +3,10 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import {
   CalendarDays,
   ClipboardList,
-  Clock,
   LayoutDashboard,
   Menu,
   Plus,
+  Timer,
 } from 'lucide-react'
 import type { UserRole } from '@/features/auth/model/types'
 import { hasRequiredRole } from '@/features/auth/lib/permissions'
@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useRegisteredMobileCreateActions } from '@/shared/ui/app-shell/mobile-create-actions'
 import { cn } from '@/lib/utils'
+import { RunningTimerIcon } from '@/features/timeEntries/components/running-timer-icon'
 
 type BottomNavItem = {
   to: string
@@ -51,7 +52,7 @@ const BOTTOM_NAV_ITEMS: BottomNavItem[] = [
   {
     to: '/time-tracking',
     label: 'Ticajes',
-    icon: Clock,
+    icon: Timer,
     requiredRoles: ['SUPERADMIN', 'ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'],
   },
   { to: '', label: 'Más', icon: Menu, isMore: true },
@@ -60,9 +61,11 @@ const BOTTOM_NAV_ITEMS: BottomNavItem[] = [
 export function MobileBottomNav({
   userRole,
   onOpenMenu,
+  hasActiveTimer,
 }: {
   userRole?: UserRole
   onOpenMenu: () => void
+  hasActiveTimer?: boolean
 }) {
   const location = useLocation()
   const navigate = useNavigate()
@@ -116,6 +119,7 @@ export function MobileBottomNav({
           {items.map((item) => {
             const isActive = !item.isMore && location.pathname.startsWith(item.to)
             const Icon = item.icon
+            const showRunningTimer = item.to === '/time-tracking' && hasActiveTimer
 
             return (
               <button
@@ -131,7 +135,14 @@ export function MobileBottomNav({
                 )}
                 aria-current={isActive ? 'page' : undefined}
               >
-                <Icon className={cn('h-5 w-5', isActive && 'text-primary')} />
+                {showRunningTimer ? (
+                  <RunningTimerIcon
+                    className={cn('h-5 w-5', isActive && 'text-primary')}
+                    monochrome={isActive}
+                  />
+                ) : (
+                  <Icon className={cn('h-5 w-5', isActive && 'text-primary')} />
+                )}
                 <span className="max-w-full truncate">{item.label}</span>
               </button>
             )

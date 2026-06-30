@@ -115,5 +115,6 @@ export const queryKeys = {
     ["time-entries", { workOrderId }] as const,
   serviceTimeEntries: (workOrderServiceId: string) =>
     ["time-entries", { workOrderServiceId }] as const,
-  myActiveTimeEntry: () => ["time-entries", { active: "true" }] as const,
+  myActiveTimeEntry: (userId?: string) =>
+    ["time-entries", { active: "true", userId: userId ?? null }] as const,
 };

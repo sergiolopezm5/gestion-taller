@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle } from "lucide-react";
 import { FormModal } from "@/shared/ui/form-modal";
 import { EntityPicker } from "@/shared/ui/entity-picker";
 import { queryKeys } from "@/shared/api/query-keys";
@@ -11,6 +12,7 @@ import { getErrorMessage } from "@/shared/api/http-client";
 import { startOwnEntryRequest } from "../api/time-entries-api";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useMyActiveTimeEntry } from "../hooks/use-my-active-time-entry";
 
 export function StartTimerModal({
   open,
@@ -24,20 +26,15 @@ export function StartTimerModal({
   prefilledServiceId?: string;
 }) {
   const qc = useQueryClient();
+  const { activeEntry } = useMyActiveTimeEntry();
   const [workOrderId, setWorkOrderId] = useState<string | null>(
     prefilledWorkOrderId ?? null,
   );
-  const [serviceId, setServiceId] = useState<string | null>(null);
+  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(
+    prefilledServiceId ?? null,
+  );
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    setWorkOrderId(prefilledWorkOrderId ?? null);
-  }, [prefilledWorkOrderId]);
-
-  useEffect(() => {
-    setServiceId(prefilledServiceId ?? null);
-  }, [prefilledServiceId]);
 
   const woQuery = useQuery({
     queryKey: queryKeys.workOrders(),
@@ -50,6 +47,23 @@ export function StartTimerModal({
     enabled: Boolean(workOrderId),
   });
 
+  const services = servicesQuery.data ?? [];
+  const hasSingleService = servicesQuery.isSuccess && services.length === 1;
+  const serviceId =
+    selectedServiceId ?? (hasSingleService ? services[0].id : null);
+  const isSwitchingTimer = Boolean(
+    activeEntry &&
+      serviceId &&
+      activeEntry.workOrderServiceId !== serviceId,
+  );
+
+  function resetForm() {
+    setWorkOrderId(prefilledWorkOrderId ?? null);
+    setSelectedServiceId(prefilledServiceId ?? null);
+    setNotes("");
+    setError("");
+  }
+
   const startMutation = useMutation({
     mutationFn: startOwnEntryRequest,
     onSuccess: () => {
@@ -57,10 +71,7 @@ export function StartTimerModal({
       qc.invalidateQueries({ queryKey: ["work-order-services"] });
       qc.invalidateQueries({ queryKey: ["work-order-detail"] });
       onOpenChange(false);
-      setWorkOrderId(prefilledWorkOrderId ?? null);
-      setServiceId(prefilledServiceId ?? null);
-      setNotes("");
-      setError("");
+      resetForm();
     },
     onError: (err) => setError(getErrorMessage(err)),
   });
@@ -95,19 +106,22 @@ export function StartTimerModal({
   return (
     <FormModal
       open={open}
-      onOpenChange={onOpenChange}
-      title="Iniciar ticaje"
-      formId="start-timer-form"
-      submitLabel="Iniciar"
-      isSubmitting={startMutation.isPending}
-      submitDisabled={!workOrderId}
-      errorMessage={error}
-      onCancel={() => {
-        setWorkOrderId(prefilledWorkOrderId ?? null);
-        setServiceId(prefilledServiceId ?? null);
-        setNotes("");
-        setError("");
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) resetForm();
+        onOpenChange(nextOpen);
       }}
+      title={isSwitchingTimer ? "Cambiar ticaje" : "Iniciar ticaje"}
+      formId="start-timer-form"
+      submitLabel={isSwitchingTimer ? "Parar e iniciar" : "Iniciar"}
+      isSubmitting={startMutation.isPending}
+      submitDisabled={
+        !workOrderId ||
+        !serviceId ||
+        servicesQuery.isLoading ||
+        services.length === 0
+      }
+      errorMessage={error}
+      onCancel={resetForm}
     >
       <form
         id="start-timer-form"
@@ -135,13 +149,32 @@ export function StartTimerModal({
           )}
           onSelect={(id) => {
             setWorkOrderId(id);
-            setServiceId(null);
+            setSelectedServiceId(null);
           }}
           searchPlaceholder="Buscar por matrícula, nº OT o cliente..."
           disabled={Boolean(prefilledWorkOrderId)}
         />
 
-        {workOrderId && (
+        {workOrderId && servicesQuery.isLoading ? (
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            Cargando servicios...
+          </p>
+        ) : null}
+
+        {workOrderId && servicesQuery.isError ? (
+          <p className="text-sm text-destructive" role="alert">
+            No se pudieron cargar los servicios de la OT.
+          </p>
+        ) : null}
+
+        {workOrderId && servicesQuery.isSuccess && services.length === 0 ? (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            Esta OT no tiene servicios disponibles. Añade un servicio antes de
+            iniciar el ticaje.
+          </div>
+        ) : null}
+
+        {workOrderId && servicesQuery.isSuccess && !hasSingleService ? (
           <EntityPicker
             label="Servicio *"
             placeholder="Selecciona un servicio..."
@@ -149,11 +182,34 @@ export function StartTimerModal({
             items={servicesQuery.data ?? []}
             getItemId={(s) => s.id}
             getItemLabel={(s) => s.name}
-            onSelect={setServiceId}
+            onSelect={setSelectedServiceId}
             searchPlaceholder="Buscar servicio..."
             disabled={Boolean(prefilledServiceId)}
           />
-        )}
+        ) : null}
+
+        {hasSingleService ? (
+          <div className="rounded-lg border bg-muted/30 px-3 py-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              Servicio
+            </p>
+            <p className="text-sm font-medium">{services[0].name}</p>
+          </div>
+        ) : null}
+
+        {isSwitchingTimer ? (
+          <div className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-950">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div className="space-y-1 text-sm">
+              <p className="font-medium">Ya tienes un ticaje activo.</p>
+              <p>
+                Se detendrá el ticaje de “
+                {activeEntry?.workOrderService?.name ?? "servicio actual"}” y
+                comenzará uno nuevo en el servicio seleccionado.
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         <div className="space-y-1.5">
           <Label htmlFor="start-timer-notes">Notas (opcional)</Label>

@@ -200,6 +200,7 @@ export function ReorderableEditableTable({
   responsiveMode = 'hide-secondary',
   mobileCardRenderer,
   showMobileDelete = true,
+  summary,
 }: {
   title?: ReactNode
   icon?: ReactNode
@@ -217,6 +218,10 @@ export function ReorderableEditableTable({
   responsiveMode?: 'hide-secondary' | 'scroll' | 'expandable'
   mobileCardRenderer?: (row: TableRow) => ReactNode
   showMobileDelete?: boolean
+  summary?: {
+    desktop: ReactNode
+    mobile: ReactNode
+  }
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
   const rowIds = rows.map((row) => row.id)
@@ -279,6 +284,7 @@ export function ReorderableEditableTable({
               </SortableContext>
             </DndContext>
           ) : null}
+          {rows.length > 0 && summary ? summary.mobile : null}
           <Button
             className="h-12 w-full justify-start rounded-none px-4 text-primary"
             type="button"
@@ -349,6 +355,14 @@ export function ReorderableEditableTable({
                   ))}
                 </SortableContext>
               </DndContext>
+            ) : null}
+
+            {rows.length > 0 && summary ? (
+              <tr className="border-t bg-muted/20">
+                <td colSpan={visibleColumns.length + 2} className="px-2 py-2">
+                  {summary.desktop}
+                </td>
+              </tr>
             ) : null}
 
             <tr className="border-t">

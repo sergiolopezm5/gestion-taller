@@ -4,10 +4,10 @@ import {
   CalendarDays,
   Car,
   ClipboardList,
-  Clock,
   FileText,
   LayoutDashboard,
   Settings,
+  Timer,
   Users,
   Warehouse,
 } from "lucide-react";
@@ -113,7 +113,7 @@ export const APP_NAV_ITEMS: SidebarNavItem[] = [
   {
     to: "/time-tracking",
     label: "Ticajes",
-    icon: Clock,
+    icon: Timer,
     requiredRoles: ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION", "MECHANIC"],
   },
   {

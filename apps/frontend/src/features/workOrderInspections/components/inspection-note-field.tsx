@@ -88,7 +88,7 @@ export function InspectionNoteActionButton({
       aria-label={label}
       aria-pressed={active}
       className={cn(
-        'grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-xl border border-dashed text-primary transition-colors',
+        'grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-xl border border-dashed text-primary transition-colors md:h-9 md:w-9',
         'hover:border-primary/40 hover:bg-primary/5 active:bg-primary/10',
         active && 'border-primary/50 bg-primary/10 ring-1 ring-primary/15',
         disabled && 'cursor-not-allowed opacity-60',

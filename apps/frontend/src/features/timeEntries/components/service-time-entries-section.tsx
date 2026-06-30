@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Clock, Pencil, Play, Square, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Clock, Pencil, Square, Timer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/model/auth-store";
 import type { WorkOrderService } from "@/features/workOrderServices/model/types";
@@ -9,6 +9,7 @@ import { formatDateTime, formatMinutes } from "@/shared/lib/format";
 import { useIsMobile } from "@/shared/hooks/use-is-mobile";
 import { AdaptiveDrawer } from "@/shared/ui/adaptive-drawer";
 import { useAppAlert } from "@/shared/ui/use-app-alert";
+import { getErrorMessage } from "@/shared/api/http-client";
 import {
   adminDeleteEntryRequest,
   getTimeEntriesRequest,
@@ -18,6 +19,8 @@ import type { TimeEntry } from "../model/types";
 import { AdminCreateEntryDialog } from "./admin-create-entry-dialog";
 import { EntryDuration } from "./entry-duration";
 import { TimeEntriesTable } from "./time-entries-table";
+import { RunningTimerIcon } from "./running-timer-icon";
+import { useMyActiveTimeEntry } from "../hooks/use-my-active-time-entry";
 
 const CAN_MANAGE_ROLES = [
   "RECEPTIONIST",
@@ -79,7 +82,8 @@ export function ServiceTimeEntriesSection({
   const { user } = useAuth();
   const isMobile = useIsMobile();
   const queryClient = useQueryClient();
-  const { confirm } = useAppAlert();
+  const { alert, confirm } = useAppAlert();
+  const { activeEntry } = useMyActiveTimeEntry();
   const [open, setOpen] = useState(defaultOpen);
   const [selectedEntry, setSelectedEntry] = useState<TimeEntry | null>(null);
   const [editingEntry, setEditingEntry] = useState<TimeEntry | null>(null);
@@ -87,6 +91,8 @@ export function ServiceTimeEntriesSection({
   const canManage = CAN_MANAGE_ROLES.includes(
     role as (typeof CAN_MANAGE_ROLES)[number],
   );
+  const isActiveService =
+    activeEntry?.workOrderServiceId === workOrderServiceId;
 
   const { data, isLoading } = useQuery({
     queryKey: queryKeys.serviceTimeEntries(workOrderServiceId),
@@ -108,6 +114,13 @@ export function ServiceTimeEntriesSection({
       setSelectedEntry(null);
       await invalidateTimeEntries();
     },
+    onError: async (error) => {
+      await alert({
+        tone: "danger",
+        title: "No se pudo detener el ticaje",
+        description: getErrorMessage(error),
+      });
+    },
   });
 
   const deleteMutation = useMutation({
@@ -122,9 +135,8 @@ export function ServiceTimeEntriesSection({
   const deviation = service ? service.workedMinutes - service.estimatedMinutes : 0;
   const metrics = service
     ? [
-        { label: "Est.", value: formatMinutes(service.estimatedMinutes) },
         { label: "Trab.", value: formatMinutes(service.workedMinutes) },
-        { label: "Fact.", value: formatMinutes(service.billedMinutes) },
+        { label: "Est.", value: formatMinutes(service.estimatedMinutes) },
         { label: "Desv.", value: formatSignedMinutes(deviation), className: getDeviationTone(deviation) },
       ]
     : [];
@@ -132,9 +144,9 @@ export function ServiceTimeEntriesSection({
   async function handleStop(entry: TimeEntry) {
     const accepted = await confirm({
       tone: "warning",
-      title: "Parar ticaje",
-      description: `¿Confirmas que quieres parar el ticaje de ${entry.user.email}?`,
-      confirmAction: { label: "Parar" },
+      title: "Detener ticaje",
+      description: "¿Confirmas que quieres detener el ticaje activo?",
+      confirmAction: { label: "Detener" },
     });
     if (accepted) stopMutation.mutate(entry.id);
   }
@@ -154,7 +166,11 @@ export function ServiceTimeEntriesSection({
       <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
         <div className="flex w-full items-center justify-between gap-3 border-b bg-white px-3 py-3 text-left md:px-4">
           <div className="flex min-w-0 items-center gap-2">
-            <Clock className="h-4 w-4 shrink-0 text-primary" />
+            {isActiveService ? (
+              <RunningTimerIcon className="h-4 w-4 shrink-0 text-primary" />
+            ) : (
+              <Clock className="h-4 w-4 shrink-0 text-primary" />
+            )}
             <p className="truncate text-sm font-semibold text-foreground">
               <span className="md:hidden">Fichajes</span>
               <span className="hidden md:inline">Fichajes del servicio</span>
@@ -171,12 +187,28 @@ export function ServiceTimeEntriesSection({
               <Button
                 type="button"
                 size="icon"
+                variant={isActiveService ? "destructive" : "default"}
                 className="h-11 w-11 md:h-8 md:w-auto md:px-3"
-                onClick={onStartTimer}
-                aria-label="Iniciar ticaje"
+                onClick={() => {
+                  if (isActiveService && activeEntry) {
+                    void handleStop(activeEntry);
+                    return;
+                  }
+                  onStartTimer();
+                }}
+                disabled={stopMutation.isPending}
+                aria-label={
+                  isActiveService ? "Detener ticaje" : "Iniciar ticaje"
+                }
               >
-                <Play className="h-4 w-4" />
-                <span className="hidden md:inline">Iniciar ticaje</span>
+                {isActiveService ? (
+                  <RunningTimerIcon className="h-4 w-4" monochrome />
+                ) : (
+                  <Timer className="h-4 w-4" />
+                )}
+                <span className="hidden md:inline">
+                  {isActiveService ? "Detener ticaje" : "Iniciar ticaje"}
+                </span>
               </Button>
             ) : null}
             <button
@@ -193,7 +225,7 @@ export function ServiceTimeEntriesSection({
         {open ? (
           <div>
             {metrics.length > 0 ? (
-              <div className="grid grid-cols-4 border-b bg-white text-center md:hidden">
+              <div className="grid grid-cols-3 border-b bg-white text-center md:hidden">
                 {metrics.map((metric) => (
                   <div key={metric.label} className="min-w-0 px-1 py-2">
                     <p className="text-[11px] font-medium text-muted-foreground">{metric.label}</p>
@@ -215,6 +247,7 @@ export function ServiceTimeEntriesSection({
                 onEdit={canManage ? setEditingEntry : undefined}
                 onSelect={isMobile ? setSelectedEntry : undefined}
                 embedded
+                showTotal
               />
             )}
           </div>

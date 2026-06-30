@@ -1,8 +1,13 @@
 import { Package, X } from 'lucide-react'
 import type { WorkOrderPart } from '@/features/workOrderParts/model/types'
-import { formatCurrency } from '@/shared/lib/format'
+import { formatCurrency, formatDecimal } from '@/shared/lib/format'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { calculateGrossFromNet } from '@/features/workOrders/lib/work-order-pricing'
+import type { PricingTotalsBreakdown } from '@/features/workOrders/lib/work-order-pricing'
+import {
+  DesktopPricingTotals,
+  MobilePricingTotals,
+} from '@/features/workOrders/components/work-order-pricing-summary'
 
 export function WorkOrderPartsTable({
   parts,
@@ -10,12 +15,14 @@ export function WorkOrderPartsTable({
   onSelect,
   onDelete,
   taxPercent = 0,
+  totals,
 }: {
   parts: WorkOrderPart[]
   deletingPartId?: string | null
   onSelect: (part: WorkOrderPart) => void
   onDelete: (part: WorkOrderPart) => void
   taxPercent?: string | number | null
+  totals: PricingTotalsBreakdown
 }) {
   const isMobile = useIsMobile()
 
@@ -45,6 +52,7 @@ export function WorkOrderPartsTable({
             </button>
           )
         })}
+        <MobilePricingTotals totals={totals} label="Total OT" />
       </div>
     )
   }
@@ -55,12 +63,12 @@ export function WorkOrderPartsTable({
         <table className="w-full table-fixed text-sm">
           <colgroup>
             <col style={{ width: '40px', minWidth: '40px' }} />
-            <col style={{ width: '18%' }} />
-            <col style={{ width: '28%' }} />
-            <col className="hidden xl:table-column" style={{ width: '14%' }} />
+            <col style={{ width: '16%' }} />
+            <col style={{ width: '32%' }} />
             <col style={{ width: '10%' }} />
             <col style={{ width: '12%' }} />
-            <col className="hidden lg:table-column" style={{ width: '10%' }} />
+            <col style={{ width: '8%' }} />
+            <col style={{ width: '10%' }} />
             <col style={{ width: '12%' }} />
             <col style={{ width: '44px', minWidth: '44px' }} />
           </colgroup>
@@ -71,11 +79,11 @@ export function WorkOrderPartsTable({
               </th>
               <th className="px-2 py-2 font-semibold whitespace-nowrap">Referencia</th>
               <th className="px-2 py-2 font-semibold whitespace-nowrap">Material</th>
-              <th className="hidden px-2 py-2 font-semibold whitespace-nowrap xl:table-cell">Alcance</th>
-              <th className="px-2 py-2 font-semibold whitespace-nowrap">Cantidad</th>
-              <th className="px-2 py-2 font-semibold whitespace-nowrap">Precio</th>
-              <th className="hidden px-2 py-2 font-semibold whitespace-nowrap lg:table-cell">Dto. %</th>
-              <th className="px-2 py-2 font-semibold whitespace-nowrap">Total</th>
+              <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">Cantidad</th>
+              <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">Precio</th>
+              <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">Dto. %</th>
+              <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">Impuesto</th>
+              <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">Total</th>
               <th className="w-11 px-2 py-2" />
             </tr>
           </thead>
@@ -103,29 +111,18 @@ export function WorkOrderPartsTable({
                       {part.labor?.name ? ` · Labor: ${part.labor.name}` : ''}
                     </p>
                   </td>
-                  <td className="hidden px-2 py-1.5 xl:table-cell">
-                    <span
-                      className={
-                        part.service?.name
-                          ? 'inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground'
-                          : 'inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700'
-                      }
-                    >
-                      {part.service?.name ? part.service.name : 'Extra'}
-                    </span>
-                  </td>
                   <td className="px-2 py-1.5 text-right tabular-nums">{String(part.quantity)}</td>
                   <td className="px-2 py-1.5 text-right tabular-nums">
                     {formatCurrency(part.saleUnitPriceSnapshot ?? part.unitPriceSnapshot)}
                   </td>
-                  <td className="hidden px-2 py-1.5 text-right tabular-nums lg:table-cell">
+                  <td className="px-2 py-1.5 text-right tabular-nums">
                     {part.saleDiscountPercent != null ? `${part.saleDiscountPercent}%` : '-'}
                   </td>
                   <td className="px-2 py-1.5 text-right tabular-nums">
-                    <span className="block font-medium">{formatCurrency(part.subtotalSnapshot)}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {formatCurrency(calculateGrossFromNet(part.subtotalSnapshot, taxPercent))} IVA inc.
-                    </span>
+                    {formatDecimal(taxPercent)} %
+                  </td>
+                  <td className="px-2 py-1.5 text-right font-medium tabular-nums">
+                    {formatCurrency(calculateGrossFromNet(part.subtotalSnapshot, taxPercent))}
                   </td>
                   <td className="w-11 py-1.5 pl-0 pr-2 text-right">
                     <button
@@ -144,6 +141,11 @@ export function WorkOrderPartsTable({
                 </tr>
               )
             })}
+            <tr className="border-t bg-muted/20">
+              <td colSpan={9} className="px-2 py-2">
+                <DesktopPricingTotals totals={totals} label="Total OT" />
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>

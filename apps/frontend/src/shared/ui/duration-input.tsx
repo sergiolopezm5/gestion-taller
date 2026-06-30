@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
+import { numberInputNoSpinnerClassName } from '@/shared/lib/input-styles'
 
 function normalizeMinutes(value: string | number | null | undefined) {
   if (value === null || value === undefined || value === '') return null
@@ -17,6 +18,7 @@ export function DurationInput({
   className,
   label = 'Tiempo facturado',
   compact = false,
+  variant = 'default',
 }: {
   value: string | number | null | undefined
   onChange?: (minutes: number | null) => void
@@ -25,8 +27,11 @@ export function DurationInput({
   className?: string
   label?: string
   compact?: boolean
+  variant?: 'default' | 'table-clock'
 }) {
   const normalized = normalizeMinutes(value)
+  const isTableClock = variant === 'table-clock'
+  const hideLabels = compact || isTableClock
   const [hours, setHours] = useState(normalized === null ? '' : String(Math.floor(normalized / 60)))
   const [minutes, setMinutes] = useState(normalized === null ? '' : String(normalized % 60))
 
@@ -51,16 +56,16 @@ export function DurationInput({
   }
 
   return (
-    <fieldset className={cn(compact ? 'space-y-0' : 'space-y-1.5', className)} disabled={disabled}>
+    <fieldset className={cn(hideLabels ? 'space-y-0' : 'space-y-1.5', className)} disabled={disabled}>
       <legend className={cn(
         'text-xs font-medium uppercase tracking-wide text-muted-foreground',
-        compact && 'sr-only',
+        hideLabels && 'sr-only',
       )}>
         {label}
       </legend>
-      <div className="grid grid-cols-2 gap-2">
-        <div className={cn(!compact && 'space-y-1')}>
-          <Label className={cn('text-xs text-muted-foreground', compact && 'sr-only')}>Horas</Label>
+      <div className={cn(isTableClock ? 'flex items-center justify-center gap-1.5' : 'grid grid-cols-2 gap-2')}>
+        <div className={cn(!hideLabels && 'space-y-1')}>
+          <Label className={cn('text-xs text-muted-foreground', hideLabels && 'sr-only')}>Horas</Label>
           <Input
             type="number"
             inputMode="numeric"
@@ -68,7 +73,11 @@ export function DurationInput({
             step={1}
             placeholder="h"
             value={hours}
-            className={cn(compact && 'h-8 px-1 text-center text-xs')}
+            className={cn(
+              compact && 'h-8 px-1 text-center text-xs',
+              isTableClock && 'h-9 w-12 bg-muted/30 px-1 text-center text-sm tabular-nums',
+              isTableClock && numberInputNoSpinnerClassName,
+            )}
             onChange={(event) => {
               const next = event.target.value
               setHours(next)
@@ -77,8 +86,11 @@ export function DurationInput({
             onBlur={() => emit(hours, minutes, true)}
           />
         </div>
-        <div className={cn(!compact && 'space-y-1')}>
-          <Label className={cn('text-xs text-muted-foreground', compact && 'sr-only')}>Minutos</Label>
+        {isTableClock ? (
+          <span aria-hidden="true" className="font-semibold text-muted-foreground">:</span>
+        ) : null}
+        <div className={cn(!hideLabels && 'space-y-1')}>
+          <Label className={cn('text-xs text-muted-foreground', hideLabels && 'sr-only')}>Minutos</Label>
           <Input
             type="number"
             inputMode="numeric"
@@ -87,7 +99,11 @@ export function DurationInput({
             step={1}
             placeholder="min"
             value={minutes}
-            className={cn(compact && 'h-8 px-1 text-center text-xs')}
+            className={cn(
+              compact && 'h-8 px-1 text-center text-xs',
+              isTableClock && 'h-9 w-12 bg-muted/30 px-1 text-center text-sm tabular-nums',
+              isTableClock && numberInputNoSpinnerClassName,
+            )}
             onChange={(event) => {
               const raw = event.target.value
               const next = raw === '' ? '' : String(Math.min(59, Math.max(0, Number(raw))))

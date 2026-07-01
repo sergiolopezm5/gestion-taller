@@ -28,6 +28,7 @@ describe('TimeEntriesService', () => {
     },
     user: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
     $transaction: jest.fn(),
   };
@@ -38,6 +39,7 @@ describe('TimeEntriesService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    prismaMock.user.findMany.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -67,6 +69,169 @@ describe('TimeEntriesService', () => {
     );
   });
 
+  it('returns a complete tenant-safe daily history with aggregates', async () => {
+    prismaMock.timeEntry.findMany.mockResolvedValue([
+      {
+        id: 'te-1',
+        tenantId: 'tenant-1',
+        workOrderId: 'wo-1',
+        userId: 'user-1',
+        workOrderServiceId: 'srv-1',
+        startedAt: new Date('2026-07-01T22:30:00.000Z'),
+        finishedAt: new Date('2026-07-02T00:30:00.000Z'),
+        notes: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        user: {
+          id: 'user-1',
+          email: 'mecanico@taller.test',
+          displayName: 'Mecánico Uno',
+          role: Role.MECHANIC,
+        },
+        workOrder: {
+          id: 'wo-1',
+          internalNumber: 'OT-1',
+          vehicleId: 'vehicle-1',
+          vehiclePlateText: null,
+          vehicle: { plate: '1234ABC', brand: 'Seat', model: 'León' },
+          customer: { name: 'Cliente' },
+        },
+        workOrderService: { id: 'srv-1', name: 'Revisión' },
+      },
+    ]);
+
+    const result = await service.history('tenant-1', 'admin-1', Role.ADMIN, {
+      from: '2026-07-01T00:00:00.000Z',
+      to: '2026-07-02T00:00:00.000Z',
+    });
+
+    expect(prismaMock.timeEntry.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId: 'tenant-1',
+          startedAt: {
+            gte: new Date('2026-07-01T00:00:00.000Z'),
+            lt: new Date('2026-07-02T00:00:00.000Z'),
+          },
+          finishedAt: { not: null },
+        }),
+      }),
+    );
+    expect(result.totalSeconds).toBe(7200);
+    expect(result.totalsByMechanic).toEqual([
+      expect.objectContaining({ userId: 'user-1', totalSeconds: 7200 }),
+    ]);
+    expect(result.totalsByWorkOrder).toEqual([
+      expect.objectContaining({ workOrderId: 'wo-1', totalSeconds: 7200 }),
+    ]);
+  });
+
+  it('forces mechanics to their own history even when another user is requested', async () => {
+    prismaMock.timeEntry.findMany.mockResolvedValue([]);
+
+    await service.history('tenant-1', 'mechanic-1', Role.MECHANIC, {
+      from: '2026-07-01T00:00:00.000Z',
+      to: '2026-07-02T00:00:00.000Z',
+      userId: 'other-user',
+    });
+
+    expect(prismaMock.timeEntry.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId: 'tenant-1',
+          userId: 'mechanic-1',
+        }),
+      }),
+    );
+  });
+
+  it('keeps vehicle history inside the current tenant relation', async () => {
+    prismaMock.timeEntry.findMany.mockResolvedValue([]);
+
+    await service.history('tenant-1', 'admin-1', Role.ADMIN, {
+      from: '2026-07-01T00:00:00.000Z',
+      to: '2026-07-02T00:00:00.000Z',
+      vehicleId: '11111111-1111-4111-8111-111111111111',
+    });
+
+    expect(prismaMock.timeEntry.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          workOrder: {
+            is: {
+              tenantId: 'tenant-1',
+              vehicleId: '11111111-1111-4111-8111-111111111111',
+            },
+          },
+        }),
+      }),
+    );
+  });
+
+  it('builds available work orders from the tenant day without active management filters', async () => {
+    prismaMock.timeEntry.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          workOrderId: 'wo-available',
+          workOrder: {
+            internalNumber: '42',
+            vehiclePlateText: null,
+            vehicle: { plate: '1234ABC', brand: 'Seat', model: 'León' },
+          },
+        },
+      ] as never);
+
+    const result = await service.history('tenant-1', 'admin-1', Role.ADMIN, {
+      from: '2026-07-01T00:00:00.000Z',
+      to: '2026-07-02T00:00:00.000Z',
+      workOrderId: 'wo-filtered',
+      userId: 'mechanic-filtered',
+    });
+
+    const availabilityQuery = prismaMock.timeEntry.findMany.mock.calls[1][0];
+    expect(availabilityQuery.where).toEqual({
+      tenantId: 'tenant-1',
+      startedAt: {
+        gte: new Date('2026-07-01T00:00:00.000Z'),
+        lt: new Date('2026-07-02T00:00:00.000Z'),
+      },
+      finishedAt: { not: null },
+    });
+    expect(result.availableWorkOrders).toEqual([
+      {
+        workOrderId: 'wo-available',
+        internalNumber: '42',
+        vehicleLabel: '1234ABC · Seat León',
+      },
+    ]);
+  });
+
+  it('limits available work orders to the authenticated mechanic', async () => {
+    prismaMock.timeEntry.findMany.mockResolvedValue([]);
+
+    await service.history('tenant-1', 'mechanic-1', Role.MECHANIC, {
+      from: '2026-07-01T00:00:00.000Z',
+      to: '2026-07-02T00:00:00.000Z',
+    });
+
+    expect(prismaMock.timeEntry.findMany.mock.calls[1][0].where).toEqual(
+      expect.objectContaining({
+        tenantId: 'tenant-1',
+        userId: 'mechanic-1',
+      }),
+    );
+  });
+
+  it('rejects history ranges longer than a local day', async () => {
+    await expect(
+      service.history('tenant-1', 'admin-1', Role.ADMIN, {
+        from: '2026-07-01T00:00:00.000Z',
+        to: '2026-07-02T03:00:01.000Z',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('requires a service for new self-started time entries', async () => {
     await expect(
       service.startOwn('tenant-1', 'user-1', {
@@ -86,7 +251,9 @@ describe('TimeEntriesService', () => {
         },
         timeEntry: {
           findFirst: jest.fn().mockResolvedValue(null),
-          create: jest.fn().mockResolvedValue({ id: 'te-1', workOrderId: 'wo-1' }),
+          create: jest
+            .fn()
+            .mockResolvedValue({ id: 'te-1', workOrderId: 'wo-1' }),
           update: jest.fn(),
         },
       }),
@@ -125,7 +292,9 @@ describe('TimeEntriesService', () => {
           findFirst: jest.fn(),
         },
         timeEntry: {
-          update: jest.fn().mockResolvedValue({ id: 'te-1', workOrderServiceId: null }),
+          update: jest
+            .fn()
+            .mockResolvedValue({ id: 'te-1', workOrderServiceId: null }),
         },
       }),
     );

@@ -10,15 +10,18 @@ import { TenantPrisma } from '../prisma/tenant-prisma';
 import { StartOwnEntryDto } from './dto/start-own-entry.dto';
 import { AdminCreateEntryDto } from './dto/admin-create-entry.dto';
 import { UpdateEntryDto } from './dto/update-entry.dto';
+import { TimeEntryHistoryQueryDto } from './dto/time-entry-history-query.dto';
 import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
 import { assertWorkOrderEditable } from '../work-orders/lib/work-order-edit-guard';
 
 const ENTRY_INCLUDE = {
-  user: { select: { id: true, email: true, role: true } },
+  user: { select: { id: true, email: true, displayName: true, role: true } },
   workOrder: {
     select: {
       id: true,
       internalNumber: true,
+      vehicleId: true,
+      vehiclePlateText: true,
       vehicle: { select: { plate: true, brand: true, model: true } },
       customer: { select: { name: true } },
     },
@@ -81,6 +84,177 @@ export class TimeEntriesService {
     });
   }
 
+  async history(
+    tenantId: string,
+    currentUserId: string,
+    currentRole: Role,
+    query: TimeEntryHistoryQueryDto,
+  ) {
+    const { from, to } = this.resolveHistoryRange(query);
+    const canManage = MANAGEMENT_ROLES.includes(currentRole);
+    const effectiveUserId = canManage ? query.userId : currentUserId;
+
+    const where: Prisma.TimeEntryWhereInput = {
+      tenantId,
+      startedAt: { gte: from, lt: to },
+      finishedAt: { not: null },
+      ...(effectiveUserId ? { userId: effectiveUserId } : {}),
+      ...(query.workOrderId ? { workOrderId: query.workOrderId } : {}),
+      ...(query.vehicleId
+        ? {
+            workOrder: {
+              is: { tenantId, vehicleId: query.vehicleId },
+            },
+          }
+        : {}),
+    };
+
+    const availableWorkOrdersWhere: Prisma.TimeEntryWhereInput = {
+      tenantId,
+      startedAt: { gte: from, lt: to },
+      finishedAt: { not: null },
+      ...(canManage ? {} : { userId: currentUserId }),
+    };
+
+    const [rawEntries, mechanics, availableWorkOrderEntries] =
+      await Promise.all([
+        this.prisma.timeEntry.findMany({
+          where,
+          include: ENTRY_INCLUDE,
+          orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
+        }),
+        this.prisma.user.findMany({
+          where: {
+            tenantId,
+            OR: [
+              { role: { in: CAN_CLOCK_IN_ROLES } },
+              { timeEntries: { some: { tenantId } } },
+            ],
+            ...(canManage ? {} : { id: currentUserId }),
+          },
+          select: {
+            id: true,
+            email: true,
+            displayName: true,
+            role: true,
+          },
+          orderBy: [{ displayName: 'asc' }, { email: 'asc' }],
+        }),
+        this.prisma.timeEntry.findMany({
+          where: availableWorkOrdersWhere,
+          select: {
+            workOrderId: true,
+            workOrder: {
+              select: {
+                internalNumber: true,
+                vehiclePlateText: true,
+                vehicle: {
+                  select: { plate: true, brand: true, model: true },
+                },
+              },
+            },
+          },
+          distinct: ['workOrderId'],
+          orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
+        }),
+      ]);
+
+    const entries = rawEntries.map((entry) => ({
+      ...entry,
+      durationSeconds: this.durationSeconds(entry.startedAt, entry.finishedAt),
+    }));
+
+    const totalsByMechanic = Array.from(
+      entries.reduce((totals, entry) => {
+        const current = totals.get(entry.userId);
+        totals.set(entry.userId, {
+          userId: entry.userId,
+          displayName: entry.user.displayName,
+          email: entry.user.email,
+          totalSeconds: (current?.totalSeconds ?? 0) + entry.durationSeconds,
+        });
+        return totals;
+      }, new Map<string, { userId: string; displayName: string | null; email: string; totalSeconds: number }>()),
+    ).map(([, total]) => total);
+
+    const totalsByWorkOrder = Array.from(
+      entries.reduce((totals, entry) => {
+        const current = totals.get(entry.workOrderId);
+        totals.set(entry.workOrderId, {
+          workOrderId: entry.workOrderId,
+          internalNumber: entry.workOrder.internalNumber,
+          vehicleLabel: this.getVehicleLabel(entry.workOrder),
+          totalSeconds: (current?.totalSeconds ?? 0) + entry.durationSeconds,
+        });
+        return totals;
+      }, new Map<string, { workOrderId: string; internalNumber: string; vehicleLabel: string; totalSeconds: number }>()),
+    ).map(([, total]) => total);
+
+    return {
+      from: from.toISOString(),
+      to: to.toISOString(),
+      entries,
+      totalSeconds: entries.reduce(
+        (total, entry) => total + entry.durationSeconds,
+        0,
+      ),
+      totalsByMechanic,
+      totalsByWorkOrder,
+      mechanics,
+      availableWorkOrders: availableWorkOrderEntries.map((entry) => ({
+        workOrderId: entry.workOrderId,
+        internalNumber: entry.workOrder.internalNumber,
+        vehicleLabel: this.getVehicleLabel(entry.workOrder),
+      })),
+      filters: {
+        workOrderId: query.workOrderId ?? null,
+        vehicleId: query.vehicleId ?? null,
+        userId: effectiveUserId ?? null,
+      },
+    };
+  }
+
+  private resolveHistoryRange(query: TimeEntryHistoryQueryDto) {
+    const from = new Date(query.from);
+    const to = new Date(query.to);
+    const durationMs = to.getTime() - from.getTime();
+
+    if (
+      Number.isNaN(from.getTime()) ||
+      Number.isNaN(to.getTime()) ||
+      durationMs <= 0 ||
+      durationMs > 26 * 60 * 60 * 1000
+    ) {
+      throw new BadRequestException('Invalid daily history range');
+    }
+
+    return { from, to };
+  }
+
+  private durationSeconds(startedAt: Date, finishedAt: Date | null) {
+    if (!finishedAt) return 0;
+    return Math.max(
+      0,
+      Math.floor((finishedAt.getTime() - startedAt.getTime()) / 1000),
+    );
+  }
+
+  private getVehicleLabel(workOrder: {
+    vehiclePlateText: string | null;
+    vehicle: {
+      plate: string;
+      brand: string | null;
+      model: string | null;
+    } | null;
+  }) {
+    const plate =
+      workOrder.vehicle?.plate ?? workOrder.vehiclePlateText ?? 'Sin matrícula';
+    const model = [workOrder.vehicle?.brand, workOrder.vehicle?.model]
+      .filter(Boolean)
+      .join(' ');
+    return model ? `${plate} · ${model}` : plate;
+  }
+
   async startOwn(tenantId: string, userId: string, dto: StartOwnEntryDto) {
     if (!dto.workOrderServiceId) {
       throw new BadRequestException('workOrderServiceId is required');
@@ -97,7 +271,12 @@ export class TimeEntriesService {
         tx,
       );
 
-      const stoppedEntry = await this.autoStopRunning(tenantId, userId, tx, createdAt);
+      const stoppedEntry = await this.autoStopRunning(
+        tenantId,
+        userId,
+        tx,
+        createdAt,
+      );
 
       const entry = await tx.timeEntry.create({
         data: {
@@ -273,7 +452,10 @@ export class TimeEntriesService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      if (dto.workOrderServiceId !== undefined && dto.workOrderServiceId !== null) {
+      if (
+        dto.workOrderServiceId !== undefined &&
+        dto.workOrderServiceId !== null
+      ) {
         await this.ensureServiceBelongsToWorkOrder(
           tenantId,
           entry.workOrderId,
@@ -364,3 +546,7 @@ export class TimeEntriesService {
     if (!service) throw new NotFoundException('Work order service not found');
   }
 }
+
+export type TimeEntryHistoryResult = Awaited<
+  ReturnType<TimeEntriesService['history']>
+>;

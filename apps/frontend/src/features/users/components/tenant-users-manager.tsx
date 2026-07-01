@@ -44,12 +44,14 @@ import { EmptyState, ErrorState, LoadingState } from "@/shared/ui/states";
 import { cn } from "@/lib/utils";
 
 type UserFormState = {
+  displayName: string;
   email: string;
   password: string;
   role: CreateTenantUserDto["role"];
 };
 
 const DEFAULT_FORM: UserFormState = {
+  displayName: "",
   email: "",
   password: "",
   role: "ADMIN",
@@ -168,6 +170,7 @@ export function TenantUsersManager() {
   const openEditDialog = (selectedUser: TenantUser) => {
     setEditingUser(selectedUser);
     setForm({
+      displayName: selectedUser.displayName ?? "",
       email: selectedUser.email,
       password: "",
       role: selectedUser.role,
@@ -182,6 +185,7 @@ export function TenantUsersManager() {
       updateUserMutation.mutate({
         userId: editingUser.id,
         payload: {
+          displayName: form.displayName.trim(),
           email: form.email.trim(),
           role: form.role,
         },
@@ -190,6 +194,7 @@ export function TenantUsersManager() {
     }
 
     createUserMutation.mutate({
+      displayName: form.displayName.trim() || undefined,
       email: form.email.trim(),
       password: form.password,
       role: form.role,
@@ -252,7 +257,7 @@ export function TenantUsersManager() {
               <table className="min-w-full text-sm">
                 <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3 font-medium">Email</th>
+                    <th className="px-4 py-3 font-medium">Usuario</th>
                     <th className="px-4 py-3 font-medium">Rol</th>
                     <th className="px-4 py-3 font-medium">Creado</th>
                     <th className="px-4 py-3 text-right font-medium">
@@ -269,8 +274,13 @@ export function TenantUsersManager() {
                         <td className="px-4 py-3">
                           <div className="space-y-1">
                             <p className="font-medium text-foreground">
-                              {tenantUser.email}
+                              {tenantUser.displayName || tenantUser.email}
                             </p>
+                            {tenantUser.displayName ? (
+                              <p className="text-xs text-muted-foreground">
+                                {tenantUser.email}
+                              </p>
+                            ) : null}
                             {isCurrentUser ? (
                               <p className="text-xs text-muted-foreground">
                                 Tu sesión actual
@@ -341,6 +351,27 @@ export function TenantUsersManager() {
           </DialogHeader>
 
           <form className="space-y-4 px-6 py-5" onSubmit={handleSubmit}>
+            <div className="space-y-1">
+              <label
+                className="text-sm font-medium"
+                htmlFor="tenant-user-display-name"
+              >
+                Nombre visible (opcional)
+              </label>
+              <Input
+                id="tenant-user-display-name"
+                value={form.displayName}
+                maxLength={120}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    displayName: event.target.value,
+                  }))
+                }
+                placeholder="Nombre y apellidos"
+              />
+            </div>
+
             <div className="space-y-1">
               <label
                 className="text-sm font-medium"

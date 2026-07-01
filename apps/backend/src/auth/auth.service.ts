@@ -13,7 +13,12 @@ export class AuthService {
     private jwtService: JwtService,
   ) {}
 
-  async register(email: string, password: string, workshopName: string) {
+  async register(
+    email: string,
+    password: string,
+    workshopName: string,
+    displayName?: string,
+  ) {
     const existing = await this.usersService.findByEmail(email);
     if (existing) {
       throw new Error('User already exists');
@@ -27,9 +32,10 @@ export class AuthService {
       passwordHash,
       tenantId: tenant.id,
       role: Role.SUPERADMIN,
+      displayName: displayName?.trim() || undefined,
     });
 
-    return { id: user.id, email: user.email };
+    return { id: user.id, email: user.email, displayName: user.displayName };
   }
 
   async login(email: string, password: string) {

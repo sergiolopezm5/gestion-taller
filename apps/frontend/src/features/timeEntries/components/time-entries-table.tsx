@@ -12,6 +12,11 @@ import type { TimeEntry } from "../model/types";
 import { EntryDuration } from "./entry-duration";
 import { useIsMobile } from "@/shared/hooks/use-is-mobile";
 import { formatElapsedSeconds } from "../hooks/use-live-duration";
+import {
+  getTimeEntryUserLabel,
+  getTimeEntryVehicleLabel,
+  getTimeEntryWorkOrderLabel,
+} from "../lib/time-entry-display";
 
 export function TimeEntriesTable({
   entries,
@@ -24,7 +29,7 @@ export function TimeEntriesTable({
 }: {
   entries: TimeEntry[];
   showActions?: boolean;
-  variant?: "full" | "service";
+  variant?: "full" | "service" | "history";
   onEdit?: (entry: TimeEntry) => void;
   onSelect?: (entry: TimeEntry) => void;
   embedded?: boolean;
@@ -77,7 +82,7 @@ export function TimeEntriesTable({
     const ok = await confirm({
       tone: "warning",
       title: "Parar ticaje",
-      description: `¿Confirmas que quieres parar el ticaje de ${entry.user.email}?`,
+      description: `¿Confirmas que quieres parar el ticaje de ${getTimeEntryUserLabel(entry)}?`,
       confirmAction: { label: "Parar" },
     });
     if (!ok) return;
@@ -103,18 +108,20 @@ export function TimeEntriesTable({
     );
   }
 
-  if (isMobile && (variant === "service" || variant === "full")) {
+  if (isMobile && (variant === "service" || variant === "full" || variant === "history")) {
     const mobileGridClass =
-      variant === "full"
+      variant === "history"
+        ? "grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_auto]"
+        : variant === "full"
         ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)_auto]"
         : "grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_auto]";
 
     return (
       <div className={embedded ? "bg-white" : "overflow-hidden rounded-xl border bg-white"}>
         <div className={`grid ${mobileGridClass} gap-2 border-b bg-muted/20 px-3 py-2 text-xs font-semibold text-muted-foreground`}>
-          <span>Mecánico</span>
+          {variant === "history" ? <span>OT / Vehículo</span> : <span>Mecánico</span>}
           {variant === "full" ? <span>Servicio</span> : null}
-          <span>Inicio</span>
+          {variant === "history" ? <span>Mecánico</span> : <span>Inicio</span>}
           <span>Duración</span>
         </div>
         <div className="divide-y">
@@ -125,14 +132,20 @@ export function TimeEntriesTable({
               className={`grid min-h-12 w-full ${mobileGridClass} items-center gap-2 px-3 py-2 text-left text-sm active:bg-muted/30`}
               onClick={() => onSelect?.(entry)}
             >
-              <span className="truncate font-medium">{entry.user.email}</span>
+              <span className="truncate font-medium">
+                {variant === "history"
+                  ? getTimeEntryWorkOrderLabel(entry)
+                  : getTimeEntryUserLabel(entry)}
+              </span>
               {variant === "full" ? (
                 <span className="truncate text-xs text-muted-foreground">
                   {entry.workOrderService?.name ?? "—"}
                 </span>
               ) : null}
-              <span className="min-w-0 text-xs tabular-nums text-muted-foreground">
-                {formatDateTime(entry.startedAt)}
+              <span className="min-w-0 truncate text-xs text-muted-foreground">
+                {variant === "history"
+                  ? getTimeEntryUserLabel(entry)
+                  : formatDateTime(entry.startedAt)}
               </span>
               <span className="whitespace-nowrap text-xs tabular-nums">
                 <EntryDuration startedAt={entry.startedAt} finishedAt={entry.finishedAt} />
@@ -158,8 +171,11 @@ export function TimeEntriesTable({
         <table className="w-full text-sm">
           <thead className="bg-muted/30 text-left">
             <tr>
+              {variant === "history" ? (
+                <th className="px-3 py-2 font-semibold whitespace-nowrap text-muted-foreground">OT / Vehículo</th>
+              ) : null}
               <th className="px-3 py-2 font-semibold whitespace-nowrap text-muted-foreground">Mecánico</th>
-              {variant === "full" && (
+              {(variant === "full" || variant === "history") && (
                 <>
                   <th className="px-3 py-2 font-semibold whitespace-nowrap text-muted-foreground">Servicio</th>
                 </>
@@ -173,10 +189,16 @@ export function TimeEntriesTable({
           <tbody>
             {entries.map((entry) => (
               <tr key={entry.id} className="group border-t transition-colors hover:bg-muted/20">
+                {variant === "history" ? (
+                  <td className="px-3 py-2">
+                    <p className="font-medium">#{entry.workOrder.internalNumber}</p>
+                    <p className="text-xs text-muted-foreground">{getTimeEntryVehicleLabel(entry)}</p>
+                  </td>
+                ) : null}
                 <td className="px-3 py-2 font-medium">
-                  {entry.user.email}
+                  {getTimeEntryUserLabel(entry)}
                 </td>
-                {variant === "full" && (
+                {(variant === "full" || variant === "history") && (
                   <>
                     <td className="px-3 py-2 text-muted-foreground">
                       {entry.workOrderService?.name ?? "—"}
@@ -240,10 +262,14 @@ export function TimeEntriesTable({
             ))}
             {showTotal ? (
               <tr className="border-t bg-muted/20 font-semibold">
-                <td colSpan={variant === "full" ? 3 : 2} className="px-3 py-2" />
-                <td className="px-3 py-2">
-                  Total
-                </td>
+                {variant === "history" ? (
+                  <td colSpan={5} className="px-3 py-2 text-right">Total</td>
+                ) : (
+                  <>
+                    <td colSpan={variant === "full" ? 3 : 2} className="px-3 py-2" />
+                    <td className="px-3 py-2">Total</td>
+                  </>
+                )}
                 <td className="px-3 py-2 tabular-nums">
                   {formatElapsedSeconds(totalSeconds)}
                 </td>

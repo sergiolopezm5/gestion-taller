@@ -19,6 +19,7 @@ import { TimeEntriesTable } from "./time-entries-table";
 import { StartTimerModal } from "./start-timer-modal";
 import { AdminCreateEntryDialog } from "./admin-create-entry-dialog";
 import { EntryDuration } from "./entry-duration";
+import { getTimeEntryUserLabel } from "../lib/time-entry-display";
 
 const CAN_CLOCK_IN_ROLES = ["MECHANIC", "ADMIN", "SUPERADMIN"] as const;
 const CAN_MANAGE_ROLES = [
@@ -82,7 +83,7 @@ export function WorkOrderTimeEntriesTab({
     const accepted = await confirm({
       tone: "warning",
       title: "Parar ticaje",
-      description: `¿Confirmas que quieres parar el ticaje de ${entry.user.email}?`,
+      description: `¿Confirmas que quieres parar el ticaje de ${getTimeEntryUserLabel(entry)}?`,
       confirmAction: { label: "Parar" },
     });
     if (accepted) stopMutation.mutate(entry.id);
@@ -195,7 +196,7 @@ export function WorkOrderTimeEntriesTab({
       >
         {selectedEntry ? (
           <div className="grid grid-cols-2 gap-4">
-            <DetailField label="Mecánico">{selectedEntry.user.email}</DetailField>
+            <DetailField label="Mecánico">{getTimeEntryUserLabel(selectedEntry)}</DetailField>
             <DetailField label="Estado">
               {selectedEntry.finishedAt ? "Finalizado" : <span className="text-emerald-700">Activo</span>}
             </DetailField>

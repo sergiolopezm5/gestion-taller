@@ -21,6 +21,7 @@ import { EntryDuration } from "./entry-duration";
 import { TimeEntriesTable } from "./time-entries-table";
 import { RunningTimerIcon } from "./running-timer-icon";
 import { useMyActiveTimeEntry } from "../hooks/use-my-active-time-entry";
+import { getTimeEntryUserLabel } from "../lib/time-entry-display";
 
 const CAN_MANAGE_ROLES = [
   "RECEPTIONIST",
@@ -305,7 +306,7 @@ export function ServiceTimeEntriesSection({
       >
         {selectedEntry ? (
           <div className="grid grid-cols-2 gap-4">
-            <DetailField label="Mecánico">{selectedEntry.user.email}</DetailField>
+            <DetailField label="Mecánico">{getTimeEntryUserLabel(selectedEntry)}</DetailField>
             <DetailField label="Estado">
               {selectedEntry.finishedAt ? "Finalizado" : <span className="text-emerald-700">Activo</span>}
             </DetailField>

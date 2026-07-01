@@ -19,6 +19,32 @@ type RequestOptions = Omit<RequestInit, 'body'> & {
 }
 
 export async function httpRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await performRequest(path, options)
+  const text = await response.text()
+  const payload = text ? (safeJsonParse(text) ?? text) : undefined
+
+  if (!response.ok) {
+    const message = extractPayloadMessage(payload) || `Request failed with status ${response.status}`
+    throw new ApiError(message, response.status, payload)
+  }
+
+  return (payload as T) ?? ({} as T)
+}
+
+export async function httpBlobRequest(path: string, options: RequestOptions = {}): Promise<Blob> {
+  const response = await performRequest(path, options)
+
+  if (!response.ok) {
+    const text = await response.text()
+    const payload = text ? (safeJsonParse(text) ?? text) : undefined
+    const message = extractPayloadMessage(payload) || `Request failed with status ${response.status}`
+    throw new ApiError(message, response.status, payload)
+  }
+
+  return response.blob()
+}
+
+async function performRequest(path: string, options: RequestOptions) {
   const { auth = true, body, headers, ...rest } = options
 
   const requestHeaders = new Headers(headers)
@@ -33,21 +59,12 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
     }
   }
 
-  const response = await fetch(`${env.apiBaseUrl}${path}`, {
+  return fetch(`${env.apiBaseUrl}${path}`, {
     ...rest,
     headers: requestHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
 
-  const text = await response.text()
-  const payload = text ? (safeJsonParse(text) ?? text) : undefined
-
-  if (!response.ok) {
-    const message = extractPayloadMessage(payload) || `Request failed with status ${response.status}`
-    throw new ApiError(message, response.status, payload)
-  }
-
-  return (payload as T) ?? ({} as T)
 }
 
 function safeJsonParse(value: string) {

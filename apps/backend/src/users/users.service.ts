@@ -87,6 +87,7 @@ export class UsersService {
 
   createUser(data: {
     email: string;
+    displayName?: string;
     passwordHash: string;
     tenantId: string;
     role: Role;
@@ -94,6 +95,7 @@ export class UsersService {
     return this.prisma.user.create({
       data: {
         email: data.email,
+        displayName: data.displayName,
         password: data.passwordHash,
         tenantId: data.tenantId,
         role: data.role,
@@ -107,6 +109,7 @@ export class UsersService {
       select: {
         id: true,
         email: true,
+        displayName: true,
         role: true,
         createdAt: true,
       },
@@ -122,6 +125,7 @@ export class UsersService {
     return this.prisma.user.create({
       data: {
         email: dto.email,
+        displayName: dto.displayName?.trim() || null,
         password: passwordHash,
         tenantId,
         role: dto.role,
@@ -129,6 +133,7 @@ export class UsersService {
       select: {
         id: true,
         email: true,
+        displayName: true,
         role: true,
         createdAt: true,
       },
@@ -158,11 +163,16 @@ export class UsersService {
       where: { id: user.id },
       data: {
         email: dto.email,
+        displayName:
+          dto.displayName === undefined
+            ? undefined
+            : dto.displayName.trim() || null,
         role: dto.role,
       },
       select: {
         id: true,
         email: true,
+        displayName: true,
         role: true,
         createdAt: true,
       },
@@ -218,6 +228,7 @@ export class UsersService {
       select: {
         id: true,
         email: true,
+        displayName: true,
         role: true,
       },
       orderBy: [{ role: 'asc' }, { email: 'asc' }],

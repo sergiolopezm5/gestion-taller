@@ -1,10 +1,39 @@
-import { httpRequest } from "@/shared/api/http-client";
+import { httpBlobRequest, httpRequest } from "@/shared/api/http-client";
 import type {
   TimeEntry,
   StartOwnEntryPayload,
   AdminCreateEntryPayload,
   UpdateEntryPayload,
+  TimeEntryHistoryParams,
+  TimeEntryHistoryResponse,
 } from "../model/types";
+
+function historyQuery(params: TimeEntryHistoryParams) {
+  const query = new URLSearchParams({
+    from: params.from,
+    to: params.to,
+    date: params.date,
+    timeZone: params.timeZone,
+  });
+  if (params.workOrderId) query.set("workOrderId", params.workOrderId);
+  if (params.vehicleId) query.set("vehicleId", params.vehicleId);
+  if (params.userId) query.set("userId", params.userId);
+  return query.toString();
+}
+
+export function getTimeEntryHistoryRequest(params: TimeEntryHistoryParams) {
+  return httpRequest<TimeEntryHistoryResponse>(
+    `/time-entries/history?${historyQuery(params)}`,
+  );
+}
+
+export function getTimeEntryHistoryReportRequest(
+  params: TimeEntryHistoryParams,
+) {
+  return httpBlobRequest(
+    `/time-entries/history/report?${historyQuery(params)}`,
+  );
+}
 
 export function getTimeEntriesRequest(params?: Record<string, string>) {
   const qs = params ? "?" + new URLSearchParams(params).toString() : "";

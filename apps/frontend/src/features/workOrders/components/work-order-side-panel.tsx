@@ -1026,7 +1026,7 @@ export function WorkOrderSidePanel(props: Props) {
                   <option value="">Sin asignar</option>
                   {(assignableUsersQuery.data ?? []).map((user) => (
                     <option key={user.id} value={user.id}>
-                      {user.email} ({user.role})
+                      {user.displayName?.trim() || user.email} ({user.role})
                     </option>
                   ))}
                 </select>

@@ -8,23 +8,27 @@ export type AssignableUserRole = Extract<
 export type AssignableUser = {
   id: string;
   email: string;
+  displayName: string | null;
   role: AssignableUserRole;
 };
 
 export type TenantUser = {
   id: string;
   email: string;
+  displayName: string | null;
   role: UserRole;
   createdAt: string;
 };
 
 export type CreateTenantUserDto = {
+  displayName?: string;
   email: string;
   password: string;
   role: UserRole;
 };
 
 export type UpdateTenantUserDto = {
+  displayName?: string;
   email?: string;
   role?: UserRole;
 };

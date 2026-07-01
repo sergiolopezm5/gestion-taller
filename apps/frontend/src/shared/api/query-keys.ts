@@ -111,6 +111,8 @@ export const queryKeys = {
     ["work-order-inspection-summary", workOrderId, inspectionId] as const,
   timeEntries: (params?: Record<string, string>) =>
     ["time-entries", params ?? {}] as const,
+  timeEntryHistory: (params: Record<string, string | undefined>) =>
+    ["time-entries", "history", params] as const,
   workOrderTimeEntries: (workOrderId: string) =>
     ["time-entries", { workOrderId }] as const,
   serviceTimeEntries: (workOrderServiceId: string) =>

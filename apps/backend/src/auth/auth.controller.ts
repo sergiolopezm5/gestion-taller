@@ -9,7 +9,12 @@ export class AuthController {
 
   @Post('register')
   register(@Body() dto: RegisterDto) {
-    return this.authService.register(dto.email, dto.password, dto.workshopName);
+    return this.authService.register(
+      dto.email,
+      dto.password,
+      dto.workshopName,
+      dto.displayName,
+    );
   }
 
   @Post('login')

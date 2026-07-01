@@ -12,7 +12,7 @@ import { ActiveTimerWidget } from "../components/active-timer-widget";
 import { StartTimerModal } from "../components/start-timer-modal";
 import { ActiveEntriesList } from "../components/active-entries-list";
 import { AdminCreateEntryDialog } from "../components/admin-create-entry-dialog";
-import { TimeEntriesTable } from "../components/time-entries-table";
+import { TimeEntryHistory } from "../components/time-entry-history";
 import { ListPageHeader } from "@/shared/ui/list-page-header";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { useMobileCreateActions } from "@/shared/ui/app-shell/mobile-create-actions";
@@ -55,12 +55,6 @@ export function TimeTrackingPage() {
     refetchInterval: 15_000,
   });
 
-  const allEntriesQuery = useQuery({
-    queryKey: queryKeys.timeEntries(),
-    queryFn: () => getTimeEntriesRequest(),
-    enabled: canManage(role) && !canClockIn(role),
-  });
-
   const myEntries = myEntriesQuery.data ?? [];
   const myActiveEntry = myEntries.find((e) => !e.finishedAt && e.userId === user?.userId) ?? null;
   const canStartNow = canClockIn(role) && !myActiveEntry;
@@ -96,8 +90,8 @@ export function TimeTrackingPage() {
     if (unsupportedRequest) clearCreateIntent();
   }, [clearCreateIntent, unsupportedRequest]);
 
-  const isLoading = myEntriesQuery.isLoading || allEntriesQuery.isLoading;
-  const isError = myEntriesQuery.isError || allEntriesQuery.isError;
+  const isLoading = myEntriesQuery.isLoading;
+  const isError = myEntriesQuery.isError;
 
   if (isLoading) return <LoadingState />;
   if (isError) return <ErrorState message="Error al cargar los ticajes" />;
@@ -170,21 +164,9 @@ export function TimeTrackingPage() {
           </section>
         )}
 
-        {/* History */}
-        <section className="space-y-3">
-          <h2 className="text-base font-semibold">
-            {canManage(role) ? "Historial de ticajes" : "Mis ticajes"}
-          </h2>
-          <TimeEntriesTable
-            entries={
-              canManage(role)
-                ? (allEntriesQuery.data ?? myEntries)
-                : myEntries.filter((e) => e.finishedAt)
-            }
-            showActions={canManage(role)}
-            onEdit={canManage(role) ? (e) => setEditingEntry(e) : undefined}
-          />
-        </section>
+        <TimeEntryHistory
+          onEdit={canManage(role) ? (entry) => setEditingEntry(entry) : undefined}
+        />
       </div>
 
       {/* Modals */}

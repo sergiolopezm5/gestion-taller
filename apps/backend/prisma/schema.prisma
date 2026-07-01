@@ -73,12 +73,13 @@ model Tenant {
 }
 
 model User {
-  id       String @id @default(uuid())
-  email    String @unique
-  password String
-  role     Role   @default(ADMIN)
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  id          String  @id @default(uuid())
+  email       String  @unique
+  displayName String?
+  password    String
+  role        Role    @default(ADMIN)
+  tenantId    String
+  tenant      Tenant  @relation(fields: [tenantId], references: [id])
 
   timeEntries                   TimeEntry[]
   appointmentsCreated           Appointment[]
@@ -368,6 +369,7 @@ model TimeEntry {
   @@index([tenantId, workOrderServiceId])
   @@index([tenantId, userId])
   @@index([tenantId, finishedAt])
+  @@index([tenantId, startedAt])
 }
 
 enum AgendaMode {

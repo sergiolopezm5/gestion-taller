@@ -14,15 +14,71 @@ export type TimeEntry = {
   user: {
     id: string;
     email: string;
+    displayName: string | null;
     role: UserRole;
   };
   workOrder: {
     id: string;
     internalNumber: string;
-    vehicle: { plate: string; brand: string | null; model: string | null } | null;
+    vehicleId: string | null;
+    vehiclePlateText: string | null;
+    vehicle: {
+      plate: string;
+      brand: string | null;
+      model: string | null;
+    } | null;
     customer: { name: string } | null;
   };
   workOrderService: { id: string; name: string } | null;
+};
+
+export type TimeEntryHistoryParams = {
+  from: string;
+  to: string;
+  date: string;
+  timeZone: string;
+  workOrderId?: string;
+  vehicleId?: string;
+  userId?: string;
+};
+
+export type HistoryTimeEntry = TimeEntry & {
+  durationSeconds: number;
+};
+
+export type TimeEntryHistoryResponse = {
+  from: string;
+  to: string;
+  entries: HistoryTimeEntry[];
+  totalSeconds: number;
+  totalsByMechanic: Array<{
+    userId: string;
+    displayName: string | null;
+    email: string;
+    totalSeconds: number;
+  }>;
+  totalsByWorkOrder: Array<{
+    workOrderId: string;
+    internalNumber: string;
+    vehicleLabel: string;
+    totalSeconds: number;
+  }>;
+  mechanics: Array<{
+    id: string;
+    email: string;
+    displayName: string | null;
+    role: UserRole;
+  }>;
+  availableWorkOrders: Array<{
+    workOrderId: string;
+    internalNumber: string;
+    vehicleLabel: string;
+  }>;
+  filters: {
+    workOrderId: string | null;
+    vehicleId: string | null;
+    userId: string | null;
+  };
 };
 
 export type StartOwnEntryPayload = {

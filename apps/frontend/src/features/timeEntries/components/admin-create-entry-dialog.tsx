@@ -57,6 +57,8 @@ export function AdminCreateEntryDialog({
   const [error, setError] = useState("");
 
   useEffect(() => {
+    // The modal intentionally snapshots the selected entry whenever it opens.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setUserId(editingEntry?.userId ?? null);
     setWorkOrderId(editingEntry?.workOrderId ?? null);
     setServiceId(editingEntry?.workOrderServiceId ?? null);
@@ -159,10 +161,10 @@ export function AdminCreateEntryDialog({
             value={userId}
             items={usersQuery.data ?? []}
             getItemId={(u) => u.id}
-            getItemLabel={(u) => u.email}
-            getItemSearchText={(u) => u.email}
+            getItemLabel={(u) => u.displayName?.trim() || u.email}
+            getItemSearchText={(u) => `${u.displayName ?? ""} ${u.email}`}
             onSelect={setUserId}
-            searchPlaceholder="Buscar por email..."
+            searchPlaceholder="Buscar por nombre o email..."
           />
         )}
 

@@ -8,7 +8,11 @@ import {
   Post,
   Query,
   UseGuards,
+  ValidationPipe,
+  StreamableFile,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
@@ -23,11 +27,55 @@ import { TimeEntriesService } from './time-entries.service';
 import { StartOwnEntryDto } from './dto/start-own-entry.dto';
 import { AdminCreateEntryDto } from './dto/admin-create-entry.dto';
 import { UpdateEntryDto } from './dto/update-entry.dto';
+import { TimeEntryHistoryQueryDto } from './dto/time-entry-history-query.dto';
+import { TimeEntryHistoryPdfService } from './time-entry-history-pdf.service';
 
 @Controller('time-entries')
 @UseGuards(JwtAuthGuard, TenantGuard)
 export class TimeEntriesController {
-  constructor(private service: TimeEntriesService) {}
+  constructor(
+    private service: TimeEntriesService,
+    private historyPdf: TimeEntryHistoryPdfService,
+  ) {}
+
+  @Get('history/report')
+  async historyReport(
+    @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    query: TimeEntryHistoryQueryDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const history = await this.service.history(
+      tenantId,
+      user.userId,
+      user.role as Role,
+      query,
+    );
+    const pdf = await this.historyPdf.generate(tenantId, history, query);
+    const date = query.date ?? 'diario';
+    response.setHeader('Content-Type', 'application/pdf');
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename="ticajes-${date}.pdf"`,
+    );
+    return new StreamableFile(pdf);
+  }
+
+  @Get('history')
+  history(
+    @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    query: TimeEntryHistoryQueryDto,
+  ) {
+    return this.service.history(
+      tenantId,
+      user.userId,
+      user.role as Role,
+      query,
+    );
+  }
 
   @Get()
   list(
@@ -68,12 +116,7 @@ export class TimeEntriesController {
 
   @Post('admin')
   @UseGuards(RolesGuard)
-  @Roles(
-    Role.RECEPTIONIST,
-    Role.ADMINISTRATION,
-    Role.ADMIN,
-    Role.SUPERADMIN,
-  )
+  @Roles(Role.RECEPTIONIST, Role.ADMINISTRATION, Role.ADMIN, Role.SUPERADMIN)
   adminCreate(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,

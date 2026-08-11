@@ -47,7 +47,7 @@ export class InventoryController {
     @Query(new ValidationPipe({ transform: true, whitelist: true }))
     dto: SearchInventoryDto,
   ) {
-    return this.inventoryService.search(tenantId, dto.q, dto.limit);
+    return this.inventoryService.search(tenantId, dto.q ?? '', dto.limit);
   }
 
   @Get('pending-normalization')

@@ -113,15 +113,18 @@ export function MaterialLookupInput({
     return () => observer.disconnect()
   }, [open, updateContentWidth])
 
+  const normalizedQuery = debouncedQuery.trim()
+
   const searchQuery = useQuery({
-    queryKey: queryKeys.inventorySearch(debouncedQuery, 10),
-    queryFn: () => getInventorySearchRequest({ q: debouncedQuery, limit: 10 }),
-    enabled: debouncedQuery.trim().length >= 2 && open,
+    queryKey: queryKeys.inventorySearch(normalizedQuery, 10),
+    queryFn: () => getInventorySearchRequest({ q: normalizedQuery, limit: 10 }),
+    enabled: open,
+    placeholderData: (previous) => previous,
   })
 
   const results = useMemo(() => {
     const list = searchQuery.data ?? []
-    const normalized = debouncedQuery.trim().toLowerCase()
+    const normalized = normalizedQuery.toLowerCase()
     if (!normalized) return list
     if (searchBy === 'sku') {
       return list
@@ -139,7 +142,7 @@ export function MaterialLookupInput({
           Number(normalizeSearchValue(b.name).includes(normalized)) -
           Number(normalizeSearchValue(a.name).includes(normalized)),
       )
-  }, [searchBy, searchQuery.data, debouncedQuery])
+  }, [searchBy, searchQuery.data, normalizedQuery])
 
   const dropdownMetrics = useMemo(() => {
     const visibleItems = Math.min(results.length, DROPDOWN_VISIBLE_ROWS)
@@ -291,17 +294,21 @@ export function MaterialLookupInput({
           }}
         >
           <div className="border-b px-3 py-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-700">Inventario</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-foreground">
+              {normalizedQuery ? 'Inventario' : 'Recientes'}
+            </p>
           </div>
 
           <div className="overflow-y-auto p-1" style={{ maxHeight: `${dropdownMetrics.listHeight}px` }}>
-            {searchQuery.isFetching ? (
+            {searchQuery.isFetching && results.length === 0 ? (
               <p className="px-2 py-2 text-xs text-muted-foreground">Buscando...</p>
             ) : null}
 
             {!searchQuery.isFetching && results.length === 0 ? (
               <p className="px-2 py-2 text-xs text-muted-foreground">
-                Sin coincidencias. Puedes mantener texto libre.
+                {normalizedQuery
+                  ? 'Sin coincidencias. Puedes mantener texto libre.'
+                  : 'Sin materiales recientes.'}
               </p>
             ) : null}
 

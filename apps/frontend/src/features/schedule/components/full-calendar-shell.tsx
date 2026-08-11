@@ -26,6 +26,7 @@ function eventStatusClass(status: AppointmentStatus | undefined): string {
 export function FullCalendarShell({
   calendarRef,
   events,
+  initialDate,
   slotMinTime,
   slotMaxTime,
   businessHours,
@@ -38,6 +39,7 @@ export function FullCalendarShell({
 }: {
   calendarRef: RefObject<FullCalendar | null>
   events: EventInput[]
+  initialDate?: Date | string
   slotMinTime?: string
   slotMaxTime?: string
   businessHours?: { daysOfWeek: number[]; startTime: string; endTime: string }
@@ -146,6 +148,7 @@ export function FullCalendarShell({
         ref={calendarRef}
         plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
         initialView="dayGridMonth"
+        initialDate={initialDate}
         headerToolbar={false}
         height="100%"
         expandRows

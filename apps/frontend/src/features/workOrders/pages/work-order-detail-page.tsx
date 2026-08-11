@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Info } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getWorkOrderPartsRequest } from "@/features/workOrderParts/api/work-order-parts-api";
 import { MaterialsTab } from "@/features/workOrderParts/components/materials-tab";
@@ -10,11 +12,14 @@ import { InspectionsTab } from "@/features/workOrderInspections/components/inspe
 import { getWorkOrderLaborsRequest } from "@/features/workOrderServices/api/work-order-services-api";
 import { LaborsTab } from "@/features/workOrderServices/components/labors-tab";
 import { getWorkOrderServicesRequest } from "@/features/workOrderServices/api/work-order-services-api";
+import { LaborEditorDialog } from "@/features/workOrderServices/components/labor-editor-dialog";
+import { ServiceEditorDialog } from "@/features/workOrderServices/components/service-editor-dialog";
 import { ServicesTab } from "@/features/workOrderServices/components/services-tab";
 import type {
   WorkOrderService,
   WorkOrderServiceLabor,
 } from "@/features/workOrderServices/model/types";
+import { PartEditorDialog } from "@/features/workOrderParts/components/part-editor-dialog";
 import { useAuth } from "@/features/auth/model/auth-store";
 import { canCreatePurchaseRequest } from "@/features/auth/lib/permissions";
 import { WorkOrderDetailHeader } from "@/features/workOrders/components/work-order-detail-header";
@@ -26,10 +31,7 @@ import { WorkOrderSidePanel } from "@/features/workOrders/components/work-order-
 import { WorkOrderSummaryCards } from "@/features/workOrders/components/work-order-summary-cards";
 import { WorkOrderTagsBar } from "@/features/workOrders/components/work-order-tags-bar";
 import { PurchaseRequestEditorDialog } from "@/features/purchaseRequests/components/purchase-request-editor-dialog";
-import type {
-  WorkOrderDetailTab,
-  WorkOrderPanelSelection,
-} from "@/features/workOrders/model/work-order-detail-ui";
+import type { WorkOrderDetailTab } from "@/features/workOrders/model/work-order-detail-ui";
 import { deleteWorkOrderRequest, getWorkOrderDetailRequest } from "@/features/workOrders/api/work-orders-api";
 import { queryKeys } from "@/shared/api/query-keys";
 import { WorkOrderTimeEntriesTab } from "@/features/timeEntries/components/work-order-time-entries-tab";
@@ -47,12 +49,36 @@ const RIGHT_PANEL_WIDTH_DEFAULT = 380;
 const RIGHT_PANEL_WIDTH_MIN = 320;
 const RIGHT_PANEL_WIDTH_MAX = 520;
 
+// Auto-collapse hysteresis: collapse past HEADER_COLLAPSE_AT, expand under
+// HEADER_EXPAND_AT. The band in between never transitions, so small scroll
+// jitter around the threshold cannot oscillate the header.
+const HEADER_COLLAPSE_AT = 96;
+const HEADER_EXPAND_AT = 8;
+// Collapsing shrinks scrollHeight by the header body height; only collapse
+// when the remaining scroll range keeps scrollTop well above the expand
+// threshold, otherwise the browser would clamp scrollTop and re-expand (loop).
+const HEADER_COLLAPSE_CAPACITY_BUFFER = 48;
+
 function clampPanelWidth(value: number) {
   return Math.min(
     RIGHT_PANEL_WIDTH_MAX,
     Math.max(RIGHT_PANEL_WIDTH_MIN, Math.round(value)),
   );
 }
+
+type EditorDialogState =
+  | { kind: "service"; service: WorkOrderService | null }
+  | {
+      kind: "labor";
+      labor: WorkOrderServiceLabor | null;
+      presetServiceId?: string | null;
+    }
+  | {
+      kind: "part";
+      part: WorkOrderPart | null;
+      presetServiceId?: string | null;
+      presetLaborId?: string | null;
+    };
 
 function Counter({ value }: { value: number }) {
   if (value <= 0) return null;
@@ -73,8 +99,9 @@ export function WorkOrderDetailPage() {
   const params = useParams<{ id: string }>();
   const workOrderId = params.id ?? "";
   const [activeTab, setActiveTab] = useState<WorkOrderDetailTab>("services");
-  const [panelOverlaySelection, setPanelOverlaySelection] =
-    useState<WorkOrderPanelSelection | null>(null);
+  const [editorDialog, setEditorDialog] = useState<EditorDialogState | null>(
+    null,
+  );
   const [isPurchaseRequestDialogOpen, setIsPurchaseRequestDialogOpen] =
     useState(false);
   const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
@@ -95,7 +122,6 @@ export function WorkOrderDetailPage() {
   });
   const [isResizingRightPanel, setIsResizingRightPanel] = useState(false);
   const leftPaneScrollRef = useRef<HTMLDivElement | null>(null);
-  const autoCollapseSentinelRef = useRef<HTMLDivElement | null>(null);
   const collapsibleHeaderBodyRef = useRef<HTMLDivElement | null>(null);
   const resizeIdleTimerRef = useRef<number | null>(null);
 
@@ -180,13 +206,20 @@ export function WorkOrderDetailPage() {
     const node = leftPaneScrollRef.current;
     if (!node) return;
     node.scrollTop = 0;
+    // Every work order opens with the header expanded and in auto mode.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAutoHeaderCollapsed(false);
+    setManualHeaderCollapseOverride(null);
   }, [workOrderQuery.data?.id]);
 
   useEffect(() => {
-    if (activeTab !== "services") return;
     const node = leftPaneScrollRef.current;
     if (!node) return;
     node.scrollTop = 0;
+    // Switching tabs always lands at the top with the header expanded, so
+    // per-tab content height differences cannot toggle the header.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAutoHeaderCollapsed(false);
   }, [activeTab]);
 
   useEffect(() => {
@@ -199,40 +232,63 @@ export function WorkOrderDetailPage() {
 
   useEffect(() => {
     if (!isDesktopSplit) return;
+    // Manual override suspends auto mode entirely.
+    if (manualHeaderCollapseOverride !== null) return;
 
     const root = leftPaneScrollRef.current;
-    const target = autoCollapseSentinelRef.current;
-    if (!root || !target || typeof IntersectionObserver === "undefined") return;
+    if (!root) return;
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry) return;
-        if (entry.isIntersecting) {
-          // If content is too short to ever scroll 112px, collapse the header
-          // so the user can see all content without the header blocking it.
-          const canScroll = root.scrollHeight - root.clientHeight >= 112;
-          setAutoHeaderCollapsed(!canScroll);
-        } else {
-          setAutoHeaderCollapsed(true);
-        }
-      },
-      {
-        root,
-        threshold: 0,
-        rootMargin: "112px 0px 0px 0px",
-      },
-    );
+    let frame: number | null = null;
 
-    observer.observe(target);
-    return () => observer.disconnect();
+    const evaluate = () => {
+      const scrollTop = root.scrollTop;
+
+      if (autoHeaderCollapsed) {
+        if (scrollTop < HEADER_EXPAND_AT) setAutoHeaderCollapsed(false);
+        return;
+      }
+
+      if (scrollTop <= HEADER_COLLAPSE_AT) return;
+      const collapsedMaxScroll =
+        root.scrollHeight - root.clientHeight - collapsibleHeaderBodyHeight;
+      if (collapsedMaxScroll < HEADER_COLLAPSE_AT + HEADER_COLLAPSE_CAPACITY_BUFFER) {
+        return;
+      }
+      setAutoHeaderCollapsed(true);
+    };
+
+    const scheduleEvaluate = () => {
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        evaluate();
+      });
+    };
+
+    evaluate();
+    root.addEventListener("scroll", scheduleEvaluate, { passive: true });
+
+    let resizeObserver: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== "undefined") {
+      // Content growing/shrinking while idle (rows added, tab data loading)
+      // can change whether collapsing is allowed; re-evaluate on any resize.
+      resizeObserver = new ResizeObserver(scheduleEvaluate);
+      resizeObserver.observe(root);
+      for (const child of Array.from(root.children)) {
+        resizeObserver.observe(child);
+      }
+    }
+
+    return () => {
+      root.removeEventListener("scroll", scheduleEvaluate);
+      resizeObserver?.disconnect();
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
   }, [
     isDesktopSplit,
-    activeTab,
-    services.length,
-    parts.length,
-    inspections.length,
-    labors.length,
-    workOrderQuery.data?.id,
+    manualHeaderCollapseOverride,
+    autoHeaderCollapsed,
+    collapsibleHeaderBodyHeight,
   ]);
 
   useLayoutEffect(() => {
@@ -284,18 +340,9 @@ export function WorkOrderDetailPage() {
   const order = workOrderQuery.data;
   const isInvoiced = Boolean(order.invoicedAt);
 
-  const openPanelOverlay = (selection: WorkOrderPanelSelection) => {
-    setPanelOverlaySelection(selection);
-    if (!isDesktopSplit) {
-      setMobilePanelOpen(true);
-    }
-  };
-
-  const closePanelOverlay = () => {
-    setPanelOverlaySelection(null);
-    if (!isDesktopSplit) {
-      setMobilePanelOpen(false);
-    }
+  const openEditor = (state: EditorDialogState) => {
+    if (isInvoiced) return;
+    setEditorDialog(state);
   };
 
   const splitLayoutStyle = {
@@ -339,7 +386,7 @@ export function WorkOrderDetailPage() {
       <div
         style={splitLayoutStyle}
         className={cn(
-          "xl:grid xl:h-full xl:grid-cols-[minmax(0,1fr)_var(--wo-panel-width)] xl:gap-0 xl:overflow-hidden xl:border-y xl:border-border",
+          "xl:grid xl:h-full xl:grid-cols-[minmax(0,1fr)_var(--wo-panel-width)] xl:grid-rows-[minmax(0,1fr)] xl:gap-0 xl:overflow-hidden xl:border-y xl:border-border",
           isResizingRightPanel && "select-none",
         )}
       >
@@ -351,14 +398,9 @@ export function WorkOrderDetailPage() {
           >
             <div
               ref={leftPaneScrollRef}
-              className="min-h-0 xl:flex-1 xl:overflow-y-auto"
+              className="min-h-0 [overflow-anchor:none] xl:flex-1 xl:overflow-y-auto"
               style={{ scrollbarGutter: "stable" }}
             >
-              <div
-                ref={autoCollapseSentinelRef}
-                className="h-px"
-                aria-hidden="true"
-              />
               <div className="xl:sticky xl:top-0 xl:z-20 xl:border-b xl:bg-white">
                 <div className="bg-white px-4 pt-4 md:px-6 md:pt-5 xl:px-4 xl:pt-3">
                   <WorkOrderDetailHeader
@@ -402,6 +444,19 @@ export function WorkOrderDetailPage() {
                       <WorkOrderTagsBar variant="inline" order={order} />
                       {!order.consent ? <WorkOrderConsentSection order={order} /> : null}
                     </div>
+                  </div>
+
+                  <div className="flex justify-end pb-2 xl:hidden">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={() => setMobilePanelOpen(true)}
+                    >
+                      <Info className="h-4 w-4" />
+                      Detalles OT
+                    </Button>
                   </div>
                 </div>
 
@@ -458,22 +513,22 @@ export function WorkOrderDetailPage() {
                   <ServicesTab
                     workOrderId={workOrderId}
                     onOpenServicePanel={(service) =>
-                      openPanelOverlay({
-                        mode: "service",
-                        serviceId: service?.id ?? null,
+                      openEditor({
+                        kind: "service",
+                        service: service ?? null,
                       })
                     }
                     onOpenLaborPanel={(serviceId, labor) =>
-                      openPanelOverlay({
-                        mode: "labor",
-                        serviceId,
-                        laborId: labor?.id ?? null,
+                      openEditor({
+                        kind: "labor",
+                        labor: labor ?? null,
+                        presetServiceId: serviceId,
                       })
                     }
                     onOpenPartPanel={({ part, serviceId, laborId }) =>
-                      openPanelOverlay({
-                        mode: "part",
-                        partId: part?.id ?? null,
+                      openEditor({
+                        kind: "part",
+                        part: part ?? null,
                         presetServiceId: serviceId ?? part?.serviceId ?? null,
                         presetLaborId: laborId ?? part?.laborId ?? null,
                       })
@@ -490,15 +545,15 @@ export function WorkOrderDetailPage() {
                     workOrderId={workOrderId}
                     taxPercent={defaultTaxPercent}
                     onCreatePart={() =>
-                      openPanelOverlay({
-                        mode: "part",
-                        partId: null,
+                      openEditor({
+                        kind: "part",
+                        part: null,
                       })
                     }
                     onEditPart={(part: WorkOrderPart) =>
-                      openPanelOverlay({
-                        mode: "part",
-                        partId: part.id,
+                      openEditor({
+                        kind: "part",
+                        part,
                       })
                     }
                   />
@@ -509,17 +564,16 @@ export function WorkOrderDetailPage() {
                     workOrderId={workOrderId}
                     taxPercent={defaultTaxPercent}
                     onCreateLabor={() =>
-                      openPanelOverlay({
-                        mode: "labor",
-                        serviceId: null,
-                        laborId: null,
+                      openEditor({
+                        kind: "labor",
+                        labor: null,
                       })
                     }
                     onEditLabor={(labor: WorkOrderServiceLabor) =>
-                      openPanelOverlay({
-                        mode: "labor",
-                        serviceId: labor.serviceId ?? null,
-                        laborId: labor.id,
+                      openEditor({
+                        kind: "labor",
+                        labor,
+                        presetServiceId: labor.serviceId ?? null,
                       })
                     }
                   />
@@ -546,18 +600,11 @@ export function WorkOrderDetailPage() {
         <WorkOrderSidePanel
           open={mobilePanelOpen}
           onOpenChange={setMobilePanelOpen}
-          baseSelection={{ mode: "work-order" }}
-          overlaySelection={panelOverlaySelection}
-          onCloseOverlay={closePanelOverlay}
-          workOrderId={workOrderId}
           order={order}
-          services={services as WorkOrderService[]}
-          parts={parts}
           desktopWidth={rightPanelWidth}
           desktopMinWidth={RIGHT_PANEL_WIDTH_MIN}
           desktopMaxWidth={RIGHT_PANEL_WIDTH_MAX}
           showDesktopResizeHandle
-          onOpenOverlay={openPanelOverlay}
           onDesktopWidthChange={(width) => {
             setIsResizingRightPanel(true);
             setRightPanelWidth(clampPanelWidth(width));
@@ -571,6 +618,50 @@ export function WorkOrderDetailPage() {
           }}
         />
       </div>
+
+      <ServiceEditorDialog
+        open={editorDialog?.kind === "service"}
+        onOpenChange={(next) => {
+          if (!next) setEditorDialog(null);
+        }}
+        workOrderId={workOrderId}
+        service={editorDialog?.kind === "service" ? editorDialog.service : null}
+        servicesCount={services.length}
+      />
+
+      <LaborEditorDialog
+        open={editorDialog?.kind === "labor"}
+        onOpenChange={(next) => {
+          if (!next) setEditorDialog(null);
+        }}
+        workOrderId={workOrderId}
+        services={services as WorkOrderService[]}
+        labor={editorDialog?.kind === "labor" ? editorDialog.labor : null}
+        presetServiceId={
+          editorDialog?.kind === "labor"
+            ? editorDialog.presetServiceId ?? null
+            : null
+        }
+      />
+
+      <PartEditorDialog
+        open={editorDialog?.kind === "part"}
+        onOpenChange={(next) => {
+          if (!next) setEditorDialog(null);
+        }}
+        workOrderId={workOrderId}
+        part={editorDialog?.kind === "part" ? editorDialog.part : null}
+        presetServiceId={
+          editorDialog?.kind === "part"
+            ? editorDialog.presetServiceId ?? null
+            : null
+        }
+        presetLaborId={
+          editorDialog?.kind === "part"
+            ? editorDialog.presetLaborId ?? null
+            : null
+        }
+      />
 
       <PurchaseRequestEditorDialog
         open={isPurchaseRequestDialogOpen}

@@ -2,8 +2,9 @@ import { Transform } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class SearchInventoryDto {
+  @IsOptional()
   @IsString()
-  q: string;
+  q?: string;
 
   @IsOptional()
   @Transform(({ value }) => (value === undefined ? undefined : Number(value)))

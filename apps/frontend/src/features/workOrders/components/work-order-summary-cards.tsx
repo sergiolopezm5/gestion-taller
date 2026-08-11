@@ -1,32 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FocusEventHandler, ReactNode } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Car, CheckCircle2, ClipboardPen, User, UserPen } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Car, CheckCircle2, ClipboardPen, User, UserPen } from 'lucide-react'
 import { Input } from '@/components/ui/input'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { getCustomersRequest } from '@/features/customers/api/customers-api'
-import type { Customer } from '@/features/customers/model/types'
-import { getVehiclesRequest } from '@/features/vehicles/api/vehicles-api'
-import type { Vehicle } from '@/features/vehicles/model/types'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
-import { WorkOrderQuickCreateEntityDialog } from '@/features/workOrders/components/work-order-quick-create-entity-dialog'
+import { WorkOrderAssignmentDialogs } from '@/features/workOrders/components/work-order-assignment-dialogs'
 import {
   WorkOrderCustomerPicker,
   WorkOrderVehiclePicker,
 } from '@/features/workOrders/components/work-order-entity-pickers'
-import { useOptimisticWorkOrderPatch } from '@/features/workOrders/hooks/use-optimistic-work-order-patches'
+import { useWorkOrderAssignment } from '@/features/workOrders/hooks/use-work-order-assignment'
+import { parseOptionalInteger } from '@/features/workOrders/lib/parse-optional-integer'
 import type { UpdateWorkOrderDto, WorkOrderDetail } from '@/features/workOrders/model/types'
-import { queryKeys } from '@/shared/api/query-keys'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -35,14 +19,6 @@ type Props = {
 }
 
 type EditableCard = 'customer' | 'vehicle' | 'notes' | 'meta'
-type PendingDefinitiveAssignment =
-  | { kind: 'customer'; customerId: string; customerName: string }
-  | {
-      kind: 'vehicle'
-      vehicle: Vehicle
-      customerName: string | null
-      finalizesCustomer: boolean
-    }
 
 function formatFuelLabel(value?: number | null) {
   return value != null ? `${value}%` : 'N/A'
@@ -65,14 +41,6 @@ function formatNotesPreview(value?: string | null) {
 
 function normalizeText(value: string) {
   return value.trim()
-}
-
-function parseOptionalInteger(raw: string) {
-  const value = raw.trim()
-  if (!value) return null
-  const parsed = Number(value)
-  if (!Number.isInteger(parsed)) return null
-  return parsed
 }
 
 function CardContainer({
@@ -184,52 +152,48 @@ function CardContainer({
 }
 
 export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
-  const queryClient = useQueryClient()
-  const patchWorkOrder = useOptimisticWorkOrderPatch(order.id)
   const [activeCard, setActiveCard] = useState<EditableCard | null>(null)
   const [hoveredCard, setHoveredCard] = useState<EditableCard | null>(null)
   const [notesDraft, setNotesDraft] = useState(order.notes ?? '')
   const [kmDraft, setKmDraft] = useState(order.km != null ? String(order.km) : '')
   const [fuelDraft, setFuelDraft] = useState<number | null>(order.fuelLevel ?? null)
-  const [temporaryCustomerName, setTemporaryCustomerName] = useState(order.customerContactName ?? '')
-  const [temporaryCustomerPhone, setTemporaryCustomerPhone] = useState(order.customerContactPhone ?? '')
-  const [temporaryVehiclePlate, setTemporaryVehiclePlate] = useState(order.vehiclePlateText ?? '')
-  const [pendingDefinitiveAssignment, setPendingDefinitiveAssignment] =
-    useState<PendingDefinitiveAssignment | null>(null)
-  const [quickCreate, setQuickCreate] = useState<
-    | { mode: 'customer'; initialValue: string }
-    | { mode: 'vehicle'; initialValue: string }
-    | null
-  >(null)
 
-  const customersQuery = useQuery({
-    queryKey: queryKeys.customers(),
-    queryFn: () => getCustomersRequest(),
+  const assignment = useWorkOrderAssignment(order, {
+    onCustomerSaved: () => setActiveCard(null),
+    onVehicleSaved: () => setActiveCard(null),
   })
-
-  const vehiclesQuery = useQuery({
-    queryKey: queryKeys.vehicles(),
-    queryFn: () => getVehiclesRequest(),
-  })
-
-  const customers = customersQuery.data ?? []
-  const vehicles = vehiclesQuery.data ?? []
-  const customerLocked = Boolean(order.customerId)
-  const vehicleLocked = Boolean(order.vehicleId)
-
-  const visibleVehicles = useMemo(
-    () => (order.customerId ? vehicles.filter((vehicle) => vehicle.customerId === order.customerId) : vehicles),
-    [order.customerId, vehicles],
-  )
+  const {
+    customers,
+    visibleVehicles,
+    customersLoading,
+    vehiclesLoading,
+    customerLocked,
+    vehicleLocked,
+    temporaryCustomerName,
+    setTemporaryCustomerName,
+    temporaryCustomerPhone,
+    setTemporaryCustomerPhone,
+    temporaryVehiclePlate,
+    setTemporaryVehiclePlate,
+    setQuickCreate,
+    isSaving,
+    savePatch,
+    requestCustomerSelection,
+    requestVehicleSelection,
+    saveTemporaryCustomer,
+    saveTemporaryVehicle,
+  } = assignment
 
   useEffect(() => {
     if (activeCard !== 'notes') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setNotesDraft(order.notes ?? '')
     }
   }, [activeCard, order.notes])
 
   useEffect(() => {
     if (activeCard !== 'meta') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setKmDraft(order.km != null ? String(order.km) : '')
       setFuelDraft(order.fuelLevel ?? null)
     }
@@ -240,89 +204,6 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
   const isNotesExpanded = activeCard === 'notes' || hoveredCard === 'notes'
   const isMetaExpanded = activeCard === 'meta' || hoveredCard === 'meta'
   const consent = order.consent ?? null
-
-  async function savePatch(payload: UpdateWorkOrderDto) {
-    if (Object.keys(payload).length === 0) return true
-    try {
-      await patchWorkOrder.mutateAsync(payload)
-      return true
-    } catch {
-      return false
-    }
-  }
-
-  async function finalizeCustomer(nextCustomerId: string) {
-    const saved = await savePatch({ customerId: nextCustomerId })
-    if (saved) setActiveCard(null)
-  }
-
-  function requestCustomerSelection(nextCustomerId: string | null, selectedCustomer?: Customer) {
-    if (!nextCustomerId) return
-    if (
-      order.customerContactName ||
-      order.customerContactPhone ||
-      temporaryCustomerName ||
-      temporaryCustomerPhone
-    ) {
-      const customer = selectedCustomer ?? customers.find((item) => item.id === nextCustomerId)
-      setPendingDefinitiveAssignment({
-        kind: 'customer',
-        customerId: nextCustomerId,
-        customerName: customer?.name ?? 'el cliente seleccionado',
-      })
-      return
-    }
-    void finalizeCustomer(nextCustomerId)
-  }
-
-  async function finalizeVehicle(vehicle: Vehicle) {
-    const payload: UpdateWorkOrderDto = {}
-    if (vehicle.id !== order.vehicleId) {
-      payload.vehicleId = vehicle.id
-    }
-    if (vehicle.customerId !== order.customerId) {
-      payload.customerId = vehicle.customerId
-    }
-
-    const saved = await savePatch(payload)
-    if (saved) setActiveCard(null)
-  }
-
-  function requestVehicleSelection(nextVehicleId: string | null, selectedVehicle?: Vehicle) {
-    if (!nextVehicleId) return
-    const vehicle = selectedVehicle ?? vehicles.find((item) => item.id === nextVehicleId)
-    if (!vehicle) return
-
-    if (
-      order.vehiclePlateText ||
-      order.customerContactName ||
-      order.customerContactPhone ||
-      temporaryVehiclePlate ||
-      temporaryCustomerName ||
-      temporaryCustomerPhone
-    ) {
-      const finalizesCustomer = vehicle.customerId !== order.customerId
-      setPendingDefinitiveAssignment({
-        kind: 'vehicle',
-        vehicle,
-        customerName: customers.find((customer) => customer.id === vehicle.customerId)?.name ?? null,
-        finalizesCustomer,
-      })
-      return
-    }
-    void finalizeVehicle(vehicle)
-  }
-
-  async function saveTemporaryCustomer(name: string, phone: string) {
-    await savePatch({
-      customerContactName: name.trim() || null,
-      customerContactPhone: phone.trim() || null,
-    })
-  }
-
-  async function saveTemporaryVehicle(plate: string) {
-    await savePatch({ vehiclePlateText: plate.trim().toUpperCase() || null })
-  }
 
   async function handleNotesSave() {
     const nextNotes = normalizeText(notesDraft)
@@ -351,20 +232,6 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
 
     const saved = await savePatch(payload)
     if (saved) setActiveCard(null)
-  }
-
-  function appendCustomerToCache(customer: Customer) {
-    queryClient.setQueryData<Customer[]>(queryKeys.customers(), (current = []) => {
-      if (current.some((item) => item.id === customer.id)) return current
-      return [customer, ...current]
-    })
-  }
-
-  function appendVehicleToCache(vehicle: Vehicle) {
-    queryClient.setQueryData<Vehicle[]>(queryKeys.vehicles(), (current = []) => {
-      if (current.some((item) => item.id === vehicle.id)) return current
-      return [vehicle, ...current]
-    })
   }
 
   return (
@@ -397,7 +264,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
                 customerId={order.customerId}
                 temporaryName={temporaryCustomerName}
                 temporaryPhone={temporaryCustomerPhone}
-                disabled={patchWorkOrder.isPending || customersQuery.isLoading}
+                disabled={isSaving || customersLoading}
                 onSelectCustomer={requestCustomerSelection}
                 onTemporaryNameChange={setTemporaryCustomerName}
                 onTemporaryPhoneChange={setTemporaryCustomerPhone}
@@ -444,7 +311,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
                 vehicles={visibleVehicles}
                 vehicleId={order.vehicleId}
                 temporaryPlate={temporaryVehiclePlate}
-                disabled={patchWorkOrder.isPending || vehiclesQuery.isLoading}
+                disabled={isSaving || vehiclesLoading}
                 createDisabled={!order.customerId}
                 onSelectVehicle={requestVehicleSelection}
                 onTemporaryPlateChange={setTemporaryVehiclePlate}
@@ -539,7 +406,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
               <FuelLevelSelector
                 value={fuelDraft}
                 onChange={setFuelDraft}
-                disabled={patchWorkOrder.isPending}
+                disabled={isSaving}
                 className="pt-1"
               />
             </div>
@@ -564,91 +431,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
         </CardContainer>
       </div>
 
-      {quickCreate?.mode === 'customer' ? (
-        <WorkOrderQuickCreateEntityDialog
-          mode="customer"
-          open
-          initialValue={quickCreate.initialValue}
-          onOpenChange={(open) => {
-            if (!open) setQuickCreate(null)
-          }}
-          onCustomerCreated={(customer) => {
-            appendCustomerToCache(customer)
-            requestCustomerSelection(customer.id, customer)
-          }}
-        />
-      ) : null}
-
-      {quickCreate?.mode === 'vehicle' && order.customerId ? (
-        <WorkOrderQuickCreateEntityDialog
-          mode="vehicle"
-          open
-          initialValue={quickCreate.initialValue}
-          customerId={order.customerId}
-          customers={customers}
-          onOpenChange={(open) => {
-            if (!open) setQuickCreate(null)
-          }}
-          onVehicleCreated={(vehicle) => {
-            appendVehicleToCache(vehicle)
-            requestVehicleSelection(vehicle.id, vehicle)
-          }}
-        />
-      ) : null}
-
-      <AlertDialog
-        open={Boolean(pendingDefinitiveAssignment)}
-        onOpenChange={(open) => {
-          if (!open) setPendingDefinitiveAssignment(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <div className="mx-auto mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full border text-amber-600">
-              <AlertTriangle className="h-7 w-7" />
-            </div>
-            <AlertDialogTitle>
-              {pendingDefinitiveAssignment?.kind === 'vehicle'
-                ? 'Establecer vehículo definitivo'
-                : 'Establecer cliente definitivo'}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingDefinitiveAssignment?.kind === 'customer'
-                ? `Vas a establecer a ${pendingDefinitiveAssignment.customerName} como cliente definitivo. El cliente temporal será sustituido y después no podrás modificar esta asignación.`
-                : pendingDefinitiveAssignment?.kind === 'vehicle' && pendingDefinitiveAssignment.finalizesCustomer
-                  ? `Vas a establecer el vehículo ${pendingDefinitiveAssignment.vehicle.plate} y a ${pendingDefinitiveAssignment.customerName ?? 'su propietario'} como cliente definitivo. Los datos temporales serán sustituidos y después no podrás modificar estas asignaciones.`
-                  : pendingDefinitiveAssignment?.kind === 'vehicle'
-                    ? `Vas a establecer el vehículo ${pendingDefinitiveAssignment.vehicle.plate} como definitivo. El vehículo temporal será sustituido y después no podrás modificar esta asignación.`
-                    : ''}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button type="button" variant="outline">Cancelar</Button>
-            </AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button
-                type="button"
-                disabled={patchWorkOrder.isPending}
-                onClick={() => {
-                  const assignment = pendingDefinitiveAssignment
-                  setPendingDefinitiveAssignment(null)
-                  if (!assignment) return
-                  if (assignment.kind === 'customer') {
-                    void finalizeCustomer(assignment.customerId)
-                    return
-                  }
-                  void finalizeVehicle(assignment.vehicle)
-                }}
-              >
-                {pendingDefinitiveAssignment?.kind === 'vehicle' && pendingDefinitiveAssignment.finalizesCustomer
-                  ? 'Establecer ambos'
-                  : 'Establecer definitivamente'}
-              </Button>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <WorkOrderAssignmentDialogs order={order} assignment={assignment} />
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { Package, X } from 'lucide-react'
+import { Package, Pencil, X } from 'lucide-react'
 import type { WorkOrderPart } from '@/features/workOrderParts/model/types'
 import { formatCurrency, formatDecimal } from '@/shared/lib/format'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
@@ -70,7 +70,7 @@ export function WorkOrderPartsTable({
             <col style={{ width: '8%' }} />
             <col style={{ width: '10%' }} />
             <col style={{ width: '12%' }} />
-            <col style={{ width: '44px', minWidth: '44px' }} />
+            <col style={{ width: '76px', minWidth: '76px' }} />
           </colgroup>
           <thead className="bg-muted/30 text-left">
             <tr>
@@ -84,7 +84,7 @@ export function WorkOrderPartsTable({
               <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">Dto. %</th>
               <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">Impuesto</th>
               <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">Total</th>
-              <th className="w-11 px-2 py-2" />
+              <th className="w-[76px] px-2 py-2" />
             </tr>
           </thead>
           <tbody>
@@ -124,7 +124,18 @@ export function WorkOrderPartsTable({
                   <td className="px-2 py-1.5 text-right font-medium tabular-nums">
                     {formatCurrency(calculateGrossFromNet(part.subtotalSnapshot, taxPercent))}
                   </td>
-                  <td className="w-11 py-1.5 pl-0 pr-2 text-right">
+                  <td className="w-[76px] whitespace-nowrap py-1.5 pl-0 pr-2 text-right">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        onSelect(part)
+                      }}
+                      className="mr-2 text-muted-foreground transition hover:text-primary"
+                      aria-label="Editar material"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={(event) => {

@@ -20,6 +20,7 @@ model Tenant {
   createdAt DateTime @default(now())
 
   users                             User[]
+  userDashboardPrefs                UserDashboardPrefs[]
   customers                         Customer[]
   vehicles                          Vehicle[]
   workorders                        WorkOrder[]
@@ -84,6 +85,7 @@ model User {
   timeEntries                   TimeEntry[]
   appointmentsCreated           Appointment[]
   workOrderCardPrefs            UserWorkOrderCardPrefs[]
+  dashboardPrefs                 UserDashboardPrefs[]
   workOrderServiceLabors        WorkOrderServiceLabor[]
   completedWorkOrderInspections WorkOrderInspection[]
   completedWorkOrderInspectionItems WorkOrderInspectionItem[]
@@ -338,6 +340,22 @@ model UserWorkOrderCardPrefs {
   workflowListVisibleColumns Json?
   createdAt                  DateTime          @default(now())
   updatedAt                  DateTime          @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@index([userId])
+}
+
+model UserDashboardPrefs {
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String
+  layout    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
   user   User   @relation(fields: [userId], references: [id])

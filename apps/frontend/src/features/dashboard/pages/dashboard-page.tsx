@@ -1,189 +1,450 @@
-import { Link } from "react-router-dom";
-import { useIsMobile } from "@/shared/hooks/use-is-mobile";
-import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@/features/auth/model/auth-store";
-import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
-import { getCustomersRequest } from "@/features/customers/api/customers-api";
-import { getVehiclesRequest } from "@/features/vehicles/api/vehicles-api";
-import { getWorkOrdersRequest } from "@/features/workOrders/api/work-orders-api";
-import { getInventoryPendingNormalizationRequest } from "@/features/inventory/api/inventory-api";
-import { KpiCard } from "@/features/dashboard/components/kpi-card";
-import type { WorkOrderListItem } from "@/features/workOrders/model/types";
+import { useMemo, useState } from "react";
+import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  rectSortingStrategy,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { Eye, EyeOff, RotateCcw, Save, Settings2, X } from "lucide-react";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import {
+  getDashboardConfigRequest,
+  getDashboardDataRequest,
+  resetDashboardConfigRequest,
+  updateDashboardConfigRequest,
+} from "@/features/dashboard/api/dashboard-api";
+import { DashboardWidgetFrame } from "@/features/dashboard/components/dashboard-widget-frame";
+import { DashboardWidgetContent } from "@/features/dashboard/components/dashboard-widgets";
+import type {
+  DashboardLayout,
+  DashboardLayoutItem,
+  DashboardRange,
+  DashboardWidgetDefinition,
+  DashboardWidgetSize,
+} from "@/features/dashboard/model/types";
 import { queryKeys } from "@/shared/api/query-keys";
 import { PageContainer } from "@/shared/ui/page-container";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
+import { cn } from "@/lib/utils";
+
+const RANGE_OPTIONS: Array<{ value: DashboardRange; label: string }> = [
+  { value: "today", label: "Hoy" },
+  { value: "7d", label: "7 días" },
+  { value: "30d", label: "30 días" },
+];
 
 export function DashboardPage() {
-  const isMobile = useIsMobile();
-  const { user } = useAuth();
-  const isAdmin = canWriteAdminFeatures(user?.role);
-  const customersQuery = useQuery({
-    queryKey: queryKeys.customers(),
-    queryFn: () => getCustomersRequest(),
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [range, setRange] = useState<DashboardRange>("today");
+  const [draftLayout, setDraftLayout] = useState<DashboardLayout | null>(null);
+
+  const configQuery = useQuery({
+    queryKey: queryKeys.dashboardConfig,
+    queryFn: getDashboardConfigRequest,
   });
 
-  const vehiclesQuery = useQuery({
-    queryKey: queryKeys.vehicles(),
-    queryFn: () => getVehiclesRequest(),
+  const catalog = useMemo(
+    () => configQuery.data?.catalog ?? [],
+    [configQuery.data?.catalog],
+  );
+  const activeLayout = editing
+    ? draftLayout ?? configQuery.data?.layout ?? null
+    : configQuery.data?.layout ?? null;
+  const visibleWidgetIds = useMemo(
+    () =>
+      activeLayout
+        ? activeLayout.items
+            .filter((item) => item.visible)
+            .map((item) => item.widgetId)
+        : [],
+    [activeLayout],
+  );
+
+  const dataQuery = useQuery({
+    queryKey: queryKeys.dashboardData(visibleWidgetIds, range),
+    queryFn: () => getDashboardDataRequest({ widgetIds: visibleWidgetIds, range }),
+    enabled: visibleWidgetIds.length > 0,
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
+    staleTime: 60_000,
   });
 
-  const workOrdersQuery = useQuery({
-    queryKey: queryKeys.workOrders(),
-    queryFn: () => getWorkOrdersRequest(),
-  });
-  const pendingNormalizationQuery = useQuery({
-    queryKey: queryKeys.inventoryPendingNormalization,
-    queryFn: getInventoryPendingNormalizationRequest,
-    enabled: isAdmin,
+  const saveMutation = useMutation({
+    mutationFn: (layout: DashboardLayout) => updateDashboardConfigRequest(layout),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.dashboardConfig, data);
+      setDraftLayout(data.layout);
+      setEditing(false);
+    },
   });
 
-  const workOrders: WorkOrderListItem[] = workOrdersQuery.data ?? [];
-  const openOrders = workOrders.filter(
-    (order) => order.status !== "DONE" && order.status !== "CANCELLED",
-  ).length;
+  const resetMutation = useMutation({
+    mutationFn: resetDashboardConfigRequest,
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.dashboardConfig, data);
+      setDraftLayout(data.layout);
+      setEditing(false);
+    },
+  });
 
-  const hasError =
-    customersQuery.error || vehiclesQuery.error || workOrdersQuery.error;
+  function startEditing() {
+    if (configQuery.data?.layout) {
+      setDraftLayout(configQuery.data.layout);
+    }
+    setEditing(true);
+  }
+
+  function cancelEditing() {
+    setDraftLayout(null);
+    setEditing(false);
+  }
+
+  function saveLayout() {
+    if (!draftLayout) return;
+    saveMutation.mutate(normalizeLayout(draftLayout));
+  }
+
+  function updateItem(widgetId: string, patch: Partial<DashboardLayoutItem>) {
+    setDraftLayout((current) => {
+      if (!current) return current;
+      return normalizeLayout({
+        ...current,
+        items: current.items.map((item) =>
+          item.widgetId === widgetId ? { ...item, ...patch } : item,
+        ),
+      });
+    });
+  }
+
+  function reorderItems(activeId: string, overId: string) {
+    setDraftLayout((current) => {
+      if (!current || activeId === overId) return current;
+      const oldIndex = current.items.findIndex((item) => item.widgetId === activeId);
+      const newIndex = current.items.findIndex((item) => item.widgetId === overId);
+      if (oldIndex < 0 || newIndex < 0) return current;
+      return normalizeLayout({
+        ...current,
+        items: arrayMove(current.items, oldIndex, newIndex),
+      });
+    });
+  }
+
+  const sortedItems = activeLayout?.items ?? [];
+  const widgetById = useMemo(
+    () => new Map(catalog.map((widget) => [widget.id, widget])),
+    [catalog],
+  );
+  const displayedItems = editing
+    ? sortedItems
+    : sortedItems.filter((item) => item.visible);
 
   return (
     <PageContainer className="space-y-4">
-      <header>
-        <h1 className="hidden text-2xl font-semibold md:block">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">
-          Quick workshop overview.
-        </p>
+      <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div>
+          <h1 className="hidden text-2xl font-semibold md:block">Dashboard</h1>
+          <p className="text-sm text-muted-foreground">
+            Vista operativa configurable por usuario.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-md border bg-background p-1">
+            {RANGE_OPTIONS.map((option) => (
+              <Button
+                key={option.value}
+                type="button"
+                size="sm"
+                variant={range === option.value ? "default" : "ghost"}
+                className="h-8 px-3"
+                onClick={() => setRange(option.value)}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </div>
+
+          {editing ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-2"
+                onClick={() => resetMutation.mutate()}
+                disabled={resetMutation.isPending || saveMutation.isPending}
+              >
+                <RotateCcw className="h-4 w-4" />
+                Reset
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-2"
+                onClick={cancelEditing}
+                disabled={saveMutation.isPending}
+              >
+                <X className="h-4 w-4" />
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                className="gap-2"
+                onClick={saveLayout}
+                disabled={!draftLayout || saveMutation.isPending}
+              >
+                <Save className="h-4 w-4" />
+                Guardar
+              </Button>
+            </>
+          ) : (
+            <Button type="button" className="gap-2" onClick={startEditing}>
+              <Settings2 className="h-4 w-4" />
+              Personalizar
+            </Button>
+          )}
+        </div>
       </header>
 
-      {customersQuery.isLoading ||
-      vehiclesQuery.isLoading ||
-      workOrdersQuery.isLoading ? (
-        <LoadingState label="Loading dashboard..." />
+      {configQuery.isLoading ? <LoadingState label="Cargando dashboard..." /> : null}
+      {configQuery.error ? <ErrorState message={configQuery.error.message} /> : null}
+      {saveMutation.error ? <ErrorState message={saveMutation.error.message} /> : null}
+      {resetMutation.error ? <ErrorState message={resetMutation.error.message} /> : null}
+
+      {editing && activeLayout ? (
+        <WidgetVisibilityPanel
+          catalog={catalog}
+          layout={activeLayout}
+          onToggle={(widgetId, visible) => updateItem(widgetId, { visible })}
+        />
       ) : null}
 
-      {hasError ? <ErrorState message={hasError.message} /> : null}
-
-      {customersQuery.data && vehiclesQuery.data && workOrdersQuery.data ? (
-        <div className="grid gap-3 md:grid-cols-3">
-          <KpiCard label="Customers" value={customersQuery.data.length} />
-          <KpiCard label="Vehicles" value={vehiclesQuery.data.length} />
-          <KpiCard label="Open work orders" value={openOrders} />
+      {activeLayout && displayedItems.length === 0 ? (
+        <div className="rounded-lg border border-dashed bg-card p-6 text-sm text-muted-foreground">
+          No hay widgets visibles. Activa al menos uno desde Personalizar.
         </div>
       ) : null}
 
-      <div className="rounded-lg border bg-card p-4">
-        <p className="text-sm font-medium">Quick actions</p>
-        <div className="mt-2 flex flex-wrap gap-2 text-sm">
-          <Link
-            className="rounded-md border px-3 py-1 hover:bg-muted"
-            to="/customers"
-          >
-            Manage customers
-          </Link>
-          <Link
-            className="rounded-md border px-3 py-1 hover:bg-muted"
-            to="/vehicles"
-          >
-            Manage vehicles
-          </Link>
-          <Link
-            className="rounded-md border px-3 py-1 hover:bg-muted"
-            to="/workflow"
-          >
-            Manage workflow
-          </Link>
-          <Link
-            className="rounded-md border px-3 py-1 hover:bg-muted"
-            to="/suppliers/purchase-requests"
-          >
-            Purchase requests
-          </Link>
-        </div>
-      </div>
-
-      {isAdmin ? (
-        <div className="rounded-lg border bg-card p-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-medium">
-              Materiales pendientes de normalización
-            </p>
-            <Link
-              className="text-xs text-primary underline-offset-2 hover:underline"
-              to="/inventory/materials"
-            >
-              Ver materiales
-            </Link>
-          </div>
-          {pendingNormalizationQuery.isLoading ? (
-            <p className="mt-3 text-sm text-muted-foreground">
-              Cargando pendientes...
-            </p>
-          ) : null}
-          {pendingNormalizationQuery.error ? (
-            <p className="mt-3 text-sm text-destructive">
-              {pendingNormalizationQuery.error.message}
-            </p>
-          ) : null}
-          {pendingNormalizationQuery.data ? (
-            pendingNormalizationQuery.data.length > 0 ? (
-              isMobile ? (
-                <div className="mt-3 space-y-2">
-                  {pendingNormalizationQuery.data.slice(0, 10).map((item) => (
-                    <div
-                      key={item.id}
-                      className="rounded-lg border p-2.5 text-sm"
-                    >
-                      <p className="truncate font-medium">{item.name}</p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                        {item.sku ? (
-                          <span className="font-mono">{item.sku}</span>
-                        ) : null}
-                        {item.brand ? <span>{item.brand}</span> : null}
-                        <span>{item.unit}</span>
-                        <span>Stock: {item.inventoryItem?.onHand ?? 0}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="mt-3 overflow-x-auto">
-                  <table className="w-full min-w-[760px] text-sm">
-                    <thead className="bg-muted/40 text-left">
-                      <tr>
-                        <th className="px-3 py-2">SKU</th>
-                        <th className="px-3 py-2">Nombre</th>
-                        <th className="px-3 py-2">Marca</th>
-                        <th className="px-3 py-2">Unidad</th>
-                        <th className="px-3 py-2">Stock</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pendingNormalizationQuery.data
-                        .slice(0, 10)
-                        .map((item) => (
-                          <tr key={item.id} className="border-t">
-                            <td className="px-3 py-2">{item.sku}</td>
-                            <td className="px-3 py-2 font-medium">
-                              {item.name}
-                            </td>
-                            <td className="px-3 py-2">{item.brand}</td>
-                            <td className="px-3 py-2">{item.unit}</td>
-                            <td className="px-3 py-2">
-                              {item.inventoryItem?.onHand ?? 0}
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
-              )
-            ) : (
-              <p className="mt-3 text-sm text-muted-foreground">
-                Sin materiales pendientes.
-              </p>
-            )
-          ) : null}
-        </div>
+      {activeLayout && displayedItems.length > 0 ? (
+        <DashboardGrid
+          items={displayedItems}
+          widgetById={widgetById}
+          editing={editing}
+          data={dataQuery.data?.widgets ?? {}}
+          loading={dataQuery.isPending && !dataQuery.data}
+          error={dataQuery.error}
+          onReorder={reorderItems}
+          onVisibleChange={(widgetId, visible) => updateItem(widgetId, { visible })}
+          onSizeChange={(widgetId, size) => updateItem(widgetId, { size })}
+        />
       ) : null}
     </PageContainer>
   );
+}
+
+function WidgetVisibilityPanel({
+  catalog,
+  layout,
+  onToggle,
+}: {
+  catalog: DashboardWidgetDefinition[];
+  layout: DashboardLayout;
+  onToggle: (widgetId: string, visible: boolean) => void;
+}) {
+  const itemById = new Map(layout.items.map((item) => [item.widgetId, item]));
+
+  return (
+    <section className="rounded-lg border bg-card p-4">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold">Widgets disponibles</p>
+          <p className="text-xs text-muted-foreground">
+            Mostrar, ocultar, cambiar tamaño y reordenar.
+          </p>
+        </div>
+      </div>
+      <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+        {catalog.map((widget) => {
+          const item = itemById.get(widget.id);
+          const visible = item?.visible ?? false;
+          return (
+            <div
+              key={widget.id}
+              className="flex items-center justify-between gap-3 rounded-md border px-3 py-2"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{widget.title}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {widget.category}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {visible ? (
+                  <Eye className="h-4 w-4 text-muted-foreground" />
+                ) : (
+                  <EyeOff className="h-4 w-4 text-muted-foreground" />
+                )}
+                <Switch
+                  checked={visible}
+                  onCheckedChange={(checked) => onToggle(widget.id, checked)}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function DashboardGrid({
+  items,
+  widgetById,
+  editing,
+  data,
+  loading,
+  error,
+  onReorder,
+  onVisibleChange,
+  onSizeChange,
+}: {
+  items: DashboardLayoutItem[];
+  widgetById: Map<string, DashboardWidgetDefinition>;
+  editing: boolean;
+  data: Record<string, { status: "ready"; data: unknown }>;
+  loading: boolean;
+  error: Error | null;
+  onReorder: (activeId: string, overId: string) => void;
+  onVisibleChange: (widgetId: string, visible: boolean) => void;
+  onSizeChange: (widgetId: string, size: DashboardWidgetSize) => void;
+}) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+  );
+
+  function handleDragEnd(event: DragEndEvent) {
+    if (!event.over) return;
+    onReorder(String(event.active.id), String(event.over.id));
+  }
+
+  const grid = (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {items.map((item) => {
+        const widget = widgetById.get(item.widgetId);
+        if (!widget) return null;
+        return (
+          <SortableDashboardWidget
+            key={item.widgetId}
+            item={item}
+            widget={widget}
+            editing={editing}
+            widgetData={data[item.widgetId]?.data}
+            loading={loading}
+            error={error}
+            onVisibleChange={(visible) => onVisibleChange(item.widgetId, visible)}
+            onSizeChange={(size) => onSizeChange(item.widgetId, size)}
+          />
+        );
+      })}
+    </div>
+  );
+
+  if (!editing) return grid;
+
+  return (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <SortableContext items={items.map((item) => item.widgetId)} strategy={rectSortingStrategy}>
+        {grid}
+      </SortableContext>
+    </DndContext>
+  );
+}
+
+function SortableDashboardWidget({
+  item,
+  widget,
+  editing,
+  widgetData,
+  loading,
+  error,
+  onVisibleChange,
+  onSizeChange,
+}: {
+  item: DashboardLayoutItem;
+  widget: DashboardWidgetDefinition;
+  editing: boolean;
+  widgetData: unknown;
+  loading: boolean;
+  error: Error | null;
+  onVisibleChange: (visible: boolean) => void;
+  onSizeChange: (size: DashboardWidgetSize) => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id: item.widgetId, disabled: !editing });
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: transform
+          ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)`
+          : undefined,
+        transition,
+      }}
+      className={cn(widgetSizeClassName(item.size), editing && "touch-none")}
+    >
+      <DashboardWidgetFrame
+        widget={widget}
+        size={item.size}
+        visible={item.visible}
+        editing={editing}
+        isDragging={isDragging}
+        dragAttributes={attributes}
+        dragListeners={listeners}
+        onVisibleChange={onVisibleChange}
+        onSizeChange={onSizeChange}
+      >
+        {editing && !item.visible ? (
+          <div className="grid min-h-[120px] place-items-center rounded-md border border-dashed text-sm text-muted-foreground">
+            Oculto en modo normal
+          </div>
+        ) : (
+          <DashboardWidgetContent
+            widget={widget}
+            data={widgetData}
+            loading={loading}
+            error={error}
+          />
+        )}
+      </DashboardWidgetFrame>
+    </div>
+  );
+}
+
+function normalizeLayout(layout: DashboardLayout): DashboardLayout {
+  return {
+    ...layout,
+    items: layout.items.map((item, order) => ({ ...item, order })),
+  };
+}
+
+function widgetSizeClassName(size: DashboardWidgetSize) {
+  if (size === "S") return "md:col-span-1 xl:col-span-1";
+  if (size === "L") return "md:col-span-2 xl:col-span-4";
+  return "md:col-span-2 xl:col-span-2";
 }

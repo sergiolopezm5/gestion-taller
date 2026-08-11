@@ -65,21 +65,26 @@ export class InventoryService {
 
   search(tenantId: string, q: string, limit?: number) {
     const query = q.trim();
-    if (!query) return Promise.resolve([]);
     const take = Math.min(Math.max(limit ?? 10, 1), 25);
 
+    // Without a query, return the most recently updated items so pickers can
+    // show suggestions as soon as the input receives focus.
     return this.prisma.inventoryItem.findMany({
       where: TenantPrisma.where(tenantId, {
         material: {
           isActive: true,
-          OR: [
-            { sku: { contains: query, mode: 'insensitive' } },
-            { ean: { contains: query, mode: 'insensitive' } },
-            { manufacturerRef: { contains: query, mode: 'insensitive' } },
-            { name: { contains: query, mode: 'insensitive' } },
-            { nameNormalized: { contains: query.toUpperCase(), mode: 'insensitive' } },
-            { brand: { contains: query, mode: 'insensitive' } },
-          ],
+          ...(query
+            ? {
+                OR: [
+                  { sku: { contains: query, mode: 'insensitive' } },
+                  { ean: { contains: query, mode: 'insensitive' } },
+                  { manufacturerRef: { contains: query, mode: 'insensitive' } },
+                  { name: { contains: query, mode: 'insensitive' } },
+                  { nameNormalized: { contains: query.toUpperCase(), mode: 'insensitive' } },
+                  { brand: { contains: query, mode: 'insensitive' } },
+                ],
+              }
+            : {}),
         },
       }),
       include: {

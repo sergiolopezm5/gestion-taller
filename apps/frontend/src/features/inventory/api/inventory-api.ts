@@ -25,9 +25,11 @@ export function adjustInventoryRequest(materialId: string, payload: AdjustInvent
 }
 
 export function getInventorySearchRequest(params: { q: string; limit?: number }) {
-  const query = new URLSearchParams({ q: params.q })
+  const query = new URLSearchParams()
+  if (params.q.trim()) query.set('q', params.q.trim())
   if (params.limit) query.set('limit', String(params.limit))
-  return httpRequest<InventorySearchItem[]>(`/inventory/search?${query.toString()}`)
+  const qs = query.toString()
+  return httpRequest<InventorySearchItem[]>(`/inventory/search${qs ? `?${qs}` : ''}`)
 }
 
 export function getInventoryLowStockRequest() {

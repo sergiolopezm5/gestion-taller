@@ -761,7 +761,7 @@ export function ServiceCard({
   const laborRows = [
     ...labors.map((labor) => ({
       id: labor.id,
-      onClick: () => onEditLabor(service, labor),
+      onEdit: () => onEditLabor(service, labor),
       onDelete: async () => {
         const shouldDelete = await confirm({
           tone: "danger",
@@ -958,7 +958,7 @@ export function ServiceCard({
   const partRows = [
     ...serviceParts.map((part) => ({
       id: part.id,
-      onClick: () => onEditPart(part),
+      onEdit: () => onEditPart(part),
       onDelete: async () => {
         const shouldDelete = await confirm({
           tone: "danger",

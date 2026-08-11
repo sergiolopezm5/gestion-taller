@@ -12,7 +12,7 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import { GripVertical, Plus, X } from 'lucide-react'
+import { GripVertical, Pencil, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { cn } from '@/lib/utils'
@@ -43,6 +43,7 @@ export type TableRow = {
   id: string
   cells: ReactNode[]
   onClick?: () => void
+  onEdit?: () => void
   onDelete?: () => void
   deleting?: boolean
 }
@@ -108,7 +109,23 @@ function SortableRow({
           {row.cells[columnIndex]}
         </td>
       ))}
-      <td className={cn('w-11 pl-0 pr-2 text-right', compact ? 'py-1.5' : 'py-2')}>
+      <td className={cn('whitespace-nowrap pl-0 pr-2 text-right', compact ? 'py-1.5' : 'py-2')}>
+        {row.onEdit ? (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              row.onEdit?.()
+            }}
+            className={cn(
+              'inline-flex h-11 w-11 touch-manipulation items-center justify-center text-muted-foreground transition hover:text-primary md:h-7 md:w-7',
+              hideDragHandleUntilHover && 'md:opacity-0 md:group-hover:opacity-100',
+            )}
+            aria-label="Editar fila"
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
+        ) : null}
         {row.onDelete ? (
           <button
             type="button"
@@ -175,7 +192,7 @@ function SortableMobileCard({
         ) : null}
         <div
           className={cn('min-h-20 py-3 pl-11 pr-3', showDelete && row.onDelete && 'pr-11')}
-          onClick={() => row.onClick?.()}
+          onClick={() => (row.onClick ?? row.onEdit)?.()}
         >
           {mobileCardRenderer(row)}
         </div>
@@ -251,6 +268,9 @@ export function ReorderableEditableTable({
     [columns, visibleIndexes],
   )
 
+  // Rows with both edit and delete need a wider trailing actions column.
+  const trailingColWidth = rows.some((row) => row.onEdit && row.onDelete) ? '76px' : '44px'
+
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
     if (!over || active.id === over.id) return
@@ -314,7 +334,7 @@ export function ReorderableEditableTable({
                 }}
               />
             ))}
-            <col style={{ width: '44px', minWidth: '44px' }} />
+            <col style={{ width: trailingColWidth, minWidth: trailingColWidth }} />
           </colgroup>
 
           <thead className="bg-muted/30 text-left">

@@ -1,5 +1,8 @@
 export const queryKeys = {
   me: ["me"] as const,
+  dashboardConfig: ["dashboard-config"] as const,
+  dashboardData: (widgetIds: string[], range: string) =>
+    ["dashboard-data", { widgetIds, range }] as const,
   tenantUsers: ["tenant-users"] as const,
   usersAssignable: ["users-assignable"] as const,
   settings: ["settings"] as const,

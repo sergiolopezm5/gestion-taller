@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import type FullCalendar from '@fullcalendar/react'
 import type { EventInput } from '@fullcalendar/core'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { FormModal } from '@/shared/ui/form-modal'
 import { PageContainer } from '@/shared/ui/page-container'
@@ -47,6 +47,12 @@ function toDateOnlyLocal(date: Date) {
   return `${y}-${m}-${d}`
 }
 
+function resolveScheduleDate(value: string | null) {
+  if (!value) return new Date()
+  const date = new Date(`${value}T12:00:00`)
+  return Number.isNaN(date.getTime()) ? new Date() : date
+}
+
 function toLocalDateTimeInput(date: Date) {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
@@ -58,6 +64,8 @@ function toLocalDateTimeInput(date: Date) {
 
 export function SchedulePage() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [initialScheduleDate] = useState(() => resolveScheduleDate(searchParams.get('date')))
   const { confirm } = useAppAlert()
   const calendarRef = useRef<FullCalendar | null>(null)
   const isMobile = useIsMobile()
@@ -67,18 +75,18 @@ export function SchedulePage() {
   )
   const [calendarTitle, setCalendarTitle] = useState('Agenda')
   const [visibleRange, setVisibleRange] = useState<{ from: string; to: string }>(() => {
-    const now = new Date()
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
-      const y = now.getFullYear()
-      const m = now.getMonth()
+      const y = initialScheduleDate.getFullYear()
+      const m = initialScheduleDate.getMonth()
       return {
         from: toDateOnlyLocal(new Date(y, m, 1)),
         to: toDateOnlyLocal(new Date(y, m + 1, 0)),
       }
     }
-    return { from: toDateOnlyLocal(now), to: toDateOnlyLocal(now) }
+    const initialDate = toDateOnlyLocal(initialScheduleDate)
+    return { from: initialDate, to: initialDate }
   })
-  const [selectedDate, setSelectedDate] = useState(() => new Date())
+  const [selectedDate, setSelectedDate] = useState(() => initialScheduleDate)
   const [pageError, setPageError] = useState<string>()
   const [createModal, setCreateModal] = useState<{ open: boolean; startLocal: string; endLocal: string }>(() => {
     const now = new Date()
@@ -133,6 +141,19 @@ export function SchedulePage() {
     queryFn: () => getAppointmentsRequest(visibleRange),
     enabled: Boolean(visibleRange.from && visibleRange.to),
   })
+
+  const requestedAppointmentId = searchParams.get('appointmentId')
+  const requestedAppointment = requestedAppointmentId
+    ? appointmentsQuery.data?.find((item) => item.id === requestedAppointmentId)
+    : undefined
+
+  const clearRequestedAppointment = () => {
+    if (!requestedAppointmentId && !searchParams.has('date')) return
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.delete('appointmentId')
+    nextParams.delete('date')
+    setSearchParams(nextParams, { replace: true })
+  }
 
   const customersQuery = useQuery({
     queryKey: queryKeys.customers(),
@@ -189,6 +210,7 @@ export function SchedulePage() {
       await refreshSchedule()
       setEditSubmitting(false)
       setEditModal({ open: false })
+      clearRequestedAppointment()
     },
     onError: (error: Error) => {
       setEditSubmitting(false)
@@ -207,6 +229,7 @@ export function SchedulePage() {
       await refreshSchedule()
       setEditSubmitting(false)
       setEditModal({ open: false })
+      clearRequestedAppointment()
       setDetailPopover({ open: false })
     },
     onError: (error: Error) => {
@@ -234,6 +257,7 @@ export function SchedulePage() {
       setConvertSubmitting(false)
       setDetailPopover({ open: false })
       setEditModal({ open: false })
+      clearRequestedAppointment()
       setConvertModal({ open: false })
     },
     onError: (error: Error) => {
@@ -272,7 +296,8 @@ export function SchedulePage() {
     [appointmentsQuery.data],
   )
 
-  const selectedAppointment = editModal.appointment
+  const selectedAppointment = editModal.appointment ?? requestedAppointment
+  const isEditModalOpen = editModal.open || Boolean(requestedAppointment)
 
   const changeCalendarView = (view: CalendarView) => {
     setCurrentView(view)
@@ -376,10 +401,11 @@ export function SchedulePage() {
       </FormModal>
 
       <FormModal
-        open={editModal.open}
+        open={isEditModalOpen}
         onOpenChange={(open) => {
-          setEditModal((prev) => ({ ...prev, open }))
+          setEditModal((prev) => ({ ...prev, open, appointment: open ? prev.appointment : undefined }))
           if (!open) {
+            clearRequestedAppointment()
             setEditError(undefined)
             setEditSubmitting(false)
           }
@@ -420,6 +446,7 @@ export function SchedulePage() {
               setConvertError(undefined)
               setConvertModal({ open: true, appointment: selectedAppointment })
               setEditModal({ open: false })
+              clearRequestedAppointment()
             }}
             isConvertingToWorkOrder={convertSubmitting}
             onOpenWorkOrder={(workOrderId) => navigate(`/work-orders/${workOrderId}`)}
@@ -504,6 +531,7 @@ export function SchedulePage() {
           <FullCalendarShell
             calendarRef={calendarRef}
             events={calendarEvents}
+            initialDate={initialScheduleDate}
             editable
             slotMinTime={settings?.workdayStartTime ?? '08:00'}
             slotMaxTime={settings?.workdayEndTime ?? '18:00'}

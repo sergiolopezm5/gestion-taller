@@ -9,6 +9,7 @@ import {
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
+import { CalendarMigrationPanel } from '@/features/calendarIntegrations/components/calendar-migration-panel'
 
 export function SettingsIntegracionesPage() {
   const { user } = useAuth()
@@ -64,6 +65,7 @@ export function SettingsIntegracionesPage() {
               isSavingAllowed={allowedMutation.isPending}
               onToggleAllowed={(allowed) => allowedMutation.mutate({ allowed })}
             />
+            <CalendarMigrationPanel />
           </div>
         ) : null}
       </div>

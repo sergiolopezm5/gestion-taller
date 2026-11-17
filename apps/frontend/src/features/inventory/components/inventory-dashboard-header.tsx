@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { PageToolbar } from '@/shared/ui/page-toolbar'
 
 export function InventoryDashboardHeader({
   title,
@@ -16,15 +17,16 @@ export function InventoryDashboardHeader({
   onOpenCreateMaterial: () => void
 }) {
   return (
-    <header className="hidden flex-col gap-4 rounded-2xl border bg-card p-5 md:flex md:flex-row md:items-end md:justify-between">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">{description}</p>
-      </div>
-
-      {canWrite && showCreateAction ? (
-        <Button onClick={onOpenCreateMaterial}>{createLabel}</Button>
-      ) : null}
-    </header>
+    <PageToolbar
+      aria-label={`Acciones de ${title}`}
+      className="-mx-3 -mt-3 hidden md:flex lg:-mx-4 lg:-mt-4"
+      actions={
+        canWrite && showCreateAction ? (
+          <Button onClick={onOpenCreateMaterial}>{createLabel}</Button>
+        ) : undefined
+      }
+    >
+      <span className="sr-only">{description}</span>
+    </PageToolbar>
   )
 }

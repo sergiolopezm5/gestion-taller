@@ -117,7 +117,7 @@ export function LowStockList({
             <div className="flex justify-end">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                  <Button variant="ghost" size="sm" className="h-11 w-11 p-0 lg:h-[30px] lg:w-[30px]">
                     <MoreVertical className="h-4 w-4" />
                     <span className="sr-only">Acciones</span>
                   </Button>

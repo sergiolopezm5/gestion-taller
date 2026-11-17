@@ -41,6 +41,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/ui/states";
+import { Switch } from "@/components/ui/switch";
+import { WeeklyScheduleEditor } from "@/features/planning/components/weekly-schedule-editor";
+import { normalizeWeeklySchedule, validateWeeklySchedule } from "@/features/planning/lib/weekly-schedule";
+import { useCapacityResources } from "@/features/planning/hooks/use-planning";
+import { MECHANIC_COLORS } from "@/features/planning/model/labels";
+import type { WeeklySchedule } from "@/features/planning/model/types";
 import { cn } from "@/lib/utils";
 
 type UserFormState = {
@@ -48,13 +54,23 @@ type UserFormState = {
   email: string;
   password: string;
   role: CreateTenantUserDto["role"];
+  isSchedulable: boolean;
+  calendarColor: string | null;
+  productivityPercent: number;
+  ownSchedule: boolean;
+  weeklySchedule: WeeklySchedule;
 };
 
 const DEFAULT_FORM: UserFormState = {
   displayName: "",
   email: "",
   password: "",
-  role: "ADMIN",
+  role: "MECHANIC",
+  isSchedulable: true,
+  calendarColor: null,
+  productivityPercent: 100,
+  ownSchedule: false,
+  weeklySchedule: normalizeWeeklySchedule(null),
 };
 
 function formatCreatedAt(value: string) {
@@ -75,18 +91,36 @@ function getErrorMessage(error: Error | null | undefined, fallback: string) {
 function roleBadgeClassName(role: TenantUser["role"]) {
   switch (role) {
     case "SUPERADMIN":
-      return "border-amber-200 bg-amber-50 text-amber-800";
+      return "border-warning/30 bg-warning/10 text-warning";
     case "ADMIN":
-      return "border-sky-200 bg-sky-50 text-sky-800";
+      return "border-info/30 bg-info/10 text-info";
     case "MECHANIC":
-      return "border-emerald-200 bg-emerald-50 text-emerald-800";
+      return "border-success/30 bg-success/10 text-success";
     case "RECEPTIONIST":
-      return "border-violet-200 bg-violet-50 text-violet-800";
+      return "border-primary/30 bg-primary/10 text-primary";
     case "ADMINISTRATION":
-      return "border-slate-200 bg-slate-100 text-slate-800";
+      return "border-border bg-muted text-foreground";
     default:
       return "";
   }
+}
+
+type FormErrors = Partial<Record<"email" | "password" | "schedule", string>>;
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 8;
+
+function validateUserForm(
+  values: { email: string; password: string },
+  isEditing: boolean,
+): FormErrors {
+  const errors: FormErrors = {};
+  if (!values.email.trim()) errors.email = "Indica el email del usuario.";
+  else if (!EMAIL_PATTERN.test(values.email.trim()))
+    errors.email = "El email no tiene un formato válido.";
+  if (!isEditing && values.password.length < MIN_PASSWORD_LENGTH)
+    errors.password = `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres (ahora tiene ${values.password.length}).`;
+  return errors;
 }
 
 export function TenantUsersManager() {
@@ -98,11 +132,14 @@ export function TenantUsersManager() {
   const [editingUser, setEditingUser] = useState<TenantUser | null>(null);
   const [userToDelete, setUserToDelete] = useState<TenantUser | null>(null);
   const [form, setForm] = useState<UserFormState>(DEFAULT_FORM);
+  const [formErrors, setFormErrors] = useState<FormErrors>({});
 
   const usersQuery = useQuery({
     queryKey: queryKeys.tenantUsers,
     queryFn: getTenantUsersRequest,
   });
+  const resourcesQuery = useCapacityResources();
+  const shopSchedule = resourcesQuery.data?.shopSchedule;
 
   const invalidateUsers = async () => {
     await Promise.all([
@@ -119,6 +156,7 @@ export function TenantUsersManager() {
       await invalidateUsers();
       setIsDialogOpen(false);
       setForm(DEFAULT_FORM);
+      setFormErrors({});
       if (requested) clear();
     },
   });
@@ -147,69 +185,117 @@ export function TenantUsersManager() {
     },
   });
 
-  const activeMutationError =
-    createUserMutation.error ??
-    updateUserMutation.error ??
-    deleteUserMutation.error;
+  // Errores de crear/editar se muestran dentro del modal; el de borrar, en la página.
+  const formMutationError = createUserMutation.error ?? updateUserMutation.error;
+  const activeMutationError = deleteUserMutation.error;
   const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
   const formTitle = editingUser ? "Editar usuario" : "Nuevo usuario";
   const formDescription = editingUser
     ? "Actualiza el email o el rol del usuario seleccionado."
-    : "Crea un usuario para este tenant con email, contraseña y rol.";
+    : "Crea un usuario para el taller con email, contraseña y rol.";
   const sortedUsers = useMemo(
     () => [...users].sort((a, b) => a.email.localeCompare(b.email)),
     [users],
   );
 
+  const resetFormState = () => {
+    setForm(DEFAULT_FORM);
+    setFormErrors({});
+    createUserMutation.reset();
+    updateUserMutation.reset();
+  };
+
   const openCreateDialog = () => {
     setEditingUser(null);
-    setForm(DEFAULT_FORM);
+    resetFormState();
     setIsDialogOpen(true);
   };
 
   const openEditDialog = (selectedUser: TenantUser) => {
     setEditingUser(selectedUser);
+    resetFormState();
     setForm({
       displayName: selectedUser.displayName ?? "",
       email: selectedUser.email,
       password: "",
       role: selectedUser.role,
+      isSchedulable: selectedUser.isSchedulable,
+      calendarColor: selectedUser.calendarColor,
+      productivityPercent: selectedUser.productivityPercent ?? 100,
+      ownSchedule: Boolean(selectedUser.weeklySchedule),
+      weeklySchedule: normalizeWeeklySchedule(selectedUser.weeklySchedule, shopSchedule),
     });
     setIsDialogOpen(true);
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    // El autorrelleno del navegador (p. ej. Llavero de iCloud en Safari) puede
+    // rellenar los campos sin disparar onChange: leemos el valor real del DOM.
+    const data = new FormData(event.currentTarget);
+    const values: UserFormState = {
+      ...form,
+      displayName: String(data.get("displayName") ?? form.displayName),
+      email: String(data.get("email") ?? form.email),
+      password: String(data.get("password") ?? form.password),
+      role: (String(data.get("role") ?? form.role) ||
+        form.role) as UserFormState["role"],
+    };
+    setForm(values);
+    const planning = {
+      isSchedulable: values.isSchedulable,
+      calendarColor: values.calendarColor,
+      productivityPercent: values.productivityPercent,
+      weeklySchedule: values.ownSchedule ? values.weeklySchedule : null,
+    };
+    if (values.isSchedulable && values.ownSchedule) {
+      const scheduleError = validateWeeklySchedule(values.weeklySchedule);
+      if (scheduleError) {
+        setFormErrors({ schedule: scheduleError });
+        return;
+      }
+    }
+
+    const errors = validateUserForm(values, Boolean(editingUser));
+    setFormErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      const firstInvalid = errors.email ? "tenant-user-email" : "tenant-user-password";
+      document.getElementById(firstInvalid)?.focus();
+      return;
+    }
 
     if (editingUser) {
       updateUserMutation.mutate({
         userId: editingUser.id,
         payload: {
-          displayName: form.displayName.trim(),
-          email: form.email.trim(),
-          role: form.role,
+          displayName: values.displayName.trim(),
+          email: values.email.trim(),
+          role: values.role,
+          ...planning,
         },
       });
       return;
     }
 
     createUserMutation.mutate({
-      displayName: form.displayName.trim() || undefined,
-      email: form.email.trim(),
-      password: form.password,
-      role: form.role,
+      displayName: values.displayName.trim() || undefined,
+      email: values.email.trim(),
+      password: values.password,
+      role: values.role,
+      ...planning,
     });
   };
 
   return (
     <div className="space-y-4">
-      <header className="hidden space-y-1 rounded-2xl border bg-white p-5 shadow-sm md:block">
+      <header className="hidden space-y-1 rounded-surface border bg-card p-5 shadow-card md:block">
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
             <h2 className="text-lg font-semibold">Usuarios del taller</h2>
             <p className="text-sm text-muted-foreground">
-              Gestiona usuarios y roles del tenant actual. Solo los superadmins
-              pueden acceder a esta sección.
+              Gestiona quién accede al taller y con qué rol. Solo los
+              superadministradores pueden ver esta sección.
             </p>
           </div>
           <Button type="button" onClick={openCreateDialog}>
@@ -242,7 +328,7 @@ export function TenantUsersManager() {
         users.length === 0 ? (
           <EmptyState
             title="No hay usuarios todavía"
-            subtitle="Crea el primer usuario adicional del tenant desde esta pantalla."
+            subtitle="Crea el primer usuario adicional del taller desde esta pantalla."
             action={
               !isMobile ? (
                 <Button type="button" onClick={openCreateDialog}>
@@ -252,10 +338,10 @@ export function TenantUsersManager() {
             }
           />
         ) : (
-          <section className="overflow-hidden rounded-2xl border bg-white shadow-sm">
+          <section className="overflow-hidden rounded-surface border bg-card shadow-card">
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
-                <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <thead className="bg-muted/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3 font-medium">Usuario</th>
                     <th className="px-4 py-3 font-medium">Rol</th>
@@ -284,6 +370,17 @@ export function TenantUsersManager() {
                             {isCurrentUser ? (
                               <p className="text-xs text-muted-foreground">
                                 Tu sesión actual
+                              </p>
+                            ) : null}
+                            {tenantUser.isSchedulable ? (
+                              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <span
+                                  className="h-2 w-2 rounded-full bg-primary"
+                                  style={tenantUser.calendarColor ? { backgroundColor: tenantUser.calendarColor } : undefined}
+                                  aria-hidden="true"
+                                />
+                                Recibe trabajo · {tenantUser.productivityPercent}%
+                                {tenantUser.weeklySchedule ? " · horario propio" : ""}
                               </p>
                             ) : null}
                           </div>
@@ -339,18 +436,26 @@ export function TenantUsersManager() {
           setIsDialogOpen(open);
           if (!open) {
             setEditingUser(null);
-            setForm(DEFAULT_FORM);
+            resetFormState();
             if (requested) clear();
           }
         }}
       >
-        <DialogContent>
+        <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>{formTitle}</DialogTitle>
             <DialogDescription>{formDescription}</DialogDescription>
           </DialogHeader>
 
-          <form className="space-y-4 px-6 py-5" onSubmit={handleSubmit}>
+          <form className="space-y-4 px-6 py-5" onSubmit={handleSubmit} noValidate>
+            {formMutationError ? (
+              <ErrorState
+                message={getErrorMessage(
+                  formMutationError,
+                  "No se pudo guardar el usuario.",
+                )}
+              />
+            ) : null}
             <div className="space-y-1">
               <label
                 className="text-sm font-medium"
@@ -360,6 +465,8 @@ export function TenantUsersManager() {
               </label>
               <Input
                 id="tenant-user-display-name"
+                name="displayName"
+                autoComplete="off"
                 value={form.displayName}
                 maxLength={120}
                 onChange={(event) =>
@@ -381,16 +488,27 @@ export function TenantUsersManager() {
               </label>
               <Input
                 id="tenant-user-email"
+                name="email"
                 type="email"
+                autoComplete="off"
+                aria-invalid={Boolean(formErrors.email)}
+                aria-describedby={formErrors.email ? "tenant-user-email-error" : undefined}
+                className={formErrors.email ? "border-destructive" : undefined}
                 value={form.email}
-                onChange={(event) =>
+                onChange={(event) => {
                   setForm((current) => ({
                     ...current,
                     email: event.target.value,
-                  }))
-                }
+                  }));
+                  if (formErrors.email) setFormErrors((current) => ({ ...current, email: undefined }));
+                }}
                 placeholder="usuario@taller.com"
               />
+              {formErrors.email ? (
+                <p id="tenant-user-email-error" className="text-xs text-destructive" role="alert">
+                  {formErrors.email}
+                </p>
+              ) : null}
             </div>
 
             {!editingUser ? (
@@ -403,16 +521,37 @@ export function TenantUsersManager() {
                 </label>
                 <Input
                   id="tenant-user-password"
+                  name="password"
                   type="password"
+                  autoComplete="new-password"
+                  aria-invalid={Boolean(formErrors.password)}
+                  aria-describedby="tenant-user-password-help"
+                  className={formErrors.password ? "border-destructive" : undefined}
                   value={form.password}
-                  onChange={(event) =>
+                  onChange={(event) => {
                     setForm((current) => ({
                       ...current,
                       password: event.target.value,
-                    }))
-                  }
+                    }));
+                    if (formErrors.password) setFormErrors((current) => ({ ...current, password: undefined }));
+                  }}
                   placeholder="Mínimo 8 caracteres"
                 />
+                <p
+                  id="tenant-user-password-help"
+                  className={cn(
+                    "text-xs",
+                    formErrors.password
+                      ? "text-destructive"
+                      : form.password.length >= MIN_PASSWORD_LENGTH
+                        ? "text-success"
+                        : "text-muted-foreground",
+                  )}
+                  role={formErrors.password ? "alert" : undefined}
+                >
+                  {formErrors.password ??
+                    `Mínimo ${MIN_PASSWORD_LENGTH} caracteres · ${form.password.length}/${MIN_PASSWORD_LENGTH}`}
+                </p>
               </div>
             ) : null}
 
@@ -422,13 +561,17 @@ export function TenantUsersManager() {
               </label>
               <Select
                 id="tenant-user-role"
+                name="role"
                 value={form.role}
-                onChange={(event) =>
+                onChange={(event) => {
+                  const role = event.target.value as UserFormState["role"];
                   setForm((current) => ({
                     ...current,
-                    role: event.target.value as UserFormState["role"],
-                  }))
-                }
+                    role,
+                    // Al crear, los mecánicos reciben trabajo por defecto.
+                    isSchedulable: editingUser ? current.isSchedulable : role === "MECHANIC",
+                  }));
+                }}
               >
                 {TENANT_USER_ROLE_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -438,6 +581,88 @@ export function TenantUsersManager() {
               </Select>
             </div>
 
+            <fieldset className="space-y-3 rounded-control border p-3">
+              <legend className="px-1 text-sm font-medium">Planificación</legend>
+              <label className="flex items-start justify-between gap-3">
+                <span>
+                  <span className="block text-sm">Recibe trabajo en la agenda</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Aparece como fila en la vista Hoy y suma capacidad al taller.
+                  </span>
+                </span>
+                <Switch
+                  checked={form.isSchedulable}
+                  onCheckedChange={(isSchedulable) => setForm((current) => ({ ...current, isSchedulable }))}
+                />
+              </label>
+              {form.isSchedulable ? (
+                <>
+                  <div className="space-y-1.5">
+                    <span className="text-sm">Color en el calendario</span>
+                    <div className="flex flex-wrap gap-2">
+                      {MECHANIC_COLORS.map((color) => (
+                        <button
+                          key={color}
+                          type="button"
+                          onClick={() => setForm((current) => ({ ...current, calendarColor: color }))}
+                          className={cn(
+                            "h-7 w-7 rounded-full border-2",
+                            form.calendarColor === color ? "border-foreground" : "border-transparent",
+                          )}
+                          style={{ backgroundColor: color }}
+                          aria-label={`Color ${color}`}
+                          aria-pressed={form.calendarColor === color}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm" htmlFor="tenant-user-productivity">
+                      Rendimiento: {form.productivityPercent}% de su jornada es trabajo facturable
+                    </label>
+                    <input
+                      id="tenant-user-productivity"
+                      type="range"
+                      min={50}
+                      max={100}
+                      step={5}
+                      value={form.productivityPercent}
+                      onChange={(event) =>
+                        setForm((current) => ({ ...current, productivityPercent: Number(event.target.value) }))
+                      }
+                      className="w-full accent-[hsl(var(--primary))]"
+                    />
+                  </div>
+                  <label className="flex items-center justify-between gap-3">
+                    <span className="text-sm">Horario propio (si no, usa el del taller)</span>
+                    <Switch
+                      checked={form.ownSchedule}
+                      onCheckedChange={(ownSchedule) =>
+                        setForm((current) => ({
+                          ...current,
+                          ownSchedule,
+                          weeklySchedule: ownSchedule
+                            ? normalizeWeeklySchedule(null, shopSchedule)
+                            : current.weeklySchedule,
+                        }))
+                      }
+                    />
+                  </label>
+                  {form.ownSchedule ? (
+                    <WeeklyScheduleEditor
+                      value={form.weeklySchedule}
+                      onChange={(weeklySchedule) => setForm((current) => ({ ...current, weeklySchedule }))}
+                    />
+                  ) : null}
+                  {formErrors.schedule ? (
+                    <p className="text-xs text-destructive" role="alert">
+                      {formErrors.schedule}
+                    </p>
+                  ) : null}
+                </>
+              ) : null}
+            </fieldset>
+
             <DialogFooter className="px-0 pb-0">
               <Button
                 type="button"
@@ -445,7 +670,7 @@ export function TenantUsersManager() {
                 onClick={() => {
                   setIsDialogOpen(false);
                   setEditingUser(null);
-                  setForm(DEFAULT_FORM);
+                  resetFormState();
                   if (requested) clear();
                 }}
               >
@@ -454,11 +679,7 @@ export function TenantUsersManager() {
               <Button
                 type="submit"
                 disabled={
-                  !form.email.trim() ||
-                  !form.role ||
-                  (!editingUser && form.password.length < 8) ||
-                  createUserMutation.isPending ||
-                  updateUserMutation.isPending
+                  createUserMutation.isPending || updateUserMutation.isPending
                 }
               >
                 {editingUser

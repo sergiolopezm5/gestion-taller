@@ -85,7 +85,7 @@ function SortableRow({
         <button
           type="button"
           className={cn(
-            'inline-flex h-11 w-11 touch-none items-center justify-center rounded-md border border-transparent transition hover:border-border hover:bg-white md:h-7 md:w-7',
+            'inline-flex h-11 w-11 touch-none items-center justify-center rounded-md border border-transparent transition hover:border-border hover:bg-white lg:h-[30px] lg:w-[30px]',
             hideDragHandleUntilHover && 'md:opacity-0 md:group-hover:opacity-100',
           )}
           {...attributes}
@@ -118,7 +118,7 @@ function SortableRow({
               row.onEdit?.()
             }}
             className={cn(
-              'inline-flex h-11 w-11 touch-manipulation items-center justify-center text-muted-foreground transition hover:text-primary md:h-7 md:w-7',
+              'inline-flex h-11 w-11 touch-manipulation items-center justify-center text-muted-foreground transition hover:text-primary lg:h-[30px] lg:w-[30px]',
               hideDragHandleUntilHover && 'md:opacity-0 md:group-hover:opacity-100',
             )}
             aria-label="Editar fila"
@@ -134,7 +134,7 @@ function SortableRow({
               row.onDelete?.()
             }}
             disabled={row.deleting}
-            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center text-lg leading-none text-muted-foreground hover:text-destructive md:h-7 md:w-7"
+            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center text-lg leading-none text-muted-foreground hover:text-destructive lg:h-[30px] lg:w-[30px]"
             aria-label="Eliminar fila"
           >
             <X className="h-4 w-4" />

@@ -1,25 +1,18 @@
 import { httpRequest } from '@/shared/api/http-client'
 import type {
-  CreateWorkflowColumnDto,
-  MoveWorkflowCardDto,
-  UpdateWorkflowColumnDto,
   UpdateWorkflowCardPrefsDto,
   UpdateWorkflowCardTagsDto,
+  UpdateWorkflowColumnDto,
   UpdateWorkflowUiPrefsDto,
   WorkflowBoardResponse,
   WorkflowCardPrefs,
   WorkflowColumn,
+  WorkflowFilters,
+  WorkflowViewMode,
 } from '@/features/workflow/model/types'
 
 export function getWorkflowColumnsRequest() {
   return httpRequest<WorkflowColumn[]>('/work-orders/workflow/columns')
-}
-
-export function createWorkflowColumnRequest(payload: CreateWorkflowColumnDto) {
-  return httpRequest<WorkflowColumn>('/work-orders/workflow/columns', {
-    method: 'POST',
-    body: payload,
-  })
 }
 
 export function updateWorkflowColumnRequest(id: string, payload: UpdateWorkflowColumnDto) {
@@ -29,22 +22,27 @@ export function updateWorkflowColumnRequest(id: string, payload: UpdateWorkflowC
   })
 }
 
-export function deleteWorkflowColumnRequest(id: string) {
-  return httpRequest<{ success: boolean }>(`/work-orders/workflow/columns/${id}`, {
-    method: 'DELETE',
+export function reorderWorkflowColumnsRequest(columnIds: string[]) {
+  return httpRequest<WorkflowColumn[]>('/work-orders/workflow/columns/order', {
+    method: 'PUT',
+    body: { columnIds },
   })
 }
 
-export function getWorkflowBoardRequest(search?: string) {
-  const params = search?.trim() ? `?search=${encodeURIComponent(search.trim())}` : ''
-  return httpRequest<WorkflowBoardResponse>(`/work-orders/workflow/board${params}`)
+export function workflowFiltersToQuery(filters: WorkflowFilters = {}) {
+  const query = new URLSearchParams()
+  if (filters.search?.trim()) query.set('search', filters.search.trim())
+  if (filters.priority?.length) query.set('priority', filters.priority.join(','))
+  if (filters.mechanicId) query.set('mechanicId', filters.mechanicId)
+  if (filters.tag) query.set('tag', filters.tag)
+  if (filters.onSite) query.set('onSite', 'true')
+  if (filters.overdue) query.set('overdue', 'true')
+  return query.toString()
 }
 
-export function moveWorkflowCardRequest(payload: MoveWorkflowCardDto) {
-  return httpRequest<{ success: boolean; changed?: boolean }>('/work-orders/workflow/move', {
-    method: 'POST',
-    body: payload,
-  })
+export function getWorkflowBoardRequest(filters?: WorkflowFilters) {
+  const qs = workflowFiltersToQuery(filters)
+  return httpRequest<WorkflowBoardResponse>(`/work-orders/workflow/board${qs ? `?${qs}` : ''}`)
 }
 
 export function updateWorkflowCardTagsRequest(workOrderId: string, payload: UpdateWorkflowCardTagsDto) {
@@ -66,28 +64,16 @@ export function updateWorkflowCardPrefsRequest(payload: UpdateWorkflowCardPrefsD
 }
 
 export function resetWorkflowCardPrefsRequest() {
-  return httpRequest<WorkflowCardPrefs>('/users/me/work-order-card-prefs/reset', {
-    method: 'POST',
-  })
+  return httpRequest<WorkflowCardPrefs>('/users/me/work-order-card-prefs/reset', { method: 'POST' })
 }
 
 export function updateWorkflowUiPrefsRequest(payload: UpdateWorkflowUiPrefsDto) {
   return httpRequest<{
-    workflowViewMode: 'COLUMNS' | 'LIST'
+    workflowViewMode: WorkflowViewMode
     workflowListVisibleColumns: string[]
     updatedAt: string | null
   }>('/users/me/work-order-card-prefs/workflow-ui', {
     method: 'PUT',
     body: payload,
-  })
-}
-
-export function resetWorkflowUiPrefsRequest() {
-  return httpRequest<{
-    workflowViewMode: 'COLUMNS' | 'LIST'
-    workflowListVisibleColumns: string[]
-    updatedAt: string | null
-  }>('/users/me/work-order-card-prefs/workflow-ui/reset', {
-    method: 'POST',
   })
 }

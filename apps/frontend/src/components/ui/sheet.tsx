@@ -43,7 +43,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Co
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          'fixed z-50 bg-background p-4 shadow-lg transition ease-in-out',
+          'fixed z-50 bg-background p-4 shadow-card transition ease-in-out',
           'data-[state=open]:animate-in data-[state=closed]:animate-out',
           sideClasses[side],
           className,
@@ -51,7 +51,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Co
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute right-2 top-[calc(0.5rem+var(--safe-area-top))] inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-md opacity-70 transition-colors hover:bg-accent hover:opacity-100 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none md:right-4 md:top-4 md:h-8 md:w-8">
+        <DialogPrimitive.Close className="absolute right-2 top-[calc(0.5rem+var(--safe-area-top))] inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-control opacity-70 transition-colors hover:bg-accent hover:opacity-100 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none lg:right-4 lg:top-4 lg:h-[30px] lg:w-[30px]">
           <X className="h-4 w-4" />
           <span className="sr-only">Cerrar</span>
         </DialogPrimitive.Close>

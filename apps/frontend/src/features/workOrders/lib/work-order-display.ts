@@ -17,3 +17,16 @@ export function getWorkOrderCustomerPhone(order: WorkOrderDisplaySource) {
 export function getWorkOrderVehiclePlate(order: WorkOrderDisplaySource) {
   return order.vehicle?.plate ?? order.vehiclePlateText ?? null
 }
+
+/**
+ * Título visible de la OT: el título que haya puesto el usuario; si no, la
+ * matrícula, el cliente o el número de la orden.
+ */
+export function getWorkOrderTitle(order: WorkOrderDisplaySource & { title?: string | null; internalNumber: string }) {
+  return (
+    order.title?.trim() ||
+    getWorkOrderVehiclePlate(order) ||
+    getWorkOrderCustomerName(order) ||
+    `OT ${order.internalNumber}`
+  )
+}

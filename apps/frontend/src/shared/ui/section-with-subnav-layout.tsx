@@ -14,14 +14,10 @@ export function SectionWithSubnavLayout({
   children?: ReactNode
 }) {
   return (
-    <PageContainer className="space-y-5">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </header>
-
-      <div className="grid gap-5 xl:grid-cols-[240px_minmax(0,1fr)] xl:items-start">
-        <aside className="scrollbar-hide -mx-1 overflow-x-auto rounded-2xl border bg-card p-3 shadow-sm xl:mx-0 xl:overflow-x-visible xl:sticky xl:top-4">{subnav}</aside>
+    <PageContainer className="space-y-4">
+      <span className="sr-only">{title}. {description}</span>
+      <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">
+        <aside className="scrollbar-hide sticky top-0 z-10 -mx-3 overflow-x-auto border-b bg-background/95 px-3 py-2 backdrop-blur lg:mx-0 lg:top-4 lg:overflow-x-visible lg:border-b-0 lg:border-r lg:bg-transparent lg:px-0 lg:py-1 lg:pr-4 lg:backdrop-blur-none">{subnav}</aside>
         <section className="min-w-0">{children ?? <Outlet />}</section>
       </div>
     </PageContainer>

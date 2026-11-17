@@ -29,7 +29,7 @@ const AlertDialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-50 grid w-full max-w-md -translate-x-1/2 -translate-y-1/2 gap-0 rounded-xl border bg-background shadow-xl duration-200',
+        'fixed left-1/2 top-1/2 z-50 grid w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-0 rounded-surface border bg-background shadow-card duration-200',
         'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         className,
       )}
@@ -40,12 +40,12 @@ const AlertDialogContent = React.forwardRef<
 AlertDialogContent.displayName = 'AlertDialogContent'
 
 const AlertDialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('px-6 pt-6 text-center', className)} {...props} />
+  <div className={cn('px-4 pt-4 text-center', className)} {...props} />
 )
 AlertDialogHeader.displayName = 'AlertDialogHeader'
 
 const AlertDialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('flex items-center justify-end gap-2 px-6 pb-6 pt-4', className)} {...props} />
+  <div className={cn('flex items-center justify-end gap-2 px-4 pb-4 pt-4', className)} {...props} />
 )
 AlertDialogFooter.displayName = 'AlertDialogFooter'
 

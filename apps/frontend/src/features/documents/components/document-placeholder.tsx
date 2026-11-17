@@ -19,7 +19,7 @@ export function DocumentPlaceholder({
             <input
               disabled
               placeholder="Buscar..."
-              className="h-11 w-full cursor-not-allowed rounded-md border bg-muted/40 pl-8 pr-3 text-sm md:h-9"
+              className="h-11 w-full cursor-not-allowed rounded-control border bg-muted/40 pl-8 pr-3 text-base lg:h-[30px] lg:text-sm"
             />
           </div>
         </div>

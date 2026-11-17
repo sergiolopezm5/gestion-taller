@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { AddTagMenu, TagChip } from '@/features/workflow/components/work-order-workflow-card'
+import { AddTagMenu, TagChip } from '@/features/workflow/components/tag-chip'
 import { updateWorkflowCardTagsRequest } from '@/features/workflow/api/workflow-api'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
 import { queryClient } from '@/shared/api/query-client'

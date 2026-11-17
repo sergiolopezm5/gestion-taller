@@ -19,6 +19,9 @@ export function DurationInput({
   label = 'Tiempo facturado',
   compact = false,
   variant = 'default',
+  invalid = false,
+  id,
+  dense = false,
 }: {
   value: string | number | null | undefined
   onChange?: (minutes: number | null) => void
@@ -27,7 +30,13 @@ export function DurationInput({
   className?: string
   label?: string
   compact?: boolean
-  variant?: 'default' | 'table-clock'
+  /** inline: dos números en línea con su sufijo ("h", "min") dentro del campo. */
+  variant?: 'default' | 'table-clock' | 'inline'
+  /** Para el modo inline: marca los campos como inválidos. */
+  invalid?: boolean
+  id?: string
+  /** Modo inline más bajo (alineado con campos de 36 px). */
+  dense?: boolean
 }) {
   const normalized = normalizeMinutes(value)
   const isTableClock = variant === 'table-clock'
@@ -53,6 +62,58 @@ export function DurationInput({
         )
     onChange?.(total)
     if (commit) onCommit?.(total)
+  }
+
+  if (variant === 'inline') {
+    const field = (kind: 'hours' | 'minutes') => {
+      const isHours = kind === 'hours'
+      return (
+        <div className="relative">
+          <Input
+            id={isHours ? id : undefined}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={isHours ? undefined : 59}
+            step={1}
+            placeholder="0"
+            value={isHours ? hours : minutes}
+            aria-label={`${isHours ? 'Horas' : 'Minutos'} · ${label}`}
+            aria-invalid={invalid || undefined}
+            className={cn(
+              'w-[4.75rem] pr-10 text-right tabular-nums',
+              dense ? 'h-9 lg:h-9' : 'h-10 lg:h-10',
+              numberInputNoSpinnerClassName,
+            )}
+            onChange={(event) => {
+              const raw = event.target.value
+              if (isHours) {
+                setHours(raw)
+                emit(raw, minutes)
+              } else {
+                const next = raw === '' ? '' : String(Math.min(59, Math.max(0, Number(raw))))
+                setMinutes(next)
+                emit(hours, next)
+              }
+            }}
+            onBlur={() => emit(hours, minutes, true)}
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground"
+          >
+            {isHours ? 'h' : 'min'}
+          </span>
+        </div>
+      )
+    }
+    return (
+      <fieldset className={cn('flex shrink-0 items-center gap-1.5', className)} disabled={disabled}>
+        <legend className="sr-only">{label}</legend>
+        {field('hours')}
+        {field('minutes')}
+      </fieldset>
+    )
   }
 
   return (

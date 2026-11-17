@@ -24,7 +24,12 @@ export function isOperativeRole(role: UserRole | null | undefined) {
 }
 
 export function canAccessSchedule(role: UserRole | null | undefined) {
-  return isAdminLike(role);
+  return hasRequiredRole(role, ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION", "MECHANIC"]);
+}
+
+/** Dar citas, mover trabajo en la agenda y organizar el día. */
+export function canWriteSchedule(role: UserRole | null | undefined) {
+  return hasRequiredRole(role, ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION"]);
 }
 
 export function canAccessSettings(role: UserRole | null | undefined) {
@@ -37,6 +42,23 @@ export function canAccessUsersSettings(role: UserRole | null | undefined) {
 
 export function canWriteAdminFeatures(role: UserRole | null | undefined) {
   return isAdminLike(role);
+}
+
+/** Roles que trabajan con el workflow (tablero, lista y "Hoy"). */
+export const WORKFLOW_ROLES: UserRole[] = ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION", "MECHANIC"];
+
+export function canAccessWorkflow(role: UserRole | null | undefined) {
+  return hasRequiredRole(role, WORKFLOW_ROLES);
+}
+
+/** Cambiar estado de una OT (arrastrar en el tablero, menú de estado). */
+export function canChangeWorkOrderStatus(role: UserRole | null | undefined) {
+  return hasRequiredRole(role, WORKFLOW_ROLES);
+}
+
+/** Recibir/entregar vehículos, asignar estanterías, planificar el día. */
+export function canManageShopFloor(role: UserRole | null | undefined) {
+  return hasRequiredRole(role, ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION"]);
 }
 
 export function canCreatePurchaseRequest(role: UserRole | null | undefined) {

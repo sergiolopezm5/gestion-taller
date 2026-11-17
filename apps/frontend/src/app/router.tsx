@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { lazy, Suspense, type ReactElement } from "react";
 import {
   Navigate,
   RouterProvider,
@@ -6,6 +6,7 @@ import {
 } from "react-router-dom";
 import { PrivateLayout } from "@/app/layouts/private-layout";
 import { PublicLayout } from "@/app/layouts/public-layout";
+import { RouteErrorPage } from "@/app/route-error-page";
 import { LoginPage } from "@/features/auth/pages/login-page";
 import { DashboardPage } from "@/features/dashboard/pages/dashboard-page";
 import { CustomersPage } from "@/features/customers/pages/customers-page";
@@ -13,8 +14,12 @@ import { CustomerDetailPage } from "@/features/customers/pages/customer-detail-p
 import { VehiclesPage } from "@/features/vehicles/pages/vehicles-page";
 import { VehicleDetailPage } from "@/features/vehicles/pages/vehicle-detail-page";
 import { SettingsEmpresaPage } from "@/features/settings/pages/settings-empresa-page";
+import { SettingsAparienciaPage } from "@/features/settings/pages/settings-apariencia-page";
 import { WorkOrderDetailPage } from "@/features/workOrders/pages/work-order-detail-page";
 import { WorkflowPage } from "@/features/workflow/pages/workflow-page";
+import { SettingsShelvesPage } from "@/features/settings/pages/settings-shelves-page";
+import { SettingsScreensPage } from "@/features/settings/pages/settings-screens-page";
+import { SettingsAiPage } from "@/features/settings/pages/settings-ai-page";
 import { DocumentsPage } from "@/features/documents/pages/documents-page";
 import { DocumentsQuotesPage } from "@/features/documents/pages/documents-quotes-page";
 import { DocumentsRepairOrdersPage } from "@/features/documents/pages/documents-repair-orders-page";
@@ -52,10 +57,14 @@ import type { UserRole } from "@/features/auth/model/types";
 import {
   canAccessSchedule,
   canAccessSettings,
+  canAccessWorkflow,
   canAccessUsersSettings,
   isOperativeRole,
 } from "@/features/auth/lib/permissions";
 import { LoadingState } from "@/shared/ui/states";
+
+// La TV va aparte (sus fuentes y estilos no entran en la app).
+const TvPage = lazy(() => import("@/features/tv/pages/tv-page").then((module) => ({ default: module.TvPage })));
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { token, isAuthenticated, isChecking } = useAuth();
@@ -119,6 +128,17 @@ const router = createBrowserRouter([
     ),
     children: [{ index: true, element: <LoginPage /> }],
   },
+  { path: "/workshop/today/tv", element: <Navigate to="/settings/pantallas" replace /> },
+  // Pantalla TV del taller: pública, el token del enlace es la credencial.
+  {
+    path: "/tv/:token",
+    element: (
+      <Suspense fallback={null}>
+        <TvPage />
+      </Suspense>
+    ),
+    errorElement: <RouteErrorPage />,
+  },
   {
     path: "/",
     element: (
@@ -126,7 +146,12 @@ const router = createBrowserRouter([
         <PrivateLayout />
       </RequireAuth>
     ),
+    errorElement: <RouteErrorPage />,
     children: [
+      {
+        // Un error en una página se muestra dentro del layout (con el menú).
+        errorElement: <RouteErrorPage />,
+        children: [
       { index: true, element: <Navigate to="/dashboard" replace /> },
       { path: "dashboard", element: <DashboardPage /> },
       {
@@ -169,7 +194,7 @@ const router = createBrowserRouter([
       {
         path: "work-orders/:id",
         element: (
-          <RequireRole allowed={isOperativeRole}>
+          <RequireRole allowed={canAccessWorkflow}>
             <WorkOrderDetailPage />
           </RequireRole>
         ),
@@ -177,11 +202,12 @@ const router = createBrowserRouter([
       {
         path: "workflow",
         element: (
-          <RequireRole allowed={isOperativeRole}>
+          <RequireRole allowed={canAccessWorkflow}>
             <WorkflowPage />
           </RequireRole>
         ),
       },
+      { path: "workshop/today", element: <Navigate to="/workflow?view=today" replace /> },
       {
         path: "documents",
         element: (
@@ -285,7 +311,11 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="/settings/empresa" replace /> },
           { path: "empresa", element: <SettingsEmpresaPage /> },
+          { path: "apariencia", element: <SettingsAparienciaPage /> },
           { path: "agenda", element: <SettingsAgendaPage /> },
+          { path: "estanterias", element: <SettingsShelvesPage /> },
+          { path: "pantallas", element: <SettingsScreensPage /> },
+          { path: "ia", element: <SettingsAiPage /> },
           {
             path: "inspection-templates",
             element: <SettingsInspectionTemplatesPage />,
@@ -314,6 +344,8 @@ const router = createBrowserRouter([
               </RequireRole>
             ),
           },
+        ],
+      },
         ],
       },
     ],

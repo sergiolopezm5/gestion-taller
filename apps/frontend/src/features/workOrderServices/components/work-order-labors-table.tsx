@@ -50,7 +50,7 @@ export function WorkOrderLaborsTable({
               <p className="text-xs text-muted-foreground">
                 {labor.description?.trim() || labor.tags.join(' · ') || 'Sin detalle'}
               </p>
-              <p className="mt-0.5 text-xs font-medium text-primary/80">
+              <p className="mt-0.5 text-xs font-medium text-primary">
                 {labor.service?.name ?? 'Extra OT'}
               </p>
               <div className="mt-2 flex items-center justify-between text-sm">

@@ -1,9 +1,11 @@
 import type { CSSProperties } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Info } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  getWorkOrderCustomerName,
+  getWorkOrderVehiclePlate,
+} from "@/features/workOrders/lib/work-order-display";
 import { getWorkOrderPartsRequest } from "@/features/workOrderParts/api/work-order-parts-api";
 import { MaterialsTab } from "@/features/workOrderParts/components/materials-tab";
 import type { WorkOrderPart } from "@/features/workOrderParts/model/types";
@@ -32,6 +34,8 @@ import { WorkOrderSummaryCards } from "@/features/workOrders/components/work-ord
 import { WorkOrderTagsBar } from "@/features/workOrders/components/work-order-tags-bar";
 import { PurchaseRequestEditorDialog } from "@/features/purchaseRequests/components/purchase-request-editor-dialog";
 import type { WorkOrderDetailTab } from "@/features/workOrders/model/work-order-detail-ui";
+import { WorkOrderHistoryTab } from "@/features/workOrders/components/work-order-history-tab";
+import { WorkOrderPlanningTab } from "@/features/workOrders/components/work-order-planning-tab";
 import { deleteWorkOrderRequest, getWorkOrderDetailRequest } from "@/features/workOrders/api/work-orders-api";
 import { queryKeys } from "@/shared/api/query-keys";
 import { WorkOrderTimeEntriesTab } from "@/features/timeEntries/components/work-order-time-entries-tab";
@@ -381,16 +385,16 @@ export function WorkOrderDetailPage() {
     <WorkOrderReadOnlyContext.Provider value={isInvoiced}>
     <PageContainer
       size="none"
-      className={cn("bg-app", "xl:h-[calc(100dvh-4rem)] xl:overflow-hidden")}
+      className={cn("h-full min-h-0 bg-background", "xl:overflow-hidden")}
     >
       <div
         style={splitLayoutStyle}
         className={cn(
-          "xl:grid xl:h-full xl:grid-cols-[minmax(0,1fr)_var(--wo-panel-width)] xl:grid-rows-[minmax(0,1fr)] xl:gap-0 xl:overflow-hidden xl:border-y xl:border-border",
+          "xl:grid xl:h-full xl:grid-cols-[minmax(0,1fr)_var(--wo-panel-width)] xl:grid-rows-[minmax(0,1fr)] xl:gap-0 xl:overflow-hidden xl:border-b xl:border-border",
           isResizingRightPanel && "select-none",
         )}
       >
-        <div className="min-h-0 xl:overflow-hidden xl:bg-[#f4f6fb]">
+        <div className="min-h-0 xl:overflow-hidden xl:bg-muted/30">
           <Tabs
             value={activeTab}
             onValueChange={(value) => setActiveTab(value as WorkOrderDetailTab)}
@@ -401,8 +405,8 @@ export function WorkOrderDetailPage() {
               className="min-h-0 [overflow-anchor:none] xl:flex-1 xl:overflow-y-auto"
               style={{ scrollbarGutter: "stable" }}
             >
-              <div className="xl:sticky xl:top-0 xl:z-20 xl:border-b xl:bg-white">
-                <div className="bg-white px-4 pt-4 md:px-6 md:pt-5 xl:px-4 xl:pt-3">
+              <div className="xl:sticky xl:top-0 xl:z-20 xl:border-b xl:bg-background">
+                <div className="bg-background px-3 pt-3 lg:px-4 lg:pt-3">
                   <WorkOrderDetailHeader
                     order={order}
                     variant="inline"
@@ -415,6 +419,9 @@ export function WorkOrderDetailPage() {
                     }
                     onOpenPurchaseRequest={() =>
                       setIsPurchaseRequestDialogOpen(true)
+                    }
+                    onOpenDetails={
+                      isDesktopSplit ? undefined : () => setMobilePanelOpen(true)
                     }
                     onInvoice={() => setIsInvoiceDialogOpen(true)}
                     onDelete={() => { void handleDeleteWorkOrder() }}
@@ -446,22 +453,10 @@ export function WorkOrderDetailPage() {
                     </div>
                   </div>
 
-                  <div className="flex justify-end pb-2 xl:hidden">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="gap-1.5"
-                      onClick={() => setMobilePanelOpen(true)}
-                    >
-                      <Info className="h-4 w-4" />
-                      Detalles OT
-                    </Button>
-                  </div>
                 </div>
 
-                <div className="relative bg-white px-4 md:px-6 xl:px-4">
-                  <div className="pointer-events-none absolute right-4 top-0 z-10 h-full w-8 bg-gradient-to-l from-white md:right-6 xl:hidden" />
+                <div className="relative bg-background px-4 md:px-6 xl:px-4">
+                  <div className="pointer-events-none absolute right-4 top-0 z-10 h-full w-8 bg-gradient-to-l from-background md:right-6 xl:hidden" />
                   <TabsList className="scrollbar-hide h-auto w-full justify-start gap-0 overflow-x-auto rounded-none border-0 bg-transparent p-0 shadow-none">
                     <TabsTrigger
                       value="services"
@@ -469,6 +464,12 @@ export function WorkOrderDetailPage() {
                     >
                       Servicios
                       <Counter value={services.length} />
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="planning"
+                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                    >
+                      Planificación
                     </TabsTrigger>
                     <TabsTrigger
                       value="inspections"
@@ -504,6 +505,12 @@ export function WorkOrderDetailPage() {
                       Tiempo
                       <Counter value={timeEntries.length} />
                     </TabsTrigger>
+                    <TabsTrigger
+                      value="history"
+                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                    >
+                      Historial
+                    </TabsTrigger>
                   </TabsList>
                 </div>
               </div>
@@ -533,6 +540,24 @@ export function WorkOrderDetailPage() {
                         presetLaborId: laborId ?? part?.laborId ?? null,
                       })
                     }
+                  />
+                </TabsContent>
+
+                <TabsContent value="planning" className="mt-0">
+                  <WorkOrderPlanningTab
+                    workOrderId={workOrderId}
+                    readOnly={Boolean(order.invoicedAt)}
+                    remainingMinutes={Math.max(0, (order.estimatedMinutes ?? 0) - (order.workedMinutes ?? 0))}
+                    context={{
+                      heading: `Orden ${order.internalNumber}${order.title?.trim() ? ` · ${order.title.trim()}` : ""}`,
+                      details: [
+                        getWorkOrderVehiclePlate(order),
+                        [order.vehicle?.brand, order.vehicle?.model].filter(Boolean).join(" "),
+                        getWorkOrderCustomerName(order),
+                      ]
+                        .filter(Boolean)
+                        .join(" · "),
+                    }}
                   />
                 </TabsContent>
 
@@ -591,6 +616,10 @@ export function WorkOrderDetailPage() {
 
                 <TabsContent value="tiempo" className="mt-0">
                   <WorkOrderTimeEntriesTab workOrderId={workOrderId} />
+                </TabsContent>
+
+                <TabsContent value="history" className="mt-0">
+                  <WorkOrderHistoryTab workOrderId={workOrderId} />
                 </TabsContent>
               </div>
             </div>

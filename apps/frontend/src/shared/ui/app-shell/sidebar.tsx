@@ -30,11 +30,11 @@ function Brand({ collapsed }: { collapsed: boolean }) {
   return (
     <div
       className={cn(
-        "flex h-14 items-center border-b px-4",
+        "flex h-[62px] shrink-0 items-center border-b px-3",
         collapsed ? "justify-center px-0" : "justify-start",
       )}
     >
-      <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground shadow-sm">
+      <div className="grid h-9 w-9 place-items-center rounded-control bg-brand text-brand-foreground shadow-control">
         <Wrench className="h-5 w-5" />
       </div>
       {!collapsed ? (
@@ -82,7 +82,7 @@ function NavItems({
           onNavigate?.();
         }}
         className={cn(
-          "block rounded-md px-3 py-2 text-sm transition-colors",
+          "flex min-h-11 items-center rounded-control px-3 py-2 text-sm transition-colors lg:min-h-[30px]",
           childIsActive
             ? "bg-muted font-medium text-foreground"
             : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
@@ -94,7 +94,7 @@ function NavItems({
   };
 
   return (
-    <nav className="flex-1 space-y-1 p-2">
+    <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
       {APP_NAV_ITEMS.filter(
         (item) =>
           !item.requiredRoles || hasRequiredRole(userRole, item.requiredRoles),
@@ -118,10 +118,10 @@ function NavItems({
           <div key={item.to} className="space-y-1">
             <div
               className={cn(
-                "group flex h-10 items-center rounded-md text-sm font-medium transition-colors",
+                "group flex min-h-11 items-center rounded-control text-sm font-medium transition-colors lg:min-h-[38px]",
                 isActive
-                  ? "bg-primary text-primary-foreground"
-                  : "text-foreground/80 hover:bg-muted",
+                  ? "bg-muted text-foreground"
+                  : "text-foreground/80 hover:bg-muted/70",
               )}
             >
               <Link
@@ -156,8 +156,7 @@ function NavItems({
                   type="button"
                   onClick={() => toggleGroup(item)}
                   className={cn(
-                    "mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors",
-                    isActive ? "hover:bg-primary/80" : "hover:bg-muted",
+                    "mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-control transition-colors hover:bg-background/80 lg:h-[30px] lg:w-[30px]",
                   )}
                   aria-label={
                     isExpanded
@@ -211,11 +210,11 @@ function SettingsNavItem({
       to={SETTINGS_NAV_ITEM.to}
       onClick={onNavigate}
       className={cn(
-        "group flex h-10 items-center rounded-md px-3 text-sm font-medium transition-colors",
+        "group flex min-h-11 items-center rounded-control px-3 text-sm font-medium transition-colors lg:min-h-[38px]",
         collapsed ? "justify-center px-0" : "gap-3",
         isActive
-          ? "bg-primary text-primary-foreground"
-          : "text-foreground/80 hover:bg-muted",
+          ? "bg-muted text-foreground"
+          : "text-foreground/80 hover:bg-muted/70",
       )}
       title={collapsed ? SETTINGS_NAV_ITEM.label : undefined}
     >
@@ -246,9 +245,9 @@ export function DesktopSidebar({
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-30 hidden border-r bg-card/95 backdrop-blur md:flex md:flex-col",
+        "relative z-30 hidden shrink-0 border-r bg-sidebar lg:flex lg:flex-col",
         "transition-[width] duration-300 ease-in-out",
-        collapsed ? "w-[72px]" : "w-[248px]",
+        collapsed ? "w-[62px]" : "w-[260px]",
       )}
     >
       <Brand collapsed={collapsed} />
@@ -300,7 +299,7 @@ export function MobileSidebar({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="w-[248px] p-0">
+      <SheetContent side="left" className="w-[min(86vw,260px)] bg-sidebar p-0 lg:hidden">
         <SheetHeader className="sr-only">
           <SheetTitle>Navegación principal</SheetTitle>
           <SheetDescription>

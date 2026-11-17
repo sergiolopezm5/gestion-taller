@@ -1268,7 +1268,7 @@ export function ServiceCard({
           type="button"
           {...dragHandleProps}
           onClick={() => setExpanded((prev) => !prev)}
-          className="grid h-11 w-11 shrink-0 touch-none cursor-grab place-items-center rounded-lg border bg-muted/20 active:cursor-grabbing md:h-8 md:w-8"
+          className="grid h-11 w-11 shrink-0 touch-none cursor-grab place-items-center rounded-lg border bg-muted/20 active:cursor-grabbing lg:h-[30px] lg:w-[30px]"
           aria-label={expanded ? "Contraer servicio" : "Expandir servicio"}
         >
           {expanded ? (
@@ -1327,7 +1327,7 @@ export function ServiceCard({
             <button
               type="button"
               onClick={() => setIsEditingName(true)}
-              className="min-h-11 w-full touch-manipulation whitespace-normal break-words rounded-md px-2 py-1 text-left text-base font-semibold leading-snug hover:bg-white hover:text-primary active:bg-white md:min-h-0 md:text-lg"
+              className="min-h-11 w-full touch-manipulation whitespace-normal break-words rounded-md px-2 py-1 text-left text-base font-semibold leading-snug hover:bg-white hover:text-primary active:bg-white lg:min-h-[30px] lg:text-lg"
             >
               {service.name}
             </button>
@@ -1390,7 +1390,7 @@ export function ServiceCard({
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-11 w-11 shrink-0 md:h-8 md:w-8"
+                className="h-11 w-11 shrink-0 lg:h-[30px] lg:w-[30px]"
                 aria-label="Acciones del servicio"
               >
                 <EllipsisVertical className="h-4 w-4" />
@@ -1671,7 +1671,7 @@ export function ServiceCard({
                 {canWriteAdminFeatures(user?.role) ? (
                   <Button
                     size="icon"
-                    className="h-11 w-11 md:h-8 md:w-auto md:px-3"
+                    className="h-11 w-11 lg:h-[30px] lg:w-auto lg:px-3"
                     onClick={() => setIsInspectionPickerOpen(true)}
                   >
                     <Plus className="h-4 w-4" />
@@ -1681,7 +1681,7 @@ export function ServiceCard({
                 ) : null}
                 <button
                   type="button"
-                  className="grid h-11 w-11 touch-manipulation place-items-center rounded-md text-muted-foreground hover:bg-white hover:text-foreground active:bg-white md:h-8 md:w-8"
+                  className="grid h-11 w-11 touch-manipulation place-items-center rounded-md text-muted-foreground hover:bg-white hover:text-foreground active:bg-white lg:h-[30px] lg:w-[30px]"
                   onClick={() => setInspectionsOpen((value) => !value)}
                   aria-label={
                     inspectionsOpen

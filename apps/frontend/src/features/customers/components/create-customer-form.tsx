@@ -16,7 +16,7 @@ function FormField({
 }) {
   return (
     <div className={`space-y-1 ${className ?? ''}`}>
-      <label className="text-sm font-medium">{label}</label>
+      <label className="text-[13px] font-medium">{label}</label>
       {children}
     </div>
   )
@@ -30,7 +30,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   )
 }
 
-const INPUT_CLS = 'w-full rounded-md border bg-background px-3 py-2 text-sm'
+const INPUT_CLS = 'min-h-11 w-full rounded-control border bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:min-h-[30px] lg:text-sm'
 
 export function CreateCustomerForm({
   formId = 'create-customer-form',
@@ -69,6 +69,8 @@ export function CreateCustomerForm({
   const [notes, setNotes] = useState(initialData?.notes ?? '')
 
   useEffect(() => {
+    // Quick-create can receive a new suggested name while the modal stays mounted.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!isEditMode) setName(initialName ?? '')
   }, [initialName, isEditMode])
 

@@ -98,7 +98,7 @@ export function TimeTrackingPage() {
 
   return (
     <PageContainer>
-      <div className="space-y-4 md:space-y-6">
+      <div className="space-y-4">
         <ListPageHeader
           title="Ticajes"
           description="Registro de tiempo en vehículos"
@@ -139,7 +139,7 @@ export function TimeTrackingPage() {
                 }}
               />
             ) : (
-              <div className="rounded-xl border border-dashed p-6 text-center">
+              <div className="rounded-surface border border-dashed p-4 text-center">
                 <p className="text-sm text-muted-foreground">
                   No tienes ningún ticaje activo
                 </p>

@@ -200,7 +200,7 @@ function TodayCapacity({
       </div>
       <div className="h-2 rounded-full bg-muted">
         <div
-          className="h-2 rounded-full bg-primary"
+          className="h-2 rounded-full bg-chart-1"
           style={{ width: `${Math.min(Math.max(percent, 0), 100)}%` }}
         />
       </div>
@@ -388,7 +388,7 @@ function ServiceProgress({ data }: { data: AnyRecord }) {
           </div>
           <div className="h-2 rounded-full bg-muted">
             <div
-              className={cn("h-2 rounded-full", (item.progressPercent ?? 0) > 100 ? "bg-amber-500" : "bg-primary")}
+              className={cn("h-2 rounded-full", (item.progressPercent ?? 0) > 100 ? "bg-amber-500" : "bg-chart-1")}
               style={{ width: `${Math.min(Math.max(item.progressPercent ?? 0, 0), 140)}%` }}
             />
           </div>

@@ -1,0 +1,773 @@
+/*
+ * Pantalla TV del taller: "tablero de taller".
+ * - Tipografía Barlow (inspirada en matrículas y señalización de carretera).
+ * - Tarjetas iguales en una rejilla fija: cada dato siempre en el mismo sitio.
+ * - Colores de señalización industrial con su significado: rojo urgente/retraso,
+ *   amarillo espera, verde listo, azul trabajando. Bloques sólidos, sin brillos.
+ * - Todo se mide en rem, y en la TV 1rem es 1/100 del lado largo (19,2 px a
+ *   1920×1080): la composición es la misma en 1080p, en 4K y en vertical.
+ */
+
+@font-face {
+  font-family: 'TV Barlow Condensed';
+  src: url('./fonts/barlow-condensed-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-display: block;
+}
+@font-face {
+  font-family: 'TV Barlow Condensed';
+  src: url('./fonts/barlow-condensed-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: 'TV Barlow';
+  src: url('./fonts/barlow-semi-condensed-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: 'TV Barlow';
+  src: url('./fonts/barlow-semi-condensed-latin-500-normal.woff2') format('woff2');
+  font-weight: 500;
+  font-display: block;
+}
+@font-face {
+  font-family: 'TV Barlow';
+  src: url('./fonts/barlow-semi-condensed-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-display: block;
+}
+
+/* La TV escala todo con la pantalla (se activa solo en la página de la TV). */
+html.tv-html {
+  /*
+   * 1/100 del lado largo de una pantalla 16:9, tanto en horizontal como en
+   * vertical, dividido por la densidad del tramo de tamaño de la TV (más
+   * pulgadas, más tarjetas con la misma letra). Igual que tvRemPx() en lib/tv-size.ts.
+   */
+  font-size: clamp(0.5rem, calc(min(max(1vw, 1vh), calc(1.778 * min(1vw, 1vh))) / var(--tv-density, 1)), 2.5rem);
+}
+
+/* ------------------------------------------------------------- temas */
+
+.tv {
+  --tv-gap: 1.1rem;
+  --tv-radius: 0.35rem;
+}
+
+/* Grafito cálido: no deslumbra en una pantalla encendida todo el día. */
+.tv[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: oklch(0.2 0.006 70);
+  --surface: oklch(0.245 0.007 70);
+  --surface-2: oklch(0.29 0.008 70);
+  --line: oklch(0.36 0.008 70);
+  --ink: oklch(0.95 0.012 85);
+  --ink-2: oklch(0.8 0.012 80);
+  --ink-3: oklch(0.66 0.01 80);
+  --red: oklch(0.6 0.2 28);
+  --on-red: oklch(0.98 0.01 85);
+  --red-ink: oklch(0.74 0.16 30);
+  --amber: oklch(0.84 0.16 88);
+  --on-amber: oklch(0.2 0.02 70);
+  --amber-ink: oklch(0.84 0.14 85);
+  --green: oklch(0.74 0.16 150);
+  --on-green: oklch(0.2 0.03 150);
+  --green-ink: oklch(0.8 0.14 150);
+  --blue: oklch(0.6 0.14 250);
+  --on-blue: oklch(0.98 0.01 250);
+  --blue-ink: oklch(0.78 0.11 250);
+  --blue-soft: oklch(0.34 0.07 252);
+}
+
+/* Papel: muy legible con mucha luz en el taller. */
+.tv[data-theme='light'] {
+  color-scheme: light;
+  --bg: oklch(0.95 0.008 85);
+  --surface: oklch(0.985 0.005 85);
+  --surface-2: oklch(0.925 0.01 85);
+  --line: oklch(0.83 0.01 80);
+  --ink: oklch(0.22 0.012 70);
+  --ink-2: oklch(0.4 0.012 70);
+  --ink-3: oklch(0.52 0.01 70);
+  --red: oklch(0.55 0.2 28);
+  --on-red: oklch(0.98 0.01 85);
+  --red-ink: oklch(0.5 0.19 28);
+  --amber: oklch(0.83 0.16 88);
+  --on-amber: oklch(0.2 0.02 70);
+  --amber-ink: oklch(0.52 0.12 70);
+  --green: oklch(0.56 0.14 150);
+  --on-green: oklch(0.98 0.01 150);
+  --green-ink: oklch(0.46 0.12 150);
+  --blue: oklch(0.5 0.14 252);
+  --on-blue: oklch(0.98 0.01 250);
+  --blue-ink: oklch(0.45 0.13 252);
+  --blue-soft: oklch(0.87 0.05 252);
+}
+
+.tv {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 0.9rem 1.4rem 0.8rem;
+  overflow: hidden;
+  cursor: none;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'TV Barlow', 'Barlow Semi Condensed', system-ui, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.2;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tv-num {
+  font-family: 'TV Barlow Condensed', 'Barlow Condensed', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------- cabecera */
+
+.tv-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'shop counts right';
+  align-items: end;
+  column-gap: 2.5rem;
+  row-gap: 0.8rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 2px solid var(--line);
+}
+/* En vertical no cabe en una fila: taller y reloj arriba, el recuento debajo. */
+@media (orientation: portrait) {
+  .tv-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'shop right'
+      'counts counts';
+  }
+  .tv-header__counts {
+    flex-wrap: wrap;
+  }
+}
+.tv-header__shop {
+  grid-area: shop;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+.tv-header__logo {
+  height: 3.4rem;
+  width: auto;
+  border-radius: 0.3rem;
+}
+.tv-header__name {
+  font-family: 'TV Barlow Condensed', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 2.1rem;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-header__date {
+  margin-top: 0.25rem;
+  font-size: 1.3rem;
+  color: var(--ink-2);
+}
+.tv-header__date::first-letter {
+  text-transform: uppercase;
+}
+.tv-header__date strong {
+  color: var(--amber-ink);
+  font-weight: 600;
+}
+.tv-header__counts {
+  grid-area: counts;
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  font-size: 1.35rem;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.tv-header__counts > span + span::before {
+  content: '';
+  display: inline-block;
+  width: 1px;
+  height: 1.2em;
+  margin: 0 1rem;
+  vertical-align: -0.2em;
+  background: var(--line);
+}
+.tv-header__counts b {
+  font-family: 'TV Barlow Condensed', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 2rem;
+  color: var(--ink);
+  margin-right: 0.3rem;
+}
+.tv-header__counts [data-tone='late'] b,
+.tv-header__counts [data-tone='late'] {
+  color: var(--red-ink);
+}
+.tv-header__right {
+  grid-area: right;
+  display: flex;
+  align-items: flex-end;
+  gap: 1.6rem;
+}
+.tv-header__clock {
+  font-family: 'TV Barlow Condensed', system-ui, sans-serif;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: 4rem;
+  line-height: 0.85;
+  letter-spacing: 0.01em;
+}
+.tv-alert {
+  align-self: center;
+  padding: 0.3rem 0.8rem;
+  border-radius: var(--tv-radius);
+  background: var(--amber);
+  color: var(--on-amber);
+  font-size: 1.2rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------- matrícula */
+
+/* Texto grande y condensado; sin dibujar la placa. */
+.tv-plate {
+  font-family: 'TV Barlow Condensed', system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tv-plate--missing {
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink-3);
+}
+
+/* ------------------------------------------------------------- tablero de tarjetas */
+
+.tv-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.tv-page {
+  position: absolute;
+  inset: 0;
+  animation: tv-enter 420ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+/* Rejilla fija de tarjetas iguales (columnas y filas se calculan en la página). */
+.tv-grid {
+  display: grid;
+  gap: var(--tv-gap);
+}
+/* Una celda (o dos, una encima de otra, para una tarjeta alta). */
+.tv-grid__cell {
+  min-width: 0;
+  min-height: 0;
+}
+@keyframes tv-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.8%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tv-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Capa invisible donde se miden las filas de llegadas antes de repartirlas en páginas. */
+.tv-measure {
+  position: absolute;
+  top: 0;
+  left: -200vw;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout paint;
+}
+
+.tv-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-family: 'TV Barlow Condensed', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 2.6rem;
+  color: var(--ink-3);
+}
+
+/* ------------------------------------------------------------- tarjeta de OT */
+
+/*
+ * Todas las tarjetas miden lo mismo y tienen las mismas zonas en el mismo
+ * sitio: matrícula y salida, vehículo, estado, trabajos (ocupa lo que sobra)
+ * y estantería abajo. Cada zona es de una línea; lo que no cabe se recorta
+ * con puntos suspensivos.
+ */
+.tv-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--tv-radius);
+  overflow: hidden;
+}
+/* Solo la zona de trabajos cede alto; el resto mide siempre lo mismo. */
+.tv-card > :not(.tv-jobs) {
+  flex-shrink: 0;
+}
+.tv-card__flag {
+  padding: 0.2rem 1.1rem;
+  font-family: 'TV Barlow Condensed', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: var(--red);
+  color: var(--on-red);
+}
+.tv-card__flag[data-level='high'] {
+  background: var(--amber);
+  color: var(--on-amber);
+}
+.tv-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  /* Alto fijo (con o sin hora de salida): todas las tarjetas tienen las zonas en el mismo sitio. */
+  height: 3.75rem;
+  flex-shrink: 0;
+  padding: 0.55rem 1.1rem 0;
+}
+.tv-card__plate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 2.8rem;
+}
+.tv-card__due {
+  flex-shrink: 0;
+  text-align: right;
+  line-height: 1;
+}
+.tv-card__due-label {
+  display: block;
+  margin-bottom: 0.12rem;
+  font-size: 1.1rem;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.tv-card__due-time {
+  font-family: 'TV Barlow Condensed', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 2.05rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tv-card__due[data-tone='soon'] > * {
+  color: var(--amber-ink);
+}
+.tv-card__due[data-tone='late'] > * {
+  color: var(--red-ink);
+}
+.tv-card__vehicle {
+  padding: 0.25rem 1.1rem 0.4rem;
+  font-size: 1.4rem;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-card__vehicle strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.tv-status {
+  padding: 0.3rem 1.1rem;
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.tv-status small {
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+.tv-status[data-tone='working'] {
+  background: var(--blue);
+  color: var(--on-blue);
+}
+.tv-status[data-tone='paused'] {
+  background: var(--blue-soft);
+  color: var(--ink);
+}
+.tv-status[data-tone='waiting'] {
+  background: var(--amber);
+  color: var(--on-amber);
+}
+
+/* Zona de trabajos: ocupa el alto que sobra; caben tantas líneas como alto / --tv-job-h. */
+.tv-jobs {
+  flex: 1;
+  min-height: 0;
+  padding: 0.2rem 1.1rem;
+  overflow: hidden;
+}
+.tv-jobs__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tv-jobs__list[data-animate='true'] {
+  animation: tv-fade 500ms ease-out both;
+}
+.tv-job {
+  display: grid;
+  grid-template-columns: 1.3rem minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.65rem;
+  height: var(--tv-job-h, 2.3rem);
+  border-bottom: 1px solid var(--line);
+}
+.tv-job:last-child {
+  border-bottom: 0;
+}
+.tv-job__mark {
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 2px solid var(--ink-3);
+  border-radius: 0.15rem;
+  display: grid;
+  place-items: center;
+}
+.tv-job__name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-job__side {
+  max-width: 13rem;
+  font-size: 1.25rem;
+  color: var(--ink-2);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-job__side em {
+  font-style: normal;
+  color: var(--ink-3);
+}
+.tv-job[data-state='empty'] {
+  color: var(--ink-3);
+}
+.tv-job[data-state='empty'] .tv-job__mark {
+  visibility: hidden;
+}
+.tv-job[data-state='working'] .tv-job__mark {
+  border-color: var(--blue);
+  background: var(--blue);
+}
+.tv-job[data-state='working'] .tv-job__name {
+  font-weight: 600;
+}
+.tv-job[data-state='check'] .tv-job__mark {
+  border-radius: 50%;
+}
+.tv-job[data-state='check'] .tv-job__side {
+  font-weight: 600;
+}
+.tv-job__side [data-tone='urgent'] {
+  color: var(--red-ink);
+}
+.tv-job__side [data-tone='attention'] {
+  color: var(--amber-ink);
+}
+.tv-job[data-state='pager'] {
+  grid-template-columns: auto minmax(0, 1fr);
+  font-size: 1.2rem;
+  color: var(--ink-3);
+}
+.tv-pager {
+  display: flex;
+  gap: 0.3rem;
+}
+.tv-pager i {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  border: 2px solid var(--ink-3);
+}
+.tv-pager i[data-on='true'] {
+  background: var(--ink-2);
+  border-color: var(--ink-2);
+}
+
+/* Pie fijo: la estantería siempre en el mismo sitio. */
+.tv-card__foot {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  /* Alto fijo, también con códigos largos (letra menor): la zona de trabajos mide igual en todas. */
+  height: 2.75rem;
+  padding: 0 1.1rem;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.tv-shelf {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  flex: 1;
+  min-width: 0;
+}
+.tv-shelf small {
+  flex-shrink: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.tv-shelf strong {
+  min-width: 0;
+  font-family: 'TV Barlow Condensed', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.8rem;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Códigos largos (otros talleres): algo más pequeños para que quepan enteros. */
+.tv-shelf strong[data-long='true'] {
+  font-size: 1.45rem;
+}
+.tv-shelf[data-empty='true'] strong {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.tv-card__extras {
+  max-width: 55%;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--amber-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------------------- llegadas */
+
+.tv-arrivals {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.tv-arrivals__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 0.6rem;
+  font-family: 'TV Barlow Condensed', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.tv-arrivals__title span {
+  font-family: 'TV Barlow', system-ui, sans-serif;
+  font-weight: 500;
+  font-size: 1.5rem;
+  color: var(--ink-2);
+}
+.tv-arrivals__grid {
+  display: grid;
+  grid-template-columns: 9rem 16rem minmax(0, 1fr) minmax(0, 1.5fr);
+  column-gap: 2rem;
+}
+.tv-arrivals__head {
+  padding: 0.5rem 0;
+  border-bottom: 2px solid var(--line);
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+}
+.tv-arrival {
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+  align-items: start;
+}
+.tv-arrival__time {
+  font-family: 'TV Barlow Condensed', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 2.7rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.tv-arrival__when {
+  display: block;
+  margin-top: 0.3rem;
+  font-family: 'TV Barlow', system-ui, sans-serif;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.tv-arrival[data-late='true'] .tv-arrival__time,
+.tv-arrival[data-late='true'] .tv-arrival__when {
+  color: var(--red-ink);
+}
+.tv-arrival__plate {
+  font-size: 2.5rem;
+}
+.tv-arrival__vehicle {
+  font-size: 1.6rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tv-arrival__vehicle span {
+  display: block;
+  font-size: 1.3rem;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.tv-arrival__priority {
+  display: block;
+  width: fit-content;
+  margin-top: 0.4rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 0.2rem;
+  font-family: 'TV Barlow Condensed', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.3rem;
+  letter-spacing: 0.05em;
+  background: var(--red);
+  color: var(--on-red);
+}
+.tv-arrival__priority[data-level='high'] {
+  background: var(--amber);
+  color: var(--on-amber);
+}
+.tv-arrival__jobs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tv-arrival__jobs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.15rem 0;
+  font-size: 1.55rem;
+}
+.tv-arrival__jobs li span:last-child {
+  font-size: 1.3rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------- rotación */
+
+.tv-rotation {
+  display: flex;
+  gap: 0.5rem;
+}
+.tv-rotation__step {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.tv-rotation__step span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 0.3rem;
+}
+.tv-rotation__track {
+  height: 0.28rem;
+  background: var(--line);
+  overflow: hidden;
+}
+.tv-rotation__fill {
+  height: 100%;
+  background: var(--ink);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+.tv-rotation__step[data-state='past'] .tv-rotation__fill {
+  transform: none;
+  background: var(--ink-3);
+}
+.tv-rotation__step[data-state='current'] {
+  color: var(--ink);
+}
+.tv-rotation__step[data-state='current'] .tv-rotation__fill {
+  animation: tv-progress linear both;
+}
+@keyframes tv-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.tv-message {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  font-size: 2rem;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-page,
+  .tv-jobs__list[data-animate='true'] {
+    animation: none;
+  }
+  .tv-rotation__step[data-state='current'] .tv-rotation__fill {
+    animation: none;
+    transform: scaleX(0.5);
+  }
+}

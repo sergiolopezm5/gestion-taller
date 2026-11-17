@@ -1,19 +1,29 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { ClipboardList, Plus, Trash2 } from 'lucide-react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { ClipboardList, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { DurationInput } from '@/shared/ui/duration-input'
 import { queryKeys } from '@/shared/api/query-keys'
 import { getServiceTemplatesRequest } from '@/features/serviceTemplates/api/service-templates-api'
 import { calculateTemplateEstimatedMinutes } from '@/features/serviceTemplates/lib/template-calculations'
+import { estimateJobsRequest } from '@/features/estimations/api/estimations-api'
+import { EstimateSuggestion } from '@/features/estimations/components/estimate-suggestion'
+import type { EstimateResponse, JobEstimateView } from '@/features/estimations/model/types'
+import { getErrorMessage } from '@/shared/api/http-client'
 import {
   createPlannedServiceDraft,
+  getPlannedServiceDurationMinutes,
   splitPlannedServiceDuration,
   validatePlannedServices,
 } from '@/features/workOrderServices/lib/planned-services'
 import type { PlannedServiceDraft } from '@/features/workOrderServices/lib/planned-services'
+
+/** Mismo estilo que "+ Nueva etiqueta". */
+const DASHED_CHIP_CLASS =
+  'inline-flex h-7 touch-manipulation items-center gap-1 rounded-md border border-dashed border-primary/40 bg-primary/5 px-2 text-[11px] font-medium text-primary hover:bg-primary/10 active:bg-primary/15 lg:h-[30px] lg:text-xs'
 
 export function PlannedServicesEditor({
   formId,
@@ -21,13 +31,65 @@ export function PlannedServicesEditor({
   onRowsChange,
   showValidationErrors,
   allowEmpty = false,
+  estimation,
 }: {
   formId: string
   rows: PlannedServiceDraft[]
   onRowsChange: Dispatch<SetStateAction<PlannedServiceDraft[]>>
   showValidationErrors: boolean
   allowEmpty?: boolean
+  /** Activa "Estimar tiempos" (histórico del taller + IA) para el vehículo indicado. */
+  estimation?: {
+    vehicleId: string | null
+    /** Algún trabajo aceptado necesita elevador. */
+    onRequiresBay?: (required: boolean) => void
+  }
 }) {
+  const [estimates, setEstimates] = useState<EstimateResponse | null>(null)
+  const [openDescriptions, setOpenDescriptions] = useState<Set<string>>(() => new Set())
+  const estimateMutation = useMutation({ mutationFn: estimateJobsRequest, onSuccess: setEstimates })
+  const estimableRows = rows.filter((row) => row.name.trim().length >= 2)
+
+  function estimateFor(row: PlannedServiceDraft): JobEstimateView | null {
+    const result = estimates?.jobs.find((job) => job.key === row.rowId)
+    // Si se ha cambiado el nombre después de estimar, la sugerencia ya no vale.
+    return result && result.name.trim() === row.name.trim() ? result : null
+  }
+
+  function acceptEstimate(rowId: string, job: JobEstimateView) {
+    const suggestion = job.suggestion
+    if (!suggestion) return
+    onRowsChange((previous) =>
+      previous.map((row) =>
+        row.rowId === rowId
+          ? {
+              ...row,
+              ...splitPlannedServiceDuration(suggestion.minutes),
+              estimate: {
+                estimateId: suggestion.estimateId,
+                source: suggestion.source,
+                confidence: suggestion.confidence,
+                minutes: suggestion.minutes,
+                requiresBay: suggestion.requiresBay,
+              },
+            }
+          : row,
+      ),
+    )
+    if (suggestion.requiresBay) estimation?.onRequiresBay?.(true)
+  }
+
+  function acceptAll() {
+    for (const row of rows) {
+      const job = estimateFor(row)
+      if (job?.suggestion && row.estimate?.estimateId !== job.suggestion.estimateId) acceptEstimate(row.rowId, job)
+    }
+  }
+
+  const pendingSuggestions = rows.filter((row) => {
+    const job = estimateFor(row)
+    return job?.suggestion && row.estimate?.estimateId !== job.suggestion.estimateId
+  }).length
   const templatesQuery = useQuery({
     queryKey: queryKeys.serviceTemplates('false'),
     queryFn: () => getServiceTemplatesRequest({ archived: 'false' }),
@@ -67,209 +129,186 @@ export function PlannedServicesEditor({
     })
   }
 
+  const showDescription = (row: PlannedServiceDraft) => Boolean(row.description) || openDescriptions.has(row.rowId)
+
+  const runEstimate = () => {
+    if (!estimation) return
+    estimateMutation.mutate({
+      vehicleId: estimation.vehicleId,
+      jobs: estimableRows.map((row) => ({
+        key: row.rowId,
+        name: row.name.trim(),
+        description: row.description.trim() || null,
+      })),
+    })
+  }
+
   return (
-    <section className="space-y-4 rounded-lg border bg-background p-4">
+    <section className="space-y-3 rounded-surface border bg-background p-3 sm:p-4">
       <div>
         <div className="flex items-center gap-2 text-sm font-medium text-foreground">
           <ClipboardList className="h-4 w-4 text-muted-foreground" />
           Servicios a realizar
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Cada servicio se incorporará a la OT con su tiempo estimado.
-        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">Cada servicio se incorporará a la OT con su tiempo estimado.</p>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-2">
         {rows.map((row, index) => {
           const matchedTemplate = (templatesQuery.data ?? []).find(
             (template) => template.name.trim().toLowerCase() === row.name.trim().toLowerCase(),
           )
-          const nameError = showValidationErrors
-            ? validationErrors[row.rowId]?.name
-            : undefined
-          const durationError = showValidationErrors
-            ? validationErrors[row.rowId]?.duration
-            : undefined
-          const nameErrorMobileId = `${formId}-service-${row.rowId}-name-error-mobile`
-          const nameErrorDesktopId = `${formId}-service-${row.rowId}-name-error-desktop`
-          const durationErrorMobileId = `${formId}-service-${row.rowId}-duration-error-mobile`
-          const durationErrorDesktopId = `${formId}-service-${row.rowId}-duration-error-desktop`
+          const nameError = showValidationErrors ? validationErrors[row.rowId]?.name : undefined
+          const durationError = showValidationErrors ? validationErrors[row.rowId]?.duration : undefined
+          const nameId = `${formId}-service-${row.rowId}-name`
+          const errorId = `${formId}-service-${row.rowId}-error`
+          const descriptionId = `${formId}-service-${row.rowId}-description`
+          const job = estimateFor(row)
+          const totalMinutes =
+            row.durationHours === '' && row.durationMinutes === '' ? null : getPlannedServiceDurationMinutes(row)
+          const canDelete = allowEmpty || rows.length > 1
 
           return (
-            <div key={row.rowId} className="relative rounded-xl border bg-muted/10 p-3">
-              <div className="flex items-center justify-between gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_240px] lg:justify-normal">
-                <Label htmlFor={`${formId}-service-${row.rowId}-name`}>
-                  Servicio {index + 1} <span className="text-destructive">*</span>
-                </Label>
-                <Label className="hidden pr-12 lg:block">
-                  Duración <span className="text-destructive">*</span>
-                </Label>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-10 w-10 shrink-0 text-destructive hover:text-destructive lg:absolute lg:right-3 lg:top-3"
-                  onClick={() => removeRow(row.rowId)}
-                  disabled={!allowEmpty && rows.length === 1}
-                  title="Eliminar servicio"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  <span className="sr-only">Eliminar servicio {index + 1}</span>
-                </Button>
+            <div key={row.rowId} className="rounded-control border bg-muted/10 p-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  id={nameId}
+                  value={row.name}
+                  onChange={(event) => handleNameChange(row.rowId, event.target.value)}
+                  placeholder="Ej. Revisión pre ITV / Sustituir pastillas delanteras"
+                  aria-label={`Servicio ${index + 1}`}
+                  aria-invalid={Boolean(nameError) || undefined}
+                  aria-describedby={nameError || durationError ? errorId : undefined}
+                  className="h-10 min-w-0 flex-1 basis-full sm:basis-0 lg:h-10"
+                />
+                <div className="ml-auto flex items-center gap-1 sm:ml-0">
+                  <DurationInput
+                    variant="inline"
+                    label={`Duración del servicio ${index + 1}`}
+                    value={totalMinutes}
+                    invalid={Boolean(durationError)}
+                    onChange={(minutes) => updateRow(row.rowId, splitPlannedServiceDuration(minutes ?? ''))}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-10 w-10 shrink-0 text-destructive hover:text-destructive"
+                    onClick={() => removeRow(row.rowId)}
+                    disabled={!canDelete}
+                    title="Eliminar servicio"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span className="sr-only">Eliminar servicio {index + 1}</span>
+                  </Button>
+                </div>
               </div>
-              {nameError ? (
-                <p id={nameErrorMobileId} className="mt-1 text-xs text-destructive lg:hidden">
-                  {nameError}
+
+              {nameError || durationError ? (
+                <p id={errorId} className="mt-1.5 text-xs text-destructive">
+                  {[nameError, durationError].filter(Boolean).join(' ')}
                 </p>
               ) : null}
-              {nameError || durationError ? (
-                <div className="mt-1 hidden gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_240px]">
-                  <div>
-                    {nameError ? (
-                      <p id={nameErrorDesktopId} className="text-xs text-destructive">
-                        {nameError}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div>
-                    {durationError ? (
-                      <p id={durationErrorDesktopId} className="text-xs text-destructive">
-                        {durationError}
-                      </p>
-                    ) : null}
-                  </div>
+
+              {matchedTemplate || job || !showDescription(row) ? (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {matchedTemplate ? (
+                    <span className="inline-flex h-7 items-center rounded-full bg-primary/10 px-2 text-xs text-primary lg:h-[30px]">
+                      Plantilla: {matchedTemplate.name}
+                    </span>
+                  ) : null}
+                  {job ? (
+                    <EstimateSuggestion
+                      job={job}
+                      accepted={row.estimate?.estimateId === job.suggestion?.estimateId}
+                      onAccept={() => acceptEstimate(row.rowId, job)}
+                    />
+                  ) : null}
+                  {!showDescription(row) ? (
+                    <button
+                      type="button"
+                      className={DASHED_CHIP_CLASS}
+                      onClick={() => setOpenDescriptions((current) => new Set(current).add(row.rowId))}
+                    >
+                      <Plus className="h-3 w-3" />
+                      Añadir descripción
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
 
-              <div className="mt-3 grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_240px]">
-                <div className="min-w-0 space-y-2 lg:pt-[18px]">
-                  <Input
-                    id={`${formId}-service-${row.rowId}-name`}
-                    value={row.name}
-                    onChange={(event) => handleNameChange(row.rowId, event.target.value)}
-                    placeholder="Ej. Revisión pre ITV / Sustituir pastillas delanteras"
-                    className="h-11"
-                    aria-invalid={Boolean(nameError) || undefined}
-                    aria-describedby={
-                      nameError ? `${nameErrorMobileId} ${nameErrorDesktopId}` : undefined
-                    }
+              {showDescription(row) ? (
+                <div className="mt-2">
+                  <label htmlFor={descriptionId} className="sr-only">
+                    Descripción del servicio {index + 1}
+                  </label>
+                  <Textarea
+                    id={descriptionId}
+                    autoFocus={!row.description}
+                    value={row.description}
+                    onChange={(event) => updateRow(row.rowId, { description: event.target.value })}
+                    onBlur={() => {
+                      if (!row.description.trim()) {
+                        setOpenDescriptions((current) => {
+                          const next = new Set(current)
+                          next.delete(row.rowId)
+                          return next
+                        })
+                      }
+                    }}
+                    rows={2}
+                    className="min-h-16 lg:min-h-16"
+                    placeholder="Detalle operativo o síntoma asociado a este servicio…"
                   />
-                  {matchedTemplate ? (
-                    <span className="inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
-                      Coincide con plantilla: {matchedTemplate.name}
-                    </span>
-                  ) : null}
                 </div>
-
-                <div className="space-y-2 lg:space-y-0">
-                  <Label className="lg:hidden">
-                    Duración <span className="text-destructive">*</span>
-                  </Label>
-                  {durationError ? (
-                    <p
-                      id={durationErrorMobileId}
-                      className="text-xs text-destructive lg:hidden"
-                    >
-                      {durationError}
-                    </p>
-                  ) : null}
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor={`${formId}-service-${row.rowId}-hours`}
-                        className="text-xs text-muted-foreground"
-                      >
-                        Horas
-                      </Label>
-                      <Input
-                        id={`${formId}-service-${row.rowId}-hours`}
-                        type="number"
-                        inputMode="numeric"
-                        min="0"
-                        step="1"
-                        value={row.durationHours}
-                        onChange={(event) =>
-                          updateRow(row.rowId, {
-                            durationHours:
-                              event.target.value === '' ? '' : Number(event.target.value),
-                          })
-                        }
-                        placeholder="0"
-                        className="lg:h-11"
-                        aria-invalid={Boolean(durationError) || undefined}
-                        aria-describedby={
-                          durationError
-                            ? `${durationErrorMobileId} ${durationErrorDesktopId}`
-                            : undefined
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor={`${formId}-service-${row.rowId}-minutes`}
-                        className="text-xs text-muted-foreground"
-                      >
-                        Minutos
-                      </Label>
-                      <Input
-                        id={`${formId}-service-${row.rowId}-minutes`}
-                        type="number"
-                        inputMode="numeric"
-                        min="0"
-                        max="59"
-                        step="1"
-                        value={row.durationMinutes}
-                        onChange={(event) =>
-                          updateRow(row.rowId, {
-                            durationMinutes:
-                              event.target.value === '' ? '' : Number(event.target.value),
-                          })
-                        }
-                        placeholder="0"
-                        className="lg:h-11"
-                        aria-invalid={Boolean(durationError) || undefined}
-                        aria-describedby={
-                          durationError
-                            ? `${durationErrorMobileId} ${durationErrorDesktopId}`
-                            : undefined
-                        }
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-3 space-y-2">
-                <Label htmlFor={`${formId}-service-${row.rowId}-description`}>
-                  Descripción del servicio
-                </Label>
-                <textarea
-                  id={`${formId}-service-${row.rowId}-description`}
-                  value={row.description}
-                  onChange={(event) => updateRow(row.rowId, { description: event.target.value })}
-                  className="min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm"
-                  placeholder="Detalle operativo o síntoma asociado a este servicio..."
-                />
-              </div>
+              ) : null}
             </div>
           )
         })}
       </div>
 
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full border-primary text-primary hover:bg-primary/10 hover:text-primary sm:w-auto"
-        onClick={() =>
-          onRowsChange((previous) => [
-            ...previous,
-            createPlannedServiceDraft({ durationMinutes: 60 }),
-          ])
-        }
-      >
-        <Plus className="h-4 w-4" />
-        Añadir servicio
-      </Button>
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="gap-1.5 border-primary text-primary hover:bg-primary/10 hover:text-primary"
+            onClick={() => onRowsChange((previous) => [...previous, createPlannedServiceDraft({ durationMinutes: 60 })])}
+          >
+            <Plus className="h-4 w-4" />
+            Añadir servicio
+          </Button>
+          {estimation ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="gap-1.5"
+              disabled={estimableRows.length === 0 || estimateMutation.isPending}
+              onClick={runEstimate}
+            >
+              <Sparkles className="h-4 w-4" />
+              {estimateMutation.isPending ? 'Estimando…' : estimates ? 'Volver a estimar' : 'Estimar tiempos'}
+            </Button>
+          ) : null}
+          {estimation && pendingSuggestions > 1 ? (
+            <Button type="button" variant="ghost" onClick={acceptAll}>
+              Usar las {pendingSuggestions} sugerencias
+            </Button>
+          ) : null}
+        </div>
+        {estimation ? (
+          estimateMutation.error ? (
+            <p className="text-xs text-destructive">{getErrorMessage(estimateMutation.error)}</p>
+          ) : estimates?.aiMessage ? (
+            <p className="text-xs text-muted-foreground">{estimates.aiMessage}</p>
+          ) : !estimates ? (
+            <p className="text-xs text-muted-foreground">
+              “Estimar tiempos” usa los tiempos reales de tu taller{estimation.vehicleId ? ' para este vehículo' : ''} y, si está
+              activada, la IA.
+            </p>
+          ) : null
+        ) : null}
+      </div>
     </section>
   )
 }

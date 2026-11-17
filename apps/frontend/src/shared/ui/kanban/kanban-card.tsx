@@ -57,9 +57,9 @@ export function KanbanCard({ id, columnId, disabled, className, onClick, childre
       ref={setNodeRef}
       style={{ ...transformStyle(transform), transition }}
       className={cn(
-        'relative',
+        'relative rounded-surface focus-visible:outline-none focus-visible:shadow-focus',
         isDragging && 'opacity-60',
-        !disabled && !isMobile && 'touch-none',
+        !disabled && !isMobile && 'cursor-grab touch-none active:cursor-grabbing',
         !disabled && isMobile && 'select-none [-webkit-touch-callout:none]',
         className,
       )}

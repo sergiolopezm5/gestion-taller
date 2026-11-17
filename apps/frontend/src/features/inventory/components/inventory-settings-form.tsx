@@ -67,14 +67,18 @@ export function InventorySettingsForm({ canWrite }: { canWrite: boolean }) {
   })
 
   useEffect(() => {
+    // Server settings are the source of truth after each scope change/refetch.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTenantForm(normalizeInventorySettingsForm(settingsQuery.data))
   }, [settingsQuery.data])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCategoryForm(normalizeInventoryScopeSettingsForm(categorySettingsQuery.data))
   }, [categorySettingsQuery.data])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSubcategoryForm(normalizeInventoryScopeSettingsForm(subcategorySettingsQuery.data))
   }, [subcategorySettingsQuery.data])
 
@@ -112,7 +116,7 @@ export function InventorySettingsForm({ canWrite }: { canWrite: boolean }) {
     : subcategories
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <InventoryScopeSettingsCard
         title="Defaults del taller"
         description="Si una categoria, subcategoria o producto no define override, se usan estos valores."
@@ -139,10 +143,10 @@ export function InventorySettingsForm({ canWrite }: { canWrite: boolean }) {
         </Button>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <div className="space-y-3">
           <div className="space-y-1">
-            <label className="text-sm font-medium">Categoria</label>
+            <label className="text-[13px] font-medium">Categoria</label>
             <Select
               value={selectedCategoryId}
               onChange={(event) => {
@@ -179,7 +183,7 @@ export function InventorySettingsForm({ canWrite }: { canWrite: boolean }) {
 
         <div className="space-y-3">
           <div className="space-y-1">
-            <label className="text-sm font-medium">Subcategoria</label>
+            <label className="text-[13px] font-medium">Subcategoria</label>
             <Select
               value={selectedSubcategoryId}
               onChange={(event) => setSelectedSubcategoryId(event.target.value)}

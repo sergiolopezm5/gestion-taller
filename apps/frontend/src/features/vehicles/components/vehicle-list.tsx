@@ -77,7 +77,7 @@ export function VehicleList({
         {vehicles.map((vehicle) => (
           <div
             key={vehicle.id}
-            className="flex items-start rounded-lg border bg-card active:bg-muted/30"
+            className="flex min-h-11 items-start rounded-surface border bg-card shadow-card active:bg-muted/30"
           >
             <Link
               to={`/vehicles/${vehicle.id}`}
@@ -98,7 +98,7 @@ export function VehicleList({
             <div className="p-1.5">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm" className="h-11 w-11 p-0 md:h-8 md:w-8">
+                    <Button variant="ghost" size="sm" className="h-11 w-11 p-0 lg:h-[30px] lg:w-[30px]">
                       <MoreVertical className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -125,22 +125,22 @@ export function VehicleList({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <div className="max-w-full overflow-x-auto rounded-surface border bg-card">
       <table className="w-full min-w-[800px] text-sm">
         <thead className="bg-muted/50 text-left">
           <tr>
-            <th className="px-3 py-2.5 font-medium text-muted-foreground">Matrícula</th>
-            <th className="px-3 py-2.5 font-medium text-muted-foreground">Marca / Modelo</th>
-            <th className="px-3 py-2.5 font-medium text-muted-foreground">Año</th>
-            <th className="px-3 py-2.5 font-medium text-muted-foreground">Combustible</th>
-            <th className="px-3 py-2.5 font-medium text-muted-foreground">Cliente</th>
-            <th className="px-3 py-2.5 font-medium text-muted-foreground">ITV</th>
-            <th className="px-3 py-2.5" />
+            <th className="h-9 px-3 py-0 font-medium text-muted-foreground">Matrícula</th>
+            <th className="h-9 px-3 py-0 font-medium text-muted-foreground">Marca / Modelo</th>
+            <th className="h-9 px-3 py-0 font-medium text-muted-foreground">Año</th>
+            <th className="h-9 px-3 py-0 font-medium text-muted-foreground">Combustible</th>
+            <th className="h-9 px-3 py-0 font-medium text-muted-foreground">Cliente</th>
+            <th className="h-9 px-3 py-0 font-medium text-muted-foreground">ITV</th>
+            <th className="h-9 px-3 py-0" />
           </tr>
         </thead>
         <tbody>
           {vehicles.map((vehicle) => (
-            <tr key={vehicle.id} className="border-t transition-colors hover:bg-muted/30">
+            <tr key={vehicle.id} className="h-10 border-t transition-colors hover:bg-muted/30">
               <td className="px-3 py-2 font-medium">
                 <Link
                   to={`/vehicles/${vehicle.id}`}
@@ -175,7 +175,7 @@ export function VehicleList({
                 <div className="flex justify-end">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="sm" className="h-11 w-11 p-0 md:h-8 md:w-8">
+                      <Button variant="ghost" size="sm" className="h-11 w-11 p-0 lg:h-[30px] lg:w-[30px]">
                         <MoreVertical className="h-4 w-4" />
                         <span className="sr-only">Acciones</span>
                       </Button>

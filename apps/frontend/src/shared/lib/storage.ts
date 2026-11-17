@@ -11,3 +11,20 @@ export function setToken(token: string) {
 export function clearToken() {
   localStorage.removeItem(TOKEN_KEY)
 }
+
+/** Preferencias de interfaz por navegador (nunca datos importantes). */
+export function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+export function writeStorage(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Almacenamiento no disponible (modo privado, etc.): se ignora.
+  }
+}

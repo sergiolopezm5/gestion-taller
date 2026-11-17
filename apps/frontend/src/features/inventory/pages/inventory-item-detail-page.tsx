@@ -77,9 +77,7 @@ export function InventoryItemDetailPage() {
 
   const item =
     inventoryQuery.data?.find((i) => i.materialId === materialId) ?? null;
-  useMobileDetailTopbar(
-    item?.material.type === "TIRE" ? "Neumático" : item ? "Material" : undefined,
-  );
+  useMobileDetailTopbar(item?.material.name);
 
   if (inventoryQuery.isLoading) {
     return (
@@ -120,22 +118,20 @@ export function InventoryItemDetailPage() {
 
   return (
     <PageContainer>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div className="flex items-start gap-3">
+      <div className="space-y-4">
+        <div className="flex flex-col gap-3 rounded-surface border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => navigate(backPath)}
-              className="mt-0.5 hidden shrink-0 md:inline-flex"
+              className="hidden shrink-0 md:inline-flex"
             >
               <ArrowLeft className="mr-1 h-4 w-4" />
               Volver
             </Button>
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-semibold">{m.name}</h1>
                 <span
                   className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
                     isTire
@@ -155,14 +151,14 @@ export function InventoryItemDetailPage() {
                   {m.isActive ? "Activo" : "Inactivo"}
                 </span>
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="truncate text-sm text-muted-foreground">
                 {m.sku || "Sin SKU"} · {m.brand}
               </p>
             </div>
           </div>
 
           {canWrite ? (
-            <div className="flex shrink-0 flex-wrap gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
               <Button
                 variant="outline"
                 size="sm"

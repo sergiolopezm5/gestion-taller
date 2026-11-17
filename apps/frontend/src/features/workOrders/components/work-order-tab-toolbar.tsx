@@ -24,7 +24,7 @@ export function WorkOrderTabToolbar({
     ? null
     : action ??
     (onAction && actionLabel ? (
-      <Button type="button" onClick={onAction} className="h-11 w-11 shrink-0 px-0 md:h-9 md:w-auto md:px-4">
+      <Button type="button" onClick={onAction} className="h-11 w-11 shrink-0 px-0 md:w-auto md:px-3 lg:h-[30px]">
         <Plus className="h-4 w-4" />
         <span className="hidden md:inline">{actionLabel}</span>
         <span className="sr-only md:hidden">{actionLabel}</span>
@@ -40,7 +40,7 @@ export function WorkOrderTabToolbar({
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder={placeholder}
-            className="h-11 pl-9 md:h-10"
+            className="h-11 pl-9 lg:h-[30px]"
           />
         </div>
         {resolvedAction}

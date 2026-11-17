@@ -8,6 +8,14 @@ type RouteMeta = {
   detailFallback?: string
 }
 
+export type ResolvedRouteMeta = {
+  title: string
+  section?: string
+  createIntent?: CreateIntent
+  isDetail?: boolean
+  detailFallback?: string
+}
+
 const exact = (path: string) => (pathname: string) => pathname === path
 const startsWith = (path: string) => (pathname: string) => pathname.startsWith(path)
 
@@ -35,6 +43,11 @@ const ROUTE_META: RouteMeta[] = [
     isDetail: true,
     detailFallback: '/vehicles',
   },
+  { match: exact('/documents/quotes'), title: 'Presupuestos' },
+  { match: exact('/documents/repair-orders'), title: 'Órdenes de reparación' },
+  { match: exact('/documents/invoices'), title: 'Facturas' },
+  { match: exact('/documents/rectifications'), title: 'Rectificativas' },
+  { match: startsWith('/documents'), title: 'Documentos' },
   { match: exact('/inventory/materials'), title: 'Materiales', createIntent: 'material' },
   {
     match: startsWith('/inventory/materials/'),
@@ -106,7 +119,11 @@ const ROUTE_META: RouteMeta[] = [
     createIntent: 'rectification-invoice',
   },
   { match: exact('/settings/empresa'), title: 'Datos de empresa' },
-  { match: exact('/settings/agenda'), title: 'Configuración de agenda' },
+  { match: exact('/settings/apariencia'), title: 'Apariencia' },
+  { match: exact('/settings/agenda'), title: 'Planificación' },
+  { match: exact('/settings/estanterias'), title: 'Estanterías' },
+  { match: exact('/settings/pantallas'), title: 'Pantallas TV' },
+  { match: exact('/settings/ia'), title: 'Estimación con IA' },
   {
     match: exact('/settings/inspection-templates'),
     title: 'Plantillas de inspección',
@@ -127,32 +144,25 @@ const ROUTE_META: RouteMeta[] = [
 
 export function getRouteMeta(
   pathname: string,
-): {
-  title: string
-  createIntent?: CreateIntent
-  isDetail?: boolean
-  detailFallback?: string
-} {
+): ResolvedRouteMeta {
   const route = ROUTE_META.find((candidate) => candidate.match(pathname))
+  const section = pathname.startsWith('/inventory/')
+    ? 'Inventario'
+    : pathname.startsWith('/suppliers/')
+      ? 'Proveedores'
+      : pathname.startsWith('/settings/')
+        ? 'Ajustes'
+        : pathname.startsWith('/documents/')
+          ? 'Documentos'
+          : undefined
+
   return route
     ? {
         title: route.title,
+        section: section === route.title ? undefined : section,
         createIntent: route.createIntent,
         isDetail: route.isDetail,
         detailFallback: route.detailFallback,
       }
-    : { title: 'Gestion Taller' }
-}
-
-export function getDesktopRouteTitle(pathname: string) {
-  if (pathname.startsWith('/customers')) return 'Clientes'
-  if (pathname.startsWith('/vehicles')) return 'Vehículos'
-  if (pathname.startsWith('/work-orders/')) return 'Detalle de orden'
-  if (pathname.startsWith('/workflow')) return 'Workflow'
-  if (pathname.startsWith('/inventory')) return 'Inventario'
-  if (pathname.startsWith('/suppliers')) return 'Proveedores'
-  if (pathname.startsWith('/settings')) return 'Settings'
-  if (pathname.startsWith('/schedule')) return 'Agenda'
-  if (pathname.startsWith('/time-tracking')) return 'Ticajes'
-  return 'Dashboard'
+    : { title: 'Gestión Taller' }
 }

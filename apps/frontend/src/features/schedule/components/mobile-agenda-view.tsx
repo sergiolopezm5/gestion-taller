@@ -1,145 +1,85 @@
-import { useCallback, useMemo } from 'react'
-import { CalendarDays } from 'lucide-react'
-import type { Appointment } from '@/features/appointments/model/types'
-import { MobileAgendaHeader } from './mobile-agenda-header'
-import { MobileDateStrip } from './mobile-date-strip'
-import { MobileAgendaEventCard } from './mobile-agenda-event-card'
-
-function isSameDay(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  )
-}
-
-function getMonthRange(date: Date): { from: string; to: string } {
-  const y = date.getFullYear()
-  const m = date.getMonth()
-  const from = formatDateOnly(new Date(y, m, 1))
-  const to = formatDateOnly(new Date(y, m + 1, 0))
-  return { from, to }
-}
-
-function formatDateOnly(date: Date) {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
+import { useMemo } from 'react'
+import { ChevronRight, Inbox } from 'lucide-react'
+import type { UnifiedAgendaItem } from '@/features/agenda/model/types'
+import { DayLoadBar } from '@/features/planning/components/day-load-bar'
+import type { CapacityDay } from '@/features/planning/model/types'
+import { MobileAgendaEventCard } from '@/features/schedule/components/mobile-agenda-event-card'
+import { MobileDateStrip } from '@/features/schedule/components/mobile-date-strip'
+import { toDateOnly } from '@/shared/lib/date-time'
+import { EmptyState } from '@/shared/ui/states'
 
 export function MobileAgendaView({
-  appointments,
-  isLoading,
-  selectedDate,
-  onSelectedDateChange,
-  onVisibleRangeChange,
-  onEventClick,
+  date,
+  onDateChange,
+  onPrevWeek,
+  onNextWeek,
+  items,
+  loadByDate,
+  unscheduledByOwner,
+  backlogCount = 0,
+  onOpenBacklog,
+  onItemClick,
 }: {
-  appointments: Appointment[]
-  isLoading: boolean
-  selectedDate: Date
-  onSelectedDateChange: (date: Date) => void
-  onVisibleRangeChange: (range: { from: string; to: string }) => void
-  onEventClick: (appointment: Appointment) => void
+  date: Date
+  onDateChange: (date: Date) => void
+  onPrevWeek: () => void
+  onNextWeek: () => void
+  items: UnifiedAgendaItem[]
+  loadByDate: Map<string, CapacityDay>
+  /** Visitas sin fecha por cita u orden ("+1 sin fecha" en sus tarjetas). */
+  unscheduledByOwner?: Map<string, number>
+  /** Visitas sin fecha y órdenes sin planificar. */
+  backlogCount?: number
+  onOpenBacklog?: () => void
+  onItemClick: (item: UnifiedAgendaItem) => void
 }) {
-  const dayAppointments = useMemo(() => {
-    return appointments
-      .filter((appt) => isSameDay(new Date(appt.startAt), selectedDate))
-      .sort(
-        (a, b) =>
-          new Date(a.startAt).getTime() - new Date(b.startAt).getTime(),
-      )
-  }, [appointments, selectedDate])
-
-  const handleSelectDate = useCallback(
-    (date: Date) => {
-      onSelectedDateChange(date)
-      // If the selected date crosses into a different month, update the fetch range
-      if (date.getMonth() !== selectedDate.getMonth() || date.getFullYear() !== selectedDate.getFullYear()) {
-        onVisibleRangeChange(getMonthRange(date))
-      }
-    },
-    [selectedDate, onSelectedDateChange, onVisibleRangeChange],
+  const dayKey = toDateOnly(date)
+  const dayItems = useMemo(
+    () =>
+      items
+        .filter((item) => toDateOnly(new Date(item.startAt)) === dayKey || (item.allDay && new Date(item.startAt) <= date && new Date(item.endAt) > date))
+        .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime()),
+    [items, dayKey, date],
   )
-
-  const handlePrevWeek = useCallback(() => {
-    const prev = new Date(selectedDate)
-    prev.setDate(prev.getDate() - 7)
-    onSelectedDateChange(prev)
-    if (prev.getMonth() !== selectedDate.getMonth() || prev.getFullYear() !== selectedDate.getFullYear()) {
-      onVisibleRangeChange(getMonthRange(prev))
-    }
-  }, [selectedDate, onSelectedDateChange, onVisibleRangeChange])
-
-  const handleNextWeek = useCallback(() => {
-    const next = new Date(selectedDate)
-    next.setDate(next.getDate() + 7)
-    onSelectedDateChange(next)
-    if (next.getMonth() !== selectedDate.getMonth() || next.getFullYear() !== selectedDate.getFullYear()) {
-      onVisibleRangeChange(getMonthRange(next))
-    }
-  }, [selectedDate, onSelectedDateChange, onVisibleRangeChange])
-
-  const handleToday = useCallback(() => {
-    const today = new Date()
-    onSelectedDateChange(today)
-    onVisibleRangeChange(getMonthRange(today))
-  }, [onSelectedDateChange, onVisibleRangeChange])
-
-  const dayLabel = selectedDate.toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  })
+  const dayLabel = date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
-    <div className="flex flex-1 flex-col">
-      <div className="-mx-4 -mt-4 border-b bg-white px-4 pb-3 pt-2">
-        <MobileAgendaHeader
-          selectedDate={selectedDate}
-          onPrevWeek={handlePrevWeek}
-          onNextWeek={handleNextWeek}
-          onToday={handleToday}
-        />
-        <div className="mt-2">
-          <MobileDateStrip
-            selectedDate={selectedDate}
-            onSelectDate={handleSelectDate}
-            appointments={appointments}
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="space-y-2 border-b bg-background px-3 pb-2 pt-1">
+        <MobileDateStrip selectedDate={date} onSelectDate={onDateChange} onPrevWeek={onPrevWeek} onNextWeek={onNextWeek} appointments={items} />
+        <DayLoadBar day={loadByDate.get(dayKey)} />
+      </div>
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 pb-24">
+        {onOpenBacklog && backlogCount > 0 ? (
+          <button
+            type="button"
+            onClick={onOpenBacklog}
+            className="flex w-full items-center gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-3 py-2.5 text-left text-sm transition-colors active:bg-primary/10"
+          >
+            <Inbox className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Por organizar</span>
+              <span className="block text-xs text-muted-foreground">Visitas sin fecha y órdenes sin planificar</span>
+            </span>
+            <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{backlogCount}</span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </button>
+        ) : null}
+        <p className="px-1 pt-1 text-xs font-medium text-muted-foreground first-letter:uppercase">{dayLabel}</p>
+        {dayItems.length === 0 ? <EmptyState title="Nada planificado" subtitle="Pulsa “Nueva cita” para añadir trabajo." /> : null}
+        {dayItems.map((item) => (
+          <MobileAgendaEventCard
+            key={item.id}
+            item={item}
+            pendingVisits={
+              item.kind === 'SLOT'
+                ? (unscheduledByOwner?.get(item.slot.appointmentId ?? '') ?? unscheduledByOwner?.get(item.slot.workOrderId ?? '') ?? 0)
+                : 0
+            }
+            onClick={() => onItemClick(item)}
           />
-        </div>
+        ))}
       </div>
-
-      {/* Day label */}
-      <p className="mt-3 px-1 text-xs font-medium capitalize text-muted-foreground">
-        {dayLabel}
-      </p>
-
-      {/* Event list */}
-      <div className="mt-2 flex flex-1 flex-col gap-2 pb-20">
-        {isLoading ? (
-          <div className="flex flex-1 items-center justify-center py-12">
-            <p className="text-sm text-muted-foreground">Cargando agenda...</p>
-          </div>
-        ) : dayAppointments.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 py-12 text-center">
-            <CalendarDays className="h-10 w-10 text-muted-foreground/50" />
-            <p className="text-sm text-muted-foreground">
-              No hay citas para este día
-            </p>
-          </div>
-        ) : (
-          dayAppointments.map((appt) => (
-            <MobileAgendaEventCard
-              key={appt.id}
-              appointment={appt}
-              onClick={() => onEventClick(appt)}
-            />
-          ))
-        )}
-      </div>
-
     </div>
   )
 }

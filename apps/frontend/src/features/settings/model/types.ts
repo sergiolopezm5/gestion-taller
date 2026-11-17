@@ -14,6 +14,16 @@ export type TenantSettings = {
   allowNegativeStock: boolean
   plateLookupAllowed: boolean
   plateLookupEnabled: boolean
+  brandColor: string
+  ctaColor: string
+  timeZone: string
+  weeklySchedule: Record<string, Array<{ start: string; end: string }>> | null
+  parallelCapacity: number
+  autoPlanEnabled: boolean
+  breakPolicy?: 'MOVE_TO_NEXT_SPAN' | 'SPLIT_ACROSS_BREAK'
+  boardHideClosedAfterDays: number
+  tvShowCustomerName: boolean
+  tvRotationSeconds: number
   // Datos de empresa
   companyName?: string | null
   companyCif?: string | null
@@ -30,6 +40,11 @@ export type TenantSettings = {
   updatedAt: string
 }
 
+export type TenantAppearance = {
+  brandColor: string
+  ctaColor: string
+}
+
 export type UpdateTenantSettingsDto = {
   workdayStartTime: string
   workdayEndTime: string
@@ -40,6 +55,8 @@ export type UpdateTenantSettingsDto = {
   trackInventory: boolean
   allowNegativeStock: boolean
   plateLookupEnabled?: boolean
+  brandColor?: string
+  ctaColor?: string
   // Datos de empresa (siempre opcionales)
   companyName?: string
   companyCif?: string
@@ -53,6 +70,11 @@ export type UpdateTenantSettingsDto = {
   defaultIvaPercent?: number
   invoiceFooterText?: string
 }
+
+export type UpdateAppearanceSettingsDto = Pick<
+  UpdateTenantSettingsDto,
+  'brandColor' | 'ctaColor'
+>
 
 export type UpdateCompanySettingsDto = Pick<
   UpdateTenantSettingsDto,
@@ -68,3 +90,18 @@ export type UpdateCompanySettingsDto = Pick<
   | 'defaultIvaPercent'
   | 'invoiceFooterText'
 >
+
+export type UpdatePlanningSettingsDto = {
+  agendaMode?: AgendaMode
+  weeklySchedule?: Record<string, Array<{ start: string; end: string }>>
+  parallelCapacity?: number
+  slotMinutes?: number
+  autoPlanEnabled?: boolean
+  breakPolicy?: 'MOVE_TO_NEXT_SPAN' | 'SPLIT_ACROSS_BREAK'
+  boardHideClosedAfterDays?: number
+  timeZone?: string
+  tvShowCustomerName?: boolean
+  tvRotationSeconds?: number
+  trackInventory?: boolean
+  allowNegativeStock?: boolean
+}

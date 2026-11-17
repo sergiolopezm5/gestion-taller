@@ -189,7 +189,7 @@ export function ServiceTimeEntriesSection({
                 type="button"
                 size="icon"
                 variant={isActiveService ? "destructive" : "default"}
-                className="h-11 w-11 md:h-8 md:w-auto md:px-3"
+                className="h-11 w-11 lg:h-[30px] lg:w-auto lg:px-3"
                 onClick={() => {
                   if (isActiveService && activeEntry) {
                     void handleStop(activeEntry);
@@ -214,7 +214,7 @@ export function ServiceTimeEntriesSection({
             ) : null}
             <button
               type="button"
-              className="grid h-11 w-11 touch-manipulation place-items-center rounded-md text-muted-foreground hover:bg-muted/30 hover:text-foreground active:bg-muted/40 md:h-8 md:w-8"
+              className="grid h-11 w-11 touch-manipulation place-items-center rounded-md text-muted-foreground hover:bg-muted/30 hover:text-foreground active:bg-muted/40 lg:h-[30px] lg:w-[30px]"
               onClick={() => setOpen((value) => !value)}
               aria-label={open ? "Contraer fichajes" : "Expandir fichajes"}
             >

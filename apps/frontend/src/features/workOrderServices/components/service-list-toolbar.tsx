@@ -24,7 +24,7 @@ export function ServiceListToolbar({
   const action = canUseTemplates ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button className="h-11 w-11 shrink-0 px-0 md:h-9 md:w-auto md:px-4">
+        <Button className="h-11 w-11 shrink-0 px-0 lg:h-[30px] lg:w-auto lg:px-3">
           <Plus className="h-4 w-4" />
           <span className="hidden md:inline">Nuevo servicio</span>
           <span className="sr-only md:hidden">Nuevo servicio</span>
@@ -40,7 +40,7 @@ export function ServiceListToolbar({
   ) : (
     <Button
       onClick={onCreateEmpty}
-      className="h-11 w-11 shrink-0 px-0 md:h-9 md:w-auto md:px-4"
+      className="h-11 w-11 shrink-0 px-0 lg:h-[30px] lg:w-auto lg:px-3"
     >
       <Plus className="h-4 w-4" />
       <span className="hidden md:inline">Nuevo servicio</span>

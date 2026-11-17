@@ -1,55 +1,73 @@
-import { useId, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import {
+  CalendarClock,
   Car,
   CircleCheckBig,
+  Clock,
+  History,
+  ListChecks,
+  MoreHorizontal,
   Phone,
-  Plus,
   RectangleEllipsis,
   ScanBarcode,
+  ShoppingCart,
   Timer,
   User,
   Wrench,
-  X,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { WorkOrderStatusBadge } from '@/features/workOrders/components/work-order-status-badge'
+import { useUpdateWorkOrderPlanningInfo } from '@/features/workOrders/hooks/use-work-order-lifecycle'
+import { useWorkOrderStatusChanger } from '@/features/workOrders/hooks/use-work-order-status-changer'
 import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from '@/components/ui/drawer'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
-import { useIsMobile } from '@/shared/hooks/use-is-mobile'
-import { useAppAlert } from '@/shared/ui/use-app-alert'
-import { getDefaultVisibleFieldKeys, workflowCardFieldMap } from '@/features/workflow/model/card-fields-catalog'
-import {
-  WORKFLOW_TAG_COLOR_FALLBACK,
-  WORKFLOW_TAG_COLOR_MAP,
-  WORKFLOW_TAG_COLORS,
-} from '@/features/workflow/model/tag-colors'
+  TONE_CLASSES,
+  WORK_ORDER_PRIORITY_LABELS,
+  WORK_ORDER_PRIORITY_ORDER,
+  WORK_ORDER_PRIORITY_TONES,
+  WORK_ORDER_STATUS_LABELS,
+  WORK_ORDER_STATUS_TONES,
+  WORK_ORDER_TRANSITIONS,
+} from '@/features/workOrders/model/status'
+import { AddTagMenu, TagChip } from '@/features/workflow/components/tag-chip'
+import { cardCustomer, cardCustomerPhone, cardPlate } from '@/features/workflow/model/card-display'
+import { resolveVisibleFieldKeys } from '@/features/workflow/model/card-fields-catalog'
 import type { WorkflowCard, WorkflowCardPrefs, WorkflowTagColorKey } from '@/features/workflow/model/types'
-import { getWorkOrderCustomerName, getWorkOrderCustomerPhone, getWorkOrderVehiclePlate } from '@/features/workOrders/lib/work-order-display'
+import {
+  daysSince,
+  deadlineTone,
+  formatCountdown,
+  formatDurationShort,
+  formatRelativeDateTime,
+} from '@/shared/lib/date-time'
+import { cn } from '@/lib/utils'
+import { ShelfLetter } from '@/features/shelves/components/shelf-letter'
 
-type WorkOrderWorkflowCardProps = {
-  card: WorkflowCard
-  prefs?: WorkflowCardPrefs | null
-  className?: string
-  isOverlay?: boolean
-  canEditTags?: boolean
-  onAddTag?: (card: WorkflowCard, payload: { tag: string; colorKey: WorkflowTagColorKey }) => void | Promise<void>
-  onRemoveTag?: (card: WorkflowCard, tag: string) => void | Promise<void>
+const FINISHED_STATUSES = ['DONE', 'DELIVERED', 'CANCELLED']
+
+const PRIORITY_CHIP: Record<WorkflowCard['priority'], string> = {
+  LOW: 'border-border bg-muted text-muted-foreground',
+  NORMAL: 'border-info/25 bg-info/10 text-info',
+  HIGH: 'border-warning/30 bg-warning/10 text-warning',
+  URGENT: 'border-destructive/30 bg-destructive/10 text-destructive',
 }
+
+const DEADLINE_TEXT = {
+  ok: undefined,
+  soon: 'font-semibold text-warning',
+  late: 'font-semibold text-destructive',
+} as const
 
 function stopCardPropagation(event: { stopPropagation: () => void }) {
   event.stopPropagation()
@@ -58,300 +76,90 @@ function stopCardPropagation(event: { stopPropagation: () => void }) {
 function formatWorkflowCardDate(value: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return null
-
-  return new Intl.DateTimeFormat('es-ES', {
-    day: 'numeric',
-    month: 'short',
-  }).format(date)
+  return new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' }).format(date)
 }
 
-function priorityLabel(priority: WorkflowCard['priority']) {
-  switch (priority) {
-    case 'LOW':
-      return 'Baja'
-    case 'NORMAL':
-      return 'Normal'
-    case 'HIGH':
-      return 'Alta'
-    case 'URGENT':
-      return 'Urgente'
-    default:
-      return priority
-  }
-}
-
-function priorityClasses(priority: WorkflowCard['priority']) {
-  switch (priority) {
-    case 'LOW':
-      return 'border-slate-200 bg-slate-100 text-slate-700'
-    case 'NORMAL':
-      return 'border-blue-200 bg-blue-50 text-blue-700'
-    case 'HIGH':
-      return 'border-amber-200 bg-amber-50 text-amber-700'
-    case 'URGENT':
-      return 'border-rose-200 bg-rose-50 text-rose-700'
-    default:
-      return 'border-slate-200 bg-slate-100 text-slate-700'
-  }
-}
-
-function Row({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+function Row({ icon, children, action }: { icon: ReactNode; children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-start gap-2 text-sm text-foreground">
-      <span className="mt-0.5 text-muted-foreground">{icon}</span>
-      <span className="min-w-0 leading-5">{children}</span>
+    <div className="flex items-start gap-2 text-[13px] text-foreground">
+      <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
+      <span className="min-w-0 flex-1 leading-[18px]">{children}</span>
+      {action}
     </div>
   )
 }
 
-function DeleteTagConfirmMenu({
-  tag,
-  disabled,
-  onConfirm,
-}: {
-  tag: string
-  disabled?: boolean
-  onConfirm: () => void | Promise<void>
-}) {
-  const { confirm } = useAppAlert()
-  const [isDeleting, setIsDeleting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function handleDelete() {
-    if (isDeleting) return
-    const shouldDelete = await confirm({
-      tone: 'danger',
-      title: 'Eliminar tag',
-      description: `¿Eliminar tag "${tag}"?`,
-      confirmAction: { label: 'Eliminar', variant: 'destructive' },
-    })
-    if (!shouldDelete) return
-
-    setError(null)
-    setIsDeleting(true)
-    try {
-      await onConfirm()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo eliminar el tag')
-    } finally {
-      setIsDeleting(false)
-    }
-  }
-
-  return (
-    <>
-      <button
-        type="button"
-        disabled={disabled || isDeleting}
-        className="relative inline-flex h-4 w-4 touch-manipulation items-center justify-center rounded-sm text-current/70 after:absolute after:-inset-3 hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-50"
-        onPointerDown={(event) => stopCardPropagation(event)}
-        onTouchStart={(event) => stopCardPropagation(event)}
-        onClick={(event) => {
-          stopCardPropagation(event)
-          void handleDelete()
-        }}
-        aria-label={`Eliminar tag ${tag}`}
-      >
-        <X className="h-3 w-3" />
-      </button>
-      {error ? <span className="text-[10px] text-destructive">{error}</span> : null}
-    </>
-  )
+type CardRow = {
+  key: string
+  icon: ReactNode
+  content: ReactNode
+  contentClassName?: string
 }
 
-export function TagChip({
-  tag,
-  colorKey,
-  editable,
-  disabled,
-  onRemove,
-}: {
-  tag: string
-  colorKey?: WorkflowTagColorKey
-  editable: boolean
-  disabled?: boolean
-  onRemove?: () => void | Promise<void>
-}) {
-  const resolvedColor = colorKey ?? WORKFLOW_TAG_COLOR_FALLBACK
-  const color = WORKFLOW_TAG_COLOR_MAP[resolvedColor]
-
-  return (
-    <span
-      className={cn(
-        'inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium md:h-auto md:py-1 md:text-xs',
-        color.chipClassName,
-      )}
-    >
-      <span>{tag}</span>
-      {editable ? (
-        <DeleteTagConfirmMenu tag={tag} disabled={disabled} onConfirm={() => onRemove?.()} />
-      ) : null}
-    </span>
-  )
+function compactRows(rows: Array<CardRow | null | false>): CardRow[] {
+  return rows.filter((row): row is CardRow => Boolean(row))
 }
 
-export function AddTagMenu({
-  disabled,
-  onAdd,
-  label = 'Nuevo Tag',
+/** Menú "⋯" de la tarjeta: abrir, cambiar estado y prioridad. */
+export function WorkflowCardActions({
+  card,
+  onOpen,
+  canChangeStatus = true,
 }: {
-  disabled?: boolean
-  onAdd: (payload: { tag: string; colorKey: WorkflowTagColorKey }) => void | Promise<void>
-  label?: string
+  card: WorkflowCard
+  onOpen?: () => void
+  canChangeStatus?: boolean
 }) {
-  const isMobile = useIsMobile()
-  const inputId = useId()
-  const [open, setOpen] = useState(false)
-  const [value, setValue] = useState('')
-  const [selectedColor, setSelectedColor] = useState<WorkflowTagColorKey>(WORKFLOW_TAG_COLOR_FALLBACK)
-  const [isSaving, setIsSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function submit() {
-    const next = value.trim()
-    if (!next || isSaving) return
-
-    setError(null)
-    setIsSaving(true)
-    try {
-      await onAdd({ tag: next, colorKey: selectedColor })
-      setValue('')
-      setSelectedColor(WORKFLOW_TAG_COLOR_FALLBACK)
-      setOpen(false)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo añadir el tag')
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  const trigger = (
-    <button
-      type="button"
-      disabled={disabled}
-      className="relative inline-flex h-7 touch-manipulation items-center gap-1 rounded-md border border-dashed border-primary/40 bg-primary/5 px-2 text-[11px] font-medium text-primary after:absolute after:-inset-y-2 after:-inset-x-1 hover:bg-primary/10 active:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50 md:h-auto md:py-1 md:text-xs md:after:hidden"
-      onPointerDown={(event) => stopCardPropagation(event)}
-      onTouchStart={(event) => stopCardPropagation(event)}
-      onClick={(event) => stopCardPropagation(event)}
-    >
-      <Plus className="h-3 w-3" />
-      {label}
-    </button>
-  )
-
-  const fields = (showPreview: boolean) => (
-    <div className="space-y-4 md:space-y-3">
-      <div className="space-y-1.5 md:space-y-1">
-        <label htmlFor={inputId} className="text-sm font-semibold text-foreground md:text-xs">
-          {showPreview ? 'Añadir tag' : 'Nombre'}
-        </label>
-        <Input
-          id={inputId}
-          autoFocus={!isMobile}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder="Escribe un tag"
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              void submit()
-            }
-            if (event.key === 'Escape') {
-              setOpen(false)
-            }
-          }}
-        />
-      </div>
-
-      <div className="space-y-2 md:space-y-1">
-        <p className="text-sm font-medium text-foreground md:text-xs">Color</p>
-        <div className="grid grid-cols-5 gap-2">
-          {WORKFLOW_TAG_COLORS.map((color) => {
-            const selected = selectedColor === color.key
-            return (
-              <button
-                key={color.key}
-                type="button"
-                className={cn(
-                  'flex h-11 items-center justify-center rounded-md border bg-white transition md:h-9',
-                  selected ? 'border-primary ring-2 ring-primary/20' : 'border-border hover:border-border/80',
-                )}
-                onPointerDown={(event) => stopCardPropagation(event)}
-                onTouchStart={(event) => stopCardPropagation(event)}
-                onClick={(event) => {
-                  stopCardPropagation(event)
-                  setSelectedColor(color.key)
-                }}
-                title={color.label}
-                aria-label={`Color ${color.label}`}
-              >
-                <span className={cn('h-4 w-4 rounded-full border border-white/50 shadow-sm', color.swatchClassName)} />
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      {showPreview ? (
-        <div className="rounded-md border bg-muted/50 p-2">
-          <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Preview</p>
-          <TagChip tag={value.trim() || 'Nuevo tag'} colorKey={selectedColor} editable={false} />
-        </div>
-      ) : null}
-
-      {error ? <p className="text-sm text-destructive md:text-xs">{error}</p> : null}
-    </div>
-  )
-
-  if (isMobile) {
-    return (
-      <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-        <DrawerContent
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <DrawerHeader className="shrink-0">
-            <DrawerTitle>Añadir tag</DrawerTitle>
-            <DrawerDescription>Escribe el nombre y selecciona un color.</DrawerDescription>
-          </DrawerHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-            {fields(false)}
-          </div>
-          <DrawerFooter>
-            <DrawerClose asChild>
-              <Button type="button" variant="outline">
-                Cancelar
-              </Button>
-            </DrawerClose>
-            <Button type="button" onClick={() => void submit()} disabled={!value.trim() || isSaving}>
-              {isSaving ? 'Guardando...' : 'Guardar'}
-            </Button>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
-    )
-  }
-
+  const { change, isPending } = useWorkOrderStatusChanger()
+  const planning = useUpdateWorkOrderPlanningInfo()
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={6} className="w-72">
-        <div
-          className="space-y-3 p-2"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="-mr-1.5 -mt-1 h-7 w-7 shrink-0 text-muted-foreground"
+          onClick={stopCardPropagation}
+          onPointerDown={stopCardPropagation}
+          onTouchStart={stopCardPropagation}
+          disabled={isPending}
+          aria-label={`Acciones de ${card.internalNumber}`}
         >
-          {fields(true)}
-          <div className="flex justify-end gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>
-              Cancelar
-            </Button>
-            <Button type="button" size="sm" onClick={() => void submit()} disabled={!value.trim() || isSaving}>
-              {isSaving ? '...' : 'Guardar'}
-            </Button>
-          </div>
-        </div>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60" onClick={stopCardPropagation}>
+        {onOpen ? <DropdownMenuItem onSelect={onOpen}>Abrir orden</DropdownMenuItem> : null}
+        {canChangeStatus ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Pasar a…</DropdownMenuLabel>
+            {WORK_ORDER_TRANSITIONS[card.status].map((to) => (
+              <DropdownMenuItem key={to} onSelect={() => void change(card.id, card.status, to)} className="gap-2">
+                <span className={cn('h-2 w-2 rounded-full', TONE_CLASSES[WORK_ORDER_STATUS_TONES[to]].dot)} />
+                {WORK_ORDER_STATUS_LABELS[to]}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>Prioridad: {WORK_ORDER_PRIORITY_LABELS[card.priority]}</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                {WORK_ORDER_PRIORITY_ORDER.map((priority) => (
+                  <DropdownMenuItem
+                    key={priority}
+                    disabled={priority === card.priority}
+                    onSelect={() => planning.mutate({ id: card.id, payload: { priority } })}
+                    className="gap-2"
+                  >
+                    <span className={cn('h-2 w-2 rounded-full', TONE_CLASSES[WORK_ORDER_PRIORITY_TONES[priority]].dot)} />
+                    {WORK_ORDER_PRIORITY_LABELS[priority]}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -362,96 +170,189 @@ export function WorkOrderWorkflowCard({
   prefs,
   className,
   isOverlay = false,
+  showStatus = false,
   canEditTags = false,
+  canChangeStatus = false,
+  onOpen,
   onAddTag,
   onRemoveTag,
-}: WorkOrderWorkflowCardProps) {
+  now = new Date(),
+}: {
+  card: WorkflowCard
+  prefs?: Pick<WorkflowCardPrefs, 'mode' | 'visibleFields' | 'fieldOrder'> | null
+  className?: string
+  isOverlay?: boolean
+  /** Muestra siempre el estado (lista en móvil). */
+  showStatus?: boolean
+  canEditTags?: boolean
+  canChangeStatus?: boolean
+  onOpen?: () => void
+  onAddTag?: (card: WorkflowCard, payload: { tag: string; colorKey: WorkflowTagColorKey }) => void | Promise<void>
+  onRemoveTag?: (card: WorkflowCard, tag: string) => void | Promise<void>
+  now?: Date
+}) {
   const mode = prefs?.mode ?? 'STANDARD'
-  const visibleFields = new Set(
-    (prefs?.visibleFields?.length ? prefs.visibleFields : getDefaultVisibleFieldKeys(mode)).filter((key) =>
-      workflowCardFieldMap.has(key),
-    ),
-  )
+  const visible = resolveVisibleFieldKeys(prefs, mode)
 
-  const showPriority = visibleFields.has('priority')
-  const showTags = visibleFields.has('tags')
-  const showBrandModel = visibleFields.has('vehicle.brandModel')
-  const showPlate = visibleFields.has('vehicle.plate')
-  const showVin = visibleFields.has('vehicle.vin')
-  const showKm = visibleFields.has('km')
-  const showCustomer = visibleFields.has('customer.name')
-  const showCustomerPhone = visibleFields.has('customer.phone')
-  const showCreatedAt = visibleFields.has('createdAt')
-  const showConsentAction = visibleFields.has('consentGiven')
+  const showPriority = visible.has('priority')
+  const showTags = visible.has('tags')
+  // En el tablero la columna ya indica el estado: solo se muestra en la lista.
+  const showStatusChip = showStatus
+  const showBrandModel = visible.has('vehicle.brandModel')
+  const showPlate = visible.has('vehicle.plate')
+  const showVin = visible.has('vehicle.vin')
+  const showKm = visible.has('km')
+  const showCustomer = visible.has('customer.name')
+  const showCustomerPhone = visible.has('customer.phone')
+  const showCreatedAt = visible.has('createdAt')
+  const showConsent = visible.has('consentGiven')
 
-  const vehiclePlate = getWorkOrderVehiclePlate(card)
-  const customerName = getWorkOrderCustomerName(card)
-  const customerPhone = getWorkOrderCustomerPhone(card)
-  const title = card.notes?.trim() || vehiclePlate || customerName || `OT ${card.internalNumber}`
+  const finished = FINISHED_STATUSES.includes(card.status)
+  const vehiclePlate = cardPlate(card)
+  const customerName = cardCustomer(card)
+  const customerPhone = cardCustomerPhone(card)
+  const title = card.title?.trim() || vehiclePlate || customerName || `OT ${card.internalNumber}`
   const brandModel = [card.vehicle?.brand, card.vehicle?.model].filter(Boolean).join(' ')
   const createdAtLabel = showCreatedAt ? formatWorkflowCardDate(card.createdAt) : null
-  const mobileVehicle = [
-    showBrandModel ? brandModel : null,
-    showPlate ? vehiclePlate : null,
-  ].filter(Boolean).join(' - ')
-  const mobileCustomer = [
-    showCustomer ? customerName : null,
-    showCustomerPhone ? customerPhone : null,
-  ].filter(Boolean).join(' - ')
-
   const canEditTagsHere = canEditTags && !isOverlay && Boolean(onAddTag && onRemoveTag)
-  const hasActionFooter = showConsentAction
-  const consentIcon = (
-    <CircleCheckBig
-      className={cn('h-5 w-5 shrink-0', card.consentGiven ? 'text-emerald-600' : 'text-muted-foreground/50')}
-      aria-label={card.consentGiven ? 'Consentimiento concedido' : 'Consentimiento pendiente'}
-    />
-  )
-  const mobileRows = [
-    mobileVehicle
-      ? { key: 'vehicle', icon: <Car className="h-4 w-4" />, content: mobileVehicle }
+
+  // Planificación y taller
+  const tone = finished ? null : card.isOverdue ? 'late' : deadlineTone(card.promisedAt, now)
+  const runningTimer = card.activeTimers[0] ?? null
+  const progress = card.laborProgress
+  const progressPct = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0
+  const daysInStatus = daysSince(card.statusChangedAt, now)
+
+  const planningRows = compactRows([
+    visible.has('promisedAt') && card.promisedAt && !finished
+      ? {
+          key: 'promisedAt',
+          icon: <CalendarClock className={cn('h-4 w-4', tone ? DEADLINE_TEXT[tone] : undefined)} />,
+          content: (
+            <>
+              Entrega {formatRelativeDateTime(card.promisedAt, now)}
+              {tone && tone !== 'ok' ? ` (${formatCountdown(card.promisedAt, now)})` : ''}
+            </>
+          ),
+          contentClassName: tone ? DEADLINE_TEXT[tone] : undefined,
+        }
+      : null,
+    visible.has('nextSlot') && card.nextSlot
+      ? {
+          key: 'nextSlot',
+          icon: <Clock className="h-4 w-4" />,
+          content: [
+            card.nextSlot.label,
+            formatRelativeDateTime(card.nextSlot.startAt, now),
+            card.nextSlot.mechanicName,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        }
+      : null,
+    visible.has('mechanics') && (runningTimer || card.mechanics.length > 0)
+      ? {
+          key: 'mechanics',
+          icon: <Wrench className={cn('h-4 w-4', runningTimer && 'text-info')} />,
+          content: runningTimer
+            ? `${runningTimer.userName} trabajando ahora`
+            : card.mechanics.map((mechanic) => mechanic.name).join(', '),
+          contentClassName: runningTimer ? 'font-medium text-info' : undefined,
+        }
+      : null,
+    visible.has('daysInStatus') && daysInStatus > 0
+      ? {
+          key: 'daysInStatus',
+          icon: <History className="h-4 w-4" />,
+          content: `${daysInStatus} ${daysInStatus === 1 ? 'día' : 'días'} en «${WORK_ORDER_STATUS_LABELS[card.status]}»`,
+        }
+      : null,
+  ])
+
+  const mobileVehicle = [showBrandModel ? brandModel : null, showPlate ? vehiclePlate : null].filter(Boolean).join(' - ')
+  const mobileCustomer = [showCustomer ? customerName : null, showCustomerPhone ? customerPhone : null]
+    .filter(Boolean)
+    .join(' - ')
+
+  const mobileRows = compactRows([
+    mobileVehicle ? { key: 'vehicle', icon: <Car className="h-4 w-4" />, content: mobileVehicle } : null,
+    showVin && card.vehicle?.vin
+      ? { key: 'vin', icon: <ScanBarcode className="h-4 w-4" />, content: card.vehicle.vin, contentClassName: 'break-all' }
+      : null,
+    showKm && card.km != null ? { key: 'km', icon: <Wrench className="h-4 w-4" />, content: `${card.km.toLocaleString()} km` } : null,
+    mobileCustomer ? { key: 'customer', icon: <User className="h-4 w-4" />, content: mobileCustomer } : null,
+    ...planningRows,
+    createdAtLabel
+      ? { key: 'createdAt', icon: <Timer className="h-4 w-4" />, content: createdAtLabel, contentClassName: 'capitalize' }
+      : null,
+  ])
+
+  const desktopRows = compactRows([
+    showBrandModel && brandModel ? { key: 'brandModel', icon: <Car className="h-4 w-4" />, content: brandModel } : null,
+    showPlate && vehiclePlate
+      ? { key: 'plate', icon: <RectangleEllipsis className="h-4 w-4" />, content: vehiclePlate }
       : null,
     showVin && card.vehicle?.vin
-      ? { key: 'vin', icon: <ScanBarcode className="h-4 w-4" />, content: card.vehicle.vin }
+      ? { key: 'vin', icon: <ScanBarcode className="h-4 w-4" />, content: card.vehicle.vin, contentClassName: 'break-all' }
       : null,
-    showKm && card.km != null
-      ? { key: 'km', icon: <Wrench className="h-4 w-4" />, content: `${card.km.toLocaleString()} km` }
+    showKm && card.km != null ? { key: 'km', icon: <Wrench className="h-4 w-4" />, content: `${card.km.toLocaleString()} km` } : null,
+    showCustomer && customerName ? { key: 'customer', icon: <User className="h-4 w-4" />, content: customerName } : null,
+    showCustomerPhone && customerPhone ? { key: 'phone', icon: <Phone className="h-4 w-4" />, content: customerPhone } : null,
+    ...planningRows,
+    createdAtLabel
+      ? { key: 'createdAt', icon: <Timer className="h-4 w-4" />, content: createdAtLabel, contentClassName: 'capitalize' }
       : null,
-    mobileCustomer
-      ? { key: 'customer', icon: <User className="h-4 w-4" />, content: mobileCustomer }
-      : null,
-    showCreatedAt && createdAtLabel
-      ? { key: 'createdAt', icon: <Timer className="h-4 w-4" />, content: createdAtLabel }
-      : null,
-  ].filter((row): row is NonNullable<typeof row> => Boolean(row))
+  ])
+
+  const showProgress = visible.has('progress') && progress.total > 0
+  const showShelf = visible.has('shelf') && Boolean(card.shelf)
+  // Al final de la última fila: la letra de la estantería y el consentimiento.
+  const trailing =
+    showShelf || showConsent ? (
+      <span className="flex shrink-0 items-center gap-1.5">
+        {showShelf && card.shelf ? <ShelfLetter code={card.shelf.code} /> : null}
+        {showConsent ? (
+          <CircleCheckBig
+            className={cn('h-4 w-4 shrink-0', card.consentGiven ? 'text-success' : 'text-muted-foreground/50')}
+            aria-label={card.consentGiven ? 'Consentimiento concedido' : 'Consentimiento pendiente'}
+          />
+        ) : null}
+      </span>
+    ) : null
+  const showPendingParts = visible.has('pendingParts') && card.pendingPurchaseLines > 0
+  const showOffSite = !card.isOnSite && !finished && Boolean(card.checkedOutAt)
 
   return (
     <article
       className={cn(
-        'rounded-xl border bg-background p-2.5 shadow-sm transition-shadow md:p-3',
-        'hover:shadow-md',
-        mode === 'CONDENSED' ? 'space-y-2 md:space-y-2.5' : 'space-y-2.5 md:space-y-3',
-        isOverlay && 'w-[320px] shadow-lg',
+        'rounded-surface border bg-background p-3 shadow-card transition-shadow',
+        mode === 'CONDENSED' ? 'space-y-2' : 'space-y-2.5',
+        tone === 'late' && 'border-destructive/40',
+        isOverlay && 'w-[min(85vw,340px)] shadow-lg',
         className,
       )}
     >
-      <header>
-        <h3 className={cn(
-          'text-sm font-semibold leading-5 text-foreground',
-          mode !== 'CONDENSED' && 'md:text-base md:leading-6',
-        )}>
-          {title}
-        </h3>
+      <header className="flex items-start justify-between gap-2">
+        <h3 className="min-w-0 text-sm font-semibold leading-5 text-foreground">{title}</h3>
+        {!isOverlay && (onOpen || canChangeStatus) ? (
+          <WorkflowCardActions card={card} onOpen={onOpen} canChangeStatus={canChangeStatus} />
+        ) : null}
       </header>
 
-      {(showPriority || showTags) ? (
+      {showStatusChip || showPriority || showTags ? (
         <div className="flex flex-wrap items-center gap-1 md:gap-1.5">
+          {showStatusChip ? <WorkOrderStatusBadge status={card.status} /> : null}
           {showPriority ? (
-            <Badge className={cn('h-7 rounded-md border px-2 py-0 text-[11px] font-semibold shadow-none md:h-auto md:py-1 md:text-xs', priorityClasses(card.priority))} variant="outline">
-              {priorityLabel(card.priority)}
+            <Badge
+              variant="outline"
+              className={cn(
+                'h-7 rounded-md border px-2 py-0 text-[11px] font-semibold shadow-none md:h-auto md:py-1 md:text-xs',
+                PRIORITY_CHIP[card.priority],
+              )}
+            >
+              {WORK_ORDER_PRIORITY_LABELS[card.priority]}
             </Badge>
           ) : null}
-
           {showTags
             ? card.tags.map((tag) => (
                 <TagChip
@@ -463,81 +364,69 @@ export function WorkOrderWorkflowCard({
                 />
               ))
             : null}
-
-          {showTags && canEditTagsHere && onAddTag ? (
-            <AddTagMenu onAdd={(payload) => onAddTag(card, payload)} />
-          ) : null}
+          {showTags && canEditTagsHere && onAddTag ? <AddTagMenu onAdd={(payload) => onAddTag(card, payload)} /> : null}
         </div>
       ) : null}
 
       <div className="flex flex-col gap-1.5 md:hidden">
-        {mobileRows.map((row, index) => {
-          const isLastRow = index === mobileRows.length - 1
-          return (
-            <div key={row.key} className="flex min-w-0 items-start gap-2 text-sm text-foreground">
-              <span className="mt-0.5 shrink-0 text-muted-foreground">{row.icon}</span>
-              <span className={cn('min-w-0 flex-1 leading-5', row.key === 'vin' && 'break-all', row.key === 'createdAt' && 'capitalize')}>
-                {row.content}
-              </span>
-              {isLastRow && showConsentAction ? consentIcon : null}
-            </div>
-          )
-        })}
-        {mobileRows.length === 0 && showConsentAction ? (
-          <div className="flex justify-end">{consentIcon}</div>
-        ) : null}
+        {mobileRows.map((row, index) => (
+          <Row
+            key={row.key}
+            icon={row.icon}
+            action={index === mobileRows.length - 1 ? trailing : undefined}
+          >
+            <span className={row.contentClassName}>{row.content}</span>
+          </Row>
+        ))}
+        {mobileRows.length === 0 && trailing ? <div className="flex justify-end">{trailing}</div> : null}
       </div>
 
       <div className={cn('hidden flex-col md:flex', mode === 'CONDENSED' ? 'gap-1.5' : 'gap-2')}>
-        {showBrandModel && brandModel ? (
-          <Row icon={<Car className="h-4 w-4" />}>
-            <span>{brandModel}</span>
+        {desktopRows.map((row, index) => (
+          <Row
+            key={row.key}
+            icon={row.icon}
+            action={index === desktopRows.length - 1 ? trailing : undefined}
+          >
+            <span className={row.contentClassName}>{row.content}</span>
           </Row>
-        ) : null}
-
-        {showPlate && vehiclePlate ? (
-          <Row icon={<RectangleEllipsis className="h-4 w-4" />}>
-            <span>{vehiclePlate}</span>
-          </Row>
-        ) : null}
-
-        {showVin && card.vehicle?.vin ? (
-          <Row icon={<ScanBarcode className="h-4 w-4" />}>
-            <span className="break-all">{card.vehicle.vin}</span>
-          </Row>
-        ) : null}
-
-        {showKm && card.km != null ? (
-          <Row icon={<Wrench className="h-4 w-4" />}>
-            <span>{card.km.toLocaleString()} km</span>
-          </Row>
-        ) : null}
-
-        {showCustomer && customerName ? (
-          <Row icon={<User className="h-4 w-4" />}>
-            <span>{customerName}</span>
-          </Row>
-        ) : null}
-
-        {showCustomerPhone && customerPhone ? (
-          <Row icon={<Phone className="h-4 w-4" />}>
-            <span>{customerPhone}</span>
-          </Row>
-        ) : null}
-
-        {showCreatedAt && createdAtLabel ? (
-          <Row icon={<Timer className="h-4 w-4" />}>
-            <span className="capitalize">{createdAtLabel}</span>
-          </Row>
-        ) : null}
+        ))}
+        {desktopRows.length === 0 && trailing ? <div className="flex justify-end">{trailing}</div> : null}
       </div>
 
-      {hasActionFooter ? (
-        <footer className="hidden border-t pt-2.5 md:block">
-          <div className="flex items-center justify-end gap-2 text-muted-foreground">
-            <CircleCheckBig className={cn('h-5 w-5', card.consentGiven ? 'text-emerald-600' : 'text-muted-foreground/50')} />
+      {showProgress ? (
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
+              {progress.done}/{progress.total} tareas
+            </span>
+            {card.estimatedMinutes > 0 ? (
+              <span className={cn('tabular-nums', card.workedMinutes > card.estimatedMinutes && 'font-semibold text-warning')}>
+                {formatDurationShort(card.workedMinutes)} / {formatDurationShort(card.estimatedMinutes)}
+              </span>
+            ) : null}
           </div>
-        </footer>
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <div className="h-full rounded-full bg-success transition-[width]" style={{ width: `${progressPct}%` }} />
+          </div>
+        </div>
+      ) : null}
+
+      {showPendingParts || showOffSite ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {showPendingParts ? (
+            <span className="inline-flex items-center gap-1 rounded-md border border-warning/30 px-1.5 py-0.5 text-[11px] font-medium text-warning">
+              <ShoppingCart className="h-3 w-3" aria-hidden="true" />
+              {card.pendingPurchaseLines} {card.pendingPurchaseLines === 1 ? 'pieza pendiente' : 'piezas pendientes'}
+            </span>
+          ) : null}
+          {showOffSite ? (
+            <span className="rounded-md border border-dashed px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+              Fuera del taller
+            </span>
+          ) : null}
+        </div>
       ) : null}
     </article>
   )

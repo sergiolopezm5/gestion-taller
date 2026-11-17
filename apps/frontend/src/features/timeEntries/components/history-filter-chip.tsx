@@ -58,7 +58,7 @@ export function HistoryFilterChip({
   return (
     <div
       className={cn(
-        "inline-flex h-10 max-w-full items-center overflow-hidden rounded-full border bg-background shadow-sm transition-colors",
+        "inline-flex h-11 max-w-full items-center overflow-hidden rounded-full border bg-background shadow-control transition-colors lg:h-[30px]",
         active
           ? "border-primary/50 bg-primary/5 text-primary"
           : "border-input text-foreground",
@@ -132,7 +132,7 @@ export function HistoryFilterChip({
       {active ? (
         <button
           type="button"
-          className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-primary/80 outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring"
+          className="mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-primary outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring lg:h-7 lg:w-7"
           onClick={() => onSelect(null)}
           aria-label={clearLabel}
         >

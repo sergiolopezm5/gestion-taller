@@ -1,16 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, Car, Clock3, Phone, User } from 'lucide-react'
+import { Car, Phone, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { FormModal } from '@/shared/ui/form-modal'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
-import { queryKeys } from '@/shared/api/query-keys'
 import { AppointmentCustomerPicker } from '@/features/appointments/components/appointment-customer-picker'
 import { AppointmentVehiclePicker } from '@/features/appointments/components/appointment-vehicle-picker'
-import { getAppointmentsRequest } from '@/features/appointments/api/appointments-api'
-import { buildAppointmentTitle, getAppointmentDisplayTitle, sumAppointmentJobMinutes } from '@/features/appointments/lib/appointment-display'
+import { buildAppointmentTitle, sumAppointmentJobMinutes } from '@/features/appointments/lib/appointment-display'
+import { VisitsEditor } from '@/features/planning/components/visits-editor'
+import { useVisitConflicts } from '@/features/planning/hooks/use-visit-conflicts'
+import {
+  isVisitDated,
+  newVisit,
+  sortVisits,
+  validateVisits,
+  visitFromSlot,
+  visitToSyncItem,
+  type VisitDraft,
+} from '@/features/planning/lib/visits'
 import { CreateCustomerForm } from '@/features/customers/components/create-customer-form'
 import { CreateVehicleForm } from '@/features/vehicles/components/create-vehicle-form'
 import { PlannedServicesEditor } from '@/features/workOrderServices/components/planned-services-editor'
@@ -24,7 +31,6 @@ import type { PlannedServiceDraft } from '@/features/workOrderServices/lib/plann
 import type {
   Appointment,
   AppointmentJobInput,
-  AppointmentStatus,
   CreateAppointmentDto,
   UpdateAppointmentDto,
 } from '@/features/appointments/model/types'
@@ -33,45 +39,22 @@ import type { Vehicle } from '@/features/vehicles/model/types'
 
 type AppointmentFormPayload = CreateAppointmentDto | UpdateAppointmentDto
 
-function toDatetimeLocalInput(value: string) {
-  const date = new Date(value)
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  const hh = String(date.getHours()).padStart(2, '0')
-  const mm = String(date.getMinutes()).padStart(2, '0')
-  return `${y}-${m}-${d}T${hh}:${mm}`
-}
-
-function toDateOnlyLocal(date: Date) {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
-function computeEndIso(startAtLocal: string, minutes: number): string {
-  const start = new Date(startAtLocal)
-  start.setMinutes(start.getMinutes() + Math.max(1, minutes))
-  return start.toISOString()
-}
-
 function diffMinutes(start: string, end: string) {
   const minutes = Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60000)
   return Number.isFinite(minutes) && minutes > 0 ? minutes : 60
 }
 
-function formatDurationLabel(minutes: number) {
-  if (minutes <= 0) return '0min'
-  const hours = Math.floor(minutes / 60)
-  const rem = minutes % 60
-  if (hours && rem) return `${hours}h ${rem}min`
-  if (hours) return `${hours}h`
-  return `${minutes}min`
-}
-
-function formatTime(value: string) {
-  return new Date(value).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+/** Primera visita de una cita nueva (fecha/hora del hueco elegido en el calendario). */
+function initialCreateVisits(defaultStartLocal?: string, defaultEndLocal?: string): VisitDraft[] {
+  return [
+    newVisit({
+      label: '',
+      date: defaultStartLocal ? defaultStartLocal.slice(0, 10) : '',
+      time: defaultStartLocal && defaultStartLocal.length >= 16 ? defaultStartLocal.slice(11, 16) : '',
+      durationMinutes: defaultStartLocal && defaultEndLocal ? diffMinutes(defaultStartLocal, defaultEndLocal) : 60,
+      durationTouched: false,
+    }),
+  ]
 }
 
 function mergeUniqueById<T extends { id: string }>(base: T[], extra: T[]) {
@@ -87,32 +70,31 @@ export function AppointmentForm({
   initialAppointment,
   defaultStartLocal,
   defaultEndLocal,
+  defaultTitle,
+  defaultNotes,
   customers,
   vehicles,
   hideSubmitButton,
   isSubmitting,
   onSubmit,
-  onDelete,
-  onConvertToWorkOrder,
-  isConvertingToWorkOrder,
-  onOpenWorkOrder,
+  focusSlotId,
 }: {
   formId: string
   mode: 'create' | 'edit'
   initialAppointment?: Appointment
   defaultStartLocal?: string
   defaultEndLocal?: string
+  defaultTitle?: string
+  defaultNotes?: string
   customers: Customer[]
   vehicles: Vehicle[]
   hideSubmitButton?: boolean
   isSubmitting?: boolean
   onSubmit: (payload: AppointmentFormPayload) => void
-  onDelete?: () => void
-  onConvertToWorkOrder?: () => void
-  isConvertingToWorkOrder?: boolean
-  onOpenWorkOrder?: (workOrderId: string) => void
+  /** Visita que se pulsó para editar: queda activa y visible al abrir. */
+  focusSlotId?: string | null
 }) {
-  const [startAtLocal, setStartAtLocal] = useState(defaultStartLocal ?? '')
+  const [visits, setVisits] = useState<VisitDraft[]>(() => initialCreateVisits(defaultStartLocal, defaultEndLocal))
   const [jobs, setJobs] = useState<PlannedServiceDraft[]>([createPlannedServiceDraft()])
   const [customerId, setCustomerId] = useState('')
   const [vehicleId, setVehicleId] = useState('')
@@ -120,7 +102,6 @@ export function AppointmentForm({
   const [customerContactPhone, setCustomerContactPhone] = useState('')
   const [vehiclePlateText, setVehiclePlateText] = useState('')
   const [notes, setNotes] = useState('')
-  const [status, setStatus] = useState<AppointmentStatus>('SCHEDULED')
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false)
 
   const [createdCustomers, setCreatedCustomers] = useState<Customer[]>([])
@@ -134,26 +115,13 @@ export function AppointmentForm({
   const [createVehicleError, setCreateVehicleError] = useState<string>()
   const { confirm } = useAppAlert()
 
-  const selectedDate = useMemo(() => {
-    if (!startAtLocal) return null
-    const date = new Date(startAtLocal)
-    if (Number.isNaN(date.getTime())) return null
-    return toDateOnlyLocal(date)
-  }, [startAtLocal])
-
-  const dayAppointmentsQuery = useQuery({
-    queryKey: selectedDate ? queryKeys.appointments({ from: selectedDate, to: selectedDate }) : ['appointments', 'day-preview', 'empty'],
-    queryFn: () => getAppointmentsRequest({ from: selectedDate!, to: selectedDate! }),
-    enabled: Boolean(selectedDate),
-    staleTime: 30_000,
-  })
-
   useEffect(() => {
     if (mode === 'edit' && initialAppointment) {
       const initialJobs =
         initialAppointment.jobs && initialAppointment.jobs.length > 0
           ? initialAppointment.jobs.map((job) =>
               createPlannedServiceDraft({
+                sourceId: job.id,
                 name: job.name,
                 durationMinutes: job.durationMinutes,
                 description: job.description ?? '',
@@ -167,15 +135,18 @@ export function AppointmentForm({
               }),
             ]
 
-      setStartAtLocal(toDatetimeLocalInput(initialAppointment.startAt))
+      // The editor remains mounted while its appointment changes; refresh its controlled draft.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setJobs(initialJobs)
+      setVisits(
+        sortVisits((initialAppointment.slots ?? []).filter((slot) => slot.status !== 'CANCELLED')).map(visitFromSlot),
+      )
       setCustomerId(initialAppointment.customerId ?? '')
       setVehicleId(initialAppointment.vehicleId ?? '')
       setCustomerContactName(initialAppointment.customerContactName ?? '')
       setCustomerContactPhone(initialAppointment.customerContactPhone ?? '')
       setVehiclePlateText(initialAppointment.vehiclePlateText ?? '')
       setNotes(initialAppointment.notes ?? '')
-      setStatus(initialAppointment.status)
       setHasAttemptedSubmit(false)
       return
     }
@@ -183,18 +154,17 @@ export function AppointmentForm({
     if (mode === 'create') {
       const defaultDuration =
         defaultStartLocal && defaultEndLocal ? diffMinutes(defaultStartLocal, defaultEndLocal) : 60
-      setStartAtLocal(defaultStartLocal ?? '')
-      setJobs([createPlannedServiceDraft({ durationMinutes: defaultDuration })])
+      setVisits(initialCreateVisits(defaultStartLocal, defaultEndLocal))
+      setJobs([createPlannedServiceDraft({ name: defaultTitle ?? '', durationMinutes: defaultDuration })])
       setCustomerId('')
       setVehicleId('')
       setCustomerContactName('')
       setCustomerContactPhone('')
       setVehiclePlateText('')
-      setNotes('')
-      setStatus('SCHEDULED')
+      setNotes(defaultNotes ?? '')
       setHasAttemptedSubmit(false)
     }
-  }, [mode, initialAppointment, defaultStartLocal, defaultEndLocal])
+  }, [mode, initialAppointment, defaultStartLocal, defaultEndLocal, defaultTitle, defaultNotes])
 
   const allCustomers = useMemo(
     () => mergeUniqueById(customers, createdCustomers),
@@ -209,40 +179,59 @@ export function AppointmentForm({
 
   const normalizedJobs = useMemo<AppointmentJobInput[]>(
     () =>
-      normalizePlannedServices(jobs).map((job, index) => ({
-        ...job,
-        position: index,
-      })),
+      normalizePlannedServices(jobs).map((job, index) => {
+        const estimate = jobs[index]?.estimate
+        return {
+          ...job,
+          position: index,
+          ...(estimate
+            ? {
+                estimateId: estimate.estimateId,
+                // Si se cambió el tiempo sugerido, cuenta como manual.
+                estimateSource: estimate.minutes === job.durationMinutes ? estimate.source : 'MANUAL',
+                estimateConfidence: estimate.confidence,
+                requiresBay: estimate.requiresBay,
+              }
+            : {}),
+        }
+      }),
     [jobs],
   )
   const totalDurationMinutes = useMemo(() => sumAppointmentJobMinutes(normalizedJobs), [normalizedJobs])
   const title = useMemo(() => buildAppointmentTitle(normalizedJobs), [normalizedJobs])
-  const linkedWorkOrderId = initialAppointment?.workOrderId ?? null
+  // La primera visita dura lo que suman los servicios, salvo que se cambie a mano.
+  const effectiveVisits = useMemo(
+    () =>
+      visits.map((visit, index) =>
+        index === 0 && !visit.id && !visit.durationTouched
+          ? { ...visit, durationMinutes: Math.max(5, totalDurationMinutes || 60) }
+          : visit,
+      ),
+    [visits, totalDurationMinutes],
+  )
+  const existingSlotIds = useMemo(() => (initialAppointment?.slots ?? []).map((slot) => slot.id), [initialAppointment])
+  const visitConflicts = useVisitConflicts(effectiveVisits, existingSlotIds, title || 'Cita')
+  const visitErrors = useMemo(() => validateVisits(effectiveVisits, { requireDated: true }), [effectiveVisits])
 
   const validationErrors = useMemo(
     () => ({
-      startAt: !startAtLocal
-        ? 'El día y la hora de inicio son obligatorios.'
-        : Number.isNaN(new Date(startAtLocal).getTime())
-          ? 'El día y la hora de inicio no son válidos.'
-          : undefined,
       vehicle:
         !vehicleId && !vehiclePlateText.trim()
           ? 'Selecciona un vehículo o indica una matrícula temporal.'
           : undefined,
     }),
-    [startAtLocal, vehicleId, vehiclePlateText],
+    [vehicleId, vehiclePlateText],
   )
   const serviceValidationErrors = useMemo(() => validatePlannedServices(jobs), [jobs])
 
   const hasValidationErrors = useMemo(
     () =>
       Boolean(
-        validationErrors.startAt ||
-          validationErrors.vehicle ||
+        validationErrors.vehicle ||
+          Object.keys(visitErrors).length > 0 ||
           hasPlannedServiceValidationErrors(serviceValidationErrors),
       ),
-    [serviceValidationErrors, validationErrors],
+    [serviceValidationErrors, validationErrors, visitErrors],
   )
 
   const handleCustomerSelect = (nextCustomerId: string | null) => {
@@ -296,7 +285,7 @@ export function AppointmentForm({
     <>
       <form
         id={formId}
-        className="space-y-5"
+        className="space-y-3"
         onSubmit={async (event) => {
           event.preventDefault()
           setHasAttemptedSubmit(true)
@@ -315,27 +304,45 @@ export function AppointmentForm({
             if (!shouldContinue) return
           }
 
-          const payloadBase = {
+          if (visitConflicts.blocking.length > 0) {
+            const proceed = await confirm({
+              tone: 'warning',
+              title: 'La agenda está ocupada a esa hora',
+              description: [...new Set(visitConflicts.blocking.map((item) => item.conflict.message))].join('\n'),
+              confirmAction: { label: 'Guardar igualmente' },
+            })
+            if (!proceed) return
+          }
+
+          const header = {
             title,
-            startAt: new Date(startAtLocal).toISOString(),
-            endAt: computeEndIso(startAtLocal, totalDurationMinutes),
             customerId: customerId || null,
             vehicleId: vehicleId || null,
             customerContactName: customerContactName.trim() || null,
             customerContactPhone: customerContactPhone.trim() || null,
             vehiclePlateText: vehiclePlateText.trim().toUpperCase() || null,
             notes: notes.trim() || null,
-            status,
             jobs: normalizedJobs,
           }
-
-          onSubmit(payloadBase)
+          const slots = effectiveVisits.map((visit, index) =>
+            visitToSyncItem(visit, index === 0 ? title || 'Cita' : 'Trabajo'),
+          )
+          if (mode === 'edit') {
+            onSubmit({ ...header, slots })
+            return
+          }
+          // La primera visita con fecha es la de llegada del vehículo.
+          const ordered = slots
+            .map((slot, index) => ({ slot, dated: isVisitDated(effectiveVisits[index]) }))
+            .sort((a, b) => Number(b.dated) - Number(a.dated))
+            .map(({ slot }) => slot)
+          onSubmit({ ...header, slots: ordered })
         }}
       >
-        <section className="space-y-4 rounded-lg border bg-background p-4">
-          <div className="grid gap-4 lg:grid-cols-2">
+        <section className="space-y-3 rounded-surface border bg-background p-3">
+          <div className="grid gap-3 lg:grid-cols-2">
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+              <div className="flex items-center gap-2 text-[13px] font-medium text-foreground">
                 <Car className="h-4 w-4 text-muted-foreground" />
                 <span>
                   Vehículo <span className="text-destructive">*</span>
@@ -363,7 +370,7 @@ export function AppointmentForm({
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+              <div className="flex items-center gap-2 text-[13px] font-medium text-foreground">
                 <User className="h-4 w-4 text-muted-foreground" />
                 Cliente
               </div>
@@ -389,98 +396,30 @@ export function AppointmentForm({
           rows={jobs}
           onRowsChange={setJobs}
           showValidationErrors={hasAttemptedSubmit}
+          estimation={{
+            vehicleId: vehicleId || null,
+            onRequiresBay: (required) => {
+              if (required) setVisits((current) => current.map((visit, index) => (index === 0 ? { ...visit, requiresBay: true } : visit)))
+            },
+          }}
         />
 
-        <section className="grid min-w-0 gap-4 rounded-lg border bg-background p-4 xl:grid-cols-[360px_minmax(0,1fr)]">
-          <div className="min-w-0 space-y-4">
-            <div className="min-w-0 space-y-2">
-              <Label
-                htmlFor={`${formId}-startAt`}
-                className="flex items-center gap-2 text-sm font-medium text-foreground"
-              >
-                <CalendarClock className="h-4 w-4 text-muted-foreground" />
-                <span>
-                  Día y hora de inicio <span className="text-destructive">*</span>
-                </span>
-              </Label>
-              {hasAttemptedSubmit && validationErrors.startAt ? (
-                <p id={`${formId}-startAt-error`} className="text-xs text-destructive">
-                  {validationErrors.startAt}
-                </p>
-              ) : null}
-              <Input
-                id={`${formId}-startAt`}
-                type="datetime-local"
-                value={startAtLocal}
-                onChange={(e) => setStartAtLocal(e.target.value)}
-                className="appointment-datetime-input min-w-0 max-w-full"
-                aria-invalid={Boolean(hasAttemptedSubmit && validationErrors.startAt) || undefined}
-                aria-describedby={
-                  hasAttemptedSubmit && validationErrors.startAt
-                    ? `${formId}-startAt-error`
-                    : undefined
-                }
-              />
-            </div>
+        <VisitsEditor
+          visits={effectiveVisits}
+          onChange={setVisits}
+          conflicts={visitConflicts}
+          errors={hasAttemptedSubmit ? visitErrors : {}}
+          excludeSlotIds={existingSlotIds}
+          servicesMinutes={totalDurationMinutes || undefined}
+          firstLabelPlaceholder={title || 'Llegada del vehículo'}
+          title="¿Cuándo?"
+          initialActiveKey={focusSlotId}
+        />
 
-            <div className="rounded-lg border bg-muted/20 p-3">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-muted-foreground">Duración total</span>
-                <span className="text-lg font-semibold tabular-nums">
-                  {formatDurationLabel(totalDurationMinutes)}
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Calculada automáticamente con la suma de servicios planificados.
-              </p>
-            </div>
-          </div>
-
-          <DayAgendaPreview
-            appointments={dayAppointmentsQuery.data ?? []}
-            currentAppointmentId={initialAppointment?.id}
-            isLoading={dayAppointmentsQuery.isLoading}
-            selectedDate={selectedDate}
-          />
-        </section>
-
-        {mode === 'edit' ? (
-          <section className="space-y-3 rounded-lg border bg-background p-4">
-            <Label className="text-sm font-medium">Orden de trabajo vinculada</Label>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                readOnly
-                value={linkedWorkOrderId ? `OT ${linkedWorkOrderId}` : ''}
-                placeholder="Sin OT vinculada"
-                className="font-mono text-xs sm:text-sm"
-              />
-              {linkedWorkOrderId ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="sm:w-auto"
-                  onClick={() => onOpenWorkOrder?.(linkedWorkOrderId)}
-                >
-                  Abrir OT
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={Boolean(isSubmitting || isConvertingToWorkOrder || !onConvertToWorkOrder)}
-                  onClick={onConvertToWorkOrder}
-                >
-                  {isConvertingToWorkOrder ? 'Convirtiendo...' : 'Convertir a OT'}
-                </Button>
-              )}
-            </div>
-          </section>
-        ) : null}
-
-        <section className="space-y-3 rounded-lg border bg-background p-4">
+        <section className="space-y-3 rounded-surface border bg-background p-3">
           <Label
             htmlFor={`${formId}-notes`}
-            className="flex items-center gap-2 text-sm font-medium text-foreground"
+            className="flex items-center gap-2 text-[13px] font-medium text-foreground"
           >
             <Phone className="h-4 w-4 text-muted-foreground" />
             Notas generales del cliente
@@ -489,20 +428,12 @@ export function AppointmentForm({
             id={`${formId}-notes`}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm"
+            className="min-h-24 w-full rounded-control border bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:text-sm"
             placeholder="Información general de recepción, contacto o condiciones de la cita..."
           />
         </section>
 
-        <div className="flex flex-col-reverse justify-between gap-3 sm:flex-row sm:items-center">
-          {mode === 'edit' && onDelete ? (
-            <Button type="button" variant="destructive" onClick={onDelete} disabled={isSubmitting}>
-              Eliminar cita
-            </Button>
-          ) : (
-            <div />
-          )}
-
+        <div className="flex justify-end">
           {!hideSubmitButton ? (
             <Button type="submit" disabled={Boolean(isSubmitting)}>
               {isSubmitting ? 'Guardando...' : mode === 'create' ? 'Crear cita' : 'Guardar cambios'}
@@ -591,117 +522,5 @@ export function AppointmentForm({
         />
       </FormModal>
     </>
-  )
-}
-
-function DayAgendaPreview({
-  appointments,
-  currentAppointmentId,
-  isLoading,
-  selectedDate,
-}: {
-  appointments: Appointment[]
-  currentAppointmentId?: string
-  isLoading: boolean
-  selectedDate: string | null
-}) {
-  const visibleAppointments = useMemo(
-    () =>
-      appointments
-        .filter((appointment) => appointment.id !== currentAppointmentId)
-        .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime()),
-    [appointments, currentAppointmentId],
-  )
-  const totalScheduledMinutes = useMemo(
-    () =>
-      visibleAppointments.reduce(
-        (sum, appointment) => sum + diffMinutes(appointment.startAt, appointment.endAt),
-        0,
-      ),
-    [visibleAppointments],
-  )
-
-  return (
-    <div className="min-w-0 overflow-hidden rounded-xl border bg-gradient-to-br from-slate-50 to-white p-4">
-      <div className="min-w-0">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-            <Clock3 className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <span>Agenda del día</span>
-          </div>
-          <span className="shrink-0 rounded-full bg-slate-950 px-2.5 py-1 text-[11px] font-semibold text-white">
-            {formatDurationLabel(totalScheduledMinutes)}
-          </span>
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {selectedDate
-            ? `${visibleAppointments.length} ${visibleAppointments.length === 1 ? 'cita programada' : 'citas programadas'} en todos los recursos`
-            : 'Selecciona una fecha para ver la carga del taller'}
-        </p>
-      </div>
-
-      <div className="mt-4 space-y-2">
-        {isLoading ? (
-          <p className="rounded-lg border border-dashed bg-background/70 p-4 text-center text-sm text-muted-foreground">
-            Cargando agenda...
-          </p>
-        ) : visibleAppointments.length === 0 ? (
-          <p className="rounded-lg border border-dashed bg-background/70 p-4 text-center text-sm text-muted-foreground">
-            Sin trabajos agendados para este día.
-          </p>
-        ) : (
-          visibleAppointments.map((appointment) => {
-            const minutes = diffMinutes(appointment.startAt, appointment.endAt)
-            const cancelled = appointment.status === 'CANCELLED' || appointment.status === 'NO_SHOW'
-            const vehicleName = appointment.vehicle
-              ? [appointment.vehicle.brand, appointment.vehicle.model].filter(Boolean).join(' ').trim()
-              : ''
-            const plate = appointment.vehicle?.plate ?? appointment.vehiclePlateText ?? ''
-
-            return (
-              <div
-                key={appointment.id}
-                className="grid min-w-0 grid-cols-[76px_minmax(0,1fr)] gap-3 rounded-xl border bg-background p-3 shadow-sm"
-              >
-                <div className="rounded-lg bg-slate-950 px-2 py-2 text-center text-white">
-                  <p className="font-mono text-sm font-semibold leading-none tabular-nums">
-                    {formatTime(appointment.startAt)}
-                  </p>
-                  <p className="mt-1 text-[11px] text-slate-300">
-                    {formatDurationLabel(minutes)}
-                  </p>
-                </div>
-
-                <div className="min-w-0 space-y-2">
-                  <p
-                    className={`whitespace-normal break-words text-sm font-semibold leading-snug ${
-                      cancelled ? 'text-muted-foreground line-through' : 'text-foreground'
-                    }`}
-                  >
-                    {getAppointmentDisplayTitle(appointment)}
-                  </p>
-
-                  {(vehicleName || plate) ? (
-                    <div className="flex min-w-0 items-start gap-2 rounded-lg bg-muted/30 px-2 py-1.5 text-xs text-muted-foreground">
-                      <Car className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <div className="min-w-0">
-                        {vehicleName ? (
-                          <p className="break-words font-medium text-foreground">{vehicleName}</p>
-                        ) : null}
-                        {plate ? (
-                          <p className="break-words font-mono text-[11px] uppercase tracking-wide">
-                            {plate}
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            )
-          })
-        )}
-      </div>
-    </div>
   )
 }

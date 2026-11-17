@@ -25,6 +25,7 @@ import type { InventoryItem } from '@/features/inventory/model/types'
 import { isLowStockItem } from '@/features/inventory/lib/ui'
 import { formatCurrency, formatDecimal, formatTireDimensions } from '@/shared/lib/format'
 import { EmptyState } from '@/shared/ui/states'
+import { PageToolbar } from '@/shared/ui/page-toolbar'
 
 const PAGE_SIZE = 20
 
@@ -299,11 +300,12 @@ export function InventoryList({
   return (
     <div className="space-y-3">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2">
+      <PageToolbar className="rounded-control border px-2 py-2" filters={
+        <>
         <div className="relative">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
-            className="h-8 rounded-md border bg-background pl-8 pr-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="h-11 rounded-control border bg-background pl-8 pr-3 text-base shadow-control placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring lg:h-[30px] lg:text-sm"
             placeholder="Buscar..."
             value={globalFilter}
             onChange={(e) => {
@@ -346,6 +348,8 @@ export function InventoryList({
         )}
 
         {!isMobile && <ColumnVisibilityDropdown table={table} />}
+        </>
+      }>
 
         <div className="ml-auto flex items-center gap-3 text-sm text-muted-foreground">
           <span>
@@ -353,7 +357,7 @@ export function InventoryList({
           </span>
           {lowCount > 0 ? <span className="font-medium text-amber-700">{lowCount} bajo stock</span> : null}
         </div>
-      </div>
+      </PageToolbar>
 
       {/* Mobile cards */}
       {isMobile ? (
@@ -365,7 +369,7 @@ export function InventoryList({
               <div
                 key={item.id}
                 onClick={() => onRowClick(item)}
-                className="flex cursor-pointer items-start justify-between gap-2 rounded-xl border bg-card p-3 active:bg-muted/40"
+                className="flex min-h-11 cursor-pointer items-start justify-between gap-2 rounded-surface border bg-card p-3 shadow-card active:bg-muted/40"
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="truncate font-medium">{item.material.name}</p>
@@ -399,13 +403,13 @@ export function InventoryList({
         </div>
       ) : (
       /* Desktop Table */
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <div className="max-w-full overflow-x-auto rounded-surface border bg-card">
         <table className="w-full min-w-[700px] text-sm">
           <thead className="bg-muted/50 text-left">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <th key={header.id} className="px-3 py-2.5">
+                  <th key={header.id} className="h-9 px-3 py-0">
                     {header.isPlaceholder ? null : header.column.getCanSort() ? (
                       <button
                         onClick={header.column.getToggleSortingHandler()}
@@ -442,12 +446,12 @@ export function InventoryList({
                 <tr
                   key={row.id}
                   onClick={() => onRowClick(row.original)}
-                  className="cursor-pointer border-t transition-colors hover:bg-muted/30"
+                  className="h-10 cursor-pointer border-t transition-colors hover:bg-muted/30"
                 >
                   {row.getVisibleCells().map((cell) => (
                     <td
                       key={cell.id}
-                      className="px-3 py-2.5"
+                      className="px-3 py-0"
                       onClick={cell.column.id === 'actions' ? (e) => e.stopPropagation() : undefined}
                     >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -510,7 +514,7 @@ function ActionsCell({
     <div className="flex justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+          <Button variant="ghost" size="sm" className="h-11 w-11 p-0 lg:h-[30px] lg:w-[30px]">
             <MoreVertical className="h-4 w-4" />
             <span className="sr-only">Acciones</span>
           </Button>
@@ -552,7 +556,7 @@ function FilterDropdown({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 gap-1">
+        <Button variant="outline" size="sm" className="h-11 gap-1 lg:h-[30px]">
           {label}
           {isFiltered ? (
             <span className="rounded-sm bg-primary/10 px-1 text-xs font-medium">{activeLabel}</span>
@@ -581,7 +585,7 @@ function ColumnVisibilityDropdown({ table }: { table: ReturnType<typeof useReact
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 gap-1">
+        <Button variant="outline" size="sm" className="h-11 gap-1 lg:h-[30px]">
           <SlidersHorizontal className="h-3.5 w-3.5" />
           Columnas
         </Button>

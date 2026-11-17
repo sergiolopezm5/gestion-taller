@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -20,7 +20,11 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { WorkOrderWorkflowCard } from '@/features/workflow/components/work-order-workflow-card'
-import { workflowCardFieldCatalog } from '@/features/workflow/model/card-fields-catalog'
+import {
+  ALL_WORKFLOW_CARD_FIELD_KEYS,
+  resolveVisibleFieldKeys,
+  workflowCardFieldCatalog,
+} from '@/features/workflow/model/card-fields-catalog'
 import type { WorkflowCard, WorkflowCardMode, WorkflowCardPrefs } from '@/features/workflow/model/types'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 
@@ -35,7 +39,18 @@ type CardCustomizeDialogProps = {
   isResetting?: boolean
 }
 
-export function CardCustomizeDialog({
+function visibleList(prefs: WorkflowCardPrefs | null | undefined, mode: WorkflowCardMode) {
+  const visible = resolveVisibleFieldKeys(prefs, mode)
+  return ALL_WORKFLOW_CARD_FIELD_KEYS.filter((key) => visible.has(key))
+}
+
+/** "Modificar tarjetas": densidad y campos visibles en las tarjetas del tablero. */
+export function CardCustomizeDialog(props: CardCustomizeDialogProps) {
+  // Se remonta al abrir para partir siempre de las preferencias guardadas.
+  return props.open ? <CardCustomizeDialogContent {...props} /> : null
+}
+
+function CardCustomizeDialogContent({
   open,
   onOpenChange,
   prefs,
@@ -46,30 +61,20 @@ export function CardCustomizeDialog({
   isResetting = false,
 }: CardCustomizeDialogProps) {
   const isMobile = useIsMobile()
-  const prefsRef = useRef(prefs)
   const [mode, setMode] = useState<WorkflowCardMode>(() => prefs?.mode ?? 'STANDARD')
-  const [visibleFields, setVisibleFields] = useState<string[]>(() => prefs?.visibleFields ?? [])
-  const [fieldOrder, setFieldOrder] = useState<string[]>(() => prefs?.fieldOrder ?? [])
-
-  useEffect(() => {
-    prefsRef.current = prefs
-  }, [prefs])
-
-  function applyPrefs(nextPrefs: WorkflowCardPrefs | null | undefined) {
-    if (!nextPrefs) return
-    setMode(nextPrefs.mode)
-    setVisibleFields(nextPrefs.visibleFields)
-    setFieldOrder(nextPrefs.fieldOrder)
-  }
-
-  function handleOpenChange(nextOpen: boolean) {
-    if (!nextOpen) applyPrefs(prefsRef.current)
-    onOpenChange(nextOpen)
-  }
+  const [visibleFields, setVisibleFields] = useState<string[]>(() => visibleList(prefs, prefs?.mode ?? 'STANDARD'))
 
   async function handleReset() {
     const resetPrefs = await onReset()
-    if (resetPrefs) applyPrefs(resetPrefs)
+    if (resetPrefs) {
+      setMode(resetPrefs.mode)
+      setVisibleFields(visibleList(resetPrefs, resetPrefs.mode))
+    }
+  }
+
+  function save() {
+    // Todas las claves quedan "decididas": las que no están en visibleFields se ocultan.
+    void onSave({ mode, visibleFields, fieldOrder: ALL_WORKFLOW_CARD_FIELD_KEYS })
   }
 
   const groupedFields = useMemo(() => {
@@ -82,21 +87,18 @@ export function CardCustomizeDialog({
     return Array.from(groups.entries())
   }, [])
 
-  const previewPrefs = prefs
-    ? {
-        ...prefs,
-        mode,
-        visibleFields,
-        fieldOrder,
-      }
-    : null
-
+  const previewPrefs = { mode, visibleFields, fieldOrder: ALL_WORKFLOW_CARD_FIELD_KEYS }
   const canSave = visibleFields.length > 0 && !isSaving && !isResetting
+
   const fieldsEditor = (
     <Tabs value={mode} onValueChange={(value) => setMode(value as WorkflowCardMode)}>
-      <TabsList className="h-11 w-full md:h-10">
-        <TabsTrigger value="STANDARD" className="h-9 flex-1 md:h-auto">Standard</TabsTrigger>
-        <TabsTrigger value="CONDENSED" className="h-9 flex-1 md:h-auto">Condensed</TabsTrigger>
+      <TabsList className="w-full">
+        <TabsTrigger value="STANDARD" className="flex-1">
+          Estándar
+        </TabsTrigger>
+        <TabsTrigger value="CONDENSED" className="flex-1">
+          Condensado
+        </TabsTrigger>
       </TabsList>
 
       <TabsContent value={mode} className="space-y-5">
@@ -107,13 +109,13 @@ export function CardCustomizeDialog({
               {fields.map((field) => {
                 const checked = visibleFields.includes(field.key)
                 return (
-                  <div key={field.key} className="flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-2 hover:bg-muted md:min-h-0">
-                    <div>
-                      <Label htmlFor={`wf-field-${field.key}`} className="text-sm font-medium">
-                        {field.label}
-                      </Label>
-                      <p className="text-xs text-muted-foreground">{field.key}</p>
-                    </div>
+                  <div
+                    key={field.key}
+                    className="flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-2 hover:bg-muted lg:min-h-[30px] lg:py-1"
+                  >
+                    <Label htmlFor={`wf-field-${field.key}`} className="text-sm font-medium">
+                      {field.label}
+                    </Label>
                     <Switch
                       id={`wf-field-${field.key}`}
                       checked={checked}
@@ -122,7 +124,6 @@ export function CardCustomizeDialog({
                           if (next) return prev.includes(field.key) ? prev : [...prev, field.key]
                           return prev.filter((key) => key !== field.key)
                         })
-                        setFieldOrder((prev) => (prev.includes(field.key) ? prev : [...prev, field.key]))
                       }}
                     />
                   </div>
@@ -135,76 +136,63 @@ export function CardCustomizeDialog({
     </Tabs>
   )
 
+  const footerButtons = (
+    <>
+      <Button type="button" variant="outline" onClick={() => void handleReset()} disabled={isSaving || isResetting}>
+        {isResetting ? 'Restableciendo…' : 'Restablecer'}
+      </Button>
+      <Button type="button" onClick={save} disabled={!canSave}>
+        {isSaving ? 'Guardando…' : 'Guardar'}
+      </Button>
+    </>
+  )
+
   if (isMobile) {
     return (
-      <Drawer open={open} onOpenChange={handleOpenChange}>
+      <Drawer open={open} onOpenChange={onOpenChange}>
         <DrawerContent>
           <DrawerHeader className="shrink-0">
-            <DrawerTitle>Customize Cards</DrawerTitle>
-            <DrawerDescription>Configura campos visibles y densidad de las tarjetas del workflow.</DrawerDescription>
+            <DrawerTitle>Modificar tarjetas</DrawerTitle>
+            <DrawerDescription>Campos visibles y densidad de las tarjetas del tablero.</DrawerDescription>
           </DrawerHeader>
-
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [-webkit-overflow-scrolling:touch]">
             {fieldsEditor}
           </div>
-
-          <DrawerFooter>
-            <Button type="button" variant="outline" onClick={() => void handleReset()} disabled={isSaving || isResetting}>
-              {isResetting ? 'Reseteando...' : 'Reset to default'}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => void onSave({ mode, visibleFields, fieldOrder })}
-              disabled={!canSave}
-            >
-              {isSaving ? 'Guardando...' : 'Guardar'}
-            </Button>
-          </DrawerFooter>
+          <DrawerFooter>{footerButtons}</DrawerFooter>
         </DrawerContent>
       </Drawer>
     )
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-5xl overflow-hidden p-0">
         <DialogHeader>
-          <DialogTitle>Customize Cards</DialogTitle>
-          <DialogDescription>Configura campos visibles y densidad de las tarjetas del workflow.</DialogDescription>
+          <DialogTitle>Modificar tarjetas</DialogTitle>
+          <DialogDescription>Campos visibles y densidad de las tarjetas del tablero.</DialogDescription>
         </DialogHeader>
 
         <div className="grid max-h-[calc(90vh-140px)] grid-cols-1 gap-0 overflow-hidden md:grid-cols-[1.05fr_1.2fr]">
-          <div className="overflow-y-auto border-r p-6">
-            {fieldsEditor}
-          </div>
+          <div className="overflow-y-auto border-r p-6">{fieldsEditor}</div>
 
           <div className="hidden min-h-[360px] flex-col bg-muted/60 p-6 md:flex">
             <div className="mb-3">
-              <h4 className="text-sm font-semibold text-foreground">Preview</h4>
-              <p className="text-xs text-muted-foreground">Vista previa con una OT real si hay datos disponibles.</p>
+              <h4 className="text-sm font-semibold text-foreground">Vista previa</h4>
+              <p className="text-xs text-muted-foreground">Con una OT real del tablero.</p>
             </div>
             <div className="flex-1 overflow-auto rounded-xl border border-dashed bg-background p-4">
-              {previewCard && previewPrefs ? (
-                <WorkOrderWorkflowCard card={previewCard} prefs={previewPrefs} />
+              {previewCard ? (
+                <WorkOrderWorkflowCard card={previewCard} prefs={previewPrefs} isOverlay={false} />
               ) : (
-                <div className="rounded-md border bg-card p-4 text-sm text-muted-foreground">No hay una OT disponible para preview.</div>
+                <div className="rounded-md border bg-card p-4 text-sm text-muted-foreground">
+                  No hay ninguna OT para la vista previa.
+                </div>
               )}
             </div>
           </div>
         </div>
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => void handleReset()} disabled={isSaving || isResetting}>
-            {isResetting ? 'Reseteando...' : 'Reset to default'}
-          </Button>
-          <Button
-            type="button"
-            onClick={() => void onSave({ mode, visibleFields, fieldOrder })}
-            disabled={!canSave}
-          >
-            {isSaving ? 'Guardando...' : 'Guardar'}
-          </Button>
-        </DialogFooter>
+        <DialogFooter>{footerButtons}</DialogFooter>
       </DialogContent>
     </Dialog>
   )

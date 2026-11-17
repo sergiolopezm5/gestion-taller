@@ -1,5 +1,6 @@
 import { httpRequest } from '@/shared/api/http-client'
 import type {
+  ChangeWorkOrderStatusDto,
   CreateWorkOrderDto,
   UpdateWorkOrderDto,
   WorkOrderConsentSignatureDto,
@@ -7,6 +8,7 @@ import type {
   WorkOrderListItem,
   WorkOrderProcurementSummary,
   WorkOrderStatus,
+  WorkOrderStatusHistoryEntry,
 } from '@/features/workOrders/model/types'
 
 export function getWorkOrdersRequest(status?: WorkOrderStatus) {
@@ -55,11 +57,27 @@ export function deleteWorkOrderRequest(id: string) {
   })
 }
 
-export function updateWorkOrderStatusRequest(id: string, status: WorkOrderStatus) {
+export function updateWorkOrderStatusRequest(
+  id: string,
+  payload: WorkOrderStatus | ChangeWorkOrderStatusDto,
+) {
+  const body = typeof payload === 'string' ? { status: payload } : payload
   return httpRequest<WorkOrderDetail>(`/work-orders/${id}/status`, {
     method: 'PATCH',
-    body: { status },
+    body,
   })
+}
+
+export function getWorkOrderStatusHistoryRequest(id: string) {
+  return httpRequest<WorkOrderStatusHistoryEntry[]>(`/work-orders/${id}/status-history`)
+}
+
+export function checkInWorkOrderRequest(id: string) {
+  return httpRequest<WorkOrderDetail>(`/work-orders/${id}/check-in`, { method: 'POST' })
+}
+
+export function checkOutWorkOrderRequest(id: string) {
+  return httpRequest<WorkOrderDetail>(`/work-orders/${id}/check-out`, { method: 'POST' })
 }
 
 export function captureWorkOrderConsentRequest(id: string, payload: WorkOrderConsentSignatureDto) {

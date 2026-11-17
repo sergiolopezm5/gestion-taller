@@ -11,6 +11,7 @@ import type { GoodsReceipt } from '@/features/goodsReceipts/model/types'
 import { formatCurrency, formatDateOnly } from '@/shared/lib/format'
 import { EmptyState } from '@/shared/ui/states'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
+import { PageToolbar } from '@/shared/ui/page-toolbar'
 
 export function GoodsReceiptsList({
   items,
@@ -52,7 +53,7 @@ export function GoodsReceiptsList({
           return (
             <div
               key={item.id}
-              className="flex items-start justify-between rounded-lg border bg-card p-3 active:bg-muted/30"
+            className="flex min-h-11 items-start justify-between rounded-surface border bg-card p-3 shadow-card active:bg-muted/30"
               onClick={() => onViewDetail(item)}
             >
               <div className="min-w-0 flex-1">
@@ -103,10 +104,12 @@ export function GoodsReceiptsList({
   }
 
   return (
-    <div className="space-y-4">
-      {canWrite ? <Button onClick={onCreate}>Nuevo albarán</Button> : null}
-      <div className="overflow-x-auto rounded-xl border">
-        <table className="w-full min-w-[980px] text-sm">
+    <div className="space-y-3">
+      {canWrite ? (
+        <PageToolbar className="rounded-control border px-2 py-2" actions={<Button onClick={onCreate}>Nuevo albarán</Button>} />
+      ) : null}
+      <div className="max-w-full overflow-x-auto rounded-surface border bg-card">
+        <table className="w-full min-w-[980px] text-sm [&_tbody_tr]:h-10 [&_td]:py-0 [&_th]:py-0 [&_thead_tr]:h-9">
           <thead className="bg-muted/40 text-left">
             <tr>
               <th className="px-3 py-2">Interno</th>

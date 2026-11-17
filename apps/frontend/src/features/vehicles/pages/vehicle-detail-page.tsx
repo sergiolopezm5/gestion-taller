@@ -16,6 +16,7 @@ import { FormModal } from "@/shared/ui/form-modal";
 import { PageContainer } from "@/shared/ui/page-container";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useMobileDetailTopbar } from "@/shared/ui/app-shell/mobile-detail-topbar";
+import { WorkOrderStatusBadge } from "@/features/workOrders/components/work-order-status-badge";
 
 const FUEL_LABELS: Record<string, string> = {
   GASOLINE: "Gasolina",
@@ -26,23 +27,6 @@ const FUEL_LABELS: Record<string, string> = {
   OTHER: "Otro",
 };
 
-const WO_STATUS_LABELS: Record<string, string> = {
-  RECEIVED: "Recibida",
-  IN_PROGRESS: "En proceso",
-  WAITING_PARTS: "Esp. piezas",
-  PENDING_REPAIR: "Pend. reparación",
-  DONE: "Completada",
-  CANCELLED: "Cancelada",
-};
-
-const WO_STATUS_CLASSES: Record<string, string> = {
-  RECEIVED: "bg-slate-100 text-slate-700",
-  IN_PROGRESS: "bg-blue-100 text-blue-700",
-  WAITING_PARTS: "bg-amber-100 text-amber-700",
-  PENDING_REPAIR: "bg-orange-100 text-orange-700",
-  DONE: "bg-emerald-100 text-emerald-700",
-  CANCELLED: "bg-red-100 text-red-700",
-};
 
 function InfoRow({
   label,
@@ -52,8 +36,8 @@ function InfoRow({
   value?: string | null | React.ReactNode;
 }) {
   return (
-    <div className="flex gap-2 py-1.5 border-b last:border-0">
-      <span className="w-36 shrink-0 text-sm text-muted-foreground">
+    <div className="flex gap-2 border-b py-1.5 last:border-0">
+      <span className="w-36 shrink-0 text-[13px] text-muted-foreground">
         {label}
       </span>
       <span className="text-sm">{value || "-"}</span>
@@ -69,7 +53,7 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border bg-card p-4 shadow-sm">
+    <div className="rounded-surface border bg-card p-3 shadow-card">
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
         {title}
       </h2>
@@ -196,27 +180,21 @@ export function VehicleDetailPage() {
 
   return (
     <PageContainer>
-      <div className="space-y-5">
-        {/* Header */}
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div className="flex items-start gap-3">
+      <div className="space-y-4">
+        <div className="flex flex-col gap-3 rounded-surface border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => navigate("/vehicles")}
-              className="mt-0.5 hidden shrink-0 md:inline-flex"
+              className="hidden shrink-0 md:inline-flex"
             >
               <ArrowLeft className="mr-1 h-4 w-4" />
               Vehículos
             </Button>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="hidden text-xl font-semibold font-mono md:block">
-                  {vehicle.plate}
-                </h1>
-              </div>
+            <div className="min-w-0">
               {titleParts ? (
-                <p className="mt-0.5 text-sm text-muted-foreground">
+                <p className="truncate text-sm text-muted-foreground">
                   {titleParts}
                 </p>
               ) : null}
@@ -224,8 +202,8 @@ export function VehicleDetailPage() {
           </div>
 
           {canWrite ? (
-            <div className="flex shrink-0 flex-col items-end gap-1">
-              <div className="flex flex-wrap gap-2">
+            <div className="flex shrink-0 flex-col gap-1 sm:items-end">
+              <div className="flex flex-wrap gap-2 sm:justify-end">
                 <Button size="sm" onClick={() => setIsEditOpen(true)}>
                   Editar
                 </Button>
@@ -249,7 +227,7 @@ export function VehicleDetailPage() {
           ) : null}
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2">
           {/* Propietario */}
           <Panel title="Propietario">
             {vehicle.customer ? (
@@ -349,11 +327,7 @@ export function VehicleDetailPage() {
                         </Link>
                       </td>
                       <td className="py-1.5 pr-4">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${WO_STATUS_CLASSES[wo.status] ?? ""}`}
-                        >
-                          {WO_STATUS_LABELS[wo.status] ?? wo.status}
-                        </span>
+                        <WorkOrderStatusBadge status={wo.status} showDot={false} className="px-2 py-0.5" />
                       </td>
                       <td className="py-1.5 pr-4 text-muted-foreground">
                         {wo.customer?.name ?? "-"}

@@ -58,12 +58,18 @@ export const DOCUMENTS_NAV_ITEMS: SidebarNavChild[] = [
 export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
   {
     title: "Empresa",
-    items: [{ to: "/settings/empresa", label: "Datos de empresa" }],
+    items: [
+      { to: "/settings/empresa", label: "Datos de empresa" },
+      { to: "/settings/apariencia", label: "Apariencia" },
+    ],
   },
   {
     title: "Operativa",
     items: [
-      { to: "/settings/agenda", label: "Agenda" },
+      { to: "/settings/agenda", label: "Planificación" },
+      { to: "/settings/estanterias", label: "Estanterías" },
+      { to: "/settings/pantallas", label: "Pantallas TV" },
+      { to: "/settings/ia", label: "Estimación con IA" },
       { to: "/settings/inspection-templates", label: "Inspecciones" },
       { to: "/settings/service-templates", label: "Servicios predeterminados" },
     ],
@@ -102,13 +108,13 @@ export const APP_NAV_ITEMS: SidebarNavItem[] = [
     to: "/schedule",
     label: "Agenda",
     icon: CalendarDays,
-    requiredRoles: ["SUPERADMIN", "ADMIN"],
+    requiredRoles: ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION", "MECHANIC"],
   },
   {
     to: "/workflow",
     label: "Workflow",
     icon: ClipboardList,
-    requiredRoles: ["SUPERADMIN", "ADMIN", "MECHANIC"],
+    requiredRoles: ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION", "MECHANIC"],
   },
   {
     to: "/time-tracking",
@@ -153,7 +159,7 @@ export const APP_NAV_ITEMS: SidebarNavItem[] = [
 
 export const SETTINGS_NAV_ITEM: SidebarNavItem = {
   to: "/settings",
-  label: "Settings",
+  label: "Ajustes",
   icon: Settings,
   requiredRoles: ["SUPERADMIN", "ADMIN"],
 };

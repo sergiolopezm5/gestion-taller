@@ -33,7 +33,7 @@ function CustomerActionMenu({ customer, canWrite, onEdit, onToggleActive }: {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-11 w-11 p-0 md:h-8 md:w-8">
+        <Button variant="ghost" size="sm" className="h-11 w-11 p-0 lg:h-[30px] lg:w-[30px]">
           <MoreVertical className="h-4 w-4" />
           <span className="sr-only">Acciones</span>
         </Button>
@@ -84,7 +84,7 @@ export function CustomerList({
         {customers.map((customer) => (
           <div
             key={customer.id}
-            className="flex items-start rounded-lg border bg-card active:bg-muted/30"
+            className="flex min-h-11 items-start rounded-surface border bg-card shadow-card active:bg-muted/30"
           >
             <Link
               to={`/customers/${customer.id}`}
@@ -116,22 +116,22 @@ export function CustomerList({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <div className="max-w-full overflow-x-auto rounded-surface border bg-card">
       <table className="w-full min-w-[720px] text-sm">
         <thead className="bg-muted/50 text-left">
           <tr>
-            <th className="px-3 py-2.5 font-medium text-muted-foreground">Nombre</th>
-            <th className="px-3 py-2.5 font-medium text-muted-foreground">NIF/CIF</th>
-            <th className="px-3 py-2.5 font-medium text-muted-foreground">Teléfono</th>
-            <th className="px-3 py-2.5 font-medium text-muted-foreground">Ciudad</th>
-            <th className="px-3 py-2.5 font-medium text-muted-foreground">Email</th>
-            <th className="px-3 py-2.5 font-medium text-muted-foreground">Estado</th>
-            <th className="px-3 py-2.5" />
+            <th className="h-9 px-3 py-0 font-medium text-muted-foreground">Nombre</th>
+            <th className="h-9 px-3 py-0 font-medium text-muted-foreground">NIF/CIF</th>
+            <th className="h-9 px-3 py-0 font-medium text-muted-foreground">Teléfono</th>
+            <th className="h-9 px-3 py-0 font-medium text-muted-foreground">Ciudad</th>
+            <th className="h-9 px-3 py-0 font-medium text-muted-foreground">Email</th>
+            <th className="h-9 px-3 py-0 font-medium text-muted-foreground">Estado</th>
+            <th className="h-9 px-3 py-0" />
           </tr>
         </thead>
         <tbody>
           {customers.map((customer) => (
-            <tr key={customer.id} className="border-t transition-colors hover:bg-muted/30">
+            <tr key={customer.id} className="h-10 border-t transition-colors hover:bg-muted/30">
               <td className="px-3 py-2 font-medium">
                 <Link to={`/customers/${customer.id}`} className="hover:text-primary hover:underline">
                   {customer.name}

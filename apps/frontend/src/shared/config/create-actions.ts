@@ -16,9 +16,10 @@ import {
 } from 'lucide-react'
 import type { UserRole } from '@/features/auth/model/types'
 import {
+  canAccessWorkflow,
   canCreatePurchaseRequest,
   canWriteAdminFeatures,
-  isOperativeRole,
+  canWriteSchedule,
   isSuperAdmin,
 } from '@/features/auth/lib/permissions'
 
@@ -58,13 +59,13 @@ export const CREATE_ACTIONS: Record<CreateIntent, CreateActionDefinition> = {
     label: 'Nueva OT',
     path: '/workflow',
     icon: ClipboardPlus,
-    isAllowed: isOperativeRole,
+    isAllowed: canAccessWorkflow,
   },
   appointment: {
     label: 'Nueva cita',
     path: '/schedule',
     icon: CalendarPlus,
-    isAllowed: canWriteAdminFeatures,
+    isAllowed: canWriteSchedule,
   },
   customer: {
     label: 'Nuevo cliente',

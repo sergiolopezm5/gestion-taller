@@ -35,7 +35,7 @@ export function InspectionItemActionsMenu({
           size="icon"
           variant="ghost"
           disabled={disabled}
-          className="h-11 w-11 md:h-8 md:w-8"
+          className="h-11 w-11 lg:h-[30px] lg:w-[30px]"
         >
           <EllipsisVertical className="h-4 w-4" />
         </Button>

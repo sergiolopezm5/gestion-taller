@@ -1,13 +1,11 @@
-export type WorkOrderStatus =
-  | 'RECEIVED'
-  | 'IN_PROGRESS'
-  | 'WAITING_PARTS'
-  | 'PENDING_REPAIR'
-  | 'DONE'
-  | 'CANCELLED'
-export type WorkOrderPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'
+import type {
+  WorkOrderPriority,
+  WorkOrderStatus,
+} from '@/features/workOrders/model/types'
+
+export type { WorkOrderPriority, WorkOrderStatus }
 export type WorkflowCardMode = 'STANDARD' | 'CONDENSED'
-export type WorkflowViewMode = 'COLUMNS' | 'LIST'
+export type WorkflowViewMode = 'COLUMNS' | 'LIST' | 'TODAY'
 export type WorkflowTagColorKey =
   | 'slate'
   | 'gray'
@@ -20,30 +18,28 @@ export type WorkflowTagColorKey =
   | 'indigo'
   | 'rose'
 
+/** Columna del tablero: siempre corresponde a un estado de la OT. */
 export type WorkflowColumn = {
   id: string
   name: string
   position: number
+  /** Columna oculta en el tablero. */
   isArchived: boolean
-  mappedStatus: WorkOrderStatus | null
+  mappedStatus: WorkOrderStatus
   count?: number
-}
-
-export type CreateWorkflowColumnDto = {
-  name: string
-  mappedStatus?: WorkOrderStatus
-  position?: number
 }
 
 export type UpdateWorkflowColumnDto = {
   name?: string
   isArchived?: boolean
-  mappedStatus?: WorkOrderStatus | null
 }
+
+export type WorkflowStaffRef = { id: string; name: string }
 
 export type WorkflowCard = {
   id: string
   internalNumber: string
+  title?: string | null
   status: WorkOrderStatus
   workOrderColumnId: string | null
   priority: WorkOrderPriority
@@ -57,6 +53,26 @@ export type WorkflowCard = {
   vehiclePlateText?: string | null
   createdAt: string
   updatedAt: string
+  statusChangedAt: string
+  promisedAt: string | null
+  checkedInAt: string | null
+  checkedOutAt: string | null
+  isOnSite: boolean
+  isOverdue: boolean
+  estimatedMinutes: number
+  workedMinutes: number
+  laborProgress: { done: number; total: number }
+  mechanics: WorkflowStaffRef[]
+  activeTimers: Array<{ id: string; startedAt: string; userId: string; userName: string }>
+  pendingPurchaseLines: number
+  shelf: { code: string; kitStatus: 'PENDING' | 'PARTIAL' | 'READY'; needsReview: boolean } | null
+  nextSlot?: {
+    id: string
+    startAt: string
+    endAt: string
+    label: string
+    mechanicName?: string | null
+  } | null
   customer: {
     id: string
     name: string
@@ -76,10 +92,13 @@ export type WorkflowBoardResponse = {
   cardsByColumn: Record<string, WorkflowCard[]>
 }
 
-export type MoveWorkflowCardDto = {
-  workOrderId: string
-  toColumnId: string
-  fromColumnId?: string
+export type WorkflowFilters = {
+  search?: string
+  priority?: WorkOrderPriority[]
+  mechanicId?: string
+  tag?: string
+  onSite?: boolean
+  overdue?: boolean
 }
 
 export type WorkflowCardPrefs = {

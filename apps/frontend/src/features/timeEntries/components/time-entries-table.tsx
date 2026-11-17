@@ -117,7 +117,7 @@ export function TimeEntriesTable({
         : "grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_auto]";
 
     return (
-      <div className={embedded ? "bg-white" : "overflow-hidden rounded-xl border bg-white"}>
+      <div className={embedded ? "bg-white" : "overflow-hidden rounded-surface border bg-white shadow-card"}>
         <div className={`grid ${mobileGridClass} gap-2 border-b bg-muted/20 px-3 py-2 text-xs font-semibold text-muted-foreground`}>
           {variant === "history" ? <span>OT / Vehículo</span> : <span>Mecánico</span>}
           {variant === "full" ? <span>Servicio</span> : null}
@@ -166,9 +166,9 @@ export function TimeEntriesTable({
   }
 
   return (
-    <div className="rounded-xl border bg-white">
+    <div className="max-w-full rounded-surface border bg-white">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm [&_tbody_tr]:h-10 [&_td]:py-0 [&_th]:py-0 [&_thead_tr]:h-9">
           <thead className="bg-muted/30 text-left">
             <tr>
               {variant === "history" ? (
@@ -226,7 +226,7 @@ export function TimeEntriesTable({
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="h-11 w-11 text-amber-600 md:h-7 md:w-7"
+                          className="h-11 w-11 text-amber-600 lg:h-[30px] lg:w-[30px]"
                           onClick={() => handleStop(entry)}
                           disabled={stopMutation.isPending}
                           title="Parar ticaje"
@@ -238,7 +238,7 @@ export function TimeEntriesTable({
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="h-11 w-11 md:h-7 md:w-7"
+                          className="h-11 w-11 lg:h-[30px] lg:w-[30px]"
                           onClick={() => onEdit(entry)}
                           title="Editar"
                         >
@@ -248,7 +248,7 @@ export function TimeEntriesTable({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-11 w-11 text-destructive hover:text-destructive md:h-7 md:w-7"
+                        className="h-11 w-11 text-destructive hover:text-destructive lg:h-[30px] lg:w-[30px]"
                         onClick={() => handleDelete(entry)}
                         disabled={deleteMutation.isPending}
                         title="Eliminar"

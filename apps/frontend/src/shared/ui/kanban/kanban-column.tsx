@@ -21,14 +21,14 @@ export function KanbanColumn({ id, itemIds, header, children, className }: Kanba
     <section
       ref={setNodeRef}
       className={cn(
-        'flex h-full min-h-0 w-[min(calc(100vw-2rem),340px)] shrink-0 flex-col rounded-xl border bg-card md:min-h-[360px] md:w-[320px]',
-        isOver && 'border-primary/60 ring-2 ring-primary/20',
+        'flex h-full min-h-0 w-[85vw] max-w-[340px] shrink-0 snap-start flex-col border-r bg-background first:border-l lg:min-w-[345px] lg:max-w-none lg:flex-1',
+        isOver && 'bg-info/[0.035] ring-2 ring-inset ring-info/20',
         className,
       )}
     >
-      <div className="sticky top-0 z-10 rounded-t-xl border-b bg-card/95 px-4 py-3 backdrop-blur">{header}</div>
+      <div className="sticky top-0 z-10 border-b bg-background/95 px-3 py-2.5 backdrop-blur">{header}</div>
       <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain p-2.5 [touch-action:pan-x_pan-y] [-webkit-overflow-scrolling:touch] md:min-h-[120px] md:gap-3 md:p-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3 [touch-action:pan-x_pan-y] [-webkit-overflow-scrolling:touch]">
           {children}
         </div>
       </SortableContext>

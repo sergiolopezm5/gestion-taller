@@ -61,7 +61,7 @@ export function ResponsiveModal({
             {description ? <DrawerDescription>{description}</DrawerDescription> : null}
           </DrawerHeader>
 
-          <div className="min-h-0 flex-1 overscroll-contain overflow-y-auto px-6 py-4 [-webkit-overflow-scrolling:touch]">
+          <div className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-4 [-webkit-overflow-scrolling:touch]">
             {children}
             {errorMessage ? <p className="mt-3 text-sm text-destructive">{errorMessage}</p> : null}
           </div>
@@ -96,7 +96,7 @@ export function ResponsiveModal({
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
 
-        <div className="max-h-[calc(92vh-160px)] overflow-y-auto px-6 py-5">
+        <div className="max-h-[calc(92vh-160px)] overflow-y-auto p-4">
           {children}
           {errorMessage ? <p className="mt-3 text-sm text-destructive">{errorMessage}</p> : null}
         </div>

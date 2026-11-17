@@ -1,1139 +1,278 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { MoreVertical, Plus, Search, SlidersHorizontal } from "lucide-react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { Plus, Search, SlidersHorizontal } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
-import { useAuth } from "@/features/auth/model/auth-store";
-import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
-import { getCustomersRequest } from "@/features/customers/api/customers-api";
-import { getVehiclesRequest } from "@/features/vehicles/api/vehicles-api";
-import {
-  getWorkOrdersRequestWithSearch,
-  updateWorkOrderStatusRequest,
-} from "@/features/workOrders/api/work-orders-api";
-import { CreateWorkOrderForm } from "@/features/workOrders/components/create-work-order-form";
-import type {
-  WorkOrderListItem,
-  WorkOrderStatus,
-} from "@/features/workOrders/model/types";
-import { CardCustomizeDialog } from "@/features/workflow/components/card-customize-dialog";
-import { WorkflowColumnsDialog } from "@/features/workflow/components/workflow-columns-dialog";
-import { WorkflowListTable } from "@/features/workflow/components/workflow-list-table";
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { useAuth } from '@/features/auth/model/auth-store'
+import { canChangeWorkOrderStatus, isAdminLike, isOperativeRole } from '@/features/auth/lib/permissions'
+import { getCustomersRequest } from '@/features/customers/api/customers-api'
+import { getVehiclesRequest } from '@/features/vehicles/api/vehicles-api'
+import { CreateWorkOrderForm } from '@/features/workOrders/components/create-work-order-form'
+import { invalidateWorkOrderLifecycle } from '@/features/workOrders/hooks/use-work-order-lifecycle'
+import { CardCustomizeDialog } from '@/features/workflow/components/card-customize-dialog'
+import { WorkflowBoardView } from '@/features/workflow/components/workflow-board-view'
+import { WorkflowColumnsDialog } from '@/features/workflow/components/workflow-columns-dialog'
+import { WorkflowFiltersButton } from '@/features/workflow/components/workflow-filters'
+import { WorkflowListView } from '@/features/workflow/components/workflow-list-view'
+import { TodayView } from '@/features/workflow/components/today/today-view'
+import { flattenBoard } from '@/features/workflow/model/card-display'
 import {
   WorkflowViewSwitch,
   type WorkflowViewSwitchValue,
-} from "@/features/workflow/components/workflow-view-switch";
-import { WorkOrderWorkflowCard } from "@/features/workflow/components/work-order-workflow-card";
+} from '@/features/workflow/components/workflow-view-switch'
 import {
-  useCreateWorkflowColumn,
-  useDeleteWorkflowColumn,
-  useMoveWorkflowCard,
   useResetWorkflowCardPrefs,
   useUpdateWorkflowCardPrefs,
-  useUpdateWorkflowCardTags,
-  useUpdateWorkflowColumn,
   useUpdateWorkflowUiPrefs,
   useWorkflowBoard,
   useWorkflowCardPrefs,
-  useWorkflowColumns,
-} from "@/features/workflow/hooks/use-workflow-queries";
-import {
-  sanitizeWorkflowListVisibleColumns,
-  type WorkflowListColumnKey,
-} from "@/features/workflow/model/workflow-list-columns";
-import type {
-  WorkflowBoardResponse,
-  WorkflowCard,
-  WorkflowTagColorKey,
-  WorkflowViewMode,
-} from "@/features/workflow/model/types";
-import { queryClient } from "@/shared/api/query-client";
-import { queryKeys } from "@/shared/api/query-keys";
-import { FormModal } from "@/shared/ui/form-modal";
-import { KanbanBoard } from "@/shared/ui/kanban/kanban-board";
-import { KanbanCard } from "@/shared/ui/kanban/kanban-card";
-import { KanbanColumn } from "@/shared/ui/kanban/kanban-column";
-import type { KanbanItemsByColumn } from "@/shared/ui/kanban/types";
-import { PageContainer } from "@/shared/ui/page-container";
-import { EmptyState, ErrorState, LoadingState } from "@/shared/ui/states";
-import { useAppAlert } from "@/shared/ui/use-app-alert";
-import { useCreateIntent } from "@/shared/hooks/use-create-intent";
+} from '@/features/workflow/hooks/use-workflow-queries'
+import type { WorkflowFilters, WorkflowViewMode } from '@/features/workflow/model/types'
+import { queryKeys } from '@/shared/api/query-keys'
+import { useCreateIntent } from '@/shared/hooks/use-create-intent'
+import { FormModal } from '@/shared/ui/form-modal'
+import { PageContainer } from '@/shared/ui/page-container'
+import { PageToolbar } from '@/shared/ui/page-toolbar'
+import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 
-function normalizeCardsByColumn(data: WorkflowBoardResponse | undefined) {
-  if (!data) return {} as KanbanItemsByColumn<WorkflowCard>;
-
-  const next: KanbanItemsByColumn<WorkflowCard> = {};
-  for (const column of data.columns) {
-    next[column.id] = [...(data.cardsByColumn[column.id] ?? [])];
-  }
-  return next;
+const VIEW_TO_PREF: Record<WorkflowViewSwitchValue, WorkflowViewMode> = {
+  today: 'TODAY',
+  columns: 'COLUMNS',
+  list: 'LIST',
+}
+const PREF_TO_VIEW: Record<WorkflowViewMode, WorkflowViewSwitchValue> = {
+  TODAY: 'today',
+  COLUMNS: 'columns',
+  LIST: 'list',
+}
+const VIEW_PARAM: Record<string, WorkflowViewSwitchValue> = {
+  today: 'today',
+  board: 'columns',
+  columns: 'columns',
+  list: 'list',
 }
 
-function cloneItemsByColumn(items: KanbanItemsByColumn<WorkflowCard>) {
-  return Object.fromEntries(
-    Object.entries(items).map(([columnId, cards]) => [columnId, [...cards]]),
-  );
-}
-
-function mapCard(
-  items: KanbanItemsByColumn<WorkflowCard>,
-  workOrderId: string,
-  updater: (card: WorkflowCard) => WorkflowCard,
-) {
-  return Object.fromEntries(
-    Object.entries(items).map(([columnId, cards]) => [
-      columnId,
-      cards.map((card) => (card.id === workOrderId ? updater(card) : card)),
-    ]),
-  ) as KanbanItemsByColumn<WorkflowCard>;
-}
-
-function arraysEqual(a: string[], b: string[]) {
-  return a.length === b.length && a.every((value, index) => value === b[index]);
-}
-
-function mapBackendViewModeToUi(
-  value: WorkflowViewMode | undefined,
-): WorkflowViewSwitchValue {
-  return value === "LIST" ? "list" : "columns";
-}
-
-function mapUiViewModeToBackend(
-  value: WorkflowViewSwitchValue,
-): WorkflowViewMode {
-  return value === "list" ? "LIST" : "COLUMNS";
-}
+const SHOW_TODAY_VIEW = true
 
 export function WorkflowPage() {
-  const { user } = useAuth();
-  const { confirm, prompt } = useAppAlert();
-  const isAdmin = canWriteAdminFeatures(user?.role);
-  const navigate = useNavigate();
-  const createIntent = useCreateIntent("work-order");
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const createIntent = useCreateIntent('work-order')
+  const isAdmin = isAdminLike(user?.role)
+  const canMove = canChangeWorkOrderStatus(user?.role)
+  const canEditTags = isOperativeRole(user?.role)
 
-  const [search, setSearch] = useState("");
-  const deferredSearch = useDeferredValue(search);
-  const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [columnsDialogOpen, setColumnsDialogOpen] = useState(false);
-  const [createWorkOrderOpen, setCreateWorkOrderOpen] = useState(false);
-  const [createWorkOrderSubmitting, setCreateWorkOrderSubmitting] =
-    useState(false);
-  const [createWorkOrderError, setCreateWorkOrderError] = useState<string>();
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [localCardsByColumn, setLocalCardsByColumn] = useState<
-    KanbanItemsByColumn<WorkflowCard>
-  >({});
-  const [columnsActionError, setColumnsActionError] = useState<string | null>(
-    null,
-  );
-  const [viewMode, setViewMode] = useState<WorkflowViewSwitchValue>(() =>
-    typeof window !== "undefined" && window.innerWidth < 768
-      ? "list"
-      : "columns",
-  );
-  const [visibleListColumns, setVisibleListColumns] = useState<
-    WorkflowListColumnKey[]
-  >(sanitizeWorkflowListVisibleColumns(undefined));
+  const [search, setSearch] = useState('')
+  const deferredSearch = useDeferredValue(search)
+  const [filters, setFilters] = useState<WorkflowFilters>({})
+  const [columnsDialogOpen, setColumnsDialogOpen] = useState(false)
+  const [customizeOpen, setCustomizeOpen] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createSubmitting, setCreateSubmitting] = useState(false)
+  const [createError, setCreateError] = useState<string>()
+  // Hueco de la barra donde la vista Hoy pinta su fecha y su modo.
+  const [todaySlot, setTodaySlot] = useState<HTMLDivElement | null>(null)
+  // Hoy no tiene nada para este usuario (en el móvil, sin trabajo asignado): se abre el Tablero.
+  const [todayUnavailable, setTodayUnavailable] = useState(false)
+  const markTodayUnavailable = useCallback(() => setTodayUnavailable(true), [])
+  const showToday = SHOW_TODAY_VIEW && !todayUnavailable
 
-  const columnsQuery = useWorkflowColumns();
-  const boardQuery = useWorkflowBoard(deferredSearch);
-  const prefsQuery = useWorkflowCardPrefs();
+  const prefsQuery = useWorkflowCardPrefs()
+  const updateUiPrefs = useUpdateWorkflowUiPrefs()
+  const updateCardPrefs = useUpdateWorkflowCardPrefs()
+  const resetCardPrefs = useResetWorkflowCardPrefs()
+
+  const paramView = VIEW_PARAM[searchParams.get('view') ?? '']
+  const prefView = prefsQuery.data?.workflowViewMode ? PREF_TO_VIEW[prefsQuery.data.workflowViewMode] : undefined
+  let view: WorkflowViewSwitchValue = paramView ?? prefView ?? 'today'
+  if (view === 'today' && !showToday) view = 'columns'
+
+  const boardFilters = useMemo(() => ({ ...filters, search: deferredSearch || undefined }), [filters, deferredSearch])
+  const boardQuery = useWorkflowBoard(boardFilters, view !== 'today')
+
+  const createModalOpen = createOpen || createIntent.requested
   const customersQuery = useQuery({
     queryKey: queryKeys.customers(),
     queryFn: () => getCustomersRequest(),
-  });
+    enabled: createModalOpen,
+  })
   const vehiclesQuery = useQuery({
     queryKey: queryKeys.vehicles(),
     queryFn: () => getVehiclesRequest(),
-  });
-  const workflowListQuery = useQuery({
-    queryKey: queryKeys.workOrders(undefined, deferredSearch || undefined),
-    queryFn: () =>
-      getWorkOrdersRequestWithSearch({ search: deferredSearch || undefined }),
-    enabled: viewMode === "list",
-    placeholderData: (previousData) => previousData,
-  });
+    enabled: createModalOpen,
+  })
 
-  const moveMutation = useMoveWorkflowCard();
-  const savePrefsMutation = useUpdateWorkflowCardPrefs();
-  const resetPrefsMutation = useResetWorkflowCardPrefs();
-  const updateWorkflowUiPrefsMutation = useUpdateWorkflowUiPrefs();
-  const createColumnMutation = useCreateWorkflowColumn();
-  const updateColumnMutation = useUpdateWorkflowColumn();
-  const deleteColumnMutation = useDeleteWorkflowColumn();
-  const updateTagsMutation = useUpdateWorkflowCardTags();
-  const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: WorkOrderStatus }) =>
-      updateWorkOrderStatusRequest(id, status),
-    onSuccess: async (_data, vars) => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ["work-orders"],
-          refetchType: "all",
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["workflow-board"],
-          refetchType: "all",
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.workflowColumns,
-          refetchType: "all",
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.workOrderDetail(vars.id),
-        }),
-      ]);
-    },
-  });
-
+  // Si la URL trae ?view=… lo guardamos como preferencia y limpiamos la URL.
   useEffect(() => {
-    if (!boardQuery.data) return;
-    setLocalCardsByColumn(normalizeCardsByColumn(boardQuery.data));
-  }, [boardQuery.data]);
-
-  useEffect(() => {
-    if (!prefsQuery.data) return;
-
-    const nextViewMode = mapBackendViewModeToUi(
-      prefsQuery.data.workflowViewMode,
-    );
-    setViewMode((current) =>
-      current === nextViewMode ? current : nextViewMode,
-    );
-
-    const nextVisibleColumns = sanitizeWorkflowListVisibleColumns(
-      prefsQuery.data.workflowListVisibleColumns,
-    );
-    setVisibleListColumns((current) =>
-      arraysEqual(current, nextVisibleColumns) ? current : nextVisibleColumns,
-    );
-  }, [prefsQuery.data]);
-
-  useEffect(() => {
-    if (!prefsQuery.data) return;
-
-    const serverVisibleColumns = sanitizeWorkflowListVisibleColumns(
-      prefsQuery.data.workflowListVisibleColumns,
-    );
-
-    if (arraysEqual(serverVisibleColumns, visibleListColumns)) return;
-
-    const timeoutId = window.setTimeout(() => {
-      void updateWorkflowUiPrefsMutation
-        .mutateAsync({
-          workflowListVisibleColumns: visibleListColumns,
-        })
-        .catch((err) => {
-          setActionError(
-            err instanceof Error
-              ? err.message
-              : "No se pudo guardar la configuración de columnas de la lista",
-          );
-        });
-    }, 400);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [prefsQuery.data, updateWorkflowUiPrefsMutation, visibleListColumns]);
-
-  const columns = boardQuery.data?.columns ?? columnsQuery.data ?? [];
-  const columnsForDialog = columnsQuery.data ?? boardQuery.data?.columns ?? [];
-  const cardsByColumn = useMemo(() => {
-    if (Object.keys(localCardsByColumn).length === 0 && boardQuery.data) {
-      return normalizeCardsByColumn(boardQuery.data);
+    if (!paramView || !prefsQuery.data) return
+    if (prefsQuery.data.workflowViewMode !== VIEW_TO_PREF[paramView]) {
+      updateUiPrefs.mutate({ workflowViewMode: VIEW_TO_PREF[paramView] })
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paramView, prefsQuery.data?.workflowViewMode])
 
-    const normalized = { ...localCardsByColumn };
-    for (const column of columns) {
-      normalized[column.id] = normalized[column.id] ?? [];
-    }
-    return normalized;
-  }, [boardQuery.data, columns, localCardsByColumn]);
+  const availableTags = useMemo(() => {
+    if (!boardQuery.data) return []
+    const tags = new Set<string>()
+    for (const card of flattenBoard(boardQuery.data)) card.tags.forEach((tag) => tags.add(tag))
+    return [...tags].sort((a, b) => a.localeCompare(b, 'es'))
+  }, [boardQuery.data])
+
+  function changeView(next: WorkflowViewSwitchValue) {
+    const params = new URLSearchParams(searchParams)
+    params.set('view', next === 'columns' ? 'board' : next)
+    setSearchParams(params, { replace: true })
+    updateUiPrefs.mutate({ workflowViewMode: VIEW_TO_PREF[next] })
+  }
 
   const previewCard = useMemo(
-    () => Object.values(cardsByColumn).flat()[0] ?? null,
-    [cardsByColumn],
-  );
+    () => (boardQuery.data ? (flattenBoard(boardQuery.data)[0] ?? null) : null),
+    [boardQuery.data],
+  )
 
-  const workflowListItems = workflowListQuery.data ?? [];
+  const openWorkOrder = (id: string) => navigate(`/work-orders/${id}`)
 
-  const loading =
-    (!boardQuery.data && boardQuery.isLoading) ||
-    prefsQuery.isLoading ||
-    columnsQuery.isLoading;
-  const error = boardQuery.error || prefsQuery.error || columnsQuery.error;
-
-  async function handleViewModeChange(nextViewMode: WorkflowViewSwitchValue) {
-    if (viewMode === nextViewMode) return;
-
-    const previous = viewMode;
-    setViewMode(nextViewMode);
-    setActionError(null);
-
-    try {
-      await updateWorkflowUiPrefsMutation.mutateAsync({
-        workflowViewMode: mapUiViewModeToBackend(nextViewMode),
-      });
-    } catch (err) {
-      setViewMode(previous);
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : "No se pudo guardar la vista seleccionada",
-      );
-    }
-  }
-
-  async function handleSavePrefs(payload: {
-    mode: "STANDARD" | "CONDENSED";
-    visibleFields: string[];
-    fieldOrder: string[];
-  }) {
-    setActionError(null);
-    try {
-      await savePrefsMutation.mutateAsync(payload);
-      setCustomizeOpen(false);
-    } catch (err) {
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : "No se pudieron guardar las preferencias",
-      );
-    }
-  }
-
-  async function handleResetPrefs() {
-    setActionError(null);
-    try {
-      return await resetPrefsMutation.mutateAsync();
-    } catch (err) {
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : "No se pudieron resetear las preferencias",
-      );
-      return undefined;
-    }
-  }
-
-  async function handleCreateColumn(payload: { name: string }) {
-    setColumnsActionError(null);
-    try {
-      await createColumnMutation.mutateAsync(payload);
-    } catch (err) {
-      setColumnsActionError(
-        err instanceof Error ? err.message : "No se pudo crear la columna",
-      );
-    }
-  }
-
-  async function handleRenameColumn(
-    columnId: string,
-    payload: { name: string },
-  ) {
-    setColumnsActionError(null);
-    try {
-      await updateColumnMutation.mutateAsync({ id: columnId, payload });
-    } catch (err) {
-      setColumnsActionError(
-        err instanceof Error ? err.message : "No se pudo renombrar la columna",
-      );
-    }
-  }
-
-  async function handleDeleteColumn(columnId: string) {
-    setColumnsActionError(null);
-    try {
-      await deleteColumnMutation.mutateAsync(columnId);
-    } catch (err) {
-      setColumnsActionError(
-        err instanceof Error ? err.message : "No se pudo eliminar la columna",
-      );
-    }
-  }
-
-  async function handleAddTag(
-    card: WorkflowCard,
-    payload: { tag: string; colorKey: WorkflowTagColorKey },
-  ) {
-    const tag = payload.tag.trim();
-    if (!tag) return;
-    const colorKey = payload.colorKey;
-
-    setActionError(null);
-    const previousLocal = cloneItemsByColumn(cardsByColumn);
-    const nextLocal = mapCard(previousLocal, card.id, (currentCard) => {
-      const nextTags = currentCard.tags.includes(tag)
-        ? currentCard.tags
-        : [...currentCard.tags, tag];
-      const nextTagColors = {
-        ...(currentCard.tagColors ?? {}),
-        [tag]: colorKey,
-      };
-      return { ...currentCard, tags: nextTags, tagColors: nextTagColors };
-    });
-
-    setLocalCardsByColumn(nextLocal);
-    queryClient.setQueryData(
-      queryKeys.workflowBoard(deferredSearch),
-      (prev: WorkflowBoardResponse | undefined) => {
-        if (!prev) return prev;
-        return { ...prev, cardsByColumn: cloneItemsByColumn(nextLocal) };
-      },
-    );
-
-    try {
-      const response = await updateTagsMutation.mutateAsync({
-        workOrderId: card.id,
-        payload: { action: "ADD", tag, colorKey },
-      });
-
-      const confirmed = mapCard(nextLocal, card.id, (currentCard) => ({
-        ...currentCard,
-        tags: response.tags,
-        tagColors: (response.tagColors ??
-          currentCard.tagColors ??
-          {}) as Record<string, WorkflowTagColorKey>,
-      }));
-      setLocalCardsByColumn(confirmed);
-      queryClient.setQueryData(
-        queryKeys.workflowBoard(deferredSearch),
-        (prev: WorkflowBoardResponse | undefined) => {
-          if (!prev) return prev;
-          return { ...prev, cardsByColumn: cloneItemsByColumn(confirmed) };
-        },
-      );
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.workOrderDetail(card.id),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["workflow-board"],
-          refetchType: "all",
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["work-orders"],
-          refetchType: "all",
-        }),
-      ]);
-    } catch (err) {
-      setLocalCardsByColumn(previousLocal);
-      queryClient.setQueryData(
-        queryKeys.workflowBoard(deferredSearch),
-        (prev: WorkflowBoardResponse | undefined) => {
-          if (!prev) return prev;
-          return { ...prev, cardsByColumn: cloneItemsByColumn(previousLocal) };
-        },
-      );
-      throw err instanceof Error ? err : new Error("No se pudo añadir el tag");
-    }
-  }
-
-  async function handleRemoveTag(card: WorkflowCard, tagValue: string) {
-    const tag = tagValue.trim();
-    if (!tag) return;
-
-    setActionError(null);
-    const previousLocal = cloneItemsByColumn(cardsByColumn);
-    const nextLocal = mapCard(previousLocal, card.id, (currentCard) => {
-      const nextTags = currentCard.tags.filter(
-        (currentTag) => currentTag !== tag,
-      );
-      const nextTagColors = { ...(currentCard.tagColors ?? {}) };
-      delete nextTagColors[tag];
-      return { ...currentCard, tags: nextTags, tagColors: nextTagColors };
-    });
-
-    setLocalCardsByColumn(nextLocal);
-    queryClient.setQueryData(
-      queryKeys.workflowBoard(deferredSearch),
-      (prev: WorkflowBoardResponse | undefined) => {
-        if (!prev) return prev;
-        return { ...prev, cardsByColumn: cloneItemsByColumn(nextLocal) };
-      },
-    );
-
-    try {
-      const response = await updateTagsMutation.mutateAsync({
-        workOrderId: card.id,
-        payload: { action: "REMOVE", tag },
-      });
-
-      const confirmed = mapCard(nextLocal, card.id, (currentCard) => ({
-        ...currentCard,
-        tags: response.tags,
-        tagColors: (response.tagColors ??
-          currentCard.tagColors ??
-          {}) as Record<string, WorkflowTagColorKey>,
-      }));
-      setLocalCardsByColumn(confirmed);
-      queryClient.setQueryData(
-        queryKeys.workflowBoard(deferredSearch),
-        (prev: WorkflowBoardResponse | undefined) => {
-          if (!prev) return prev;
-          return { ...prev, cardsByColumn: cloneItemsByColumn(confirmed) };
-        },
-      );
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.workOrderDetail(card.id),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["workflow-board"],
-          refetchType: "all",
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["work-orders"],
-          refetchType: "all",
-        }),
-      ]);
-    } catch (err) {
-      setLocalCardsByColumn(previousLocal);
-      queryClient.setQueryData(
-        queryKeys.workflowBoard(deferredSearch),
-        (prev: WorkflowBoardResponse | undefined) => {
-          if (!prev) return prev;
-          return { ...prev, cardsByColumn: cloneItemsByColumn(previousLocal) };
-        },
-      );
-      throw err instanceof Error
-        ? err
-        : new Error("No se pudo eliminar el tag");
-    }
-  }
-
-  function patchWorkflowListCache(
-    searchKey: string | undefined,
-    workOrderId: string,
-    updater: (item: WorkOrderListItem) => WorkOrderListItem,
-  ) {
-    queryClient.setQueryData(
-      queryKeys.workOrders(undefined, searchKey),
-      (prev: WorkOrderListItem[] | undefined) =>
-        prev?.map((item) => (item.id === workOrderId ? updater(item) : item)) ??
-        prev,
-    );
-  }
-
-  async function handleAddTagFromList(
-    item: WorkOrderListItem,
-    payload: { tag: string; colorKey: WorkflowTagColorKey },
-  ) {
-    const tag = payload.tag.trim();
-    if (!tag) return;
-
-    setActionError(null);
-
-    const listQueryKeySearch = deferredSearch || undefined;
-    const previousList = queryClient.getQueryData<WorkOrderListItem[]>(
-      queryKeys.workOrders(undefined, listQueryKeySearch),
-    );
-    const previousBoardLocal = cloneItemsByColumn(cardsByColumn);
-
-    patchWorkflowListCache(listQueryKeySearch, item.id, (current) => {
-      const nextTags = current.tags.includes(tag)
-        ? current.tags
-        : [...current.tags, tag];
-      return {
-        ...current,
-        tags: nextTags,
-        tagColors: { ...(current.tagColors ?? {}), [tag]: payload.colorKey },
-      };
-    });
-
-    const nextBoardLocal = mapCard(
-      previousBoardLocal,
-      item.id,
-      (currentCard) => {
-        const nextTags = currentCard.tags.includes(tag)
-          ? currentCard.tags
-          : [...currentCard.tags, tag];
-        return {
-          ...currentCard,
-          tags: nextTags,
-          tagColors: {
-            ...(currentCard.tagColors ?? {}),
-            [tag]: payload.colorKey,
-          },
-        };
-      },
-    );
-    setLocalCardsByColumn(nextBoardLocal);
-    queryClient.setQueryData(
-      queryKeys.workflowBoard(deferredSearch),
-      (prev: WorkflowBoardResponse | undefined) => {
-        if (!prev) return prev;
-        return { ...prev, cardsByColumn: cloneItemsByColumn(nextBoardLocal) };
-      },
-    );
-
-    try {
-      const response = await updateTagsMutation.mutateAsync({
-        workOrderId: item.id,
-        payload: { action: "ADD", tag, colorKey: payload.colorKey },
-      });
-
-      patchWorkflowListCache(listQueryKeySearch, item.id, (current) => ({
-        ...current,
-        tags: response.tags,
-        tagColors: response.tagColors as WorkOrderListItem["tagColors"],
-      }));
-
-      const confirmedBoard = mapCard(
-        nextBoardLocal,
-        item.id,
-        (currentCard) => ({
-          ...currentCard,
-          tags: response.tags,
-          tagColors: (response.tagColors ??
-            currentCard.tagColors ??
-            {}) as Record<string, WorkflowTagColorKey>,
-        }),
-      );
-      setLocalCardsByColumn(confirmedBoard);
-      queryClient.setQueryData(
-        queryKeys.workflowBoard(deferredSearch),
-        (prev: WorkflowBoardResponse | undefined) => {
-          if (!prev) return prev;
-          return { ...prev, cardsByColumn: cloneItemsByColumn(confirmedBoard) };
-        },
-      );
-
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.workOrderDetail(item.id),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["work-orders"],
-          refetchType: "all",
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["workflow-board"],
-          refetchType: "all",
-        }),
-      ]);
-    } catch (err) {
-      if (previousList) {
-        queryClient.setQueryData(
-          queryKeys.workOrders(undefined, listQueryKeySearch),
-          previousList,
-        );
-      }
-      setLocalCardsByColumn(previousBoardLocal);
-      queryClient.setQueryData(
-        queryKeys.workflowBoard(deferredSearch),
-        (prev: WorkflowBoardResponse | undefined) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            cardsByColumn: cloneItemsByColumn(previousBoardLocal),
-          };
-        },
-      );
-      throw err instanceof Error ? err : new Error("No se pudo añadir el tag");
-    }
-  }
-
-  async function handleRemoveTagFromList(
-    item: WorkOrderListItem,
-    tagValue: string,
-  ) {
-    const tag = tagValue.trim();
-    if (!tag) return;
-
-    setActionError(null);
-
-    const listQueryKeySearch = deferredSearch || undefined;
-    const previousList = queryClient.getQueryData<WorkOrderListItem[]>(
-      queryKeys.workOrders(undefined, listQueryKeySearch),
-    );
-    const previousBoardLocal = cloneItemsByColumn(cardsByColumn);
-
-    patchWorkflowListCache(listQueryKeySearch, item.id, (current) => {
-      const nextTagColors = { ...(current.tagColors ?? {}) };
-      delete nextTagColors[tag];
-      return {
-        ...current,
-        tags: current.tags.filter((currentTag) => currentTag !== tag),
-        tagColors: nextTagColors,
-      };
-    });
-
-    const nextBoardLocal = mapCard(
-      previousBoardLocal,
-      item.id,
-      (currentCard) => {
-        const nextTagColors = { ...(currentCard.tagColors ?? {}) };
-        delete nextTagColors[tag];
-        return {
-          ...currentCard,
-          tags: currentCard.tags.filter((currentTag) => currentTag !== tag),
-          tagColors: nextTagColors,
-        };
-      },
-    );
-    setLocalCardsByColumn(nextBoardLocal);
-    queryClient.setQueryData(
-      queryKeys.workflowBoard(deferredSearch),
-      (prev: WorkflowBoardResponse | undefined) => {
-        if (!prev) return prev;
-        return { ...prev, cardsByColumn: cloneItemsByColumn(nextBoardLocal) };
-      },
-    );
-
-    try {
-      const response = await updateTagsMutation.mutateAsync({
-        workOrderId: item.id,
-        payload: { action: "REMOVE", tag },
-      });
-
-      patchWorkflowListCache(listQueryKeySearch, item.id, (current) => ({
-        ...current,
-        tags: response.tags,
-        tagColors: response.tagColors as WorkOrderListItem["tagColors"],
-      }));
-
-      const confirmedBoard = mapCard(
-        nextBoardLocal,
-        item.id,
-        (currentCard) => ({
-          ...currentCard,
-          tags: response.tags,
-          tagColors: (response.tagColors ??
-            currentCard.tagColors ??
-            {}) as Record<string, WorkflowTagColorKey>,
-        }),
-      );
-      setLocalCardsByColumn(confirmedBoard);
-      queryClient.setQueryData(
-        queryKeys.workflowBoard(deferredSearch),
-        (prev: WorkflowBoardResponse | undefined) => {
-          if (!prev) return prev;
-          return { ...prev, cardsByColumn: cloneItemsByColumn(confirmedBoard) };
-        },
-      );
-
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.workOrderDetail(item.id),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["work-orders"],
-          refetchType: "all",
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["workflow-board"],
-          refetchType: "all",
-        }),
-      ]);
-    } catch (err) {
-      if (previousList) {
-        queryClient.setQueryData(
-          queryKeys.workOrders(undefined, listQueryKeySearch),
-          previousList,
-        );
-      }
-      setLocalCardsByColumn(previousBoardLocal);
-      queryClient.setQueryData(
-        queryKeys.workflowBoard(deferredSearch),
-        (prev: WorkflowBoardResponse | undefined) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            cardsByColumn: cloneItemsByColumn(previousBoardLocal),
-          };
-        },
-      );
-      throw err instanceof Error
-        ? err
-        : new Error("No se pudo eliminar el tag");
-    }
-  }
-
-  if (loading) {
-    return (
-      <PageContainer>
-        <LoadingState label="Cargando workflow..." />
-      </PageContainer>
-    );
-  }
-
-  if (error) {
-    return (
-      <PageContainer>
-        <ErrorState message={error.message} />
-      </PageContainer>
-    );
-  }
-
-  return (
-    <PageContainer
-      size="none"
-      className={
-        viewMode === "columns"
-          ? "flex h-[calc(100dvh-var(--safe-area-top)-var(--mobile-topbar-height)-var(--mobile-nav-height)-var(--safe-area-bottom))] min-h-0 flex-col overflow-hidden md:block md:h-auto md:space-y-4 md:overflow-visible md:px-6 md:py-6"
-          : "space-y-3 px-4 py-4 md:space-y-4 md:px-6 md:py-6"
-      }
-    >
-      <header
-        className={cn(
-          "shrink-0 border-y bg-white px-3 py-2.5 md:rounded-xl md:border md:bg-card md:p-4",
-          viewMode === "list" && "-mx-4 -mt-4 md:mx-0 md:mt-0",
-        )}
-      >
-        <div className="space-y-3 md:space-y-4">
-          <div className="hidden items-center justify-between md:flex">
-            <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-              Workflow
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="relative order-1 min-w-0 flex-1 md:order-2 lg:min-w-[240px] lg:max-w-md">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className="h-11 pl-9 md:h-9"
-                placeholder="Buscar órdenes..."
-              />
-            </div>
-
-            <div className="order-2 md:order-1">
-              <WorkflowViewSwitch
-                value={viewMode}
-                onValueChange={handleViewModeChange}
-              />
-            </div>
-
-            {viewMode === "columns" ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" type="button" className="order-3 h-11 w-11 md:hidden">
-                    <SlidersHorizontal className="h-4 w-4" />
-                    <span className="sr-only">Modificar workflow</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setCustomizeOpen(true)}>
-                    Modificar tarjetas
-                  </DropdownMenuItem>
-                  {isAdmin ? (
-                    <DropdownMenuItem onClick={() => setColumnsDialogOpen(true)}>
-                      Modificar columnas
-                    </DropdownMenuItem>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
-
-            <div className="order-3 hidden items-center gap-2 md:flex">
-              {viewMode === "columns" ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" type="button" className="gap-2">
-                      <SlidersHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => setCustomizeOpen(true)}>
-                      Modificar tarjetas
-                    </DropdownMenuItem>
-                    {isAdmin ? (
-                      <DropdownMenuItem
-                        onClick={() => setColumnsDialogOpen(true)}
-                      >
-                        Modificar columnas
-                      </DropdownMenuItem>
-                    ) : null}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
-
-              <Button
-                type="button"
-                onClick={() => createIntent.request()}
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                Nueva OT
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {actionError ? (
-          <div className="mt-3">
-            <ErrorState message={actionError} />
-          </div>
-        ) : null}
-      </header>
-
-      {viewMode === "columns" ? (
-        columns.length === 0 ? (
-          <EmptyState
-            title="No hay columnas workflow"
-            subtitle="Crea columnas desde backend o verifica la migración/seed."
-          />
+  const toolbar = (
+    <PageToolbar
+      aria-label="Controles del workflow"
+      className="shrink-0"
+      viewOptions={<WorkflowViewSwitch value={view} onValueChange={changeView} showToday={showToday} />}
+      search={
+        view === 'today' ? (
+          <div ref={setTodaySlot} className="min-w-0" />
         ) : (
-          <div className="min-h-0 flex-1 overflow-hidden bg-gradient-to-b from-slate-50 to-white p-3 md:h-[calc(100dvh-260px)] md:min-h-[460px] md:rounded-xl md:border">
-            <KanbanBoard
-              columns={columns}
-              itemsByColumn={cardsByColumn}
-              getItemId={(item) => item.id}
-              disabled={!isAdmin}
-              onItemsByColumnChange={(next) => {
-                setLocalCardsByColumn(cloneItemsByColumn(next));
-              }}
-              onCommit={async (meta) => {
-                setActionError(null);
-
-                if (meta.sameColumn) {
-                  return;
-                }
-
-                queryClient.setQueryData(
-                  queryKeys.workflowBoard(deferredSearch),
-                  (prev: WorkflowBoardResponse | undefined) => {
-                    if (!prev) return prev;
-                    return {
-                      ...prev,
-                      cardsByColumn: cloneItemsByColumn(meta.nextItems),
-                    };
-                  },
-                );
-
-                try {
-                  await moveMutation.mutateAsync({
-                    workOrderId: meta.itemId,
-                    toColumnId: meta.toColumnId,
-                    fromColumnId: meta.fromColumnId,
-                  });
-                } catch (err) {
-                  setLocalCardsByColumn(cloneItemsByColumn(meta.previousItems));
-                  queryClient.setQueryData(
-                    queryKeys.workflowBoard(deferredSearch),
-                    (prev: WorkflowBoardResponse | undefined) => {
-                      if (!prev) return prev;
-                      return {
-                        ...prev,
-                        cardsByColumn: cloneItemsByColumn(meta.previousItems),
-                      };
-                    },
-                  );
-                  setActionError(
-                    err instanceof Error
-                      ? err.message
-                      : "No se pudo mover la orden",
-                  );
-                }
-              }}
-              renderOverlayCard={(item) => (
-                <WorkOrderWorkflowCard
-                  card={item}
-                  prefs={prefsQuery.data}
-                  isOverlay
-                />
-              )}
-              renderColumn={({ column, items }) => (
-                <KanbanColumn
-                  key={column.id}
-                  id={column.id}
-                  itemIds={items.map((item) => item.id)}
-                  header={
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900">
-                          {column.name}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full border bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                          {items.length}
-                        </span>
-                        {isAdmin ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                className="h-7 w-7"
-                              >
-                                <MoreVertical className="h-4 w-4" />
-                                <span className="sr-only">
-                                  Acciones de columna
-                                </span>
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem
-                                onClick={async () => {
-                                  const nextName = await prompt({
-                                    tone: "info",
-                                    title: "Renombrar columna",
-                                    input: {
-                                      placeholder: "Nuevo nombre",
-                                      defaultValue: column.name,
-                                      required: true,
-                                      validate: (value) => {
-                                        if (!value.trim())
-                                          return "El nombre no puede estar vacío.";
-                                        if (value.trim() === column.name)
-                                          return "Introduce un nombre distinto.";
-                                        return null;
-                                      },
-                                    },
-                                    confirmAction: { label: "Guardar" },
-                                  });
-                                  if (!nextName || nextName === column.name)
-                                    return;
-                                  void handleRenameColumn(column.id, {
-                                    name: nextName,
-                                  });
-                                }}
-                              >
-                                Renombrar
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                disabled={items.length > 0}
-                                className="text-destructive focus:text-destructive"
-                                onClick={async () => {
-                                  if (items.length > 0) return;
-                                  const shouldDelete = await confirm({
-                                    tone: "danger",
-                                    title: "Eliminar columna",
-                                    description: `¿Eliminar la columna "${column.name}"?`,
-                                    confirmAction: {
-                                      label: "Eliminar",
-                                      variant: "destructive",
-                                    },
-                                  });
-                                  if (!shouldDelete) return;
-                                  void handleDeleteColumn(column.id);
-                                }}
-                              >
-                                Eliminar
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : null}
-                      </div>
-                    </div>
-                  }
-                >
-                  {items.length === 0 ? (
-                    <div className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-                      {isAdmin ? "Suelta una OT aquí" : "Sin órdenes"}
-                    </div>
-                  ) : (
-                    items.map((card) => (
-                      <KanbanCard
-                        key={card.id}
-                        id={card.id}
-                        columnId={column.id}
-                        disabled={!isAdmin}
-                        onClick={() => navigate(`/work-orders/${card.id}`)}
-                        className="cursor-pointer"
-                      >
-                        <WorkOrderWorkflowCard
-                          card={card}
-                          prefs={prefsQuery.data}
-                          canEditTags
-                          onAddTag={handleAddTag}
-                          onRemoveTag={handleRemoveTag}
-                        />
-                      </KanbanCard>
-                    ))
-                  )}
-                </KanbanColumn>
-              )}
+          <div className="relative lg:max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="pl-9"
+              placeholder="Matrícula, nº de OT, cliente…"
+              aria-label="Buscar órdenes"
             />
           </div>
         )
-      ) : workflowListQuery.isLoading ? (
-        <LoadingState label="Cargando lista de órdenes..." />
-      ) : workflowListQuery.error ? (
-        <ErrorState message={workflowListQuery.error.message} />
-      ) : (
-        <div className="rounded-xl border bg-gradient-to-b from-slate-50 to-white p-3">
-          <WorkflowListTable
-            items={workflowListItems}
-            visibleColumns={visibleListColumns}
-            onVisibleColumnsChange={(next) => {
-              setActionError(null);
-              setVisibleListColumns(next);
-            }}
-            onRowClick={(workOrderId) =>
-              navigate(`/work-orders/${workOrderId}`)
-            }
-            onStatusChange={(id, status) =>
-              statusMutation.mutate({ id, status })
-            }
-            onAddTag={handleAddTagFromList}
-            onRemoveTag={handleRemoveTagFromList}
-            changingStatusId={statusMutation.variables?.id}
-          />
+      }
+      actions={
+        <>
+          {view !== 'today' ? (
+            <WorkflowFiltersButton filters={filters} onChange={setFilters} availableTags={availableTags} />
+          ) : null}
+          {view === 'columns' ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" type="button" title="Modificar workflow">
+                  <SlidersHorizontal className="h-4 w-4" />
+                  <span className="sr-only">Modificar workflow</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setCustomizeOpen(true)}>Modificar tarjetas</DropdownMenuItem>
+                {isAdmin ? (
+                  <DropdownMenuItem onSelect={() => setColumnsDialogOpen(true)}>Modificar columnas</DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+          <Button type="button" onClick={() => createIntent.request()} className="px-3">
+            <Plus className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Nueva OT</span>
+            <span className="sr-only sm:hidden">Nueva OT</span>
+          </Button>
+        </>
+      }
+    />
+  )
+
+  let content: React.ReactNode
+  if (view === 'today') {
+    content = <TodayView toolbarSlot={todaySlot} onUnavailable={markTodayUnavailable} />
+  } else if (prefsQuery.isLoading || (!boardQuery.data && boardQuery.isLoading)) {
+    content = (
+      <div className="flex flex-1 items-center justify-center p-4">
+        <LoadingState label="Cargando órdenes…" />
+      </div>
+    )
+  } else if (!boardQuery.data && boardQuery.error) {
+    content = (
+      <div className="flex flex-1 items-center justify-center p-4">
+        <ErrorState message={boardQuery.error.message} />
+      </div>
+    )
+  } else if (boardQuery.data) {
+    const visibleColumns = boardQuery.data.columns.filter((column) => !column.isArchived)
+    content =
+      view === 'list' ? (
+        <WorkflowListView board={boardQuery.data} prefs={prefsQuery.data} canChangeStatus={canMove} onOpen={openWorkOrder} />
+      ) : visibleColumns.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center p-4">
+          <EmptyState title="Todas las columnas están ocultas" subtitle="Muestra alguna desde la configuración del tablero." />
         </div>
-      )}
+      ) : (
+        <WorkflowBoardView
+          board={boardQuery.data}
+          prefs={prefsQuery.data}
+          canMove={canMove}
+          canEditTags={canEditTags}
+          onOpen={openWorkOrder}
+        />
+      )
+  }
+
+  return (
+    <PageContainer variant="viewport">
+      {toolbar}
+      {view !== 'today' && boardQuery.data && boardQuery.error ? (
+        <p className="shrink-0 border-b bg-warning/10 px-4 py-1.5 text-xs text-warning" role="status">
+          No se pudo actualizar: se muestran los últimos datos.
+        </p>
+      ) : null}
+      {content}
 
       <CardCustomizeDialog
         open={customizeOpen}
         onOpenChange={setCustomizeOpen}
         prefs={prefsQuery.data}
         previewCard={previewCard}
-        onSave={handleSavePrefs}
-        onReset={handleResetPrefs}
-        isSaving={savePrefsMutation.isPending}
-        isResetting={resetPrefsMutation.isPending}
+        onSave={async (payload) => {
+          await updateCardPrefs.mutateAsync(payload)
+          setCustomizeOpen(false)
+        }}
+        onReset={() => resetCardPrefs.mutateAsync()}
+        isSaving={updateCardPrefs.isPending}
+        isResetting={resetCardPrefs.isPending}
       />
 
       <WorkflowColumnsDialog
         open={columnsDialogOpen}
-        onOpenChange={(open) => {
-          setColumnsDialogOpen(open);
-          if (!open) setColumnsActionError(null);
-        }}
-        columns={columnsForDialog}
-        onCreateColumn={handleCreateColumn}
-        onRenameColumn={handleRenameColumn}
-        onDeleteColumn={handleDeleteColumn}
-        isCreating={createColumnMutation.isPending}
-        renamingColumnId={
-          updateColumnMutation.isPending
-            ? (updateColumnMutation.variables?.id ?? null)
-            : null
-        }
-        deletingColumnId={
-          deleteColumnMutation.isPending
-            ? (deleteColumnMutation.variables ?? null)
-            : null
-        }
-        errorMessage={columnsActionError}
+        onOpenChange={setColumnsDialogOpen}
+        columns={boardQuery.data?.columns ?? []}
       />
 
       <FormModal
-        open={createWorkOrderOpen || createIntent.requested}
+        open={createModalOpen}
         onOpenChange={(open) => {
-          setCreateWorkOrderOpen(open);
+          setCreateOpen(open)
           if (!open) {
-            createIntent.clear();
-            setCreateWorkOrderError(undefined);
-            setCreateWorkOrderSubmitting(false);
+            createIntent.clear()
+            setCreateError(undefined)
+            setCreateSubmitting(false)
           }
         }}
         title="Nueva orden de trabajo"
-        description="Crear una OT desde el workflow. Puedes dejar cliente y vehículo sin asignar y completarlos después."
+        description="Puedes dejar cliente y vehículo sin asignar y completarlos después."
         formId="workflow-create-work-order-form"
         submitLabel="Crear OT"
-        isSubmitting={createWorkOrderSubmitting}
-        errorMessage={createWorkOrderError}
+        isSubmitting={createSubmitting}
+        errorMessage={createError}
         maxWidthClassName="max-w-3xl"
       >
         <CreateWorkOrderForm
@@ -1142,28 +281,15 @@ export function WorkflowPage() {
           formId="workflow-create-work-order-form"
           hideSubmitButton
           onSuccess={async () => {
-            await Promise.all([
-              queryClient.invalidateQueries({
-                queryKey: ["workflow-board"],
-                refetchType: "all",
-              }),
-              queryClient.invalidateQueries({
-                queryKey: queryKeys.workflowColumns,
-                refetchType: "all",
-              }),
-              queryClient.invalidateQueries({
-                queryKey: ["work-orders"],
-                refetchType: "all",
-              }),
-            ]);
-            setCreateWorkOrderOpen(false);
-            createIntent.clear();
-            setCreateWorkOrderError(undefined);
+            await invalidateWorkOrderLifecycle()
+            setCreateOpen(false)
+            createIntent.clear()
+            setCreateError(undefined)
           }}
-          onSubmittingChange={setCreateWorkOrderSubmitting}
-          onErrorMessageChange={setCreateWorkOrderError}
+          onSubmittingChange={setCreateSubmitting}
+          onErrorMessageChange={setCreateError}
         />
       </FormModal>
     </PageContainer>
-  );
+  )
 }

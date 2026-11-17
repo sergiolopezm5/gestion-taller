@@ -10,6 +10,17 @@ export type AssignableUser = {
   email: string;
   displayName: string | null;
   role: AssignableUserRole;
+  isSchedulable?: boolean;
+  calendarColor?: string | null;
+};
+
+export type UserWeeklySchedule = Record<string, Array<{ start: string; end: string }>>;
+
+export type UserPlanningFields = {
+  isSchedulable?: boolean;
+  calendarColor?: string | null;
+  productivityPercent?: number;
+  weeklySchedule?: UserWeeklySchedule | null;
 };
 
 export type TenantUser = {
@@ -18,16 +29,20 @@ export type TenantUser = {
   displayName: string | null;
   role: UserRole;
   createdAt: string;
+  isSchedulable: boolean;
+  calendarColor: string | null;
+  productivityPercent: number;
+  weeklySchedule: UserWeeklySchedule | null;
 };
 
-export type CreateTenantUserDto = {
+export type CreateTenantUserDto = UserPlanningFields & {
   displayName?: string;
   email: string;
   password: string;
   role: UserRole;
 };
 
-export type UpdateTenantUserDto = {
+export type UpdateTenantUserDto = UserPlanningFields & {
   displayName?: string;
   email?: string;
   role?: UserRole;

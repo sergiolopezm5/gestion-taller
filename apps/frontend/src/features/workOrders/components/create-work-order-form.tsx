@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import type { Customer } from '@/features/customers/model/types'
 import type { Vehicle } from '@/features/vehicles/model/types'
 import { createWorkOrderRequest } from '@/features/workOrders/api/work-orders-api'
@@ -47,6 +48,7 @@ export function CreateWorkOrderForm({
   const [vehiclePlateText, setVehiclePlateText] = useState('')
   const [km, setKm] = useState('')
   const [fuelLevel, setFuelLevel] = useState<number | null>(null)
+  const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
   const [services, setServices] = useState<PlannedServiceDraft[]>([])
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false)
@@ -114,6 +116,7 @@ export function CreateWorkOrderForm({
       setVehiclePlateText('')
       setKm('')
       setFuelLevel(null)
+      setTitle('')
       setNotes('')
       setServices([])
       setHasAttemptedSubmit(false)
@@ -151,6 +154,7 @@ export function CreateWorkOrderForm({
           const normalizedServices = normalizePlannedServices(services)
 
           mutation.mutate({
+            title: title.trim() || undefined,
             customerId: customerId || undefined,
             vehicleId: vehicleId || undefined,
             customerContactName: customerId ? undefined : customerContactName.trim() || undefined,
@@ -171,8 +175,22 @@ export function CreateWorkOrderForm({
           })
         }}
       >
+        <div className="space-y-1 md:col-span-2">
+          <label htmlFor="create-work-order-title" className="text-[13px] font-medium">
+            Título <span className="font-normal text-muted-foreground">(opcional)</span>
+          </label>
+          <Input
+            id="create-work-order-title"
+            value={title}
+            maxLength={120}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="p. ej. Cambio de embrague"
+          />
+          <p className="text-xs text-muted-foreground">Es lo que se ve en la tarjeta del Workflow. Si lo dejas vacío, se muestra la matrícula.</p>
+        </div>
+
         <div className="space-y-2">
-          <p className="text-sm font-medium">Vehículo</p>
+          <p className="text-[13px] font-medium">Vehículo</p>
           <WorkOrderVehiclePicker
             vehicles={filteredVehicles}
             vehicleId={vehicleId || null}
@@ -199,7 +217,7 @@ export function CreateWorkOrderForm({
         </div>
 
         <div className="space-y-2">
-          <p className="text-sm font-medium">Cliente</p>
+          <p className="text-[13px] font-medium">Cliente</p>
           <WorkOrderCustomerPicker
             customers={allCustomers}
             customerId={customerId || null}
@@ -234,19 +252,19 @@ export function CreateWorkOrderForm({
         </div>
 
         <div className="space-y-1">
-          <label className="text-sm font-medium">Kilometraje</label>
+          <label className="text-[13px] font-medium">Kilometraje</label>
           <input
             type="number"
             min={0}
             value={km}
             onChange={(event) => setKm(event.target.value)}
             placeholder="KM"
-            className="w-full rounded-md border px-3 py-2 text-sm"
+            className="min-h-11 w-full rounded-control border px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:min-h-[30px] lg:text-sm"
           />
         </div>
 
         <div className="space-y-1">
-          <label className="text-sm font-medium">Nivel de combustible</label>
+          <label className="text-[13px] font-medium">Nivel de combustible</label>
           <FuelLevelSelector
             value={fuelLevel}
             onChange={setFuelLevel}
@@ -261,22 +279,23 @@ export function CreateWorkOrderForm({
             onRowsChange={setServices}
             showValidationErrors={hasAttemptedSubmit}
             allowEmpty
+            estimation={{ vehicleId: vehicleId || null }}
           />
         </div>
 
         <div className="space-y-1 md:col-span-2">
-          <label className="text-sm font-medium">Notas</label>
+          <label className="text-[13px] font-medium">Notas</label>
           <input
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             placeholder="Observaciones de recepción"
-            className="w-full rounded-md border px-3 py-2 text-sm"
+            className="min-h-20 w-full rounded-control border px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:text-sm"
           />
         </div>
 
         <div className="space-y-3 md:col-span-2">
           <div className="space-y-1">
-            <label className="text-sm font-medium">Nombre del firmante</label>
+            <label className="text-[13px] font-medium">Nombre del firmante</label>
             <input
               value={signerName}
               onChange={(event) => {
@@ -284,7 +303,7 @@ export function CreateWorkOrderForm({
                 setSignerNameManuallyEdited(true)
               }}
               placeholder="Opcional, si firma una persona distinta al cliente"
-              className="w-full rounded-md border px-3 py-2 text-sm"
+              className="min-h-11 w-full rounded-control border px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:min-h-[30px] lg:text-sm"
             />
           </div>
           <SignaturePadField

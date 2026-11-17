@@ -20,7 +20,7 @@ function Switch({ checked = false, disabled = false, onCheckedChange, className,
       className={cn(
         'peer inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent transition-colors',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-        checked ? 'bg-primary' : 'bg-slate-300',
+        checked ? 'bg-info' : 'bg-muted-foreground/35',
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
         className,
       )}
@@ -31,7 +31,7 @@ function Switch({ checked = false, disabled = false, onCheckedChange, className,
           checked ? 'translate-x-5' : 'translate-x-0',
         )}
       />
-      <span className="sr-only">toggle</span>
+      <span className="sr-only">Alternar</span>
     </button>
   )
 }

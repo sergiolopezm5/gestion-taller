@@ -1,9 +1,11 @@
 export type WorkOrderStatus =
   | 'RECEIVED'
-  | 'IN_PROGRESS'
+  | 'PENDING_APPROVAL'
   | 'WAITING_PARTS'
   | 'PENDING_REPAIR'
+  | 'IN_PROGRESS'
   | 'DONE'
+  | 'DELIVERED'
   | 'CANCELLED'
 export type WorkOrderPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'
 export type WorkOrderConsentCaptureMethod = 'CANVAS' | 'HARDWARE'
@@ -22,6 +24,7 @@ export type WorkOrderTagColorKey =
 export type WorkOrderListItem = {
   id: string
   internalNumber: string
+  title?: string | null
   tenantId: string
   customerId: string | null
   vehicleId: string | null
@@ -42,6 +45,10 @@ export type WorkOrderListItem = {
   consent?: WorkOrderConsentSummary | null
   invoicedAt?: string | null
   invoiceNumber?: string | null
+  promisedAt?: string | null
+  checkedInAt?: string | null
+  checkedOutAt?: string | null
+  statusChangedAt?: string
   createdAt: string
   updatedAt: string
   customer: {
@@ -59,6 +66,7 @@ export type WorkOrderListItem = {
 export type WorkOrderDetail = {
   id: string
   internalNumber: string
+  title?: string | null
   tenantId: string
   customerId: string | null
   vehicleId: string | null
@@ -79,6 +87,10 @@ export type WorkOrderDetail = {
   consent?: WorkOrderConsent | null
   invoicedAt?: string | null
   invoiceNumber?: string | null
+  promisedAt?: string | null
+  checkedInAt?: string | null
+  checkedOutAt?: string | null
+  statusChangedAt?: string
   createdAt: string
   updatedAt: string
   customer: {
@@ -125,6 +137,7 @@ export type WorkOrderConsentSignatureDto = {
 }
 
 export type CreateWorkOrderDto = {
+  title?: string | null
   customerId?: string | null
   vehicleId?: string | null
   customerContactName?: string | null
@@ -143,6 +156,7 @@ export type CreateWorkOrderDto = {
 }
 
 export type UpdateWorkOrderDto = {
+  title?: string | null
   customerId?: string | null
   vehicleId?: string | null
   customerContactName?: string | null
@@ -151,6 +165,8 @@ export type UpdateWorkOrderDto = {
   km?: number | null
   fuelLevel?: number | null
   notes?: string | null
+  priority?: WorkOrderPriority
+  promisedAt?: string | null
 }
 
 export type WorkOrderProcurementLineStatus = 'PENDING' | 'PARTIAL' | 'RECEIVED' | 'CANCELLED'
@@ -222,4 +238,24 @@ export type WorkOrderProcurementSummary = {
   workOrderInternalNumber?: string
   purchaseRequests?: WorkOrderProcurementRequest[]
   purchaseOrders: WorkOrderProcurementOrder[]
+}
+
+export type WorkOrderStatusChangeSource = 'MANUAL' | 'BOARD' | 'AUTO'
+
+export type WorkOrderStatusHistoryEntry = {
+  id: string
+  fromStatus: WorkOrderStatus | null
+  toStatus: WorkOrderStatus
+  source: WorkOrderStatusChangeSource
+  reason?: string | null
+  createdAt: string
+  user?: { id: string; displayName?: string | null; email: string } | null
+}
+
+export type ChangeWorkOrderStatusDto = {
+  status: WorkOrderStatus
+  expectedFromStatus?: WorkOrderStatus
+  reason?: string
+  force?: boolean
+  source?: 'MANUAL' | 'BOARD'
 }

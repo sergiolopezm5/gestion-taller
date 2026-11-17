@@ -16,7 +16,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
     ref={ref}
     checked={checked}
     className={cn(
-      'relative flex min-h-11 touch-manipulation cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground active:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50 md:min-h-0',
+      'relative flex min-h-11 touch-manipulation cursor-default select-none items-center rounded-md py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground active:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50 lg:min-h-[30px]',
       className,
     )}
     {...props}
@@ -36,7 +36,7 @@ const DropdownMenuSubTrigger = React.forwardRef<
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      'flex min-h-11 touch-manipulation cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent active:bg-accent data-[state=open]:bg-accent md:min-h-0',
+      'flex min-h-11 touch-manipulation cursor-default select-none items-center rounded-md px-2 py-1.5 text-sm outline-none focus:bg-accent active:bg-accent data-[state=open]:bg-accent lg:min-h-[30px]',
       inset && 'pl-8',
       className,
     )}
@@ -52,7 +52,7 @@ const DropdownMenuSubContent = React.forwardRef<
   <DropdownMenuPrimitive.SubContent
     ref={ref}
     className={cn(
-      'z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md',
+      'z-50 min-w-[8rem] overflow-hidden rounded-control border bg-popover p-1 text-popover-foreground shadow-card',
       'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
       className,
     )}
@@ -70,7 +70,7 @@ const DropdownMenuContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        'z-50 min-w-[12rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md',
+        'z-50 min-w-[12rem] overflow-hidden rounded-control border bg-popover p-1 text-popover-foreground shadow-card',
         'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         className,
       )}
@@ -87,7 +87,7 @@ const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex min-h-11 touch-manipulation cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground active:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50 md:min-h-0',
+      'relative flex min-h-11 touch-manipulation cursor-default select-none items-center rounded-md px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground active:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50 lg:min-h-[30px]',
       inset && 'pl-8',
       className,
     )}

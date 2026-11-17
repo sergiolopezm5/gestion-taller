@@ -21,6 +21,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import {
   getDashboardConfigRequest,
@@ -39,7 +40,7 @@ import type {
 } from "@/features/dashboard/model/types";
 import { queryKeys } from "@/shared/api/query-keys";
 import { PageContainer } from "@/shared/ui/page-container";
-import { ErrorState, LoadingState } from "@/shared/ui/states";
+import { ErrorState } from "@/shared/ui/states";
 import { cn } from "@/lib/utils";
 
 const RANGE_OPTIONS: Array<{ value: DashboardRange; label: string }> = [
@@ -155,24 +156,17 @@ export function DashboardPage() {
     : sortedItems.filter((item) => item.visible);
 
   return (
-    <PageContainer className="space-y-4">
-      <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div>
-          <h1 className="hidden text-2xl font-semibold md:block">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">
-            Vista operativa configurable por usuario.
-          </p>
-        </div>
-
+    <PageContainer className="space-y-3">
+      <div className="flex flex-wrap items-center justify-end gap-2 border-b pb-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-md border bg-background p-1">
+          <div className="inline-flex rounded-control bg-muted p-0.5">
             {RANGE_OPTIONS.map((option) => (
               <Button
                 key={option.value}
                 type="button"
                 size="sm"
                 variant={range === option.value ? "default" : "ghost"}
-                className="h-8 px-3"
+                className="px-3"
                 onClick={() => setRange(option.value)}
               >
                 {option.label}
@@ -219,9 +213,9 @@ export function DashboardPage() {
             </Button>
           )}
         </div>
-      </header>
+      </div>
 
-      {configQuery.isLoading ? <LoadingState label="Cargando dashboard..." /> : null}
+      {configQuery.isLoading ? <DashboardSkeleton /> : null}
       {configQuery.error ? <ErrorState message={configQuery.error.message} /> : null}
       {saveMutation.error ? <ErrorState message={saveMutation.error.message} /> : null}
       {resetMutation.error ? <ErrorState message={resetMutation.error.message} /> : null}
@@ -235,7 +229,7 @@ export function DashboardPage() {
       ) : null}
 
       {activeLayout && displayedItems.length === 0 ? (
-        <div className="rounded-lg border border-dashed bg-card p-6 text-sm text-muted-foreground">
+        <div className="rounded-surface border border-dashed bg-card p-5 text-sm text-muted-foreground">
           No hay widgets visibles. Activa al menos uno desde Personalizar.
         </div>
       ) : null}
@@ -257,6 +251,20 @@ export function DashboardPage() {
   );
 }
 
+function DashboardSkeleton() {
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="Cargando dashboard">
+      {[0, 1, 2, 3].map((item) => (
+        <div key={item} className="space-y-3 rounded-surface border bg-card p-3 shadow-card">
+          <Skeleton className="h-4 w-2/5" />
+          <Skeleton className="h-7 w-1/3" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function WidgetVisibilityPanel({
   catalog,
   layout,
@@ -269,7 +277,7 @@ function WidgetVisibilityPanel({
   const itemById = new Map(layout.items.map((item) => [item.widgetId, item]));
 
   return (
-    <section className="rounded-lg border bg-card p-4">
+    <section className="rounded-surface border bg-card p-3 shadow-card">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold">Widgets disponibles</p>
@@ -278,14 +286,14 @@ function WidgetVisibilityPanel({
           </p>
         </div>
       </div>
-      <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {catalog.map((widget) => {
           const item = itemById.get(widget.id);
           const visible = item?.visible ?? false;
           return (
             <div
               key={widget.id}
-              className="flex items-center justify-between gap-3 rounded-md border px-3 py-2"
+              className="flex items-center justify-between gap-3 rounded-control border px-3 py-2"
             >
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{widget.title}</p>
@@ -343,7 +351,7 @@ function DashboardGrid({
   }
 
   const grid = (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
       {items.map((item) => {
         const widget = widgetById.get(item.widgetId);
         if (!widget) return null;

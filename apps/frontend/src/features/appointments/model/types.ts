@@ -1,4 +1,9 @@
-import type { WorkOrderConsentSignatureDto } from '@/features/workOrders/model/types'
+import type { SlotSyncItem, WorkSlot, WorkSlotInput } from '@/features/planning/model/types'
+import type {
+  WorkOrderConsentSignatureDto,
+  WorkOrderPriority,
+  WorkOrderStatus,
+} from '@/features/workOrders/model/types'
 
 export type AppointmentStatus =
   | 'SCHEDULED'
@@ -20,16 +25,21 @@ export type AppointmentJob = {
 }
 
 export type AppointmentJobInput = {
+  /** Trabajo que ya existía (al editar): conserva su planificación. */
+  id?: string
   name: string
   description?: string | null
   durationMinutes: number
   position?: number
+  requiresBay?: boolean
+  estimateSource?: 'MANUAL' | 'HISTORY' | 'TEMPLATE' | 'AI'
+  estimateConfidence?: 'high' | 'medium' | 'low'
+  estimateId?: string
 }
 
 export type Appointment = {
   id: string
   tenantId: string
-  resourceId: string
   startAt: string
   endAt: string
   customerId: string | null
@@ -42,19 +52,19 @@ export type Appointment = {
   status: AppointmentStatus
   createdByUserId: string
   workOrderId: string | null
+  sourceCalendarEventId: string | null
   createdAt: string
   updatedAt: string
-  customer?: { id: string; name: string } | null
+  customer?: { id: string; name: string; phone?: string | null } | null
   vehicle?: { id: string; plate: string; brand?: string | null; model?: string | null } | null
-  workOrder?: { id: string; status: string } | null
-  resource?: { id: string; name: string; type: string } | null
+  workOrder?: { id: string; internalNumber: string; status: WorkOrderStatus } | null
   jobs?: AppointmentJob[]
+  slots?: WorkSlot[]
 }
 
 export type CreateAppointmentDto = {
-  resourceId?: string
-  startAt: string
-  endAt: string
+  /** Cita de continuación de una OT existente. */
+  workOrderId?: string
   customerId?: string | null
   vehicleId?: string | null
   customerContactName?: string | null
@@ -63,13 +73,13 @@ export type CreateAppointmentDto = {
   title?: string
   notes?: string | null
   status?: AppointmentStatus
+  sourceCalendarEventId?: string
   jobs: AppointmentJobInput[]
+  /** La primera franja es el slot principal (llegada del vehículo). */
+  slots: WorkSlotInput[]
 }
 
 export type UpdateAppointmentDto = {
-  resourceId?: string
-  startAt?: string
-  endAt?: string
   customerId?: string | null
   vehicleId?: string | null
   customerContactName?: string | null
@@ -77,15 +87,32 @@ export type UpdateAppointmentDto = {
   vehiclePlateText?: string | null
   title?: string
   notes?: string | null
-  status?: AppointmentStatus
   jobs?: AppointmentJobInput[]
+  /** Lista completa de visitas (con `id` las existentes). */
+  slots?: SlotSyncItem[]
 }
 
-export type ConvertAppointmentToWorkOrderDto = {
+export type ReceiveVehicleDto = {
+  /** Título de la OT nueva (por defecto, el de la cita). */
+  title?: string | null
   customerId?: string | null
   vehicleId?: string | null
   km?: number | null
   fuelLevel?: number | null
   notes?: string | null
   consentSignature?: WorkOrderConsentSignatureDto
+  priority?: WorkOrderPriority
+  promisedAt?: string | null
+}
+
+/** @deprecated usar ReceiveVehicleDto */
+export type ConvertAppointmentToWorkOrderDto = ReceiveVehicleDto
+
+export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
+  SCHEDULED: 'Pendiente de llegar',
+  // Estado antiguo, ya no se usa.
+  CONFIRMED: 'Pendiente de llegar',
+  COMPLETED: 'Vehículo recibido',
+  CANCELLED: 'Cancelada',
+  NO_SHOW: 'No se presentó',
 }

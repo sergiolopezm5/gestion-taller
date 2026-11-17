@@ -9,17 +9,11 @@ export function SettingsShellLayout({
   children?: ReactNode
 }) {
   return (
-    <div className="min-h-full md:grid md:grid-cols-[260px_minmax(0,1fr)]">
-      <SettingsSidebar className="border-b md:sticky md:top-0 md:h-[calc(100dvh-4rem)] md:overflow-y-auto md:border-b-0 md:border-r" />
+    <div className="min-h-full lg:grid lg:grid-cols-[220px_minmax(0,1fr)]">
+      <SettingsSidebar className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur lg:h-[calc(100dvh-3.875rem)] lg:overflow-y-auto lg:border-b-0 lg:border-r lg:bg-background lg:backdrop-blur-none" />
 
       <div className="min-w-0">
-        <PageContainer className="space-y-5">
-          <header className="hidden space-y-1 md:block">
-            <h1 className="text-2xl font-semibold">Settings del taller</h1>
-            <p className="text-sm text-muted-foreground">
-              Configura agenda, inventario y plantillas reutilizables del taller.
-            </p>
-          </header>
+        <PageContainer className="space-y-4">
           <section className="min-w-0">{children ?? <Outlet />}</section>
         </PageContainer>
       </div>

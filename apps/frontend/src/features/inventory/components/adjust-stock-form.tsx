@@ -61,7 +61,7 @@ export function AdjustStockForm({
         mutation.mutate()
       }}
     >
-      <div className="rounded-md border bg-muted/30 p-3 text-sm">
+      <div className="rounded-control border bg-muted/30 p-3 text-sm">
         <p className="font-medium">{item.material.name}</p>
         <p className="text-muted-foreground">
           SKU {item.material.sku} | cantidad actual: {item.quantity}
@@ -69,7 +69,7 @@ export function AdjustStockForm({
       </div>
 
       <div className="space-y-1">
-        <label className="text-sm font-medium">Nueva cantidad total</label>
+        <label className="text-[13px] font-medium">Nueva cantidad total</label>
         <input
           required
           type="number"
@@ -78,17 +78,17 @@ export function AdjustStockForm({
           value={quantity}
           onChange={(event) => setQuantity(event.target.value)}
           placeholder="Ejemplo: 12"
-          className="w-full rounded-md border px-3 py-2 text-sm"
+          className="min-h-11 w-full rounded-control border px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:min-h-[30px] lg:text-sm"
         />
       </div>
 
       <div className="space-y-1">
-        <label className="text-sm font-medium">Nota (opcional)</label>
+        <label className="text-[13px] font-medium">Nota (opcional)</label>
         <textarea
           value={note}
           onChange={(event) => setNote(event.target.value)}
           placeholder="Motivo del ajuste"
-          className="min-h-20 w-full rounded-md border px-3 py-2 text-sm"
+          className="min-h-20 w-full rounded-control border px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:text-sm"
         />
       </div>
 

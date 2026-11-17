@@ -1,5 +1,5 @@
 import { type MouseEvent, type PointerEvent } from 'react'
-import { AddTagMenu, TagChip } from '@/features/workflow/components/work-order-workflow-card'
+import { AddTagMenu, TagChip } from '@/features/workflow/components/tag-chip'
 import type { WorkflowTagColorKey } from '@/features/workflow/model/types'
 
 function stop(event: MouseEvent | PointerEvent) {

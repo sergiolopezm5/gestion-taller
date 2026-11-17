@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { CurrentUser } from '@/features/auth/model/types'
-import { getDesktopRouteTitle, getRouteMeta } from '@/shared/config/app-route-meta'
+import { getRouteMeta } from '@/shared/config/app-route-meta'
 import {
   useCanGoBackWithinApp,
   useRegisteredMobileDetailTitle,
@@ -63,6 +63,7 @@ export function Topbar({
   const initials = getAvatarInitials(user, token)
   const routeMeta = getRouteMeta(pathname)
   const detailTitle = useRegisteredMobileDetailTitle(pathname)
+  const title = detailTitle ?? routeMeta.title
   const canGoBackWithinApp = useCanGoBackWithinApp()
 
   const goBack = () => {
@@ -74,13 +75,13 @@ export function Topbar({
   }
 
   return (
-    <header className="mobile-safe-top safe-x sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
-      <div className="flex h-12 items-center justify-between gap-3 px-4 md:h-16 md:px-6">
+    <header className="mobile-safe-top safe-x sticky top-0 z-20 shrink-0 border-b bg-background/95 backdrop-blur">
+      <div className="flex h-14 items-center justify-between gap-3 px-3 lg:h-[62px] lg:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden"
+            className="lg:hidden"
             onClick={routeMeta.isDetail ? goBack : onOpenMobileMenu}
           >
             {routeMeta.isDetail ? (
@@ -94,9 +95,17 @@ export function Topbar({
           </Button>
 
           <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold text-foreground md:text-lg">
-              <span className="md:hidden">{detailTitle ?? routeMeta.title}</span>
-              <span className="hidden md:inline">{getDesktopRouteTitle(pathname)}</span>
+            <h1 className="truncate text-base font-semibold text-foreground lg:text-[17px]">
+              <span className="lg:hidden">{title}</span>
+              <span className="hidden items-center gap-1.5 lg:flex">
+                {routeMeta.section ? (
+                  <>
+                    <span className="font-normal text-muted-foreground">{routeMeta.section}</span>
+                    <span className="font-normal text-muted-foreground/60" aria-hidden="true">/</span>
+                  </>
+                ) : null}
+                <span>{title}</span>
+              </span>
             </h1>
             {/*<p className="truncate text-xs text-muted-foreground">Tenant: {user?.tenantId ?? '-'}</p>*/}
           </div>
@@ -104,8 +113,8 @@ export function Topbar({
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-10 rounded-full px-1">
-              <div className="grid h-9 w-9 place-items-center rounded-full bg-amber-300 text-xs font-semibold text-foreground">
+            <Button variant="ghost" className="h-11 rounded-full px-1 lg:h-9">
+              <div className="grid h-9 w-9 place-items-center rounded-full bg-amber-300 text-xs font-semibold text-foreground lg:h-8 lg:w-8">
                 {initials}
               </div>
               <span className="sr-only">Abrir menú de usuario</span>

@@ -17,17 +17,17 @@ export function SettingsSubnav() {
 
   return (
     <>
-      <nav className="scrollbar-hide flex gap-2 overflow-x-auto px-3 py-2 md:hidden">
+      <nav className="scrollbar-hide flex gap-1 overflow-x-auto px-3 py-2 lg:hidden">
         {visibleGroups.flatMap((group) => group.items).map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
             className={({ isActive }) =>
               cn(
-                "flex min-h-11 shrink-0 touch-manipulation items-center rounded-lg px-3 text-sm font-medium",
+                "flex min-h-11 shrink-0 touch-manipulation items-center rounded-control px-3 text-sm font-medium",
                 isActive
-                  ? "bg-slate-100 text-slate-900"
-                  : "text-slate-700 active:bg-slate-50",
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground active:bg-muted/60",
               )
             }
           >
@@ -36,7 +36,7 @@ export function SettingsSubnav() {
         ))}
       </nav>
 
-      <nav className="hidden space-y-6 p-5 md:block">
+      <nav className="hidden space-y-5 p-3 lg:block">
         {visibleGroups.map((group) => (
           <section key={group.title} className="space-y-2">
             <p className="px-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
@@ -49,10 +49,10 @@ export function SettingsSubnav() {
                   to={item.to}
                   className={({ isActive }) =>
                     cn(
-                      "block rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                      "flex min-h-[30px] items-center rounded-control px-3 py-1.5 text-sm font-medium transition-colors",
                       isActive
-                        ? "bg-slate-100 text-slate-900"
-                        : "text-slate-700 hover:bg-slate-50",
+                        ? "bg-muted text-foreground"
+                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                     )
                   }
                 >

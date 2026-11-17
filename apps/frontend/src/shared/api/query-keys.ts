@@ -6,6 +6,8 @@ export const queryKeys = {
   tenantUsers: ["tenant-users"] as const,
   usersAssignable: ["users-assignable"] as const,
   settings: ["settings"] as const,
+  settingsAppearance: (tenantId: string) =>
+    ["settings-appearance", tenantId] as const,
   inspectionTemplates: (archived?: "true" | "false" | "all") =>
     ["inspection-templates", { archived: archived ?? "false" }] as const,
   inspectionTemplateDetail: (id: string) =>
@@ -67,6 +69,9 @@ export const queryKeys = {
   }) => ["schedule-availability", params] as const,
   appointments: (params: { from: string; to: string }) =>
     ["appointments", params] as const,
+  agendaEvents: (params: { from: string; to: string }) =>
+    ["agenda-events", params] as const,
+  calendarIntegrations: ["calendar-integrations"] as const,
   vehicles: (params?: { customerId?: string; search?: string }) =>
     [
       "vehicles",
@@ -94,11 +99,28 @@ export const queryKeys = {
       },
     ] as const,
   workOrderDetail: (id: string) => ["work-order-detail", id] as const,
+  workOrderStatusHistory: (id: string) =>
+    ["work-order-status-history", id] as const,
+  shelves: (availableOnly = false) => ["shelves", { availableOnly }] as const,
+  capacityResources: ["capacity", "resources"] as const,
+  capacityDays: (from: string, to: string) => ["capacity", "days", { from, to }] as const,
+  capacitySuggestions: (params: object) => ["capacity", "suggestions", params] as const,
+  dayPlan: (params: object) => ["capacity", "day-plan", params] as const,
+  bays: ["bays"] as const,
+  workSlotBacklog: ["work-slots", "backlog"] as const,
+  workSlotsRange: (from: string, to: string) => ["work-slots", "range", { from, to }] as const,
+  workOrderSlots: (workOrderId: string) => ["work-slots", "work-order", workOrderId] as const,
+  agendaFeed: (from: string, to: string) => ["agenda", { from, to }] as const,
+  appointment: (id: string) => ["appointments", id] as const,
+  shopDay: (date: string) => ["shop-day", date] as const,
+  shopDayOrganizer: ["shop-day", "organizer"] as const,
+  workOrderShelf: (workOrderId: string) =>
+    ["work-order-shelf", workOrderId] as const,
   workOrderProcurementSummary: (id: string) =>
     ["work-order-procurement-summary", id] as const,
   workflowColumns: ["workflow-columns"] as const,
-  workflowBoard: (search?: string) =>
-    ["workflow-board", { search: search ?? null }] as const,
+  workflowBoard: (filters?: Record<string, unknown>) =>
+    ["workflow-board", filters ?? {}] as const,
   workflowCardPrefs: ["workflow-card-prefs"] as const,
   workOrderServices: (workOrderId: string) =>
     ["work-order-services", workOrderId] as const,

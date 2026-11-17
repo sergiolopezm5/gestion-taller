@@ -136,7 +136,7 @@ export function AdaptiveDrawer({
         className="h-[calc(100dvh-var(--safe-area-top))] max-h-[calc(100dvh-var(--safe-area-top))]"
         onInteractOutside={keepFooterInteractionInsideDrawer}
       >
-        <DrawerHeader className="relative shrink-0 border-b px-4 pb-3 pt-3 pr-16">
+        <DrawerHeader className="relative shrink-0 border-b p-4 pr-16">
           <DrawerTitle>{title}</DrawerTitle>
           {description ? <DrawerDescription>{description}</DrawerDescription> : null}
           <DrawerClose asChild>
@@ -153,7 +153,7 @@ export function AdaptiveDrawer({
         </DrawerHeader>
         <div
           className={cn(
-            'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 [-webkit-overflow-scrolling:touch]',
+            'min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [-webkit-overflow-scrolling:touch]',
             contentClassName,
           )}
           style={

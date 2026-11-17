@@ -1,5 +1,11 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getMeRequest, loginRequest } from '@/features/auth/api/auth-api'
 import type { CurrentUser, LoginDto } from '@/features/auth/model/types'
@@ -27,7 +33,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     enabled: Boolean(token),
     retry: false,
   })
-
   const value = useMemo<AuthContextValue>(
     () => ({
       token,

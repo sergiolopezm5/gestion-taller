@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth/model/auth-store'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Eye, EyeOff } from 'lucide-react'
 
 export function LoginForm() {
   const navigate = useNavigate()
@@ -9,8 +11,14 @@ export function LoginForm() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus()
+  }, [error])
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -20,48 +28,70 @@ export function LoginForm() {
     try {
       await login({ email, password })
       navigate('/dashboard', { replace: true })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed')
+    } catch {
+      setError('No hemos podido iniciar sesión. Revisa tus datos e inténtalo de nuevo.')
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <form className="space-y-4" onSubmit={handleSubmit}>
-      <div className="space-y-2">
-        <label className="text-sm font-medium" htmlFor="email">
-          Email
+    <form className="min-w-0 space-y-5" onSubmit={handleSubmit}>
+      <div className="space-y-1.5">
+        <label className="text-[13px] font-medium" htmlFor="email">
+          Correo electrónico
         </label>
-        <input
+        <Input
           id="email"
           type="email"
+          autoComplete="email"
+          autoFocus
           required
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="w-full rounded-md border bg-background px-3 py-2 text-sm"
           placeholder="admin@taller.com"
         />
       </div>
 
-      <div className="space-y-2">
-        <label className="text-sm font-medium" htmlFor="password">
-          Password
+      <div className="space-y-1.5">
+        <label className="text-[13px] font-medium" htmlFor="password">
+          Contraseña
         </label>
-        <input
-          id="password"
-          type="password"
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-        />
+        <div className="relative">
+          <Input
+            id="password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="pr-12 lg:pr-10"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((current) => !current)}
+            className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-control text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:w-9"
+            aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            aria-pressed={showPassword}
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <p
+          ref={errorRef}
+          className="rounded-control border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive focus:outline-none"
+          role="alert"
+          tabIndex={-1}
+        >
+          {error}
+        </p>
+      ) : null}
 
       <Button className="w-full" disabled={submitting} type="submit">
-        {submitting ? 'Signing in...' : 'Sign in'}
+        {submitting ? 'Entrando…' : 'Entrar'}
       </Button>
     </form>
   )

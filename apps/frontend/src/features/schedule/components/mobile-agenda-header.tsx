@@ -1,38 +1,33 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { formatWeekRange } from '@/shared/lib/date-time'
 
+/** Navegación por semanas de la agenda móvil: ‹ Hoy › y la semana visible ("16 – 22 nov"). */
 export function MobileAgendaHeader({
-  selectedDate,
+  date,
   onPrevWeek,
   onNextWeek,
   onToday,
 }: {
-  selectedDate: Date
+  date: Date
   onPrevWeek: () => void
   onNextWeek: () => void
   onToday: () => void
 }) {
-  const label = selectedDate.toLocaleDateString('es-ES', {
-    month: 'long',
-    year: 'numeric',
-  })
-
   return (
-    <div className="flex items-center justify-between px-1">
-      <h2 className="text-lg font-semibold capitalize text-foreground">
-        {label}
-      </h2>
-      <div className="flex items-center gap-1">
-        <Button variant="ghost" size="sm" onClick={onToday}>
-          Hoy
-        </Button>
-        <Button variant="ghost" size="icon" onClick={onPrevWeek}>
-          <ChevronLeft className="h-4 w-4" />
-        </Button>
-        <Button variant="ghost" size="icon" onClick={onNextWeek}>
-          <ChevronRight className="h-4 w-4" />
-        </Button>
-      </div>
+    <div className="flex min-w-0 items-center gap-1">
+      <Button type="button" variant="outline" size="icon" aria-label="Semana anterior" onClick={onPrevWeek}>
+        <ChevronLeft className="h-4 w-4" />
+      </Button>
+      <Button type="button" variant="outline" className="px-3" onClick={onToday}>
+        Hoy
+      </Button>
+      <Button type="button" variant="outline" size="icon" aria-label="Semana siguiente" onClick={onNextWeek}>
+        <ChevronRight className="h-4 w-4" />
+      </Button>
+      <span className="ml-1.5 whitespace-nowrap text-sm font-semibold" aria-live="polite">
+        {formatWeekRange(date)}
+      </span>
     </div>
   )
 }

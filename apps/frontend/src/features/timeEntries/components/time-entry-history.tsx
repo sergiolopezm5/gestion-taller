@@ -19,6 +19,7 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { formatDateTime } from "@/shared/lib/format";
 import { AdaptiveDrawer } from "@/shared/ui/adaptive-drawer";
 import { useAppAlert } from "@/shared/ui/use-app-alert";
+import { PageSurface } from "@/shared/ui/page-surface";
 import {
   adminDeleteEntryRequest,
   getTimeEntryHistoryReportRequest,
@@ -228,13 +229,13 @@ export function TimeEntryHistory({
         </p>
       </div>
 
-      <div className="space-y-3 rounded-xl border bg-white p-3 shadow-sm md:p-4">
+      <PageSurface className="space-y-3" padding="compact">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             size="icon"
             variant="outline"
-            className="h-10 w-10"
+            className="h-11 w-11 lg:h-[30px] lg:w-[30px]"
             onClick={() => changeDate(addDays(selectedDate, -1))}
             aria-label="Día anterior"
           >
@@ -255,7 +256,7 @@ export function TimeEntryHistory({
             type="button"
             size="icon"
             variant="outline"
-            className="h-10 w-10"
+            className="h-11 w-11 lg:h-[30px] lg:w-[30px]"
             disabled={selectedDate >= today}
             onClick={() => changeDate(addDays(selectedDate, 1))}
             aria-label="Día siguiente"
@@ -265,7 +266,7 @@ export function TimeEntryHistory({
           <Button
             type="button"
             variant="outline"
-            className="h-10"
+            className="h-11 lg:h-[30px]"
             disabled={selectedDate === today}
             onClick={() => changeDate(today)}
           >
@@ -274,7 +275,7 @@ export function TimeEntryHistory({
           <Button
             type="button"
             variant="outline"
-            className="ml-auto h-10 gap-2"
+            className="ml-auto h-11 gap-2 lg:h-[30px]"
             disabled={reportMutation.isPending}
             onClick={handleReport}
           >
@@ -329,7 +330,7 @@ export function TimeEntryHistory({
           <Button
             type="button"
             variant="ghost"
-            className="h-10 gap-2 rounded-full"
+            className="h-11 gap-2 rounded-full lg:h-[30px]"
             disabled={!hasCustomFilters}
             onClick={resetFilters}
           >
@@ -337,7 +338,7 @@ export function TimeEntryHistory({
             Restablecer
           </Button>
         </div>
-      </div>
+      </PageSurface>
 
       {historyQuery.isLoading ? (
         <div className="rounded-xl border bg-white p-8 text-center text-sm text-muted-foreground">

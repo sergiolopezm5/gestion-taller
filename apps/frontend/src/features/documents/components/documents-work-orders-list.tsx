@@ -29,17 +29,14 @@ import { deleteWorkOrderRequest } from '@/features/workOrders/api/work-orders-ap
 import { useAuth } from '@/features/auth/model/auth-store'
 import { isAdminLike } from '@/features/auth/lib/permissions'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { PageToolbar } from '@/shared/ui/page-toolbar'
+import { WORK_ORDER_STATUS_LABELS, WORK_ORDER_STATUS_ORDER } from '@/features/workOrders/model/status'
 
 type Variant = 'repair-orders' | 'invoices'
 
 const STATUS_FILTER_OPTIONS: Array<{ value: WorkOrderStatus | 'all'; label: string }> = [
   { value: 'all', label: 'Todos los estados' },
-  { value: 'RECEIVED', label: 'Recibido' },
-  { value: 'IN_PROGRESS', label: 'En progreso' },
-  { value: 'WAITING_PARTS', label: 'Esperando piezas' },
-  { value: 'PENDING_REPAIR', label: 'Pendiente reparación' },
-  { value: 'DONE', label: 'Listo' },
-  { value: 'CANCELLED', label: 'Cancelado' },
+  ...WORK_ORDER_STATUS_ORDER.map((status) => ({ value: status, label: WORK_ORDER_STATUS_LABELS[status] })),
 ]
 
 function formatDate(value?: string | null) {
@@ -107,7 +104,7 @@ function StatusFilter({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="h-11 gap-1 md:h-9">
+        <Button variant="outline" size="sm" className="h-11 gap-1 lg:h-[30px]">
           Estado
           {isFiltered ? (
             <span className="rounded-sm bg-primary/10 px-1 text-xs font-medium text-primary">
@@ -197,7 +194,7 @@ export function DocumentsWorkOrdersList({
             size="icon"
             disabled={deleteMutation.isPending && deleteMutation.variables === item.id}
             onClick={(event) => event.stopPropagation()}
-            className="h-8 w-8"
+            className="h-11 w-11 lg:h-[30px] lg:w-[30px]"
           >
             <MoreHorizontal className="h-4 w-4" />
             <span className="sr-only">Acciones de la orden</span>
@@ -314,6 +311,8 @@ export function DocumentsWorkOrdersList({
     ]
   })()
 
+  // TanStack Table intentionally exposes stable imperative helpers that the React compiler skips.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
     data: filteredItems,
     columns,
@@ -326,22 +325,25 @@ export function DocumentsWorkOrdersList({
   const sortedItems = table.getRowModel().rows.map((row) => row.original)
 
   const toolbar = (
-    <div className="flex flex-wrap items-center gap-2">
+    <PageToolbar className="rounded-control border px-2 py-2" filters={
+      <>
       <div className="relative min-w-0 flex-1 md:max-w-xs md:flex-none">
         <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Buscar por orden, cliente, matrícula..."
-          className="h-11 w-full rounded-md border bg-background pl-8 pr-3 text-sm md:h-9"
+          className="h-11 w-full rounded-control border bg-background pl-8 pr-3 text-base shadow-control lg:h-[30px] lg:text-sm"
         />
       </div>
       <StatusFilter value={statusFilter} onChange={setStatusFilter} />
+      </>
+    }>
       <span className="ml-auto hidden text-sm text-muted-foreground md:inline">
         {filteredItems.length}{' '}
         {variant === 'invoices' ? 'facturas' : 'órdenes'}
       </span>
-    </div>
+    </PageToolbar>
   )
 
   return (
@@ -367,7 +369,7 @@ export function DocumentsWorkOrdersList({
                   navigate(`/work-orders/${item.id}`)
                 }
               }}
-              className="block w-full rounded-lg border bg-card p-3 text-left active:bg-muted/30"
+              className="block min-h-11 w-full rounded-surface border bg-card p-3 text-left shadow-card active:bg-muted/30"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-sm font-medium">
@@ -395,13 +397,13 @@ export function DocumentsWorkOrdersList({
           ))}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="max-w-full overflow-x-auto rounded-surface border bg-card">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-muted/50 text-left">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id}>
                   {headerGroup.headers.map((header) => (
-                    <th key={header.id} className="px-3 py-2.5">
+                    <th key={header.id} className="h-9 px-3 py-0">
                       {header.isPlaceholder
                         ? null
                         : flexRender(header.column.columnDef.header, header.getContext())}
@@ -416,11 +418,11 @@ export function DocumentsWorkOrdersList({
                   key={row.id}
                   onClick={() => navigate(`/work-orders/${row.original.id}`)}
                   className={cn(
-                    'cursor-pointer border-t transition-colors hover:bg-muted/30',
+                    'h-10 cursor-pointer border-t transition-colors hover:bg-muted/30',
                   )}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-3 py-2.5 align-middle">
+                    <td key={cell.id} className="px-3 py-0 align-middle">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}

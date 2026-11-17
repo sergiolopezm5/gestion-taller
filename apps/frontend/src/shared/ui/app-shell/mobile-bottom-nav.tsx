@@ -41,13 +41,13 @@ const BOTTOM_NAV_ITEMS: BottomNavItem[] = [
     to: '/schedule',
     label: 'Agenda',
     icon: CalendarDays,
-    requiredRoles: ['SUPERADMIN', 'ADMIN'],
+    requiredRoles: ['SUPERADMIN', 'ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'],
   },
   {
     to: '/workflow',
     label: 'Workflow',
     icon: ClipboardList,
-    requiredRoles: ['SUPERADMIN', 'ADMIN', 'MECHANIC'],
+    requiredRoles: ['SUPERADMIN', 'ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'],
   },
   {
     to: '/time-tracking',
@@ -72,8 +72,11 @@ export function MobileBottomNav({
   const registeredActions = useRegisteredMobileCreateActions()
 
   const items = BOTTOM_NAV_ITEMS.filter(
-    (item) => !item.requiredRoles || hasRequiredRole(userRole, item.requiredRoles),
+    (item) => !item.isMore && (!item.requiredRoles || hasRequiredRole(userRole, item.requiredRoles)),
   )
+  const splitIndex = Math.ceil(items.length / 2)
+  const leftItems = items.slice(0, splitIndex)
+  const rightItems = items.slice(splitIndex)
 
   const createActions = useMemo(() => {
     const routeIntent = getRouteMeta(location.pathname).createIntent
@@ -100,56 +103,57 @@ export function MobileBottomNav({
       type="button"
       onClick={() => {
         if (createActions.length === 1) openCreateAction(createActions[0])
+        else if (createActions.length === 0) onOpenMenu()
       }}
-      className="mx-1 my-2 grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/25 active:scale-95"
+      className="mx-1 my-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-control bg-cta text-cta-foreground shadow-card transition-transform active:scale-95"
       aria-label={
         createActions.length === 1
           ? CREATE_ACTIONS[createActions[0].intent].label
-          : 'Abrir acciones de creación'
+          : createActions.length === 0
+            ? 'Abrir menú'
+            : 'Abrir acciones de creación'
       }
     >
-      <Plus className="h-6 w-6" />
+      {createActions.length === 0 ? <Menu className="h-5 w-5" /> : <Plus className="h-6 w-6" />}
     </button>
   )
 
+  const renderItems = (navigationItems: BottomNavItem[]) =>
+    navigationItems.map((item) => {
+      const isActive = location.pathname.startsWith(item.to)
+      const Icon = item.icon
+      const showRunningTimer = item.to === '/time-tracking' && hasActiveTimer
+
+      return (
+        <button
+          key={item.label}
+          type="button"
+          onClick={() => navigate(item.to)}
+          className={cn(
+            'flex min-w-0 flex-1 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-md px-0.5 text-[10px] font-medium transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+            isActive ? 'text-info' : 'text-muted-foreground',
+          )}
+          aria-current={isActive ? 'page' : undefined}
+        >
+          {showRunningTimer ? (
+            <RunningTimerIcon
+              className={cn('h-5 w-5', isActive && 'text-info')}
+              monochrome={isActive}
+            />
+          ) : (
+            <Icon className={cn('h-5 w-5', isActive && 'text-info')} />
+          )}
+          <span className="max-w-full truncate">{item.label}</span>
+        </button>
+      )
+    })
+
   return (
     <nav className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur md:hidden">
-      <div className="flex h-16 items-stretch px-1">
-        <div className="flex min-w-0 flex-1 items-stretch">
-          {items.map((item) => {
-            const isActive = !item.isMore && location.pathname.startsWith(item.to)
-            const Icon = item.icon
-            const showRunningTimer = item.to === '/time-tracking' && hasActiveTimer
+      <div className="flex h-14 items-stretch px-1">
+        <div className="flex min-w-0 flex-1 items-stretch">{renderItems(leftItems)}</div>
 
-            return (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => {
-                  if (item.isMore) onOpenMenu()
-                  else navigate(item.to)
-                }}
-                className={cn(
-                  'flex min-w-0 flex-1 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-md px-0.5 text-[10px] font-medium transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                  isActive ? 'text-primary' : 'text-muted-foreground',
-                )}
-                aria-current={isActive ? 'page' : undefined}
-              >
-                {showRunningTimer ? (
-                  <RunningTimerIcon
-                    className={cn('h-5 w-5', isActive && 'text-primary')}
-                    monochrome={isActive}
-                  />
-                ) : (
-                  <Icon className={cn('h-5 w-5', isActive && 'text-primary')} />
-                )}
-                <span className="max-w-full truncate">{item.label}</span>
-              </button>
-            )
-          })}
-        </div>
-
-        {createActions.length === 1 ? (
+        {createActions.length <= 1 ? (
           createButton
         ) : (
           <DropdownMenu>
@@ -173,6 +177,8 @@ export function MobileBottomNav({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
+
+        <div className="flex min-w-0 flex-1 items-stretch">{renderItems(rightItems)}</div>
       </div>
     </nav>
   )

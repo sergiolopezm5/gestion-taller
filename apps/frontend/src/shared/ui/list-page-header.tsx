@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { PageToolbar } from '@/shared/ui/page-toolbar'
 
 export function ListPageHeader({
   title,
@@ -16,33 +17,20 @@ export function ListPageHeader({
   className?: string
   mobileClassName?: string
 }) {
-  return (
-    <header className={className}>
-      <div className="hidden items-end justify-between gap-4 md:flex">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold">{title}</h1>
-          {description ? (
-            <div className="mt-1 text-sm text-muted-foreground">{description}</div>
-          ) : null}
-        </div>
-        {controls || desktopAction ? (
-          <div className="flex shrink-0 items-center gap-2">
-            {controls}
-            {desktopAction}
-          </div>
-        ) : null}
-      </div>
+  const toolbarContent = controls || desktopAction
 
-      {controls ? (
-        <div
-          className={cn(
-            '-mx-4 -mt-4 flex min-w-0 items-center gap-2 border-y bg-white px-3 py-2.5 md:hidden',
-            mobileClassName,
-          )}
-        >
-          {controls}
-        </div>
-      ) : null}
-    </header>
+  if (!toolbarContent) {
+    return description ? (
+      <p className={cn('sr-only', className)}>{description}</p>
+    ) : null
+  }
+
+  return (
+    <PageToolbar
+      aria-label={`Acciones de ${title}`}
+      className={cn('-mx-3 -mt-3 mb-4 lg:-mx-4 lg:-mt-4', className, mobileClassName)}
+      search={controls ? <div className="flex min-w-0 flex-wrap items-center gap-2">{controls}</div> : undefined}
+      actions={desktopAction ? <div className="hidden md:flex">{desktopAction}</div> : undefined}
+    />
   )
 }

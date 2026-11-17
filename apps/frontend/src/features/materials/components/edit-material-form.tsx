@@ -72,7 +72,7 @@ export function EditMaterialForm({
   return (
     <form
       id={formId}
-      className="space-y-4"
+      className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault()
         mutation.mutate()

@@ -80,14 +80,14 @@ export function VehiclesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar matrícula, marca, bastidor..."
-            className="h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm md:h-9 md:w-64 md:flex-none"
+            className="h-11 min-w-0 flex-1 rounded-control border bg-background px-3 text-base shadow-control md:w-64 md:flex-none lg:h-[30px] lg:text-sm"
           />
 
           <select
             value={filterCustomerId}
             onChange={(e) => setFilterCustomerId(e.target.value)}
             aria-label="Filtrar por cliente"
-            className="h-11 min-w-0 max-w-[42%] rounded-md border bg-background px-2 text-sm md:h-9 md:w-56 md:max-w-none"
+            className="h-11 min-w-0 max-w-[42%] rounded-control border bg-background px-2 text-base shadow-control md:w-56 md:max-w-none lg:h-[30px] lg:text-sm"
           >
             <option value="">Todos los clientes</option>
             {customers.map((customer) => (

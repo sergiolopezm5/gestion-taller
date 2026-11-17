@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import type { Supplier } from '@/features/suppliers/model/types'
 import { EmptyState } from '@/shared/ui/states'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
+import { PageToolbar } from '@/shared/ui/page-toolbar'
 
 export function SuppliersList({
   items,
@@ -31,7 +32,7 @@ export function SuppliersList({
         {items.map((item) => (
           <div
             key={item.id}
-            className="rounded-lg border bg-card p-3 active:bg-muted/30"
+            className="min-h-11 rounded-surface border bg-card p-3 shadow-card active:bg-muted/30"
           >
             <div className="flex items-start justify-between">
               <div className="min-w-0 flex-1">
@@ -67,23 +68,25 @@ export function SuppliersList({
   }
 
   return (
-    <div className="space-y-4">
-      {canWrite ? <Button onClick={onCreate}>Nuevo proveedor</Button> : null}
-      <div className="overflow-x-auto rounded-xl border">
-        <table className="w-full min-w-[960px] text-sm">
+    <div className="space-y-3">
+      {canWrite ? (
+        <PageToolbar className="rounded-control border px-2 py-2" actions={<Button onClick={onCreate}>Nuevo proveedor</Button>} />
+      ) : null}
+      <div className="max-w-full overflow-x-auto rounded-surface border bg-card">
+        <table className="w-full min-w-[960px] text-sm [&_tbody_tr]:h-10 [&_td]:py-0 [&_th]:py-0 [&_thead_tr]:h-9">
           <thead className="bg-muted/40 text-left">
             <tr>
-              <th className="px-3 py-2">Proveedor</th>
-              <th className="px-3 py-2">NIF</th>
-              <th className="px-3 py-2">Contacto</th>
-              <th className="px-3 py-2">Email</th>
-              <th className="px-3 py-2">Telefono</th>
-              <th className="px-3 py-2">Estado</th>
+              <th className="h-9 px-3 py-0">Proveedor</th>
+              <th className="h-9 px-3 py-0">NIF</th>
+              <th className="h-9 px-3 py-0">Contacto</th>
+              <th className="h-9 px-3 py-0">Email</th>
+              <th className="h-9 px-3 py-0">Telefono</th>
+              <th className="h-9 px-3 py-0">Estado</th>
             </tr>
           </thead>
           <tbody>
             {items.map((item) => (
-              <tr key={item.id} className="border-t">
+              <tr key={item.id} className="h-10 border-t">
                 <td className="px-3 py-2 font-medium">{item.name}</td>
                 <td className="px-3 py-2">{item.taxId}</td>
                 <td className="px-3 py-2">{item.contactName || '-'}</td>

@@ -149,7 +149,7 @@ export function InspectionCard({
         <button
           type="button"
           onClick={() => setExpanded((current) => !current)}
-          className="mt-0.5 grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-lg border bg-muted/20 active:bg-muted/60 md:h-8 md:w-8"
+          className="mt-0.5 grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-lg border bg-muted/20 active:bg-muted/60 lg:h-[30px] lg:w-[30px]"
           aria-label={expanded ? 'Contraer inspección' : 'Expandir inspección'}
         >
           {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -197,7 +197,7 @@ export function InspectionCard({
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-11 w-11 md:h-8 md:w-8"
+                    className="h-11 w-11 lg:h-[30px] lg:w-[30px]"
                     aria-label="Acciones de inspección"
                   >
                     <EllipsisVertical className="h-4 w-4" />

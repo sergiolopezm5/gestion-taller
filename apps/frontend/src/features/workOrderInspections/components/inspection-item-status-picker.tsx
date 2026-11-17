@@ -28,7 +28,7 @@ export function InspectionItemStatusPicker({
             disabled={disabled}
             onClick={() => onChange(rating)}
             className={cn(
-              'inline-flex h-11 min-w-11 items-center justify-center rounded-xl border bg-white transition-colors disabled:pointer-events-none disabled:opacity-50 md:h-9 md:min-w-9',
+              'inline-flex h-11 min-w-11 items-center justify-center rounded-xl border bg-white transition-colors disabled:pointer-events-none disabled:opacity-50 lg:h-[30px] lg:min-w-[30px]',
               value === rating ? meta.activeButtonClassName : meta.buttonClassName,
             )}
           >

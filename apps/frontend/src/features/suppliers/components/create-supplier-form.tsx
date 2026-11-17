@@ -77,13 +77,13 @@ export function CreateSupplierForm({
   return (
     <form
       id={formId}
-      className="space-y-4"
+      className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault()
         mutation.mutate(toPayload(form))
       }}
     >
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-3 md:grid-cols-2">
         <Field
           label="Nombre"
           required
@@ -141,12 +141,12 @@ export function CreateSupplierForm({
       </div>
 
       <div className="space-y-1">
-        <label className="text-sm font-medium">Notas</label>
+        <label className="text-[13px] font-medium">Notas</label>
         <textarea
           rows={4}
           value={form.notes}
           onChange={(event) => setForm((prev) => ({ ...prev, notes: event.target.value }))}
-          className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+          className="min-h-20 w-full rounded-control border bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:text-sm"
         />
       </div>
 
@@ -177,7 +177,7 @@ function Field({
 }) {
   return (
     <div className="space-y-1">
-      <label className="text-sm font-medium">
+      <label className="text-[13px] font-medium">
         {label}
         {required ? ' *' : ''}
       </label>
@@ -186,7 +186,7 @@ function Field({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         required={required}
-        className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+        className="min-h-11 w-full rounded-control border bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:min-h-[30px] lg:text-sm"
       />
     </div>
   )

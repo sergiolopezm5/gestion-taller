@@ -34,14 +34,14 @@ const DialogContent = React.forwardRef<
       ref={ref}
       className={cn(
         'fixed left-1/2 top-1/2 z-50 grid w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 gap-0 border bg-background shadow-xl duration-200 sm:w-full',
-        'rounded-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+        'rounded-surface data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         'max-h-[calc(100dvh-2rem)] overflow-y-auto',
         className,
       )}
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-2 top-2 inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-md text-muted-foreground opacity-80 transition-colors hover:bg-accent hover:text-accent-foreground hover:opacity-100 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:right-4 md:top-4 md:h-8 md:w-8">
+      <DialogPrimitive.Close className="absolute right-2 top-2 inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-control text-muted-foreground opacity-80 transition-colors hover:bg-accent hover:text-accent-foreground hover:opacity-100 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:right-4 lg:top-4 lg:h-[30px] lg:w-[30px]">
         <X className="h-4 w-4" />
         <span className="sr-only">Cerrar</span>
       </DialogPrimitive.Close>
@@ -51,14 +51,14 @@ const DialogContent = React.forwardRef<
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('border-b px-6 py-4 text-left', className)} {...props} />
+  <div className={cn('border-b p-4 text-left', className)} {...props} />
 )
 DialogHeader.displayName = 'DialogHeader'
 
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      'flex flex-col-reverse gap-2 border-t px-6 pb-[calc(1rem+var(--safe-area-bottom))] pt-4 sm:flex-row sm:items-center sm:justify-end md:py-4',
+      'flex flex-col-reverse gap-2 border-t px-4 pb-[calc(1rem+var(--safe-area-bottom))] pt-4 sm:flex-row sm:items-center sm:justify-end lg:py-4',
       className,
     )}
     {...props}

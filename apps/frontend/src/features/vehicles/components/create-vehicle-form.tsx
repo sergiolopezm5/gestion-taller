@@ -13,7 +13,7 @@ import type { FuelType, Vehicle } from '@/features/vehicles/model/types'
 import { getSettingsRequest } from '@/features/settings/api/settings-api'
 import { queryKeys } from '@/shared/api/query-keys'
 
-const INPUT_CLS = 'w-full rounded-md border bg-background px-3 py-2 text-sm'
+const INPUT_CLS = 'min-h-11 w-full rounded-control border bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:min-h-[30px] lg:text-sm'
 
 function FormField({
   label,
@@ -26,7 +26,7 @@ function FormField({
 }) {
   return (
     <div className={`space-y-1 ${className ?? ''}`}>
-      <label className="text-sm font-medium">{label}</label>
+      <label className="text-[13px] font-medium">{label}</label>
       {children}
     </div>
   )

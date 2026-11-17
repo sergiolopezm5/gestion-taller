@@ -46,9 +46,9 @@ export function MaterialFormFields({
   })()
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Identidad */}
-      <section className="space-y-3 rounded-xl border bg-card p-4">
+      <section className="space-y-3 rounded-surface border bg-card p-3">
         <div className="flex items-center gap-2">
           <Package className="h-4 w-4 text-muted-foreground" />
           <div>
@@ -142,7 +142,7 @@ export function MaterialFormFields({
       </section>
 
       {/* Clasificacion */}
-      <section className="space-y-3 rounded-xl border bg-card p-4">
+      <section className="space-y-3 rounded-surface border bg-card p-3">
         <div className="flex items-center gap-2">
           <FolderOpen className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold">Clasificación</h3>
@@ -186,7 +186,7 @@ export function MaterialFormFields({
       </section>
 
       {/* Detalles */}
-      <section className="space-y-3 rounded-xl border bg-card p-4">
+      <section className="space-y-3 rounded-surface border bg-card p-3">
         <div className="flex items-center gap-2">
           <Info className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold">Detalles</h3>
@@ -201,14 +201,14 @@ export function MaterialFormFields({
               value={value.description}
               onChange={(event) => onChange({ description: event.target.value })}
               rows={3}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="min-h-20 w-full rounded-control border border-input bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:text-sm"
             />
           </Field>
         </div>
       </section>
 
       {/* Pricing */}
-      <section className="space-y-3 rounded-xl border bg-card p-4">
+      <section className="space-y-3 rounded-surface border bg-card p-3">
         <div className="flex items-center gap-2">
           <Tag className="h-4 w-4 text-muted-foreground" />
           <div>
@@ -290,7 +290,7 @@ function Field({
 }) {
   return (
     <div className={className ? `space-y-1 ${className}` : 'space-y-1'}>
-      <label className="text-sm font-medium">{label}</label>
+      <label className="text-[13px] font-medium">{label}</label>
       {children}
       {helperText ? <p className="text-xs text-muted-foreground">{helperText}</p> : null}
     </div>

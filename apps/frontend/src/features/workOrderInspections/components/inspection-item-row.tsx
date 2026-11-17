@@ -93,7 +93,7 @@ export function InspectionItemRow({
               title="Adjuntar imagen no disponible todavía"
               aria-label="Adjuntar imagen no disponible todavía"
               className={cn(
-                'grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-dashed text-muted-foreground opacity-60 md:h-9 md:w-9',
+                'grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-dashed text-muted-foreground opacity-60 lg:h-[30px] lg:w-[30px]',
                 'disabled:cursor-not-allowed',
               )}
             >

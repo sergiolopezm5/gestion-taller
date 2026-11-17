@@ -1,5 +1,5 @@
 import { useEffect, useRef, useMemo } from 'react'
-import type { Appointment } from '@/features/appointments/model/types'
+import type { UnifiedAgendaItem } from '@/features/agenda/model/types'
 import { cn } from '@/lib/utils'
 
 function getWeekDays(date: Date): Date[] {
@@ -24,16 +24,25 @@ function isSameDay(a: Date, b: Date): boolean {
   )
 }
 
+const SWIPE_THRESHOLD_PX = 50
+
 export function MobileDateStrip({
   selectedDate,
   onSelectDate,
+  onPrevWeek,
+  onNextWeek,
   appointments,
 }: {
   selectedDate: Date
   onSelectDate: (date: Date) => void
-  appointments: Appointment[]
+  /** Deslizar hacia la derecha: semana anterior. */
+  onPrevWeek?: () => void
+  /** Deslizar hacia la izquierda: semana siguiente. */
+  onNextWeek?: () => void
+  appointments: UnifiedAgendaItem[]
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const touchStart = useRef<{ x: number; y: number } | null>(null)
   const selectedRef = useRef<HTMLButtonElement>(null)
   const today = useMemo(() => new Date(), [])
   const weekDays = useMemo(() => getWeekDays(selectedDate), [selectedDate])
@@ -41,8 +50,8 @@ export function MobileDateStrip({
   // Dates that have at least one appointment
   const datesWithAppointments = useMemo(() => {
     const set = new Set<string>()
-    for (const appt of appointments) {
-      const d = new Date(appt.startAt)
+    for (const item of appointments) {
+      const d = new Date(item.startAt)
       set.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`)
     }
     return set
@@ -59,7 +68,22 @@ export function MobileDateStrip({
   return (
     <div
       ref={containerRef}
-      className="flex gap-1 overflow-x-auto px-1 py-1 scrollbar-hide"
+      className="flex touch-pan-y gap-1 overflow-x-auto px-1 py-1 scrollbar-hide"
+      onTouchStart={(event) => {
+        const touch = event.touches[0]
+        touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null
+      }}
+      onTouchEnd={(event) => {
+        const start = touchStart.current
+        const touch = event.changedTouches[0]
+        touchStart.current = null
+        if (!start || !touch) return
+        const dx = touch.clientX - start.x
+        const dy = touch.clientY - start.y
+        if (Math.abs(dx) < SWIPE_THRESHOLD_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return
+        if (dx < 0) onNextWeek?.()
+        else onPrevWeek?.()
+      }}
     >
       {weekDays.map((day) => {
         const isSelected = isSameDay(day, selectedDate)
@@ -81,16 +105,16 @@ export function MobileDateStrip({
               'flex flex-1 flex-col items-center justify-center rounded-xl py-2 transition-colors',
               'min-w-[44px]',
               isSelected
-                ? 'bg-primary text-primary-foreground shadow-sm'
+                ? 'bg-cta text-cta-foreground shadow-sm'
                 : isToday
-                  ? 'ring-1 ring-primary'
+                  ? 'ring-1 ring-info'
                   : 'text-foreground',
             )}
           >
             <span
               className={cn(
                 'text-[10px] font-medium uppercase',
-                isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground',
+                isSelected ? 'text-cta-foreground' : 'text-muted-foreground',
               )}
             >
               {dayName}
@@ -100,7 +124,7 @@ export function MobileDateStrip({
               <span
                 className={cn(
                   'mt-0.5 h-1 w-1 rounded-full',
-                  isSelected ? 'bg-primary-foreground' : 'bg-primary',
+                  isSelected ? 'bg-cta-foreground' : 'bg-info',
                 )}
               />
             ) : (

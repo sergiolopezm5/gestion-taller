@@ -1,12 +1,19 @@
+import type { AcceptedEstimate } from '@/features/estimations/model/types'
+
 export type PlannedServiceDraft = {
   rowId: string
+  /** Trabajo que ya existía (al editar una cita): conserva su planificación. */
+  sourceId?: string
   name: string
   durationHours: number | ''
   durationMinutes: number | ''
   description: string
+  /** Estimación aceptada (histórico, plantilla o IA). */
+  estimate?: AcceptedEstimate
 }
 
 export type PlannedServiceInput = {
+  id?: string
   name: string
   description: string | null
   durationMinutes: number
@@ -45,13 +52,16 @@ export function createPlannedServiceDraft({
   name = '',
   durationMinutes = '',
   description = '',
+  sourceId,
 }: {
   name?: string
   durationMinutes?: number | ''
   description?: string
+  sourceId?: string
 } = {}): PlannedServiceDraft {
   return {
     rowId: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    ...(sourceId ? { sourceId } : {}),
     name,
     ...splitPlannedServiceDuration(durationMinutes),
     description,
@@ -60,6 +70,7 @@ export function createPlannedServiceDraft({
 
 export function normalizePlannedServices(rows: PlannedServiceDraft[]): PlannedServiceInput[] {
   return rows.map((row) => ({
+    ...(row.sourceId ? { id: row.sourceId } : {}),
     name: row.name.trim(),
     description: row.description.trim() || null,
     durationMinutes: getPlannedServiceDurationMinutes(row),

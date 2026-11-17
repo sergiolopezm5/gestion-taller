@@ -78,9 +78,9 @@ export function CustomersPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar por nombre, NIF, teléfono..."
-            className="h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm md:h-9 md:w-72 md:flex-none"
+            className="h-11 min-w-0 flex-1 rounded-control border bg-background px-3 text-base shadow-control md:w-72 md:flex-none lg:h-[30px] lg:text-sm"
           />
-          <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 text-sm text-muted-foreground md:min-h-0">
+          <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 text-sm text-muted-foreground lg:min-h-[30px]">
             <input
               type="checkbox"
               checked={showInactive}

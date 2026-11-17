@@ -6,7 +6,6 @@ import { MobileBottomNav } from '@/shared/ui/app-shell/mobile-bottom-nav'
 import { MobileCreateActionsProvider } from '@/shared/ui/app-shell/mobile-create-actions'
 import { MobileDetailTopbarProvider } from '@/shared/ui/app-shell/mobile-detail-topbar'
 import { Topbar } from '@/shared/ui/app-shell/topbar'
-import { cn } from '@/lib/utils'
 import { useCreateIntentGuard } from '@/shared/hooks/use-create-intent'
 import { useMyActiveTimeEntry } from '@/features/timeEntries/hooks/use-my-active-time-entry'
 
@@ -26,7 +25,7 @@ export function PrivateLayout() {
   return (
     <MobileCreateActionsProvider>
       <MobileDetailTopbarProvider>
-        <div className="min-h-dvh bg-app text-foreground md:h-dvh md:overflow-hidden">
+        <div className="flex h-dvh min-h-0 min-w-0 overflow-hidden bg-background text-foreground">
           <DesktopSidebar
             collapsed={collapsed}
             onToggle={() => setCollapsed((prev) => !prev)}
@@ -40,12 +39,7 @@ export function PrivateLayout() {
             hasActiveTimer={Boolean(activeEntry)}
           />
 
-          <div
-            className={cn(
-              'flex min-h-dvh min-w-0 flex-col transition-[margin] duration-300 ease-in-out md:h-dvh md:overflow-hidden',
-              collapsed ? 'md:ml-[72px]' : 'md:ml-[248px]',
-            )}
-          >
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             <Topbar
               pathname={location.pathname}
               token={token}
@@ -56,7 +50,7 @@ export function PrivateLayout() {
 
             <main
               ref={scrollContainerRef}
-              className="mobile-app-content flex-1 min-h-0 min-w-0 overflow-y-auto md:pb-0"
+              className="mobile-app-content min-h-0 min-w-0 flex-1 overflow-y-auto md:pb-0"
             >
               <Outlet />
             </main>

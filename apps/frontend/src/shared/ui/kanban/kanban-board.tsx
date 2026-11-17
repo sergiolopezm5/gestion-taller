@@ -1,7 +1,8 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   DndContext,
   DragOverlay,
+  KeyboardSensor,
   PointerSensor,
   TouchSensor,
   closestCorners,
@@ -12,7 +13,7 @@ import {
   type DragStartEvent,
   type UniqueIdentifier,
 } from '@dnd-kit/core'
-import { arrayMove } from '@dnd-kit/sortable'
+import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import type { KanbanColumnBase, KanbanCommitMeta, KanbanItemsByColumn } from '@/shared/ui/kanban/types'
@@ -29,6 +30,11 @@ type KanbanBoardProps<TColumn extends KanbanColumnBase, TItem> = {
   className?: string
 }
 
+const screenReaderInstructions = {
+  draggable:
+    'Para mover una orden, pulsa espacio o Intro. Usa las flechas para cambiar su posición o columna. Pulsa de nuevo espacio o Intro para soltarla, o Escape para cancelar.',
+}
+
 export function KanbanBoard<TColumn extends KanbanColumnBase, TItem>({
   columns,
   itemsByColumn,
@@ -41,17 +47,43 @@ export function KanbanBoard<TColumn extends KanbanColumnBase, TItem>({
   className,
 }: KanbanBoardProps<TColumn, TItem>) {
   const isMobile = useIsMobile()
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
   const pointerSensor = useSensor(PointerSensor, {
     activationConstraint: { delay: 200, tolerance: 6 },
   })
   const touchSensor = useSensor(TouchSensor, {
     activationConstraint: { delay: 350, tolerance: 8 },
   })
-  const sensors = useSensors(
-    isMobile ? touchSensor : pointerSensor,
-  )
+  const keyboardSensor = useSensor(KeyboardSensor, {
+    coordinateGetter: sortableKeyboardCoordinates,
+  })
+  const sensors = useSensors(isMobile ? touchSensor : pointerSensor, keyboardSensor)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [dragStartSnapshot, setDragStartSnapshot] = useState<KanbanItemsByColumn<TItem> | null>(null)
+
+  useEffect(() => {
+    const scrollContainer = scrollContainerRef.current
+    if (!scrollContainer) return
+
+    const handleWheel = (event: WheelEvent) => {
+      const horizontalDelta = getHorizontalWheelDelta(event, scrollContainer.clientWidth)
+      if (horizontalDelta === 0) return
+
+      const maxScrollLeft = Math.max(0, scrollContainer.scrollWidth - scrollContainer.clientWidth)
+      const nextScrollLeft = Math.min(
+        maxScrollLeft,
+        Math.max(0, scrollContainer.scrollLeft + horizontalDelta),
+      )
+
+      if (Math.abs(nextScrollLeft - scrollContainer.scrollLeft) < 0.5) return
+
+      event.preventDefault()
+      scrollContainer.scrollLeft = nextScrollLeft
+    }
+
+    scrollContainer.addEventListener('wheel', handleWheel, { capture: true, passive: false })
+    return () => scrollContainer.removeEventListener('wheel', handleWheel, true)
+  }, [])
 
   const activeItem = useMemo(() => {
     if (!activeId) return null
@@ -131,14 +163,16 @@ export function KanbanBoard<TColumn extends KanbanColumnBase, TItem>({
     <DndContext
       sensors={sensors}
       collisionDetection={closestCorners}
+      accessibility={{ screenReaderInstructions }}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
       <div
+        ref={scrollContainerRef}
         className={cn(
-          'flex h-full gap-3 overflow-x-auto overscroll-x-contain [touch-action:pan-x_pan-y] [-webkit-overflow-scrolling:touch] md:gap-4 md:pb-2',
+          'flex h-full min-h-0 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [touch-action:pan-x_pan-y] [-webkit-overflow-scrolling:touch] lg:snap-none',
           className,
         )}
       >
@@ -147,6 +181,24 @@ export function KanbanBoard<TColumn extends KanbanColumnBase, TItem>({
       <DragOverlay>{activeItem && renderOverlayCard ? renderOverlayCard(activeItem) : null}</DragOverlay>
     </DndContext>
   )
+}
+
+function getHorizontalWheelDelta(event: WheelEvent, pageSize: number) {
+  const horizontalMagnitude = Math.abs(event.deltaX)
+  const verticalMagnitude = Math.abs(event.deltaY)
+
+  let delta = 0
+  if (event.shiftKey && verticalMagnitude > horizontalMagnitude) {
+    delta = event.deltaY
+  } else if (horizontalMagnitude > 0 && horizontalMagnitude >= verticalMagnitude) {
+    delta = event.deltaX
+  }
+
+  if (delta === 0) return 0
+
+  if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return delta * 16
+  if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return delta * pageSize
+  return delta
 }
 
 function findColumnIdForItem<TItem>(

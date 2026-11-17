@@ -12,6 +12,8 @@ import {
   WorkOrderStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { CapacityService } from '../capacity/capacity.service';
+import { todayInZone } from '../common/time/zoned-time';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { InventoryService } from '../inventory/inventory.service';
 import {
@@ -35,6 +37,7 @@ type DashboardDataResponse = {
 
 const OPEN_WORK_ORDER_STATUSES: WorkOrderStatus[] = [
   WorkOrderStatus.RECEIVED,
+  WorkOrderStatus.PENDING_APPROVAL,
   WorkOrderStatus.IN_PROGRESS,
   WorkOrderStatus.WAITING_PARTS,
   WorkOrderStatus.PENDING_REPAIR,
@@ -46,6 +49,8 @@ export class DashboardService {
     private readonly prisma: PrismaService,
     @Optional()
     private readonly inventoryService?: InventoryService,
+    @Optional()
+    private readonly capacity?: CapacityService,
   ) {}
 
   async getConfig(tenantId: string, userId: string, role: Role) {
@@ -285,12 +290,17 @@ export class DashboardService {
         where: TenantPrisma.where(tenantId, { invoicedAt: null }),
         _count: { _all: true },
       }),
-      this.prisma.workOrder.count({
-        where: TenantPrisma.where(tenantId, {
-          status: WorkOrderStatus.DONE,
-          updatedAt: { gte: start, lt: end },
-        }),
-      }),
+      // OTs distintas que han pasado hoy a "Lista para entregar".
+      this.prisma.workOrderStatusHistory
+        .findMany({
+          where: TenantPrisma.where(tenantId, {
+            toStatus: WorkOrderStatus.DONE,
+            createdAt: { gte: start, lt: end },
+          }),
+          distinct: ['workOrderId'],
+          select: { workOrderId: true },
+        })
+        .then((rows) => rows.length),
     ]);
     const counts = this.countsByKey(byStatus, 'status');
 
@@ -300,9 +310,11 @@ export class DashboardService {
         0,
       ),
       received: counts[WorkOrderStatus.RECEIVED] ?? 0,
+      pendingApproval: counts[WorkOrderStatus.PENDING_APPROVAL] ?? 0,
       inProgress: counts[WorkOrderStatus.IN_PROGRESS] ?? 0,
       waitingParts: counts[WorkOrderStatus.WAITING_PARTS] ?? 0,
       pendingRepair: counts[WorkOrderStatus.PENDING_REPAIR] ?? 0,
+      readyToDeliver: counts[WorkOrderStatus.DONE] ?? 0,
       doneToday,
       cancelled: counts[WorkOrderStatus.CANCELLED] ?? 0,
     };
@@ -369,7 +381,7 @@ export class DashboardService {
 
   private getDoneNotInvoiced(tenantId: string) {
     return this.listWorkOrders(tenantId, {
-      status: WorkOrderStatus.DONE,
+      status: { in: [WorkOrderStatus.DONE, WorkOrderStatus.DELIVERED] },
       invoicedAt: null,
     });
   }
@@ -423,6 +435,8 @@ export class DashboardService {
     return this.listAppointments(tenantId, {
       startAt: { gte: start, lt: end },
       status: { notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW] },
+      // Las citas sin fecha ("En otra visita") no tienen día.
+      slots: { some: { startAt: { not: null } } },
     });
   }
 
@@ -430,6 +444,7 @@ export class DashboardService {
     return this.listAppointments(tenantId, {
       startAt: { gte: new Date() },
       status: { notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW] },
+      slots: { some: { startAt: { not: null } } },
     });
   }
 
@@ -455,7 +470,6 @@ export class DashboardService {
           vehiclePlateText: true,
           customer: { select: { name: true } },
           vehicle: { select: { plate: true, brand: true, model: true } },
-          resource: { select: { name: true } },
         },
       }),
     ]);
@@ -468,7 +482,6 @@ export class DashboardService {
         startAt: appointment.startAt,
         endAt: appointment.endAt,
         status: appointment.status,
-        resourceName: appointment.resource.name,
         customerName:
           appointment.customer?.name ?? appointment.customerContactName,
         vehicleLabel: this.vehicleLabel(appointment),
@@ -477,38 +490,25 @@ export class DashboardService {
   }
 
   private async getTodayCapacity(tenantId: string) {
-    const { start } = this.todayRange();
-    const slots = await this.prisma.scheduleSlot.findMany({
-      where: TenantPrisma.where(tenantId, { date: start }),
-      select: {
-        capacityMinutes: true,
-        bookedMinutes: true,
-        resource: { select: { id: true, name: true } },
-      },
-    });
-
-    const capacityMinutes = slots.reduce(
-      (total, slot) => total + slot.capacityMinutes,
-      0,
-    );
-    const bookedMinutes = slots.reduce(
-      (total, slot) => total + slot.bookedMinutes,
-      0,
-    );
-
+    if (!this.capacity) {
+      return { capacityMinutes: 0, bookedMinutes: 0, freeMinutes: 0, utilizationPercent: 0, resources: [] };
+    }
+    const timeZone = await this.capacity.getTimeZone(tenantId);
+    const today = todayInZone(timeZone);
+    const { days } = await this.capacity.getDays(tenantId, today, today);
+    const day = days[0];
+    const capacityMinutes = day?.availableMinutes ?? 0;
+    const bookedMinutes = day?.bookedMinutes ?? 0;
     return {
       capacityMinutes,
       bookedMinutes,
       freeMinutes: Math.max(0, capacityMinutes - bookedMinutes),
-      utilizationPercent:
-        capacityMinutes > 0
-          ? Math.round((bookedMinutes / capacityMinutes) * 100)
-          : 0,
-      resources: slots.map((slot) => ({
-        id: slot.resource.id,
-        name: slot.resource.name,
-        capacityMinutes: slot.capacityMinutes,
-        bookedMinutes: slot.bookedMinutes,
+      utilizationPercent: day?.loadPercent ?? 0,
+      resources: (day?.lanes ?? []).map((lane) => ({
+        id: lane.id,
+        name: lane.name,
+        capacityMinutes: lane.availableMinutes,
+        bookedMinutes: lane.bookedMinutes,
       })),
     };
   }

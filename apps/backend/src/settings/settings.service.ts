@@ -2,6 +2,12 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { UpdateTenantSettingsDto } from './dto/update-tenant-settings.dto';
+import {
+  spansToMinutes,
+  validateWeeklySchedule,
+  WEEKDAY_KEYS,
+} from '../capacity/weekly-schedule';
+import { minutesToHhmm } from '../common/time/zoned-time';
 
 @Injectable()
 export class SettingsService {
@@ -19,15 +25,71 @@ export class SettingsService {
     });
   }
 
+  async getAppearanceByTenant(tenantId: string) {
+    const appearance = await this.prisma.tenantSettings.findUnique({
+      where: { tenantId },
+      select: {
+        brandColor: true,
+        ctaColor: true,
+      },
+    });
+
+    return (
+      appearance ?? {
+        brandColor: '#2575FF',
+        ctaColor: '#2575FF',
+      }
+    );
+  }
+
   async upsertByTenant(tenantId: string, dto: UpdateTenantSettingsDto) {
-    if (dto.workdayStartTime != null || dto.workdayEndTime != null) {
-      this.validateWorkdayRange(dto.workdayStartTime, dto.workdayEndTime);
+    const normalizedDto = {
+      ...dto,
+      ...(dto.brandColor !== undefined && {
+        brandColor: dto.brandColor.toUpperCase(),
+      }),
+      ...(dto.ctaColor !== undefined && {
+        ctaColor: dto.ctaColor.toUpperCase(),
+      }),
+    };
+
+    if (normalizedDto.weeklySchedule !== undefined) {
+      const schedule = validateWeeklySchedule(normalizedDto.weeklySchedule);
+      normalizedDto.weeklySchedule = schedule;
+      // Jornada global (para el calendario): primer inicio y último fin de la semana.
+      const minutes = WEEKDAY_KEYS.flatMap((key) => spansToMinutes(schedule[key]));
+      if (minutes.length > 0) {
+        normalizedDto.workdayStartTime = minutesToHhmm(Math.min(...minutes.map((m) => m.start)));
+        normalizedDto.workdayEndTime = minutesToHhmm(Math.max(...minutes.map((m) => m.end)));
+      }
+    }
+
+    if (normalizedDto.timeZone !== undefined) {
+      try {
+        new Intl.DateTimeFormat('es-ES', { timeZone: normalizedDto.timeZone });
+      } catch {
+        throw new BadRequestException(`Zona horaria no válida: ${normalizedDto.timeZone}`);
+      }
+    }
+
+    if (
+      normalizedDto.workdayStartTime != null ||
+      normalizedDto.workdayEndTime != null
+    ) {
+      const current = await this.prisma.tenantSettings.findUnique({
+        where: { tenantId },
+        select: { workdayStartTime: true, workdayEndTime: true },
+      });
+      this.validateWorkdayRange(
+        normalizedDto.workdayStartTime ?? current?.workdayStartTime ?? '08:00',
+        normalizedDto.workdayEndTime ?? current?.workdayEndTime ?? '18:00',
+      );
     }
 
     return this.prisma.tenantSettings.upsert({
       where: { tenantId },
-      create: TenantPrisma.createData(tenantId, dto),
-      update: dto,
+      create: TenantPrisma.createData(tenantId, normalizedDto),
+      update: normalizedDto,
     });
   }
 
@@ -37,7 +99,7 @@ export class SettingsService {
 
     if (startMinutes >= endMinutes) {
       throw new BadRequestException(
-        'workdayStartTime must be earlier than workdayEndTime',
+        'La hora de inicio de la jornada debe ser anterior a la de fin',
       );
     }
   }

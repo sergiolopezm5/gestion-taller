@@ -2,6 +2,8 @@ import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsDateString,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -11,6 +13,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { WorkOrderPriority } from '@prisma/client';
 import { WorkOrderConsentSignatureDto } from './work-order-consent-signature.dto';
 
 export class CreateWorkOrderServiceInputDto {
@@ -31,6 +34,11 @@ export class CreateWorkOrderServiceInputDto {
 }
 
 export class CreateWorkOrderDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  title?: string | null;
+
   @IsOptional()
   @IsString()
   customerId?: string | null;
@@ -67,6 +75,14 @@ export class CreateWorkOrderDto {
   @IsOptional()
   @IsString()
   notes?: string | null;
+
+  @IsOptional()
+  @IsEnum(WorkOrderPriority)
+  priority?: WorkOrderPriority;
+
+  @IsOptional()
+  @IsDateString()
+  promisedAt?: string | null;
 
   @IsOptional()
   @IsArray()

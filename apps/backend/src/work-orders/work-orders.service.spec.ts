@@ -5,15 +5,21 @@ import {
   NotFoundException,
   type Provider,
 } from '@nestjs/common';
-import { DocumentType, Prisma } from '@prisma/client';
+import { DocumentType, Prisma, WorkOrderStatus } from '@prisma/client';
+import { ShelvesService } from '../shelves/shelves.service';
 import { WorkOrdersService } from './work-orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DocumentSequenceService } from '../procurement/document-sequence.service';
+import { WorkOrderStatusService } from './work-order-status.service';
+import { WORK_ORDER_STATUS_ORDER } from './lib/work-order-status';
 
 describe('WorkOrdersService', () => {
   let service: WorkOrdersService;
   const sequence = {
     next: jest.fn(),
+  };
+  const shelves = {
+    assignFirstFree: jest.fn(),
   };
   const prisma = {
     $transaction: jest.fn(),
@@ -28,6 +34,17 @@ describe('WorkOrdersService', () => {
       findFirst: jest.fn(),
       updateMany: jest.fn(),
       deleteMany: jest.fn(),
+    },
+    workOrderColumn: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      createMany: jest.fn(),
+    },
+    workOrderStatusHistory: {
+      create: jest.fn(),
+    },
+    workOrderStagingAssignment: {
+      updateMany: jest.fn(),
     },
     workOrderConsent: {
       upsert: jest.fn(),
@@ -67,6 +84,16 @@ describe('WorkOrdersService', () => {
     prisma.workOrder.findFirst.mockReset();
     prisma.workOrder.updateMany.mockReset();
     prisma.workOrder.deleteMany.mockReset();
+    prisma.workOrderColumn.findFirst.mockReset();
+    prisma.workOrderColumn.findMany.mockReset();
+    prisma.workOrderColumn.findMany.mockResolvedValue(
+      WORK_ORDER_STATUS_ORDER.map((status) => ({
+        id: `column-${status}`,
+        mappedStatus: status,
+      })),
+    );
+    prisma.workOrderStatusHistory.create.mockReset();
+    prisma.workOrderStagingAssignment.updateMany.mockReset();
     prisma.workOrderConsent.upsert.mockReset();
     prisma.workOrderConsent.deleteMany.mockReset();
     prisma.purchaseOrder.findMany.mockReset();
@@ -99,15 +126,19 @@ describe('WorkOrdersService', () => {
     prisma.workOrderServiceLabor.deleteMany.mockReset();
     prisma.workOrderService.deleteMany.mockReset();
     prisma.workOrderService.createMany.mockReset();
-    prisma.$transaction.mockImplementation((callback: (tx: typeof prisma) => Promise<unknown>) =>
-      callback(prisma),
+    prisma.$transaction.mockImplementation(
+      (callback: (tx: typeof prisma) => Promise<unknown>) => callback(prisma),
     );
+    shelves.assignFirstFree.mockReset();
+    shelves.assignFirstFree.mockResolvedValue(null);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkOrdersService,
+        WorkOrderStatusService,
         { provide: PrismaService, useValue: prisma } as Provider,
         { provide: DocumentSequenceService, useValue: sequence } as Provider,
+        { provide: ShelvesService, useValue: shelves } as Provider,
       ],
     }).compile();
 
@@ -121,9 +152,9 @@ describe('WorkOrdersService', () => {
   it('throws NotFoundException when work order does not exist', async () => {
     prisma.workOrder.findFirst.mockResolvedValue(null);
 
-    await expect(service.getProcurementSummary('tenant-1', 'wo-1')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.getProcurementSummary('tenant-1', 'wo-1'),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('includes purchase requests linked by request or line work order', async () => {
@@ -196,6 +227,7 @@ describe('WorkOrdersService', () => {
     });
 
     const result = await service.create('tenant-1', {
+      title: '  Cambio de embrague  ',
       notes: '  Recepcion rapida  ',
       consentGiven: true,
       services: [],
@@ -207,6 +239,7 @@ describe('WorkOrdersService', () => {
       data: expect.objectContaining({
         tenantId: 'tenant-1',
         internalNumber: 'OT-2026-000001',
+        title: 'Cambio de embrague',
         customerId: null,
         vehicleId: null,
         notes: 'Recepcion rapida',
@@ -214,6 +247,7 @@ describe('WorkOrdersService', () => {
         consentGiven: false,
       }),
     });
+    expect(shelves.assignFirstFree).toHaveBeenCalledWith('tenant-1', 'wo-1');
     expect(prisma.workOrderConsent.upsert).not.toHaveBeenCalled();
     expect(prisma.workOrderService.createMany).toHaveBeenCalledWith({
       data: [
@@ -497,8 +531,15 @@ describe('WorkOrdersService', () => {
         vehiclePlateText: 'TEMP',
         invoicedAt: null,
       })
-      .mockResolvedValueOnce({ id: 'wo-1', consentGiven: false, consent: null });
-    prisma.vehicle.findFirst.mockResolvedValue({ id: 'veh-1', customerId: 'cust-1' });
+      .mockResolvedValueOnce({
+        id: 'wo-1',
+        consentGiven: false,
+        consent: null,
+      });
+    prisma.vehicle.findFirst.mockResolvedValue({
+      id: 'veh-1',
+      customerId: 'cust-1',
+    });
     prisma.workOrder.updateMany.mockResolvedValue({ count: 1 });
 
     await service.update('tenant-1', 'wo-1', { vehicleId: 'veh-1' });
@@ -537,10 +578,15 @@ describe('WorkOrdersService', () => {
     });
     prisma.workOrder.deleteMany.mockResolvedValue({ count: 1 });
 
-    await expect(service.remove('tenant-1', 'wo-1')).resolves.toEqual({ success: true });
+    await expect(service.remove('tenant-1', 'wo-1')).resolves.toEqual({
+      success: true,
+    });
 
     expect(prisma.appointment.updateMany).toHaveBeenCalledWith({
-      where: expect.objectContaining({ tenantId: 'tenant-1', workOrderId: 'wo-1' }),
+      where: expect.objectContaining({
+        tenantId: 'tenant-1',
+        workOrderId: 'wo-1',
+      }),
       data: { workOrderId: null },
     });
     expect(prisma.workOrder.deleteMany).toHaveBeenCalledWith({
@@ -582,6 +628,33 @@ describe('WorkOrdersService', () => {
         reason: 'WORKORDER_REVERT',
         deltaOnHand: new Prisma.Decimal(2),
       }),
+    });
+  });
+
+  it('releases the active staging assignment when completing a work order', async () => {
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      status: WorkOrderStatus.IN_PROGRESS,
+      invoicedAt: null,
+      checkedInAt: new Date(),
+      checkedOutAt: null,
+      consent: null,
+    });
+    prisma.workOrderColumn.findFirst.mockResolvedValue({ id: 'column-done' });
+    prisma.workOrder.updateMany.mockResolvedValue({ count: 1 });
+    prisma.workOrderStagingAssignment.updateMany.mockResolvedValue({
+      count: 1,
+    });
+
+    await service.updateStatus('tenant-1', 'wo-1', WorkOrderStatus.DONE);
+
+    expect(prisma.workOrderStagingAssignment.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        tenantId: 'tenant-1',
+        workOrderId: 'wo-1',
+        releasedAt: null,
+      }),
+      data: { releasedAt: expect.any(Date) },
     });
   });
 });

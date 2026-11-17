@@ -6,6 +6,10 @@ export class UpdateEntryDto {
   workOrderServiceId?: string | null;
 
   @IsOptional()
+  @IsUUID()
+  workOrderServiceLaborId?: string | null;
+
+  @IsOptional()
   @IsDateString()
   startedAt?: string;
 

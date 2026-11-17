@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -92,12 +93,51 @@ export class WorkOrdersController {
   }
 
   @Patch(':id/status')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC')
   updateStatus(
     @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
     @Param('id') id: string,
-    @Body() dto: UpdateWorkOrderStatusDto,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: UpdateWorkOrderStatusDto,
   ) {
-    return this.service.updateStatus(tenantId, id, dto.status);
+    const isAdmin = user.role === 'ADMIN' || user.role === 'SUPERADMIN';
+    if (dto.force && !isAdmin) {
+      throw new ForbiddenException(
+        'Solo un administrador puede forzar un cambio de estado',
+      );
+    }
+    return this.service.updateStatus(tenantId, id, dto.status, {
+      userId: user.userId,
+      reason: dto.reason,
+      force: dto.force,
+      expectedFromStatus: dto.expectedFromStatus,
+      source: dto.source,
+    });
+  }
+
+  @Get(':id/status-history')
+  getStatusHistory(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.service.getStatusHistory(tenantId, id);
+  }
+
+  @Post(':id/check-in')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC')
+  checkIn(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.service.checkIn(tenantId, id);
+  }
+
+  @Post(':id/check-out')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN', 'RECEPTIONIST', 'ADMINISTRATION')
+  checkOut(
+    @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @Param('id') id: string,
+  ) {
+    return this.service.checkOut(tenantId, id, user.userId);
   }
 
   @Patch(':id/tags')

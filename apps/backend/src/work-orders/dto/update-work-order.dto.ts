@@ -1,13 +1,23 @@
 import { Type } from 'class-transformer';
 import {
+  IsDateString,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
+import { WorkOrderPriority } from '@prisma/client';
 
 export class UpdateWorkOrderDto {
+  /** Título de la OT. Vacío o null lo quita. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  title?: string | null;
+
   @IsOptional()
   @IsString()
   customerId?: string | null;
@@ -44,4 +54,13 @@ export class UpdateWorkOrderDto {
   @IsOptional()
   @IsString()
   notes?: string | null;
+
+  @IsOptional()
+  @IsEnum(WorkOrderPriority)
+  priority?: WorkOrderPriority;
+
+  /** Fecha y hora prometida al cliente (ISO). null la elimina. */
+  @IsOptional()
+  @IsDateString()
+  promisedAt?: string | null;
 }

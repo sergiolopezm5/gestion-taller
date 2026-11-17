@@ -29,17 +29,20 @@
     "@nestjs/jwt": "10.2.0",
     "@nestjs/passport": "10.0.3",
     "@nestjs/platform-express": "^10.0.0",
+    "@nestjs/schedule": "6.1.3",
     "@prisma/client": "5",
     "@types/pdfkit": "^0.17.6",
     "bcryptjs": "2.4.3",
     "class-transformer": "0.5.1",
     "class-validator": "0.14.0",
+    "ical.js": "2.2.1",
     "jsonwebtoken": "9",
     "passport": "0.7.0",
     "passport-jwt": "4.0.1",
     "pdfkit": "^0.19.1",
     "reflect-metadata": "^0.2.0",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "tsdav": "2.3.1"
   },
   "devDependencies": {
     "@nestjs/cli": "^10.0.0",
@@ -85,5 +88,5 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
   },
-  "packageManager": "pnpm@10.6.3+sha1.43e3aa4a371d889dfb0ffe7a9b5d4ca0668ccaa9"
+  "packageManager": "pnpm@10.34.5"
 }

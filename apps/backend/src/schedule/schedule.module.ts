@@ -1,11 +1,9 @@
 import { Module } from '@nestjs/common';
-import { ScheduleController } from './schedule.controller';
 import { ScheduleService } from './schedule.service';
 
+/** @deprecated Ver `src/capacity/`. No se registra en AppModule. */
 @Module({
-  controllers: [ScheduleController],
   providers: [ScheduleService],
   exports: [ScheduleService],
 })
 export class ScheduleModule {}
-

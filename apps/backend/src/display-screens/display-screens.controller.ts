@@ -1,0 +1,81 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards, ValidationPipe } from '@nestjs/common';
+import { DisplayScreenTheme } from '@prisma/client';
+import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Roles } from '../common/decorators/roles.decorator';
+import { TenantId } from '../common/decorators/tenant-id.decorator';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { TenantGuard } from '../common/guards/tenant.guard';
+import { DisplayScreensService } from './display-screens.service';
+
+class CreateDisplayScreenDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  name?: string;
+}
+
+class UpdateDisplayScreenDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  name?: string;
+
+  @IsOptional()
+  @IsEnum(DisplayScreenTheme)
+  theme?: DisplayScreenTheme;
+
+  /** Pulgadas de la TV; `null` lo borra. */
+  @IsOptional()
+  @IsInt()
+  @Min(20)
+  @Max(120)
+  sizeInches?: number | null;
+}
+
+const pipe = new ValidationPipe({ transform: true, whitelist: true });
+
+/** Gestión de pantallas (solo administradores). */
+@Controller('display-screens')
+@UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
+@Roles('ADMIN')
+export class DisplayScreensController {
+  constructor(private readonly service: DisplayScreensService) {}
+
+  @Get()
+  list(@TenantId() tenantId: string) {
+    return this.service.list(tenantId);
+  }
+
+  @Post()
+  create(@TenantId() tenantId: string, @Body(pipe) dto: CreateDisplayScreenDto) {
+    return this.service.create(tenantId, dto.name ?? 'TV del taller');
+  }
+
+  /** Nombre, tema (oscuro o claro) y tamaño en pulgadas de una pantalla. */
+  @Patch(':id')
+  update(@TenantId() tenantId: string, @Param('id') id: string, @Body(pipe) dto: UpdateDisplayScreenDto) {
+    return this.service.update(tenantId, id, dto);
+  }
+
+  @Post(':id/regenerate')
+  regenerate(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.service.regenerate(tenantId, id);
+  }
+
+  @Delete(':id')
+  revoke(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.service.revoke(tenantId, id);
+  }
+}
+
+/** Lectura pública para la TV: el token del enlace es la credencial. */
+@Controller('display')
+export class PublicDisplayController {
+  constructor(private readonly service: DisplayScreensService) {}
+
+  @Get(':token/today')
+  today(@Param('token') token: string) {
+    return this.service.getTodayForToken(token);
+  }
+}

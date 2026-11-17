@@ -1,46 +1,130 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, WorkOrderStatus } from '@prisma/client';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  Prisma,
+  PurchaseRequestStatus,
+  WorkOrderServiceLaborStatus,
+  WorkOrderStatus,
+  WorkOrderStatusChangeSource,
+  WorkSlotStatus,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TenantPrisma } from '../../prisma/tenant-prisma';
-import { WORK_ORDER_INVOICED_MESSAGE } from '../lib/work-order-edit-guard';
-import { CreateWorkOrderColumnDto } from './dto/create-work-order-column.dto';
+import {
+  CLOSED_WORK_ORDER_STATUSES,
+  FINISHED_WORK_ORDER_STATUSES,
+  WORK_ORDER_PRIORITY_RANK,
+  WORK_ORDER_STATUS_ORDER,
+} from '../lib/work-order-status';
+import { WorkOrderStatusService } from '../work-order-status.service';
 import { ListWorkflowBoardQueryDto } from './dto/list-workflow-board-query.dto';
 import { MoveWorkOrderWorkflowDto } from './dto/move-work-order-workflow.dto';
-import { UpdateWorkOrderColumnDto } from './dto/update-work-order-column.dto';
+import {
+  ReorderWorkOrderColumnsDto,
+  UpdateWorkOrderColumnDto,
+} from './dto/update-work-order-column.dto';
 
-type DefaultColumnSeed = {
-  name: string;
-  mappedStatus: WorkOrderStatus;
-  position: number;
-};
+/** Días que una OT entregada o cancelada sigue visible en el tablero. */
+export const DEFAULT_HIDE_CLOSED_AFTER_DAYS = 3;
 
-const DEFAULT_WORKFLOW_COLUMNS: DefaultColumnSeed[] = [
-  { name: 'Recibido', mappedStatus: WorkOrderStatus.RECEIVED, position: 0 },
-  { name: 'En progreso', mappedStatus: WorkOrderStatus.IN_PROGRESS, position: 1 },
-  { name: 'Esperando repuestos', mappedStatus: WorkOrderStatus.WAITING_PARTS, position: 2 },
-  { name: 'Pendiente reparación', mappedStatus: WorkOrderStatus.PENDING_REPAIR, position: 3 },
-  { name: 'Finalizado', mappedStatus: WorkOrderStatus.DONE, position: 4 },
-  { name: 'Cancelado', mappedStatus: WorkOrderStatus.CANCELLED, position: 5 },
+const OPEN_PURCHASE_LINE_STATUSES: PurchaseRequestStatus[] = [
+  PurchaseRequestStatus.DRAFT,
+  PurchaseRequestStatus.REQUESTED,
+  PurchaseRequestStatus.PARTIALLY_ORDERED,
+  PurchaseRequestStatus.ORDERED,
+  PurchaseRequestStatus.PARTIALLY_RECEIVED,
 ];
+
+const BOARD_INCLUDE = {
+  customer: { select: { id: true, name: true, phone: true } },
+  vehicle: {
+    select: { id: true, plate: true, brand: true, model: true, vin: true },
+  },
+  consent: { select: { id: true } },
+  workOrderServiceLabors: {
+    select: {
+      id: true,
+      status: true,
+      mechanic: { select: { id: true, displayName: true, email: true } },
+    },
+  },
+  timeEntries: {
+    where: { finishedAt: null },
+    select: {
+      id: true,
+      startedAt: true,
+      user: { select: { id: true, displayName: true, email: true } },
+    },
+  },
+  workSlots: {
+    where: {
+      status: { in: [WorkSlotStatus.PLANNED, WorkSlotStatus.IN_PROGRESS] },
+      startAt: { not: null },
+    },
+    orderBy: { startAt: 'asc' },
+    take: 1,
+    select: {
+      id: true,
+      label: true,
+      startAt: true,
+      endAt: true,
+      mechanic: { select: { displayName: true, email: true } },
+    },
+  },
+  stagingAssignments: {
+    where: { releasedAt: null },
+    take: 1,
+    select: {
+      kitStatus: true,
+      needsReview: true,
+      stagingSlot: { select: { id: true, code: true } },
+    },
+  },
+  _count: {
+    select: {
+      purchaseRequestLines: {
+        where: { status: { in: OPEN_PURCHASE_LINE_STATUSES } },
+      },
+    },
+  },
+} satisfies Prisma.WorkOrderInclude;
+
+type BoardWorkOrder = Prisma.WorkOrderGetPayload<{
+  include: typeof BOARD_INCLUDE;
+}>;
+
+export type WorkflowCard = ReturnType<WorkOrderWorkflowService['toCard']>;
+
+function userLabel(user: { displayName: string | null; email: string }) {
+  return user.displayName?.trim() || user.email;
+}
 
 @Injectable()
 export class WorkOrderWorkflowService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly statusService: WorkOrderStatusService,
+  ) {}
 
   async listColumns(tenantId: string) {
-    await this.ensureDefaultColumns(tenantId);
+    await this.statusService.ensureStatusColumns(tenantId);
 
     const columns = await this.prisma.workOrderColumn.findMany({
-      where: TenantPrisma.where(tenantId, { isArchived: false }),
+      where: TenantPrisma.where(tenantId),
       orderBy: { position: 'asc' },
-      include: {
-        _count: {
-          select: {
-            workOrders: true,
-          },
-        },
-      },
     });
+    const counts = await this.prisma.workOrder.groupBy({
+      by: ['status'],
+      where: TenantPrisma.where(tenantId, { invoicedAt: null }),
+      _count: { _all: true },
+    });
+    const countByStatus = new Map(
+      counts.map((row) => [row.status, row._count._all]),
+    );
 
     return columns.map((column) => ({
       id: column.id,
@@ -48,103 +132,64 @@ export class WorkOrderWorkflowService {
       position: column.position,
       isArchived: column.isArchived,
       mappedStatus: column.mappedStatus,
-      count: column._count.workOrders,
+      count: countByStatus.get(column.mappedStatus) ?? 0,
     }));
   }
 
-  async createColumn(tenantId: string, dto: CreateWorkOrderColumnDto) {
-    await this.ensureDefaultColumns(tenantId);
-
-    return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.workOrderColumn.findMany({
-        where: TenantPrisma.where(tenantId),
-        orderBy: { position: 'asc' },
-        select: { id: true, position: true },
-      });
-
-      const insertPosition = this.resolveInsertPosition(existing.length, dto.position);
-
-      if (insertPosition < existing.length) {
-        await tx.workOrderColumn.updateMany({
-          where: TenantPrisma.where(tenantId, { position: { gte: insertPosition } }),
-          data: { position: { increment: 1 } },
-        });
-      }
-
-      const created = await tx.workOrderColumn.create({
-        data: TenantPrisma.createData(tenantId, {
-          name: dto.name.trim(),
-          position: insertPosition,
-          mappedStatus: dto.mappedStatus ?? null,
-        }),
-      });
-
-      return created;
-    });
-  }
-
-  async updateColumn(tenantId: string, id: string, dto: UpdateWorkOrderColumnDto) {
+  async updateColumn(
+    tenantId: string,
+    id: string,
+    dto: UpdateWorkOrderColumnDto,
+  ) {
     const current = await this.prisma.workOrderColumn.findFirst({
       where: TenantPrisma.where(tenantId, { id }),
-      select: { id: true, isArchived: true },
+      select: { id: true },
     });
-
-    if (!current) throw new NotFoundException('Workflow column not found');
-
-    if (dto.isArchived === true) {
-      const count = await this.prisma.workOrder.count({
-        where: TenantPrisma.where(tenantId, { workOrderColumnId: id }),
-      });
-      if (count > 0) {
-        throw new ConflictException('Cannot archive a column with work orders');
-      }
-    }
+    if (!current) throw new NotFoundException('Columna no encontrada');
 
     const data: Prisma.WorkOrderColumnUpdateInput = {};
-    if (dto.name !== undefined) data.name = dto.name.trim();
+    if (dto.name !== undefined) {
+      const name = dto.name.trim();
+      if (!name) throw new BadRequestException('El nombre es obligatorio');
+      data.name = name;
+    }
     if (dto.isArchived !== undefined) data.isArchived = dto.isArchived;
-    if ('mappedStatus' in dto) data.mappedStatus = dto.mappedStatus ?? null;
 
-    return this.prisma.workOrderColumn.update({
-      where: { id },
-      data,
-    });
+    return this.prisma.workOrderColumn.update({ where: { id }, data });
   }
 
-  async deleteColumn(tenantId: string, id: string) {
-    return this.prisma.$transaction(async (tx) => {
-      const column = await tx.workOrderColumn.findFirst({
-        where: TenantPrisma.where(tenantId, { id }),
-        select: { id: true, position: true },
-      });
-
-      if (!column) throw new NotFoundException('Workflow column not found');
-
-      const workOrdersCount = await tx.workOrder.count({
-        where: TenantPrisma.where(tenantId, { workOrderColumnId: id }),
-      });
-      if (workOrdersCount > 0) {
-        throw new ConflictException('Cannot delete a column with work orders');
-      }
-
-      await tx.workOrderColumn.delete({
-        where: { id: column.id },
-      });
-
-      await tx.workOrderColumn.updateMany({
-        where: TenantPrisma.where(tenantId, { position: { gt: column.position } }),
-        data: { position: { decrement: 1 } },
-      });
-
-      return { success: true };
+  async reorderColumns(tenantId: string, dto: ReorderWorkOrderColumnsDto) {
+    await this.statusService.ensureStatusColumns(tenantId);
+    const columns = await this.prisma.workOrderColumn.findMany({
+      where: TenantPrisma.where(tenantId),
+      select: { id: true },
     });
+    const known = new Set(columns.map((c) => c.id));
+    const unique = new Set(dto.columnIds);
+    if (
+      unique.size !== dto.columnIds.length ||
+      dto.columnIds.length !== known.size ||
+      dto.columnIds.some((id) => !known.has(id))
+    ) {
+      throw new BadRequestException(
+        'El orden debe incluir todas las columnas una sola vez',
+      );
+    }
+    await this.prisma.$transaction(
+      dto.columnIds.map((id, position) =>
+        this.prisma.workOrderColumn.updateMany({
+          where: TenantPrisma.where(tenantId, { id }),
+          data: { position },
+        }),
+      ),
+    );
+    return this.listColumns(tenantId);
   }
 
   async getBoard(tenantId: string, query: ListWorkflowBoardQueryDto) {
-    await this.ensureDefaultColumns(tenantId);
-
+    const statusColumns = await this.statusService.ensureStatusColumns(tenantId);
     const columns = await this.prisma.workOrderColumn.findMany({
-      where: TenantPrisma.where(tenantId, { isArchived: false }),
+      where: TenantPrisma.where(tenantId),
       orderBy: { position: 'asc' },
       select: {
         id: true,
@@ -155,202 +200,257 @@ export class WorkOrderWorkflowService {
       },
     });
 
-    if (columns.length === 0) {
-      return { columns: [], cardsByColumn: {} as Record<string, unknown[]> };
-    }
+    const now = new Date();
+    const settings = await this.prisma.tenantSettings.findUnique({
+      where: { tenantId },
+      select: { boardHideClosedAfterDays: true },
+    });
+    const hideAfterDays = settings?.boardHideClosedAfterDays ?? DEFAULT_HIDE_CLOSED_AFTER_DAYS;
+    const closedSince = new Date(now.getTime() - hideAfterDays * 24 * 60 * 60 * 1000);
+    const and: Prisma.WorkOrderWhereInput[] = [
+      // Las OTs facturadas salen del workflow (siguen visibles en Documentos).
+      { invoicedAt: null },
+      // Entregadas y canceladas solo se ven unos días.
+      {
+        OR: [
+          { status: { notIn: CLOSED_WORK_ORDER_STATUSES } },
+          { statusChangedAt: { gte: closedSince } },
+        ],
+      },
+    ];
 
     const search = query.search?.trim();
-    const workOrders = await this.prisma.workOrder.findMany({
-      where: TenantPrisma.where(tenantId, {
-        // Las OTs facturadas salen del workflow (siguen visibles en Documentos).
-        invoicedAt: null,
-        ...(search
-          ? {
-              OR: [
-                { notes: { contains: search, mode: 'insensitive' } },
-                { customerContactName: { contains: search, mode: 'insensitive' } },
-                { customerContactPhone: { contains: search, mode: 'insensitive' } },
-                { vehiclePlateText: { contains: search, mode: 'insensitive' } },
-                { customer: { is: { name: { contains: search, mode: 'insensitive' } } } },
-                { customer: { is: { phone: { contains: search, mode: 'insensitive' } } } },
-                { vehicle: { is: { plate: { contains: search, mode: 'insensitive' } } } },
-                { vehicle: { is: { brand: { contains: search, mode: 'insensitive' } } } },
-                { vehicle: { is: { model: { contains: search, mode: 'insensitive' } } } },
-                { tags: { hasSome: [search] } },
-              ],
-            }
-          : {}),
-      }),
-      include: {
-        customer: { select: { id: true, name: true, phone: true } },
-        vehicle: { select: { id: true, plate: true, brand: true, model: true, vin: true } },
-        consent: { select: { id: true } },
-      },
-      orderBy: { updatedAt: 'desc' },
-    });
-
-    const statusToColumn = new Map(
-      columns
-        .filter((column) => column.mappedStatus)
-        .map((column) => [column.mappedStatus as WorkOrderStatus, column.id]),
-    );
-    const firstColumnId = columns[0]?.id ?? null;
-
-    const cardsByColumn: Record<string, any[]> = {};
-    for (const column of columns) {
-      cardsByColumn[column.id] = [];
+    if (search) {
+      and.push({
+        OR: [
+          { internalNumber: { contains: search, mode: 'insensitive' } },
+          { notes: { contains: search, mode: 'insensitive' } },
+          { customerContactName: { contains: search, mode: 'insensitive' } },
+          { customerContactPhone: { contains: search, mode: 'insensitive' } },
+          { vehiclePlateText: { contains: search, mode: 'insensitive' } },
+          { customer: { is: { name: { contains: search, mode: 'insensitive' } } } },
+          { customer: { is: { phone: { contains: search, mode: 'insensitive' } } } },
+          { vehicle: { is: { plate: { contains: search, mode: 'insensitive' } } } },
+          { vehicle: { is: { brand: { contains: search, mode: 'insensitive' } } } },
+          { vehicle: { is: { model: { contains: search, mode: 'insensitive' } } } },
+          { tags: { hasSome: [search] } },
+        ],
+      });
+    }
+    if (query.priority?.length) {
+      and.push({ priority: { in: query.priority } });
+    }
+    if (query.tag) {
+      and.push({ tags: { has: query.tag } });
+    }
+    if (query.mechanicId) {
+      and.push({
+        OR: [
+          { workOrderServiceLabors: { some: { mechanicId: query.mechanicId } } },
+          {
+            workSlots: {
+              some: {
+                mechanicId: query.mechanicId,
+                status: { in: [WorkSlotStatus.PLANNED, WorkSlotStatus.IN_PROGRESS] },
+              },
+            },
+          },
+        ],
+      });
+    }
+    if (query.onSite === 'true') {
+      and.push({
+        checkedInAt: { not: null },
+        checkedOutAt: null,
+        status: { notIn: CLOSED_WORK_ORDER_STATUSES },
+      });
+    }
+    if (query.overdue === 'true') {
+      and.push({
+        promisedAt: { lt: now },
+        status: { notIn: FINISHED_WORK_ORDER_STATUSES },
+      });
     }
 
-    for (const order of workOrders) {
-      const resolvedColumnId =
-        order.workOrderColumnId ??
-        statusToColumn.get(order.status) ??
-        firstColumnId;
+    const workOrders = await this.prisma.workOrder.findMany({
+      where: TenantPrisma.where(tenantId, { AND: and }),
+      include: BOARD_INCLUDE,
+    });
 
-      if (!resolvedColumnId || !(resolvedColumnId in cardsByColumn)) continue;
+    const cards = workOrders
+      .map((order) => this.toCard(order, statusColumns, now))
+      .sort(compareCards);
 
-      cardsByColumn[resolvedColumnId].push({
-        id: order.id,
-        internalNumber: order.internalNumber,
-        status: order.status,
-        workOrderColumnId: resolvedColumnId,
-        priority: order.priority,
-        tags: order.tags,
-        tagColors: order.tagColors,
-        km: order.km,
-        consentGiven: Boolean(order.consent),
-        notes: order.notes,
-        customerContactName: order.customerContactName,
-        customerContactPhone: order.customerContactPhone,
-        vehiclePlateText: order.vehiclePlateText,
-        createdAt: order.createdAt,
-        updatedAt: order.updatedAt,
-        customer: order.customer
-          ? {
-              id: order.customer.id,
-              name: order.customer.name,
-              phone: order.customer.phone,
-            }
-          : null,
-        vehicle: order.vehicle
-          ? {
-              id: order.vehicle.id,
-              plate: order.vehicle.plate,
-              brand: order.vehicle.brand,
-              model: order.vehicle.model,
-              vin: order.vehicle.vin,
-            }
-          : null,
-      });
+    const cardsByColumn: Record<string, WorkflowCard[]> = {};
+    for (const column of columns) cardsByColumn[column.id] = [];
+    for (const card of cards) {
+      if (card.workOrderColumnId && card.workOrderColumnId in cardsByColumn) {
+        cardsByColumn[card.workOrderColumnId].push(card);
+      }
     }
 
     return { columns, cardsByColumn };
   }
 
-  async moveWorkOrder(tenantId: string, dto: MoveWorkOrderWorkflowDto) {
-    return this.prisma.$transaction(async (tx) => {
-      const workOrder = await tx.workOrder.findFirst({
-        where: TenantPrisma.where(tenantId, { id: dto.workOrderId }),
-        select: {
-          id: true,
-          workOrderColumnId: true,
-          invoicedAt: true,
-        },
-      });
-      if (!workOrder) throw new NotFoundException('Work order not found');
-      if (workOrder.invoicedAt) {
-        throw new ConflictException(WORK_ORDER_INVOICED_MESSAGE);
-      }
-
-      const toColumn = await tx.workOrderColumn.findFirst({
-        where: TenantPrisma.where(tenantId, { id: dto.toColumnId, isArchived: false }),
-        select: {
-          id: true,
-          mappedStatus: true,
-        },
-      });
-      if (!toColumn) throw new NotFoundException('Destination column not found');
-
-      if (dto.fromColumnId && workOrder.workOrderColumnId !== dto.fromColumnId) {
-        throw new ConflictException('Work order column changed. Refresh the board and try again.');
-      }
-
-      if (workOrder.workOrderColumnId === toColumn.id) {
-        return { success: true, changed: false };
-      }
-
-      const data: { workOrderColumnId: string; status?: WorkOrderStatus } = {
-        workOrderColumnId: toColumn.id,
-      };
-      if (toColumn.mappedStatus) {
-        data.status = toColumn.mappedStatus;
-      }
-
-      const result = await tx.workOrder.updateMany({
-        where: TenantPrisma.where(tenantId, { id: dto.workOrderId }),
-        data,
-      });
-
-      if (result.count === 0) {
-        throw new NotFoundException('Work order not found');
-      }
-
-      return { success: true, changed: true };
-    });
-  }
-
-  private resolveInsertPosition(length: number, position?: number) {
-    if (position === undefined || Number.isNaN(position)) return length;
-    if (position < 0) return 0;
-    if (position > length) return length;
-    return position;
-  }
-
-  private async ensureDefaultColumns(tenantId: string) {
-    const count = await this.prisma.workOrderColumn.count({
-      where: TenantPrisma.where(tenantId),
-    });
-
-    if (count > 0) return;
-
-    try {
-      await this.prisma.workOrderColumn.createMany({
-        data: DEFAULT_WORKFLOW_COLUMNS.map((column) =>
-          TenantPrisma.createData(tenantId, {
-            id: this.defaultColumnId(tenantId, column.mappedStatus),
-            name: column.name,
-            position: column.position,
-            mappedStatus: column.mappedStatus,
-          }),
-        ),
-      });
-    } catch {
-      // Another request may have created the defaults concurrently.
-    }
-
-    const createdColumns = await this.prisma.workOrderColumn.findMany({
-      where: TenantPrisma.where(tenantId),
+  async moveWorkOrder(
+    tenantId: string,
+    dto: MoveWorkOrderWorkflowDto,
+    actor: { userId: string; role: string },
+  ) {
+    const toColumn = await this.prisma.workOrderColumn.findFirst({
+      where: TenantPrisma.where(tenantId, { id: dto.toColumnId }),
       select: { id: true, mappedStatus: true },
     });
+    if (!toColumn) throw new NotFoundException('Columna de destino no encontrada');
 
-    const statusToColumnId = new Map(
-      createdColumns
-        .filter((column) => column.mappedStatus)
-        .map((column) => [column.mappedStatus as WorkOrderStatus, column.id]),
-    );
-
-    for (const [status, columnId] of statusToColumnId.entries()) {
-      await this.prisma.workOrder.updateMany({
-        where: TenantPrisma.where(tenantId, {
-          status,
-          workOrderColumnId: null,
-        }),
-        data: { workOrderColumnId: columnId },
+    let expectedFromStatus: WorkOrderStatus | undefined;
+    if (dto.fromColumnId) {
+      const fromColumn = await this.prisma.workOrderColumn.findFirst({
+        where: TenantPrisma.where(tenantId, { id: dto.fromColumnId }),
+        select: { mappedStatus: true },
       });
+      if (!fromColumn) {
+        throw new ConflictException(
+          'El tablero ha cambiado. Actualiza la vista e inténtalo de nuevo.',
+        );
+      }
+      expectedFromStatus = fromColumn.mappedStatus;
     }
+
+    const isAdmin = actor.role === 'ADMIN' || actor.role === 'SUPERADMIN';
+    const result = await this.statusService.changeStatus({
+      tenantId,
+      workOrderId: dto.workOrderId,
+      toStatus: toColumn.mappedStatus,
+      source: WorkOrderStatusChangeSource.BOARD,
+      userId: actor.userId,
+      reason: dto.reason,
+      force: Boolean(dto.force && isAdmin),
+      expectedFromStatus,
+    });
+
+    return { success: true, changed: result.changed, status: result.toStatus };
   }
 
-  private defaultColumnId(tenantId: string, status: WorkOrderStatus) {
-    return `workflow:${tenantId}:${status}`;
+  toCard(
+    order: BoardWorkOrder,
+    statusColumns: Map<WorkOrderStatus, string>,
+    now: Date,
+  ) {
+    const labors = order.workOrderServiceLabors.filter(
+      (labor) => labor.status !== WorkOrderServiceLaborStatus.CANCELLED,
+    );
+    const doneLabors = labors.filter(
+      (labor) => labor.status === WorkOrderServiceLaborStatus.DONE,
+    ).length;
+    const mechanics = new Map<string, { id: string; name: string }>();
+    for (const labor of labors) {
+      if (labor.mechanic) {
+        mechanics.set(labor.mechanic.id, {
+          id: labor.mechanic.id,
+          name: userLabel(labor.mechanic),
+        });
+      }
+    }
+    const activeTimers = order.timeEntries.map((entry) => ({
+      id: entry.id,
+      startedAt: entry.startedAt,
+      userId: entry.user.id,
+      userName: userLabel(entry.user),
+    }));
+    const staging = order.stagingAssignments[0] ?? null;
+    const nextSlot = order.workSlots[0] ?? null;
+    const isFinished = FINISHED_WORK_ORDER_STATUSES.includes(order.status);
+
+    return {
+      id: order.id,
+      internalNumber: order.internalNumber,
+      title: order.title,
+      status: order.status,
+      workOrderColumnId: statusColumns.get(order.status) ?? null,
+      priority: order.priority,
+      tags: order.tags,
+      tagColors: order.tagColors,
+      km: order.km,
+      consentGiven: Boolean(order.consent),
+      notes: order.notes,
+      customerContactName: order.customerContactName,
+      customerContactPhone: order.customerContactPhone,
+      vehiclePlateText: order.vehiclePlateText,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+      statusChangedAt: order.statusChangedAt,
+      promisedAt: order.promisedAt,
+      checkedInAt: order.checkedInAt,
+      checkedOutAt: order.checkedOutAt,
+      isOnSite:
+        Boolean(order.checkedInAt) &&
+        !order.checkedOutAt &&
+        !CLOSED_WORK_ORDER_STATUSES.includes(order.status),
+      isOverdue:
+        Boolean(order.promisedAt) &&
+        !isFinished &&
+        order.promisedAt!.getTime() < now.getTime(),
+      estimatedMinutes: order.estimatedMinutes,
+      workedMinutes: order.workedMinutes,
+      laborProgress: { done: doneLabors, total: labors.length },
+      mechanics: [...mechanics.values()],
+      activeTimers,
+      pendingPurchaseLines: order._count.purchaseRequestLines,
+      nextSlot: nextSlot
+        ? {
+            id: nextSlot.id,
+            label: nextSlot.label,
+            startAt: nextSlot.startAt,
+            endAt: nextSlot.endAt,
+            mechanicName: nextSlot.mechanic ? userLabel(nextSlot.mechanic) : null,
+          }
+        : null,
+      shelf: staging
+        ? {
+            code: staging.stagingSlot.code,
+            kitStatus: staging.kitStatus,
+            needsReview: staging.needsReview,
+          }
+        : null,
+      customer: order.customer
+        ? {
+            id: order.customer.id,
+            name: order.customer.name,
+            phone: order.customer.phone,
+          }
+        : null,
+      vehicle: order.vehicle
+        ? {
+            id: order.vehicle.id,
+            plate: order.vehicle.plate,
+            brand: order.vehicle.brand,
+            model: order.vehicle.model,
+            vin: order.vehicle.vin,
+          }
+        : null,
+    };
   }
+}
+
+type CardSortable = {
+  priority: keyof typeof WORK_ORDER_PRIORITY_RANK;
+  promisedAt: Date | null;
+  statusChangedAt: Date;
+  status: WorkOrderStatus;
+};
+
+/** Prioridad → fecha prometida más cercana → más tiempo en el estado. */
+export function compareCards(a: CardSortable, b: CardSortable) {
+  const byStatus =
+    WORK_ORDER_STATUS_ORDER.indexOf(a.status) -
+    WORK_ORDER_STATUS_ORDER.indexOf(b.status);
+  if (byStatus !== 0) return byStatus;
+  const byPriority =
+    WORK_ORDER_PRIORITY_RANK[b.priority] - WORK_ORDER_PRIORITY_RANK[a.priority];
+  if (byPriority !== 0) return byPriority;
+  const aPromised = a.promisedAt?.getTime() ?? Number.POSITIVE_INFINITY;
+  const bPromised = b.promisedAt?.getTime() ?? Number.POSITIVE_INFINITY;
+  if (aPromised !== bPromised) return aPromised - bPromised;
+  return a.statusChangedAt.getTime() - b.statusChangedAt.getTime();
 }

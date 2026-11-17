@@ -105,6 +105,7 @@ export class WorkOrderServicesService {
           description: template.description,
           note: null,
           status: 'DRAFT',
+          serviceTemplateId: template.id,
           tags: [],
           position,
           estimatedMinutes: template.labors.reduce(

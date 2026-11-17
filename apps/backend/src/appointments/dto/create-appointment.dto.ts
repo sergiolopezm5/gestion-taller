@@ -1,19 +1,29 @@
-import { AppointmentStatus } from '@prisma/client';
+import { AppointmentStatus, EstimateSource, WorkOrderPriority } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
+import { WorkSlotInputDto } from '../../work-slots/dto/work-slots.dto';
 
 export class AppointmentJobInputDto {
+  /** Trabajo que ya existía (al editar): conserva su planificación. */
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
   @IsString()
   @MaxLength(200)
   name: string;
@@ -31,18 +41,46 @@ export class AppointmentJobInputDto {
   @IsInt()
   @Min(0)
   position?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  requiresBay?: boolean;
+
+  @IsOptional()
+  @IsEnum(EstimateSource)
+  estimateSource?: EstimateSource;
+
+  @IsOptional()
+  @IsIn(['high', 'medium', 'low'])
+  estimateConfidence?: 'high' | 'medium' | 'low';
+
+  /** Estimación aceptada (para medir la precisión). */
+  @IsOptional()
+  @IsUUID()
+  estimateId?: string;
 }
 
 export class CreateAppointmentDto {
   @IsOptional()
   @IsString()
-  resourceId?: string;
+  sourceCalendarEventId?: string;
 
-  @IsDateString()
-  startAt: string;
+  /** Cita de continuación de una OT existente (p. ej. reparación tras la diagnosis). */
+  @IsOptional()
+  @IsUUID()
+  workOrderId?: string;
 
+  /**
+   * Inicio del slot principal cuando no se envían `slots` (compatibilidad):
+   * se crea un único slot con la duración total de los trabajos.
+   */
+  @IsOptional()
   @IsDateString()
-  endAt: string;
+  startAt?: string;
+
+  @IsOptional()
+  @IsDateString()
+  endAt?: string;
 
   @IsOptional()
   @IsString()
@@ -86,4 +124,32 @@ export class CreateAppointmentDto {
   @ValidateNested({ each: true })
   @Type(() => AppointmentJobInputDto)
   jobs: AppointmentJobInputDto[];
+
+  /** Franjas de trabajo. La primera es el slot principal (llegada del vehículo). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => WorkSlotInputDto)
+  slots?: WorkSlotInputDto[];
+}
+
+export class ReceiveAppointmentPlanningDto {
+  @IsOptional()
+  @IsEnum(WorkOrderPriority)
+  priority?: WorkOrderPriority;
+
+  @IsOptional()
+  @IsDateString()
+  promisedAt?: string | null;
+}
+
+/** "En otra visita": pasar estos trabajos a una cita nueva, sin fecha. */
+export class SplitAppointmentJobsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @IsUUID('all', { each: true })
+  jobIds: string[];
 }

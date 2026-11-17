@@ -1,3 +1,4 @@
+import { validateWeeklySchedule } from '../capacity/weekly-schedule';
 import {
   BadRequestException,
   ConflictException,
@@ -7,7 +8,7 @@ import {
 } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
-import { Role, WorkOrderCardMode, WorkflowViewMode } from '@prisma/client';
+import { Prisma, Role, WorkOrderCardMode, WorkflowViewMode } from '@prisma/client';
 import { UpdateWorkOrderCardPrefsDto } from './dto/update-work-order-card-prefs.dto';
 import { UpdateWorkflowUiPrefsDto } from './dto/update-workflow-ui-prefs.dto';
 import { CreateTenantUserDto } from './dto/create-tenant-user.dto';
@@ -41,7 +42,7 @@ const DEFAULT_WORK_ORDER_CARD_PREFS = {
 } as const;
 
 const DEFAULT_WORKFLOW_UI_PREFS = {
-  workflowViewMode: WorkflowViewMode.COLUMNS,
+  workflowViewMode: WorkflowViewMode.TODAY,
   workflowListVisibleColumns: [
     'orderId',
     'customerName',
@@ -75,6 +76,18 @@ const HISTORICAL_USER_REFERENCE_MESSAGES = {
     'No se puede eliminar el usuario porque tiene inspecciones completadas.',
 } as const;
 
+const TENANT_USER_SELECT = {
+  id: true,
+  email: true,
+  displayName: true,
+  role: true,
+  createdAt: true,
+  isSchedulable: true,
+  calendarColor: true,
+  productivityPercent: true,
+  weeklySchedule: true,
+} satisfies Prisma.UserSelect;
+
 @Injectable()
 export class UsersService {
   constructor(private prisma: PrismaService) {}
@@ -103,16 +116,30 @@ export class UsersService {
     });
   }
 
+  private planningData(
+    dto: Pick<
+      UpdateTenantUserDto,
+      'isSchedulable' | 'calendarColor' | 'productivityPercent' | 'weeklySchedule'
+    >,
+  ) {
+    return {
+      isSchedulable: dto.isSchedulable,
+      calendarColor:
+        dto.calendarColor === undefined ? undefined : dto.calendarColor?.toUpperCase() ?? null,
+      productivityPercent: dto.productivityPercent,
+      weeklySchedule:
+        dto.weeklySchedule === undefined
+          ? undefined
+          : dto.weeklySchedule === null
+            ? Prisma.DbNull
+            : (validateWeeklySchedule(dto.weeklySchedule) as Prisma.InputJsonValue),
+    };
+  }
+
   async listTenantUsers(tenantId: string) {
     return this.prisma.user.findMany({
       where: { tenantId },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        role: true,
-        createdAt: true,
-      },
+      select: TENANT_USER_SELECT,
       orderBy: [{ role: 'asc' }, { email: 'asc' }],
     });
   }
@@ -129,14 +156,11 @@ export class UsersService {
         password: passwordHash,
         tenantId,
         role: dto.role,
+        ...this.planningData(dto),
+        // Por defecto los mecánicos reciben trabajo en la agenda.
+        isSchedulable: dto.isSchedulable ?? dto.role === Role.MECHANIC,
       },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        role: true,
-        createdAt: true,
-      },
+      select: TENANT_USER_SELECT,
     });
   }
 
@@ -168,14 +192,9 @@ export class UsersService {
             ? undefined
             : dto.displayName.trim() || null,
         role: dto.role,
+        ...this.planningData(dto),
       },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        role: true,
-        createdAt: true,
-      },
+      select: TENANT_USER_SELECT,
     });
   }
 
@@ -223,15 +242,20 @@ export class UsersService {
     return this.prisma.user.findMany({
       where: {
         tenantId,
-        role: { in: [Role.SUPERADMIN, Role.ADMIN, Role.MECHANIC] },
+        OR: [
+          { isSchedulable: true },
+          { role: { in: [Role.SUPERADMIN, Role.ADMIN, Role.MECHANIC] } },
+        ],
       },
       select: {
         id: true,
         email: true,
         displayName: true,
         role: true,
+        isSchedulable: true,
+        calendarColor: true,
       },
-      orderBy: [{ role: 'asc' }, { email: 'asc' }],
+      orderBy: [{ isSchedulable: 'desc' }, { displayName: 'asc' }, { email: 'asc' }],
     });
   }
 

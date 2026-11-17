@@ -26,7 +26,7 @@ export class WorkOrderLaborsController {
   constructor(private readonly workOrderServicesService: WorkOrderServicesService) {}
 
   @Get()
-  @Roles('ADMIN', 'MECHANIC')
+  @Roles('ADMIN', 'MECHANIC', 'RECEPTIONIST', 'ADMINISTRATION')
   list(@TenantId() tenantId: string, @Param('workOrderId') workOrderId: string) {
     return this.workOrderServicesService.listWorkOrderLabors(tenantId, workOrderId);
   }

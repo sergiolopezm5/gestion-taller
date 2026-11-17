@@ -8,6 +8,10 @@ export class StartOwnEntryDto {
   workOrderServiceId: string;
 
   @IsOptional()
+  @IsUUID()
+  workOrderServiceLaborId?: string;
+
+  @IsOptional()
   @IsString()
   notes?: string;
 }

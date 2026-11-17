@@ -1,9 +1,9 @@
 import { AppointmentStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  IsDateString,
   IsEnum,
   IsOptional,
   IsString,
@@ -11,21 +11,11 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { SlotSyncItemDto } from '../../work-slots/dto/work-slots.dto';
 import { AppointmentJobInputDto } from './create-appointment.dto';
 
+/** Datos de la cita y, opcionalmente, la lista completa de sus visitas. */
 export class UpdateAppointmentDto {
-  @IsOptional()
-  @IsString()
-  resourceId?: string;
-
-  @IsOptional()
-  @IsDateString()
-  startAt?: string;
-
-  @IsOptional()
-  @IsDateString()
-  endAt?: string;
-
   @IsOptional()
   @ValidateIf((_obj, value) => value !== undefined && value !== null)
   @IsString()
@@ -66,13 +56,23 @@ export class UpdateAppointmentDto {
   notes?: string | null;
 
   @IsOptional()
-  @IsEnum(AppointmentStatus)
-  status?: AppointmentStatus;
-
-  @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => AppointmentJobInputDto)
   jobs?: AppointmentJobInputDto[];
+
+  /** Lista completa de visitas (con `id` las existentes). Si no llega, no se tocan. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => SlotSyncItemDto)
+  slots?: SlotSyncItemDto[];
+}
+
+export class UpdateAppointmentStatusDto {
+  @IsEnum(AppointmentStatus)
+  status: AppointmentStatus;
 }

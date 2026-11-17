@@ -32,7 +32,7 @@ export class WorkOrderInspectionsController {
   ) {}
 
   @Get()
-  @Roles('ADMIN', 'MECHANIC')
+  @Roles('ADMIN', 'MECHANIC', 'RECEPTIONIST', 'ADMINISTRATION')
   list(
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
@@ -152,7 +152,7 @@ export class WorkOrderInspectionsController {
   }
 
   @Get(':inspectionId/summary')
-  @Roles('ADMIN', 'MECHANIC')
+  @Roles('ADMIN', 'MECHANIC', 'RECEPTIONIST', 'ADMINISTRATION')
   getSummary(
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,

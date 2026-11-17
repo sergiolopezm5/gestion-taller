@@ -25,6 +25,11 @@ model Tenant {
   vehicles                          Vehicle[]
   workorders                        WorkOrder[]
   workOrderColumns                  WorkOrderColumn[]
+  workOrderStatusHistory            WorkOrderStatusHistory[]
+  bays                              Bay[]
+  workSlots                         WorkSlot[]
+  displayScreens                    DisplayScreen[]
+  jobEstimates                      JobEstimate[]
   userWorkOrderCardPrefs            UserWorkOrderCardPrefs[]
   timeEntries                       TimeEntry[]
   settings                          TenantSettings?
@@ -67,10 +72,15 @@ model Tenant {
   workOrderServices                 WorkOrderService[]
   workOrderServiceLabors            WorkOrderServiceLabor[]
   scheduleResources                 ScheduleResource[]
-  scheduleSlots                     ScheduleSlot[]
   appointments                      Appointment[]
   appointmentJobs                   AppointmentJob[]
+  calendarIntegrations              CalendarIntegration[]
+  calendarIntegrationCalendars      CalendarIntegrationCalendar[]
+  agendaEvents                      AgendaEvent[]
   workOrderConsents                 WorkOrderConsent[]
+  workshopBoardDays                 WorkshopBoardDay[]
+  stagingSlots                      StagingSlot[]
+  workOrderStagingAssignments       WorkOrderStagingAssignment[]
 }
 
 model User {
@@ -82,14 +92,27 @@ model User {
   tenantId    String
   tenant      Tenant  @relation(fields: [tenantId], references: [id])
 
-  timeEntries                   TimeEntry[]
-  appointmentsCreated           Appointment[]
-  workOrderCardPrefs            UserWorkOrderCardPrefs[]
-  dashboardPrefs                 UserDashboardPrefs[]
-  workOrderServiceLabors        WorkOrderServiceLabor[]
-  completedWorkOrderInspections WorkOrderInspection[]
+  timeEntries                       TimeEntry[]
+  appointmentsCreated               Appointment[]
+  workOrderCardPrefs                UserWorkOrderCardPrefs[]
+  dashboardPrefs                    UserDashboardPrefs[]
+  workOrderServiceLabors            WorkOrderServiceLabor[]      @relation("LaborMechanic")
+  completedServiceLabors            WorkOrderServiceLabor[]      @relation("LaborCompletedBy")
+  stagingPickups                    WorkOrderStagingAssignment[] @relation("StagingPickupBy")
+  completedWorkOrderInspections     WorkOrderInspection[]
   completedWorkOrderInspectionItems WorkOrderInspectionItem[]
-  capturedWorkOrderConsents     WorkOrderConsent[]
+  capturedWorkOrderConsents         WorkOrderConsent[]
+  workOrderStatusChanges            WorkOrderStatusHistory[]
+  workSlots                         WorkSlot[]                   @relation("WorkSlotMechanic")
+  createdWorkSlots                  WorkSlot[]                   @relation("WorkSlotCreatedBy")
+  agendaEvents                      AgendaEvent[]
+
+  // Planificación: solo los usuarios planificables reciben trabajo en la agenda.
+  isSchedulable       Boolean @default(false)
+  calendarColor       String?
+  productivityPercent Int     @default(100)
+  /// Horario propio por día ISO (1=lunes). null = horario del taller.
+  weeklySchedule      Json?
 
   createdAt DateTime @default(now())
 }
@@ -154,12 +177,12 @@ model Vehicle {
   plate               String
   brand               String?
   model               String?
-  vin                 String?   // número de bastidor
+  vin                 String? // número de bastidor
   year                Int?
   color               String?
   fuelType            FuelType?
   engineCc            Int?
-  engineType          String?   // tipo/clave motor (ej. "N47D20C", "1.6 TDI")
+  engineType          String? // tipo/clave motor (ej. "N47D20C", "1.6 TDI")
   notes               String?
   itvExpiryDate       DateTime?
   insuranceExpiryDate DateTime?
@@ -191,11 +214,19 @@ model Vehicle {
 
 enum WorkOrderStatus {
   RECEIVED
-  IN_PROGRESS
+  PENDING_APPROVAL
   WAITING_PARTS
   PENDING_REPAIR
+  IN_PROGRESS
   DONE
+  DELIVERED
   CANCELLED
+}
+
+enum WorkOrderStatusChangeSource {
+  MANUAL
+  BOARD
+  AUTO
 }
 
 enum WorkOrderPriority {
@@ -211,6 +242,7 @@ enum WorkOrderCardMode {
 }
 
 enum WorkflowViewMode {
+  TODAY
   COLUMNS
   LIST
 }
@@ -221,15 +253,17 @@ enum WorkOrderConsentCaptureMethod {
 }
 
 model WorkOrder {
-  id                String  @id @default(uuid())
-  internalNumber    String
-  tenantId          String
-  customerId        String?
-  vehicleId         String?
+  id                   String  @id @default(uuid())
+  internalNumber       String
+  tenantId             String
+  customerId           String?
+  vehicleId            String?
   customerContactName  String?
   customerContactPhone String?
   vehiclePlateText     String?
-  workOrderColumnId String?
+  workOrderColumnId    String?
+  /// Título visible en el kanban (opcional; si falta se muestra la matrícula).
+  title                String?
 
   status    WorkOrderStatus   @default(RECEIVED)
   priority  WorkOrderPriority @default(NORMAL)
@@ -237,12 +271,12 @@ model WorkOrder {
   tagColors Json              @default("{}")
 
   // Datos de recepción
-  km        Int?
-  fuelLevel Int? // 0..100 (por ahora entero)
-  notes     String?
-  estimatedMinutes Int @default(0)
-  workedMinutes    Int @default(0)
-  billedMinutes    Int @default(0)
+  km               Int?
+  fuelLevel        Int? // 0..100 (por ahora entero)
+  notes            String?
+  estimatedMinutes Int     @default(0)
+  workedMinutes    Int     @default(0)
+  billedMinutes    Int     @default(0)
 
   // Consentimiento (simple MVP)
   consentGiven Boolean @default(false)
@@ -251,6 +285,12 @@ model WorkOrder {
   invoicedAt       DateTime?
   invoiceNumber    String?
   invoicedByUserId String?
+
+  // Ciclo de vida / planificación
+  promisedAt      DateTime? // fecha y hora comprometida con el cliente
+  checkedInAt     DateTime? // entrada del vehículo en el taller
+  checkedOutAt    DateTime? // entrega del vehículo al cliente
+  statusChangedAt DateTime  @default(now())
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -277,9 +317,12 @@ model WorkOrder {
   supplierReturns        SupplierReturn[]
   supplierReturnLines    SupplierReturnLine[]
   appointments           Appointment[]
+  stagingAssignments     WorkOrderStagingAssignment[]
+  statusHistory          WorkOrderStatusHistory[]
+  workSlots              WorkSlot[]
 
-  @@index([tenantId])
   @@unique([tenantId, internalNumber])
+  @@index([tenantId])
   @@index([tenantId, status])
   @@index([tenantId, workOrderColumnId])
   @@index([tenantId, vehicleId])
@@ -310,23 +353,43 @@ model WorkOrderConsent {
   @@index([tenantId, capturedByUserId])
 }
 
+// Una columna por estado: el estado de la OT es la fuente de verdad y la
+// columna solo aporta nombre visible, orden y visibilidad (isArchived = oculta).
 model WorkOrderColumn {
-  id           String           @id @default(uuid())
+  id           String          @id @default(uuid())
   tenantId     String
   name         String
   position     Int
-  isArchived   Boolean          @default(false)
-  mappedStatus WorkOrderStatus?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  isArchived   Boolean         @default(false)
+  mappedStatus WorkOrderStatus
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
 
   tenant     Tenant      @relation(fields: [tenantId], references: [id])
   workOrders WorkOrder[]
 
+  @@unique([tenantId, mappedStatus])
   @@index([tenantId])
   @@index([tenantId, position])
   @@index([tenantId, isArchived])
-  @@index([tenantId, mappedStatus])
+}
+
+model WorkOrderStatusHistory {
+  id          String                      @id @default(uuid())
+  tenantId    String
+  workOrderId String
+  fromStatus  WorkOrderStatus?
+  toStatus    WorkOrderStatus
+  source      WorkOrderStatusChangeSource @default(MANUAL)
+  reason      String?
+  userId      String?
+  createdAt   DateTime                    @default(now())
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  workOrder WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, workOrderId, createdAt])
 }
 
 model UserWorkOrderCardPrefs {
@@ -366,25 +429,31 @@ model UserDashboardPrefs {
 }
 
 model TimeEntry {
-  id                 String    @id @default(uuid())
-  tenantId           String
-  workOrderId        String
-  userId             String
-  workOrderServiceId String?
-  startedAt          DateTime
-  finishedAt         DateTime?
-  notes              String?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  id                      String    @id @default(uuid())
+  tenantId                String
+  workOrderId             String
+  userId                  String
+  workOrderServiceId      String?
+  workOrderServiceLaborId String?
+  workSlotId              String?
+  startedAt               DateTime
+  finishedAt              DateTime?
+  notes                   String?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
 
-  tenant           Tenant            @relation(fields: [tenantId], references: [id])
-  workOrder        WorkOrder         @relation(fields: [workOrderId], references: [id])
-  user             User              @relation(fields: [userId], references: [id])
-  workOrderService WorkOrderService? @relation(fields: [workOrderServiceId], references: [id])
+  tenant                Tenant                 @relation(fields: [tenantId], references: [id])
+  workOrder             WorkOrder              @relation(fields: [workOrderId], references: [id])
+  user                  User                   @relation(fields: [userId], references: [id])
+  workOrderService      WorkOrderService?      @relation(fields: [workOrderServiceId], references: [id])
+  workOrderServiceLabor WorkOrderServiceLabor? @relation(fields: [workOrderServiceLaborId], references: [id])
+  workSlot              WorkSlot?              @relation(fields: [workSlotId], references: [id], onDelete: SetNull)
 
   @@index([tenantId])
+  @@index([tenantId, workSlotId])
   @@index([tenantId, workOrderId])
   @@index([tenantId, workOrderServiceId])
+  @@index([tenantId, workOrderServiceLaborId])
   @@index([tenantId, userId])
   @@index([tenantId, finishedAt])
   @@index([tenantId, startedAt])
@@ -395,6 +464,14 @@ enum AgendaMode {
   MECHANICS
   BAYS
   MIXED
+}
+
+/// Qué hace la colocación automática con un trabajo que no cabe entero antes de un descanso.
+enum BreakPolicy {
+  /// Llevarlo al siguiente tramo donde quepa entero.
+  MOVE_TO_NEXT_SPAN
+  /// Empezarlo antes del descanso y terminarlo después.
+  SPLIT_ACROSS_BREAK
 }
 
 enum CapacityMode {
@@ -414,6 +491,52 @@ enum AppointmentStatus {
   COMPLETED
   CANCELLED
   NO_SHOW
+}
+
+enum CalendarIntegrationProvider {
+  ICLOUD
+}
+
+enum CalendarIntegrationStatus {
+  CONNECTED
+  ERROR
+  DISABLED
+}
+
+enum AgendaEventSource {
+  INTERNAL
+  ICLOUD
+}
+
+enum AgendaEventType {
+  WORK
+  MEDICAL
+  COURSE
+  ABSENCE
+  PERSONAL
+  CLOSURE
+  OTHER
+}
+
+enum BayType {
+  LIFT
+  PIT
+  BOX
+  OTHER
+}
+
+enum WorkSlotStatus {
+  UNSCHEDULED
+  PLANNED
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+enum WorkSlotWaitingReason {
+  PARTS
+  APPROVAL
+  OTHER
 }
 
 enum InspectionRating {
@@ -440,10 +563,33 @@ model TenantSettings {
   defaultDailyCapacityMinutes Int?
   trackInventory              Boolean      @default(true)
   allowNegativeStock          Boolean      @default(false)
+  timeZone                    String       @default("Europe/Madrid")
+  /// Horario del taller por día ISO (1=lunes): [{ "start": "08:00", "end": "13:00" }, …]
+  weeklySchedule              Json?
+  /// Modo capacidad global: trabajos que el taller puede hacer a la vez.
+  parallelCapacity            Int          @default(2)
+  /// Colocar automáticamente citas y trabajos en el mejor hueco.
+  autoPlanEnabled             Boolean      @default(true)
+  breakPolicy                 BreakPolicy  @default(MOVE_TO_NEXT_SPAN)
+  /// Días que una OT entregada/cancelada sigue visible en el tablero.
+  boardHideClosedAfterDays    Int          @default(3)
+  tvShowCustomerName          Boolean      @default(false)
+  tvRotationSeconds           Int          @default(15)
+  /// Estimación de tiempos con IA (plan gratuito en la nube). NONE = solo histórico.
+  aiProvider                  AiProvider   @default(NONE)
+  aiModel                     String?
+  /// Solo para proveedores compatibles con OpenAI (Groq, OpenRouter…).
+  aiBaseUrl                   String?
+  aiApiKeyEncrypted           String?
+  aiApiKeyIv                  String?
+  aiApiKeyAuthTag             String?
+  aiApiKeyPreview             String?
+  brandColor                  String       @default("#2575FF")
+  ctaColor                    String       @default("#2575FF")
 
   // Funcionalidades de pago (habilitadas por tenant desde el panel SaaS; activadas por el ADMIN del taller)
-  plateLookupAllowed          Boolean      @default(false)
-  plateLookupEnabled          Boolean      @default(true)
+  plateLookupAllowed Boolean @default(false)
+  plateLookupEnabled Boolean @default(true)
 
   // Datos de empresa (para órdenes de reparación y facturas)
   companyName       String?
@@ -455,7 +601,7 @@ model TenantSettings {
   companyPhone      String?
   companyEmail      String?
   companyLogoUrl    String?
-  defaultIvaPercent Decimal  @default(21.00) @db.Decimal(5, 2)
+  defaultIvaPercent Decimal @default(21.00) @db.Decimal(5, 2)
   invoiceFooterText String?
 
   createdAt DateTime @default(now())
@@ -476,83 +622,298 @@ model ScheduleResource {
   createdAt DateTime             @default(now())
   updatedAt DateTime             @updatedAt
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id])
-  scheduleSlots ScheduleSlot[]
-  appointments  Appointment[]
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  appointments Appointment[]
 
   @@unique([tenantId, type, refId])
   @@index([tenantId])
   @@index([tenantId, type, isActive])
 }
 
-model ScheduleSlot {
-  id              String   @id @default(uuid())
-  tenantId        String
-  resourceId      String
-  date            DateTime @db.Date
-  startTime       String
-  endTime         String
-  capacityMinutes Int
-  bookedMinutes   Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  tenant   Tenant           @relation(fields: [tenantId], references: [id])
-  resource ScheduleResource @relation(fields: [resourceId], references: [id])
-
-  @@unique([tenantId, resourceId, date, startTime, endTime])
-  @@index([tenantId, resourceId, date])
-}
-
 model Appointment {
-  id                   String            @id @default(uuid())
-  tenantId             String
-  resourceId           String
-  startAt              DateTime
-  endAt                DateTime
-  customerId           String?
-  vehicleId            String?
-  customerContactName  String?
-  customerContactPhone String?
-  vehiclePlateText     String?
-  title                String
-  notes                String?
-  status               AppointmentStatus @default(SCHEDULED)
-  createdByUserId      String
-  workOrderId          String?
-  createdAt            DateTime          @default(now())
-  updatedAt            DateTime          @updatedAt
+  id                    String            @id @default(uuid())
+  tenantId              String
+  resourceId            String?
+  startAt               DateTime
+  endAt                 DateTime
+  customerId            String?
+  vehicleId             String?
+  customerContactName   String?
+  customerContactPhone  String?
+  vehiclePlateText      String?
+  title                 String
+  notes                 String?
+  status                AppointmentStatus @default(SCHEDULED)
+  createdByUserId       String
+  workOrderId           String?
+  sourceCalendarEventId String?           @unique
+  /// Clave del evento importado de un calendario externo (evita duplicados al repetir la importación).
+  importKey             String?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
 
-  tenant        Tenant           @relation(fields: [tenantId], references: [id])
-  resource      ScheduleResource @relation(fields: [resourceId], references: [id])
-  customer      Customer?        @relation(fields: [customerId], references: [id])
-  vehicle       Vehicle?         @relation(fields: [vehicleId], references: [id])
-  createdByUser User             @relation(fields: [createdByUserId], references: [id])
-  workOrder     WorkOrder?       @relation(fields: [workOrderId], references: [id])
-  jobs          AppointmentJob[]
+  tenant              Tenant            @relation(fields: [tenantId], references: [id])
+  resource            ScheduleResource? @relation(fields: [resourceId], references: [id])
+  customer            Customer?         @relation(fields: [customerId], references: [id])
+  vehicle             Vehicle?          @relation(fields: [vehicleId], references: [id])
+  createdByUser       User              @relation(fields: [createdByUserId], references: [id])
+  workOrder           WorkOrder?        @relation(fields: [workOrderId], references: [id])
+  sourceCalendarEvent AgendaEvent?      @relation(fields: [sourceCalendarEventId], references: [id])
+  jobs                AppointmentJob[]
+  slots               WorkSlot[]
 
+  @@unique([tenantId, importKey])
   @@index([tenantId, startAt])
   @@index([tenantId, resourceId, startAt])
   @@index([tenantId, status])
   @@index([tenantId, workOrderId])
+  @@index([tenantId, sourceCalendarEventId])
 }
 
 model AppointmentJob {
-  id              String   @id @default(uuid())
-  tenantId        String
-  appointmentId   String
-  name            String
-  description     String?
-  durationMinutes Int
-  position        Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                 String         @id @default(uuid())
+  tenantId           String
+  appointmentId      String
+  name               String
+  description        String?
+  durationMinutes    Int
+  position           Int            @default(0)
+  /// Necesita elevador (según la estimación o el usuario).
+  requiresBay        Boolean        @default(false)
+  /// De dónde salió la duración: a mano, histórico propio, plantilla o IA.
+  estimateSource     EstimateSource @default(MANUAL)
+  estimateConfidence String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
-  tenant      Tenant      @relation(fields: [tenantId], references: [id])
-  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  /// Visita en la que está planificado (sin enlace: lo cubre la visita general de la cita).
+  workSlotId String?
+
+  tenant      Tenant        @relation(fields: [tenantId], references: [id])
+  appointment Appointment   @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  workSlot    WorkSlot?     @relation(fields: [workSlotId], references: [id], onDelete: SetNull)
+  estimates   JobEstimate[]
 
   @@index([tenantId])
   @@index([tenantId, appointmentId, position])
+  @@index([workSlotId])
+}
+
+model CalendarIntegration {
+  id                String                      @id @default(uuid())
+  tenantId          String
+  provider          CalendarIntegrationProvider
+  username          String
+  encryptedPassword String
+  credentialIv      String
+  credentialAuthTag String
+  status            CalendarIntegrationStatus   @default(CONNECTED)
+  lastSyncAt        DateTime?
+  lastError         String?
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+
+  tenant    Tenant                        @relation(fields: [tenantId], references: [id])
+  calendars CalendarIntegrationCalendar[]
+
+  @@unique([tenantId, provider])
+  @@index([tenantId])
+}
+
+model CalendarIntegrationCalendar {
+  id            String    @id @default(uuid())
+  tenantId      String
+  integrationId String
+  remoteHref    String
+  displayName   String
+  color         String?
+  isEnabled     Boolean   @default(true)
+  syncToken     String?
+  lastSyncedAt  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id])
+  integration CalendarIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  events      AgendaEvent[]
+
+  @@unique([tenantId, integrationId, remoteHref])
+  @@index([tenantId])
+  @@index([tenantId, integrationId, isEnabled])
+}
+
+model AgendaEvent {
+  id               String            @id @default(uuid())
+  tenantId         String
+  source           AgendaEventSource
+  eventType        AgendaEventType   @default(OTHER)
+  blocksCapacity   Boolean           @default(false)
+  title            String
+  notes            String?
+  startAt          DateTime
+  endAt            DateTime
+  allDay           Boolean           @default(false)
+  color            String?
+  remoteCalendarId String?
+  remoteUid        String?
+  remoteHref       String?
+  remoteEtag       String?
+  remoteUpdatedAt  DateTime?
+  /// Ausencia de un mecánico concreto (bloquea solo su capacidad).
+  userId           String?
+  /// Elevador/puesto fuera de servicio.
+  bayId            String?
+  /// Clave del evento importado de un calendario externo (evita duplicados).
+  importKey        String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  tenant         Tenant                       @relation(fields: [tenantId], references: [id])
+  remoteCalendar CalendarIntegrationCalendar? @relation(fields: [remoteCalendarId], references: [id], onDelete: Cascade)
+  appointment    Appointment?
+  user           User?                        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  bay            Bay?                         @relation(fields: [bayId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, remoteCalendarId, remoteHref])
+  @@unique([tenantId, importKey])
+  @@index([tenantId, startAt])
+  @@index([tenantId, userId, startAt])
+  @@index([tenantId, source])
+  @@index([tenantId, eventType])
+}
+
+/// Elevador, foso o puesto de trabajo.
+model Bay {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  type      BayType  @default(LIFT)
+  isActive  Boolean  @default(true)
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  workSlots    WorkSlot[]
+  agendaEvents AgendaEvent[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId, isActive, position])
+}
+
+/// Bloque de tiempo de trabajo planificado. Pertenece a una cita (antes de que
+/// llegue el vehículo) y/o a una OT. Sin startAt = pendiente de planificar.
+model WorkSlot {
+  id              String                 @id @default(uuid())
+  tenantId        String
+  appointmentId   String?
+  workOrderId     String?
+  label           String
+  startAt         DateTime?
+  endAt           DateTime?
+  durationMinutes Int
+  mechanicId      String?
+  bayId           String?
+  requiresBay     Boolean                @default(false)
+  status          WorkSlotStatus         @default(PLANNED)
+  /// Colocado a mano: el organizador automático no lo mueve.
+  isPinned        Boolean                @default(false)
+  waitingReason   WorkSlotWaitingReason?
+  notes           String?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdByUserId String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  tenant            Tenant             @relation(fields: [tenantId], references: [id])
+  appointment       Appointment?       @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  workOrder         WorkOrder?         @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  mechanic          User?              @relation("WorkSlotMechanic", fields: [mechanicId], references: [id], onDelete: SetNull)
+  bay               Bay?               @relation(fields: [bayId], references: [id], onDelete: SetNull)
+  createdBy         User?              @relation("WorkSlotCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  timeEntries       TimeEntry[]
+  /// Trabajos que cubre (sin ninguno: visita general de su cita u orden).
+  appointmentJobs   AppointmentJob[]
+  workOrderServices WorkOrderService[]
+
+  @@index([tenantId, startAt])
+  @@index([tenantId, mechanicId, startAt])
+  @@index([tenantId, bayId, startAt])
+  @@index([tenantId, workOrderId])
+  @@index([tenantId, appointmentId])
+  @@index([tenantId, status])
+}
+
+/// Pantalla TV del taller: acceso de solo lectura por enlace con token
+/// (la Raspberry no depende del inicio de sesión, que caduca).
+enum DisplayScreenTheme {
+  DARK
+  LIGHT
+}
+
+model DisplayScreen {
+  id           String             @id @default(uuid())
+  tenantId     String
+  name         String
+  /// Tema de esa pantalla (oscuro o claro).
+  theme        DisplayScreenTheme @default(DARK)
+  /// Tamaño de la TV en pulgadas: decide cuántas tarjetas caben por página (vacío = como una de 32").
+  sizeInches   Int?
+  tokenHash    String             @unique
+  tokenPreview String
+  lastSeenAt   DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+}
+
+enum EstimateSource {
+  MANUAL
+  HISTORY
+  TEMPLATE
+  AI
+}
+
+enum AiProvider {
+  NONE
+  GEMINI
+  OPENAI_COMPATIBLE
+}
+
+/// Cada estimación de tiempo propuesta: sirve de caché de la IA y para medir
+/// la precisión (lo estimado frente a lo aceptado y lo real).
+model JobEstimate {
+  id               String         @id @default(uuid())
+  tenantId         String
+  /// Huella del trabajo normalizado + vehículo (sin datos personales).
+  fingerprint      String
+  jobName          String
+  vehicleBrand     String?
+  vehicleModel     String?
+  vehicleYear      Int?
+  vehicleEngine    String?
+  source           EstimateSource
+  minutes          Int
+  confidence       String
+  requiresBay      Boolean?
+  sampleSize       Int?
+  provider         String?
+  modelName        String?
+  assumptions      String?
+  acceptedMinutes  Int?
+  appointmentJobId String?
+  createdAt        DateTime       @default(now())
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id])
+  appointmentJob AppointmentJob? @relation(fields: [appointmentJobId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, fingerprint, source, createdAt])
+  @@index([tenantId, createdAt])
 }
 
 enum InventoryMovementReason {
@@ -805,62 +1166,137 @@ enum WorkOrderPartStockEffect {
 }
 
 model WorkOrderService {
-  id          String                 @id @default(uuid())
-  tenantId    String
-  workOrderId String
-  name        String
-  description String?
-  note        String?
-  status      WorkOrderServiceStatus @default(DRAFT)
-  tags        String[]               @default([])
-  position    Int                    @default(0)
-  estimatedMinutes Int               @default(0)
-  workedMinutes    Int               @default(0)
-  billedMinutes    Int               @default(0)
-  createdAt   DateTime               @default(now())
-  updatedAt   DateTime               @updatedAt
+  id                String                 @id @default(uuid())
+  tenantId          String
+  workOrderId       String
+  name              String
+  description       String?
+  note              String?
+  status            WorkOrderServiceStatus @default(DRAFT)
+  tags              String[]               @default([])
+  position          Int                    @default(0)
+  estimatedMinutes  Int                    @default(0)
+  workedMinutes     Int                    @default(0)
+  billedMinutes     Int                    @default(0)
+  /// Plantilla de la que salió (agrupa el histórico de tiempos reales).
+  serviceTemplateId String?
+  /// Visita en la que está planificado (sin enlace: lo cubre la visita general de la OT).
+  workSlotId        String?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
 
-  tenant    Tenant                  @relation(fields: [tenantId], references: [id])
-  workOrder WorkOrder               @relation(fields: [workOrderId], references: [id])
-  labors    WorkOrderServiceLabor[]
-  parts     WorkOrderPart[]
+  tenant          Tenant                           @relation(fields: [tenantId], references: [id])
+  workOrder       WorkOrder                        @relation(fields: [workOrderId], references: [id])
+  serviceTemplate ServiceTemplate?                 @relation(fields: [serviceTemplateId], references: [id], onDelete: SetNull)
+  labors          WorkOrderServiceLabor[]
+  parts           WorkOrderPart[]
   inspectionLinks WorkOrderServiceInspectionLink[]
   timeEntries     TimeEntry[]
+  workSlot        WorkSlot?                        @relation(fields: [workSlotId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, workOrderId])
   @@index([tenantId, workOrderId, position])
+  @@index([workSlotId])
 }
 
 model WorkOrderServiceLabor {
-  id               String                      @id @default(uuid())
-  tenantId         String
-  workOrderId      String
-  serviceId        String?
-  position         Int                         @default(0)
-  mechanicId       String?
-  name             String
-  description      String?
-  status           WorkOrderServiceLaborStatus @default(PENDING)
-  tags             String[]                    @default([])
-  tagColors        Json                        @default("{}")
-  estimatedMinutes Int?
-  billedMinutes    Int?
-  rateSnapshot     Decimal?                    @db.Decimal(12, 2)
-  discountPercent  Decimal?                    @db.Decimal(5, 2)
-  discountAmount   Decimal?                    @db.Decimal(12, 2)
-  subtotalSnapshot Decimal?                    @db.Decimal(12, 2)
-  createdAt        DateTime                    @default(now())
-  updatedAt        DateTime                    @updatedAt
+  id                String                      @id @default(uuid())
+  tenantId          String
+  workOrderId       String
+  serviceId         String?
+  position          Int                         @default(0)
+  mechanicId        String?
+  plannedDate       DateTime?                   @db.Date
+  plannedPosition   Int?
+  name              String
+  description       String?
+  status            WorkOrderServiceLaborStatus @default(PENDING)
+  tags              String[]                    @default([])
+  tagColors         Json                        @default("{}")
+  estimatedMinutes  Int?
+  billedMinutes     Int?
+  rateSnapshot      Decimal?                    @db.Decimal(12, 2)
+  discountPercent   Decimal?                    @db.Decimal(5, 2)
+  discountAmount    Decimal?                    @db.Decimal(12, 2)
+  subtotalSnapshot  Decimal?                    @db.Decimal(12, 2)
+  completedAt       DateTime?
+  completedByUserId String?
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
 
-  tenant    Tenant           @relation(fields: [tenantId], references: [id])
-  workOrder WorkOrder        @relation(fields: [workOrderId], references: [id])
-  service   WorkOrderService? @relation(fields: [serviceId], references: [id])
-  mechanic  User?            @relation(fields: [mechanicId], references: [id])
-  parts     WorkOrderPart[]
+  tenant      Tenant            @relation(fields: [tenantId], references: [id])
+  workOrder   WorkOrder         @relation(fields: [workOrderId], references: [id])
+  service     WorkOrderService? @relation(fields: [serviceId], references: [id])
+  mechanic    User?             @relation("LaborMechanic", fields: [mechanicId], references: [id])
+  completedBy User?             @relation("LaborCompletedBy", fields: [completedByUserId], references: [id], onDelete: SetNull)
+  parts       WorkOrderPart[]
+  timeEntries TimeEntry[]
 
   @@index([tenantId, workOrderId])
   @@index([tenantId, serviceId])
   @@index([tenantId, serviceId, position])
+  @@index([tenantId, plannedDate, mechanicId, plannedPosition])
+  @@index([tenantId, completedAt])
+}
+
+enum StagingKitStatus {
+  PENDING
+  PARTIAL
+  READY
+}
+
+model WorkshopBoardDay {
+  id        String   @id @default(uuid())
+  tenantId  String
+  date      DateTime @db.Date
+  revision  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, date])
+  @@index([tenantId, date])
+}
+
+model StagingSlot {
+  id        String   @id @default(uuid())
+  tenantId  String
+  code      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant      Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  assignments WorkOrderStagingAssignment[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, isActive, code])
+}
+
+model WorkOrderStagingAssignment {
+  id             String           @id @default(uuid())
+  tenantId       String
+  workOrderId    String
+  stagingSlotId  String
+  kitStatus      StagingKitStatus @default(PENDING)
+  needsReview    Boolean          @default(false)
+  pickupNote     String?
+  pickupNotedAt  DateTime?
+  pickupByUserId String?
+  assignedAt     DateTime         @default(now())
+  releasedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  tenant       Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  workOrder    WorkOrder   @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  stagingSlot  StagingSlot @relation(fields: [stagingSlotId], references: [id])
+  pickupByUser User?       @relation("StagingPickupBy", fields: [pickupByUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, workOrderId, releasedAt])
+  @@index([tenantId, stagingSlotId, releasedAt])
+  @@index([tenantId, needsReview])
 }
 
 model WorkOrderPart {
@@ -1055,6 +1491,8 @@ model PurchaseOrder {
   notes               String?
   orderedAt           DateTime            @default(now())
   confirmedAt         DateTime?
+  /// Fecha prevista de llegada del pedido (para replanificar el trabajo).
+  expectedAt          DateTime?
   attachmentMeta      Json?
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
@@ -1434,9 +1872,10 @@ model ServiceTemplate {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  tenant Tenant                 @relation(fields: [tenantId], references: [id])
-  labors ServiceTemplateLabor[]
-  parts  ServiceTemplatePart[]
+  tenant            Tenant                 @relation(fields: [tenantId], references: [id])
+  labors            ServiceTemplateLabor[]
+  parts             ServiceTemplatePart[]
+  workOrderServices WorkOrderService[]
 
   @@index([tenantId])
   @@index([tenantId, isArchived])
@@ -1513,10 +1952,10 @@ model WorkOrderInspection {
   createdAt           DateTime                  @default(now())
   updatedAt           DateTime                  @updatedAt
 
-  tenant      Tenant                       @relation(fields: [tenantId], references: [id])
-  workOrder   WorkOrder                    @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
-  completedBy User?                        @relation(fields: [completedById], references: [id], onDelete: SetNull)
-  sections    WorkOrderInspectionSection[]
+  tenant       Tenant                           @relation(fields: [tenantId], references: [id])
+  workOrder    WorkOrder                        @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  completedBy  User?                            @relation(fields: [completedById], references: [id], onDelete: SetNull)
+  sections     WorkOrderInspectionSection[]
   serviceLinks WorkOrderServiceInspectionLink[]
 
   @@unique([tenantId, workOrderId, templateId])
@@ -1570,7 +2009,7 @@ model WorkOrderInspectionItem {
 }
 
 model WorkOrderServiceInspectionLink {
-  id           String @id @default(uuid())
+  id           String   @id @default(uuid())
   tenantId     String
   serviceId    String
   inspectionId String

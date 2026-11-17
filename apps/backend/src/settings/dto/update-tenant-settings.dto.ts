@@ -1,17 +1,20 @@
-import { AgendaMode, CapacityMode } from '@prisma/client';
+import { AgendaMode, BreakPolicy, CapacityMode } from '@prisma/client';
 import {
   IsBoolean,
   IsEnum,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
 const HHMM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 
 export class UpdateTenantSettingsDto {
   @IsOptional()
@@ -24,8 +27,50 @@ export class UpdateTenantSettingsDto {
 
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(5)
+  @Max(60)
   slotMinutes?: number;
+
+  /** Horario por día ISO (1=lunes): { "1": [{ "start": "08:00", "end": "13:00" }], … } */
+  @IsOptional()
+  @IsObject()
+  weeklySchedule?: Record<string, Array<{ start: string; end: string }>>;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  parallelCapacity?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  autoPlanEnabled?: boolean;
+
+  /** Qué hace la colocación automática con un trabajo que no cabe antes de un descanso. */
+  @IsOptional()
+  @IsEnum(BreakPolicy)
+  breakPolicy?: BreakPolicy;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(60)
+  boardHideClosedAfterDays?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  tvShowCustomerName?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(5)
+  @Max(120)
+  tvRotationSeconds?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  timeZone?: string;
 
   @IsOptional()
   @IsEnum(AgendaMode)
@@ -47,6 +92,18 @@ export class UpdateTenantSettingsDto {
   @IsOptional()
   @IsBoolean()
   allowNegativeStock?: boolean;
+
+  @IsOptional()
+  @Matches(HEX_COLOR_REGEX, {
+    message: 'brandColor must be a valid #RRGGBB color',
+  })
+  brandColor?: string;
+
+  @IsOptional()
+  @Matches(HEX_COLOR_REGEX, {
+    message: 'ctaColor must be a valid #RRGGBB color',
+  })
+  ctaColor?: string;
 
   // Datos de empresa
   @IsOptional()

@@ -17,7 +17,6 @@ import { MaterialsModule } from './materials/materials.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { WorkOrderPartsModule } from './work-order-parts/work-order-parts.module';
 import { WorkOrderServicesModule } from './work-order-services/work-order-services.module';
-import { ScheduleModule } from './schedule/schedule.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { ServiceTemplatesModule } from './service-templates/service-templates.module';
 import { InspectionsModule } from './inspections/inspections.module';
@@ -29,6 +28,14 @@ import { SupplierReturnsModule } from './supplier-returns/supplier-returns.modul
 import { SupplierRectificationInvoicesModule } from './supplier-rectification-invoices/supplier-rectification-invoices.module';
 import { AdminModule } from './admin/admin.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { CalendarIntegrationsModule } from './calendar-integrations/calendar-integrations.module';
+import { AgendaModule } from './agenda/agenda.module';
+import { ShelvesModule } from './shelves/shelves.module';
+import { CapacityModule } from './capacity/capacity.module';
+import { WorkSlotsModule } from './work-slots/work-slots.module';
+import { ShopDayModule } from './shop-day/shop-day.module';
+import { DisplayScreensModule } from './display-screens/display-screens.module';
+import { EstimationsModule } from './estimations/estimations.module';
 
 @Module({
   imports: [
@@ -50,7 +57,6 @@ import { DashboardModule } from './dashboard/dashboard.module';
     WorkOrderServicesModule,
     ServiceTemplatesModule,
     InspectionsModule,
-    ScheduleModule,
     AppointmentsModule,
     PurchaseOrdersModule,
     GoodsReceiptsModule,
@@ -59,6 +65,14 @@ import { DashboardModule } from './dashboard/dashboard.module';
     SupplierReturnsModule,
     SupplierRectificationInvoicesModule,
     DashboardModule,
+    CalendarIntegrationsModule,
+    AgendaModule,
+    ShelvesModule,
+    CapacityModule,
+    WorkSlotsModule,
+    ShopDayModule,
+    DisplayScreensModule,
+    EstimationsModule,
     AdminModule,
   ],
   controllers: [AppController],

@@ -102,7 +102,12 @@ export class TimeEntriesController {
     @CurrentUserDecorator() user: CurrentUser,
     @Body() dto: StartOwnEntryDto,
   ) {
-    return this.service.startOwn(tenantId, user.userId, dto);
+    return this.service.startOwn(
+      tenantId,
+      user.userId,
+      dto,
+      user.role as Role,
+    );
   }
 
   @Patch(':id/stop')

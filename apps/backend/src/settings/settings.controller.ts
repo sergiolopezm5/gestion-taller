@@ -25,6 +25,12 @@ export class SettingsController {
     return this.settingsService.getOrCreateByTenant(tenantId);
   }
 
+  @Get('appearance')
+  @Roles()
+  getAppearance(@TenantId() tenantId: string) {
+    return this.settingsService.getAppearanceByTenant(tenantId);
+  }
+
   @Put()
   update(
     @TenantId() tenantId: string,

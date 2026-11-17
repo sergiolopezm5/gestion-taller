@@ -7,6 +7,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
+import { WorkSlotsService } from '../work-slots/work-slots.service';
 import { TimeEntriesService } from './time-entries.service';
 
 describe('TimeEntriesService', () => {
@@ -46,6 +47,7 @@ describe('TimeEntriesService', () => {
         TimeEntriesService,
         { provide: PrismaService, useValue: prismaMock },
         { provide: WorkOrderTimeMetricsService, useValue: metricsMock },
+        { provide: WorkSlotsService, useValue: { onTimerStarted: jest.fn() } },
       ],
     }).compile();
 
@@ -64,6 +66,16 @@ describe('TimeEntriesService', () => {
         where: expect.objectContaining({
           tenantId: 'tenant-1',
           workOrderServiceId: 'srv-1',
+        }),
+        include: expect.objectContaining({
+          workOrderServiceLabor: {
+            select: {
+              id: true,
+              serviceId: true,
+              name: true,
+              status: true,
+            },
+          },
         }),
       }),
     );
@@ -269,6 +281,57 @@ describe('TimeEntriesService', () => {
       'wo-1',
       expect.any(Object),
       expect.any(Date),
+    );
+  });
+
+  it('validates and stores a labor inside the same tenant, work order and service', async () => {
+    const laborFindFirst = jest.fn().mockResolvedValue({
+      id: 'labor-1',
+      mechanicId: null,
+      status: 'PENDING',
+      workOrder: { status: 'IN_PROGRESS' },
+    });
+    const create = jest
+      .fn()
+      .mockResolvedValue({ id: 'te-1', workOrderId: 'wo-1' });
+    prismaMock.$transaction.mockImplementation(async (callback: any) =>
+      callback({
+        workOrder: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'wo-1' }),
+        },
+        workOrderService: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'srv-1' }),
+        },
+        workOrderServiceLabor: { findFirst: laborFindFirst, updateMany: jest.fn() },
+        timeEntry: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create,
+          update: jest.fn(),
+        },
+      }),
+    );
+
+    await service.startOwn('tenant-1', 'user-1', {
+      workOrderId: 'wo-1',
+      workOrderServiceId: 'srv-1',
+      workOrderServiceLaborId: 'labor-1',
+    });
+
+    expect(laborFindFirst).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        tenantId: 'tenant-1',
+        id: 'labor-1',
+        workOrderId: 'wo-1',
+        serviceId: 'srv-1',
+      }),
+      select: expect.any(Object),
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          workOrderServiceLaborId: 'labor-1',
+        }),
+      }),
     );
   });
 

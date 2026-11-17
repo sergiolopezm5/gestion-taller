@@ -31,7 +31,7 @@ export class WorkOrderServicesController {
   constructor(private readonly workOrderServicesService: WorkOrderServicesService) {}
 
   @Get()
-  @Roles('ADMIN', 'MECHANIC')
+  @Roles('ADMIN', 'MECHANIC', 'RECEPTIONIST', 'ADMINISTRATION')
   listServices(@TenantId() tenantId: string, @Param('workOrderId') workOrderId: string) {
     return this.workOrderServicesService.listServices(tenantId, workOrderId);
   }
@@ -111,7 +111,7 @@ export class WorkOrderServicesController {
   }
 
   @Get(':serviceId/labors')
-  @Roles('ADMIN', 'MECHANIC')
+  @Roles('ADMIN', 'MECHANIC', 'RECEPTIONIST', 'ADMINISTRATION')
   listLabors(
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,

@@ -1,5 +1,11 @@
-import { WorkOrderStatus } from '@prisma/client';
-import { IsBoolean, IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  ArrayNotEmpty,
+  IsArray,
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 export class UpdateWorkOrderColumnDto {
   @IsOptional()
@@ -7,11 +13,15 @@ export class UpdateWorkOrderColumnDto {
   @MaxLength(80)
   name?: string;
 
+  /** Oculta la columna del tablero (las OTs siguen en la vista Lista). */
   @IsOptional()
   @IsBoolean()
   isArchived?: boolean;
+}
 
-  @IsOptional()
-  @IsEnum(WorkOrderStatus)
-  mappedStatus?: WorkOrderStatus | null;
+export class ReorderWorkOrderColumnsDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsString({ each: true })
+  columnIds: string[];
 }

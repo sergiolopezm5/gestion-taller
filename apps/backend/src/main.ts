@@ -1,8 +1,11 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Margen para subir calendarios .ics exportados (pueden ocupar varios MB).
+  app.useBodyParser('json', { limit: '15mb' });
   const corsOriginValidator = createCorsOriginValidator(process.env.CORS_ALLOWED_ORIGINS);
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST?.trim() || '0.0.0.0';

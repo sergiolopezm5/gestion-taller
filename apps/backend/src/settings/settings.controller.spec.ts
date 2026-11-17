@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ROLES_KEY } from '../common/decorators/roles.decorator';
 import { SettingsController } from './settings.controller';
 import { SettingsService } from './settings.service';
 
@@ -6,6 +7,7 @@ describe('SettingsController', () => {
   let controller: SettingsController;
   const serviceMock = {
     getOrCreateByTenant: jest.fn(),
+    getAppearanceByTenant: jest.fn(),
     upsertByTenant: jest.fn(),
   };
 
@@ -35,6 +37,28 @@ describe('SettingsController', () => {
     expect(result).toBe(settings);
   });
 
+  it('returns only the current tenant appearance', async () => {
+    const appearance = {
+      brandColor: '#2575FF',
+      ctaColor: '#2575FF',
+    };
+    serviceMock.getAppearanceByTenant.mockResolvedValue(appearance);
+
+    const result = await controller.getAppearance('tenant-1');
+
+    expect(serviceMock.getAppearanceByTenant).toHaveBeenCalledWith('tenant-1');
+    expect(result).toBe(appearance);
+  });
+
+  it('allows every authenticated tenant role to read appearance only', () => {
+    expect(Reflect.getMetadata(ROLES_KEY, controller.getAppearance)).toEqual(
+      [],
+    );
+    expect(Reflect.getMetadata(ROLES_KEY, SettingsController)).toEqual([
+      'ADMIN',
+    ]);
+  });
+
   it('updates tenant settings for current tenant', async () => {
     const payload = {
       workdayStartTime: '08:00',
@@ -50,7 +74,10 @@ describe('SettingsController', () => {
 
     const result = await controller.update('tenant-1', payload);
 
-    expect(serviceMock.upsertByTenant).toHaveBeenCalledWith('tenant-1', payload);
+    expect(serviceMock.upsertByTenant).toHaveBeenCalledWith(
+      'tenant-1',
+      payload,
+    );
     expect(result).toBe(response);
   });
 });

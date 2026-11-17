@@ -3,9 +3,9 @@ FROM node:20-bookworm
 WORKDIR /app
 
 # PNPM
-RUN npm install -g pnpm
+RUN npm install -g pnpm@10.34.5
 
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY . .

@@ -51,10 +51,15 @@ wait_for_container_health postgres 120
 log "Applying Prisma migrations"
 compose run --rm --no-deps migrate
 
-log "Starting backend, frontend and proxy"
-compose up -d backend frontend proxy
+log "Starting backend and frontend"
+compose up -d backend frontend
 wait_for_container_health backend 180
 wait_for_container_health frontend 180
+
+# El proxy se recrea siempre: así recarga nginx.prod.conf (montado como fichero, que
+# git sustituye al hacer checkout) y vuelve a resolver las IPs de backend/frontend.
+log "Recreating proxy"
+compose up -d --no-deps --force-recreate proxy
 wait_for_container_health proxy 60
 
 log "Deployment completed"

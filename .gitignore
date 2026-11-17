@@ -8,3 +8,9 @@ dist
 docker-data
 .pnpm-store
 backups/
+
+# Datos locales de PostgreSQL (volumen de docker-compose.yml de desarrollo)
+docker/postgres/
+
+# Ajustes personales de Claude Code
+.claude/settings.local.json

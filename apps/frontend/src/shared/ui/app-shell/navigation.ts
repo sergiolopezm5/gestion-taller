@@ -98,6 +98,11 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
         label: "Usuarios",
         requiredRoles: ["SUPERADMIN"],
       },
+      {
+        to: "/settings/limpieza",
+        label: "Limpieza de datos",
+        requiredRoles: ["SUPERADMIN"],
+      },
     ],
   },
 ];

@@ -304,7 +304,7 @@ export class PurchaseRequestsService {
       }
       if (request.status !== 'DRAFT') {
         throw new BadRequestException(
-          'Only draft purchase requests can be deleted',
+          'Solo se pueden eliminar solicitudes en borrador',
         );
       }
 
@@ -314,7 +314,7 @@ export class PurchaseRequestsService {
           line.receivedQuantity.greaterThan(new Prisma.Decimal(0))
         ) {
           throw new BadRequestException(
-            'Cannot delete purchase requests with ordered or received quantities',
+            'La solicitud ya tiene cantidades pedidas o recibidas',
           );
         }
         if (
@@ -324,7 +324,7 @@ export class PurchaseRequestsService {
           line.supplierInvoiceLines.length > 0
         ) {
           throw new BadRequestException(
-            'Cannot delete purchase requests linked to operational documents',
+            'La solicitud está vinculada a pedidos, albaranes o facturas',
           );
         }
       }

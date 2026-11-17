@@ -99,6 +99,9 @@ export const queryKeys = {
       },
     ] as const,
   workOrderDetail: (id: string) => ["work-order-detail", id] as const,
+  workOrderDeletionImpact: (id: string) =>
+    ["work-order-deletion-impact", id] as const,
+  maintenanceSummary: ["maintenance-summary"] as const,
   workOrderStatusHistory: (id: string) =>
     ["work-order-status-history", id] as const,
   shelves: (availableOnly = false) => ["shelves", { availableOnly }] as const,

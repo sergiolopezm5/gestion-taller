@@ -335,17 +335,17 @@ export class PurchaseOrdersService {
       });
       if (!order) throw new NotFoundException('Purchase order not found');
       if (order.status !== 'DRAFT') {
-        throw new BadRequestException('Only draft purchase orders can be deleted');
+        throw new BadRequestException('Solo se pueden eliminar pedidos en borrador');
       }
       if (order.goodsReceipts.length > 0) {
         throw new BadRequestException(
-          'Cannot delete purchase orders with related goods receipts',
+          'El pedido tiene albaranes vinculados',
         );
       }
       for (const line of order.lines) {
         if (line.receivedQuantity.greaterThan(new Prisma.Decimal(0))) {
           throw new BadRequestException(
-            'Cannot delete purchase orders with received quantities',
+            'El pedido ya tiene cantidades recibidas',
           );
         }
         if (
@@ -353,7 +353,7 @@ export class PurchaseOrdersService {
           line.supplierInvoiceLines.length > 0
         ) {
           throw new BadRequestException(
-            'Cannot delete purchase orders linked to operational documents',
+            'El pedido está vinculado a albaranes o facturas',
           );
         }
       }

@@ -15,6 +15,7 @@ import { InventoryTabShell } from "@/features/inventory/components/inventory-tab
 import { queryKeys } from "@/shared/api/query-keys";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
+import { useDocumentDeletion } from "@/features/maintenance/hooks/use-document-deletion";
 
 export function SupplierPurchaseOrdersPage() {
   const queryClient = useQueryClient();
@@ -39,14 +40,7 @@ export function SupplierPurchaseOrdersPage() {
       });
     },
   });
-  const deleteMutation = useMutation({
-    mutationFn: (item: PurchaseOrder) => deletePurchaseOrderRequest(item.id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.purchaseOrders,
-      });
-    },
-  });
+  const deletion = useDocumentDeletion("purchase-orders", deletePurchaseOrderRequest);
 
   const closeDialog = (open: boolean) => {
     setIsDialogOpen(open);
@@ -107,16 +101,11 @@ export function SupplierPurchaseOrdersPage() {
             navigate(`/suppliers/purchase-orders/${item.id}`)
           }
           onConfirm={(item) => confirmMutation.mutate(item)}
-          onDelete={(item) => deleteMutation.mutate(item)}
+          onDelete={(item) => void deletion.requestDelete(item)}
         />
         {confirmMutation.error ? (
           <p className="text-sm text-destructive">
             {confirmMutation.error.message}
-          </p>
-        ) : null}
-        {deleteMutation.error ? (
-          <p className="text-sm text-destructive">
-            {deleteMutation.error.message}
           </p>
         ) : null}
       </InventoryTabShell>

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   getWorkOrderCustomerName,
@@ -36,7 +36,8 @@ import { PurchaseRequestEditorDialog } from "@/features/purchaseRequests/compone
 import type { WorkOrderDetailTab } from "@/features/workOrders/model/work-order-detail-ui";
 import { WorkOrderHistoryTab } from "@/features/workOrders/components/work-order-history-tab";
 import { WorkOrderPlanningTab } from "@/features/workOrders/components/work-order-planning-tab";
-import { deleteWorkOrderRequest, getWorkOrderDetailRequest } from "@/features/workOrders/api/work-orders-api";
+import { getWorkOrderDetailRequest } from "@/features/workOrders/api/work-orders-api";
+import { useWorkOrderDeletion } from "@/features/maintenance/hooks/use-work-order-deletion";
 import { queryKeys } from "@/shared/api/query-keys";
 import { WorkOrderTimeEntriesTab } from "@/features/timeEntries/components/work-order-time-entries-tab";
 import { getTimeEntriesRequest } from "@/features/timeEntries/api/time-entries-api";
@@ -46,7 +47,6 @@ import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useNavigate, useParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/shared/hooks/use-media-query";
-import { useAppAlert } from "@/shared/ui/use-app-alert";
 
 const RIGHT_PANEL_WIDTH_KEY = "gt:work-order-detail:right-panel-width";
 const RIGHT_PANEL_WIDTH_DEFAULT = 380;
@@ -97,8 +97,6 @@ function Counter({ value }: { value: number }) {
 export function WorkOrderDetailPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { alert, confirm } = useAppAlert();
   const canCreatePurchaseRequestForUser = canCreatePurchaseRequest(user?.role);
   const params = useParams<{ id: string }>();
   const workOrderId = params.id ?? "";
@@ -170,18 +168,8 @@ export function WorkOrderDetailPage() {
     queryFn: getInventorySettingsRequest,
   });
 
-  const deleteWorkOrderMutation = useMutation({
-    mutationFn: () => deleteWorkOrderRequest(workOrderId),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["work-orders"] }),
-        queryClient.invalidateQueries({ queryKey: ["workflow-board"] }),
-        queryClient.invalidateQueries({ queryKey: ["documents-work-orders"] }),
-        queryClient.invalidateQueries({ queryKey: ["appointments"] }),
-        queryClient.invalidateQueries({ queryKey: ["inventory"] }),
-      ]);
-      navigate("/workflow", { replace: true });
-    },
+  const workOrderDeletion = useWorkOrderDeletion({
+    onDeleted: () => navigate("/workflow", { replace: true }),
   });
 
   const services = servicesQuery.data ?? [];
@@ -361,25 +349,6 @@ export function WorkOrderDetailPage() {
     });
   };
 
-  const handleDeleteWorkOrder = async () => {
-    const accepted = await confirm({
-      tone: "danger",
-      title: `Eliminar orden #${order.internalNumber}`,
-      description:
-        "Esta acción es definitiva. Se eliminarán sus servicios, tiempos, materiales e inspecciones. No se puede deshacer.",
-      confirmAction: { label: "Eliminar orden", variant: "destructive" },
-    });
-    if (!accepted) return;
-    try {
-      await deleteWorkOrderMutation.mutateAsync();
-    } catch (error) {
-      await alert({
-        tone: "danger",
-        title: "No se pudo eliminar la orden",
-        description: error instanceof Error ? error.message : "Se produjo un error inesperado.",
-      });
-    }
-  };
 
   return (
     <WorkOrderReadOnlyContext.Provider value={isInvoiced}>
@@ -424,8 +393,8 @@ export function WorkOrderDetailPage() {
                       isDesktopSplit ? undefined : () => setMobilePanelOpen(true)
                     }
                     onInvoice={() => setIsInvoiceDialogOpen(true)}
-                    onDelete={() => { void handleDeleteWorkOrder() }}
-                    isDeleting={deleteWorkOrderMutation.isPending}
+                    onDelete={() => { void workOrderDeletion.requestDelete(order) }}
+                    isDeleting={workOrderDeletion.pendingId === order.id}
                   />
 
                   <div
@@ -709,6 +678,7 @@ export function WorkOrderDetailPage() {
         partCount={parts.length}
         laborCount={labors.length}
       />
+      {workOrderDeletion.dialog}
     </PageContainer>
     </WorkOrderReadOnlyContext.Provider>
   );

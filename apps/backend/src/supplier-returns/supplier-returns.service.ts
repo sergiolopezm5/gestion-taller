@@ -305,11 +305,11 @@ export class SupplierReturnsService {
       });
       if (!record) throw new NotFoundException('Supplier return not found');
       if (record.status !== 'DRAFT') {
-        throw new BadRequestException('Only draft supplier returns can be deleted');
+        throw new BadRequestException('Solo se pueden eliminar devoluciones en borrador');
       }
       if (record.lines.some((line) => Boolean(line.inventoryMovementId))) {
         throw new BadRequestException(
-          'Cannot delete supplier returns that already impacted stock',
+          'La devolución ya sacó material del stock',
         );
       }
 
@@ -327,7 +327,7 @@ export class SupplierReturnsService {
         linkedRectificationLineCount > 0
       ) {
         throw new BadRequestException(
-          'Cannot delete supplier returns linked to rectifications',
+          'La devolución tiene rectificativas vinculadas',
         );
       }
 

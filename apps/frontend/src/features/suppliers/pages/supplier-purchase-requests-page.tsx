@@ -21,6 +21,7 @@ import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { Select } from "@/components/ui/select";
 import { FormModal } from "@/shared/ui/form-modal";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
+import { useDocumentDeletion } from "@/features/maintenance/hooks/use-document-deletion";
 
 export function SupplierPurchaseRequestsPage() {
   const { user } = useAuth();
@@ -91,16 +92,7 @@ export function SupplierPurchaseRequestsPage() {
       setSupplierByLine({});
     },
   });
-  const deleteMutation = useMutation({
-    mutationFn: (request: PurchaseRequest) =>
-      deletePurchaseRequestRequest(request.id),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.purchaseRequests }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders }),
-      ]);
-    },
-  });
+  const deletion = useDocumentDeletion("purchase-requests", deletePurchaseRequestRequest);
 
   const remainingLines = useMemo(() => {
     if (!requestToConvert) return [];
@@ -237,13 +229,8 @@ export function SupplierPurchaseRequestsPage() {
             setRequestToConvert(item);
             setSupplierByLine({});
           }}
-          onDelete={(item) => deleteMutation.mutate(item)}
+          onDelete={(item) => void deletion.requestDelete(item)}
         />
-        {deleteMutation.error ? (
-          <p className="text-sm text-destructive">
-            {deleteMutation.error.message}
-          </p>
-        ) : null}
       </InventoryTabShell>
     </>
   );

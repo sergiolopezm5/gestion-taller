@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/model/auth-store";
 import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
 import {
@@ -13,11 +13,11 @@ import { InventoryTabShell } from "@/features/inventory/components/inventory-tab
 import { queryKeys } from "@/shared/api/query-keys";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
+import { useDocumentDeletion } from "@/features/maintenance/hooks/use-document-deletion";
 
 export function SupplierRectificationInvoicesPage() {
   const { user } = useAuth();
   const canWrite = canWriteAdminFeatures(user?.role);
-  const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingRectification, setEditingRectification] =
     useState<SupplierRectificationInvoice | null>(null);
@@ -28,15 +28,7 @@ export function SupplierRectificationInvoicesPage() {
     queryKey: queryKeys.supplierRectificationInvoices,
     queryFn: getSupplierRectificationInvoicesRequest,
   });
-  const deleteMutation = useMutation({
-    mutationFn: (item: SupplierRectificationInvoice) =>
-      deleteSupplierRectificationInvoiceRequest(item.id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.supplierRectificationInvoices,
-      });
-    },
-  });
+  const deletion = useDocumentDeletion("supplier-rectification-invoices", deleteSupplierRectificationInvoiceRequest);
 
   if (rectificationsQuery.isLoading) {
     return <LoadingState label="Cargando rectificativas..." />;
@@ -77,13 +69,8 @@ export function SupplierRectificationInvoicesPage() {
             setEditingRectification(item);
             setIsDialogOpen(true);
           }}
-          onDelete={(item) => deleteMutation.mutate(item)}
+          onDelete={(item) => void deletion.requestDelete(item)}
         />
-        {deleteMutation.error ? (
-          <p className="text-sm text-destructive">
-            {deleteMutation.error.message}
-          </p>
-        ) : null}
       </InventoryTabShell>
     </>
   );

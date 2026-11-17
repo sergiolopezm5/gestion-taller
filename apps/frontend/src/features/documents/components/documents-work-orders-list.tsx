@@ -1,5 +1,4 @@
 import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import {
   createColumnHelper,
@@ -25,10 +24,9 @@ import type { WorkOrderListItem, WorkOrderStatus } from '@/features/workOrders/m
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { EmptyState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
-import { deleteWorkOrderRequest } from '@/features/workOrders/api/work-orders-api'
 import { useAuth } from '@/features/auth/model/auth-store'
-import { isAdminLike } from '@/features/auth/lib/permissions'
-import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { isAdminLike, isSuperAdmin } from '@/features/auth/lib/permissions'
+import { useWorkOrderDeletion } from '@/features/maintenance/hooks/use-work-order-deletion'
 import { PageToolbar } from '@/shared/ui/page-toolbar'
 import { WORK_ORDER_STATUS_LABELS, WORK_ORDER_STATUS_ORDER } from '@/features/workOrders/model/status'
 
@@ -137,11 +135,10 @@ export function DocumentsWorkOrdersList({
   variant: Variant
 }) {
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const { user } = useAuth()
-  const { alert, confirm } = useAppAlert()
   const isMobile = useIsMobile()
   const canDelete = variant === 'repair-orders' && isAdminLike(user?.role)
+  const superAdmin = isSuperAdmin(user?.role)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<WorkOrderStatus | 'all'>('all')
   const [sorting, setSorting] = useState<SortingState>([
@@ -150,41 +147,12 @@ export function DocumentsWorkOrdersList({
       : { id: 'createdAt', desc: true },
   ])
 
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => deleteWorkOrderRequest(id),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['documents-work-orders'] }),
-        queryClient.invalidateQueries({ queryKey: ['work-orders'] }),
-        queryClient.invalidateQueries({ queryKey: ['workflow-board'] }),
-        queryClient.invalidateQueries({ queryKey: ['appointments'] }),
-        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
-      ])
-    },
-  })
+  const workOrderDeletion = useWorkOrderDeletion()
 
-  async function requestDelete(item: WorkOrderListItem) {
-    const accepted = await confirm({
-      tone: 'danger',
-      title: `Eliminar orden #${item.internalNumber}`,
-      description:
-        'Esta acción es definitiva. Se eliminarán sus servicios, tiempos, materiales e inspecciones. No se puede deshacer.',
-      confirmAction: { label: 'Eliminar orden', variant: 'destructive' },
-    })
-    if (!accepted) return
-    try {
-      await deleteMutation.mutateAsync(item.id)
-    } catch (error) {
-      await alert({
-        tone: 'danger',
-        title: 'No se pudo eliminar la orden',
-        description: error instanceof Error ? error.message : 'Se produjo un error inesperado.',
-      })
-    }
-  }
 
   function DeleteMenu({ item }: { item: WorkOrderListItem }) {
-    if (!canDelete || item.invoicedAt) return null
+    // Una orden facturada solo la puede borrar (forzando) un superadministrador.
+    if (!canDelete || (item.invoicedAt && !superAdmin)) return null
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -192,7 +160,7 @@ export function DocumentsWorkOrdersList({
             type="button"
             variant="ghost"
             size="icon"
-            disabled={deleteMutation.isPending && deleteMutation.variables === item.id}
+            disabled={workOrderDeletion.pendingId === item.id}
             onClick={(event) => event.stopPropagation()}
             className="h-11 w-11 lg:h-[30px] lg:w-[30px]"
           >
@@ -203,7 +171,7 @@ export function DocumentsWorkOrdersList({
         <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
           <DropdownMenuItem
             className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-            onSelect={() => { void requestDelete(item) }}
+            onSelect={() => { void workOrderDeletion.requestDelete(item) }}
           >
             <Trash2 className="mr-2 h-4 w-4" />
             Eliminar orden
@@ -432,6 +400,7 @@ export function DocumentsWorkOrdersList({
           </table>
         </div>
       )}
+      {workOrderDeletion.dialog}
     </div>
   )
 }

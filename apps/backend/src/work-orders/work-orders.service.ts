@@ -27,6 +27,7 @@ import {
   assertWorkOrderEditable,
   WORK_ORDER_INVOICED_MESSAGE,
 } from './lib/work-order-edit-guard';
+import { deleteWorkOrderTx } from './lib/delete-work-order';
 import { WorkOrderStatusService } from './work-order-status.service';
 import { ShelvesService } from '../shelves/shelves.service';
 
@@ -826,71 +827,7 @@ export class WorkOrdersService {
         );
       }
 
-      const consumedParts = await tx.workOrderPart.findMany({
-        where: TenantPrisma.where(tenantId, {
-          workOrderId: id,
-          stockEffect: 'CONSUME',
-          inventoryMovementId: { not: null },
-          inventoryItemId: { not: null },
-        }),
-        select: { id: true, inventoryItemId: true, quantity: true },
-      });
-
-      for (const part of consumedParts) {
-        if (!part.inventoryItemId) continue;
-        const inventoryItem = await tx.inventoryItem.findFirst({
-          where: TenantPrisma.where(tenantId, { id: part.inventoryItemId }),
-          select: { id: true, materialId: true },
-        });
-        if (!inventoryItem) {
-          throw new ConflictException(
-            'No se pudo revertir el stock de la orden',
-          );
-        }
-        await tx.inventoryItem.update({
-          where: { id: inventoryItem.id },
-          data: { onHand: { increment: part.quantity } },
-        });
-        await tx.inventoryMovement.create({
-          data: TenantPrisma.createData(tenantId, {
-            materialId: inventoryItem.materialId,
-            inventoryItemId: inventoryItem.id,
-            reason: 'WORKORDER_REVERT',
-            deltaOnHand: part.quantity,
-            deltaReserved: new Prisma.Decimal(0),
-            note: `WO ${workOrder.internalNumber} delete part ${part.id}`,
-          }),
-        });
-      }
-
-      await tx.appointment.updateMany({
-        where: TenantPrisma.where(tenantId, { workOrderId: id }),
-        data: { workOrderId: null },
-      });
-      await tx.timeEntry.deleteMany({
-        where: TenantPrisma.where(tenantId, { workOrderId: id }),
-      });
-      await tx.workOrderInspection.deleteMany({
-        where: TenantPrisma.where(tenantId, { workOrderId: id }),
-      });
-      await tx.workOrderPart.deleteMany({
-        where: TenantPrisma.where(tenantId, { workOrderId: id }),
-      });
-      await tx.workOrderServiceLabor.deleteMany({
-        where: TenantPrisma.where(tenantId, { workOrderId: id }),
-      });
-      await tx.workOrderService.deleteMany({
-        where: TenantPrisma.where(tenantId, { workOrderId: id }),
-      });
-      await tx.workOrderConsent.deleteMany({
-        where: TenantPrisma.where(tenantId, { workOrderId: id }),
-      });
-
-      const result = await tx.workOrder.deleteMany({
-        where: TenantPrisma.where(tenantId, { id }),
-      });
-      if (result.count === 0)
-        throw new NotFoundException('Work order not found');
+      await deleteWorkOrderTx(tx, tenantId, workOrder);
       return { success: true };
     });
   }

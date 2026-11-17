@@ -612,12 +612,12 @@ export class GoodsReceiptsService {
 
       if (receipt.lines.some((line) => Boolean(line.inventoryMovementId))) {
         throw new BadRequestException(
-          'Cannot delete goods receipts that already impacted stock',
+          'El albarán ya dio entrada al stock',
         );
       }
       if (receipt.supplierInvoiceLinks.length > 0) {
         throw new BadRequestException(
-          'Cannot delete goods receipts linked to supplier invoices',
+          'El albarán está vinculado a facturas de proveedor',
         );
       }
 
@@ -632,7 +632,7 @@ export class GoodsReceiptsService {
           : 0;
       if (linkedInvoiceLineCount > 0) {
         throw new BadRequestException(
-          'Cannot delete goods receipts linked to invoice lines',
+          'El albarán está vinculado a líneas de factura',
         );
       }
 

@@ -33,6 +33,7 @@ import { SettingsInventoryCategoriesPage } from "@/features/settings/pages/setti
 import { SettingsInventoryConfigurationPage } from "@/features/settings/pages/settings-inventory-configuration-page";
 import { SettingsUsersPage } from "@/features/settings/pages/settings-users-page";
 import { SettingsIntegracionesPage } from "@/features/settings/pages/settings-integraciones-page";
+import { SettingsCleanupPage } from "@/features/settings/pages/settings-cleanup-page";
 import { InventoryPage } from "@/features/inventory/pages/inventory-page";
 import { InventoryMaterialsPage } from "@/features/inventory/pages/inventory-materials-page";
 import { InventoryTiresPage } from "@/features/inventory/pages/inventory-tires-page";
@@ -60,6 +61,7 @@ import {
   canAccessWorkflow,
   canAccessUsersSettings,
   isOperativeRole,
+  isSuperAdmin,
 } from "@/features/auth/lib/permissions";
 import { LoadingState } from "@/shared/ui/states";
 
@@ -341,6 +343,14 @@ const router = createBrowserRouter([
             element: (
               <RequireRole allowed={canAccessUsersSettings}>
                 <SettingsUsersPage />
+              </RequireRole>
+            ),
+          },
+          {
+            path: "limpieza",
+            element: (
+              <RequireRole allowed={isSuperAdmin}>
+                <SettingsCleanupPage />
               </RequireRole>
             ),
           },

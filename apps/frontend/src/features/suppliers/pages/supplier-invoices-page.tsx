@@ -17,6 +17,7 @@ import type { SupplierInvoice } from "@/features/supplierInvoices/model/types";
 import { queryKeys } from "@/shared/api/query-keys";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
+import { useDocumentDeletion } from "@/features/maintenance/hooks/use-document-deletion";
 
 export function SupplierInvoicesPage() {
   const queryClient = useQueryClient();
@@ -51,16 +52,7 @@ export function SupplierInvoicesPage() {
       });
     },
   });
-  const deleteMutation = useMutation({
-    mutationFn: (item: SupplierInvoice) =>
-      deleteSupplierInvoiceRequest(item.id),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.supplierInvoices }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.goodsReceipts }),
-      ]);
-    },
-  });
+  const deletion = useDocumentDeletion("supplier-invoices", deleteSupplierInvoiceRequest);
 
   if (invoicesQuery.isLoading) {
     return <LoadingState label="Cargando facturas de proveedor..." />;
@@ -111,18 +103,13 @@ export function SupplierInvoicesPage() {
             setIsDialogOpen(true);
           }}
           onViewDetail={(item) => navigate(`/suppliers/invoices/${item.id}`)}
-          onDelete={(item) => deleteMutation.mutate(item)}
+          onDelete={(item) => void deletion.requestDelete(item)}
           onLinkReceipts={(item) => setInvoiceToLink(item)}
           onReconcile={(item) => reconcileMutation.mutate(item)}
         />
         {reconcileMutation.error ? (
           <p className="text-sm text-destructive">
             {reconcileMutation.error.message}
-          </p>
-        ) : null}
-        {deleteMutation.error ? (
-          <p className="text-sm text-destructive">
-            {deleteMutation.error.message}
           </p>
         ) : null}
       </InventoryTabShell>

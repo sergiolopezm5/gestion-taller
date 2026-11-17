@@ -15,6 +15,7 @@ import {
   Pencil,
   Phone,
   Play,
+  RotateCcw,
   Split,
   Trash2,
   User,
@@ -189,6 +190,40 @@ function SlotDetails({
   const execution = useSlotExecution()
   const split = useSplitWorkSlot()
   const showExecution = canExecute && Boolean(slot.workOrder) && !awaiting && (slot.status === 'PLANNED' || slot.status === 'IN_PROGRESS')
+  // Cita anulada o no presentada: sigue en la agenda hasta que se reactive o se borre.
+  const voided = appointment?.status === 'CANCELLED' || appointment?.status === 'NO_SHOW'
+  const [voidedBusy, setVoidedBusy] = useState(false)
+
+  async function reactivateAppointment(appointmentId: string) {
+    setVoidedBusy(true)
+    try {
+      await run(async () => {
+        await setAppointmentStatusRequest(appointmentId, 'SCHEDULED')
+        await invalidatePlanning()
+      }, close)
+    } finally {
+      setVoidedBusy(false)
+    }
+  }
+
+  async function deleteVoidedAppointment(appointmentId: string) {
+    const accepted = await confirm({
+      tone: 'danger',
+      title: 'Eliminar la cita',
+      description: 'Se borra del todo, con sus visitas, y desaparece de la agenda. No se puede deshacer.',
+      confirmAction: { label: 'Eliminar cita', variant: 'destructive' },
+    })
+    if (!accepted) return
+    setVoidedBusy(true)
+    try {
+      await run(async () => {
+        await deleteAppointmentRequest(appointmentId)
+        await invalidatePlanning()
+      }, close)
+    } finally {
+      setVoidedBusy(false)
+    }
+  }
   const editable = canPlan && slot.status !== 'DONE' && slot.status !== 'CANCELLED'
 
   async function run(action: () => Promise<unknown>, after?: () => void) {
@@ -346,7 +381,36 @@ function SlotDetails({
           </Button>
         ) : null}
 
-        {canPlan && awaiting && appointment ? (
+        {canPlan && voided && appointment ? (
+          // Cita anulada: volver a darla o borrarla del todo.
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-1.5"
+                disabled={voidedBusy}
+                onClick={() => void reactivateAppointment(appointment.id)}
+              >
+                <RotateCcw className="h-4 w-4" /> Reactivar cita
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-1.5 text-destructive hover:text-destructive"
+                disabled={voidedBusy}
+                onClick={() => void deleteVoidedAppointment(appointment.id)}
+              >
+                <Trash2 className="h-4 w-4" /> Eliminar cita
+              </Button>
+            </div>
+            {slot.workOrder ? (
+              <Button type="button" variant="ghost" className="w-full gap-2" onClick={() => navigate(`/work-orders/${slot.workOrder!.id}`)}>
+                <ExternalLink className="h-4 w-4" /> Abrir orden {slot.workOrder.internalNumber}
+              </Button>
+            ) : null}
+          </>
+        ) : canPlan && awaiting && appointment ? (
           // Cita por llegar: recibir, editar (datos, trabajos y visitas) o anular.
           <>
             <Button type="button" className="w-full gap-2" onClick={() => onReceiveVehicle(appointment.id)}>

@@ -620,7 +620,7 @@ export class SupplierInvoicesService {
 
       if (invoice.lines.some((line) => Boolean(line.inventoryMovementId))) {
         throw new BadRequestException(
-          'Cannot delete supplier invoices that already impacted stock',
+          'La factura ya dio entrada al stock',
         );
       }
       if (
@@ -628,7 +628,7 @@ export class SupplierInvoicesService {
         invoice.lines.some((line) => Boolean(line.goodsReceiptLineId))
       ) {
         throw new BadRequestException(
-          'Cannot delete supplier invoices linked to goods receipts',
+          'La factura está vinculada a albaranes',
         );
       }
       if (
@@ -637,7 +637,7 @@ export class SupplierInvoicesService {
         linkedRectificationLineCount > 0
       ) {
         throw new BadRequestException(
-          'Cannot delete supplier invoices linked to returns or rectifications',
+          'La factura tiene devoluciones o rectificativas vinculadas',
         );
       }
 

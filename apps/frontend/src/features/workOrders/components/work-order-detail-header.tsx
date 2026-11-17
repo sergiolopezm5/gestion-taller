@@ -2,7 +2,7 @@ import { CarFront, ChevronDown, ChevronLeft, ChevronUp, Info, KeyRound, Lock, Mo
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/model/auth-store'
-import { canChangeWorkOrderStatus, canManageShopFloor, isAdminLike } from '@/features/auth/lib/permissions'
+import { canChangeWorkOrderStatus, canManageShopFloor, isAdminLike, isSuperAdmin } from '@/features/auth/lib/permissions'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
 import {
   WorkOrderPriorityBadge,
@@ -74,7 +74,8 @@ export function WorkOrderDetailHeader({
   const canInvoice = !isInvoiced && isAdminLike(user?.role)
   const canEditLifecycle = !isInvoiced && canChangeWorkOrderStatus(user?.role)
   const canShopFloor = !isInvoiced && canManageShopFloor(user?.role)
-  const canDelete = isAdminLike(user?.role) && Boolean(onDelete) && !isInvoiced
+  // Una orden facturada solo la puede borrar (forzando) un superadministrador.
+  const canDelete = Boolean(onDelete) && (isSuperAdmin(user?.role) || (isAdminLike(user?.role) && !isInvoiced))
   const priority = order.priority ?? 'NORMAL'
   const isClosed = order.status === 'DELIVERED' || order.status === 'CANCELLED'
   const showCheckIn = canShopFloor && !order.checkedInAt && !isClosed

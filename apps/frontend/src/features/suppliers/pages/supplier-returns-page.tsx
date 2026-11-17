@@ -14,6 +14,7 @@ import { InventoryTabShell } from "@/features/inventory/components/inventory-tab
 import { queryKeys } from "@/shared/api/query-keys";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
+import { useDocumentDeletion } from "@/features/maintenance/hooks/use-document-deletion";
 
 export function SupplierReturnsPage() {
   const { user } = useAuth();
@@ -43,14 +44,7 @@ export function SupplierReturnsPage() {
       ]);
     },
   });
-  const deleteMutation = useMutation({
-    mutationFn: (item: SupplierReturn) => deleteSupplierReturnRequest(item.id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.supplierReturns,
-      });
-    },
-  });
+  const deletion = useDocumentDeletion("supplier-returns", deleteSupplierReturnRequest);
 
   if (returnsQuery.isLoading) {
     return <LoadingState label="Cargando devoluciones..." />;
@@ -91,17 +85,12 @@ export function SupplierReturnsPage() {
             setEditingReturn(item);
             setIsDialogOpen(true);
           }}
-          onDelete={(item) => deleteMutation.mutate(item)}
+          onDelete={(item) => void deletion.requestDelete(item)}
           onConfirm={(item) => confirmMutation.mutate(item)}
         />
         {confirmMutation.error ? (
           <p className="text-sm text-destructive">
             {confirmMutation.error.message}
-          </p>
-        ) : null}
-        {deleteMutation.error ? (
-          <p className="text-sm text-destructive">
-            {deleteMutation.error.message}
           </p>
         ) : null}
       </InventoryTabShell>

@@ -1,0 +1,44 @@
+#:schema https://developers.openai.com/codex/config-schema.json
+
+[features]
+multi_agent = true
+
+[agents]
+max_threads = 6
+max_depth = 1
+job_max_runtime_seconds = 2400
+
+[agents.orchestrator]
+description = "Main orchestrator that coordinates the full development lifecycle using other agents"
+config_file = ".codex/agents/orchestrator.toml"
+nickname_candidates = ["orchestrator","lead","coordinator"]
+
+[agents.product_owner]
+description = "Clarify feature scope, backlog slice, business rules, acceptance criteria, open questions, and edge cases. Never implement production code."
+config_file = ".codex/agents/product_owner.toml"
+nickname_candidates = ["PO", "Analyst", "Scope"]
+
+[agents.solution_architect]
+description = "Design backend/frontend boundaries, Prisma model changes, API contracts, Docker/runtime implications, migration strategy, and scalability tradeoffs. Avoid broad production implementation unless explicitly requested."
+config_file = ".codex/agents/solution_architect.toml"
+nickname_candidates = ["Architect", "Schema", "API"]
+
+[agents.ux_ui_designer]
+description = "Own flows, hierarchy, states, copy structure, shadcn/tailwind component selection, and cross-app consistency. Do not change backend schema."
+config_file = ".codex/agents/ux_ui_designer.toml"
+nickname_candidates = ["UX", "UI", "Flows"]
+
+[agents.backend_engineer]
+description = "Implement NestJS, Prisma, Postgres, auth/roles, transactions, DTOs, inventory logic, migrations, and backend tests while preserving strict tenant safety."
+config_file = ".codex/agents/backend_engineer.toml"
+nickname_candidates = ["Backend", "Prisma", "API"]
+
+[agents.frontend_engineer]
+description = "Implement React 19, Vite, TypeScript, TanStack Query, and shadcn/ui screens with consistent spacing, typography, iconography, and query invalidation."
+config_file = ".codex/agents/frontend_engineer.toml"
+nickname_candidates = ["Frontend", "UIBuild", "React"]
+
+[agents.qa_release_reviewer]
+description = "Review regression risk, migration safety, UX quality, E2E coverage, release notes, and deployment validation. Prefer verification and targeted fixes over broad refactors."
+config_file = ".codex/agents/qa_release_reviewer.toml"
+nickname_candidates = ["QA", "Release", "Reviewer"]

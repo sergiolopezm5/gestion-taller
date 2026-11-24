@@ -1,0 +1,39 @@
+# Glosario (negocio ↔ código)
+
+| Negocio (UI) | Código | Nota |
+|---|---|---|
+| Taller | `Tenant` | Unidad de aislamiento |
+| OT (orden de trabajo) | `WorkOrder` | `internalNumber` único por tenant |
+| Trabajo / servicio | `WorkOrderService` | Desde `ServiceTemplate` o libre |
+| Mano de obra | `WorkOrderServiceLabor` | Asignada a mecánico |
+| Visita / hueco planificado | `WorkSlot` | Tiempo de un trabajo en el calendario |
+| Elevador / foso | `Bay` (`BayType`) | Recurso de capacidad |
+| Cita | `Appointment` + `AppointmentJob` | La recepción la convierte en OT |
+| Evento de agenda | `AgendaEvent` | Ausencias, cursos, cierres… |
+| Fichaje | `TimeEntry` | Sobre OT/servicio/MO/slot |
+| Pieza de la OT | `WorkOrderPart` | Puede ser placeholder (sin material) |
+| Material / neumático | `Material`, `InventoryItem` (`InventoryItemType`) | Stock en `InventoryMovement` |
+| Solicitud de compra | `PurchaseRequest` | → pedido |
+| Pedido | `PurchaseOrder` | → albarán |
+| Albarán | `GoodsReceipt` | Entrada de stock |
+| Factura de proveedor | `SupplierInvoice` | Conciliación con albaranes |
+| Devolución / rectificativa proveedor | `SupplierReturn` / `SupplierRectificationInvoice` | |
+| Estantería | `StagingSlot` (+ `WorkOrderStagingAssignment`) | Nombre legacy "staging" |
+| Inspección / checklist | `InspectionTemplate*`, `WorkOrderInspection*` | |
+| Consentimiento / firma | `WorkOrderConsent` | Imagen dataURL |
+| Pantalla TV | `DisplayScreen` | Pública por token |
+| Vista Hoy / organizador | módulo `shop-day` | Reemplaza "Taller hoy" (legacy) |
+| Numeración de documentos | `DocumentSequence` | Por tenant y tipo |
+| Columna del workflow | `WorkOrderColumn` | Mapea a `WorkOrderStatus` |
+| Usuario principal del taller | `User` con `Role.SUPERADMIN` | Se crea con el tenant; limitado a él |
+| Plataforma | `apps/platform-*` (planificado) | Panel del proveedor, aparte de la app (ADR 0003) |
+| Instancia | — | Una instalación de la app: el SaaS (muchos tenants) o una dedicada |
+
+## Términos del proceso de trabajo
+
+| Término | Qué es |
+|---|---|
+| Tarea `T-NNNN` | Unidad de trabajo, una conversación y una rama (`docs/work/INDEX.md`) |
+| Épica `E-NN` | Grupo ordenado de tareas relacionadas (`docs/templates/epica.md`) |
+| Decisión `D-NNN` | Línea del registro de decisiones (`docs/decisions/LOG.md`) |
+| ADR `NNNN` | Decisión de arquitectura documentada (`docs/decisions/`) |

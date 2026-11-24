@@ -11,3 +11,5 @@ No se compila ni se usa. Puede borrarse cuando ya no haga falta como referencia.
   Sustituido por el asistente de migración (`calendar-migration-panel.tsx`) en Ajustes → Integraciones.
 - `frontend/workflowToday/today-side-lists.tsx`: listas laterales de la primera vista Hoy (Llegadas / En taller con
   menú de estado, estantería y checklist). Sustituidas por `today-board.tsx` + `today-cards.tsx` (rediseño "Recorrido del día").
+- `codex-setup/`: configuración multiagente anterior para Codex (`.codex/`, `.agents/skills/`, `AGENTS.md` con 7 roles).
+  Sustituida el 2026-11-23 por `.claude/agents/`, `.claude/skills/` y `docs/` (ver `docs/decisions/0001-sistema-multiagente.md`).

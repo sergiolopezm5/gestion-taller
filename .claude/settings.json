@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node scripts/docs/generate.mjs)",
+      "Bash(node scripts/docs/generate.mjs *)",
+      "Bash(pnpm lint)",
+      "Bash(pnpm build)",
+      "Bash(pnpm test)",
+      "Bash(pnpm test *)",
+      "Bash(pnpm test:e2e)",
+      "Bash(pnpm exec prisma generate)",
+      "Bash(pnpm exec prisma validate)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git describe *)",
+      "Bash(git branch *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.prod)",
+      "Read(./apps/backend/.env)",
+      "Bash(pnpm exec prisma migrate reset *)",
+      "Bash(git push *)"
+    ]
+  }
+}

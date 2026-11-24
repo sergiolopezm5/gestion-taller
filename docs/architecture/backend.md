@@ -1,0 +1,55 @@
+# Backend · arquitectura y convenciones
+
+NestJS 10 · Prisma 5 · PostgreSQL · passport-jwt · class-validator · @nestjs/schedule · pdfkit. Node 20 (`.nvmrc`), pnpm 10. Endpoints: `_generated/api-endpoints.md`. Modelos: `_generated/data-model.md`. Seguridad: `security.md` (**obligatorio** si tocas servicios).
+
+## Módulo estándar
+
+```
+src/<dominio>/
+  <dominio>.module.ts       registra controller + service; importa PrismaModule (global)
+  <dominio>.controller.ts   solo HTTP: guards, @Roles, DTO, @TenantId → servicio. Sin lógica.
+  <dominio>.service.ts      lógica + Prisma. Primer parámetro siempre tenantId.
+  dto/                      class-validator; Create*/Update* (Update = PartialType)
+  lib/                      lógica pura testeable (cálculos, parsers) — sin Prisma
+  *.spec.ts                 junto al fichero que prueban
+```
+
+Plantilla de controlador:
+
+```ts
+@Controller('recurso')
+@UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
+export class RecursoController {
+  @Post() @Roles('ADMIN')
+  create(@TenantId() tenantId: string, @Body(new ValidationPipe({ transform: true, whitelist: true })) dto: CreateRecursoDto) {
+    return this.service.create(tenantId, dto);
+  }
+}
+```
+
+## Reglas
+
+- **Tenant**: ver invariantes en `security.md`. Patrón: `findFirst({ where: { id, tenantId } })` → 404 si no existe → `update({ where: { id } })`.
+- **Roles**: `SUPERADMIN ADMIN RECEPTIONIST ADMINISTRATION MECHANIC`; SUPERADMIN implica ADMIN. Listas compartidas tipo `READ_ROLES`/`PLANNER_ROLES` se declaran como `const X: Role[]` (el generador las expande).
+- **Errores**: excepciones HTTP de Nest (`NotFoundException`, `BadRequestException`, `ConflictException`, `ForbiddenException`) con mensaje en **español** legible por el usuario. Nunca `throw new Error`.
+- **Transacciones**: `prisma.$transaction(async (tx) => …)` para todo flujo multi-tabla (stock, documentos, numeración). Toda la cadena recibe `tx`.
+- **Decimales**: `Decimal` de Prisma; conversión con `common/utils/decimal.util.ts` (no redefinir `toDecimal`). Importes viajan como `string` en JSON.
+- **Fechas/zona**: `common/time/zoned-time.ts` (zona del tenant en `TenantSettings.timeZone`).
+- **Numeración**: `DocumentSequence` vía el servicio de procurement, dentro de la transacción.
+- **DTOs** en `dto/`, no inline en el controlador (admin y display-screens incumplen: deuda).
+- **Código compartido entre dominios**: `ensureMaterial/ensureSupplier/ensureInventoryItem` están duplicados en inventory, goods-receipts, supplier-invoices y purchase-requests → extraer a `procurement/` al tocarlos.
+
+## Prisma
+
+- Cambiar `schema.prisma` → `pnpm exec prisma migrate dev --name <snake_case>` → `pnpm exec prisma generate` → regenerar docs.
+- Modelo nuevo de negocio: `tenantId String` + relación `Tenant` + `@@index([tenantId])`; únicos compuestos con `tenantId` (`@@unique([tenantId, x])`).
+- Migraciones **aditivas**; borrar/renombrar columnas en dos pasos (deploy compatible). Producción aplica `migrate deploy` en el arranque (`scripts/production/deploy.sh`): probar sobre copia con datos.
+- Modelos legacy `WorkshopBoardDay`, `StagingSlot`, `WorkOrderStagingAssignment`: en uso por shelves/workflow/shop-day; no borrar sin plan.
+
+## Deuda conocida
+
+Servicios >1000 líneas: capacity 1320, dashboard 1227, work-slots 1167, supplier-invoices 1088, work-orders 1047, work-order-parts 1025, goods-receipts 1014 → extraer `lib/` puro al tocarlos. Muertos: `src/schedule/` (deprecated), `src/me.controller.ts` (duplicado, no registrado), `auth/tenant.guard.ts` (no usado), `customers/Untitled`. Dependencia `tsdav` sin uso.
+
+## Comandos (`apps/backend`)
+
+`pnpm start:dev` (3000) · `pnpm build` · `pnpm lint` · `pnpm test` · `pnpm exec prisma migrate dev|deploy|generate|studio` · seed: `admin@taller.com/admin123` (solo local).

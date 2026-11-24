@@ -1,73 +1,45 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Gestión Taller: SaaS **multi-tenant** de gestión de talleres mecánicos. Monorepo pnpm sin `package.json` raíz: `apps/backend` (NestJS 10 + Prisma 5 + PostgreSQL) y `apps/frontend` (React 19 + Vite + TanStack Query + Tailwind/Radix). La interfaz está en español. En producción en un taller real.
 
-## Commands
+## Documentación: léela antes que el código
 
-### Backend (`apps/backend`)
-```bash
-pnpm start:dev                    # dev server with hot reload (port 3000)
-pnpm build                        # compile TypeScript via nest build
-pnpm lint                         # ESLint with auto-fix
-pnpm test                         # Jest unit tests
-pnpm test:watch                   # Jest in watch mode
-pnpm test:e2e                     # end-to-end tests
-pnpm exec prisma migrate deploy   # apply pending migrations
-pnpm exec prisma generate         # regenerate Prisma client after schema changes
-pnpm exec prisma db seed          # seed DB (creates admin@taller.com / admin123)
-pnpm exec prisma studio           # Prisma GUI browser
-```
+`docs/README.md` indica **qué leer según la tarea**. Lo esencial:
+- Estado y siguiente paso: `docs/STATUS.md` · Tareas: `docs/work/INDEX.md`
+- Endpoints, modelos y rutas (generados, siempre al día): `docs/_generated/`
+- Normas: `docs/architecture/{backend,frontend,design-system,security,testing}.md`
+- Producto: `docs/product/{scope,features,roadmap,glossary}.md`
 
-### Frontend (`apps/frontend`)
-```bash
-pnpm dev        # Vite dev server (port 5173)
-pnpm build      # TypeScript check + Vite build
-pnpm lint       # ESLint
-pnpm preview    # preview production build
-```
+No explores el repo entero si un doc responde. Si un doc contradice al código, manda el código y corrige el doc en la misma tarea.
 
-### Full Stack
-```bash
-docker-compose up   # PostgreSQL (5432) + Backend (3000) + Frontend/Nginx (8080)
-```
+## Reglas críticas (siempre)
 
-### Environment
-- Backend: `.env` with `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`
-- Frontend: `.env` with `VITE_API_BASE_URL=http://localhost:3000`
+1. **Tenant**: `tenantId` solo del JWT (`@TenantId()`), en **toda** query Prisma. Todo id que llegue del cliente se verifica contra el tenant. Ver `docs/architecture/security.md`.
+2. **AuthZ**: `@UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)` + `@Roles()` explícito. `RolesGuard` deja pasar si no hay `@Roles`. Roles: SUPERADMIN (implica ADMIN), ADMIN, RECEPTIONIST, ADMINISTRATION, MECHANIC.
+3. **Validación**: DTO con class-validator + `ValidationPipe({ transform: true, whitelist: true })`. No hay pipe global.
+4. **UI**: solo tokens semánticos y componentes compartidos (`docs/architecture/design-system.md`). Nada de colores de paleta, hex, `text-[Npx]` ni elementos nativos si hay primitiva.
+5. **Datos front**: claves de `shared/api/query-keys.ts`, peticiones vía `httpRequest()`.
+6. **Prisma**: migraciones aditivas y `prisma generate` después. Producción aplica `migrate deploy` al desplegar.
+7. Tras tocar controllers, el schema o `router.tsx`: `node scripts/docs/generate.mjs`.
+8. Bug corregido = test que lo reproduce.
+9. **Ramas** (`docs/git-workflow.md`): una rama por tarea (`feat|fix|hotfix|docs|chore/T-NNNN-slug`) desde `dev` (hotfix desde `main`). `main` solo para releases. Commits, merges y tags solo con el OK del usuario (aprobar la tarea al final de `/ejecutar` cuenta como OK para lo que se le describió); nunca push.
+10. **SaaS y dedicado** (`docs/architecture/deployment-models.md`): un solo código para la nube multi-tenant y para instalaciones de clientes. Sin dominios ni URLs en el código, todo por entorno o flags, y las integraciones externas son opcionales.
+11. **Plataforma aparte** (ADR 0003): la app del taller no tiene usuarios de plataforma. SUPERADMIN es el usuario principal de cada taller y está limitado a su tenant. La gestión de clientes y las actualizaciones viven en `apps/platform-*`, con su BD propia.
+12. **Trazabilidad**: toda decisión que condicione trabajo futuro va a `docs/decisions/LOG.md` (`D-NNN`, con su porqué) y todo cambio entregado a `CHANGELOG.md`, en "Sin publicar".
 
----
+## Comandos
 
-## Architecture
+- Backend (`apps/backend`): `pnpm start:dev` · `pnpm lint` · `pnpm build` · `pnpm test` · `pnpm exec prisma migrate dev --name x` · `pnpm exec prisma generate`
+- Frontend (`apps/frontend`): `pnpm dev` · `pnpm lint` · `pnpm build` (este es el type-check)
+- Docs: `node scripts/docs/generate.mjs [--check]` · Todo junto: `docker-compose up`
 
-### Monorepo
-pnpm monorepo — `apps/backend` (NestJS API) and `apps/frontend` (React SPA). No shared packages between them.
+## Trabajo multiagente
 
-### Multi-Tenancy — Critical Constraint
-Every entity belongs to a `Tenant`. **Every Prisma query must filter by `tenantId`**. The `tenantId` comes from the JWT and is extracted in controllers via the `@TenantId()` custom decorator. Never write a service query without the `tenantId` where clause.
+- `/nuevo-prompt <petición>` → prepara `docs/work/<fase>/T-NNNN-*/prompt.md` con el modelo, el esfuerzo y el modo. Si la petición es grande, la divide en una épica `E-NN` con varias tareas.
+- `/ejecutar T-NNNN` → la sesión principal orquesta: planifica, delega, prueba y pregunta si está lista. Con tu aprobación, la cierra: log, decisiones, changelog, commit y merge.
+- `/cerrar-tarea T-NNNN` → el mismo cierre, a mano; útil si la conversación se cortó.
+- `/release-check` → gate antes de publicar.
+- Agentes (`.claude/agents/`): `backend`, `frontend`, `qa`, `security` (solo lectura), `feature-analyst` (evalúa ideas), `docs-keeper` (estado y docs, barato).
+- Una conversación = una tarea. El `log.md` de la tarea es la memoria entre sesiones.
 
-### Backend (NestJS + Prisma + PostgreSQL)
-
-**Module pattern:** each domain has `*.module.ts`, `*.controller.ts`, `*.service.ts`, and `dto/`. `PrismaService` is a global singleton injected where needed.
-
-**Auth:** `POST /auth/login` returns a JWT `{ sub, tenantId, role }`. All protected routes apply three guards: `JwtAuthGuard` (token validation), `TenantGuard` (extracts `tenantId` for injection), `RolesGuard` (ADMIN vs MECHANIC via `@Roles()` decorator).
-
-**Domain modules:** auth, me, users, tenants, customers, vehicles, work-orders, work-tasks, work-order-parts, work-order-services, materials, inventory, suppliers, purchase-requests, purchase-orders, goods-receipts, supplier-invoices, supplier-returns, supplier-rectification-invoices, inspections, service-templates, schedule, appointments, settings.
-
-### Frontend (React 19 + Vite + TanStack Query)
-
-**Feature-based structure:** `src/features/<domain>/` contains `api/`, `components/`, `model/`, `pages/`. Shared infrastructure is in `src/shared/`.
-
-**Data fetching:** API functions in `features/<domain>/api/` call `httpRequest()` from `shared/api/http-client.ts`, which auto-attaches the JWT Bearer token. TanStack Query wraps all calls; centralized cache keys are in `shared/api/query-keys.ts`. Default `staleTime` is 20 seconds.
-
-**Auth state:** Zustand store at `features/auth/model/auth-store.tsx`. Reads JWT from localStorage (key: `gestion_taller_token`), validates against `GET /me` on mount.
-
-**Routing:** `src/app/router.tsx`. `RequireAuth` wraps all private routes; `RequireAdmin` wraps `/schedule` and `/settings`. `/work-orders` redirects to `/workflow`.
-
-**UI components:** shadcn/ui pattern — Radix UI primitives + Tailwind in `src/components/ui/`. App-specific shared components (sidebar, topbar, kanban, states, modals) are in `src/shared/ui/`.
-
-**Styling:** Tailwind CSS with HSL CSS variable tokens defined in `src/index.css`. Use semantic tokens (`text-foreground`, `bg-muted`, `border`, etc.) not raw Tailwind palette colors (avoid `text-slate-700`, `bg-slate-100`, etc.). Component variants via CVA (`class-variance-authority`).
-
-### Domain Model (center of gravity)
-A `WorkOrder` links a `Customer` + `Vehicle`. It contains `WorkTask`s (subtasks with timers), `WorkOrderParts` (inventory allocations), `WorkOrderServices` (from service templates), and `WorkOrderInspection`s. Work orders drive a procurement chain: `PurchaseRequest` → `PurchaseOrder` → `GoodsReceipt` → `SupplierInvoice`.
-
-The Workflow feature (`/workflow`) is a Kanban board built on `dnd-kit` with columns stored in the database and per-user UI preferences persisted to the backend.
+Por qué funciona así: `docs/decisions/0001-sistema-multiagente.md`.

@@ -1,0 +1,46 @@
+# Producto · catálogo de features
+
+Una fila por feature. Al cambiar una feature, actualiza **su fila** (madurez/notas) en la misma tarea.
+Madurez: `estable` · `parcial` (le falta algo conocido) · `experimental` · `stub` (solo UI o solo modelo).
+Back = `apps/backend/src/<x>` · Front = `apps/frontend/src/features/<x>`. Rutas exactas: `_generated/frontend-map.md`.
+
+| ID | Feature | Qué permite | Back | Front | Madurez · notas |
+|---|---|---|---|---|---|
+| F-AUTH | Acceso y sesión | Login JWT, aislamiento por tenant | auth, me, tenants | auth | estable · `/auth/register` público (ver security.md) |
+| F-USERS | Usuarios y roles | Gestión de usuarios y asignables | users | users | estable |
+| F-SAAS | Funciones por tenant | Activar búsqueda por matrícula por taller | admin | settings (api) | experimental · "temporal hasta panel SaaS"; cross-tenant (SEC-01). T-0001 lo pasa a scripts; lo sustituirá F-PLATFORM |
+| F-PLATFORM | Plataforma | App aparte (ADR 0003): alta, configuración, suspensión y actualizaciones de todos los clientes (SaaS y dedicados); vista de actualizaciones en la app del taller | `apps/platform-*` (propuesto) | `apps/platform-*` + settings (actualizaciones) | **planificado** · épica en F4, siguiente `/nuevo-prompt` |
+| F-DASH | Dashboard | 24 widgets configurables por usuario | dashboard | dashboard | estable |
+| F-CUST | Clientes | Listado, alta, ficha con vehículos y OT | customers | customers | estable · fichero suelto `customers/Untitled` |
+| F-VEH | Vehículos | Listado, ficha, alta con autocompletado | vehicles | vehicles | estable |
+| F-PLATE | Búsqueda por matrícula | Autocompletar vehículo vía API externa | vehicles (lookupPlate) | vehicles | estable · doble interruptor SA + taller |
+| F-APPT | Citas | Crear, anular, no presentado, separar trabajos, recepcionar (crea OT) | appointments | appointments | estable · `convert-to-work-order` @deprecated sin uso; estado CONFIRMED sin uso |
+| F-AGENDA | Agenda | Calendario con citas y eventos internos | agenda, appointments | schedule, agenda | estable · `backend/src/schedule` muerto (@deprecated, no registrado) |
+| F-CAP | Capacidad y elevadores | Modos de agenda, elevadores, sugerencia de hueco, conflictos | capacity | planning | estable (rediseño nov-2026) |
+| F-PLAN | Planificación (slots) | Planificar, partir, iniciar/pausar/terminar slots; bandeja "por organizar" | work-slots | planning, schedule | parcial · `POST work-slots/:id/auto-place` sin uso |
+| F-TODAY | Vista Hoy | Plan del día por mecánico/elevador, autoplanificación, "Mis trabajos" | shop-day | workflow (today) | parcial · pestaña "Taller" oculta (`SHOW_SHOP_MODE=false`) |
+| F-WF | Workflow OT | Kanban/lista, columnas configurables, prefs de tarjeta por usuario | work-orders/workflow, users | workflow, workOrders | estable |
+| F-WO | Órdenes de trabajo | Detalle, 8 estados, historial, etiquetas, entrada/salida, borrado | work-orders | workOrders | estable · varios endpoints sin @Roles (ver flags) |
+| F-SIGN | Consentimiento y firma | Firma del cliente en canvas | work-orders (consent) | workOrders | estable · captura HARDWARE solo modelada |
+| F-SRV | Servicios y mano de obra | Trabajos de la OT, MO por mecánico, plantillas | work-order-services, service-templates | workOrderServices, serviceTemplates | estable |
+| F-EST | Estimación IA | Horas por trabajo desde historial + IA (Gemini / OpenAI-compatible) | estimations | estimations | experimental |
+| F-TIME | Fichajes | Iniciar/parar, correcciones, historial, PDF | time-entries | timeEntries | estable · menú dice "Ticajes" (¿errata?) |
+| F-INSP | Inspecciones | Plantillas por secciones; inspección de OT/servicio | inspections | inspectionTemplates, workOrderInspections | estable |
+| F-PARTS | Piezas de la OT | Piezas/placeholder, efecto en stock, resumen de compras | work-order-parts | workOrderParts | estable |
+| F-INV | Inventario | Materiales, neumáticos, movimientos, stock bajo, categorías, PVP | inventory, materials | inventory, materials | estable |
+| F-SHELF | Estanterías | Estantería por OT para sus piezas | shelves | shelves | parcial · `POST shelf/pickup-note` sin uso; usa modelos legacy Staging* |
+| F-SUP | Proveedores | Ficha y productos de proveedor | suppliers | suppliers | estable |
+| F-PROC | Compras | Solicitudes → pedidos → albaranes; numeración | purchase-requests, purchase-orders, goods-receipts, procurement | purchaseRequests, purchaseOrders, goodsReceipts | estable |
+| F-SINV | Facturas de proveedor | Registro y conciliación con albaranes | supplier-invoices | supplierInvoices | estable |
+| F-SRET | Devoluciones y rectificativas proveedor | Devoluciones y rectificativas | supplier-returns, supplier-rectification-invoices | supplierReturns, supplierRectificationInvoices | parcial · solo listados, sin detalle |
+| F-DOCS | Documentos de venta | Órdenes de reparación y facturas de cliente | work-orders (invoice) | documents | parcial · presupuestos y rectificativas = "Próximamente"; sin PDF de OT/factura |
+| F-TV | Pantallas TV | Pantalla pública por token con el día del taller | display-screens | tv | estable · decisiones de diseño en ADR/memoria del usuario |
+| F-CAL | Integración calendario | Importar de iCloud (CalDAV/ICS) con vista previa | calendar-integrations | calendarIntegrations | parcial · solo migración puntual; sync periódica retirada a legacy/ |
+| F-CFG | Ajustes del taller | Empresa, apariencia, marca | settings | settings | estable |
+| F-MAINT | Mantenimiento de datos | Impacto de borrado, borrado forzado, purga | maintenance | maintenance | estable (nov-2026) |
+
+## Deuda funcional conocida
+
+- Modelos legacy aún en uso: `WorkshopBoardDay`, `StagingSlot`, `WorkOrderStagingAssignment` (leídos por shelves, workflow, shop-day).
+- `pdfkit` en `apps/frontend/package.json` sin uso.
+- Código retirado en `legacy/` (no compila, solo referencia).

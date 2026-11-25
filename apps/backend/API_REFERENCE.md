@@ -19,13 +19,13 @@ Documentacion tecnica de la API backend de Gestion Taller.
 ### 2.1 Autenticacion y tenant
 
 - En despliegue con proxy inverso, todos los paths publicos de esta referencia deben prefijarse con `/api`.
-  - Ejemplo: `POST /auth/register` pasa a `POST http://<ip-publica>/api/auth/register`.
+  - Ejemplo: `POST /auth/login` pasa a `POST http://<ip-publica>/api/auth/login`.
 
 - Publicos:
   - `GET /`
   - `GET /health`
-  - `POST /auth/register`
   - `POST /auth/login`
+  - `POST /auth/register` solo con `ALLOW_PUBLIC_SIGNUP=true` (desarrollo); si no, 404
 - Protegidos:
   - El resto de endpoints requieren JWT, salvo que el controlador indique lo contrario.
 - Aislamiento tenant:
@@ -79,17 +79,19 @@ Documentacion tecnica de la API backend de Gestion Taller.
 
 ### `POST /auth/register`
 
-- Acceso: publico
-- Body: `RegisterDto`
+- Acceso: desactivado (404) salvo con `ALLOW_PUBLIC_SIGNUP=true`, que solo se usa en desarrollo. En produccion los talleres se dan de alta con `pnpm tenant:create` (ver `docs/deployment-vps.md` §5.1).
+- Body: `RegisterDto` (validado: 400 si es invalido)
 - Campos:
   - `email`
-  - `password`
+  - `password` (min. 8)
   - `workshopName`
+  - `displayName` (opcional)
+- Crea el tenant y su usuario SUPERADMIN en una transaccion. Email duplicado → 409.
 
 ### `POST /auth/login`
 
 - Acceso: publico
-- Body: `LoginDto`
+- Body: `LoginDto` (validado: 400 si es invalido)
 - Campos:
   - `email`
   - `password`

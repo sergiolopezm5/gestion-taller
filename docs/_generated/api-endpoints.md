@@ -1,19 +1,17 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/src/**/*.controller.ts. NO EDITAR A MANO. -->
 # API · índice de endpoints
 
-Total: 263 endpoints en 44 controladores. Sin prefijo global (en producción el proxy añade `/api`).
+Total: 261 endpoints en 43 controladores. Sin prefijo global (en producción el proxy añade `/api`).
 
 Formato: `MÉTODO ruta roles handler body:Dto ⚠flags :línea`. Roles: SA=SUPERADMIN (implica A), A=ADMIN, AD=ADMINISTRATION, R=RECEPTIONIST, M=MECHANIC, *=cualquier usuario autenticado.
 Flags: `PÚBLICO` sin JwtAuthGuard · `sin-Tenant` sin TenantGuard · `cualquier-rol` sin @Roles efectivo · `body-sin-validar` @Body sin ValidationPipe (no hay pipe global).
 Detalle de contratos (payloads/respuestas): `apps/backend/API_REFERENCE.md` (manual, puede ir por detrás) y los DTO en `src/<módulo>/dto/`.
 
-### Resumen de flags (27)
+### Resumen de flags (25)
 
-- GET /admin/tenants → sin-Tenant
-- PATCH /admin/tenants/:tenantId/features → sin-Tenant
 - GET / → PÚBLICO
-- POST /auth/register → PÚBLICO, body-sin-validar
-- POST /auth/login → PÚBLICO, body-sin-validar
+- POST /auth/register → PÚBLICO
+- POST /auth/login → PÚBLICO
 - GET /dashboard/config → cualquier-rol
 - PUT /dashboard/config → cualquier-rol
 - POST /dashboard/config/reset → cualquier-rol
@@ -36,12 +34,6 @@ Detalle de contratos (payloads/respuestas): `apps/backend/API_REFERENCE.md` (man
 - PUT /work-orders/:id/consent → cualquier-rol
 - PATCH /work-orders/:id → cualquier-rol
 - GET /work-orders/:id/status-history → cualquier-rol
-
-## /admin  ·  src/admin/admin.controller.ts  ·  guards: Jwt+Roles  ·  roles clase: SA
-```
-GET    /admin/tenants                                     SA         listTenants  ⚠ sin-Tenant  :30
-PATCH  /admin/tenants/:tenantId/features                  SA         updateTenantFeatures body:UpdateTenantFeaturesDto  ⚠ sin-Tenant  :35
-```
 
 ## /agenda/events  ·  src/agenda/agenda.controller.ts  ·  guards: Jwt+Tenant+Roles
 ```
@@ -72,8 +64,8 @@ POST   /appointments/:id/convert-to-work-order            A,R,AD     convertToWo
 
 ## /auth  ·  src/auth/auth.controller.ts  ·  guards: —
 ```
-POST   /auth/register                                     *          register body:RegisterDto  ⚠ PÚBLICO body-sin-validar  :10
-POST   /auth/login                                        *          login body:LoginDto  ⚠ PÚBLICO body-sin-validar  :20
+POST   /auth/register                                     *          register body:RegisterDto  ⚠ PÚBLICO  :19
+POST   /auth/login                                        *          login body:LoginDto  ⚠ PÚBLICO  :30
 ```
 
 ## /calendar-integrations  ·  src/calendar-integrations/calendar-integrations.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A

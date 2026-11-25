@@ -3,7 +3,6 @@ import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
 import { TenantsService } from '../tenants/tenants.service';
-import { Role } from '@prisma/client';
 
 @Injectable()
 export class AuthService {
@@ -19,20 +18,13 @@ export class AuthService {
     workshopName: string,
     displayName?: string,
   ) {
-    const existing = await this.usersService.findByEmail(email);
-    if (existing) {
-      throw new Error('User already exists');
-    }
-
-    const tenant = await this.tenantsService.createTenant(workshopName);
     const passwordHash = await bcrypt.hash(password, 10);
 
-    const user = await this.usersService.createUser({
+    const { user } = await this.tenantsService.createTenantWithOwner({
+      workshopName,
       email,
       passwordHash,
-      tenantId: tenant.id,
-      role: Role.SUPERADMIN,
-      displayName: displayName?.trim() || undefined,
+      displayName,
     });
 
     return { id: user.id, email: user.email, displayName: user.displayName };

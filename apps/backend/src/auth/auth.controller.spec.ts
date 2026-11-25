@@ -1,18 +1,149 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import * as request from 'supertest';
 import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { ConflictException } from '@nestjs/common';
 
-describe('AuthController', () => {
-  let controller: AuthController;
+describe('AuthController (HTTP)', () => {
+  let app: INestApplication;
+  const authService = { register: jest.fn(), login: jest.fn() };
+  const originalEnv = { ...process.env };
+
+  const validBody = {
+    email: 'dueno@taller.com',
+    password: 'una-clave-larga',
+    workshopName: 'Taller Norte',
+  };
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    jest.resetAllMocks();
+    const moduleRef = await Test.createTestingModule({
       controllers: [AuthController],
+      providers: [{ provide: AuthService, useValue: authService }],
     }).compile();
-
-    controller = module.get<AuthController>(AuthController);
+    app = moduleRef.createNestApplication();
+    await app.init();
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
+  afterEach(async () => {
+    process.env = { ...originalEnv };
+    await app.close();
+  });
+
+  describe('POST /auth/register con ALLOW_PUBLIC_SIGNUP apagado', () => {
+    it.each([undefined, 'false', 'TRUE', '1', ''])(
+      'responde 404 sin mensaje con flag=%p y no registra',
+      async (flag) => {
+        if (flag === undefined) delete process.env.ALLOW_PUBLIC_SIGNUP;
+        else process.env.ALLOW_PUBLIC_SIGNUP = flag;
+
+        const res = await request(app.getHttpServer())
+          .post('/auth/register')
+          .send(validBody);
+
+        expect(res.status).toBe(404);
+        expect(res.body.message).toBe('Not Found');
+        expect(authService.register).not.toHaveBeenCalled();
+      },
+    );
+
+    it('body inválido también responde 404 (el guard va antes que la validación)', async () => {
+      delete process.env.ALLOW_PUBLIC_SIGNUP;
+      const res = await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({ email: 'no-es-email' });
+      expect(res.status).toBe(404);
+      expect(authService.register).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('POST /auth/register con ALLOW_PUBLIC_SIGNUP=true', () => {
+    beforeEach(() => {
+      process.env.ALLOW_PUBLIC_SIGNUP = 'true';
+    });
+
+    it.each([
+      ['email inválido', { ...validBody, email: 'x' }],
+      ['contraseña corta', { ...validBody, password: '1234567' }],
+      ['sin nombre de taller', { ...validBody, workshopName: '' }],
+      [
+        'contraseña de 129 caracteres',
+        { ...validBody, password: 'a'.repeat(129) },
+      ],
+      [
+        'nombre de taller de 121 caracteres',
+        { ...validBody, workshopName: 'a'.repeat(121) },
+      ],
+      ['body vacío', {}],
+    ])('400 con %s', async (_name, body) => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/register')
+        .send(body);
+      expect(res.status).toBe(400);
+      expect(authService.register).not.toHaveBeenCalled();
+    });
+
+    it('201 con body válido y devuelve id, email y displayName', async () => {
+      authService.register.mockResolvedValue({
+        id: 'u1',
+        email: validBody.email,
+        displayName: null,
+      });
+      const res = await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({ ...validBody, rol: 'SUPERADMIN', tenantId: 'otro' });
+
+      expect(res.status).toBe(201);
+      expect(res.body).toEqual({
+        id: 'u1',
+        email: validBody.email,
+        displayName: null,
+      });
+      expect(authService.register).toHaveBeenCalledWith(
+        validBody.email,
+        validBody.password,
+        validBody.workshopName,
+        undefined,
+      );
+    });
+
+    it('409 si el email ya existe', async () => {
+      authService.register.mockRejectedValue(
+        new ConflictException('Ya existe un usuario con ese email.'),
+      );
+      const res = await request(app.getHttpServer())
+        .post('/auth/register')
+        .send(validBody);
+      expect(res.status).toBe(409);
+      expect(res.body.message).toBe('Ya existe un usuario con ese email.');
+    });
+  });
+
+  describe('POST /auth/login', () => {
+    it.each([
+      ['sin body', {}],
+      ['email inválido', { email: 'x', password: 'abc' }],
+      ['password no string', { email: 'a@b.com', password: 123 }],
+      [
+        'password de 129 caracteres',
+        { email: 'a@b.com', password: 'a'.repeat(129) },
+      ],
+    ])('400 con %s', async (_name, body) => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send(body);
+      expect(res.status).toBe(400);
+      expect(authService.login).not.toHaveBeenCalled();
+    });
+
+    it('body válido delega en el servicio', async () => {
+      authService.login.mockResolvedValue({ access_token: 't' });
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: 'a@b.com', password: 'abc' });
+      expect(res.status).toBe(201);
+      expect(res.body).toEqual({ access_token: 't' });
+    });
   });
 });

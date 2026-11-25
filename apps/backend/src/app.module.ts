@@ -26,7 +26,6 @@ import { SupplierInvoicesModule } from './supplier-invoices/supplier-invoices.mo
 import { PurchaseRequestsModule } from './purchase-requests/purchase-requests.module';
 import { SupplierReturnsModule } from './supplier-returns/supplier-returns.module';
 import { SupplierRectificationInvoicesModule } from './supplier-rectification-invoices/supplier-rectification-invoices.module';
-import { AdminModule } from './admin/admin.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { CalendarIntegrationsModule } from './calendar-integrations/calendar-integrations.module';
@@ -74,7 +73,6 @@ import { EstimationsModule } from './estimations/estimations.module';
     ShopDayModule,
     DisplayScreensModule,
     EstimationsModule,
-    AdminModule,
     MaintenanceModule,
   ],
   controllers: [AppController],

@@ -22,6 +22,8 @@ services:
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/gestion_taller
       JWT_SECRET: dev-secret-change-me
       JWT_EXPIRES_IN: 1d
+      # Solo desarrollo: habilita POST /auth/register (en producción no se define).
+      # ALLOW_PUBLIC_SIGNUP: "true"
       CALENDAR_CREDENTIAL_ENCRYPTION_KEY: dev-calendar-credential-key-change-me
       PLATE_LOOKUP_PROVIDER: rapidapi
       PLATE_LOOKUP_API_KEY: 5f426b29f5msh2007cf34c4af206p1498e2jsn5db0b26e45e7

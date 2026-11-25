@@ -12,7 +12,7 @@
 
 1. Épica F-PLATFORM: plataforma separada y actualizaciones de los clientes. Se prepara con `/nuevo-prompt`, que la parte en varias tareas (ADR 0003, roadmap F4.1)
 2. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
-3. Rotar `PLATE_LOOKUP_API_KEY` (SEC-13)
+3. T-0002 · SEC-13: sacar la clave de matrículas del compose y llevarla a producción (hotfix v0.3.2); antes, rotar la clave en RapidAPI → `work/F1-seguridad/T-0002-clave-matricula-fuera-del-compose/prompt.md`
 4. Lint: pasar prettier al backend de una vez (`pnpm lint` lleva --fix y reformatea ~130 ficheros) y arreglar los errores de lint preexistentes del frontend (16, react-hooks/set-state-in-effect)
 
 ## Bloqueos y decisiones pendientes del usuario

@@ -5,7 +5,7 @@ fase: F1-seguridad
 tipo: security
 feature: F-PLATE
 prioridad: P1
-estado: preparado
+estado: hecho
 creado: 2026-11-25
 epica: —
 lanzar:

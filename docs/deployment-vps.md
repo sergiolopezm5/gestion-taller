@@ -93,7 +93,13 @@ JWT_EXPIRES_IN=1d
 CORS_ALLOWED_ORIGINS=http://IP_PUBLICA
 VITE_API_BASE_URL=/api
 BACKUP_DIR=backups
+# Opcional: búsqueda automática de matrícula. Sin estas dos variables queda desactivada
+# aunque el taller la tenga activada (`pnpm tenant:features`).
+PLATE_LOOKUP_PROVIDER=rapidapi
+PLATE_LOOKUP_API_KEY=<CLAVE_RAPIDAPI>
 ```
+
+Las claves de proveedores externos solo van en `.env.prod` (no versionado), nunca en los `docker-compose*.yml`.
 
 `CORS_ALLOWED_ORIGINS` debe incluir el origen público exacto, con protocolo. Mientras no exista dominio, usar `http://IP_PUBLICA`.
 

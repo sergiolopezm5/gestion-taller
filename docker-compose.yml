@@ -25,8 +25,9 @@ services:
       # Solo desarrollo: habilita POST /auth/register (en producción no se define).
       # ALLOW_PUBLIC_SIGNUP: "true"
       CALENDAR_CREDENTIAL_ENCRYPTION_KEY: dev-calendar-credential-key-change-me
-      PLATE_LOOKUP_PROVIDER: rapidapi
-      PLATE_LOOKUP_API_KEY: 5f426b29f5msh2007cf34c4af206p1498e2jsn5db0b26e45e7
+      # Búsqueda de matrícula (opcional): se leen del .env de la raíz, que no se versiona.
+      PLATE_LOOKUP_PROVIDER: ${PLATE_LOOKUP_PROVIDER:-}
+      PLATE_LOOKUP_API_KEY: ${PLATE_LOOKUP_API_KEY:-}
     depends_on:
       - postgres
 

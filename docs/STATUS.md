@@ -2,7 +2,7 @@
 
 > Estado vivo, máximo 60 líneas: lo antiguo pasa a `work/INDEX.md` o se borra. Lo actualiza el cierre de cada tarea. Las decisiones están en `decisions/LOG.md` y los cambios en `/CHANGELOG.md`.
 
-**Actualizado:** 2026-11-25 · **Último tag:** v0.3.1 (2026-11-25, hotfix SEC-01, pendiente de desplegar) · **Producción:** v0.2.0 publicado el 2026-11-17 (falta confirmar si ya está v0.3.0) · **Fase actual:** F1-seguridad
+**Actualizado:** 2026-11-25 · **Último tag:** v0.3.2 (2026-11-25, hotfix SEC-13; v0.3.1 y v0.3.2 pendientes de desplegar) · **Producción:** v0.2.0 publicado el 2026-11-17 (falta confirmar si ya está v0.3.0) · **Fase actual:** F1-seguridad
 
 ## En curso
 
@@ -12,12 +12,12 @@
 
 1. Épica F-PLATFORM: plataforma separada y actualizaciones de los clientes. Se prepara con `/nuevo-prompt`, que la parte en varias tareas (ADR 0003, roadmap F4.1)
 2. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
-3. T-0002 · SEC-13: sacar la clave de matrículas del compose y llevarla a producción (hotfix v0.3.2); antes, rotar la clave en RapidAPI → `work/F1-seguridad/T-0002-clave-matricula-fuera-del-compose/prompt.md`
-4. Lint: pasar prettier al backend de una vez (`pnpm lint` lleva --fix y reformatea ~130 ficheros) y arreglar los errores de lint preexistentes del frontend (16, react-hooks/set-state-in-effect)
+3. Lint: pasar prettier al backend de una vez (`pnpm lint` lleva --fix y reformatea ~130 ficheros) y arreglar los errores de lint preexistentes del frontend (16, react-hooks/set-state-in-effect)
 
 ## Bloqueos y decisiones pendientes del usuario
 
 - Instancias dedicadas: ¿instalador nativo o Docker? ¿Licencia? ¿Se pueden forzar las actualizaciones? ¿Periodo de gracia sin conexión? (`architecture/deployment-models.md`)
+- Rotar la clave de RapidAPI y ponerla en `.env.prod` del VPS antes de desplegar v0.3.2 (`work/F1-seguridad/T-0002-clave-matricula-fuera-del-compose/log.md`)
 - Producción: confirmar con SQL que no hubo registros ajenos antes de v0.3.1 (`work/F1-seguridad/T-0001-registro-superadmin/log.md`)
 
 ## Salud (baseline 2026-11-23)
@@ -33,6 +33,7 @@
 
 ## Últimas entregas
 
+- 2026-11-25 · v0.3.2 (hotfix) · clave de matrículas fuera del compose; búsqueda de matrícula configurable en producción (T-0002). Pendiente: rotar la clave en RapidAPI
 - 2026-11-25 · v0.3.1 (hotfix) · registro público desactivado, /admin eliminado, scripts de alta (T-0001)
 - 2026-11-24 · F0 · sistema multiagente: docs, agentes, skills, generadores, registro de decisiones y changelog (ADR 0001–0003)
 - 2026-11-17 · v0.3.0 (tag) · borrado forzado de OT/documentos, limpieza de datos

@@ -9,6 +9,14 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+## v0.3.2 · 2026-11-25
+
+### Correcciones
+- 2026-11-25 · T-0002 · F-PLATE · La búsqueda automática de matrícula vuelve a funcionar en producción: la clave del proveedor se configura en el entorno del servidor.
+
+### Interno
+- 2026-11-25 · T-0002 · F-PLATE · La clave de la API de matrículas sale del docker-compose y se lee del entorno (SEC-13).
+
 ## v0.3.1 · 2026-11-25
 
 ### Seguridad

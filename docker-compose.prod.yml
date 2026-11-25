@@ -5,6 +5,9 @@ x-backend-env: &backend-env
   CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS is required}
   # Opcional: si queda vacío, las credenciales de calendario se cifran con JWT_SECRET.
   CALENDAR_CREDENTIAL_ENCRYPTION_KEY: ${CALENDAR_CREDENTIAL_ENCRYPTION_KEY:-}
+  # Opcional: sin ellas, la búsqueda automática de matrícula queda desactivada.
+  PLATE_LOOKUP_PROVIDER: ${PLATE_LOOKUP_PROVIDER:-}
+  PLATE_LOOKUP_API_KEY: ${PLATE_LOOKUP_API_KEY:-}
   PORT: "3000"
   HOST: 0.0.0.0
 

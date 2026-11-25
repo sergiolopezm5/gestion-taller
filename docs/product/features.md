@@ -13,7 +13,7 @@ Back = `apps/backend/src/<x>` · Front = `apps/frontend/src/features/<x>`. Rutas
 | F-DASH | Dashboard | 24 widgets configurables por usuario | dashboard | dashboard | estable |
 | F-CUST | Clientes | Listado, alta, ficha con vehículos y OT | customers | customers | estable · fichero suelto `customers/Untitled` |
 | F-VEH | Vehículos | Listado, ficha, alta con autocompletado | vehicles | vehicles | estable |
-| F-PLATE | Búsqueda por matrícula | Autocompletar vehículo vía API externa | vehicles (lookupPlate) | vehicles | estable · doble interruptor SA + taller |
+| F-PLATE | Búsqueda por matrícula | Autocompletar vehículo vía API externa | vehicles (lookupPlate) | vehicles | estable · doble interruptor: proveedor (`pnpm tenant:features`) + taller (Integraciones); necesita `PLATE_LOOKUP_PROVIDER` y `PLATE_LOOKUP_API_KEY` en el entorno (en producción, desde T-0002) |
 | F-APPT | Citas | Crear, anular, no presentado, separar trabajos, recepcionar (crea OT) | appointments | appointments | estable · `convert-to-work-order` @deprecated sin uso; estado CONFIRMED sin uso |
 | F-AGENDA | Agenda | Calendario con citas y eventos internos | agenda, appointments | schedule, agenda | estable · `backend/src/schedule` muerto (@deprecated, no registrado) |
 | F-CAP | Capacidad y elevadores | Modos de agenda, elevadores, sugerencia de hueco, conflictos | capacity | planning | estable (rediseño nov-2026) |

@@ -16,5 +16,5 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
-| T-0001 | 2026-11-23 | F1 | — | security | P0 | Desactivar el autorregistro y limitar SUPERADMIN a su taller (SEC-01) · hotfix | preparado | `F1-seguridad/T-0001-registro-superadmin/` |
+| T-0001 | 2026-11-23 | F1 | — | security | P0 | Desactivar el autorregistro y limitar SUPERADMIN a su taller (SEC-01) · hotfix | hecho | `F1-seguridad/T-0001-registro-superadmin/` |
 | T-0000 | 2026-11-23 | F0 | — | docs | — | Sistema multiagente: docs, agentes, skills y generadores | hecho | `../decisions/0001-sistema-multiagente.md` |

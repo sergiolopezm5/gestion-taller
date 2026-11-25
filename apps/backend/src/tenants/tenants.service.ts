@@ -1,24 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  createTenantWithOwner,
+  CreateTenantWithOwnerInput,
+} from './lib/create-tenant-with-owner';
 
 @Injectable()
 export class TenantsService {
   constructor(private prisma: PrismaService) {}
 
-  createTenant(name: string) {
-    return this.prisma.tenant.create({
-      data: {
-        name,
-        settings: {
-          create: {},
-        },
-        scheduleResources: {
-          create: {
-            type: 'CAPACITY',
-            name: 'Capacidad taller',
-          },
-        },
-      },
-    });
+  createTenantWithOwner(input: CreateTenantWithOwnerInput) {
+    return createTenantWithOwner(this.prisma, input);
   }
 }

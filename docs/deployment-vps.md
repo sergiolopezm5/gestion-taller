@@ -135,17 +135,29 @@ Verificar también:
 - `http://IP_PUBLICA:3000` no es accesible desde Internet.
 - `http://IP_PUBLICA:5432` no es accesible desde Internet.
 
-Crear el primer taller/usuario contra la URL pública del proxy:
+Crear el primer taller con el script de alta (ver [§5.1](#51-alta-de-talleres-y-features-hasta-f-platform)). El registro público (`/api/auth/register`) está desactivado y responde 404.
+
+### 5.1 Alta de talleres y features (hasta F-PLATFORM)
+
+Mientras no exista la plataforma (ADR 0003), el proveedor da de alta los talleres y activa sus features con scripts que se ejecutan dentro del contenedor del backend. Valen igual para el SaaS que para una instancia dedicada. Desde `/opt/gestion-taller`:
 
 ```bash
-curl -X POST http://IP_PUBLICA/api/auth/register \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"admin@example.com","password":"Cambiar123!","workshopName":"Mi Taller"}'
+DC="docker compose --env-file .env.prod -f docker-compose.prod.yml"
+
+# Alta: crea el tenant y su usuario principal SUPERADMIN en una sola transacción.
+# Sin --ask-password genera una contraseña aleatoria y la muestra UNA vez: guárdala y entrégasela al taller.
+$DC run --rm backend pnpm tenant:create --name "Taller Norte" --email dueno@tallernorte.es [--display-name "Ana"] [--ask-password]
+
+# Ver los talleres con sus features y su número de usuarios.
+$DC run --rm backend pnpm tenant:features --list
+
+# Activar o desactivar la consulta de matrícula (plateLookupAllowed) de un taller.
+$DC run --rm backend pnpm tenant:features --tenant <tenantId> --plate-lookup on|off
 ```
 
-La respuesta correcta es un JSON con `id` y `email`.
-
-Importante: en este despliegue la API pública queda detrás de `/api`. Si llamas a `http://IP_PUBLICA/auth/register`, el request no entra en NestJS.
+- La contraseña nunca se pasa por argumento (quedaría en el historial). Con `--ask-password` se pide dos veces por teclado, sin eco, con un mínimo de 8 caracteres.
+- Si el email ya existe, el script falla sin crear nada.
+- `ALLOW_PUBLIC_SIGNUP` **no** se define en producción. Solo sirve para el desarrollo local.
 
 ## 6. Flujo de actualización manual por tags
 

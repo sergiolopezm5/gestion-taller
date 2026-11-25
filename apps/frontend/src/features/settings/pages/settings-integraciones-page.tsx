@@ -1,8 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useAuth } from '@/features/auth/model/auth-store'
-import { isSuperAdmin } from '@/features/auth/lib/permissions'
 import {
-  adminUpdateTenantFeaturesRequest,
   getSettingsRequest,
   updateIntegrationSettingsRequest,
 } from '@/features/settings/api/settings-api'
@@ -12,9 +9,6 @@ import { ErrorState, LoadingState } from '@/shared/ui/states'
 import { CalendarMigrationPanel } from '@/features/calendarIntegrations/components/calendar-migration-panel'
 
 export function SettingsIntegracionesPage() {
-  const { user } = useAuth()
-  const superAdmin = isSuperAdmin(user?.role)
-
   const settingsQuery = useQuery({
     queryKey: queryKeys.settings,
     queryFn: getSettingsRequest,
@@ -22,16 +16,6 @@ export function SettingsIntegracionesPage() {
 
   const enabledMutation = useMutation({
     mutationFn: updateIntegrationSettingsRequest,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.settings })
-    },
-  })
-
-  const allowedMutation = useMutation({
-    mutationFn: ({ allowed }: { allowed: boolean }) =>
-      adminUpdateTenantFeaturesRequest(settingsQuery.data!.tenantId, {
-        plateLookupAllowed: allowed,
-      }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.settings })
     },
@@ -61,9 +45,6 @@ export function SettingsIntegracionesPage() {
               enabled={settings.plateLookupEnabled}
               isSaving={enabledMutation.isPending}
               onToggle={(enabled) => enabledMutation.mutate({ plateLookupEnabled: enabled })}
-              superAdmin={superAdmin}
-              isSavingAllowed={allowedMutation.isPending}
-              onToggleAllowed={(allowed) => allowedMutation.mutate({ allowed })}
             />
             <CalendarMigrationPanel />
           </div>
@@ -111,9 +92,6 @@ function IntegrationRow({
   enabled,
   isSaving,
   onToggle,
-  superAdmin,
-  isSavingAllowed,
-  onToggleAllowed,
 }: {
   title: string
   description: string
@@ -121,9 +99,6 @@ function IntegrationRow({
   enabled: boolean
   isSaving: boolean
   onToggle: (enabled: boolean) => void
-  superAdmin: boolean
-  isSavingAllowed: boolean
-  onToggleAllowed: (allowed: boolean) => void
 }) {
   return (
     <div className="rounded-xl border overflow-hidden">
@@ -148,34 +123,12 @@ function IntegrationRow({
                 No contratado
               </span>
               <p className="mt-1.5 text-xs text-muted-foreground">
-                Contacta con el administrador para activarla.
+                Contacta con tu proveedor para activarla.
               </p>
             </div>
           )}
         </div>
       </div>
-
-      {/* Sección de administración — solo SUPERADMIN, temporal hasta panel SaaS */}
-      {superAdmin ? (
-        <div className="flex items-center justify-between border-t bg-muted/40 px-5 py-3">
-          <p className="text-xs font-medium text-muted-foreground">
-            Disponibilidad del tenant
-            <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-              Admin
-            </span>
-          </p>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">
-              {allowed ? 'Disponible' : 'No disponible'}
-            </span>
-            <Toggle
-              checked={allowed}
-              disabled={isSavingAllowed}
-              onChange={onToggleAllowed}
-            />
-          </div>
-        </div>
-      ) : null}
     </div>
   )
 }

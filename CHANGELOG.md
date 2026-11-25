@@ -9,7 +9,13 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+## v0.3.1 · 2026-11-25
+
+### Seguridad
+- 2026-11-25 · T-0001 · F-AUTH · El registro público de talleres queda desactivado; las altas las hace el proveedor.
+
 ### Interno
+- 2026-11-25 · T-0001 · F-SAAS · Scripts de alta de talleres y de features por tenant; se retira el endpoint /admin y se añaden tests de aislamiento entre tenants.
 - 2026-11-24 · T-0000 · — · Sistema de desarrollo multiagente: documentación del proyecto, agentes, flujo de tareas y ramas, registro de decisiones y este changelog.
 
 ## v0.3.0 · 2026-11-17

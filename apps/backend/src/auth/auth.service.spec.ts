@@ -1,5 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConflictException } from '@nestjs/common';
 import { Role } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
@@ -7,52 +9,34 @@ import { TenantsService } from '../tenants/tenants.service';
 
 describe('AuthService', () => {
   let service: AuthService;
-  let usersService: {
-    findByEmail: jest.Mock;
-    createUser: jest.Mock;
-  };
-  let tenantsService: {
-    createTenant: jest.Mock;
-  };
+  let usersService: { findByEmail: jest.Mock };
+  let tenantsService: { createTenantWithOwner: jest.Mock };
 
   beforeEach(async () => {
-    usersService = {
-      findByEmail: jest.fn(),
-      createUser: jest.fn(),
-    };
-    tenantsService = {
-      createTenant: jest.fn(),
-    };
+    usersService = { findByEmail: jest.fn() };
+    tenantsService = { createTenantWithOwner: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
-        {
-          provide: UsersService,
-          useValue: usersService,
-        },
-        {
-          provide: TenantsService,
-          useValue: tenantsService,
-        },
-        {
-          provide: JwtService,
-          useValue: {
-            sign: jest.fn(),
-          },
-        },
+        { provide: UsersService, useValue: usersService },
+        { provide: TenantsService, useValue: tenantsService },
+        { provide: JwtService, useValue: { sign: jest.fn() } },
       ],
     }).compile();
 
     service = module.get<AuthService>(AuthService);
   });
 
-  it('register creates the initial tenant user as SUPERADMIN', async () => {
-    usersService.findByEmail.mockResolvedValue(null);
-    tenantsService.createTenant.mockResolvedValue({ id: 'tenant-1' });
-    usersService.createUser.mockResolvedValue({
-      id: 'user-1',
-      email: 'owner@taller.com',
+  it('register delega en createTenantWithOwner con la contraseña hasheada', async () => {
+    tenantsService.createTenantWithOwner.mockResolvedValue({
+      tenant: { id: 'tenant-1' },
+      user: {
+        id: 'user-1',
+        email: 'owner@taller.com',
+        displayName: null,
+        role: Role.SUPERADMIN,
+      },
     });
 
     const result = await service.register(
@@ -61,17 +45,29 @@ describe('AuthService', () => {
       'Taller Norte',
     );
 
-    expect(tenantsService.createTenant).toHaveBeenCalledWith('Taller Norte');
-    expect(usersService.createUser).toHaveBeenCalledWith(
+    const input = tenantsService.createTenantWithOwner.mock.calls[0][0];
+    expect(input).toEqual(
       expect.objectContaining({
+        workshopName: 'Taller Norte',
         email: 'owner@taller.com',
-        tenantId: 'tenant-1',
-        role: Role.SUPERADMIN,
       }),
     );
+    expect(input.passwordHash).not.toBe('password123');
+    expect(await bcrypt.compare('password123', input.passwordHash)).toBe(true);
     expect(result).toEqual({
       id: 'user-1',
       email: 'owner@taller.com',
+      displayName: null,
     });
+  });
+
+  it('register propaga el 409 si el email ya existe', async () => {
+    tenantsService.createTenantWithOwner.mockRejectedValue(
+      new ConflictException('Ya existe un usuario con ese email.'),
+    );
+
+    await expect(
+      service.register('owner@taller.com', 'password123', 'Taller Norte'),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 });

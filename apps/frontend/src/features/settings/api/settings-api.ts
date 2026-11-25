@@ -35,14 +35,3 @@ export function updateIntegrationSettingsRequest(payload: { plateLookupEnabled: 
     body: payload,
   })
 }
-
-// Solo para SUPERADMIN — temporal hasta que exista el panel SaaS externo
-export function adminUpdateTenantFeaturesRequest(
-  tenantId: string,
-  payload: { plateLookupAllowed: boolean },
-) {
-  return httpRequest<{ tenantId: string; plateLookupAllowed: boolean; plateLookupEnabled: boolean }>(
-    `/admin/tenants/${tenantId}/features`,
-    { method: 'PATCH', body: payload },
-  )
-}

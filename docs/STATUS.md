@@ -10,7 +10,7 @@
 
 ## Siguiente (por orden)
 
-1. Épica F-PLATFORM: plataforma separada y actualizaciones de los clientes. Se prepara con `/nuevo-prompt`, que la parte en varias tareas (ADR 0003, roadmap F4.1)
+1. Épica E-01 (F-PLATFORM): plataforma de gestión y actualizaciones. Empieza por T-0003 (diseño, `docs/work/F4-lanzamiento/E-01-plataforma/`); T-0004 a T-0010 en borrador hasta cerrar el diseño
 2. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
 3. Lint: pasar prettier al backend de una vez (`pnpm lint` lleva --fix y reformatea ~130 ficheros) y arreglar los errores de lint preexistentes del frontend (16, react-hooks/set-state-in-effect)
 

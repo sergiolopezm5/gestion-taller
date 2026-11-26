@@ -175,6 +175,350 @@ describe('rol platform_runtime sobre AuditEvent (Postgres real)', () => {
     });
   });
 
+  describe('Client, Instance y ManagedTenant (T-0005)', () => {
+    const TABLES = ['Client', 'Instance', 'ManagedTenant'] as const;
+    const privilege = async (table: string, priv: string) => {
+      const [row] = await runtime.$queryRawUnsafe<{ ok: boolean }[]>(
+        `SELECT has_table_privilege('platform_runtime', '"${table}"', '${priv}') AS ok`,
+      );
+      return row.ok;
+    };
+    const colUpdate = async (table: string, column: string) => {
+      const [row] = await runtime.$queryRawUnsafe<{ ok: boolean }[]>(
+        `SELECT has_column_privilege('platform_runtime', '"${table}"', '${column}', 'UPDATE') AS ok`,
+      );
+      return row.ok;
+    };
+
+    it.each(TABLES)(
+      '%s: SELECT e INSERT sí; DELETE, TRUNCATE, REFERENCES y TRIGGER no; UPDATE solo por columnas',
+      async (table) => {
+        expect(await privilege(table, 'SELECT')).toBe(true);
+        expect(await privilege(table, 'INSERT')).toBe(true);
+        for (const p of ['DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) {
+          expect([table, p, await privilege(table, p)]).toEqual([
+            table,
+            p,
+            false,
+          ]);
+        }
+        // UPDATE a nivel de tabla: has_table_privilege es true solo si TODAS las columnas; aquí no.
+        expect(await privilege(table, 'UPDATE')).toBe(false);
+      },
+    );
+
+    const FORBIDDEN: Record<string, string[]> = {
+      Client: ['id', 'createdAt'],
+      Instance: [
+        'id',
+        'createdAt',
+        'type',
+        'clientId',
+        'keyHash',
+        'previousKeyHash',
+        'previousKeyExpiresAt',
+        'keyRotationPending',
+        'desiredSeq',
+        'currentVersion',
+        'lastContactAt',
+        'lastReportedState',
+      ],
+      ManagedTenant: [
+        'id',
+        'createdAt',
+        'platformRef',
+        'instanceId',
+        'clientId',
+        'ownerEmail',
+        'ownerActivated',
+        'reportedActiveUsers',
+        'reportedAt',
+      ],
+    };
+    const ALLOWED: Record<string, string[]> = {
+      Client: [
+        'name',
+        'taxId',
+        'contactName',
+        'contactEmail',
+        'contactPhone',
+        'notes',
+        'status',
+        'statusReason',
+        'deletedAt',
+        'updatedAt',
+      ],
+      Instance: [
+        'name',
+        'status',
+        'timezone',
+        'updateDeadlineDays',
+        'updateWindow',
+        'registrationTokenHash',
+        'registrationTokenExpiresAt',
+        'statusReason',
+        'statusChangedAt',
+        'deletedAt',
+        'updatedAt',
+      ],
+      ManagedTenant: [
+        'name',
+        'status',
+        'activationCodeHash',
+        'activationCodeExpiresAt',
+        'statusReason',
+        'statusChangedAt',
+        'deletedAt',
+        'updatedAt',
+      ],
+    };
+
+    it.each(TABLES)(
+      '%s: sin UPDATE en columnas inmutables o reservadas a T-0012',
+      async (table) => {
+        for (const col of FORBIDDEN[table]) {
+          expect([table, col, await colUpdate(table, col)]).toEqual([
+            table,
+            col,
+            false,
+          ]);
+        }
+      },
+    );
+
+    it.each(TABLES)(
+      '%s: UPDATE concedido exactamente en las columnas que usa la app',
+      async (table) => {
+        for (const col of ALLOWED[table]) {
+          expect([table, col, await colUpdate(table, col)]).toEqual([
+            table,
+            col,
+            true,
+          ]);
+        }
+        const rows = await runtime.$queryRawUnsafe<{ column_name: string }[]>(
+          `SELECT column_name FROM information_schema.columns WHERE table_name = '${table}' AND table_schema = 'public'`,
+        );
+        const granted: string[] = [];
+        for (const r of rows)
+          if (await colUpdate(table, r.column_name))
+            granted.push(r.column_name);
+        expect(granted.sort()).toEqual([...ALLOWED[table]].sort());
+      },
+    );
+
+    describe('con filas reales', () => {
+      let clientId: string;
+      let saasId: string;
+      let dedId: string;
+      let tenantId: string;
+      beforeEach(async () => {
+        const c = await owner.client.create({ data: { name: 'C' } });
+        clientId = c.id;
+        const s = await owner.instance.create({
+          data: { name: 'S', type: 'SAAS', status: 'ACTIVE' },
+        });
+        saasId = s.id;
+        const d = await owner.instance.create({
+          data: { name: 'D', type: 'DEDICATED', clientId },
+        });
+        dedId = d.id;
+        const t = await owner.managedTenant.create({
+          data: {
+            instanceId: saasId,
+            clientId,
+            name: 'T',
+            platformRef: 'ref-1',
+            ownerEmail: 'a@x.es',
+          },
+        });
+        tenantId = t.id;
+      });
+
+      it('DELETE y TRUNCATE fallan con permission denied y las filas siguen', async () => {
+        for (const table of TABLES) {
+          await denied(`DELETE FROM "${table}"`);
+          await denied(`TRUNCATE "${table}"`);
+        }
+        await denied(`TRUNCATE "Client" CASCADE`);
+        expect([
+          await owner.client.count(),
+          await owner.instance.count(),
+          await owner.managedTenant.count(),
+        ]).toEqual([1, 2, 1]);
+      });
+
+      it('UPDATE de id, createdAt, platformRef, type, instanceId, keyHash, previousKeyHash y desiredSeq: permission denied', async () => {
+        await denied(`UPDATE "Client" SET "id" = gen_random_uuid()::text`);
+        await denied(`UPDATE "Client" SET "createdAt" = now()`);
+        await denied(`UPDATE "Instance" SET "id" = gen_random_uuid()::text`);
+        await denied(`UPDATE "Instance" SET "createdAt" = now()`);
+        await denied(
+          `UPDATE "Instance" SET "type" = 'SAAS' WHERE "id" = '${dedId}'`,
+        );
+        await denied(`UPDATE "Instance" SET "keyHash" = 'x'`);
+        await denied(`UPDATE "Instance" SET "previousKeyHash" = 'x'`);
+        await denied(`UPDATE "Instance" SET "desiredSeq" = 5`);
+        await denied(
+          `UPDATE "Instance" SET "clientId" = NULL WHERE "id" = '${saasId}'`,
+        );
+        await denied(
+          `UPDATE "ManagedTenant" SET "id" = gen_random_uuid()::text`,
+        );
+        await denied(`UPDATE "ManagedTenant" SET "createdAt" = now()`);
+        await denied(`UPDATE "ManagedTenant" SET "platformRef" = 'otro'`);
+        await denied(`UPDATE "ManagedTenant" SET "instanceId" = '${dedId}'`);
+        await denied(`UPDATE "ManagedTenant" SET "ownerActivated" = true`);
+        const row = await owner.managedTenant.findUnique({
+          where: { id: tenantId },
+        });
+        expect(row).toMatchObject({
+          platformRef: 'ref-1',
+          instanceId: saasId,
+          ownerActivated: false,
+        });
+        expect(
+          (await owner.instance.findUnique({ where: { id: dedId } }))!.type,
+        ).toBe('DEDICATED');
+      });
+
+      it('sí puede actualizar las columnas de negocio (estado, motivo, hashes de un solo uso)', async () => {
+        await runtime.$executeRawUnsafe(
+          `UPDATE "Client" SET "name" = 'C2', "status" = 'DELETED', "statusReason" = 'x', "deletedAt" = now(), "updatedAt" = now() WHERE "id" = '${clientId}'`,
+        );
+        await runtime.$executeRawUnsafe(
+          `UPDATE "Instance" SET "registrationTokenHash" = 'h', "registrationTokenExpiresAt" = now(), "status" = 'SUSPENDED', "updatedAt" = now() WHERE "id" = '${dedId}'`,
+        );
+        await runtime.$executeRawUnsafe(
+          `UPDATE "ManagedTenant" SET "activationCodeHash" = NULL, "status" = 'DELETED', "updatedAt" = now() WHERE "id" = '${tenantId}'`,
+        );
+        expect(
+          (await owner.client.findUnique({ where: { id: clientId } }))!.name,
+        ).toBe('C2');
+        expect(
+          (await owner.managedTenant.findUnique({ where: { id: tenantId } }))!
+            .status,
+        ).toBe('DELETED');
+      });
+
+      it('FK RESTRICT: ni el dueño puede borrar un cliente o una instancia con dependientes, ni cambiar su id', async () => {
+        const fk = /foreign key|violates|23001|23503/i;
+        await expect(
+          owner.$executeRawUnsafe(
+            `DELETE FROM "Client" WHERE "id" = '${clientId}'`,
+          ),
+        ).rejects.toThrow(fk);
+        await expect(
+          owner.$executeRawUnsafe(
+            `DELETE FROM "Instance" WHERE "id" = '${saasId}'`,
+          ),
+        ).rejects.toThrow(fk);
+        await expect(
+          owner.$executeRawUnsafe(
+            `UPDATE "Client" SET "id" = 'otro' WHERE "id" = '${clientId}'`,
+          ),
+        ).rejects.toThrow(fk);
+        await expect(
+          owner.$executeRawUnsafe(
+            `UPDATE "Instance" SET "id" = 'otro' WHERE "id" = '${saasId}'`,
+          ),
+        ).rejects.toThrow(fk);
+        const rules = await owner.$queryRaw<{ upd: string; del: string }[]>`
+          SELECT confupdtype::text AS upd, confdeltype::text AS del FROM pg_constraint
+           WHERE contype = 'f' AND conrelid IN ('"Instance"'::regclass, '"ManagedTenant"'::regclass)`;
+        expect(rules.length).toBe(3);
+        for (const r of rules) expect(r).toEqual({ upd: 'r', del: 'r' });
+      });
+    });
+
+    describe('índice parcial y CHECK de la SaaS', () => {
+      it('existen con su definición (Prisma no los ha borrado)', async () => {
+        const [idx] = await owner.$queryRaw<{ def: string }[]>`
+          SELECT indexdef AS def FROM pg_indexes WHERE indexname = 'Instance_single_saas_key'`;
+        expect(idx.def).toMatch(/UNIQUE/);
+        expect(idx.def).toMatch(/WHERE/);
+        expect(idx.def).toMatch(/SAAS/);
+        expect(idx.def).toMatch(/DELETED/);
+        const [chk] = await owner.$queryRaw<{ def: string }[]>`
+          SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'Instance_type_client_check'`;
+        expect(chk.def).toMatch(/SAAS/);
+        expect(chk.def).toMatch(/clientId/);
+      });
+
+      it('una segunda SaaS no borrada falla (23505), también con el rol runtime; una borrada no cuenta', async () => {
+        await owner.instance.create({
+          data: { name: 'S1', type: 'SAAS', status: 'ACTIVE' },
+        });
+        const insert = (db: PrismaClient, name: string, status: string) =>
+          db.$executeRawUnsafe(
+            `INSERT INTO "Instance" ("id","name","type","status","updatedAt") VALUES (gen_random_uuid()::text, '${name}', 'SAAS', '${status}', now())`,
+          );
+        await expect(insert(runtime, 'S2', 'ACTIVE')).rejects.toThrow(
+          /23505|unique/i,
+        );
+        await expect(insert(runtime, 'S3', 'SUSPENDED')).rejects.toThrow(
+          /23505|unique/i,
+        );
+        await expect(
+          insert(owner, 'S4', 'PENDING_REGISTRATION'),
+        ).rejects.toThrow(/23505|unique/i);
+        await insert(runtime, 'Borrada', 'DELETED');
+        await insert(runtime, 'Borrada2', 'DELETED');
+        // Si la actual se borra, entra otra.
+        await owner.$executeRawUnsafe(
+          `UPDATE "Instance" SET "status" = 'DELETED' WHERE "name" = 'S1'`,
+        );
+        await insert(runtime, 'S5', 'ACTIVE');
+      });
+
+      it('no se puede "resucitar" una SaaS borrada si ya hay otra viva', async () => {
+        const dead = await owner.instance.create({
+          data: { name: 'Vieja', type: 'SAAS', status: 'DELETED' },
+        });
+        await owner.instance.create({
+          data: { name: 'Nueva', type: 'SAAS', status: 'ACTIVE' },
+        });
+        await expect(
+          runtime.$executeRawUnsafe(
+            `UPDATE "Instance" SET "status" = 'ACTIVE' WHERE "id" = '${dead.id}'`,
+          ),
+        ).rejects.toThrow(/23505|unique/i);
+      });
+
+      it('CHECK: SAAS con cliente y DEDICATED sin cliente fallan; las válidas pasan', async () => {
+        const c = await owner.client.create({ data: { name: 'C' } });
+        const insert = (
+          db: PrismaClient,
+          type: string,
+          clientId: string | null,
+        ) =>
+          db.$executeRawUnsafe(
+            `INSERT INTO "Instance" ("id","name","type","status","clientId","updatedAt") VALUES (gen_random_uuid()::text, 'X', '${type}', 'DELETED', ${clientId ? `'${clientId}'` : 'NULL'}, now())`,
+          );
+        await expect(insert(runtime, 'SAAS', c.id)).rejects.toThrow(
+          /Instance_type_client_check|23514|check/i,
+        );
+        await expect(insert(runtime, 'DEDICATED', null)).rejects.toThrow(
+          /Instance_type_client_check|23514|check/i,
+        );
+        await insert(runtime, 'SAAS', null);
+        await insert(runtime, 'DEDICATED', c.id);
+      });
+
+      it('CHECK también en UPDATE: no se puede quitar el cliente a una dedicada (ni, sin permiso, cambiar su tipo)', async () => {
+        const c = await owner.client.create({ data: { name: 'C' } });
+        const d = await owner.instance.create({
+          data: { name: 'D', type: 'DEDICATED', clientId: c.id },
+        });
+        await expect(
+          owner.$executeRawUnsafe(
+            `UPDATE "Instance" SET "clientId" = NULL WHERE "id" = '${d.id}'`,
+          ),
+        ).rejects.toThrow(/Instance_type_client_check|23514|check/i);
+      });
+    });
+  });
+
   it('el rol del runtime no hereda de otro rol con más permisos', async () => {
     const rows = await runtime.$queryRaw<{ n: bigint }[]>`
       SELECT count(*) AS n FROM pg_auth_members m

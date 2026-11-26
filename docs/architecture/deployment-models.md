@@ -6,7 +6,7 @@
 |---|---|---|
 | Dónde | Dominio propio, servidor controlado por el proveedor | Servidor o dominio del cliente, o un PC local del taller (LAN) |
 | Tenants | Muchos | Normalmente 1 (o pocos: grupo de talleres) |
-| Alta de talleres | Hoy, por script; después, desde la plataforma; en el futuro, web pública + pagos → plataforma | Por script del instalador; después, desde la plataforma |
+| Alta de talleres | Hoy, por script (`tenant:*`). Ya se dan de alta en la plataforma (T-0005, taller `PENDING` + código de activación); la instancia los creará cuando exista el agente (T-0008a). En el futuro, web pública + pagos → plataforma | Por script del instalador; la plataforma ya registra la instancia dedicada y su token de registro (T-0005), que usará el agente (T-0008a) |
 | Pagos / suscripción | Futuro: vinculados al tenant | No aplica (licencia o contrato aparte) |
 | Plataforma (ADR 0003) | Gestiona la instancia SaaS y sus tenants | Gestiona la instancia (alta, features, suspensión, versión). La plataforma no se instala en el cliente |
 | Actualizaciones | El proveedor las lanza desde la plataforma | La plataforma asigna la versión objetivo y el SUPERADMIN la aplica desde la vista de actualizaciones en un plazo (7 días); si vence, la aplica sola el `updater` en la ventana nocturna; el proveedor puede forzarla. Soporte N-2 (D-022, D-023, D-033, ADR 0004) |

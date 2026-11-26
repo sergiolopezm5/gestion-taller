@@ -19,6 +19,7 @@ describe('login y 2FA', () => {
         loggedIn = true
         return { body: { ok: true } }
       },
+      'GET /overview': () => ({ body: { clients: {}, instances: {}, tenants: {} } }),
       'GET /auth/me': () => (loggedIn ? { body: owner } : { status: 401, body: { message: 'Sin sesión' } }),
     })
     const user = userEvent.setup()
@@ -31,7 +32,7 @@ describe('login y 2FA', () => {
     await user.type(await screen.findByLabelText('Código de verificación'), '123456')
     await user.click(screen.getByRole('button', { name: 'Verificar' }))
 
-    expect(await screen.findByText('Aún no hay datos')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeInTheDocument()
 
     const loginCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/auth/login'))
     const init = loginCall?.[1] as RequestInit
@@ -61,6 +62,7 @@ describe('login y 2FA', () => {
     const fetchMock = mockApi({
       'POST /auth/login': () => ({ body: { next: 'totp' } }),
       'POST /auth/totp': () => ({ body: { ok: true } }),
+      'GET /overview': () => ({ body: { clients: {}, instances: {}, tenants: {} } }),
       'GET /auth/me': () => ({ body: owner }),
     })
     const user = userEvent.setup()
@@ -73,7 +75,7 @@ describe('login y 2FA', () => {
     await user.type(screen.getByLabelText('Código de recuperación'), 'abcd-efgh')
     await user.click(screen.getByRole('button', { name: 'Verificar' }))
 
-    await screen.findByText('Aún no hay datos')
+    await screen.findByRole('heading', { name: 'Inicio' })
     const totpCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/auth/totp'))
     expect(JSON.parse(String((totpCall?.[1] as RequestInit).body))).toEqual({ recoveryCode: 'abcd-efgh' })
   })
@@ -81,17 +83,17 @@ describe('login y 2FA', () => {
 
 describe('navegación por rol', () => {
   it('no muestra el enlace a Equipo a SUPPORT y redirige /equipo a Inicio', async () => {
-    mockApi({ 'GET /auth/me': () => ({ body: support }) })
+    mockApi({ 'GET /auth/me': () => ({ body: support }), 'GET /overview': () => ({ body: { clients: {}, instances: {}, tenants: {} } }), })
     const { router } = renderApp('/equipo')
 
-    expect(await screen.findByText('Aún no hay datos')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Equipo' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Auditoría' })).toBeInTheDocument()
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 
   it('muestra Equipo al OWNER', async () => {
-    mockApi({ 'GET /auth/me': () => ({ body: owner }) })
+    mockApi({ 'GET /auth/me': () => ({ body: owner }), 'GET /overview': () => ({ body: { clients: {}, instances: {}, tenants: {} } }), })
     renderApp('/')
     expect(await screen.findByRole('link', { name: 'Equipo' })).toBeInTheDocument()
   })

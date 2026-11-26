@@ -109,6 +109,12 @@ export function getErrorMessage(error: unknown): string {
   if (error.status === 429) {
     return `Demasiados intentos.${waitText(error.retryAfter) || ' Espera un momento y vuelve a probar.'}`
   }
+  if (error.status === 409) {
+    const pending = (error.payload as { pending?: { instances?: unknown; tenants?: unknown } } | undefined)?.pending
+    if (pending && typeof pending.instances === 'number' && typeof pending.tenants === 'number') {
+      return `${error.message} Pendientes: ${pending.instances} instancias y ${pending.tenants} talleres sin dar de baja.`
+    }
+  }
   if (error.status === 423) return `${error.message}${waitText(error.retryAfter)}`
   return error.message
 }

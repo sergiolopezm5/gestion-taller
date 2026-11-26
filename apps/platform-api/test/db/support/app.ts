@@ -44,6 +44,6 @@ export async function createApp(): Promise<INestApplication> {
 
 export async function resetData(db: PrismaClient) {
   await db.$executeRawUnsafe(
-    'TRUNCATE "AuditEvent", "TeamSession", "TeamUser" RESTART IDENTITY CASCADE',
+    'TRUNCATE "AuditEvent", "ManagedTenant", "Instance", "Client", "TeamSession", "TeamUser" RESTART IDENTITY CASCADE',
   );
 }

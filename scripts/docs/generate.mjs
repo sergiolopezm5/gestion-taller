@@ -14,6 +14,8 @@ const OUT = join(ROOT, 'docs', '_generated');
 const BACKEND_SRC = join(ROOT, 'apps/backend/src');
 const SCHEMA = join(ROOT, 'apps/backend/prisma/schema.prisma');
 const FRONT_SRC = join(ROOT, 'apps/frontend/src');
+const PLATFORM_API_SRC = join(ROOT, 'apps/platform-api/src');
+const PLATFORM_SCHEMA = join(ROOT, 'apps/platform-api/prisma/schema.prisma');
 const HEADER = (title, src) =>
   `<!-- GENERADO por scripts/docs/generate.mjs desde ${src}. NO EDITAR A MANO. -->\n# ${title}\n\n`;
 
@@ -29,27 +31,29 @@ function walk(dir, filter, acc = []) {
 
 // ---------------------------------------------------------------- API
 const ROLE_ABBR = { SUPERADMIN: 'SA', ADMIN: 'A', ADMINISTRATION: 'AD', RECEPTIONIST: 'R', MECHANIC: 'M' };
+const PLATFORM_ROLE_ABBR = { OWNER: 'O', SUPPORT: 'S' };
+// Decoradores de acceso de platform-api (guard global que deniega por defecto).
+const ACCESS_DECOS = ['Public', 'PartialSession', 'RequireReauth'];
 
 function parseRoles(arg, consts) {
   const out = new Set();
   for (const token of arg.split(',').map((s) => s.trim()).filter(Boolean)) {
     const spread = token.match(/^\.\.\.(\w+)$/);
     if (spread) (consts[spread[1]] ?? [`?${spread[1]}`]).forEach((r) => out.add(r));
-    else out.add(token.replace(/['"`]/g, '').replace(/^Role\./, ''));
+    else out.add(token.replace(/['"`]/g, '').replace(/^\w*Role\./, ''));
   }
   return [...out];
 }
 
-function genApi() {
-  const files = walk(BACKEND_SRC, (p) => p.endsWith('.controller.ts'));
-  const lines = [];
-  const warnings = [];
-  let total = 0;
+// Lee los controladores de una app NestJS: un grupo por @Controller con sus endpoints.
+function parseControllers(srcDir, appDir) {
+  const files = walk(srcDir, (p) => p.endsWith('.controller.ts'));
+  const groups = [];
   for (const file of files) {
     const src = readFileSync(file, 'utf8');
-    const rel = relative(join(ROOT, 'apps/backend'), file);
+    const rel = relative(appDir, file);
     const consts = {};
-    for (const m of src.matchAll(/const (\w+)\s*:\s*Role\[\]\s*=\s*\[([^\]]*)\]/g)) consts[m[1]] = parseRoles(m[2], {});
+    for (const m of src.matchAll(/const (\w+)\s*:\s*\w*Role\[\]\s*=\s*\[([^\]]*)\]/g)) consts[m[1]] = parseRoles(m[2], {});
     const all = src.split('\n');
     // Un fichero puede declarar varios controladores: se procesa cada segmento @Controller → siguiente.
     const starts = all.map((l, i) => (/^@Controller\(/.test(l) ? i : -1)).filter((i) => i >= 0);
@@ -61,19 +65,24 @@ function genApi() {
     const classGuards = (head.match(/@UseGuards\(([^)]*)\)/) || [])[1] ?? '';
     const classRolesM = head.match(/@Roles\(([^)]*)\)/);
     const classRoles = classRolesM ? parseRoles(classRolesM[1], consts) : null;
+    const classDecos = ACCESS_DECOS.filter((d) => new RegExp(`^\\s*@${d}\\(`, 'm').test(head));
     const eps = [];
     let cur = null;
     let pendingRoles = null;
     let pendingGuards = '';
+    let pendingDecos = [];
     for (let i = classIdx + 1; i < text.length; i++) {
       const l = text[i];
       const http = l.match(/^\s*@(Get|Post|Patch|Put|Delete)\(\s*(?:['"`]([^'"`]*)['"`])?\s*\)/);
       if (http) {
-        cur = { method: http[1].toUpperCase(), path: http[2] ?? '', roles: pendingRoles, guards: pendingGuards, line: i + 1, body: [] };
+        cur = { method: http[1].toUpperCase(), path: http[2] ?? '', roles: pendingRoles, guards: pendingGuards, decos: pendingDecos, line: i + 1, body: [] };
         pendingRoles = null;
         pendingGuards = '';
+        pendingDecos = [];
         continue;
       }
+      const d = l.match(new RegExp(`^\\s*@(${ACCESS_DECOS.join('|')})\\(`));
+      if (d) { cur ? cur.decos.push(d[1]) : pendingDecos.push(d[1]); continue; }
       const r = l.match(/^\s*@Roles\(([^)]*)\)/);
       if (r) { (cur ? (cur.roles = parseRoles(r[1], consts)) : (pendingRoles = parseRoles(r[1], consts))); continue; }
       const g = l.match(/^\s*@UseGuards\(([^)]*)\)/);
@@ -91,6 +100,18 @@ function genApi() {
         if (/\)\s*(?::\s*[^{]+)?\{\s*$/.test(l)) { eps.push(cur); cur = null; }
       }
     }
+    groups.push({ prefix, rel, classGuards, classRoles, classDecos, eps });
+    }
+  }
+  return { files, groups };
+}
+
+function genApi() {
+  const { files, groups } = parseControllers(BACKEND_SRC, join(ROOT, 'apps/backend'));
+  const lines = [];
+  const warnings = [];
+  let total = 0;
+  for (const { prefix, rel, classGuards, classRoles, eps } of groups) {
     const guardStr = (s) => ['Jwt', 'Tenant', 'Roles'].filter((k) => s.includes(`${k}`)).join('+') || '—';
     lines.push(`## /${prefix}  ·  ${rel}  ·  guards: ${guardStr(classGuards)}${classRoles ? `  ·  roles clase: ${classRoles.map((x) => ROLE_ABBR[x] ?? x).join(',')}` : ''}`);
     lines.push('```');
@@ -112,7 +133,6 @@ function genApi() {
       if (flags.length) warnings.push(`${e.method} ${full} → ${flags.join(', ')}`);
     }
     lines.push('```', '');
-    }
   }
   const intro =
     HEADER('API · índice de endpoints', 'apps/backend/src/**/*.controller.ts') +
@@ -126,9 +146,52 @@ function genApi() {
   return intro + lines.join('\n');
 }
 
+// ---------------------------------------------------------------- PLATFORM API
+// platform-api tiene un guard global que deniega por defecto y ValidationPipe global:
+// una ruta sin @Public/@PartialSession necesita sesión completa y @Roles.
+function genPlatformApi() {
+  const { files, groups } = parseControllers(PLATFORM_API_SRC, join(ROOT, 'apps/platform-api'));
+  const lines = [];
+  const warnings = [];
+  let total = 0;
+  const abbr = (roles) => roles.map((x) => PLATFORM_ROLE_ABBR[x] ?? x).join(',');
+  for (const { prefix, rel, classRoles, classDecos, eps } of groups) {
+    lines.push(`## /${prefix}  ·  ${rel}${classRoles ? `  ·  roles clase: ${abbr(classRoles)}` : ''}${classDecos.length ? `  ·  clase: ${classDecos.map((d) => '@' + d).join(' ')}` : ''}`);
+    lines.push('```');
+    for (const e of eps) {
+      total++;
+      const full = '/' + [prefix, e.path].filter(Boolean).join('/');
+      const roles = e.roles ?? classRoles;
+      const decos = new Set([...classDecos, ...e.decos]);
+      const flags = [];
+      let access;
+      if (decos.has('Public')) { access = 'público'; flags.push('PÚBLICO'); }
+      else if (decos.has('PartialSession')) access = 'parcial';
+      else if (roles?.length) access = abbr(roles);
+      else { access = '—'; flags.push('sin-@Roles'); }
+      if (decos.has('RequireReauth')) access += '+reauth';
+      const bodyStr = e.body.length ? ` dto:${[...new Set(e.body)].join('|')}` : '';
+      lines.push(`${e.method.padEnd(6)} ${full.padEnd(36)} ${access.padEnd(14)} ${e.handler ?? '?'}${bodyStr}${flags.length ? '  ⚠ ' + flags.join(' ') : ''}  :${e.line}`);
+      if (flags.length) warnings.push(`${e.method} ${full} → ${flags.join(', ')}`);
+    }
+    lines.push('```', '');
+  }
+  return (
+    HEADER('Plataforma · índice de endpoints de platform-api', 'apps/platform-api/src/**/*.controller.ts') +
+    `Total: ${total} endpoints en ${files.length} controladores. Sin prefijo global (el proxy de la plataforma añade \`/api\`).\n\n` +
+    'Formato: `MÉTODO ruta acceso handler dto:Dto (body o query) ⚠flags :línea`. Acceso: O=OWNER, S=SUPPORT, `parcial`=sesión a medias del login (@PartialSession), `público`=@Public, `+reauth`=@RequireReauth (TOTP de nuevo en los últimos 5 min).\n' +
+    'El guard global deniega por defecto y el `ValidationPipe` es global. Flags: `PÚBLICO` sin sesión · `sin-@Roles` ruta privada sin roles (el guard la rechaza: revisar).\n' +
+    'Diseño y reglas: `docs/architecture/platform.md`.\n\n' +
+    `### Resumen de flags (${warnings.length})\n\n` +
+    (warnings.length ? warnings.map((w) => `- ${w}`).join('\n') : '- ninguno') +
+    '\n\n' +
+    lines.join('\n')
+  );
+}
+
 // ---------------------------------------------------------------- DATA MODEL
-function genModel() {
-  const src = readFileSync(SCHEMA, 'utf8');
+function genModel(schemaPath = SCHEMA, platform = false) {
+  const src = readFileSync(schemaPath, 'utf8');
   const blocks = [...src.matchAll(/^(model|enum)\s+(\w+)\s*\{([\s\S]*?)^\}/gm)];
   const models = [];
   const enums = [];
@@ -165,7 +228,16 @@ function genModel() {
       fields.push(`${f}:${t}`);
     }
     const shown = fields.filter((x) => !fkFields.has(x.split(':')[0]));
-    models.push({ name, tenant, line: `- **${name}**${tenant ? ' [T]' : ' [sin tenantId]'}: ${shown.join(', ')}${extras.length ? ` · ${extras.join(' ')}` : ''}` });
+    const mark = platform ? '' : tenant ? ' [T]' : ' [sin tenantId]';
+    models.push({ name, tenant, line: `- **${name}**${mark}: ${shown.join(', ')}${extras.length ? ` · ${extras.join(' ')}` : ''}` });
+  }
+  if (platform) {
+    return (
+      HEADER('Plataforma · modelo de datos', 'apps/platform-api/prisma/schema.prisma') +
+      `${models.length} modelos, ${enums.length} enums. BD propia \`platform\`, sin relación con la de los talleres (ADR 0003). Fuente de verdad: \`schema.prisma\`; los permisos del rol \`platform_runtime\` están en las migraciones.\n` +
+      'Leyenda: `a→B` relación a B con FK `aId` · `a(fk)→B` FK con otro nombre · `?` opcional · `!u` único · se omiten id, createdAt, updatedAt y relaciones inversas (listas).\n\n' +
+      '## Modelos\n\n' + models.map((m) => m.line).join('\n') + '\n\n## Enums\n\n' + enums.join('\n') + '\n'
+    );
   }
   const noTenant = models.filter((m) => !m.tenant).map((m) => m.name);
   return (
@@ -259,6 +331,10 @@ const outputs = {
   'api-endpoints.md': genApi,
   'data-model.md': genModel,
   'frontend-map.md': genFront,
+  ...(existsSync(PLATFORM_API_SRC) && {
+    'platform-api-endpoints.md': genPlatformApi,
+    'platform-data-model.md': () => genModel(PLATFORM_SCHEMA, true),
+  }),
 };
 const check = process.argv.includes('--check');
 if (!existsSync(OUT)) mkdirSync(OUT, { recursive: true });

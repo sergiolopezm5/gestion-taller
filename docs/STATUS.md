@@ -6,14 +6,15 @@
 
 ## En curso
 
-- Épica E-01 (F-PLATFORM) en curso: T-0003 hecha (spec + ADR 0004). Siguiente tarea: T-0004, preparada (`/ejecutar T-0004`)
+- Épica E-01 (F-PLATFORM) en curso: T-0003 y T-0004 hechas (spec, ADR 0004, esqueleto de la plataforma). Siguientes: T-0005 (borrador, afinar con `/nuevo-prompt T-0005`) y T-0007, que pueden ir en paralelo
 
 ## Siguiente (por orden)
 
-1. Lanzar T-0004 (`/ejecutar T-0004`) en una conversación nueva (`docs/work/F4-lanzamiento/E-01-plataforma/`). T-0005 a T-0010 siguen en borrador hasta su turno
-2. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
-3. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
-4. Lint: pasar prettier al backend de una vez (`pnpm lint` lleva --fix y reformatea ~130 ficheros) y arreglar los errores de lint preexistentes del frontend (16, react-hooks/set-state-in-effect)
+1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada). Preparar con `/nuevo-prompt`
+2. T-0005 (`/nuevo-prompt T-0005`, después `/ejecutar`) y T-0007 en paralelo. T-0006, T-0008 a T-0010 siguen en borrador hasta su turno
+3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
+4. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
+5. Lint: pasar prettier al backend de una vez (`pnpm lint` lleva --fix y reformatea ~130 ficheros) y arreglar los errores de lint preexistentes del frontend (16, react-hooks/set-state-in-effect)
 
 ## Bloqueos y decisiones pendientes del usuario
 
@@ -34,6 +35,7 @@
 
 ## Últimas entregas
 
+- 2026-11-26 · T-0004 (feat, E-01) · esqueleto de la plataforma: `platform-api` y `platform-web` con login del equipo, TOTP obligatorio y auditoría; stack Docker probado. Seguridad: APTO CON CAMBIOS, corregido. D-047…D-051
 - 2026-11-26 · T-0003 (docs, E-01) · diseño de la plataforma: spec de la épica y ADR 0004 (contrato, licencias, updater, releases, seguridad); D-020…D-046
 - 2026-11-25 · v0.3.2 (hotfix) · clave de matrículas fuera del compose; búsqueda de matrícula configurable en producción (T-0002). Pendiente: rotar la clave en RapidAPI
 - 2026-11-25 · v0.3.1 (hotfix) · registro público desactivado, /admin eliminado, scripts de alta (T-0001)

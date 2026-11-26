@@ -1,0 +1,148 @@
+# Plataforma del proveedor (apps/platform-*). Independiente del compose del taller:
+# red, volúmenes, BD y secretos propios.
+#   docker compose -f docker-compose.platform.yml --env-file .env.platform up -d --build
+name: gestion-plataforma
+
+x-api-common: &api-common
+  build:
+    context: ./apps/platform-api
+    dockerfile: Dockerfile
+  image: gestion-plataforma-api:local
+
+services:
+  platform-postgres:
+    image: postgres:15.5
+    restart: unless-stopped
+    # Sin `user:`: el entrypoint de la imagen arranca como root para preparar el volumen y
+    # baja a `postgres` (uid 999) antes de lanzar el servidor.
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - platform_postgres_data:/var/lib/postgresql/data
+    networks: [platform-internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Migra con el rol dueño y da LOGIN al rol de runtime (la clave solo viaja por entorno).
+  platform-migrate:
+    <<: *api-common
+    restart: "no"
+    user: node
+    command:
+      - sh
+      - -c
+      - node prisma/scripts/grant-runtime-login.cjs --check && node_modules/.bin/prisma migrate deploy && node prisma/scripts/grant-runtime-login.cjs
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@platform-postgres:5432/${POSTGRES_DB:?}
+      PLATFORM_RUNTIME_DB_PASSWORD: ${PLATFORM_RUNTIME_DB_PASSWORD:?PLATFORM_RUNTIME_DB_PASSWORD is required}
+    networks: [platform-internal]
+    depends_on:
+      platform-postgres:
+        condition: service_healthy
+
+  platform-api:
+    <<: *api-common
+    restart: unless-stopped
+    user: node
+    command: ["node", "dist/main.js"]
+    environment:
+      # Conecta como platform_runtime (sin DDL, sin UPDATE/DELETE sobre AuditEvent).
+      DATABASE_URL: postgresql://platform_runtime:${PLATFORM_RUNTIME_DB_PASSWORD:?}@platform-postgres:5432/${POSTGRES_DB:?}
+      TEAM_TOTP_ENCRYPTION_KEY: ${TEAM_TOTP_ENCRYPTION_KEY:?TEAM_TOTP_ENCRYPTION_KEY is required}
+      TEAM_SESSION_SECRET: ${TEAM_SESSION_SECRET:?TEAM_SESSION_SECRET is required}
+      PORT: "3000"
+      HOST: 0.0.0.0
+    networks: [platform-internal]
+    depends_on:
+      platform-postgres:
+        condition: service_healthy
+      platform-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:3000/health', (res) => process.exit(res.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  platform-web:
+    restart: unless-stopped
+    user: node
+    build:
+      context: ./apps/platform-web
+      dockerfile: Dockerfile
+    environment:
+      PORT: "8080"
+    networks: [platform-internal]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:8080/', (res) => process.exit(res.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Único servicio con puertos publicados. El 80 es del taller: el certificado se
+  # obtiene por TLS-ALPN-01 en el 443.
+  platform-proxy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    # Sin `user:`: corre como root con todas las capacidades quitadas salvo NET_BIND_SERVICE
+    # (sin DAC_OVERRIDE/CHOWN/SETUID...) para poder usar el 443 y escribir en sus volúmenes.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PLATFORM_ADMIN_URL: ${PLATFORM_ADMIN_URL:?PLATFORM_ADMIN_URL is required}
+      ADMIN_ALLOWED_CIDRS: ${ADMIN_ALLOWED_CIDRS:?ADMIN_ALLOWED_CIDRS is required}
+      PLATFORM_TLS_MODE: ${PLATFORM_TLS_MODE:-}
+      PLATFORM_HTTPS_PORT: ${PLATFORM_HTTPS_PORT:-443}
+    ports:
+      # El puerto interno coincide con el externo porque PLATFORM_ADMIN_URL lleva el puerto.
+      # Solo IPv4: con IPv6 el docker-proxy llegaría con la IP del bridge y la lista blanca no serviría.
+      - "0.0.0.0:${PLATFORM_HTTPS_PORT:-443}:${PLATFORM_HTTPS_PORT:-443}"
+    volumes:
+      - ./docker/platform-proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - platform_caddy_data:/data
+      - platform_caddy_config:/config
+    networks: [platform-internal, platform-edge]
+    depends_on:
+      platform-api:
+        condition: service_healthy
+      platform-web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  # Sin salida a Internet: postgres, migrate, api y web.
+  platform-internal:
+    internal: true
+  # Solo el proxy: publica el puerto y necesita salir a Internet (ACME).
+  platform-edge:
+
+volumes:
+  platform_postgres_data:
+  platform_caddy_data:
+  platform_caddy_config:

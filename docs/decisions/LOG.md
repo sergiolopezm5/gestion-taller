@@ -8,6 +8,7 @@ Toda decisión que condiciona trabajo futuro (producto, diseño, arquitectura, s
 
 | ID | Fecha | Área | Decisión | Por qué | Origen | ADR |
 |---|---|---|---|---|---|---|
+| D-052 | 2026-11-26 | gestión | **T-0005 se divide**: T-0005 (clientes, instancias y talleres: modelo, estados, secretos y panel) y **T-0012** (contrato `/v1`, firma EdDSA, heartbeat, rotación de clave y adopción). T-0008 pasa a depender de T-0012 | Con la revisión de seguridad, juntar CRUD+UI y contrato firmado no cabe en una conversación | T-0005 | — |
 | D-051 | 2026-11-26 | gestión | `generate.mjs` también documenta platform-api (endpoints y modelo de datos) con las mismas garantías de docs al día que la app del taller | Una documentación de la plataforma que se pueda desincronizar sería el mismo riesgo que en la app del taller | T-0004 | — |
 | D-050 | 2026-11-26 | operativa | Panel en subdominio con TLS propio: Caddy en el 443 del VPS con certificado por TLS-ALPN-01 (el 80 es del nginx del taller) y lista blanca `ADMIN_ALLOWED_CIDRS`; no se toca el compose del taller. Cuando el taller pase a TLS hará falta un proxy frontal común | La cookie `Secure` exige HTTPS y el 80 ya lo usa el taller | T-0004 | 0004 |
 | D-049 | 2026-11-26 | arquitectura | Sesiones del equipo en la tabla `TeamSession` de la BD de la plataforma, con el token guardado como HMAC; sin Redis | Revocables en cada petición sin añadir servicios; con pocos usuarios sobra el almacén en memoria | T-0004 | 0004 |

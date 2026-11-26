@@ -39,10 +39,11 @@ Una aplicación aparte (ADR 0003), con usuarios y BD propios, desde la que el pr
 |---|---|---|---|---|
 | 1 | T-0003 · Diseño de la plataforma | Spec de la épica + ADR 0004: contrato, licencias, actualizador, seguridad y firma | — | hecho |
 | 2 | T-0004 · Esqueleto de la plataforma | `apps/platform-api` + `apps/platform-web`, BD propia, login del equipo con TOTP, auditoría | T-0003 | hecho |
-| 3 | T-0005 · Instancias, talleres y contrato v1 (sec) | Clientes, instancias y talleres con estados; registro y heartbeat firmados; activación | T-0004 | borrador |
+| 3 | T-0005 · Clientes, instancias y talleres (sec) | Modelo, estados, secretos de alta y panel; sin hablar aún con instancias | T-0004 | preparado |
+| 3b | T-0012 · Contrato v1 con las instancias (sec) | `/v1` registro, heartbeat y estado deseado firmado; adopción; fixtures | T-0005 | borrador |
 | 4 | T-0006 → **a** Planes y features · **b** Licencias, límites y caducidad | Planes y features de plan; licencia firmada con límites, caducidad, gracia y suspensión | T-0005 | borrador |
 | 5 | T-0007 · Publicación de releases (sec) | Tag → imágenes firmadas en GHCR con aprobación; catálogo con notas; compose por imágenes | T-0004 | borrador |
-| 6 | T-0008 → **a** Agente (sec) · **b** Licencia aplicada (sec) | Registro, estado deseado y tenants; solo lectura, límites, banners y vista Plan | T-0005, T-0006 | borrador |
+| 6 | T-0008 → **a** Agente (sec) · **b** Licencia aplicada (sec) | Registro, estado deseado y tenants; solo lectura, límites, banners y vista Plan | T-0012, T-0006 | borrador |
 | 7 | T-0009 → **a** Updater en Linux (sec) · **b** Docker Desktop y VPS SaaS | Updater con proxy de socket: pull/verificar → backup → `migrate deploy` → vuelta atrás | T-0007, T-0008a | borrador |
 | 8 | T-0010 · Despliegues y vista de actualizaciones | Ofrecer y forzar versiones, estado por pasos; vista de novedades del SUPERADMIN | T-0009a, T-0008b | borrador |
 

@@ -16,13 +16,14 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0012 | 2026-11-26 | F4 | E-01 | feature | P1 | Contrato v1 con las instancias (registro, heartbeat y estado deseado firmado) | borrador | `F4-lanzamiento/E-01-plataforma/T-0012-contrato-v1-instancias/` |
 | T-0011 | 2026-11-26 | F1 | — | security | P2 | Que server.cjs no se caiga con una URI malformada (SEC-22) · hotfix | preparado | `F1-seguridad/T-0011-server-cjs-uri-malformada/` |
 | T-0010 | 2026-11-25 | F4 | E-01 | feature | P1 | Despliegues desde la plataforma y vista de actualizaciones | borrador | `F4-lanzamiento/E-01-plataforma/T-0010-despliegues-y-vista-actualizaciones/` |
 | T-0009 | 2026-11-25 | F4 | E-01 | feature | P1 | Actualizador en el host | borrador | `F4-lanzamiento/E-01-plataforma/T-0009-actualizador-host/` |
 | T-0008 | 2026-11-25 | F4 | E-01 | feature | P1 | Agente de instancia en la app del taller | borrador | `F4-lanzamiento/E-01-plataforma/T-0008-agente-instancia/` |
 | T-0007 | 2026-11-25 | F4 | E-01 | chore | P1 | Publicación de releases: imágenes y catálogo de versiones | borrador | `F4-lanzamiento/E-01-plataforma/T-0007-publicacion-releases/` |
 | T-0006 | 2026-11-25 | F4 | E-01 | feature | P1 | Planes, licencias y límites | borrador | `F4-lanzamiento/E-01-plataforma/T-0006-planes-licencias-limites/` |
-| T-0005 | 2026-11-25 | F4 | E-01 | feature | P1 | Gestión de instancias, clientes y talleres | borrador | `F4-lanzamiento/E-01-plataforma/T-0005-gestion-instancias/` |
+| T-0005 | 2026-11-25 | F4 | E-01 | feature | P1 | Clientes, instancias y talleres gestionados (modelo, estados y panel) | preparado | `F4-lanzamiento/E-01-plataforma/T-0005-gestion-instancias/` |
 | T-0004 | 2026-11-25 | F4 | E-01 | feature | P1 | Esqueleto de la plataforma | hecho | `F4-lanzamiento/E-01-plataforma/T-0004-esqueleto-plataforma/` |
 | T-0003 | 2026-11-25 | F4 | E-01 | docs | P1 | Diseñar la plataforma de gestión de clientes, licencias y actualizaciones | hecho | `F4-lanzamiento/E-01-plataforma/T-0003-diseno-plataforma/` |
 | T-0002 | 2026-11-25 | F1 | — | security | P1 | Sacar la clave de la API de matrículas del docker-compose (SEC-13) · hotfix | hecho | `F1-seguridad/T-0002-clave-matricula-fuera-del-compose/` |

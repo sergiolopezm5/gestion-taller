@@ -11,7 +11,7 @@
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. T-0005 (`/nuevo-prompt T-0005`, después `/ejecutar`) y T-0007 en paralelo. T-0006, T-0008 a T-0010 siguen en borrador hasta su turno
+2. T-0005 preparada (`/ejecutar T-0005`) y T-0007 (afinar con `/nuevo-prompt T-0007`) en paralelo. T-0012 (contrato `/v1`, sale de dividir T-0005), T-0006 y T-0008 a T-0010 siguen en borrador hasta su turno
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
 4. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
 5. Lint: pasar prettier al backend de una vez (`pnpm lint` lleva --fix y reformatea ~130 ficheros) y arreglar los errores de lint preexistentes del frontend (16, react-hooks/set-state-in-effect)

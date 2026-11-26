@@ -9,7 +9,7 @@ Back = `apps/backend/src/<x>` · Front = `apps/frontend/src/features/<x>`. Rutas
 | F-AUTH | Acceso y sesión | Login JWT, aislamiento por tenant | auth, me, tenants | auth | estable · registro público desactivado (404 salvo `ALLOW_PUBLIC_SIGNUP` en desarrollo); altas por script (T-0001) |
 | F-USERS | Usuarios y roles | Gestión de usuarios y asignables | users | users | estable |
 | F-SAAS | Funciones por tenant | Activar búsqueda por matrícula por taller | — (scripts `prisma/scripts/`) | — | sustituido por scripts hasta F-PLATFORM (`pnpm tenant:features`, `deployment-vps.md` §5.1); `/admin/*` eliminado en T-0001 |
-| F-PLATFORM | Plataforma | App aparte (ADR 0003): alta, configuración, suspensión y actualizaciones de todos los clientes (SaaS y dedicados); vista de actualizaciones en la app del taller | `apps/platform-*` (propuesto) | `apps/platform-*` + settings (actualizaciones) | **planificado** · épica E-01 (T-0003 a T-0010) |
+| F-PLATFORM | Plataforma | App aparte (ADR 0003): alta, configuración, suspensión y actualizaciones de todos los clientes (SaaS y dedicados); vista de actualizaciones en la app del taller | `apps/platform-api` | `apps/platform-web` + settings (plan y actualizaciones) | **diseñado** en T-0003 (ADR 0004, spec de E-01) · siguiente: T-0004 |
 | F-DASH | Dashboard | 24 widgets configurables por usuario | dashboard | dashboard | estable |
 | F-CUST | Clientes | Listado, alta, ficha con vehículos y OT | customers | customers | estable · fichero suelto `customers/Untitled` |
 | F-VEH | Vehículos | Listado, ficha, alta con autocompletado | vehicles | vehicles | estable |

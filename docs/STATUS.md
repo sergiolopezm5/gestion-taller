@@ -6,11 +6,11 @@
 
 ## En curso
 
-- Épica E-01 (F-PLATFORM) en curso: T-0003 hecha (spec + ADR 0004). Siguiente tarea: T-0004, en `borrador`
+- Épica E-01 (F-PLATFORM) en curso: T-0003 hecha (spec + ADR 0004). Siguiente tarea: T-0004, preparada (`/ejecutar T-0004`)
 
 ## Siguiente (por orden)
 
-1. Afinar T-0004 con `/nuevo-prompt T-0004` y lanzarla en una conversación nueva (`docs/work/F4-lanzamiento/E-01-plataforma/`). T-0005 a T-0010 siguen en borrador hasta su turno
+1. Lanzar T-0004 (`/ejecutar T-0004`) en una conversación nueva (`docs/work/F4-lanzamiento/E-01-plataforma/`). T-0005 a T-0010 siguen en borrador hasta su turno
 2. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
 3. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
 4. Lint: pasar prettier al backend de una vez (`pnpm lint` lleva --fix y reformatea ~130 ficheros) y arreglar los errores de lint preexistentes del frontend (16, react-hooks/set-state-in-effect)

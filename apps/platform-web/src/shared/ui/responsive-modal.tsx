@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
+import { Button, type ButtonProps } from '@/components/ui/button'
 import {
   Dialog,
   DialogClose,
@@ -36,6 +36,7 @@ export function ResponsiveModal({
   errorMessage,
   onCancel,
   maxWidthClassName,
+  confirmVariant,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -51,6 +52,8 @@ export function ResponsiveModal({
   errorMessage?: string
   onCancel?: () => void
   maxWidthClassName?: string
+  /** Variante del botón de confirmar (p. ej. destructive). */
+  confirmVariant?: ButtonProps['variant']
 }) {
   const isMobile = useIsMobile()
 
@@ -81,7 +84,7 @@ export function ResponsiveModal({
                 {cancelLabel}
               </Button>
             </DrawerClose>
-            <Button type="submit" form={formId} disabled={Boolean(isSubmitting || submitDisabled)}>
+            <Button type="submit" variant={confirmVariant} form={formId} disabled={Boolean(isSubmitting || submitDisabled)}>
               {isSubmitting ? submittingLabel : submitLabel}
             </Button>
           </DrawerFooter>
@@ -116,7 +119,7 @@ export function ResponsiveModal({
               {cancelLabel}
             </Button>
           </DialogClose>
-          <Button type="submit" form={formId} disabled={Boolean(isSubmitting || submitDisabled)}>
+          <Button type="submit" variant={confirmVariant} form={formId} disabled={Boolean(isSubmitting || submitDisabled)}>
             {isSubmitting ? submittingLabel : submitLabel}
           </Button>
         </DialogFooter>

@@ -5,7 +5,7 @@ fase: F4-lanzamiento
 tipo: feature
 feature: F-PLATFORM
 prioridad: P1
-estado: preparado
+estado: hecho
 creado: 2026-11-25
 afinado: 2026-11-26
 epica: E-01

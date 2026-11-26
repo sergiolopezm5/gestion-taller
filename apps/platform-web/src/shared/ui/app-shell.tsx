@@ -13,6 +13,8 @@ import { useAppAlert } from '@/shared/ui/use-app-alert'
 
 const NAV_ITEMS: { to: string; label: string; end?: boolean; roles?: TeamRole[] }[] = [
   { to: '/', label: 'Inicio', end: true },
+  { to: '/clientes', label: 'Clientes' },
+  { to: '/instancias', label: 'Instancias' },
   { to: '/equipo', label: 'Equipo', roles: ['OWNER'] },
   { to: '/auditoria', label: 'Auditoría' },
 ]

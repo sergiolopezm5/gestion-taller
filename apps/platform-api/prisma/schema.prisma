@@ -19,28 +19,28 @@ enum SessionStage {
 }
 
 model TeamUser {
-  id                   String    @id @default(uuid())
-  email                String    @unique
-  name                 String
-  passwordHash         String
-  role                 TeamRole
-  active               Boolean   @default(true)
-  mustChangePassword   Boolean   @default(false)
+  id                         String    @id @default(uuid())
+  email                      String    @unique
+  name                       String
+  passwordHash               String
+  role                       TeamRole
+  active                     Boolean   @default(true)
+  mustChangePassword         Boolean   @default(false)
   /// Caducidad de la contraseña temporal (72 h). Null si la eligió el propio usuario.
   temporaryPasswordExpiresAt DateTime?
   /// Secreto TOTP cifrado (AES-256-GCM). Null = 2FA sin dar de alta.
-  totpSecretEnc        String?
+  totpSecretEnc              String?
   /// Secreto generado en /auth/2fa/setup, aún sin confirmar.
-  totpPendingSecretEnc String?
+  totpPendingSecretEnc       String?
   /// Último paso TOTP aceptado (anti-reutilización).
-  lastTotpStep         Int?
+  lastTotpStep               Int?
   /// Hash SHA-256 de los códigos de recuperación sin usar.
-  recoveryCodeHashes   String[]
-  failedAttempts       Int       @default(0)
-  lockedUntil          DateTime?
-  lastLoginAt          DateTime?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  recoveryCodeHashes         String[]
+  failedAttempts             Int       @default(0)
+  lockedUntil                DateTime?
+  lastLoginAt                DateTime?
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
 
   sessions TeamSession[]
   audits   AuditEvent[]
@@ -83,4 +83,119 @@ model AuditEvent {
   @@index([createdAt])
   @@index([actorId, createdAt])
   @@index([action, createdAt])
+}
+
+enum ClientStatus {
+  ACTIVE
+  DELETED
+}
+
+enum InstanceType {
+  SAAS
+  DEDICATED
+}
+
+enum InstanceStatus {
+  PENDING_REGISTRATION
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum ManagedTenantStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DELETED
+  /// Reservado para T-0012 (taller existente adoptado).
+  ADOPTED
+}
+
+/// Cliente (empresa o persona que contrata). Borrado solo lógico.
+model Client {
+  id           String       @id @default(uuid())
+  name         String
+  /// NIF/CIF: opcional y NO único (D-053).
+  taxId        String?
+  contactName  String?
+  contactEmail String?
+  contactPhone String?
+  notes        String?
+  status       ClientStatus @default(ACTIVE)
+  statusReason String?
+  deletedAt    DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  instances Instance[]
+  tenants   ManagedTenant[]
+
+  @@index([taxId])
+  @@index([status, createdAt])
+}
+
+/// Instancia: la SaaS (una sola no borrada, índice parcial en SQL) o una dedicada.
+/// CHECK en SQL: type = SAAS <=> clientId IS NULL.
+model Instance {
+  id                         String         @id @default(uuid())
+  name                       String
+  type                       InstanceType
+  status                     InstanceStatus @default(PENDING_REGISTRATION)
+  clientId                   String?
+  timezone                   String         @default("Europe/Madrid")
+  updateDeadlineDays         Int            @default(7)
+  updateWindow               String         @default("03:00-05:00")
+  /// SHA-256 del token de registro. Nunca sale por la API.
+  registrationTokenHash      String?
+  registrationTokenExpiresAt DateTime?
+  // Campos que escribirá T-0012 (en esta tarea solo se rellenan en el alta).
+  keyHash                    String?
+  previousKeyHash            String?
+  previousKeyExpiresAt       DateTime?
+  keyRotationPending         Boolean        @default(false)
+  currentVersion             String?
+  lastContactAt              DateTime?
+  lastReportedState          Json?
+  desiredSeq                 Int            @default(0)
+  statusReason               String?
+  statusChangedAt            DateTime?
+  deletedAt                  DateTime?
+  createdAt                  DateTime       @default(now())
+  updatedAt                  DateTime       @updatedAt
+
+  client  Client?         @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tenants ManagedTenant[]
+
+  @@index([clientId])
+  @@index([status, createdAt])
+}
+
+/// Taller gestionado (tenant de una instancia).
+model ManagedTenant {
+  id                      String              @id @default(uuid())
+  instanceId              String
+  /// Null solo para ADOPTED (T-0012).
+  clientId                String?
+  name                    String
+  /// uuid aleatorio de la plataforma (nunca derivado de un id local).
+  platformRef             String              @unique @default(uuid())
+  ownerEmail              String
+  /// SHA-256 del código de activación. Nunca sale por la API.
+  activationCodeHash      String?
+  activationCodeExpiresAt DateTime?
+  ownerActivated          Boolean             @default(false)
+  status                  ManagedTenantStatus @default(PENDING)
+  reportedActiveUsers     Int?
+  reportedAt              DateTime?
+  statusReason            String?
+  statusChangedAt         DateTime?
+  deletedAt               DateTime?
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+
+  instance Instance @relation(fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  client   Client?  @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([instanceId, status])
+  @@index([clientId])
 }

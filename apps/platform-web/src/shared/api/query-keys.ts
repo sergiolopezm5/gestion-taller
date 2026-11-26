@@ -7,6 +7,15 @@ export type AuditFilters = {
   pageSize: number
 }
 
+export type InventoryFilters = {
+  search?: string
+  status?: string
+  type?: string
+  clientId?: string
+  page: number
+  pageSize: number
+}
+
 export const queryKeys = {
   auth: {
     me: ['auth', 'me'] as const,
@@ -18,5 +27,23 @@ export const queryKeys = {
   audit: {
     all: ['audit'] as const,
     list: (filters: AuditFilters) => ['audit', 'list', filters] as const,
+  },
+  overview: {
+    all: ['overview'] as const,
+  },
+  clients: {
+    all: ['clients'] as const,
+    list: (filters: InventoryFilters) => ['clients', 'list', filters] as const,
+    detail: (id: string) => ['clients', 'detail', id] as const,
+  },
+  instances: {
+    all: ['instances'] as const,
+    list: (filters: InventoryFilters) => ['instances', 'list', filters] as const,
+    detail: (id: string) => ['instances', 'detail', id] as const,
+  },
+  tenants: {
+    all: ['tenants'] as const,
+    list: (instanceId: string, filters: InventoryFilters) => ['tenants', 'list', instanceId, filters] as const,
+    detail: (instanceId: string, id: string) => ['tenants', 'detail', instanceId, id] as const,
   },
 }

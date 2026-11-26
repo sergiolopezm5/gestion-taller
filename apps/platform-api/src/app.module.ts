@@ -2,12 +2,16 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
+import { ClientsModule } from './clients/clients.module';
 import { CsrfGuard } from './common/guards/csrf.guard';
 import { ReauthGuard } from './common/guards/reauth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { SessionGuard } from './common/guards/session.guard';
 import { EnvModule } from './config/env.module';
 import { HealthController } from './health/health.controller';
+import { InstancesModule } from './instances/instances.module';
+import { ManagedTenantsModule } from './managed-tenants/managed-tenants.module';
+import { OverviewModule } from './overview/overview.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { TeamModule } from './team/team.module';
@@ -20,6 +24,10 @@ import { TeamModule } from './team/team.module';
     AuditModule,
     AuthModule,
     TeamModule,
+    ClientsModule,
+    InstancesModule,
+    ManagedTenantsModule,
+    OverviewModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -9,6 +9,9 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+### Interno
+- 2026-11-26 · T-0003 · F-PLATFORM · Diseño de la plataforma de gestión y de las actualizaciones (ADR 0004).
+
 ## v0.3.2 · 2026-11-25
 
 ### Correcciones

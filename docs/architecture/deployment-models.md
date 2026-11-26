@@ -9,7 +9,8 @@
 | Alta de talleres | Hoy, por script; después, desde la plataforma; en el futuro, web pública + pagos → plataforma | Por script del instalador; después, desde la plataforma |
 | Pagos / suscripción | Futuro: vinculados al tenant | No aplica (licencia o contrato aparte) |
 | Plataforma (ADR 0003) | Gestiona la instancia SaaS y sus tenants | Gestiona la instancia (alta, features, suspensión, versión). La plataforma no se instala en el cliente |
-| Actualizaciones | El proveedor las lanza desde la plataforma | La plataforma ofrece la versión y el SUPERADMIN la aplica desde la vista de actualizaciones; puede ir varias versiones por detrás |
+| Actualizaciones | El proveedor las lanza desde la plataforma | La plataforma asigna la versión objetivo y el SUPERADMIN la aplica desde la vista de actualizaciones en un plazo (7 días); si vence, la aplica sola el `updater` en la ventana nocturna; el proveedor puede forzarla. Soporte N-2 (D-022, D-023, D-033, ADR 0004) |
+| Licencia | Por taller, firmada por la plataforma | Por instancia, firmada por la plataforma; sin contacto: aviso a los 7 días y solo lectura a los 30 (D-021, ADR 0004) |
 | Integraciones externas (IA, matrícula, iCloud) | Activas según el plan | Opcionales; con la instalación offline deben degradarse sin romper nada |
 | TLS / dominio | Dominio propio + certificado | Dominio del cliente, o LAN con HTTP o certificado propio |
 | Backups | Los hace el proveedor | Instalador o cliente (`scripts/production/backup-db.sh`) |
@@ -36,8 +37,9 @@
 
 `DEPLOYMENT_MODE` y flags · épica de la plataforma y las actualizaciones (`product/roadmap.md` F4.1) · imágenes en un registro (p. ej. GHCR) · script de instalación para instancias dedicadas (genera secretos y `.env`, levanta compose, crea el tenant y su admin) · política de versiones soportadas (p. ej. N-2) · guía de instalación para el cliente · TLS en los dos modos.
 
-## Preguntas abiertas para el usuario
+## Preguntas resueltas (T-0003, [ADR 0004](../decisions/0004-plataforma-contrato-licencias-actualizaciones.md))
 
-- Dedicado en un PC local: ¿Docker Desktop basta o hará falta un instalador nativo?
-- ¿Las instancias dedicadas deben comprobar una licencia? (encaja con el registro de la instancia en la plataforma)
-- Actualizaciones de las dedicadas: decidido que se lanzan desde la vista de la app con la versión que ofrece la plataforma (ADR 0003). Falta decidir si el proveedor puede forzarlas y qué periodo de gracia hay sin conexión.
+- **Dedicado en un PC local:** Docker Desktop (Windows/macOS) está soportado, además de Linux con Docker Engine. Las limitaciones y su mitigación están en el ADR 0004 §3 (D-027). El instalador es F4.3.
+- **Licencia en dedicadas:** sí. Es una licencia por instancia firmada por la plataforma; en `dedicated`, sin licencia válida la app queda en solo lectura (D-018, D-042).
+- **Actualizaciones de las dedicadas:** el SUPERADMIN las aplica dentro de un plazo; si vence, se aplican solas en la ventana nocturna, y el proveedor puede forzarlas (D-022, D-033).
+- **Sin conexión:** aviso desde el día 7 y solo lectura a los 30. Licencia caducada: 15 días de gracia (D-021).

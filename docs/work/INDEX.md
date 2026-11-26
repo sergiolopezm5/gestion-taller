@@ -8,7 +8,7 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
-| E-01 | 2026-11-25 | F4 | Plataforma de gestión de clientes y actualizaciones | T-0003 a T-0010 | preparado | `F4-lanzamiento/E-01-plataforma/` |
+| E-01 | 2026-11-25 | F4 | Plataforma de gestión de clientes y actualizaciones | T-0003 a T-0010 | en-curso | `F4-lanzamiento/E-01-plataforma/` |
 
 ## Tareas
 
@@ -23,7 +23,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0006 | 2026-11-25 | F4 | E-01 | feature | P1 | Planes, licencias y límites | borrador | `F4-lanzamiento/E-01-plataforma/T-0006-planes-licencias-limites/` |
 | T-0005 | 2026-11-25 | F4 | E-01 | feature | P1 | Gestión de instancias, clientes y talleres | borrador | `F4-lanzamiento/E-01-plataforma/T-0005-gestion-instancias/` |
 | T-0004 | 2026-11-25 | F4 | E-01 | feature | P1 | Esqueleto de la plataforma | borrador | `F4-lanzamiento/E-01-plataforma/T-0004-esqueleto-plataforma/` |
-| T-0003 | 2026-11-25 | F4 | E-01 | docs | P1 | Diseñar la plataforma de gestión de clientes, licencias y actualizaciones | preparado | `F4-lanzamiento/E-01-plataforma/T-0003-diseno-plataforma/` |
+| T-0003 | 2026-11-25 | F4 | E-01 | docs | P1 | Diseñar la plataforma de gestión de clientes, licencias y actualizaciones | hecho | `F4-lanzamiento/E-01-plataforma/T-0003-diseno-plataforma/` |
 | T-0002 | 2026-11-25 | F1 | — | security | P1 | Sacar la clave de la API de matrículas del docker-compose (SEC-13) · hotfix | hecho | `F1-seguridad/T-0002-clave-matricula-fuera-del-compose/` |
 | T-0001 | 2026-11-23 | F1 | — | security | P0 | Desactivar el autorregistro y limitar SUPERADMIN a su taller (SEC-01) · hotfix | hecho | `F1-seguridad/T-0001-registro-superadmin/` |
 | T-0000 | 2026-11-23 | F0 | — | docs | — | Sistema multiagente: docs, agentes, skills y generadores | hecho | `../decisions/0001-sistema-multiagente.md` |

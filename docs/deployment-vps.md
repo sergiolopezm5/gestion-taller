@@ -263,3 +263,75 @@ Cuando exista dominio:
 4. redeploy con `bash scripts/production/deploy.sh --env-file .env.prod`
 
 La aplicación ya queda preparada para mantener la API detrás de `/api` sin reconstruir el frontend por cambios de host.
+
+## 11. Plataforma del proveedor
+
+La plataforma (`apps/platform-*`) se despliega con su propio compose (`docker-compose.platform.yml`, proyecto `gestion-plataforma`), sin tocar los pasos anteriores del taller. Diseño y variables: [`docs/architecture/platform.md`](architecture/platform.md).
+
+### 11.1 Requisitos
+
+- **DNS:** un subdominio propio (p. ej. `plataforma.<tu-dominio>`) con un registro A hacia la IP del VPS.
+- **Puerto 443 libre.** El 80 es del taller (nginx), así que Caddy no lo publica: obtiene el certificado por TLS-ALPN-01 en el 443. Abre el 443 en el firewall (`sudo ufw allow 443/tcp`).
+- **Usuario y directorio propios**, separados de `deploy` y `/opt/gestion-taller`:
+
+```bash
+sudo adduser --disabled-password --gecos "" plataforma
+sudo usermod -aG docker plataforma
+sudo mkdir -p /opt/gestion-plataforma && sudo chown plataforma:plataforma /opt/gestion-plataforma
+sudo -iu plataforma git clone <URL_DEL_REPO> /opt/gestion-plataforma   # o el mismo método que el taller
+```
+
+### 11.2 Configuración
+
+```bash
+cd /opt/gestion-plataforma
+cp .env.platform.example .env.platform && chmod 600 .env.platform
+```
+
+Rellena todos los `CAMBIAR_...` (cada comentario indica cómo generarlo con `openssl`) y deja `PLATFORM_TLS_MODE` vacío. `PLATFORM_ADMIN_URL=https://plataforma.<tu-dominio>`. **`ADMIN_ALLOWED_CIDRS`** es la lista blanca de IP o VPN (entre comillas, separadas por espacios): fuera de ella el proxy responde 403. **No incluyas rangos privados ni del bridge de Docker** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`): el tráfico IPv6 o el que pasa por docker-proxy llega como `172.x.0.1` y saltaría la lista. El compose publica solo IPv4 (`0.0.0.0`). Si tu IP cambia, edita el fichero y ejecuta `docker compose -f docker-compose.platform.yml --env-file .env.platform up -d platform-proxy`. Guarda una copia de `.env.platform` fuera del VPS: sin `TEAM_TOTP_ENCRYPTION_KEY` los secretos TOTP no se pueden descifrar.
+
+### 11.3 Primer despliegue y primer OWNER
+
+```bash
+docker compose -f docker-compose.platform.yml --env-file .env.platform up -d --build
+docker compose -f docker-compose.platform.yml --env-file .env.platform ps       # todo healthy; platform-migrate termina (Exited 0)
+curl -sI https://plataforma.<tu-dominio>/ | grep -i "content-security-policy"
+docker compose -f docker-compose.platform.yml --env-file .env.platform run --rm platform-api \
+  pnpm team:create-owner --email tu@correo.com --name "Tu nombre"
+```
+
+Guarda la contraseña temporal que imprime; en el primer acceso se cambia y se da de alta el TOTP. Para actualizar: `git pull` (o checkout del tag) y repetir el `up -d --build`: `platform-migrate` aplica las migraciones antes de arrancar la API.
+
+### 11.4 Backup diario y copia de la auditoría fuera del host
+
+Define `PLATFORM_BACKUP_REMOTE` (p. ej. `backup@otro-host:/srv/backups/plataforma/`, con clave SSH sin contraseña para el usuario `plataforma`) y programa con `crontab -e` como `plataforma`:
+
+```cron
+15 3 * * * cd /opt/gestion-plataforma && bash scripts/platform/backup-db.sh >>$HOME/plataforma-backup.log 2>&1 && bash scripts/platform/backup-audit.sh >>$HOME/plataforma-backup.log 2>&1
+```
+
+Los ficheros quedan en `BACKUP_DIR` (modo 700; `platform-postgres-*.sql.gz` y `platform-audit-*.jsonl.gz`, modo 600). **Van sin cifrar** salvo que definas `PLATFORM_BACKUP_AGE_RECIPIENT` (clave pública de `age`, con `age` instalado): entonces se guardan como `.age` y se descifran con `age -d -i clave.txt -o fichero fichero.age` antes de restaurar. Sin cifrado, la copia remota debe ir solo a un destino de confianza. La rotación local no está automatizada: borra los antiguos a mano o con `find`.
+
+### 11.5 Restauración
+
+```bash
+# BD completa (borra y recrea la BD `platform`):
+bash scripts/platform/restore-db.sh --backup backups/platform-postgres-XXXX.sql.gz
+# Solo recuperar la auditoría (no borra nada; ignora ids ya existentes):
+bash scripts/platform/restore-db.sh --audit backups/platform-audit-XXXX.jsonl.gz
+```
+
+Si la BD se perdió: restaura el último `--backup` y, en la misma orden, añade `--audit` con la exportación más reciente para recuperar los eventos posteriores al `pg_dump`. Si el volumen es nuevo, después ejecuta `docker compose -f docker-compose.platform.yml --env-file .env.platform run --rm platform-migrate` para volver a dar `LOGIN` a `platform_runtime`.
+
+### 11.6 Cuentas bloqueadas y contraseñas temporales
+
+- Una cuenta bloqueada por intentos fallidos la desbloquea **otro OWNER** (`POST /team/:id/reactivate`). Si solo hay un OWNER y se bloquea, espera a que acabe el bloqueo (máx. 1 h) o, con acceso al VPS, crea otro con `pnpm team:create-owner --force-additional`.
+- Las contraseñas temporales caducan a las 72 h; si caduca, otro OWNER genera una nueva con `reset-2fa`.
+
+### 11.7 Aislamiento con el taller (SEC-16)
+
+El usuario `plataforma` está en el grupo `docker`, que equivale a root en el host: **no aísla** los secretos del taller ni de la plataforma mientras compartan VPS. Es una limitación aceptada de D-028; la solución es el VPS aparte antes de lanzar a clientes.
+
+### 11.8 Aviso: TLS del taller y el puerto 443
+
+Hoy el taller va por HTTP en el 80 y la plataforma por el 443, así que no chocan. Cuando el taller pase a TLS (sección 10) los dos necesitarán el 443: habrá que poner **un proxy frontal común** (D-050) que enrute por nombre de host, o mudar la plataforma a otro VPS (D-028). Hazlo antes de activar TLS en el taller.

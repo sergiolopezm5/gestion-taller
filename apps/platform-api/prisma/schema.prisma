@@ -1,0 +1,86 @@
+// BD `platform`: independiente de la BD de los talleres (ADR 0003).
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TeamRole {
+  OWNER
+  SUPPORT
+}
+
+enum SessionStage {
+  PARTIAL
+  FULL
+}
+
+model TeamUser {
+  id                   String    @id @default(uuid())
+  email                String    @unique
+  name                 String
+  passwordHash         String
+  role                 TeamRole
+  active               Boolean   @default(true)
+  mustChangePassword   Boolean   @default(false)
+  /// Caducidad de la contraseña temporal (72 h). Null si la eligió el propio usuario.
+  temporaryPasswordExpiresAt DateTime?
+  /// Secreto TOTP cifrado (AES-256-GCM). Null = 2FA sin dar de alta.
+  totpSecretEnc        String?
+  /// Secreto generado en /auth/2fa/setup, aún sin confirmar.
+  totpPendingSecretEnc String?
+  /// Último paso TOTP aceptado (anti-reutilización).
+  lastTotpStep         Int?
+  /// Hash SHA-256 de los códigos de recuperación sin usar.
+  recoveryCodeHashes   String[]
+  failedAttempts       Int       @default(0)
+  lockedUntil          DateTime?
+  lastLoginAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  sessions TeamSession[]
+  audits   AuditEvent[]
+}
+
+model TeamSession {
+  id        String       @id @default(uuid())
+  userId    String
+  /// HMAC-SHA256 del token de la cookie. El token nunca se guarda.
+  tokenHmac String       @unique
+  stage     SessionStage
+  expiresAt DateTime
+  reauthAt  DateTime?
+  revokedAt DateTime?
+  ip        String?
+  userAgent String?
+  createdAt DateTime     @default(now())
+
+  user TeamUser @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Solo inserción: el rol de runtime no tiene UPDATE/DELETE/TRUNCATE.
+model AuditEvent {
+  id         String   @id @default(uuid())
+  createdAt  DateTime @default(now())
+  actorId    String?
+  action     String
+  entityType String?
+  entityId   String?
+  before     Json?
+  after      Json?
+  ip         String?
+  userAgent  String?
+
+  actor TeamUser? @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}

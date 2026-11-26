@@ -20,7 +20,7 @@ Punto de entrada para personas y agentes. **Lee solo lo que tu tarea necesita**:
 | Entender el negocio | `product/scope.md` §Flujo → `product/glossary.md` | — |
 | ¿Por qué se hizo así? ¿Ya se decidió? | `decisions/LOG.md` (grep) → el ADR enlazado | — |
 | Notas de versión, novedades | `/CHANGELOG.md` | — |
-| Plataforma, gestión de clientes, actualizaciones | `decisions/0003-plataforma-separada.md` → `architecture/deployment-models.md` | — |
+| Plataforma, gestión de clientes, actualizaciones | `architecture/platform.md` → `_generated/platform-api-endpoints.md` / `platform-data-model.md` → `decisions/0004-plataforma-contrato-licencias-actualizaciones.md` (diseño) | apps del taller |
 
 ## Estructura
 

@@ -38,7 +38,7 @@ Una aplicación aparte (ADR 0003), con usuarios y BD propios, desde la que el pr
 | Orden | Tarea | Qué entrega | Depende de | Estado |
 |---|---|---|---|---|
 | 1 | T-0003 · Diseño de la plataforma | Spec de la épica + ADR 0004: contrato, licencias, actualizador, seguridad y firma | — | hecho |
-| 2 | T-0004 · Esqueleto de la plataforma | `apps/platform-api` + `apps/platform-web`, BD propia, login del equipo con TOTP, auditoría | T-0003 | preparado |
+| 2 | T-0004 · Esqueleto de la plataforma | `apps/platform-api` + `apps/platform-web`, BD propia, login del equipo con TOTP, auditoría | T-0003 | hecho |
 | 3 | T-0005 · Instancias, talleres y contrato v1 (sec) | Clientes, instancias y talleres con estados; registro y heartbeat firmados; activación | T-0004 | borrador |
 | 4 | T-0006 → **a** Planes y features · **b** Licencias, límites y caducidad | Planes y features de plan; licencia firmada con límites, caducidad, gracia y suspensión | T-0005 | borrador |
 | 5 | T-0007 · Publicación de releases (sec) | Tag → imágenes firmadas en GHCR con aprobación; catálogo con notas; compose por imágenes | T-0004 | borrador |

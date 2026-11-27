@@ -15,7 +15,7 @@ lanzar:
   comando: claude --model opus --effort high --permission-mode plan
 agentes: [backend, qa, security]
 rama: feat/T-0008-agente-instancia
-depende_de: [T-0012, T-0006]
+depende_de: [T-0012, T-0006, T-0014]
 ---
 
 # T-0008 · Agente de instancia en la app del taller
@@ -32,7 +32,7 @@ Módulo del backend con el contrato versionado, clave de instancia, aplicación 
 
 ## Dependencias
 
-T-0012, T-0006 · diseño de T-0003
+T-0012, T-0006 (features), T-0014 (límites y caducidad, para T-0008b) · diseño de T-0003
 
 ## Changelog previsto
 

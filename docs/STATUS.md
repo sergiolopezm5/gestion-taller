@@ -6,12 +6,12 @@
 
 ## En curso
 
-- Épica E-01 (F-PLATFORM) en curso: T-0003, T-0004, T-0005, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel del contrato). Siguiente: T-0006 o T-0008a (borrador, sin preparar). En paralelo: T-0007 (borrador)
+- Épica E-01 (F-PLATFORM) en curso: T-0003, T-0004, T-0005, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel del contrato). Siguiente: T-0006 (planes y features, preparada: `/ejecutar T-0006`) o afinar T-0008a. T-0014 (límites y caducidad) en borrador. En paralelo: T-0007 (borrador)
 
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. Afinar T-0006 (planes; T-0008a depende de T-0006a) o T-0008a con `/nuevo-prompt`. T-0007 (releases) en borrador, puede ir en paralelo. T-0008 a T-0010 siguen en borrador hasta su turno
+2. T-0006 preparada (`/ejecutar T-0006`); T-0008a (afinar con `/nuevo-prompt`) depende de ella; T-0014 en borrador. T-0007 (releases) en borrador, puede ir en paralelo. T-0008 a T-0010 siguen en borrador hasta su turno
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
 4. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración

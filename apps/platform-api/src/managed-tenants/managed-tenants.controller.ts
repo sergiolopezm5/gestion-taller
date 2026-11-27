@@ -15,6 +15,7 @@ import { Auth, RequireReauth, Roles } from '../common/decorators';
 import { ReasonDto } from '../common/dto/transition.dto';
 import { requestMeta } from '../common/http/request-meta';
 import {
+  AssignTenantDto,
   CreateTenantDto,
   ListTenantsDto,
   UpdateTenantDto,
@@ -61,6 +62,18 @@ export class ManagedTenantsController {
     @Req() req: PlatformRequest,
   ) {
     return this.tenants.update(auth, instanceId, id, dto, requestMeta(req));
+  }
+
+  @Post(':id/assign')
+  @HttpCode(200)
+  assign(
+    @Auth() auth: AuthContext,
+    @Param('instanceId', ParseUUIDPipe) instanceId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AssignTenantDto,
+    @Req() req: PlatformRequest,
+  ) {
+    return this.tenants.assign(auth, instanceId, id, dto, requestMeta(req));
   }
 
   @Post(':id/activation-code')

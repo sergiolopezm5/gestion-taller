@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Error uniforme de /v1",
+  "type": "object",
+  "properties": {
+    "statusCode": {
+      "type": "integer",
+      "minimum": 400,
+      "maximum": 599
+    },
+    "error": {
+      "enum": [
+        "INVALID_REQUEST",
+        "UNAUTHORIZED",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "PAYLOAD_TOO_LARGE",
+        "RATE_LIMITED",
+        "METHOD_NOT_ALLOWED","UNSUPPORTED_MEDIA_TYPE",
+        "INTERNAL_ERROR"
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "retryAfter": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "statusCode",
+    "error",
+    "message"
+  ],
+  "additionalProperties": true
+}

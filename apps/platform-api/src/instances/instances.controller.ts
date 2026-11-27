@@ -12,11 +12,12 @@ import {
 } from '@nestjs/common';
 import { AuthContext, PlatformRequest } from '../common/auth-context';
 import { Auth, RequireReauth, Roles } from '../common/decorators';
-import { TransitionDto } from '../common/dto/transition.dto';
+import { ReasonDto, TransitionDto } from '../common/dto/transition.dto';
 import { requestMeta } from '../common/http/request-meta';
 import {
   CreateDedicatedInstanceDto,
   CreateSaasInstanceDto,
+  ListAlertsDto,
   ListInstancesDto,
   UpdateInstanceDto,
 } from './dto/instance.dto';
@@ -118,5 +119,50 @@ export class InstancesController {
     @Req() req: PlatformRequest,
   ) {
     return this.instances.remove(auth, id, dto, requestMeta(req));
+  }
+
+  @Post(':id/key/rotation')
+  @HttpCode(200)
+  @Roles('OWNER')
+  @RequireReauth()
+  requestKeyRotation(
+    @Auth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ReasonDto,
+    @Req() req: PlatformRequest,
+  ) {
+    return this.instances.requestKeyRotation(auth, id, dto, requestMeta(req));
+  }
+
+  @Post(':id/key/revoke')
+  @HttpCode(200)
+  @Roles('OWNER')
+  @RequireReauth()
+  revokeKey(
+    @Auth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: TransitionDto,
+    @Req() req: PlatformRequest,
+  ) {
+    return this.instances.revokeKey(auth, id, dto, requestMeta(req));
+  }
+
+  @Get(':id/alerts')
+  listAlerts(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ListAlertsDto,
+  ) {
+    return this.instances.listAlerts(id, query);
+  }
+
+  @Post(':id/alerts/:alertId/resolve')
+  @HttpCode(200)
+  resolveAlert(
+    @Auth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('alertId', ParseUUIDPipe) alertId: string,
+    @Req() req: PlatformRequest,
+  ) {
+    return this.instances.resolveAlert(auth, id, alertId, requestMeta(req));
   }
 }

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "note": "TEST ONLY: llavero de pruebas. No es el llavero de produccion.",
+  "keys": [
+    {
+      "kid": "test-only-1",
+      "alg": "EdDSA",
+      "publicKey": "zpEoGoP-BpY91zJEVHlpVxSTnnWcraoNQRhqpijnBP0",
+      "status": "active",
+      "notBefore": "2026-11-26T00:00:00Z"
+    }
+  ]
+}

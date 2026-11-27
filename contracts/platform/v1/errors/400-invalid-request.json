@@ -1,0 +1,1 @@
+{ "statusCode": 400, "error": "INVALID_REQUEST", "message": "Los datos enviados no son válidos.", "fields": ["nonce"] }

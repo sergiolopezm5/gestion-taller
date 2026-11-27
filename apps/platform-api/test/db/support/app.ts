@@ -3,6 +3,9 @@ import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { AppModule } from '../../../src/app.module';
 import { configureApp } from '../../../src/app.setup';
+import { ContractAppModule } from '../../../src/contract/contract-app.module';
+import { configureContractApp } from '../../../src/contract/contract.setup';
+import { testSigningEnv } from '../../support/signing';
 
 export const TEST_TOTP_KEY = Buffer.alloc(32, 9).toString('base64');
 export const TEST_SESSION_SECRET = 'test-session-secret-'.padEnd(48, 'x');
@@ -29,11 +32,31 @@ export function runtimeDb() {
   return new PrismaClient({ datasources: { db: { url: runtimeUrl() } } });
 }
 
-/** App Nest real (AppModule completo + configureApp), conectada como platform_runtime. */
-export async function createApp(): Promise<INestApplication> {
+/** Entorno de las dos apps: BD como platform_runtime, secretos de prueba y clave de firma TEST ONLY. */
+function applyTestEnv() {
   process.env.DATABASE_URL = runtimeUrl();
   process.env.TEAM_TOTP_ENCRYPTION_KEY = TEST_TOTP_KEY;
   process.env.TEAM_SESSION_SECRET = TEST_SESSION_SECRET;
+  process.env.PLATFORM_PUBLIC_PORT = '3001';
+  Object.assign(process.env, testSigningEnv());
+}
+
+/** App pública `/v1` (ContractAppModule + configureContractApp), como platform_runtime. */
+export async function createContractApp(): Promise<INestApplication> {
+  applyTestEnv();
+  const moduleRef = await Test.createTestingModule({
+    imports: [ContractAppModule],
+  }).compile();
+  const app = configureContractApp(
+    moduleRef.createNestApplication({ bodyParser: false }),
+  );
+  await app.init();
+  return app;
+}
+
+/** App Nest real del panel (AppModule completo + configureApp), conectada como platform_runtime. */
+export async function createApp(): Promise<INestApplication> {
+  applyTestEnv();
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
   }).compile();
@@ -44,6 +67,6 @@ export async function createApp(): Promise<INestApplication> {
 
 export async function resetData(db: PrismaClient) {
   await db.$executeRawUnsafe(
-    'TRUNCATE "AuditEvent", "ManagedTenant", "Instance", "Client", "TeamSession", "TeamUser" RESTART IDENTITY CASCADE',
+    'TRUNCATE "AuditEvent", "InstanceAlert", "ManagedTenant", "Instance", "Client", "TeamSession", "TeamUser" RESTART IDENTITY CASCADE',
   );
 }

@@ -1,11 +1,7 @@
-import { Global, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { AuditController } from './audit.controller';
-import { AuditService } from './audit.service';
+import { AuditCoreModule } from './audit-core.module';
 
-@Global()
-@Module({
-  controllers: [AuditController],
-  providers: [AuditService],
-  exports: [AuditService],
-})
+/** Panel: añade `GET /audit` al servicio de AuditCoreModule. */
+@Module({ imports: [AuditCoreModule], controllers: [AuditController] })
 export class AuditModule {}

@@ -33,7 +33,7 @@ function walk(dir, filter, acc = []) {
 const ROLE_ABBR = { SUPERADMIN: 'SA', ADMIN: 'A', ADMINISTRATION: 'AD', RECEPTIONIST: 'R', MECHANIC: 'M' };
 const PLATFORM_ROLE_ABBR = { OWNER: 'O', SUPPORT: 'S' };
 // Decoradores de acceso de platform-api (guard global que deniega por defecto).
-const ACCESS_DECOS = ['Public', 'PartialSession', 'RequireReauth'];
+const ACCESS_DECOS = ['Public', 'PartialSession', 'RequireReauth', 'RegistrationEndpoint'];
 
 function parseRoles(arg, consts) {
   const out = new Set();
@@ -167,7 +167,10 @@ function genPlatformApi() {
       let access;
       if (decos.has('Public')) { access = 'público'; flags.push('PÚBLICO'); }
       else if (decos.has('PartialSession')) access = 'parcial';
+      else if (decos.has('RegistrationEndpoint')) access = 'token-registro';
       else if (roles?.length) access = abbr(roles);
+      // App pública /v1 (ContractAppModule): su guard global exige instancia autenticada (clave de instancia).
+      else if (/(^|\/)src\/contract\//.test(rel)) access = 'instancia';
       else { access = '—'; flags.push('sin-@Roles'); }
       if (decos.has('RequireReauth')) access += '+reauth';
       const bodyStr = e.body.length ? ` dto:${[...new Set(e.body)].join('|')}` : '';
@@ -179,7 +182,7 @@ function genPlatformApi() {
   return (
     HEADER('Plataforma · índice de endpoints de platform-api', 'apps/platform-api/src/**/*.controller.ts') +
     `Total: ${total} endpoints en ${files.length} controladores. Sin prefijo global (el proxy de la plataforma añade \`/api\`).\n\n` +
-    'Formato: `MÉTODO ruta acceso handler dto:Dto (body o query) ⚠flags :línea`. Acceso: O=OWNER, S=SUPPORT, `parcial`=sesión a medias del login (@PartialSession), `público`=@Public, `+reauth`=@RequireReauth (TOTP de nuevo en los últimos 5 min).\n' +
+    'Formato: `MÉTODO ruta acceso handler dto:Dto (body o query) ⚠flags :línea`. Acceso: O=OWNER, S=SUPPORT, `parcial`=sesión a medias del login (@PartialSession), `público`=@Public, `instancia`=`/v1` con `X-Instance-Id`+clave de instancia (app pública), `token-registro`=`@RegistrationEndpoint` (token de un solo uso en el cuerpo), `+reauth`=@RequireReauth (TOTP de nuevo en los últimos 5 min).\n' +
     'El guard global deniega por defecto y el `ValidationPipe` es global. Flags: `PÚBLICO` sin sesión · `sin-@Roles` ruta privada sin roles (el guard la rechaza: revisar).\n' +
     'Diseño y reglas: `docs/architecture/platform.md`.\n\n' +
     `### Resumen de flags (${warnings.length})\n\n` +

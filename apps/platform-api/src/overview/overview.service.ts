@@ -20,24 +20,46 @@ function fill<T extends string>(
   return base;
 }
 
+/** Sin contacto: más de 45 minutos (3 latidos de 15 min). */
+export const NO_CONTACT_MS = 45 * 60_000;
+
 @Injectable()
 export class OverviewService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Recuentos por estado para el Inicio del panel (todos los estados, también a cero). */
   async get() {
-    const [clients, instances, tenants] = await Promise.all([
-      this.prisma.client.groupBy({ by: ['status'], _count: { _all: true } }),
-      this.prisma.instance.groupBy({ by: ['status'], _count: { _all: true } }),
-      this.prisma.managedTenant.groupBy({
-        by: ['status'],
-        _count: { _all: true },
-      }),
-    ]);
+    const silentBefore = new Date(Date.now() - NO_CONTACT_MS);
+    const [clients, instances, tenants, withoutContact, openAlerts] =
+      await Promise.all([
+        this.prisma.client.groupBy({ by: ['status'], _count: { _all: true } }),
+        this.prisma.instance.groupBy({
+          by: ['status'],
+          _count: { _all: true },
+        }),
+        this.prisma.managedTenant.groupBy({
+          by: ['status'],
+          _count: { _all: true },
+        }),
+        // Con clave (ya registradas) y sin contacto en 45 min (3 latidos de 15 min).
+        this.prisma.instance.count({
+          where: {
+            status: { in: ['ACTIVE', 'SUSPENDED'] },
+            keyHash: { not: null },
+            OR: [
+              { lastContactAt: null },
+              { lastContactAt: { lt: silentBefore } },
+            ],
+          },
+        }),
+        this.prisma.instanceAlert.count({ where: { resolvedAt: null } }),
+      ]);
     return {
       clients: fill(zeroed(ClientStatus), clients),
       instances: fill(zeroed(InstanceStatus), instances),
       tenants: fill(zeroed(ManagedTenantStatus), tenants),
+      instancesWithoutContact: withoutContact,
+      openAlerts,
     };
   }
 }

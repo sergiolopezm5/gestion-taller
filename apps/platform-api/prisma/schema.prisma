@@ -107,7 +107,7 @@ enum ManagedTenantStatus {
   ACTIVE
   SUSPENDED
   DELETED
-  /// Reservado para T-0012 (taller existente adoptado).
+  /// Taller existente adoptado en el registro (T-0012), pendiente de que el equipo lo asigne.
   ADOPTED
 }
 
@@ -148,15 +148,19 @@ model Instance {
   /// SHA-256 del token de registro. Nunca sale por la API.
   registrationTokenHash      String?
   registrationTokenExpiresAt DateTime?
-  // Campos que escribirá T-0012 (en esta tarea solo se rellenan en el alta).
+  /// SHA-256 de la clave de instancia (T-0012). Nunca sale por la API.
   keyHash                    String?
   previousKeyHash            String?
   previousKeyExpiresAt       DateTime?
   keyRotationPending         Boolean        @default(false)
+  keyRotationRequestedAt     DateTime?
   currentVersion             String?
   lastContactAt              DateTime?
+  lastContactIp              String?
   lastReportedState          Json?
   desiredSeq                 Int            @default(0)
+  /// Hash canónico del estado deseado (sin nonce/iat/exp): `seq` sube solo si cambia.
+  desiredStateHash           String?
   statusReason               String?
   statusChangedAt            DateTime?
   deletedAt                  DateTime?
@@ -165,6 +169,7 @@ model Instance {
 
   client  Client?         @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   tenants ManagedTenant[]
+  alerts  InstanceAlert[]
 
   @@index([clientId])
   @@index([status, createdAt])
@@ -174,12 +179,15 @@ model Instance {
 model ManagedTenant {
   id                      String              @id @default(uuid())
   instanceId              String
-  /// Null solo para ADOPTED (T-0012).
+  /// Null solo para ADOPTED en la SaaS (T-0012).
   clientId                String?
   name                    String
   /// uuid aleatorio de la plataforma (nunca derivado de un id local).
   platformRef             String              @unique @default(uuid())
-  ownerEmail              String
+  /// Null en los adoptados: la plataforma no conoce el contacto hasta que el equipo lo asigna.
+  ownerEmail              String?
+  /// uuid aleatorio que genera la instancia al adoptar (nunca su tenantId local). Único por instancia.
+  adoptionId              String?
   /// SHA-256 del código de activación. Nunca sale por la API.
   activationCodeHash      String?
   activationCodeExpiresAt DateTime?
@@ -187,6 +195,8 @@ model ManagedTenant {
   status                  ManagedTenantStatus @default(PENDING)
   reportedActiveUsers     Int?
   reportedAt              DateTime?
+  /// Features en uso informadas por la instancia (lista cerrada, validada).
+  reportedFeatures        String[]            @default([])
   statusReason            String?
   statusChangedAt         DateTime?
   deletedAt               DateTime?
@@ -196,6 +206,31 @@ model ManagedTenant {
   instance Instance @relation(fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   client   Client?  @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@unique([instanceId, adoptionId])
   @@index([instanceId, status])
   @@index([clientId])
+}
+
+enum InstanceAlertType {
+  SEQ_REGRESSION
+  MULTIPLE_ORIGINS
+  UNKNOWN_TENANT_REF
+  KEY_ROTATION_STALE
+}
+
+/// Alerta de una instancia. Una abierta por (instancia, tipo): índice único parcial en SQL.
+/// El rol de runtime solo puede insertar y marcar `resolvedAt`.
+model InstanceAlert {
+  id         String            @id @default(uuid())
+  instanceId String
+  type       InstanceAlertType
+  /// Texto acotado (<= 500) sin datos de la instancia sin validar.
+  detail     String
+  createdAt  DateTime          @default(now())
+  resolvedAt DateTime?
+
+  instance Instance @relation(fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([instanceId, resolvedAt])
+  @@index([resolvedAt, createdAt])
 }

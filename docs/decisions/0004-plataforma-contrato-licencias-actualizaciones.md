@@ -26,13 +26,18 @@ Una sola plataforma gestiona la instancia SaaS (nuestra, en el VPS) y las dedica
   "health": { "backend": "ok", "db": "ok", "updater": "ok" },
   "backup": { "lastOkAt": "2026-11-25T03:01:00Z" }, "disk": { "freeMb": 41200 },
   "update": { "deploymentId": "d_9", "state": "ROLLED_BACK", "step": "HEALTH", "error": "HEALTH_TIMEOUT" },
-  "tenants": [ { "ref": "7a90…", "activeUsers": 6, "featuresInUse": ["plateLookup"] } ] }
+  "tenants": [ { "ref": "7a90…", "activeUsers": 6, "featuresInUse": ["plateLookup"], "ownerActivated": true } ] }
 ```
+
+> **Ajuste (T-0012, 2026-11-26; el ADR sigue aceptado).** La implementación del contrato concreta tres cosas, detalladas en [`platform-contract.md`](../architecture/platform-contract.md) y en las fixtures de `contracts/platform/v1/`:
+> - **Envoltorio**: la respuesta HTTP es `{ "contractVersion": 1, "desiredState": "<JWS>" }`; el JWS lleva `alg: EdDSA`, `typ: JWT` y `kid` en la cabecera, y el `kid` también en el payload. `tenants[].ownerActivated` (heartbeat) permite saber cuándo desaparece `owner`, y `tenants[].owner` lleva `email`, `activationCodeHash` y `activationCodeExpiresAt` solo mientras el taller está `PENDING` sin activar. El estado lista **todos** los talleres de la instancia (también `DELETED` y `ADOPTED`).
+> - **Registro**: `POST /v1/register` recibe `{ contractVersion, registrationToken, appVersion?, tenants?: [{ adoptionId, activeUsers? }] }` y devuelve `{ contractVersion, instanceId, instanceKey, tenants: [{ adoptionId, ref }] }` con el `platformRef` de cada taller adoptado (idempotente, ≤ 500). La plataforma no conoce nombre ni email de un adoptado: la instancia usa `tenants[].name` solo al crear un taller y **nunca renombra** uno existente.
+> - **Sin `license` ni `update` reales** todavía: `update` y `registryToken` van a `null` y `license` llegará como campo aditivo (T-0006b).
 
 - **Respuesta = estado deseado**: un **JWS nuevo en cada heartbeat**, firmado por la plataforma con `alg` fijo **EdDSA** (Ed25519) y `kid`. Cualquier otro `alg` se rechaza. Lleva el `nonce` del heartbeat, `seq` (sube cuando cambia el contenido) e `iat`.
 
 ```json
-{ "iss": "platform", "kid": "p-2026-1", "instanceId": "i_12", "nonce": "b64…", "seq": 42,
+{ "iss": "platform", "kid": "p-2026-1", "instanceId": "0b8f…", "nonce": "b64…", "seq": 42,
   "iat": 1764065700, "exp": 1766657700, "mode": "dedicated", "suspended": false,
   "license": { "plan": "PRO", "expiresAt": "2027-11-30", "graceDays": 15, "state": "valid",
                "features": { "plateLookup": true, "aiEstimation": false },

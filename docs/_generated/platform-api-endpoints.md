@@ -1,9 +1,9 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/platform-api/src/**/*.controller.ts. NO EDITAR A MANO. -->
 # Plataforma · índice de endpoints de platform-api
 
-Total: 41 endpoints en 8 controladores. Sin prefijo global (el proxy de la plataforma añade `/api`).
+Total: 49 endpoints en 9 controladores. Sin prefijo global (el proxy de la plataforma añade `/api`).
 
-Formato: `MÉTODO ruta acceso handler dto:Dto (body o query) ⚠flags :línea`. Acceso: O=OWNER, S=SUPPORT, `parcial`=sesión a medias del login (@PartialSession), `público`=@Public, `+reauth`=@RequireReauth (TOTP de nuevo en los últimos 5 min).
+Formato: `MÉTODO ruta acceso handler dto:Dto (body o query) ⚠flags :línea`. Acceso: O=OWNER, S=SUPPORT, `parcial`=sesión a medias del login (@PartialSession), `público`=@Public, `instancia`=`/v1` con `X-Instance-Id`+clave de instancia (app pública), `token-registro`=`@RegistrationEndpoint` (token de un solo uso en el cuerpo), `+reauth`=@RequireReauth (TOTP de nuevo en los últimos 5 min).
 El guard global deniega por defecto y el `ValidationPipe` es global. Flags: `PÚBLICO` sin sesión · `sin-@Roles` ruta privada sin roles (el guard la rechaza: revisar).
 Diseño y reglas: `docs/architecture/platform.md`.
 
@@ -39,6 +39,13 @@ PATCH  /clients/:id                         O,S            update dto:UpdateClie
 POST   /clients/:id/delete                  O+reauth       remove dto:ReasonDto  :58
 ```
 
+## /v1  ·  src/contract/contract.controller.ts
+```
+POST   /v1/register                         token-registro register dto:RegisterDto  :27
+POST   /v1/heartbeat                        instancia      heartbeat dto:HeartbeatDto  :34
+POST   /v1/rotate-key                       instancia      rotateKey dto:RotateKeyDto  :44
+```
+
 ## /health  ·  src/health/health.controller.ts
 ```
 GET    /health                              público        check  ⚠ PÚBLICO  :7
@@ -46,27 +53,32 @@ GET    /health                              público        check  ⚠ PÚBLICO 
 
 ## /instances  ·  src/instances/instances.controller.ts  ·  roles clase: O,S
 ```
-GET    /instances                           O,S            list dto:ListInstancesDto  :30
-GET    /instances/:id                       O,S            get  :35
-POST   /instances                           O,S            createDedicated dto:CreateDedicatedInstanceDto  :40
-POST   /instances/saas                      O+reauth       createSaas dto:CreateSaasInstanceDto  :49
-PATCH  /instances/:id                       O,S            update dto:UpdateInstanceDto  :60
-POST   /instances/:id/registration-token    O,S            regenerateRegistrationToken  :70
-POST   /instances/:id/suspend               O+reauth       suspend dto:TransitionDto  :84
-POST   /instances/:id/reactivate            O+reauth       reactivate dto:TransitionDto  :97
-POST   /instances/:id/delete                O+reauth       remove dto:TransitionDto  :110
+GET    /instances                           O,S            list dto:ListInstancesDto  :31
+GET    /instances/:id                       O,S            get  :36
+POST   /instances                           O,S            createDedicated dto:CreateDedicatedInstanceDto  :41
+POST   /instances/saas                      O+reauth       createSaas dto:CreateSaasInstanceDto  :50
+PATCH  /instances/:id                       O,S            update dto:UpdateInstanceDto  :61
+POST   /instances/:id/registration-token    O,S            regenerateRegistrationToken  :71
+POST   /instances/:id/suspend               O+reauth       suspend dto:TransitionDto  :85
+POST   /instances/:id/reactivate            O+reauth       reactivate dto:TransitionDto  :98
+POST   /instances/:id/delete                O+reauth       remove dto:TransitionDto  :111
+POST   /instances/:id/key/rotation          O+reauth       requestKeyRotation dto:ReasonDto  :124
+POST   /instances/:id/key/revoke            O+reauth       revokeKey dto:TransitionDto  :137
+GET    /instances/:id/alerts                O,S            listAlerts dto:ListAlertsDto  :150
+POST   /instances/:id/alerts/:alertId/resolve O,S            resolveAlert  :158
 ```
 
 ## /instances/:instanceId/tenants  ·  src/managed-tenants/managed-tenants.controller.ts  ·  roles clase: O,S
 ```
-GET    /instances/:instanceId/tenants       O,S            list dto:ListTenantsDto  :29
-GET    /instances/:instanceId/tenants/:id   O,S            get  :37
-POST   /instances/:instanceId/tenants       O,S            create dto:CreateTenantDto  :45
-PATCH  /instances/:instanceId/tenants/:id   O,S            update dto:UpdateTenantDto  :55
-POST   /instances/:instanceId/tenants/:id/activation-code O+reauth       regenerateActivationCode  :66
-POST   /instances/:instanceId/tenants/:id/suspend O+reauth       suspend dto:ReasonDto  :84
-POST   /instances/:instanceId/tenants/:id/reactivate O+reauth       reactivate dto:ReasonDto  :98
-POST   /instances/:instanceId/tenants/:id/delete O+reauth       remove dto:ReasonDto  :112
+GET    /instances/:instanceId/tenants       O,S            list dto:ListTenantsDto  :30
+GET    /instances/:instanceId/tenants/:id   O,S            get  :38
+POST   /instances/:instanceId/tenants       O,S            create dto:CreateTenantDto  :46
+PATCH  /instances/:instanceId/tenants/:id   O,S            update dto:UpdateTenantDto  :56
+POST   /instances/:instanceId/tenants/:id/assign O,S            assign dto:AssignTenantDto  :67
+POST   /instances/:instanceId/tenants/:id/activation-code O+reauth       regenerateActivationCode  :79
+POST   /instances/:instanceId/tenants/:id/suspend O+reauth       suspend dto:ReasonDto  :97
+POST   /instances/:instanceId/tenants/:id/reactivate O+reauth       reactivate dto:ReasonDto  :111
+POST   /instances/:instanceId/tenants/:id/delete O+reauth       remove dto:ReasonDto  :125
 ```
 
 ## /overview  ·  src/overview/overview.controller.ts  ·  roles clase: O,S

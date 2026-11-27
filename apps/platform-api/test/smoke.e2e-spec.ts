@@ -3,7 +3,13 @@ import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { ENV } from '../src/config/env.module';
+import {
+  SIGNING_MATERIAL,
+  SigningService,
+} from '../src/contract/signing/signing.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { testSigningEnv } from './support/signing';
 
 describe('smoke', () => {
   let app: INestApplication;
@@ -14,6 +20,8 @@ describe('smoke', () => {
       'base64',
     );
     process.env.TEAM_SESSION_SECRET = 'x'.repeat(40);
+    process.env.PLATFORM_PUBLIC_PORT = '3001';
+    Object.assign(process.env, testSigningEnv());
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue({
@@ -40,5 +48,13 @@ describe('smoke', () => {
 
   it('POST sin X-Platform-Request devuelve 403', async () => {
     await request(app.getHttpServer()).post('/auth/login').send({}).expect(403);
+  });
+
+  it('el panel no puede inyectar la clave privada de firma', () => {
+    expect(() => app.get(SIGNING_MATERIAL, { strict: false })).toThrow();
+    expect(() => app.get(SigningService, { strict: false })).toThrow();
+    const env = app.get(ENV);
+    expect(env).not.toHaveProperty('signing');
+    expect(JSON.stringify(Object.keys(env))).not.toMatch(/privateKey|signing/i);
   });
 });

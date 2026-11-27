@@ -1,5 +1,11 @@
 import { ConflictException } from '@nestjs/common';
-import { assertTransition, canTransition, statesFrom } from './transitions';
+import {
+  assertTransition,
+  canSystemTransition,
+  canTransition,
+  statesFrom,
+  systemStatesFrom,
+} from './transitions';
 
 describe('transitions', () => {
   it('permite ACTIVE <-> SUSPENDED en instancia y taller', () => {
@@ -54,5 +60,27 @@ describe('transitions', () => {
     expect(() =>
       assertTransition('tenant', 'ACTIVE', 'SUSPENDED'),
     ).not.toThrow();
+  });
+});
+
+describe('transiciones de sistema (contrato /v1)', () => {
+  it('solo el sistema pasa PENDING_REGISTRATION y PENDING a ACTIVE', () => {
+    expect(
+      canSystemTransition('instance', 'PENDING_REGISTRATION', 'ACTIVE'),
+    ).toBe(true);
+    expect(canSystemTransition('tenant', 'PENDING', 'ACTIVE')).toBe(true);
+    expect(canSystemTransition('tenant', 'ADOPTED', 'ACTIVE')).toBe(false);
+    expect(canSystemTransition('instance', 'SUSPENDED', 'ACTIVE')).toBe(false);
+    expect(systemStatesFrom('instance', 'ACTIVE')).toEqual([
+      'PENDING_REGISTRATION',
+    ]);
+    expect(systemStatesFrom('tenant', 'ACTIVE')).toEqual(['PENDING']);
+  });
+
+  it('el panel no puede usarlas', () => {
+    expect(canTransition('instance', 'PENDING_REGISTRATION', 'ACTIVE')).toBe(
+      false,
+    );
+    expect(canTransition('tenant', 'PENDING', 'ACTIVE')).toBe(false);
   });
 });

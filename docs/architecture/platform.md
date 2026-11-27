@@ -1,6 +1,6 @@
 # Plataforma del proveedor (`apps/platform-*`)
 
-App aparte de la del taller (ADR 0003 y 0004): la usa solo el equipo del proveedor (OWNER y SUPPORT). BD propia (`platform`), sin relación con la BD de los talleres. Tiene el equipo, el acceso con TOTP y la auditoría (T-0004), y clientes, instancias y talleres gestionados con sus estados y secretos de alta (T-0005). Todavía no habla con ninguna instancia: el contrato `/v1` llega en T-0012 y las licencias en T-0006.
+App aparte de la del taller (ADR 0003 y 0004): la usa solo el equipo del proveedor (OWNER y SUPPORT). BD propia (`platform`), sin relación con la BD de los talleres. Tiene el equipo, el acceso con TOTP y la auditoría (T-0004), y clientes, instancias y talleres gestionados con sus estados y secretos de alta (T-0005). Habla con las instancias por el contrato `/v1` (registro, latido y estado deseado firmado, T-0012; [`platform-contract.md`](platform-contract.md)); las licencias llegan en T-0006.
 
 Endpoints y modelo, siempre al día: [`platform-api-endpoints.md`](../_generated/platform-api-endpoints.md) y [`platform-data-model.md`](../_generated/platform-data-model.md). Decisiones: `docs/decisions/0003-*` y `0004-*`.
 
@@ -8,7 +8,7 @@ Endpoints y modelo, siempre al día: [`platform-api-endpoints.md`](../_generated
 
 | Pieza | Qué es |
 |---|---|
-| `apps/platform-api` | NestJS 10 + Prisma 5. Módulos: `common` (guards, decoradores, validadores de texto), `auth`, `sessions`, `team`, `audit`, `health`, `config`, `lifecycle` (transiciones y secretos, puros), `clients`, `instances`, `managed-tenants`, `overview`. Lockfile y Dockerfile propios. No importa nada de `apps/backend` |
+| `apps/platform-api` | NestJS 10 + Prisma 5. Módulos: `common` (guards, decoradores, validadores de texto), `auth`, `sessions`, `team`, `audit`, `health`, `config`, `lifecycle` (transiciones y secretos, puros), `clients`, `instances`, `managed-tenants`, `overview` y `contract` (la API pública `/v1`: registro, latido, rotación, firma y llavero). Lockfile y Dockerfile propios. No importa nada de `apps/backend` |
 | `apps/platform-web` | React 19 + Vite. Copia sus tokens y primitivas (D-048). Sirve estático con `node server.cjs` (puerto 8080) |
 | `docker-compose.platform.yml` | `platform-postgres`, `platform-migrate`, `platform-api`, `platform-web`, `platform-proxy` (Caddy). Proyecto `gestion-plataforma`, red y volúmenes propios |
 | `docker/platform-proxy/Caddyfile` | Un solo sitio (`PLATFORM_ADMIN_URL`): lista blanca de IP, cabeceras de seguridad, `/api/*` a la API (sin el prefijo) y el resto al web |
@@ -27,13 +27,18 @@ Plantilla: `.env.platform.example` (solo marcadores `CAMBIAR_...`; la API y los 
 | `POSTGRES_DB/USER/PASSWORD` | postgres, migrate | El usuario es el dueño de las tablas |
 | `PLATFORM_RUNTIME_DB_PASSWORD` | migrate, API | Clave del rol `platform_runtime` (mínimo 16 caracteres) |
 | `PLATFORM_ADMIN_URL` | proxy | URL del panel, con puerto si no es 443 |
-| `PLATFORM_PUBLIC_URL` | (reservada) | Para la API de instancias `/v1` de T-0012. Aún no la usa nadie |
+| `PLATFORM_PUBLIC_URL` | proxy | URL del host **público** de `/v1` (otro dominio, **sin** lista blanca de IP). Obligatoria en el compose; requiere su propio registro DNS |
+| `PLATFORM_PUBLIC_PORT` | API, proxy | Puerto interno del listener público de la API (3001 en el compose). Sin valor por defecto en la API; debe ser distinto de `PORT` |
+| `PLATFORM_SIGNING_KEY_FILE` | API | Ruta (dentro del contenedor) de la clave privada Ed25519 (PEM PKCS8). Debe ser un fichero con modo `0400` (sin acceso de grupo ni otros). En el host: `PLATFORM_SIGNING_KEY_HOST_FILE`, que el compose monta `:ro` solo en `platform-api` |
+| `PLATFORM_SIGNING_KID` | API | `kid` de la clave de firma. Debe estar en el llavero con estado `active` y su pública debe coincidir con la derivada de la privada |
+| `PLATFORM_ALLOW_TEST_SIGNING_KEY` | solo tests | `1` permite la clave TEST-ONLY (`test-only-*`). El arranque real la rechaza sin esta variable; **nunca en producción**. Si está activa, la API lo escribe en stderr |
+| `PLATFORM_KEYRING_FILE` | API | Llavero público (`contracts/platform/keyring.json`, montado `:ro`; en el host `PLATFORM_KEYRING_HOST_FILE`) |
 | `ADMIN_ALLOWED_CIDRS` | proxy | CIDR separados por espacios y entre comillas. Fuera de la lista: 403. **En el VPS, solo IP/VPN reales: sin rangos privados ni del bridge de Docker** (IPv6 y docker-proxy llegarían como `172.x.0.1`) |
 | `PLATFORM_HTTPS_PORT` | proxy | Puerto HTTPS publicado (443; 8443 en local) |
 | `PLATFORM_TLS_MODE` | proxy | `local_certs` solo en local (CA interna). Vacío: Let's Encrypt por TLS-ALPN-01 |
 | `BACKUP_DIR`, `PLATFORM_BACKUP_REMOTE`, `PLATFORM_BACKUP_AGE_RECIPIENT` | scripts | Directorio de backups (modo 700), destino rsync/scp opcional y clave pública `age` opcional para cifrar |
 
-Sin valores por defecto para los secretos: si falta uno o es un marcador, la API termina con exit 1.
+Sin valores por defecto para los secretos ni para las variables de `/v1`: si falta uno, es un marcador, la clave no es Ed25519 o tiene permisos abiertos, o el `kid` no está `active` en el llavero, la API termina con exit 1. **Hasta que se genere la clave de producción y se añada al llavero, la plataforma no arranca** (`deployment-vps.md` §11.2b).
 
 ## Primer OWNER
 
@@ -76,10 +81,10 @@ En el VPS la lista blanca ve la IP real (DNAT de iptables).
 | Entidad | Estados | Notas |
 |---|---|---|
 | `Client` | `ACTIVE` → `DELETED` | NIF/CIF opcional, normalizado y **no único**: el alta y la edición devuelven `duplicateTaxId` como aviso (D-053). La baja se bloquea (409 con `pending`) mientras quede una instancia o un taller sin dar de baja (D-054) |
-| `Instance` | `PENDING_REGISTRATION` → `ACTIVE` ↔ `SUSPENDED` → `DELETED` | `SAAS` (una sola no borrada: índice único parcial; sin cliente; nace `ACTIVE`; la crea el OWNER con reauth, D-055) o `DEDICATED` (con cliente; nace `PENDING_REGISTRATION` con token de registro). Zona horaria `Europe/Madrid`, plazo 7 d (1–60) y ventana `03:00-05:00` por defecto. Ya lleva las columnas de clave y heartbeat de T-0012, sin escribir |
-| `ManagedTenant` | `PENDING` → `ACTIVE` ↔ `SUSPENDED` → `DELETED` (+ `ADOPTED`, T-0012) | Solo se dan de alta en la SaaS (en dedicadas los crea el instalador). `platformRef` = uuid aleatorio único. Nace `PENDING` con el email del SUPERADMIN y el código de activación |
+| `Instance` | `PENDING_REGISTRATION` → `ACTIVE` ↔ `SUSPENDED` → `DELETED` | `SAAS` (una sola no borrada: índice único parcial; sin cliente; nace `ACTIVE`; la crea el OWNER con reauth, D-055) o `DEDICATED` (con cliente; nace `PENDING_REGISTRATION` con token de registro). Zona horaria `Europe/Madrid`, plazo 7 d (1–60) y ventana `03:00-05:00` por defecto. Las columnas de clave y latido las escribe el contrato `/v1` (T-0012) |
+| `ManagedTenant` | `PENDING` → `ACTIVE` ↔ `SUSPENDED` → `DELETED` (+ `ADOPTED`) | Los da de alta el panel solo en la SaaS; en dedicadas los crea el instalador y los anuncia la instancia (los adoptados nacen `ADOPTED`, sin cliente en la SaaS, hasta que el equipo los asigna). `platformRef` = uuid aleatorio único. Nace `PENDING` con el email del SUPERADMIN y el código de activación |
 
-- **Transiciones** en `src/lifecycle/transitions.ts`: `ACTIVE ↔ SUSPENDED`, cualquiera → `DELETED` (irreversible). Se aplican con `updateMany` condicionado al estado de partida (409 si cambió en carrera). Ningún paso a `ACTIVE` desde `PENDING*` se hace en el panel: llegará con el contrato v1 (D-057).
+- **Transiciones** en `src/lifecycle/transitions.ts`: `ACTIVE ↔ SUSPENDED`, cualquiera → `DELETED` (irreversible). Se aplican con `updateMany` condicionado al estado de partida (409 si cambió en carrera). Ningún paso a `ACTIVE` desde `PENDING*` se hace en el panel (D-057): lo hace el sistema vía `/v1` (`SYSTEM_RULES`: instancia al registrarse, taller al reportarse por primera vez). La única salida de `ADOPTED` es `POST /instances/:id/tenants/:tid/assign`.
 - **Baja de una instancia** → sus talleres pasan a `DELETED` en la misma transacción (un `tenant.deleted` por taller) y se borran los hashes de token y código. Suspender una instancia no cambia sus talleres.
 - **Suspender o dar de baja la SaaS** exige `confirmName` (el nombre exacto) además del motivo. Todas las transiciones piden `reason` (3–500).
 - **Secretos de un solo uso** (`src/lifecycle/secrets.ts`), solo en la respuesta del alta o de la regeneración (`secret`); en BD solo SHA-256 + caducidad:
@@ -94,6 +99,8 @@ En el VPS la lista blanca ve la IP real (DNAT de iptables).
 | Ver clientes, instancias, talleres y recuentos (`GET /clients`, `/instances`, `/instances/:id/tenants`, `/overview`) | sí | sí |
 | Alta y edición de clientes, instancias dedicadas y talleres; regenerar el token de registro | sí | sí |
 | Alta de la instancia SaaS; suspender, reactivar y dar de baja (clientes, instancias, talleres); regenerar el código de activación | sí, con TOTP reciente (5 min) | no |
+| Ver alertas y resolverlas; asignar nombre y cliente a un taller adoptado (`/instances/:id/alerts`, `.../tenants/:tid/assign`) | sí | sí |
+| Marcar rotación de clave y revocar la clave de una instancia (`/instances/:id/key/rotation`, `.../key/revoke`) | sí, con TOTP reciente (5 min) | no |
 | Ver auditoría (`GET /audit`) | sí | sí |
 | Ver el equipo (`GET /team`) | sí | no |
 | Alta, rol, desactivar/reactivar (también desbloquea), reset 2FA, revocar sesiones | sí, con TOTP reciente (5 min) | no |
@@ -120,9 +127,18 @@ Todo bajo `/api` en el proxy (la API no lleva prefijo). Cookie `__Host-platform_
 - **CSRF:** cabecera `X-Platform-Request: 1` además de SameSite=Strict. **IP real:** `trust proxy` = 1 salto; Caddy fija `X-Forwarded-For`.
 - **Cabeceras (Caddy):** CSP sin scripts inline, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `nosniff`, HSTS, `Permissions-Policy` restrictiva. La API añade `Cache-Control: no-store`.
 
+## Host público `/v1`, firma y llavero (T-0012)
+
+- **Dos apps Nest en un proceso** (`main.ts`): el panel (`AppModule`, `PORT`) y la API de instancias (`ContractAppModule`, `PLATFORM_PUBLIC_PORT`). Cada una tiene su módulo raíz, sus guards y sus pipes: el listener público no monta ninguna ruta del panel (`AuditCoreModule` es solo el servicio, sin controller) y el del panel no monta `/v1`. En Caddy, un segundo sitio `{$PLATFORM_PUBLIC_URL}` sin lista blanca solo enruta `/v1/*` (el resto, 404), con `request_body max_size 64KB`, cabeceras de seguridad y sin `Server`.
+- **App pública**: guard global que deniega por defecto (autenticación de instancia salvo `@RegistrationEndpoint()`), `ValidationPipe` propio (`whitelist`, **sin** `forbidNonWhitelisted`: los campos desconocidos se ignoran), cuerpo ≤ 64 KB y un filtro que devuelve errores uniformes sin reflejar valores. Rate limit en memoria: register 10/IP, resto 120/IP y 30/instancia cada 15 min (429 con `Retry-After`).
+- **Firma**: JWS compacto EdDSA con `node:crypto` (`alg` fijo, nunca de la entrada). La clave privada (`PLATFORM_SIGNING_KEY_FILE`, `0400`) solo existe en `platform-api` y solo la carga la app pública (el `Env` del panel no la lleva; `main.ts` la valida antes de crear las apps). El arranque rechaza un llavero con claves `test-only*`. El llavero `contracts/platform/keyring.json` lista solo claves públicas con su estado (`active`, `next`, `revoked`); la clave siguiente se genera y guarda fuera de línea y entra al llavero antes de usarse. `pnpm signing:generate` crea el par sin imprimir la privada. Guía de generación, rotación y compromiso: `deployment-vps.md` §11.2b.
+- **Clave de instancia**: 256 bits, solo su SHA-256 en BD, comparado con `timingSafeEqual` (también contra un hash ficticio si la instancia no existe). La anterior vale 24 h tras rotar. El OWNER marca la rotación o revoca la clave (nuevo token de registro) desde el panel; en la SaaS, la revocación sin clave es la forma de obtener su primera clave.
+- **Alertas** (`InstanceAlert`, una abierta por instancia y tipo): `SEQ_REGRESSION`, `MULTIPLE_ORIGINS` (dos IP en < 5 min, solo dedicadas), `UNKNOWN_TENANT_REF`, `KEY_ROTATION_STALE` (> 24 h). Se resuelven desde el panel (OWNER y SUPPORT, auditado).
+- **Inicio**: `GET /overview` suma `instancesWithoutContact` (con clave y sin latido en 45 min) y `openAlerts`.
+
 ## Rol `platform_runtime` y auditoría
 
-La migración inicial crea `platform_runtime` (NOLOGIN) con `SELECT, INSERT` solo en `AuditEvent` y `SELECT`/`INSERT`/`UPDATE` (por columnas) en `TeamUser` y `TeamSession` y `DELETE` solo en `TeamSession`, sin `TRUNCATE` ni DDL. `Client`, `Instance` y `ManagedTenant` (T-0005) tienen `SELECT`/`INSERT` y `UPDATE` solo de las columnas que escribe el panel: sin `id`, `createdAt`, `platformRef`, `type`, `clientId`/`instanceId` ni las columnas de clave y heartbeat (se concederán en T-0012, D-056); sin `DELETE` ni `TRUNCATE` (borrado lógico, D-026). `UPDATE` es **por columnas** y excluye `id`, `createdAt`, `email`, `tokenHmac`, `userId`..., y las claves foráneas de la auditoría son `ON UPDATE/DELETE RESTRICT`: no se puede reescribir el id de un usuario ni arrastrar la auditoría. El dueño de las tablas es el rol de migración. `platform-migrate` ejecuta `prisma migrate deploy` y `prisma/scripts/grant-runtime-login.cjs`, que da `LOGIN` y la clave de `PLATFORM_RUNTIME_DB_PASSWORD`. La API se conecta siempre como `platform_runtime`, así que una inyección o un bug no pueden alterar la auditoría.
+La migración inicial crea `platform_runtime` (NOLOGIN) con `SELECT, INSERT` solo en `AuditEvent` y `SELECT`/`INSERT`/`UPDATE` (por columnas) en `TeamUser` y `TeamSession` y `DELETE` solo en `TeamSession`, sin `TRUNCATE` ni DDL. `Client`, `Instance` y `ManagedTenant` (T-0005) tienen `SELECT`/`INSERT` y `UPDATE` solo de las columnas que escribe el panel: sin `id`, `createdAt`, `platformRef`, `adoptionId`, `ownerEmail`, `type` ni `instanceId`; T-0012 concede, columna a columna, las de clave y latido (`keyHash`, `previousKey*`, `keyRotation*`, `lastContact*`, `lastReportedState`, `desiredSeq`, `desiredStateHash`, `currentVersion`) y, en el taller, `clientId`, `ownerActivated`, `reportedActiveUsers`, `reportedAt` y `reportedFeatures`; `InstanceAlert` solo admite `SELECT`, `INSERT` y `UPDATE(resolvedAt)`; sin `DELETE` ni `TRUNCATE` (borrado lógico, D-026). `UPDATE` es **por columnas** y excluye `id`, `createdAt`, `email`, `tokenHmac`, `userId`..., y las claves foráneas de la auditoría son `ON UPDATE/DELETE RESTRICT`: no se puede reescribir el id de un usuario ni arrastrar la auditoría. El dueño de las tablas es el rol de migración. `platform-migrate` ejecuta `prisma migrate deploy` y `prisma/scripts/grant-runtime-login.cjs`, que da `LOGIN` y la clave de `PLATFORM_RUNTIME_DB_PASSWORD`. La API se conecta siempre como `platform_runtime`, así que una inyección o un bug no pueden alterar la auditoría.
 
 `AuditService.record()` filtra secretos (claves tipo password, hash, token, secret, totp, recovery...) y se ejecuta en la misma transacción que el cambio. Se auditan: altas, ediciones (antes/después), transiciones con motivo y emisión de secretos (sin el secreto, solo `expiresAt`) de clientes, instancias y talleres; login correcto y fallido, alta y baja de TOTP, uso de códigos de recuperación, cambios de contraseña, reauth, cambios del equipo, revocación de sesiones y el alta de OWNER por CLI. Los textos que vienen del cliente (email intentado, user-agent) se tratan como no confiables: la UI los pinta solo como texto.
 

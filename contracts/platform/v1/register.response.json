@@ -1,0 +1,9 @@
+{
+  "contractVersion": 1,
+  "instanceId": "0b8f0f55-5d0d-4a7a-9c1e-3f2a6e1d9b10",
+  "instanceKey": "x7Qm2LrT9vB4nC6dF8gH1jK3pS5uW0yZaE-_iOtRcXs",
+  "tenants": [
+    { "adoptionId": "5f1b9c2e-7a34-4d8e-9b60-1c2d3e4f5a6b", "ref": "7a90c6a4-8f3e-4c6e-9f43-2b1d0f6a1c11" },
+    { "adoptionId": "a8e2d4c6-1b3f-4a5d-8c7e-9f0a1b2c3d4e", "ref": "9d2e7f10-6a3b-4c58-b1d4-5e8a0c3f7b33" }
+  ]
+}

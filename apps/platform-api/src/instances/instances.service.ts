@@ -12,6 +12,7 @@ import { RequestMeta } from '../common/http/request-meta';
 import { lockActiveClient } from '../clients/lib/lock-client';
 import { issueRegistrationToken } from '../lifecycle/secrets';
 import { assertTransition } from '../lifecycle/transitions';
+import { ListAlertsDto } from './dto/instance.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateDedicatedInstanceDto,
@@ -20,7 +21,7 @@ import {
   UpdateInstanceDto,
 } from './dto/instance.dto';
 
-/** Nunca incluye hashes: solo si hay token y cuándo caduca. */
+/** Nunca incluye hashes: solo si hay token o clave y cuándo caduca. */
 const VIEW = {
   id: true,
   name: true,
@@ -33,8 +34,14 @@ const VIEW = {
   updateWindow: true,
   registrationTokenHash: true,
   registrationTokenExpiresAt: true,
+  keyHash: true,
+  keyRotationPending: true,
+  keyRotationRequestedAt: true,
   currentVersion: true,
   lastContactAt: true,
+  lastContactIp: true,
+  lastReportedState: true,
+  _count: { select: { alerts: { where: { resolvedAt: null } } } },
   statusReason: true,
   statusChangedAt: true,
   deletedAt: true,
@@ -44,9 +51,34 @@ const VIEW = {
 
 type Row = Prisma.InstanceGetPayload<{ select: typeof VIEW }>;
 
-export function toView({ registrationTokenHash, ...row }: Row) {
-  return { ...row, hasRegistrationToken: !!registrationTokenHash };
+export function toView({
+  registrationTokenHash,
+  keyHash,
+  _count,
+  ...row
+}: Row) {
+  return {
+    ...row,
+    hasRegistrationToken: !!registrationTokenHash,
+    hasKey: !!keyHash,
+    openAlerts: _count.alerts,
+  };
 }
+
+/** Vista de listado: sin la IP ni el estado reportado (solo van en la ficha). */
+function toListView(row: Row) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { lastContactIp, lastReportedState, ...rest } = toView(row);
+  return rest;
+}
+
+const ALERT_VIEW = {
+  id: true,
+  type: true,
+  detail: true,
+  createdAt: true,
+  resolvedAt: true,
+} satisfies Prisma.InstanceAlertSelect;
 
 const SETTINGS = [
   'name',
@@ -80,7 +112,7 @@ export class InstancesService {
         ...pageArgs(query),
       }),
     ]);
-    return pageResult(rows.map(toView), total, query);
+    return pageResult(rows.map(toListView), total, query);
   }
 
   async get(id: string) {
@@ -296,6 +328,178 @@ export class InstancesService {
       );
     });
     return { secret: token.secret, expiresAt: token.expiresAt };
+  }
+
+  /** Marca la rotación de clave: la instancia la ejecutará en su próximo latido (`rotate-key`). */
+  async requestKeyRotation(
+    actor: AuthContext,
+    id: string,
+    dto: { reason: string },
+    meta: RequestMeta,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await this.lockForKeyChange(tx, id);
+      if (!current.keyHash) {
+        throw new ConflictException('La instancia no tiene clave que rotar.');
+      }
+      if (current.keyRotationPending) {
+        throw new ConflictException('La rotación de clave ya está marcada.');
+      }
+      await tx.instance.update({
+        where: { id },
+        data: { keyRotationPending: true, keyRotationRequestedAt: new Date() },
+      });
+      await this.audit.record(
+        {
+          actorId: actor.user.id,
+          action: 'instance.key_rotation_requested',
+          entityType: 'Instance',
+          entityId: id,
+          after: { reason: dto.reason },
+          ...meta,
+        },
+        tx,
+      );
+      return toView(
+        await tx.instance.findUniqueOrThrow({ where: { id }, select: VIEW }),
+      );
+    });
+  }
+
+  /**
+   * Revoca la clave al momento (borra la actual y la anterior), emite un token de registro nuevo y
+   * lo devuelve una sola vez. No toca el estado ni los talleres. Sin clave (SaaS nueva o ya
+   * revocada) solo emite el token.
+   */
+  async revokeKey(
+    actor: AuthContext,
+    id: string,
+    dto: { reason: string; confirmName?: string },
+    meta: RequestMeta,
+  ) {
+    const token = issueRegistrationToken();
+    const row = await this.prisma.$transaction(async (tx) => {
+      const current = await this.lockForKeyChange(tx, id);
+      if (current.type === 'SAAS' && dto.confirmName !== current.name) {
+        throw new BadRequestException(
+          'Para confirmar, escribe el nombre exacto de la instancia (confirmName).',
+        );
+      }
+      await tx.instance.update({
+        where: { id },
+        data: {
+          keyHash: null,
+          previousKeyHash: null,
+          previousKeyExpiresAt: null,
+          keyRotationPending: false,
+          keyRotationRequestedAt: null,
+          registrationTokenHash: token.hash,
+          registrationTokenExpiresAt: token.expiresAt,
+        },
+      });
+      await this.audit.record(
+        {
+          actorId: actor.user.id,
+          action: 'instance.key_revoked',
+          entityType: 'Instance',
+          entityId: id,
+          before: { hadKey: !!current.keyHash },
+          after: { reason: dto.reason, expiresAt: token.expiresAt },
+          ...meta,
+        },
+        tx,
+      );
+      return tx.instance.findUniqueOrThrow({ where: { id }, select: VIEW });
+    });
+    return {
+      instance: toView(row),
+      secret: token.secret,
+      expiresAt: token.expiresAt,
+    };
+  }
+
+  /** Bloquea la instancia y exige que esté registrada (ni DELETED ni PENDING_REGISTRATION). */
+  private async lockForKeyChange(tx: Prisma.TransactionClient, id: string) {
+    const [current] = await tx.$queryRaw<
+      {
+        name: string;
+        type: string;
+        status: string;
+        keyHash: string | null;
+        keyRotationPending: boolean;
+      }[]
+    >`SELECT "name", "type"::text AS "type", "status"::text AS "status", "keyHash",
+             "keyRotationPending" FROM "Instance" WHERE "id" = ${id} FOR UPDATE`;
+    if (!current) throw new NotFoundException('Instancia no encontrada.');
+    if (current.status === 'DELETED') {
+      throw new ConflictException('La instancia está dada de baja.');
+    }
+    if (current.status === 'PENDING_REGISTRATION') {
+      throw new ConflictException(
+        'La instancia aún no se ha registrado: regenera su token de registro.',
+      );
+    }
+    return current;
+  }
+
+  async listAlerts(id: string, query: ListAlertsDto) {
+    await this.assertExists(id);
+    return this.prisma.instanceAlert.findMany({
+      where: {
+        instanceId: id,
+        ...(query.open === undefined
+          ? {}
+          : { resolvedAt: query.open === 'true' ? null : { not: null } }),
+      },
+      select: ALERT_VIEW,
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      take: 200,
+    });
+  }
+
+  async resolveAlert(
+    actor: AuthContext,
+    id: string,
+    alertId: string,
+    meta: RequestMeta,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const alert = await tx.instanceAlert.findFirst({
+        where: { id: alertId, instanceId: id },
+        select: ALERT_VIEW,
+      });
+      if (!alert) throw new NotFoundException('Alerta no encontrada.');
+      const { count } = await tx.instanceAlert.updateMany({
+        where: { id: alertId, instanceId: id, resolvedAt: null },
+        data: { resolvedAt: new Date() },
+      });
+      if (count === 0) {
+        throw new ConflictException('La alerta ya estaba resuelta.');
+      }
+      await this.audit.record(
+        {
+          actorId: actor.user.id,
+          action: 'instance.alert_resolved',
+          entityType: 'Instance',
+          entityId: id,
+          after: { alertId, type: alert.type },
+          ...meta,
+        },
+        tx,
+      );
+      return tx.instanceAlert.findUniqueOrThrow({
+        where: { id: alertId },
+        select: ALERT_VIEW,
+      });
+    });
+  }
+
+  private async assertExists(id: string) {
+    const found = await this.prisma.instance.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!found) throw new NotFoundException('Instancia no encontrada.');
   }
 
   suspend(

@@ -15,7 +15,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "test:e2e:db": "bash test/db/run.sh",
     "db:grant-runtime-login": "node prisma/scripts/grant-runtime-login.cjs",
-    "team:create-owner": "tsx prisma/scripts/create-owner.ts"
+    "team:create-owner": "tsx prisma/scripts/create-owner.ts",
+    "signing:generate": "tsx prisma/scripts/signing-generate.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.0.0",
@@ -39,10 +40,13 @@
     "@types/supertest": "^6.0.0",
     "@typescript-eslint/eslint-plugin": "^8.0.0",
     "@typescript-eslint/parser": "^8.0.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "eslint": "^8.0.0",
     "eslint-config-prettier": "^9.0.0",
     "eslint-plugin-prettier": "^5.0.0",
     "jest": "^29.5.0",
+    "jose": "^6.2.18",
     "prettier": "^3.0.0",
     "prisma": "5",
     "source-map-support": "^0.5.21",
@@ -66,9 +70,22 @@
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
+      "node_modules/.+jose.+\\.js$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "allowJs": true,
+            "module": "commonjs",
+            "target": "ES2022"
+          }
+        }
+      ],
       "^.+\\.(t|j)s$": "ts-jest"
     },
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "transformIgnorePatterns": [
+      "/node_modules/(?!\\.pnpm/jose@|jose/)"
+    ]
   },
   "packageManager": "pnpm@10.34.5"
 }

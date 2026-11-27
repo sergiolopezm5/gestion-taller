@@ -6,12 +6,12 @@
 
 ## En curso
 
-- Épica E-01 (F-PLATFORM) en curso: T-0003, T-0004, T-0005 y T-0012 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`). Siguiente: T-0013 (panel del contrato, borrador: `/nuevo-prompt T-0013`). En paralelo: T-0006 y T-0007 (borrador)
+- Épica E-01 (F-PLATFORM) en curso: T-0003, T-0004, T-0005 y T-0012 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`). Siguiente: T-0013 (panel del contrato, preparada: `/ejecutar T-0013`). En paralelo: T-0006 y T-0007 (borrador)
 
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. T-0013 (UI del contrato, borrador: `/nuevo-prompt T-0013`). T-0008a ya puede afinarse (depende de T-0012 y T-0006a). T-0006 (planes) y T-0007 (releases) en borrador, pueden ir en paralelo. T-0008 a T-0010 siguen en borrador hasta su turno
+2. T-0013 (UI del contrato, preparada: `/ejecutar T-0013`). T-0008a ya puede afinarse (depende de T-0012 y T-0006a). T-0006 (planes) y T-0007 (releases) en borrador, pueden ir en paralelo. T-0008 a T-0010 siguen en borrador hasta su turno
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
 4. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
 5. Lint: pasar prettier al backend de una vez (`pnpm lint` lleva --fix y reformatea ~130 ficheros) y arreglar los errores de lint preexistentes del frontend (16, react-hooks/set-state-in-effect)

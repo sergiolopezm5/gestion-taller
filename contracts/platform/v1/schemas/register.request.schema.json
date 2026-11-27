@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "POST /v1/register (petición)",
+  "type": "object",
+  "properties": {
+    "contractVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "registrationToken": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "appVersion": {
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}(-[0-9A-Za-z.-]{1,32})?$"
+    },
+    "tenants": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "properties": {
+          "adoptionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "activeUsers": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "adoptionId"
+        ],
+        "additionalProperties": true
+      }
+    }
+  },
+  "required": [
+    "registrationToken"
+  ],
+  "additionalProperties": true
+}

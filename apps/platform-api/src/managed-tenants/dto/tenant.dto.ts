@@ -26,3 +26,12 @@ export class ListTenantsDto extends SearchPaginationDto {
   @IsEnum(ManagedTenantStatus)
   status?: ManagedTenantStatus;
 }
+
+/** Asignar un taller adoptado: nombre real y cliente. */
+export class AssignTenantDto {
+  @Text({ max: 120 })
+  name: string;
+
+  @IsUUID()
+  clientId: string;
+}

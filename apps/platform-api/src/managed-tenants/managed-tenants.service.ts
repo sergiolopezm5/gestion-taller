@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -11,9 +12,10 @@ import { pageArgs, pageResult } from '../common/dto/pagination.dto';
 import { RequestMeta } from '../common/http/request-meta';
 import { lockActiveClient } from '../clients/lib/lock-client';
 import { issueActivationCode } from '../lifecycle/secrets';
-import { assertTransition } from '../lifecycle/transitions';
+import { assertAssignable, assertTransition } from '../lifecycle/transitions';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  AssignTenantDto,
   CreateTenantDto,
   ListTenantsDto,
   UpdateTenantDto,
@@ -34,6 +36,7 @@ const VIEW = {
   activationCodeHash: true,
   activationCodeExpiresAt: true,
   reportedActiveUsers: true,
+  reportedFeatures: true,
   reportedAt: true,
   statusReason: true,
   statusChangedAt: true,
@@ -186,6 +189,79 @@ export class ManagedTenantsService {
           entityId: id,
           before: { name: current.name },
           after: { name: dto.name },
+          ...meta,
+        },
+        tx,
+      );
+      return toView(
+        await tx.managedTenant.findUniqueOrThrow({
+          where: { id },
+          select: VIEW,
+        }),
+      );
+    });
+  }
+
+  /** Asigna cliente y nombre a un taller ADOPTED y lo pasa a ACTIVE (único camino panel). */
+  async assign(
+    actor: AuthContext,
+    instanceId: string,
+    id: string,
+    dto: AssignTenantDto,
+    meta: RequestMeta,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const [instance] = await tx.$queryRaw<
+        { type: string; status: string; clientId: string | null }[]
+      >`SELECT "type"::text AS "type", "status"::text AS "status", "clientId" FROM "Instance" WHERE "id" = ${instanceId} FOR SHARE`;
+      if (!instance) throw new NotFoundException('Instancia no encontrada.');
+      if (instance.status === 'DELETED') {
+        throw new ConflictException('La instancia está dada de baja.');
+      }
+      const current = await tx.managedTenant.findFirst({
+        where: { id, instanceId },
+        select: { status: true, name: true, clientId: true },
+      });
+      if (!current) throw new NotFoundException('Taller no encontrado.');
+      assertAssignable(current.status);
+      if (instance.type === 'SAAS') {
+        await lockActiveClient(tx, dto.clientId);
+      } else if (dto.clientId !== instance.clientId) {
+        throw new BadRequestException(
+          'En una instalación dedicada el cliente es el de la instancia.',
+        );
+      }
+      const { count } = await tx.managedTenant.updateMany({
+        where: { id, instanceId, status: 'ADOPTED' },
+        data: {
+          name: dto.name,
+          clientId: dto.clientId,
+          status: 'ACTIVE',
+          statusChangedAt: new Date(),
+        },
+      });
+      if (count === 0) {
+        throw new ConflictException(
+          'El estado del taller cambió mientras tanto. Recarga e inténtalo de nuevo.',
+        );
+      }
+      await this.audit.record(
+        {
+          actorId: actor.user.id,
+          action: 'tenant.assigned',
+          entityType: 'ManagedTenant',
+          entityId: id,
+          before: {
+            status: 'ADOPTED',
+            name: current.name,
+            clientId: current.clientId,
+          },
+          after: {
+            status: 'ACTIVE',
+            name: dto.name,
+            clientId: dto.clientId,
+            instanceId,
+          },
           ...meta,
         },
         tx,

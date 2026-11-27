@@ -1,0 +1,15 @@
+{
+  "contractVersion": 1,
+  "nonce": "bm9uY2UtZGUtZWplbXBsby0xMjM0",
+  "appVersion": "0.5.0",
+  "mode": "dedicated",
+  "lastApplied": { "seq": 41, "iat": 1764064800 },
+  "health": { "backend": "ok", "db": "ok", "updater": "ok" },
+  "backup": { "lastOkAt": "2026-11-25T03:01:00.000Z" },
+  "disk": { "freeMb": 41200 },
+  "update": { "deploymentId": "d_9", "state": "ROLLED_BACK", "step": "HEALTH", "error": "HEALTH_TIMEOUT" },
+  "tenants": [
+    { "ref": "7a90c6a4-8f3e-4c6e-9f43-2b1d0f6a1c11", "activeUsers": 6, "featuresInUse": ["plateLookup"], "ownerActivated": true },
+    { "ref": "3c1d5b88-2f0a-4d57-8a6b-0e9f4c7d2a22", "activeUsers": 0, "featuresInUse": [], "ownerActivated": false }
+  ]
+}

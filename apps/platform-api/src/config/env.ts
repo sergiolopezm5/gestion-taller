@@ -1,3 +1,9 @@
+import {
+  KeyringError,
+  loadSigningMaterial,
+  SigningMaterial,
+} from '../contract/signing/keyring';
+
 /**
  * Validación del entorno al arrancar. Sin valores por defecto para los secretos:
  * si falta uno o es un marcador (CAMBIAR_...), el proceso termina con exit != 0.
@@ -10,6 +16,8 @@ export interface Env {
   sessionSecret: string;
   port: number;
   host: string;
+  /** Puerto del listener público de `/v1` (distinto del del panel). */
+  publicPort: number;
 }
 
 export class EnvError extends Error {}
@@ -24,6 +32,23 @@ function required(source: NodeJS.ProcessEnv, name: string): string {
     throw new EnvError(`${name} tiene un valor de ejemplo (CAMBIAR_...).`);
   }
   return value;
+}
+
+/** Clave de firma + `kid` + llavero cruzados. Solo la usa la app pública `/v1`. */
+export function loadSigning(
+  source: NodeJS.ProcessEnv = process.env,
+): SigningMaterial {
+  const keyFile = required(source, 'PLATFORM_SIGNING_KEY_FILE');
+  const kid = required(source, 'PLATFORM_SIGNING_KID');
+  const keyring = required(source, 'PLATFORM_KEYRING_FILE');
+  try {
+    return loadSigningMaterial(keyFile, kid, keyring, {
+      allowTestKey: source.PLATFORM_ALLOW_TEST_SIGNING_KEY === '1',
+    });
+  } catch (error) {
+    if (error instanceof KeyringError) throw new EnvError(error.message);
+    throw error;
+  }
 }
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
@@ -53,11 +78,24 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new EnvError('PORT no es válido.');
   }
 
+  // Sin valores por defecto: el listener público y la firma son obligatorios.
+  const publicPort = Number(required(source, 'PLATFORM_PUBLIC_PORT'));
+  if (!Number.isInteger(publicPort) || publicPort < 1 || publicPort > 65535) {
+    throw new EnvError('PLATFORM_PUBLIC_PORT no es válido.');
+  }
+  if (publicPort === port) {
+    throw new EnvError('PLATFORM_PUBLIC_PORT debe ser distinto de PORT.');
+  }
+  // Valida la firma en el arranque (exit 1), pero la privada NO viaja en `Env`: el panel no
+  // debe poder inyectarla. La carga el módulo de la app de contrato (`loadSigning`).
+  loadSigning(source);
+
   return {
     databaseUrl,
     totpEncryptionKey,
     sessionSecret,
     port,
     host: (source.HOST ?? '').trim() || '0.0.0.0',
+    publicPort,
   };
 }

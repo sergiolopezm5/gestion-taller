@@ -176,7 +176,12 @@ describe('rol platform_runtime sobre AuditEvent (Postgres real)', () => {
   });
 
   describe('Client, Instance y ManagedTenant (T-0005)', () => {
-    const TABLES = ['Client', 'Instance', 'ManagedTenant'] as const;
+    const TABLES = [
+      'Client',
+      'Instance',
+      'ManagedTenant',
+      'InstanceAlert',
+    ] as const;
     const privilege = async (table: string, priv: string) => {
       const [row] = await runtime.$queryRawUnsafe<{ ok: boolean }[]>(
         `SELECT has_table_privilege('platform_runtime', '"${table}"', '${priv}') AS ok`,
@@ -209,31 +214,16 @@ describe('rol platform_runtime sobre AuditEvent (Postgres real)', () => {
 
     const FORBIDDEN: Record<string, string[]> = {
       Client: ['id', 'createdAt'],
-      Instance: [
-        'id',
-        'createdAt',
-        'type',
-        'clientId',
-        'keyHash',
-        'previousKeyHash',
-        'previousKeyExpiresAt',
-        'keyRotationPending',
-        'desiredSeq',
-        'currentVersion',
-        'lastContactAt',
-        'lastReportedState',
-      ],
+      Instance: ['id', 'createdAt', 'type', 'clientId'],
       ManagedTenant: [
         'id',
         'createdAt',
         'platformRef',
         'instanceId',
-        'clientId',
         'ownerEmail',
-        'ownerActivated',
-        'reportedActiveUsers',
-        'reportedAt',
+        'adoptionId',
       ],
+      InstanceAlert: ['id', 'instanceId', 'type', 'detail', 'createdAt'],
     };
     const ALLOWED: Record<string, string[]> = {
       Client: [
@@ -260,6 +250,18 @@ describe('rol platform_runtime sobre AuditEvent (Postgres real)', () => {
         'statusChangedAt',
         'deletedAt',
         'updatedAt',
+        // T-0012: clave de instancia, heartbeat y estado deseado.
+        'keyHash',
+        'previousKeyHash',
+        'previousKeyExpiresAt',
+        'keyRotationPending',
+        'keyRotationRequestedAt',
+        'currentVersion',
+        'lastContactAt',
+        'lastContactIp',
+        'lastReportedState',
+        'desiredSeq',
+        'desiredStateHash',
       ],
       ManagedTenant: [
         'name',
@@ -270,21 +272,25 @@ describe('rol platform_runtime sobre AuditEvent (Postgres real)', () => {
         'statusChangedAt',
         'deletedAt',
         'updatedAt',
+        // T-0012: lo que informa el heartbeat y la asignación de cliente.
+        'clientId',
+        'ownerActivated',
+        'reportedActiveUsers',
+        'reportedAt',
+        'reportedFeatures',
       ],
+      InstanceAlert: ['resolvedAt'],
     };
 
-    it.each(TABLES)(
-      '%s: sin UPDATE en columnas inmutables o reservadas a T-0012',
-      async (table) => {
-        for (const col of FORBIDDEN[table]) {
-          expect([table, col, await colUpdate(table, col)]).toEqual([
-            table,
-            col,
-            false,
-          ]);
-        }
-      },
-    );
+    it.each(TABLES)('%s: sin UPDATE en columnas inmutables', async (table) => {
+      for (const col of FORBIDDEN[table]) {
+        expect([table, col, await colUpdate(table, col)]).toEqual([
+          table,
+          col,
+          false,
+        ]);
+      }
+    });
 
     it.each(TABLES)(
       '%s: UPDATE concedido exactamente en las columnas que usa la app',
@@ -348,7 +354,7 @@ describe('rol platform_runtime sobre AuditEvent (Postgres real)', () => {
         ]).toEqual([1, 2, 1]);
       });
 
-      it('UPDATE de id, createdAt, platformRef, type, instanceId, keyHash, previousKeyHash y desiredSeq: permission denied', async () => {
+      it('UPDATE de id, createdAt, platformRef, type, instanceId, adoptionId y ownerEmail: permission denied', async () => {
         await denied(`UPDATE "Client" SET "id" = gen_random_uuid()::text`);
         await denied(`UPDATE "Client" SET "createdAt" = now()`);
         await denied(`UPDATE "Instance" SET "id" = gen_random_uuid()::text`);
@@ -356,9 +362,6 @@ describe('rol platform_runtime sobre AuditEvent (Postgres real)', () => {
         await denied(
           `UPDATE "Instance" SET "type" = 'SAAS' WHERE "id" = '${dedId}'`,
         );
-        await denied(`UPDATE "Instance" SET "keyHash" = 'x'`);
-        await denied(`UPDATE "Instance" SET "previousKeyHash" = 'x'`);
-        await denied(`UPDATE "Instance" SET "desiredSeq" = 5`);
         await denied(
           `UPDATE "Instance" SET "clientId" = NULL WHERE "id" = '${saasId}'`,
         );
@@ -368,7 +371,8 @@ describe('rol platform_runtime sobre AuditEvent (Postgres real)', () => {
         await denied(`UPDATE "ManagedTenant" SET "createdAt" = now()`);
         await denied(`UPDATE "ManagedTenant" SET "platformRef" = 'otro'`);
         await denied(`UPDATE "ManagedTenant" SET "instanceId" = '${dedId}'`);
-        await denied(`UPDATE "ManagedTenant" SET "ownerActivated" = true`);
+        await denied(`UPDATE "ManagedTenant" SET "adoptionId" = 'otro'`);
+        await denied(`UPDATE "ManagedTenant" SET "ownerEmail" = 'x@y.es'`);
         const row = await owner.managedTenant.findUnique({
           where: { id: tenantId },
         });

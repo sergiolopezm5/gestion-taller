@@ -33,6 +33,10 @@
 - Configuración ya por entorno: BD, JWT, CORS y dominio. CORS admite IPs privadas por defecto: útil en una instalación LAN, pero en SaaS debería ser estricto según el modo.
 - No existen todavía `DEPLOYMENT_MODE`, la plataforma, la desactivación del autorregistro (T-0001) ni un instalador para instancias dedicadas.
 
+## Registro de instancias (T-0012)
+
+Una instancia (SaaS o dedicada) se enlaza con la plataforma por el contrato `/v1` ([`platform-contract.md`](platform-contract.md)): el equipo da de alta la instancia en el panel, entrega **una vez** el token de registro (72 h), y la instancia lo canjea en `POST /v1/register` por su `instanceId` y su clave. La instancia inicia siempre la conexión (pull); el host público de `/v1` no tiene lista blanca de IP. Los talleres que ya existen se **adoptan** en ese registro con un `adoptionId` aleatorio; la plataforma devuelve su `platformRef` y el equipo los asigna a un cliente desde el panel. La SaaS nace `ACTIVE` y sin clave: el OWNER emite su token de registro con "Revocar clave". La clave se rota o revoca desde el panel (OWNER, con TOTP reciente).
+
 ## Pendiente en el roadmap (F4)
 
 `DEPLOYMENT_MODE` y flags · épica de la plataforma y las actualizaciones (`product/roadmap.md` F4.1) · imágenes en un registro (p. ej. GHCR) · script de instalación para instancias dedicadas (genera secretos y `.env`, levanta compose, crea el tenant y su admin) · política de versiones soportadas (p. ej. N-2) · guía de instalación para el cliente · TLS en los dos modos.

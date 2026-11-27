@@ -271,6 +271,7 @@ La plataforma (`apps/platform-*`) se despliega con su propio compose (`docker-co
 ### 11.1 Requisitos
 
 - **DNS:** un subdominio propio (p. ej. `plataforma.<tu-dominio>`) con un registro A hacia la IP del VPS.
+- **DNS del host público de las instancias (`/v1`)**: un segundo subdominio (p. ej. `instancias.<tu-dominio>`) con su propio registro A hacia la misma IP. Lo crea el usuario; sin él, Caddy no puede obtener su certificado y las instancias no pueden registrarse. Va en `PLATFORM_PUBLIC_URL` y **no lleva lista blanca de IP** (las instalaciones de los clientes llegan desde cualquier sitio).
 - **Puerto 443 libre.** El 80 es del taller (nginx), así que Caddy no lo publica: obtiene el certificado por TLS-ALPN-01 en el 443. Abre el 443 en el firewall (`sudo ufw allow 443/tcp`).
 - **Usuario y directorio propios**, separados de `deploy` y `/opt/gestion-taller`:
 
@@ -289,6 +290,30 @@ cp .env.platform.example .env.platform && chmod 600 .env.platform
 ```
 
 Rellena todos los `CAMBIAR_...` (cada comentario indica cómo generarlo con `openssl`) y deja `PLATFORM_TLS_MODE` vacío. `PLATFORM_ADMIN_URL=https://plataforma.<tu-dominio>`. **`ADMIN_ALLOWED_CIDRS`** es la lista blanca de IP o VPN (entre comillas, separadas por espacios): fuera de ella el proxy responde 403. **No incluyas rangos privados ni del bridge de Docker** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`): el tráfico IPv6 o el que pasa por docker-proxy llega como `172.x.0.1` y saltaría la lista. El compose publica solo IPv4 (`0.0.0.0`). Si tu IP cambia, edita el fichero y ejecuta `docker compose -f docker-compose.platform.yml --env-file .env.platform up -d platform-proxy`. Guarda una copia de `.env.platform` fuera del VPS: sin `TEAM_TOTP_ENCRYPTION_KEY` los secretos TOTP no se pueden descifrar.
+
+### 11.2b Clave de firma (obligatoria: sin ella la plataforma no arranca)
+
+La plataforma firma el estado deseado con una clave Ed25519 (T-0012). Hay que generarla **antes** del primer despliegue, fuera del repositorio y del contexto de Docker:
+
+```bash
+sudo install -d -m 700 -o 1000 -g 1000 /etc/gestion-plataforma
+cd /opt/gestion-plataforma/apps/platform-api
+pnpm install --frozen-lockfile
+pnpm signing:generate --kid p-2026-1 --out /etc/gestion-plataforma/platform-signing.pem
+sudo chown 1000:1000 /etc/gestion-plataforma/platform-signing.pem   # uid del usuario `node` del contenedor; se queda en 0400
+```
+
+El comando crea el fichero con modo `0400` (y falla si ya existe), y muestra el `kid`, la clave **pública** y la entrada del llavero; nunca imprime la privada. Después:
+
+1. Pega la entrada en `contracts/platform/keyring.json` (`"keys": [ ... ]`, estado `active`) y **commitea el llavero** (solo claves públicas).
+2. En `.env.platform`: `PLATFORM_SIGNING_KID=p-2026-1` y `PLATFORM_SIGNING_KEY_HOST_FILE=/etc/gestion-plataforma/platform-signing.pem`.
+3. Copia de seguridad de la privada **fuera del VPS** (gestor de contraseñas o soporte cifrado). Si se pierde, hay que rotar a la clave siguiente.
+
+La API termina con error al arrancar si falta alguna variable, el fichero no es Ed25519, tiene permisos para grupo/otros, el `kid` no está en el llavero con estado `active` o la pública del llavero no coincide. El `kid` `test-only-1` de `contracts/platform/v1/test-keys/` es **solo de pruebas**: jamás va al llavero de producción.
+
+**Rotación (clave siguiente).** Genera la siguiente **fuera de línea** (`--status next`, en otro equipo), guarda su privada fuera del VPS y publica solo su entrada `next` en `keyring.json` con antelación suficiente para que todas las instancias la tengan. Para usarla: copia la privada al VPS (misma ruta y permisos), cambia `PLATFORM_SIGNING_KID`, pon la nueva en `active` y la anterior en `revoked` (con `revokedAt`) en el llavero y reinicia `platform-api`. La propagación del llavero a las instancias por `release.json` es de T-0007: hasta entonces, una rotación exige que las instancias ya conozcan la clave.
+
+**Si se compromete la clave (SEC-16).** Quien la tenga puede suspender o cambiar licencias de las dedicadas y retener actualizaciones. Pasos: (1) genera ya una clave nueva y publícala como `active` en el llavero; (2) marca la comprometida como `revoked` y publica el llavero actualizado; (3) cambia `PLATFORM_SIGNING_KID`, sustituye el fichero y reinicia; (4) revisa la auditoría y las alertas; (5) las instancias que no hayan recibido la revocación seguirán confiando en la antigua hasta T-0007: contáctalas. Al mudar la plataforma a otro VPS (D-028) hay que rotar la clave.
 
 ### 11.3 Primer despliegue y primer OWNER
 
@@ -334,4 +359,4 @@ El usuario `plataforma` está en el grupo `docker`, que equivale a root en el ho
 
 ### 11.8 Aviso: TLS del taller y el puerto 443
 
-Hoy el taller va por HTTP en el 80 y la plataforma por el 443, así que no chocan. Cuando el taller pase a TLS (sección 10) los dos necesitarán el 443: habrá que poner **un proxy frontal común** (D-050) que enrute por nombre de host, o mudar la plataforma a otro VPS (D-028). Hazlo antes de activar TLS en el taller.
+La plataforma usa **dos sitios en el mismo 443** (panel e instancias, `PLATFORM_ADMIN_URL` y `PLATFORM_PUBLIC_URL`), distinguidos por nombre de host. Hoy el taller va por HTTP en el 80 y la plataforma por el 443, así que no chocan. Cuando el taller pase a TLS (sección 10) los dos necesitarán el 443: habrá que poner **un proxy frontal común** (D-050) que enrute por nombre de host, o mudar la plataforma a otro VPS (D-028). Hazlo antes de activar TLS en el taller.

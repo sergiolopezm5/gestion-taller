@@ -1,6 +1,7 @@
-# Proxy de la plataforma (Caddy). Un solo sitio: el panel de administración.
-# RESERVADO (T-0005): el host de la API de instancias (/v1) irá en OTRO sitio
-# con su propio dominio y sin lista blanca de IP; no se mezcla con este.
+# Proxy de la plataforma (Caddy). Dos sitios, cada uno con su dominio:
+#  - {$PLATFORM_ADMIN_URL}: panel de administración, con lista blanca de IP/VPN.
+#  - {$PLATFORM_PUBLIC_URL}: API de instancias (/v1), SIN lista blanca (T-0012). Solo
+#    enruta /v1/* al listener público de platform-api; el panel no es alcanzable por aquí.
 {
 	# El 80 es del taller y no se publica: sin redirección ni HTTP-01.
 	auto_https disable_redirects
@@ -35,6 +36,35 @@
 
 		handle {
 			reverse_proxy platform-web:8080
+		}
+	}
+}
+
+# API pública de las instancias (contrato v1). Cualquier IP puede llegar: la defensa es la
+# autenticación de instancia, los límites de la API y que aquí solo existe /v1/*.
+{$PLATFORM_PUBLIC_URL} {
+	route {
+		request_body {
+			max_size 64KB
+		}
+
+		header {
+			Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+			X-Frame-Options "DENY"
+			Referrer-Policy "no-referrer"
+			X-Content-Type-Options "nosniff"
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			Cache-Control "no-store"
+			-Server
+		}
+
+		# Caddy fija X-Forwarded-For con la IP real (la API usa `trust proxy` = 1 salto).
+		handle /v1/* {
+			reverse_proxy platform-api:{$PLATFORM_PUBLIC_PORT}
+		}
+
+		handle {
+			respond "Not found" 404
 		}
 	}
 }

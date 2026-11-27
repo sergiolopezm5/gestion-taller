@@ -58,6 +58,18 @@ services:
       TEAM_SESSION_SECRET: ${TEAM_SESSION_SECRET:?TEAM_SESSION_SECRET is required}
       PORT: "3000"
       HOST: 0.0.0.0
+      # Listener público de /v1 (solo alcanzable desde el proxy, por la red interna).
+      PLATFORM_PUBLIC_PORT: ${PLATFORM_PUBLIC_PORT:-3001}
+      # Rutas DENTRO del contenedor de los dos ficheros montados abajo.
+      PLATFORM_SIGNING_KEY_FILE: /run/secrets/platform-signing.pem
+      PLATFORM_KEYRING_FILE: /run/platform/keyring.json
+      PLATFORM_SIGNING_KID: ${PLATFORM_SIGNING_KID:?PLATFORM_SIGNING_KID is required}
+    volumes:
+      # La clave privada de firma SOLO en platform-api, de solo lectura. En el host: modo 0400 y
+      # propietario uid 1000 (el usuario `node` del contenedor). Fuera del repositorio.
+      - ${PLATFORM_SIGNING_KEY_HOST_FILE:?PLATFORM_SIGNING_KEY_HOST_FILE is required}:/run/secrets/platform-signing.pem:ro
+      # Llavero (solo claves PÚBLICAS), versionado en el repo.
+      - ${PLATFORM_KEYRING_HOST_FILE:-./contracts/platform/keyring.json}:/run/platform/keyring.json:ro
     networks: [platform-internal]
     depends_on:
       platform-postgres:
@@ -112,6 +124,10 @@ services:
       - no-new-privileges:true
     environment:
       PLATFORM_ADMIN_URL: ${PLATFORM_ADMIN_URL:?PLATFORM_ADMIN_URL is required}
+      # Host público de /v1 (otro dominio, SIN lista blanca). Hace falta un registro DNS A/AAAA
+      # propio que apunte a este servidor (lo crea el usuario; ver docs/deployment-vps.md).
+      PLATFORM_PUBLIC_URL: ${PLATFORM_PUBLIC_URL:?PLATFORM_PUBLIC_URL is required}
+      PLATFORM_PUBLIC_PORT: ${PLATFORM_PUBLIC_PORT:-3001}
       ADMIN_ALLOWED_CIDRS: ${ADMIN_ALLOWED_CIDRS:?ADMIN_ALLOWED_CIDRS is required}
       PLATFORM_TLS_MODE: ${PLATFORM_TLS_MODE:-}
       PLATFORM_HTTPS_PORT: ${PLATFORM_HTTPS_PORT:-443}

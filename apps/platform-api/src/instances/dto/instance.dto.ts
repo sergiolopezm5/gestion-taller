@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsUUID,
@@ -75,4 +76,11 @@ export class ListInstancesDto extends SearchPaginationDto {
   @IsOptional()
   @IsUUID()
   clientId?: string;
+}
+
+export class ListAlertsDto {
+  /** `true` = abiertas, `false` = resueltas; sin valor, todas. */
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  open?: 'true' | 'false';
 }

@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { freshSigning, testSigningEnv } from './support/signing';
 
 /**
  * El proceso real (src/main.ts) no debe arrancar con una configuración incompleta.
@@ -16,6 +17,8 @@ const GOOD_ENV: Record<string, string> = {
   TEAM_TOTP_ENCRYPTION_KEY: GOOD_KEY,
   TEAM_SESSION_SECRET: 'x'.repeat(48),
   PORT: '39871',
+  PLATFORM_PUBLIC_PORT: '39872',
+  ...testSigningEnv(),
 };
 
 function boot(
@@ -113,6 +116,97 @@ describe('arranque de platform-api sin configuración válida', () => {
       expect(result.err).toContain(variable);
     },
   );
+
+  it.each([
+    [
+      'clave de firma RSA',
+      () => freshSigning('k1', { type: 'rsa' }).env,
+      /Ed25519/,
+    ],
+    [
+      'clave de firma con permisos de otros (0644)',
+      () => freshSigning('k1', { mode: 0o644 }).env,
+      /0400/,
+    ],
+    [
+      'clave de firma con permisos de grupo (0440)',
+      () => freshSigning('k1', { mode: 0o440 }).env,
+      /0400/,
+    ],
+    [
+      'kid ausente del llavero',
+      () => ({ ...freshSigning('k1').env, PLATFORM_SIGNING_KID: 'otro' }),
+      /llavero/,
+    ],
+    [
+      'kid revocado en el llavero',
+      () => freshSigning('k1', { status: 'revoked' }).env,
+      /active/,
+    ],
+    [
+      'kid que no coincide con la pública',
+      () => ({
+        ...freshSigning('k1').env,
+        PLATFORM_KEYRING_FILE: freshSigning('k1').env.PLATFORM_KEYRING_FILE,
+      }),
+      /no coincide/,
+    ],
+  ])(
+    '%s: exit 1 antes de conectar y sin volcar la ruta de la clave',
+    async (_n, env, pattern) => {
+      const overrides: Record<string, string> = { ...env() };
+      const result = await boot(overrides);
+      expect(result.killed).toBe(false);
+      expect(result.code).toBe(1);
+      expect(result.err).toContain('Configuración no válida');
+      expect(result.err).toMatch(pattern);
+      expect(result.err).not.toContain(overrides.PLATFORM_SIGNING_KEY_FILE);
+    },
+  );
+
+  it('la clave TEST-ONLY se rechaza al arrancar si no está PLATFORM_ALLOW_TEST_SIGNING_KEY', async () => {
+    const result = await boot({ PLATFORM_ALLOW_TEST_SIGNING_KEY: undefined });
+    expect(result.killed).toBe(false);
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('Configuración no válida');
+    expect(result.err).toMatch(/TEST-ONLY/);
+  });
+
+  it('con PLATFORM_ALLOW_TEST_SIGNING_KEY=1 arranca y lo avisa por stderr', async () => {
+    const result = await boot({});
+    expect(result.err).toContain('PLATFORM_ALLOW_TEST_SIGNING_KEY=1 activo');
+    expect(result.err).not.toContain('Configuración no válida');
+  });
+
+  it.each([
+    [
+      'falta PLATFORM_PUBLIC_PORT',
+      { PLATFORM_PUBLIC_PORT: undefined },
+      'PLATFORM_PUBLIC_PORT',
+    ],
+    [
+      'falta PLATFORM_SIGNING_KEY_FILE',
+      { PLATFORM_SIGNING_KEY_FILE: undefined },
+      'PLATFORM_SIGNING_KEY_FILE',
+    ],
+    [
+      'falta PLATFORM_SIGNING_KID',
+      { PLATFORM_SIGNING_KID: undefined },
+      'PLATFORM_SIGNING_KID',
+    ],
+    [
+      'falta PLATFORM_KEYRING_FILE',
+      { PLATFORM_KEYRING_FILE: undefined },
+      'PLATFORM_KEYRING_FILE',
+    ],
+    ['puerto público igual a PORT', { PLATFORM_PUBLIC_PORT: '39871' }, 'PORT'],
+  ])('%s: exit 1 y dice qué falla', async (_n, overrides, variable) => {
+    const result = await boot(overrides);
+    expect(result.killed).toBe(false);
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('Configuración no válida');
+    expect(result.err).toContain(variable);
+  });
 
   it('control: con el entorno completo no se queja de la configuración (solo falla al no encontrar la BD)', async () => {
     const result = await boot({});

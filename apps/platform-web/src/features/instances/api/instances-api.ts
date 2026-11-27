@@ -5,7 +5,10 @@ import type {
   DedicatedInstanceInput,
   Instance,
   InstanceCreated,
+  InstanceAlert,
   InstanceEditInput,
+  KeyRevokeInput,
+  KeyRevokeResult,
   SaasInstanceInput,
   SecretResult,
 } from '@/features/instances/model/types'
@@ -48,4 +51,25 @@ export function regenerateRegistrationToken(id: string) {
 export function transitionInstance(input: { id: string; action: LifecycleAction } & LifecycleInput) {
   const { id, action, ...body } = input
   return httpRequest<unknown>(`${path(id)}/${action}`, { method: 'POST', body })
+}
+
+/** Sin `includeResolved` solo las abiertas; con él, todas (abiertas y resueltas). */
+export function listAlerts(id: string, includeResolved: boolean) {
+  return httpRequest<InstanceAlert[]>(`${path(id)}/alerts${includeResolved ? '' : '?open=true'}`)
+}
+
+export function resolveAlert(input: { id: string; alertId: string }) {
+  return httpRequest<InstanceAlert>(`${path(input.id)}/alerts/${encodeURIComponent(input.alertId)}/resolve`, {
+    method: 'POST',
+  })
+}
+
+export function requestKeyRotation(input: { id: string; reason: string }) {
+  return httpRequest<Instance>(`${path(input.id)}/key/rotation`, { method: 'POST', body: { reason: input.reason } })
+}
+
+/** Revoca la clave (o, sin clave, solo emite token) y devuelve el token de registro nuevo una vez. */
+export function revokeKey(input: { id: string } & KeyRevokeInput) {
+  const { id, ...body } = input
+  return httpRequest<KeyRevokeResult>(`${path(id)}/key/revoke`, { method: 'POST', body })
 }

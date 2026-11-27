@@ -17,19 +17,31 @@ export type ManagedTenant = {
   client?: { id: string; name: string } | null
   name: string
   platformRef: string
-  ownerEmail: string
+  /** Null en los talleres adoptados hasta que se asigna un dueño. */
+  ownerEmail: string | null
   ownerActivated: boolean
   hasActivationCode: boolean
   activationCodeExpiresAt: string | null
   status: ManagedTenantStatus
   reportedActiveUsers?: number | null
   reportedAt?: string | null
+  /** Lo informa la instancia: se pinta como texto. */
+  reportedFeatures?: string[]
   statusReason: string | null
   statusChangedAt: string | null
   deletedAt: string | null
   createdAt: string
   updatedAt: string
 }
+
+export const FEATURE_LABEL: Record<string, string> = {
+  plateLookup: 'Consulta de matrículas',
+  aiEstimation: 'Presupuestos con IA',
+}
+
+export const NO_OWNER_TEXT = 'Sin dueño asignado'
+
+export type TenantAssignInput = { name: string; clientId: string }
 
 export type TenantInput = { name: string; clientId: string; ownerEmail: string }
 export type TenantCreated = { tenant: ManagedTenant; secret?: string }

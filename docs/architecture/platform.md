@@ -92,6 +92,22 @@ En el VPS la lista blanca ve la IP real (DNAT de iptables).
   - Código de activación (talleres): 120 bits en base32 Crockford con guiones, 7 días, regenerable solo por el OWNER con reauth, solo en `PENDING` y con `ownerActivated=false` (D-036).
 - Las vistas de la API nunca incluyen hashes (`hasRegistrationToken`/`hasActivationCode` y su caducidad). Los textos (DTO) se recortan, tienen longitud máxima y no admiten caracteres de control; el panel los pinta como texto.
 
+## Vistas del panel del contrato v1 (T-0013)
+
+`apps/platform-web` pinta lo que la plataforma ya recibe de las instancias. Todo lo que envía una instancia (estado reportado, `detail` de las alertas, versiones, ids de despliegue, nombres de los talleres adoptados, enums que el panel aún no conoce) se pinta **como texto** con React: nunca como HTML ni dentro de un enlace (SEC-20, con test de textos hostiles). Un valor de enum desconocido se muestra tal cual en tono neutro (compatibilidad hacia delante del contrato); un valor de tipo inesperado se muestra como "—" en vez de romper la ficha (D-070).
+
+- **Ficha de instancia** (`/instancias/:id`):
+  - *Estado*: último contacto (fecha y "hace X") o "Aún no ha contactado", IP del último contacto (solo en la ficha, el listado no la trae), versión, modo, salud (`backend`, `db`, `updater`), último backup, disco libre, última actualización (estado, paso, error y despliegue, solo lectura), último estado aplicado (`seq` e `iat`) y versión del contrato.
+  - *Sin contacto*: estado **derivado en el front** con la misma regla que `/overview`: `ACTIVE` o `SUSPENDED`, con clave y sin latido en 45 min (`NO_CONTACT_MS` en `features/instances/model/types.ts`, fijo; se duplica de `overview.service.ts`). También sale como badge en el listado `/instancias`, junto al número de alertas abiertas.
+  - *Alertas*: las abiertas (`?open=true`) con tipo, detalle y fecha, y "Marcar como resuelta"; un interruptor enseña también las resueltas (máx. 200, las más recientes).
+  - *Clave*: "Con clave"/"Sin clave", rotación pendiente (desde cuándo) y token de registro vigente; nunca hashes. "Marcar rotación de clave" solo con clave y sin rotación pendiente. "Revocar clave" muestra **una vez** el token de registro nuevo (`OneTimeSecretDialog`, estado local, mutación con `gcTime: 0` y `reset()`); en la SaaS pide además el nombre exacto (`confirmName`). Sin clave el mismo botón se llama "Emitir token de registro". Ninguna de las dos se ofrece en `DELETED` ni `PENDING_REGISTRATION`.
+  - *Talleres*: recuento por estado (`tenantCounts`) y la lista, ahora **también en las dedicadas** (el alta solo en la SaaS).
+- **Por asignar**: bloque encima de la lista con los talleres `ADOPTED` de la instancia. "Asignar" pide nombre (≤ 120) y cliente: en una dedicada es el de la instancia y va fijo; en la SaaS se elige entre los clientes activos. Al asignarlo pasa a `ACTIVE` y sale del bloque. El nombre `Taller adoptado · <ref8>` es un marcador hasta entonces.
+- **Ficha de taller**: dueño (`ownerEmail`, o "Sin dueño asignado" en los adoptados), activación, usuarios activos y features en uso que informa la instancia, y aviso de marcador en los adoptados. El `adoptionId` **no se expone** en la vista de la API (decisión de T-0012, cubierta por test): para casar un taller con la instancia se usa la referencia (`platformRef`).
+- **Inicio**: tarjetas "Sin contacto" (`instancesWithoutContact`) y "Alertas abiertas" (`openAlerts`) con enlace a `/instancias`, en tono de aviso si hay alguna.
+
+Qué exige cada acción: la tabla de [Roles](#roles). Rotar y revocar la clave son del OWNER con TOTP reciente (ocultas a SUPPORT); resolver alertas y asignar talleres, de OWNER y SUPPORT sin reauth.
+
 ## Roles
 
 | Acción | OWNER | SUPPORT |

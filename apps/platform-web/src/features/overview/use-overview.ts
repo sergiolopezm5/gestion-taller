@@ -6,6 +6,9 @@ export type Overview = {
   clients: Partial<Record<string, number>>
   instances: Partial<Record<string, number>>
   tenants: Partial<Record<string, number>>
+  /** Registradas, activas o suspendidas, sin latido en 45 min. */
+  instancesWithoutContact?: number
+  openAlerts?: number
 }
 
 export function useOverview() {

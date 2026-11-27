@@ -3,11 +3,12 @@ import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ReauthCancelledError } from '@/features/auth/components/reauth-context'
 import { useIsOwner } from '@/features/auth/hooks/use-is-owner'
+import { enumLabel } from '@/features/instances/model/types'
 import { TenantFormModal } from '@/features/tenants/components/tenant-form-modal'
 import { useTenant, useTenantMutations } from '@/features/tenants/hooks/use-tenants'
-import { TENANT_STATUS } from '@/features/tenants/model/types'
+import { FEATURE_LABEL, NO_OWNER_TEXT, TENANT_STATUS } from '@/features/tenants/model/types'
 import { getErrorMessage } from '@/shared/api/http-client'
-import { formatDateTime } from '@/shared/lib/format'
+import { formatDateTime, formatRelative } from '@/shared/lib/format'
 import { DetailList } from '@/shared/ui/detail-list'
 import { LifecycleActions } from '@/shared/ui/lifecycle-actions'
 import { OneTimeSecretDialog } from '@/shared/ui/one-time-secret-dialog'
@@ -63,9 +64,15 @@ export function TenantDetailPage() {
         {tenant ? (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight">{tenant.name}</h1>
+              <h1 className="break-words text-xl font-semibold tracking-tight">{tenant.name}</h1>
               <StatusBadge meta={TENANT_STATUS[tenant.status]} />
             </div>
+            {tenant.status === 'ADOPTED' ? (
+              <p className="text-sm text-muted-foreground">
+                Taller adoptado al registrarse la instancia. El nombre es un marcador hasta que se asigne desde la ficha de la
+                instancia, en «Por asignar».
+              </p>
+            ) : null}
 
             <div className="flex flex-wrap gap-2">
               {tenant.status !== 'DELETED' ? (
@@ -105,9 +112,23 @@ export function TenantDetailPage() {
                     </Link>
                   ) : null,
                 },
-                { label: 'Correo del SUPERADMIN', value: tenant.ownerEmail },
+                { label: 'Correo del SUPERADMIN', value: tenant.ownerEmail ?? NO_OWNER_TEXT },
                 { label: 'SUPERADMIN activado', value: tenant.ownerActivated ? 'Sí' : 'No' },
-                { label: 'Código de activación', value: codeText(tenant) },
+                ...(tenant.status === 'ADOPTED' ? [] : [{ label: 'Código de activación', value: codeText(tenant) }]),
+                {
+                  label: 'Usuarios activos',
+                  value:
+                    typeof tenant.reportedActiveUsers === 'number'
+                      ? `${tenant.reportedActiveUsers}${tenant.reportedAt ? ` (informado ${formatRelative(tenant.reportedAt)})` : ''}`
+                      : 'Sin datos de la instancia',
+                },
+                {
+                  label: 'Features en uso',
+                  value:
+                    Array.isArray(tenant.reportedFeatures) && tenant.reportedFeatures.length > 0
+                    ? tenant.reportedFeatures.map((feature) => enumLabel(FEATURE_LABEL, feature)).join(', ')
+                    : 'Ninguna informada',
+                },
                 { label: 'Referencia', value: tenant.platformRef },
                 { label: 'Alta', value: formatDateTime(tenant.createdAt) },
                 ...(tenant.statusReason ? [{ label: 'Motivo del último cambio de estado', value: tenant.statusReason }] : []),

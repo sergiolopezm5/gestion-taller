@@ -2,7 +2,7 @@ import { httpRequest } from '@/shared/api/http-client'
 import { toQuery, type Paged } from '@/shared/api/pagination'
 import type { InventoryFilters } from '@/shared/api/query-keys'
 import type { SecretResult } from '@/features/instances/model/types'
-import type { ManagedTenant, TenantCreated, TenantInput } from '@/features/tenants/model/types'
+import type { ManagedTenant, TenantAssignInput, TenantCreated, TenantInput } from '@/features/tenants/model/types'
 import type { LifecycleAction, LifecycleInput } from '@/shared/ui/lifecycle-actions'
 
 const base = (instanceId: string) => `/instances/${encodeURIComponent(instanceId)}/tenants`
@@ -32,4 +32,9 @@ export function regenerateActivationCode(input: { instanceId: string; id: string
 export function transitionTenant(input: { instanceId: string; id: string; action: LifecycleAction } & LifecycleInput) {
   const { instanceId, id, action, ...body } = input
   return httpRequest<unknown>(`${path(instanceId, id)}/${action}`, { method: 'POST', body })
+}
+
+/** Asigna un taller adoptado: le pone nombre y cliente y pasa a ACTIVE. */
+export function assignTenant(input: { instanceId: string; id: string; data: TenantAssignInput }) {
+  return httpRequest<ManagedTenant>(`${path(input.instanceId, input.id)}/assign`, { method: 'POST', body: input.data })
 }

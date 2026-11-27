@@ -3,10 +3,14 @@ import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ReauthCancelledError } from '@/features/auth/components/reauth-context'
 import { useIsOwner } from '@/features/auth/hooks/use-is-owner'
+import { InstanceAlertsSection } from '@/features/instances/components/instance-alerts-section'
 import { InstanceFormModal, type InstanceFormValues } from '@/features/instances/components/instance-form-modal'
+import { InstanceKeySection } from '@/features/instances/components/instance-key-section'
+import { InstanceStatusSection } from '@/features/instances/components/instance-status-section'
 import { useInstance, useInstanceMutations } from '@/features/instances/hooks/use-instances'
 import { INSTANCE_STATUS, INSTANCE_TYPE_LABEL } from '@/features/instances/model/types'
 import { TenantsSection } from '@/features/tenants/components/tenants-section'
+import { TENANT_STATUS, type ManagedTenantStatus } from '@/features/tenants/model/types'
 import { getErrorMessage } from '@/shared/api/http-client'
 import { formatDateTime } from '@/shared/lib/format'
 import { DetailList } from '@/shared/ui/detail-list'
@@ -72,7 +76,7 @@ export function InstanceDetailPage() {
         {instance ? (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight">{instance.name}</h1>
+              <h1 className="break-words text-xl font-semibold tracking-tight">{instance.name}</h1>
               <StatusBadge meta={INSTANCE_STATUS[instance.status]} />
             </div>
 
@@ -122,21 +126,22 @@ export function InstanceDetailPage() {
                 { label: 'Plazo de actualización', value: `${instance.updateDeadlineDays} días` },
                 { label: 'Ventana de actualización', value: instance.updateWindow },
                 { label: 'Alta', value: formatDateTime(instance.createdAt) },
-                ...(instance.type === 'DEDICATED'
-                  ? [{ label: 'Token de registro', value: tokenText(instance) }]
-                  : []),
                 ...(instance.statusReason
                   ? [{ label: 'Motivo del último cambio de estado', value: instance.statusReason }]
                   : []),
               ]}
             />
 
-            {instance.type === 'SAAS' ? (
-              <TenantsSection
-                instanceId={instance.id}
-                canCreate={instance.status === 'ACTIVE' || instance.status === 'PENDING_REGISTRATION'}
-              />
-            ) : null}
+            <InstanceStatusSection instance={instance} />
+            <InstanceAlertsSection instanceId={instance.id} openCount={instance.openAlerts ?? 0} />
+            <InstanceKeySection instance={instance} isOwner={isOwner} />
+            <TenantCounts counts={instance.tenantCounts} />
+            <TenantsSection
+              instanceId={instance.id}
+              instanceType={instance.type}
+              instanceClient={instance.client ?? null}
+              canCreate={instance.type === 'SAAS' && (instance.status === 'ACTIVE' || instance.status === 'PENDING_REGISTRATION')}
+            />
 
             {editing ? (
               <InstanceFormModal
@@ -162,9 +167,18 @@ export function InstanceDetailPage() {
   )
 }
 
-function tokenText(instance: { hasRegistrationToken: boolean; registrationTokenExpiresAt: string | null }) {
-  if (!instance.hasRegistrationToken) return 'Sin token vigente'
-  const expires = instance.registrationTokenExpiresAt
-  if (expires && new Date(expires).getTime() < Date.now()) return `Caducado el ${formatDateTime(expires)}`
-  return `Vigente hasta el ${formatDateTime(expires)}`
+/** Recuento de talleres de la instancia por estado (solo los estados con alguno). */
+function TenantCounts({ counts }: { counts?: Partial<Record<string, number>> }) {
+  const statuses = (Object.keys(TENANT_STATUS) as ManagedTenantStatus[]).filter((status) => (counts?.[status] ?? 0) > 0)
+  if (statuses.length === 0) return null
+  return (
+    <ul aria-label="Talleres por estado" className="flex flex-wrap gap-3">
+      {statuses.map((status) => (
+        <li key={status} className="flex items-center gap-1.5 text-sm">
+          <StatusBadge meta={TENANT_STATUS[status]} />
+          <span className="font-semibold tabular-nums">{counts?.[status]}</span>
+        </li>
+      ))}
+    </ul>
+  )
 }

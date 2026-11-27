@@ -10,6 +10,7 @@ import { useInstanceList, useInstanceMutations } from '@/features/instances/hook
 import {
   INSTANCE_STATUS,
   INSTANCE_TYPE_LABEL,
+  isWithoutContact,
   type Instance,
   type InstanceStatus,
   type InstanceType,
@@ -38,14 +39,25 @@ const COLUMNS: DataColumn<Instance>[] = [
     header: 'Nombre',
     primary: true,
     cell: (instance) => (
-      <Link to={`/instancias/${instance.id}`} className="text-primary hover:underline">
+      <Link to={`/instancias/${instance.id}`} className="break-words text-primary hover:underline">
         {instance.name}
       </Link>
     ),
   },
   { header: 'Tipo', cell: (instance) => INSTANCE_TYPE_LABEL[instance.type] },
   { header: 'Cliente', cell: (instance) => instance.client?.name ?? '—' },
-  { header: 'Estado', cell: (instance) => <StatusBadge meta={INSTANCE_STATUS[instance.status]} /> },
+  {
+    header: 'Estado',
+    cell: (instance) => (
+      <div className="flex flex-wrap gap-1">
+        <StatusBadge meta={INSTANCE_STATUS[instance.status]} />
+        {isWithoutContact(instance) ? <StatusBadge meta={{ label: 'Sin contacto', tone: 'warning' }} /> : null}
+        {instance.openAlerts ? (
+          <StatusBadge meta={{ label: `${instance.openAlerts} ${instance.openAlerts === 1 ? 'alerta' : 'alertas'}`, tone: 'warning' }} />
+        ) : null}
+      </div>
+    ),
+  },
   { header: 'Alta', cell: (instance) => formatDateTime(instance.createdAt) },
 ]
 

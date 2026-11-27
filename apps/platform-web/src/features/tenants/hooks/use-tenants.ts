@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useReauth } from '@/features/auth/hooks/use-reauth'
 import {
+  assignTenant,
   createTenant,
   getTenant,
   listTenants,
@@ -40,5 +41,6 @@ export function useTenantMutations() {
     mutationFn: (input: Parameters<typeof transitionTenant>[0]) => withReauth(() => transitionTenant(input)),
     onSuccess,
   })
-  return { create, rename, regenerateCode, transition }
+  const assign = useMutation({ mutationFn: assignTenant, onSuccess })
+  return { create, rename, regenerateCode, transition, assign }
 }

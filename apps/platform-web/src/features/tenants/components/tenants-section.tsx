@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AdoptedTenantsBlock } from '@/features/tenants/components/adopted-tenants-block'
 import { TenantFormModal } from '@/features/tenants/components/tenant-form-modal'
 import { useTenantList, useTenantMutations } from '@/features/tenants/hooks/use-tenants'
-import { TENANT_STATUS, type ManagedTenant, type ManagedTenantStatus } from '@/features/tenants/model/types'
+import { NO_OWNER_TEXT, TENANT_STATUS, type ManagedTenant, type ManagedTenantStatus } from '@/features/tenants/model/types'
 import { getErrorMessage } from '@/shared/api/http-client'
 import { formatDateTime } from '@/shared/lib/format'
 import { DataList, type DataColumn } from '@/shared/ui/data-list'
@@ -27,20 +28,30 @@ function columns(instanceId: string): DataColumn<ManagedTenant>[] {
       header: 'Taller',
       primary: true,
       cell: (tenant) => (
-        <Link to={`/instancias/${instanceId}/talleres/${tenant.id}`} className="text-primary hover:underline">
+        <Link to={`/instancias/${instanceId}/talleres/${tenant.id}`} className="break-words text-primary hover:underline">
           {tenant.name}
         </Link>
       ),
     },
     { header: 'Cliente', cell: (tenant) => tenant.client?.name ?? '—' },
-    { header: 'SUPERADMIN', cell: (tenant) => tenant.ownerEmail },
+    { header: 'SUPERADMIN', cell: (tenant) => tenant.ownerEmail ?? NO_OWNER_TEXT },
     { header: 'Estado', cell: (tenant) => <StatusBadge meta={TENANT_STATUS[tenant.status]} /> },
     { header: 'Alta', cell: (tenant) => formatDateTime(tenant.createdAt) },
   ]
 }
 
-/** Talleres de la instancia SaaS: listado y alta. */
-export function TenantsSection({ instanceId, canCreate }: { instanceId: string; canCreate: boolean }) {
+/** Talleres de una instancia: "Por asignar", listado y, solo en la SaaS, alta. */
+export function TenantsSection({
+  instanceId,
+  instanceType,
+  instanceClient,
+  canCreate,
+}: {
+  instanceId: string
+  instanceType: 'SAAS' | 'DEDICATED'
+  instanceClient: { id: string; name: string } | null
+  canCreate: boolean
+}) {
   const { create } = useTenantMutations()
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
@@ -82,6 +93,7 @@ export function TenantsSection({ instanceId, canCreate }: { instanceId: string; 
           </Button>
         ) : null}
       </div>
+      <AdoptedTenantsBlock instanceId={instanceId} instanceType={instanceType} instanceClient={instanceClient} />
       <ListFilters
         searchLabel="Buscar taller por nombre o correo"
         search={search}
@@ -98,7 +110,10 @@ export function TenantsSection({ instanceId, canCreate }: { instanceId: string; 
       />
       <QueryBoundary query={query}>
         {data && data.items.length === 0 ? (
-          <EmptyState title="No hay talleres" subtitle="Cambia la búsqueda o los filtros, o crea el primer taller." />
+          <EmptyState
+            title="No hay talleres"
+            subtitle={canCreate ? 'Cambia la búsqueda o los filtros, o crea el primer taller.' : 'Cambia la búsqueda o los filtros.'}
+          />
         ) : null}
         {data && data.items.length > 0 ? (
           <>

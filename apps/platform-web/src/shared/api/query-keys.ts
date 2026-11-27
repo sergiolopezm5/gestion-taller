@@ -40,6 +40,8 @@ export const queryKeys = {
     all: ['instances'] as const,
     list: (filters: InventoryFilters) => ['instances', 'list', filters] as const,
     detail: (id: string) => ['instances', 'detail', id] as const,
+    /** Bajo el prefijo `instances`: `invalidateInventory` también las refresca. */
+    alerts: (id: string, includeResolved: boolean) => ['instances', 'alerts', id, { includeResolved }] as const,
   },
   tenants: {
     all: ['tenants'] as const,

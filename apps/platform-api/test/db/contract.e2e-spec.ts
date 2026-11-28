@@ -76,7 +76,7 @@ describe('contrato /v1 (Postgres real)', () => {
       rotateKeyPending: false,
     });
     expect(state.exp - state.iat).toBe(30 * 24 * 3600);
-    expect(state).not.toHaveProperty('license');
+    expect(state.license).toBeNull(); // sin licencia: null (T-0006)
 
     const second = await heartbeat(app, creds).expect(200);
     expect((await verifyDesiredState(second.body.desiredState)).seq).toBe(1);

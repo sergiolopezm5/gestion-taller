@@ -43,7 +43,11 @@ export function useInstanceMutations() {
   const { withReauth } = useReauth()
   const onSuccess = () => invalidateInventory(queryClient)
 
-  const createDedicated = useMutation({ mutationFn: createDedicatedInstance, gcTime: 0, onSuccess })
+  const createDedicated = useMutation({
+    mutationFn: (input: Parameters<typeof createDedicatedInstance>[0]) => withReauth(() => createDedicatedInstance(input)),
+    gcTime: 0,
+    onSuccess,
+  })
   const createSaas = useMutation({
     mutationFn: (input: Parameters<typeof createSaasInstance>[0]) => withReauth(() => createSaasInstance(input)),
     gcTime: 0,

@@ -14,6 +14,7 @@ import {
 import { InstanceStatus, InstanceType } from '@prisma/client';
 import { SearchPaginationDto } from '../../common/dto/pagination.dto';
 import { Text } from '../../common/validators/text';
+import { OptionalPlanId } from '../../licenses/dto/plan-id';
 import { isValidTimezone, isValidUpdateWindow } from '../lib/settings';
 
 @ValidatorConstraint({ name: 'ianaTimezone' })
@@ -52,6 +53,10 @@ export class CreateDedicatedInstanceDto extends InstanceSettingsDto {
 
   @IsUUID()
   clientId: string;
+
+  /** Plan de la licencia automática; sin él, el predeterminado (si lo hay). */
+  @OptionalPlanId()
+  planId?: string;
 }
 
 export class CreateSaasInstanceDto extends InstanceSettingsDto {

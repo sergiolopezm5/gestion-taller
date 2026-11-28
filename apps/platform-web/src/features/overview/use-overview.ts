@@ -9,6 +9,8 @@ export type Overview = {
   /** Registradas, activas o suspendidas, sin latido en 45 min. */
   instancesWithoutContact?: number
   openAlerts?: number
+  /** Dedicadas y talleres de la SaaS elegibles que aún no tienen licencia. */
+  withoutLicense?: { dedicatedInstances: number; saasTenants: number }
 }
 
 export function useOverview() {

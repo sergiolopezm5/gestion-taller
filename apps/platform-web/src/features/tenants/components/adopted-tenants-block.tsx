@@ -1,7 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { ReauthCancelledError } from '@/features/auth/components/reauth-context'
 import { Button } from '@/components/ui/button'
+import { useIsOwner } from '@/features/auth/hooks/use-is-owner'
 import { ClientSelect } from '@/features/clients/components/client-select'
+import { PlanSelect } from '@/features/plans/components/plan-select'
+import { usePlanChoice } from '@/features/plans/hooks/use-plan-choice'
 import { useTenantList, useTenantMutations } from '@/features/tenants/hooks/use-tenants'
 import type { ManagedTenant } from '@/features/tenants/model/types'
 import { getErrorMessage } from '@/shared/api/http-client'
@@ -87,6 +91,8 @@ function AssignTenantModal({
   onClose: () => void
 }) {
   const { assign } = useTenantMutations()
+  const isOwner = useIsOwner()
+  const plan = usePlanChoice(isOwner)
   const [name, setName] = useState('')
   const [clientId, setClientId] = useState(fixedClient?.id ?? '')
   const dedicated = fixedClient !== undefined
@@ -94,7 +100,7 @@ function AssignTenantModal({
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
     try {
-      await assign.mutateAsync({ instanceId, id: tenant.id, data: { name: name.trim(), clientId } })
+      await assign.mutateAsync({ instanceId, id: tenant.id, data: { name: name.trim(), clientId, ...(!dedicated && plan.planId ? { planId: plan.planId } : {}) } })
       onClose()
     } catch {
       // El error se muestra dentro del modal.
@@ -114,7 +120,7 @@ function AssignTenantModal({
       submittingLabel="Guardando…"
       isSubmitting={assign.isPending}
       submitDisabled={!name.trim() || name.trim().length > 120 || !clientId}
-      errorMessage={assign.isError ? getErrorMessage(assign.error) : undefined}
+      errorMessage={assign.isError && !(assign.error instanceof ReauthCancelledError) ? getErrorMessage(assign.error) : undefined}
     >
       <form id="assign-tenant-form" onSubmit={(event) => void onSubmit(event)} className="space-y-4">
         <FormField
@@ -132,7 +138,19 @@ function AssignTenantModal({
             <p className="text-xs text-muted-foreground">En una instalación dedicada el cliente es el de la instancia.</p>
           </div>
         ) : (
-          <ClientSelect id="assign-tenant-client" value={clientId} onChange={setClientId} />
+          <>
+            <ClientSelect id="assign-tenant-client" value={clientId} onChange={setClientId} />
+            <PlanSelect
+              id="assign-tenant-plan"
+              value={plan.value}
+              onChange={plan.setValue}
+              plans={plan.activePlans}
+              defaultPlan={plan.defaultPlan}
+              loading={plan.query.isPending}
+              failed={plan.query.isError}
+              isOwner={isOwner}
+            />
+          </>
         )}
       </form>
     </FormModal>

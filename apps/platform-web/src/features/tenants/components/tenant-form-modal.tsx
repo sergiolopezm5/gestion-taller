@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react'
+import { useIsOwner } from '@/features/auth/hooks/use-is-owner'
 import { ClientSelect } from '@/features/clients/components/client-select'
 import type { TenantInput } from '@/features/tenants/model/types'
+import { PlanSelect } from '@/features/plans/components/plan-select'
+import { usePlanChoice } from '@/features/plans/hooks/use-plan-choice'
 import { FormField } from '@/shared/ui/form-field'
 import { FormModal } from '@/shared/ui/form-modal'
 
@@ -18,13 +21,15 @@ export function TenantFormModal({
   errorMessage?: string
   onSubmit: (input: TenantInput) => void
 }) {
+  const isOwner = useIsOwner()
+  const plan = usePlanChoice(isOwner)
   const [name, setName] = useState(rename?.name ?? '')
   const [clientId, setClientId] = useState('')
   const [ownerEmail, setOwnerEmail] = useState('')
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
-    onSubmit({ name: name.trim(), clientId, ownerEmail: ownerEmail.trim() })
+    onSubmit({ name: name.trim(), clientId, ownerEmail: ownerEmail.trim(), ...(plan.planId ? { planId: plan.planId } : {}) })
   }
 
   return (
@@ -47,6 +52,16 @@ export function TenantFormModal({
         {rename ? null : (
           <>
             <ClientSelect id="tenant-client" value={clientId} onChange={setClientId} />
+            <PlanSelect
+              id="tenant-plan"
+              value={plan.value}
+              onChange={plan.setValue}
+              plans={plan.activePlans}
+              defaultPlan={plan.defaultPlan}
+              loading={plan.query.isPending}
+              failed={plan.query.isError}
+              isOwner={isOwner}
+            />
             <FormField
               id="tenant-owner-email"
               label="Correo del SUPERADMIN"

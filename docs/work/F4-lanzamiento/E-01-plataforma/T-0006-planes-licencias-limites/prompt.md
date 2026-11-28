@@ -5,7 +5,7 @@ fase: F4-lanzamiento
 tipo: feature
 feature: F-PLATFORM
 prioridad: P1
-estado: preparado
+estado: hecho
 creado: 2026-11-25
 afinado: 2026-11-27
 epica: E-01
@@ -112,7 +112,10 @@ Referencias: [spec](../spec.md) (modelo "Plan" y "License", CU3), [ADR 0004](../
 - Importar de forma automática el `plateLookupAllowed` actual del taller en producción (ver decisión abierta 1)
 - Facturación, precios o pagos (F5) y cualquier cambio en `apps/backend` o `apps/frontend`
 
-## Decisiones abiertas (preguntar al usuario antes de implementar)
+## Decisiones abiertas (resueltas el 2026-11-28, ver log.md)
+
+> **Resueltas:** 1 → no se importa nada. 2 → la migración precarga `BASE` y `COMPLETO`, sin predeterminado. 3 → `null` = sin límite. 4 → **sí** hay licencia automática: `Plan.isDefault` (como mucho uno, ninguno al principio). Se aplica en las 3 altas (dedicada, taller SaaS y asignación de un adoptado de la SaaS), con un selector de plan; un plan distinto del predeterminado exige OWNER + reauth.
+
 
 1. **Taller en producción al activar el agente.** Hoy `plateLookupAllowed` vive en la BD del taller y D-043 hará que la licencia mande. Por defecto: la plataforma **no importa nada**; antes de activar el agente en producción el OWNER asigna el taller adoptado a su cliente y le crea una licencia con las features que ya tenía, y mientras `license: null` el agente conserva lo local (regla de arriba). Alternativa: ampliar `/v1/register` con las features actuales de cada taller adoptado para precargar la sobrescritura (cambia el contrato y los datos que envía la instancia: lo decidiría el usuario)
 2. **Planes de partida.** Por defecto, ninguno precargado: el OWNER crea los que quiera. Sugerencia para la documentación: `BASE` (sin features) y `COMPLETO` (`plateLookup` + `aiEstimation`). ¿Hay nombres o combinaciones definitivas?

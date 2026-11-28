@@ -41,7 +41,7 @@ export const FEATURE_LABEL: Record<string, string> = {
 
 export const NO_OWNER_TEXT = 'Sin dueño asignado'
 
-export type TenantAssignInput = { name: string; clientId: string }
+export type TenantAssignInput = { name: string; clientId: string; planId?: string }
 
-export type TenantInput = { name: string; clientId: string; ownerEmail: string }
+export type TenantInput = { name: string; clientId: string; ownerEmail: string; planId?: string }
 export type TenantCreated = { tenant: ManagedTenant; secret?: string }

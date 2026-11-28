@@ -42,7 +42,7 @@ Una aplicación aparte (ADR 0003), con usuarios y BD propios, desde la que el pr
 | 3 | T-0005 · Clientes, instancias y talleres (sec) | Modelo, estados, secretos de alta y panel; sin hablar aún con instancias | T-0004 | hecho |
 | 3b | T-0012 · Contrato v1 con las instancias (sec) | `/v1` registro, heartbeat y estado deseado firmado; rotación y revocación de clave; adopción; alertas; fixtures | T-0005 | hecho |
 | 3c | T-0013 · Panel del contrato v1 | Ficha de instancia (estado, alertas, claves), ficha de taller, "Por asignar" e Inicio con instancias sin contacto | T-0012 | hecho |
-| 4 | T-0006 · Planes y features de plan (sec) | Planes, licencia por taller/instancia con sobrescrituras y `license.features` firmada en el estado deseado | T-0012 | preparado |
+| 4 | T-0006 · Planes y features de plan (sec) | Planes, licencia por taller/instancia con sobrescrituras y `license.features` firmada en el estado deseado | T-0012 | hecho |
 | 4b | T-0014 · Licencias: límites, caducidad y renovación (sec) | Límites, fechas, gracia, suspensión, revocación y estado de licencia firmados | T-0006 | borrador |
 | 5 | T-0007 · Publicación de releases (sec) | Tag → imágenes firmadas en GHCR con aprobación; catálogo con notas; compose por imágenes | T-0004 | borrador |
 | 6 | T-0008 → **a** Agente (sec) · **b** Licencia aplicada (sec) | Registro, estado deseado y tenants; solo lectura, límites, banners y vista Plan | T-0012, T-0006 (a), T-0014 (b) | borrador |

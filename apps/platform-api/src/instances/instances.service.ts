@@ -10,6 +10,7 @@ import { AuthContext } from '../common/auth-context';
 import { pageArgs, pageResult } from '../common/dto/pagination.dto';
 import { RequestMeta } from '../common/http/request-meta';
 import { lockActiveClient } from '../clients/lib/lock-client';
+import { createAutomaticLicense } from '../licenses/lib/create-license';
 import { issueRegistrationToken } from '../lifecycle/secrets';
 import { assertTransition } from '../lifecycle/transitions';
 import { ListAlertsDto } from './dto/instance.dto';
@@ -175,9 +176,23 @@ export class InstancesService {
         },
         tx,
       );
-      return created;
+      // Licencia automática (plan elegido o predeterminado) en la misma transacción.
+      const license = await createAutomaticLicense(tx, {
+        actor,
+        meta,
+        audit: this.audit,
+        scope: 'INSTANCE',
+        targetId: created.id,
+        clientId: dto.clientId,
+        planId: dto.planId,
+      });
+      return { created, license };
     });
-    return { instance: toView(row), secret: token.secret };
+    return {
+      instance: toView(row.created),
+      secret: token.secret,
+      license: row.license,
+    };
   }
 
   /**

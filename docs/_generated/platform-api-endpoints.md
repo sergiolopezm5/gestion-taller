@@ -1,7 +1,7 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/platform-api/src/**/*.controller.ts. NO EDITAR A MANO. -->
 # Plataforma · índice de endpoints de platform-api
 
-Total: 49 endpoints en 9 controladores. Sin prefijo global (el proxy de la plataforma añade `/api`).
+Total: 59 endpoints en 11 controladores. Sin prefijo global (el proxy de la plataforma añade `/api`).
 
 Formato: `MÉTODO ruta acceso handler dto:Dto (body o query) ⚠flags :línea`. Acceso: O=OWNER, S=SUPPORT, `parcial`=sesión a medias del login (@PartialSession), `público`=@Public, `instancia`=`/v1` con `X-Instance-Id`+clave de instancia (app pública), `token-registro`=`@RegistrationEndpoint` (token de un solo uso en el cuerpo), `+reauth`=@RequireReauth (TOTP de nuevo en los últimos 5 min).
 El guard global deniega por defecto y el `ValidationPipe` es global. Flags: `PÚBLICO` sin sesión · `sin-@Roles` ruta privada sin roles (el guard la rechaza: revisar).
@@ -68,6 +68,18 @@ GET    /instances/:id/alerts                O,S            listAlerts dto:ListAl
 POST   /instances/:id/alerts/:alertId/resolve O,S            resolveAlert  :158
 ```
 
+## /instances/:id/license  ·  src/licenses/licenses.controller.ts  ·  roles clase: O,S
+```
+GET    /instances/:id/license               O,S            get  :22
+PUT    /instances/:id/license               O+reauth       put dto:PutLicenseDto  :27
+```
+
+## /instances/:instanceId/tenants/:id/license  ·  src/licenses/licenses.controller.ts  ·  roles clase: O,S
+```
+GET    /instances/:instanceId/tenants/:id/license O,S            get  :46
+PUT    /instances/:instanceId/tenants/:id/license O+reauth       put dto:PutLicenseDto  :54
+```
+
 ## /instances/:instanceId/tenants  ·  src/managed-tenants/managed-tenants.controller.ts  ·  roles clase: O,S
 ```
 GET    /instances/:instanceId/tenants       O,S            list dto:ListTenantsDto  :30
@@ -84,6 +96,16 @@ POST   /instances/:instanceId/tenants/:id/delete O+reauth       remove dto:Reaso
 ## /overview  ·  src/overview/overview.controller.ts  ·  roles clase: O,S
 ```
 GET    /overview                            O,S            get  :10
+```
+
+## /plans  ·  src/plans/plans.controller.ts  ·  roles clase: O,S
+```
+GET    /plans                               O,S            list  :23
+GET    /plans/:id                           O,S            get  :28
+POST   /plans                               O+reauth       create dto:CreatePlanDto  :33
+PATCH  /plans/:id                           O+reauth       update dto:UpdatePlanDto  :44
+POST   /plans/:id/deactivate                O+reauth       deactivate  :56
+POST   /plans/:id/reactivate                O+reauth       reactivate  :68
 ```
 
 ## /team  ·  src/team/team.controller.ts  ·  roles clase: O

@@ -523,6 +523,215 @@ describe('rol platform_runtime sobre AuditEvent (Postgres real)', () => {
     });
   });
 
+  describe('Plan y License (T-0006)', () => {
+    const TABLES = ['Plan', 'License'] as const;
+    const FORBIDDEN: Record<string, string[]> = {
+      Plan: ['id', 'code', 'createdAt'],
+      License: [
+        'id',
+        'scope',
+        'instanceId',
+        'tenantId',
+        'clientId',
+        'createdAt',
+      ],
+    };
+    const ALLOWED: Record<string, string[]> = {
+      Plan: [
+        'name',
+        'features',
+        'maxUsers',
+        'maxTenants',
+        'active',
+        'isDefault',
+        'updatedAt',
+      ],
+      License: ['planId', 'featureOverrides', 'updatedAt'],
+    };
+    const privilege = async (table: string, priv: string) => {
+      const [row] = await runtime.$queryRawUnsafe<{ ok: boolean }[]>(
+        `SELECT has_table_privilege('platform_runtime', '"${table}"', '${priv}') AS ok`,
+      );
+      return row.ok;
+    };
+    const colUpdate = async (table: string, column: string) => {
+      const [row] = await runtime.$queryRawUnsafe<{ ok: boolean }[]>(
+        `SELECT has_column_privilege('platform_runtime', '"${table}"', '${column}', 'UPDATE') AS ok`,
+      );
+      return row.ok;
+    };
+
+    it.each(TABLES)(
+      '%s: SELECT e INSERT sí; DELETE, TRUNCATE, REFERENCES, TRIGGER y UPDATE de tabla no',
+      async (table) => {
+        expect(await privilege(table, 'SELECT')).toBe(true);
+        expect(await privilege(table, 'INSERT')).toBe(true);
+        for (const p of [
+          'DELETE',
+          'TRUNCATE',
+          'REFERENCES',
+          'TRIGGER',
+          'UPDATE',
+        ]) {
+          expect([table, p, await privilege(table, p)]).toEqual([
+            table,
+            p,
+            false,
+          ]);
+        }
+      },
+    );
+
+    it.each(TABLES)('%s: sin UPDATE en columnas inmutables', async (table) => {
+      for (const col of FORBIDDEN[table]) {
+        expect([table, col, await colUpdate(table, col)]).toEqual([
+          table,
+          col,
+          false,
+        ]);
+      }
+    });
+
+    it.each(TABLES)(
+      '%s: UPDATE concedido exactamente en las columnas que usa la app',
+      async (table) => {
+        const rows = await runtime.$queryRawUnsafe<{ column_name: string }[]>(
+          `SELECT column_name FROM information_schema.columns WHERE table_name = '${table}' AND table_schema = 'public'`,
+        );
+        const granted: string[] = [];
+        for (const r of rows)
+          if (await colUpdate(table, r.column_name))
+            granted.push(r.column_name);
+        expect(granted.sort()).toEqual([...ALLOWED[table]].sort());
+      },
+    );
+
+    describe('con filas reales', () => {
+      let planId: string;
+      let licenseId: string;
+      let instanceId: string;
+      let clientId: string;
+      beforeEach(async () => {
+        const c = await owner.client.create({ data: { name: 'C' } });
+        clientId = c.id;
+        const d = await owner.instance.create({
+          data: { name: 'D', type: 'DEDICATED', clientId },
+        });
+        instanceId = d.id;
+        const plan = await owner.plan.findUniqueOrThrow({
+          where: { code: 'BASE' },
+        });
+        planId = plan.id;
+        const l = await owner.license.create({
+          data: { scope: 'INSTANCE', planId, instanceId, clientId },
+        });
+        licenseId = l.id;
+      });
+
+      it('DELETE y TRUNCATE fallan con permission denied y las filas siguen', async () => {
+        for (const table of TABLES) {
+          await denied(`DELETE FROM "${table}"`);
+          await denied(`TRUNCATE "${table}"`);
+        }
+        await denied(`TRUNCATE "Plan" CASCADE`);
+        expect(await owner.license.count()).toBe(1);
+        expect(await owner.plan.count()).toBeGreaterThanOrEqual(2);
+      });
+
+      it('UPDATE de code, id, scope, instanceId, tenantId y clientId: permission denied y nada cambia', async () => {
+        await denied(
+          `UPDATE "Plan" SET "code" = 'OTRO' WHERE "id" = '${planId}'`,
+        );
+        await denied(`UPDATE "Plan" SET "id" = gen_random_uuid()::text`);
+        await denied(`UPDATE "Plan" SET "createdAt" = now()`);
+        await denied(`UPDATE "License" SET "scope" = 'TENANT'`);
+        await denied(`UPDATE "License" SET "instanceId" = NULL`);
+        await denied(`UPDATE "License" SET "tenantId" = NULL`);
+        await denied(`UPDATE "License" SET "clientId" = '${clientId}'`);
+        await denied(`UPDATE "License" SET "id" = gen_random_uuid()::text`);
+        expect(
+          (await owner.plan.findUniqueOrThrow({ where: { id: planId } })).code,
+        ).toBe('BASE');
+        expect(
+          await owner.license.findUniqueOrThrow({ where: { id: licenseId } }),
+        ).toMatchObject({
+          scope: 'INSTANCE',
+          instanceId,
+          tenantId: null,
+          clientId,
+        });
+      });
+
+      it('sí puede actualizar las columnas de negocio', async () => {
+        await runtime.$executeRawUnsafe(
+          `UPDATE "Plan" SET "name" = 'N', "features" = ARRAY['plateLookup']::TEXT[], "maxUsers" = 3, "active" = false, "isDefault" = false, "updatedAt" = now() WHERE "id" = '${planId}'`,
+        );
+        await runtime.$executeRawUnsafe(
+          `UPDATE "License" SET "featureOverrides" = '{"plateLookup": true}'::jsonb, "updatedAt" = now() WHERE "id" = '${licenseId}'`,
+        );
+        expect(
+          (await owner.plan.findUniqueOrThrow({ where: { id: planId } })).name,
+        ).toBe('N');
+      });
+
+      it('CHECK: código, límites, ámbito/destino y overrides inválidos se rechazan incluso al dueño', async () => {
+        const check = /check|23514/i;
+        await expect(
+          owner.$executeRawUnsafe(
+            `INSERT INTO "Plan" ("id","code","name","updatedAt") VALUES ('p1','bad-code','x',now())`,
+          ),
+        ).rejects.toThrow(check);
+        await expect(
+          owner.$executeRawUnsafe(
+            `UPDATE "Plan" SET "maxUsers" = 0 WHERE "id" = '${planId}'`,
+          ),
+        ).rejects.toThrow(check);
+        await expect(
+          owner.$executeRawUnsafe(
+            `UPDATE "License" SET "featureOverrides" = '[]'::jsonb WHERE "id" = '${licenseId}'`,
+          ),
+        ).rejects.toThrow(check);
+        await expect(
+          owner.$executeRawUnsafe(
+            `INSERT INTO "License" ("id","scope","planId","clientId","updatedAt") VALUES ('l2','INSTANCE','${planId}','${clientId}',now())`,
+          ),
+        ).rejects.toThrow(check);
+      });
+
+      it('un solo plan predeterminado y una sola licencia por destino (índices únicos)', async () => {
+        await owner.plan.update({
+          where: { code: 'BASE' },
+          data: { isDefault: true },
+        });
+        await expect(
+          owner.plan.update({
+            where: { code: 'COMPLETO' },
+            data: { isDefault: true },
+          }),
+        ).rejects.toThrow(/Unique|23505/i);
+        await expect(
+          owner.license.create({
+            data: { scope: 'INSTANCE', planId, instanceId, clientId },
+          }),
+        ).rejects.toThrow(/Unique|23505/i);
+      });
+
+      it('FK RESTRICT: no se borra un plan con licencias ni una instancia con licencia', async () => {
+        const fk = /foreign key|violates|23001|23503/i;
+        await expect(
+          owner.$executeRawUnsafe(
+            `DELETE FROM "Plan" WHERE "id" = '${planId}'`,
+          ),
+        ).rejects.toThrow(fk);
+        await expect(
+          owner.$executeRawUnsafe(
+            `DELETE FROM "Instance" WHERE "id" = '${instanceId}'`,
+          ),
+        ).rejects.toThrow(fk);
+      });
+    });
+  });
+
   it('el rol del runtime no hereda de otro rol con más permisos', async () => {
     const rows = await runtime.$queryRaw<{ n: bigint }[]>`
       SELECT count(*) AS n FROM pg_auth_members m

@@ -2,16 +2,16 @@
 
 > Estado vivo, máximo 60 líneas: lo antiguo pasa a `work/INDEX.md` o se borra. Lo actualiza el cierre de cada tarea. Las decisiones están en `decisions/LOG.md` y los cambios en `/CHANGELOG.md`.
 
-**Actualizado:** 2026-11-27 · **Último tag:** v0.3.2 (2026-11-25, hotfix SEC-13; v0.3.1 y v0.3.2 pendientes de desplegar) · **Producción:** v0.2.0 publicado el 2026-11-17 (falta confirmar si ya está v0.3.0) · **Fase actual:** F1-seguridad
+**Actualizado:** 2026-11-28 · **Último tag:** v0.3.2 (2026-11-25, hotfix SEC-13; v0.3.1 y v0.3.2 pendientes de desplegar) · **Producción:** v0.2.0 publicado el 2026-11-17 (falta confirmar si ya está v0.3.0) · **Fase actual:** F1-seguridad
 
 ## En curso
 
-- Épica E-01 (F-PLATFORM) en curso: T-0003, T-0004, T-0005, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel del contrato). Siguiente: T-0006 (planes y features, preparada: `/ejecutar T-0006`) o afinar T-0008a. T-0014 (límites y caducidad) en borrador. En paralelo: T-0007 (borrador)
+- Épica E-01 (F-PLATFORM) en curso: T-0003 a T-0006, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel del contrato, planes y features firmadas). Siguiente: T-0014 (límites y caducidad, borrador: afinar con `/nuevo-prompt T-0014`). En paralelo: T-0007 (borrador)
 
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. T-0006 preparada (`/ejecutar T-0006`); T-0008a (afinar con `/nuevo-prompt`) depende de ella; T-0014 en borrador. T-0007 (releases) en borrador, puede ir en paralelo. T-0008 a T-0010 siguen en borrador hasta su turno
+2. T-0014 (borrador, siguiente en el orden de la épica): afinar con `/nuevo-prompt T-0014`. Después T-0007 (releases, borrador, puede ir en paralelo) y T-0008a (agente, borrador; sus dependencias T-0012 y T-0006 ya están hechas). T-0008 a T-0010 siguen en borrador hasta su turno
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
 4. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
@@ -28,15 +28,16 @@
 
 | Área | Estado |
 |---|---|
-| Seguridad | 1 P0 (SEC-02), 5 P1 abiertos; SEC-15…21 de diseño sin implementar salvo SEC-20 (completa para `/v1`); SEC-23 y SEC-24 P3 nuevos (`architecture/security.md`) |
+| Seguridad | 1 P0 (SEC-02), 5 P1 abiertos; SEC-15…21 de diseño sin implementar salvo SEC-20 (completa para `/v1`); SEC-23 a SEC-25 P3 nuevos (`architecture/security.md`) |
 | Tests back | 52 specs; 5 suites preexistentes rotas (customers, vehicles, capacity); tests de aislamiento en users/maintenance (Prisma mock) |
-| Tests front | platform-web: 71 (T-0013); apps/frontend: ninguno |
+| Tests front | platform-web: 113 (T-0006); apps/frontend: ninguno |
 | CI | no hay |
 | Deuda UI | 404 colores de paleta, 31 tablas nativas (`architecture/design-system.md`) |
 | Flags API | 25 (`_generated/api-endpoints.md`) |
 
 ## Últimas entregas
 
+- 2026-11-28 · T-0006 (feat, E-01) · planes y features de plan: catálogo con límites, licencia por taller o instancia con sobrescrituras, `license.features` firmada en el estado deseado y licencia automática con el predeterminado en las altas. Seguridad: APTO, P3 corregidos. D-072…D-077. Con `license: null` la instancia no cambia nada
 - 2026-11-27 · T-0013 (feat, E-01) · panel del contrato v1: estado de cada instancia y "Sin contacto", alertas, rotar/revocar clave (token de un solo uso), talleres "Por asignar" y Inicio con alertas. Seguridad: APTO, P3 aplicado. D-068…D-070. `platform-api` sin cambios
 - 2026-11-26 · T-0012 (feat, E-01) · contrato v1: registro con token de un solo uso y adopción de talleres, latido con estado deseado firmado (EdDSA), rotación y revocación de clave, alertas y fixtures; host público separado. Seguridad: APTO CON CAMBIOS, corregido y re-revisado. D-058…D-067. Sin UI (T-0013)
 - 2026-11-26 · T-0005 (feat, E-01) · clientes, instancias y talleres gestionados: modelo con una sola SaaS, estados, secretos de alta (una vez, solo hash) y panel con reauth TOTP. Seguridad: APTO, P3 corregidos. D-053…D-057. Sin hablar aún con instancias (T-0012)

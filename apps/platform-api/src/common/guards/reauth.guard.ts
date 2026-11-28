@@ -1,12 +1,8 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  Injectable,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { PlatformRequest, REAUTH_WINDOW_MS } from '../auth-context';
+import { PlatformRequest } from '../auth-context';
 import { REQUIRE_REAUTH } from '../decorators';
+import { assertFreshReauth } from '../reauth';
 
 @Injectable()
 export class ReauthGuard implements CanActivate {
@@ -19,14 +15,7 @@ export class ReauthGuard implements CanActivate {
     ]);
     if (!needed) return true;
     const req = context.switchToHttp().getRequest<PlatformRequest>();
-    const reauthAt = req.auth?.session.reauthAt;
-    if (!reauthAt || Date.now() - reauthAt.getTime() > REAUTH_WINDOW_MS) {
-      throw new ForbiddenException({
-        statusCode: 403,
-        code: 'REAUTH_REQUIRED',
-        message: 'Confirma tu identidad con un código TOTP para continuar.',
-      });
-    }
+    assertFreshReauth(req.auth);
     return true;
   }
 }

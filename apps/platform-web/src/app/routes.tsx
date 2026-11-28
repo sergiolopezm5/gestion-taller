@@ -9,6 +9,7 @@ import { ClientsPage } from '@/features/clients/pages/clients-page'
 import { HomePage } from '@/features/home/pages/home-page'
 import { InstanceDetailPage } from '@/features/instances/pages/instance-detail-page'
 import { InstancesPage } from '@/features/instances/pages/instances-page'
+import { PlansPage } from '@/features/plans/pages/plans-page'
 import { TenantDetailPage } from '@/features/tenants/pages/tenant-detail-page'
 import { TeamPage } from '@/features/team/pages/team-page'
 import { AppShell } from '@/shared/ui/app-shell'
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
       { path: '/instancias', element: <InstancesPage /> },
       { path: '/instancias/:id', element: <InstanceDetailPage /> },
       { path: '/instancias/:id/talleres/:tid', element: <TenantDetailPage /> },
+      { path: '/planes', element: <PlansPage /> },
       {
         path: '/equipo',
         element: (

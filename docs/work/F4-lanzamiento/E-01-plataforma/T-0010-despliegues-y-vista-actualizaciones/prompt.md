@@ -15,7 +15,7 @@ lanzar:
   comando: claude --model opus --effort high --permission-mode plan
 agentes: [backend, frontend, qa]
 rama: feat/T-0010-despliegues-y-vista-actualizaciones
-depende_de: [T-0009]
+depende_de: [T-0009, T-0015]
 ---
 
 # T-0010 · Despliegues desde la plataforma y vista de actualizaciones
@@ -32,7 +32,7 @@ Pantalla de despliegues con selección de instancias, estados y errores; vista d
 
 ## Dependencias
 
-T-0009 · diseño de T-0003
+T-0009 · diseño de T-0003 · T-0015 (catálogo de versiones)
 
 ## Changelog previsto
 

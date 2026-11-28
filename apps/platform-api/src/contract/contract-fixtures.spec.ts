@@ -24,8 +24,41 @@ describe('fixtures de contracts/platform/v1', () => {
     ['rotate-key.request.json', 'rotate-key.request'],
     ['rotate-key.response.json', 'rotate-key.response'],
     ['desired-state.example.payload.json', 'desired-state'],
+    ['desired-state.saas.example.payload.json', 'desired-state'],
   ])('%s valida contra %s', (file, schema) => {
     expectValid(schema, readJson(file));
+  });
+
+  it('el estado deseado admite license ausente, null y con campos futuros, y rechaza una mal formada', () => {
+    const base = readJson('desired-state.example.payload.json');
+    const withoutLicense = { ...base };
+    delete withoutLicense.license;
+    expect(validate('desired-state', withoutLicense).ok).toBe(true);
+    expect(validate('desired-state', { ...base, license: null }).ok).toBe(true);
+    expect(
+      validate('desired-state', {
+        ...base,
+        license: { ...base.license, state: 'ACTIVE', limits: { maxUsers: 5 } },
+      }).ok,
+    ).toBe(true);
+    expect(
+      validate('desired-state', { ...base, license: { plan: 'BASE' } }).ok,
+    ).toBe(false);
+    expect(
+      validate('desired-state', {
+        ...base,
+        license: {
+          plan: 'BASE',
+          features: { plateLookup: 'si', aiEstimation: true },
+        },
+      }).ok,
+    ).toBe(false);
+    expect(
+      validate('desired-state', {
+        ...base,
+        tenants: [{ ...base.tenants[0], license: 'COMPLETO' }],
+      }).ok,
+    ).toBe(false);
   });
 
   it('cada fixture de errors/ valida contra el esquema de error', () => {

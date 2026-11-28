@@ -69,4 +69,14 @@ export async function resetData(db: PrismaClient) {
   await db.$executeRawUnsafe(
     'TRUNCATE "AuditEvent", "InstanceAlert", "ManagedTenant", "Instance", "Client", "TeamSession", "TeamUser" RESTART IDENTITY CASCADE',
   );
+  // `Plan` no se trunca (lo siembra la migración): se borran los creados por los tests y los
+  // dos sembrados vuelven a su estado de partida (activos, sin predeterminado, sin límites).
+  await db.$executeRawUnsafe(
+    `DELETE FROM "Plan" WHERE "code" NOT IN ('BASE', 'COMPLETO')`,
+  );
+  await db.$executeRawUnsafe(
+    `UPDATE "Plan" SET "active" = true, "isDefault" = false, "maxUsers" = NULL, "maxTenants" = NULL,
+       "name" = CASE "code" WHEN 'BASE' THEN 'Base' ELSE 'Completo' END,
+       "features" = CASE "code" WHEN 'BASE' THEN ARRAY[]::TEXT[] ELSE ARRAY['plateLookup','aiEstimation']::TEXT[] END`,
+  );
 }

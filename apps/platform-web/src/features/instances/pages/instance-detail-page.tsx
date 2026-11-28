@@ -6,6 +6,7 @@ import { useIsOwner } from '@/features/auth/hooks/use-is-owner'
 import { InstanceAlertsSection } from '@/features/instances/components/instance-alerts-section'
 import { InstanceFormModal, type InstanceFormValues } from '@/features/instances/components/instance-form-modal'
 import { InstanceKeySection } from '@/features/instances/components/instance-key-section'
+import { LicenseSection } from '@/features/licenses/components/license-section'
 import { InstanceStatusSection } from '@/features/instances/components/instance-status-section'
 import { useInstance, useInstanceMutations } from '@/features/instances/hooks/use-instances'
 import { INSTANCE_STATUS, INSTANCE_TYPE_LABEL } from '@/features/instances/model/types'
@@ -135,6 +136,7 @@ export function InstanceDetailPage() {
             <InstanceStatusSection instance={instance} />
             <InstanceAlertsSection instanceId={instance.id} openCount={instance.openAlerts ?? 0} />
             <InstanceKeySection instance={instance} isOwner={isOwner} />
+            {instance.type === 'DEDICATED' ? <LicenseSection target={{ kind: 'instance', instanceId: instance.id }} /> : null}
             <TenantCounts counts={instance.tenantCounts} />
             <TenantsSection
               instanceId={instance.id}

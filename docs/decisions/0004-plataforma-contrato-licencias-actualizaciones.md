@@ -32,7 +32,9 @@ Una sola plataforma gestiona la instancia SaaS (nuestra, en el VPS) y las dedica
 > **Ajuste (T-0012, 2026-11-26; el ADR sigue aceptado).** La implementación del contrato concreta tres cosas, detalladas en [`platform-contract.md`](../architecture/platform-contract.md) y en las fixtures de `contracts/platform/v1/`:
 > - **Envoltorio**: la respuesta HTTP es `{ "contractVersion": 1, "desiredState": "<JWS>" }`; el JWS lleva `alg: EdDSA`, `typ: JWT` y `kid` en la cabecera, y el `kid` también en el payload. `tenants[].ownerActivated` (heartbeat) permite saber cuándo desaparece `owner`, y `tenants[].owner` lleva `email`, `activationCodeHash` y `activationCodeExpiresAt` solo mientras el taller está `PENDING` sin activar. El estado lista **todos** los talleres de la instancia (también `DELETED` y `ADOPTED`).
 > - **Registro**: `POST /v1/register` recibe `{ contractVersion, registrationToken, appVersion?, tenants?: [{ adoptionId, activeUsers? }] }` y devuelve `{ contractVersion, instanceId, instanceKey, tenants: [{ adoptionId, ref }] }` con el `platformRef` de cada taller adoptado (idempotente, ≤ 500). La plataforma no conoce nombre ni email de un adoptado: la instancia usa `tenants[].name` solo al crear un taller y **nunca renombra** uno existente.
-> - **Sin `license` ni `update` reales** todavía: `update` y `registryToken` van a `null` y `license` llegará como campo aditivo (T-0006b).
+> - **Sin `update` real** todavía: `update` y `registryToken` van a `null`.
+>
+> **Ajuste (T-0006, 2026-11-28).** `license` ya va firmado como `{ plan, features }`, con todas las claves del catálogo. `license: null` = sin licencia: la instancia no cambia nada. `state`, `expiresAt`, `graceDays` y `limits` llegan como campos aditivos con T-0014. Detalle en `platform-contract.md`.
 
 - **Respuesta = estado deseado**: un **JWS nuevo en cada heartbeat**, firmado por la plataforma con `alg` fijo **EdDSA** (Ed25519) y `kid`. Cualquier otro `alg` se rechaza. Lleva el `nonce` del heartbeat, `seq` (sube cuando cambia el contenido) e `iat`.
 

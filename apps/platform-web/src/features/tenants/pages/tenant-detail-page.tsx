@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ReauthCancelledError } from '@/features/auth/components/reauth-context'
 import { useIsOwner } from '@/features/auth/hooks/use-is-owner'
+import { LicenseSection } from '@/features/licenses/components/license-section'
 import { enumLabel } from '@/features/instances/model/types'
 import { TenantFormModal } from '@/features/tenants/components/tenant-form-modal'
 import { useTenant, useTenantMutations } from '@/features/tenants/hooks/use-tenants'
@@ -134,6 +135,8 @@ export function TenantDetailPage() {
                 ...(tenant.statusReason ? [{ label: 'Motivo del último cambio de estado', value: tenant.statusReason }] : []),
               ]}
             />
+
+            <LicenseSection target={{ kind: 'tenant', instanceId, tenantId: tid }} />
 
             {editing ? (
               <TenantFormModal

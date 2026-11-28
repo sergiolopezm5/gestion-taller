@@ -15,6 +15,7 @@ const NAV_ITEMS: { to: string; label: string; end?: boolean; roles?: TeamRole[] 
   { to: '/', label: 'Inicio', end: true },
   { to: '/clientes', label: 'Clientes' },
   { to: '/instancias', label: 'Instancias' },
+  { to: '/planes', label: 'Planes' },
   { to: '/equipo', label: 'Equipo', roles: ['OWNER'] },
   { to: '/auditoria', label: 'Auditoría' },
 ]

@@ -129,6 +129,7 @@ model Client {
 
   instances Instance[]
   tenants   ManagedTenant[]
+  licenses  License[]
 
   @@index([taxId])
   @@index([status, createdAt])
@@ -170,6 +171,7 @@ model Instance {
   client  Client?         @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   tenants ManagedTenant[]
   alerts  InstanceAlert[]
+  license License?
 
   @@index([clientId])
   @@index([status, createdAt])
@@ -205,6 +207,7 @@ model ManagedTenant {
 
   instance Instance @relation(fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   client   Client?  @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  license  License?
 
   @@unique([instanceId, adoptionId])
   @@index([instanceId, status])
@@ -233,4 +236,56 @@ model InstanceAlert {
 
   @@index([instanceId, resolvedAt])
   @@index([resolvedAt, createdAt])
+}
+
+enum LicenseScope {
+  /// Un taller de la SaaS.
+  TENANT
+  /// Una instancia dedicada completa.
+  INSTANCE
+}
+
+/// Plan: conjunto de features (y límites guardados, que no se aplican hasta T-0014).
+/// CHECK en SQL: `code` ^[A-Z0-9_]{2,32}$, límites NULL o >= 1. Como mucho uno `isDefault`
+/// (índice único parcial en SQL). Un plan no se borra: se desactiva. `code` es inmutable.
+model Plan {
+  id         String   @id @default(uuid())
+  code       String   @unique
+  name       String
+  /// Subconjunto del catálogo `FEATURES` (src/contract/dto/enums.ts).
+  features   String[] @default([])
+  /// Null = sin límite. No se aplican hasta T-0014.
+  maxUsers   Int?
+  maxTenants Int?
+  active     Boolean  @default(true)
+  /// Plan de la licencia automática al dar de alta una dedicada o un taller.
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  licenses License[]
+}
+
+/// Licencia de una instancia dedicada (INSTANCE) o de un taller de la SaaS (TENANT).
+/// CHECK en SQL: exactamente uno de instanceId/tenantId, según `scope`. Sin borrado.
+model License {
+  id               String       @id @default(uuid())
+  scope            LicenseScope
+  planId           String
+  instanceId       String?      @unique
+  tenantId         String?      @unique
+  /// Siempre el cliente de la instancia o del taller; nunca viene del cliente HTTP.
+  clientId         String
+  /// Mapa `feature -> true|false` encima de las del plan.
+  featureOverrides Json         @default("{}")
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  plan     Plan           @relation(fields: [planId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  instance Instance?      @relation(fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tenant   ManagedTenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  client   Client         @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([planId])
+  @@index([clientId])
 }

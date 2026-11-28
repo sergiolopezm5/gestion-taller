@@ -11,6 +11,7 @@ import { UNAUTHORIZED_MESSAGE } from './guards/instance-auth.guard';
 import {
   buildStableState,
   CONTRACT_VERSION,
+  DesiredLicense,
   stateHash,
   withEnvelope,
 } from './lib/desired-state';
@@ -22,6 +23,25 @@ import { SigningService } from './signing/signing.service';
 const FUTURE_IAT_TOLERANCE_S = 5 * 60;
 const ORIGIN_WINDOW_MS = 5 * 60_000;
 const ROTATION_STALE_MS = 24 * 60 * 60_000;
+
+const LICENSE_SELECT = {
+  select: {
+    featureOverrides: true,
+    plan: { select: { code: true, features: true } },
+  },
+} satisfies { select: Prisma.LicenseSelect };
+
+function toDesiredLicense(
+  license: Prisma.LicenseGetPayload<typeof LICENSE_SELECT> | null,
+): DesiredLicense | null {
+  return license
+    ? {
+        planCode: license.plan.code,
+        planFeatures: license.plan.features,
+        featureOverrides: license.featureOverrides,
+      }
+    : null;
+}
 
 interface Locked {
   id: string;
@@ -85,12 +105,25 @@ export class HeartbeatService {
           ownerActivated: true,
           activationCodeHash: true,
           activationCodeExpiresAt: true,
+          license: LICENSE_SELECT,
         },
       });
+      // Una consulta por entidad (sin N+1), en la misma transacción que los talleres.
+      const instanceLicense =
+        inst.type === 'DEDICATED'
+          ? await tx.license.findUnique({
+              where: { instanceId: inst.id },
+              select: LICENSE_SELECT.select,
+            })
+          : null;
       const stable = buildStableState({
         kid: this.signing.kid,
         instance: { id: inst.id, type: inst.type, status: inst.status },
-        tenants,
+        tenants: tenants.map(({ license, ...tenant }) => ({
+          ...tenant,
+          license: toDesiredLicense(license),
+        })),
+        instanceLicense: toDesiredLicense(instanceLicense),
         rotateKeyPending: inst.keyRotationPending,
       });
       const hash = stateHash(stable);

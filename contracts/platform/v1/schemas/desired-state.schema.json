@@ -23,6 +23,44 @@
     "suspended": {
       "type": "boolean"
     },
+    "license": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "license",
+      "description": "null = sin licencia: la instancia no cambia nada. Los campos desconocidos se ignoran (T-0014 añade state, expiresAt, graceDays y limits).",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "plan": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_]{2,32}$"
+        },
+        "features": {
+          "type": "object",
+          "properties": {
+            "plateLookup": {
+              "type": "boolean"
+            },
+            "aiEstimation": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "plateLookup",
+            "aiEstimation"
+          ],
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        }
+      },
+      "required": [
+        "plan",
+        "features"
+      ],
+      "additionalProperties": true
+    },
     "tenants": {
       "type": "array",
       "items": {
@@ -77,6 +115,44 @@
                 "additionalProperties": true
               }
             ]
+          },
+          "license": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "title": "license",
+            "description": "null = sin licencia: la instancia no cambia nada. Los campos desconocidos se ignoran (T-0014 añade state, expiresAt, graceDays y limits).",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "plan": {
+                "type": "string",
+                "pattern": "^[A-Z0-9_]{2,32}$"
+              },
+              "features": {
+                "type": "object",
+                "properties": {
+                  "plateLookup": {
+                    "type": "boolean"
+                  },
+                  "aiEstimation": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "plateLookup",
+                  "aiEstimation"
+                ],
+                "additionalProperties": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "required": [
+              "plan",
+              "features"
+            ],
+            "additionalProperties": true
           }
         },
         "required": [

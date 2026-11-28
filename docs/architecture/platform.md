@@ -1,6 +1,6 @@
 # Plataforma del proveedor (`apps/platform-*`)
 
-App aparte de la del taller (ADR 0003 y 0004): la usa solo el equipo del proveedor (OWNER y SUPPORT). BD propia (`platform`), sin relación con la BD de los talleres. Tiene el equipo, el acceso con TOTP y la auditoría (T-0004), y clientes, instancias y talleres gestionados con sus estados y secretos de alta (T-0005). Habla con las instancias por el contrato `/v1` (registro, latido y estado deseado firmado, T-0012; [`platform-contract.md`](platform-contract.md)); las licencias llegan en T-0006.
+App aparte de la del taller (ADR 0003 y 0004): la usa solo el equipo del proveedor (OWNER y SUPPORT). BD propia (`platform`), sin relación con la BD de los talleres. Tiene el equipo, el acceso con TOTP y la auditoría (T-0004), y clientes, instancias y talleres gestionados con sus estados y secretos de alta (T-0005). Habla con las instancias por el contrato `/v1` (registro, latido y estado deseado firmado, T-0012; [`platform-contract.md`](platform-contract.md)); planes y licencias con features firmadas (T-0006); límites, caducidad y estados de licencia en T-0014.
 
 Endpoints y modelo, siempre al día: [`platform-api-endpoints.md`](../_generated/platform-api-endpoints.md) y [`platform-data-model.md`](../_generated/platform-data-model.md). Decisiones: `docs/decisions/0003-*` y `0004-*`.
 
@@ -92,6 +92,56 @@ En el VPS la lista blanca ve la IP real (DNAT de iptables).
   - Código de activación (talleres): 120 bits en base32 Crockford con guiones, 7 días, regenerable solo por el OWNER con reauth, solo en `PENDING` y con `ownerActivated=false` (D-036).
 - Las vistas de la API nunca incluyen hashes (`hasRegistrationToken`/`hasActivationCode` y su caducidad). Los textos (DTO) se recortan, tienen longitud máxima y no admiten caracteres de control; el panel los pinta como texto.
 
+## Planes y licencias (T-0006)
+
+Sustituyen a `pnpm tenant:features` cuando la instancia tenga agente (T-0008a).
+
+**Catálogo de features.** Es la constante `FEATURES` de `src/contract/dto/enums.ts` (`plateLookup`, `aiEstimation`, D-031) y es la **única fuente**: un test comprueba que coinciden con el esquema JSON del contrato y con los planes sembrados.
+
+**`Plan`**
+- Campos:
+  - `code`: único, `^[A-Z0-9_]{2,32}$`, **inmutable**; es el que va firmado.
+  - `name`.
+  - `features`: lista del catálogo.
+  - `maxUsers` y `maxTenants`: enteros ≥ 1, o `null` = sin límite. Se guardan, pero **no se aplican hasta T-0014**.
+  - `active`.
+  - `isDefault`: como mucho uno, con un índice único parcial.
+- Planes sembrados por la migración: `BASE` (sin features) y `COMPLETO` (las dos), sin predeterminado.
+- Un plan desactivado queda **congelado**: no se edita, no admite licencias nuevas y ninguna licencia puede pasar a él. Las licencias que ya lo usan siguen igual y se les pueden cambiar las sobrescrituras.
+- El plan predeterminado no se puede desactivar.
+- Cambiar las features de un plan cambia el estado deseado de **todas** las instancias que lo usan: su `seq` sube en el siguiente latido.
+
+**`License`**
+- Campos:
+  - `scope`: `INSTANCE` en una dedicada no borrada; `TENANT` en un taller **de la SaaS** en `PENDING`, `ACTIVE` o `SUSPENDED` y con cliente.
+  - `planId`.
+  - `instanceId` o `tenantId`: exactamente uno, con un `CHECK` según el ámbito.
+  - `clientId`: el del padre, nunca el que manda el cliente.
+  - `featureOverrides`: mapa `feature → true|false`.
+- Hay una licencia por instancia y una por taller.
+- No puede tener licencia:
+  - un `ADOPTED` sin asignar;
+  - un taller de una dedicada, porque manda la licencia de la instancia;
+  - la propia SaaS.
+- Un taller `DELETED` conserva su licencia, pero ya no se puede cambiar.
+
+**Features efectivas** (`src/licensing/lib/features.ts`, una función pura): las del plan, con las sobrescrituras encima. Una clave desconocida se rechaza al guardar y se ignora al calcular. La vista de la API devuelve cada feature con `value` y `source` (`plan` | `override`).
+
+**Licencia automática** (D-075). Se crea al dar de alta una dedicada, al dar de alta un taller SaaS y al asignar un adoptado de la SaaS.
+- Sin `planId`, se usa el plan predeterminado. Si no hay ninguno, no se crea licencia y el panel avisa con "Sin licencia".
+- Un `planId` distinto del predeterminado exige OWNER y TOTP reciente (`assertFreshReauth`, `src/common/reauth.ts`). SUPPORT solo puede dar de alta con el predeterminado.
+- Se audita como `license.created` con `automatic: true`.
+
+**Estado firmado:** el campo `license` de [`platform-contract.md`](platform-contract.md#post-v1heartbeat). Sin licencia, `null`: la instancia no cambia nada.
+
+**Panel**
+- `/planes`.
+- Sección "Licencia" en la ficha de una dedicada y en la de un taller SaaS: plan, cada feature con su origen, y las acciones de crear, cambiar de plan y sobrescribir (Heredar/Activar/Desactivar), con motivo y TOTP.
+- Selector de plan en las tres altas.
+- Tarjeta "Sin licencia" en Inicio (`withoutLicense`): cuenta las dedicadas no borradas y los talleres SaaS que pueden tener licencia y no la tienen.
+
+> **Antes de activar el agente en el taller de producción** (D-072): la plataforma no importa su `plateLookupAllowed`. El OWNER asigna el taller adoptado a su cliente y le crea una licencia con las features que ya usa. Si hay un plan predeterminado, la asignación crea la licencia con ese plan: hay que elegir el plan correcto en el selector.
+
 ## Vistas del panel del contrato v1 (T-0013)
 
 `apps/platform-web` pinta lo que la plataforma ya recibe de las instancias. Todo lo que envía una instancia (estado reportado, `detail` de las alertas, versiones, ids de despliegue, nombres de los talleres adoptados, enums que el panel aún no conoce) se pinta **como texto** con React: nunca como HTML ni dentro de un enlace (SEC-20, con test de textos hostiles). Un valor de enum desconocido se muestra tal cual en tono neutro (compatibilidad hacia delante del contrato); un valor de tipo inesperado se muestra como "—" en vez de romper la ficha (D-070).
@@ -117,6 +167,9 @@ Qué exige cada acción: la tabla de [Roles](#roles). Rotar y revocar la clave s
 | Alta de la instancia SaaS; suspender, reactivar y dar de baja (clientes, instancias, talleres); regenerar el código de activación | sí, con TOTP reciente (5 min) | no |
 | Ver alertas y resolverlas; asignar nombre y cliente a un taller adoptado (`/instances/:id/alerts`, `.../tenants/:tid/assign`) | sí | sí |
 | Marcar rotación de clave y revocar la clave de una instancia (`/instances/:id/key/rotation`, `.../key/revoke`) | sí, con TOTP reciente (5 min) | no |
+| Ver planes y licencias (`GET /plans`, `.../license`) | sí | sí |
+| Crear, editar, desactivar y reactivar planes y marcar el predeterminado; crear y cambiar licencias y sobrescrituras (`/plans`, `PUT .../license`) | sí, con TOTP reciente (5 min) | no |
+| Dar de alta una dedicada o un taller, o asignar un adoptado, con licencia automática | con cualquier plan (un plan distinto del predeterminado pide TOTP reciente) | solo con el plan predeterminado |
 | Ver auditoría (`GET /audit`) | sí | sí |
 | Ver el equipo (`GET /team`) | sí | no |
 | Alta, rol, desactivar/reactivar (también desbloquea), reset 2FA, revocar sesiones | sí, con TOTP reciente (5 min) | no |
@@ -154,7 +207,7 @@ Todo bajo `/api` en el proxy (la API no lleva prefijo). Cookie `__Host-platform_
 
 ## Rol `platform_runtime` y auditoría
 
-La migración inicial crea `platform_runtime` (NOLOGIN) con `SELECT, INSERT` solo en `AuditEvent` y `SELECT`/`INSERT`/`UPDATE` (por columnas) en `TeamUser` y `TeamSession` y `DELETE` solo en `TeamSession`, sin `TRUNCATE` ni DDL. `Client`, `Instance` y `ManagedTenant` (T-0005) tienen `SELECT`/`INSERT` y `UPDATE` solo de las columnas que escribe el panel: sin `id`, `createdAt`, `platformRef`, `adoptionId`, `ownerEmail`, `type` ni `instanceId`; T-0012 concede, columna a columna, las de clave y latido (`keyHash`, `previousKey*`, `keyRotation*`, `lastContact*`, `lastReportedState`, `desiredSeq`, `desiredStateHash`, `currentVersion`) y, en el taller, `clientId`, `ownerActivated`, `reportedActiveUsers`, `reportedAt` y `reportedFeatures`; `InstanceAlert` solo admite `SELECT`, `INSERT` y `UPDATE(resolvedAt)`; sin `DELETE` ni `TRUNCATE` (borrado lógico, D-026). `UPDATE` es **por columnas** y excluye `id`, `createdAt`, `email`, `tokenHmac`, `userId`..., y las claves foráneas de la auditoría son `ON UPDATE/DELETE RESTRICT`: no se puede reescribir el id de un usuario ni arrastrar la auditoría. El dueño de las tablas es el rol de migración. `platform-migrate` ejecuta `prisma migrate deploy` y `prisma/scripts/grant-runtime-login.cjs`, que da `LOGIN` y la clave de `PLATFORM_RUNTIME_DB_PASSWORD`. La API se conecta siempre como `platform_runtime`, así que una inyección o un bug no pueden alterar la auditoría.
+La migración inicial crea `platform_runtime` (NOLOGIN) con `SELECT, INSERT` solo en `AuditEvent` y `SELECT`/`INSERT`/`UPDATE` (por columnas) en `TeamUser` y `TeamSession` y `DELETE` solo en `TeamSession`, sin `TRUNCATE` ni DDL. `Client`, `Instance` y `ManagedTenant` (T-0005) tienen `SELECT`/`INSERT` y `UPDATE` solo de las columnas que escribe el panel: sin `id`, `createdAt`, `platformRef`, `adoptionId`, `ownerEmail`, `type` ni `instanceId`; T-0012 concede, columna a columna, las de clave y latido (`keyHash`, `previousKey*`, `keyRotation*`, `lastContact*`, `lastReportedState`, `desiredSeq`, `desiredStateHash`, `currentVersion`) y, en el taller, `clientId`, `ownerActivated`, `reportedActiveUsers`, `reportedAt` y `reportedFeatures`; `InstanceAlert` solo admite `SELECT`, `INSERT` y `UPDATE(resolvedAt)`; `Plan` (T-0006) admite `UPDATE` de `name`, `features`, `maxUsers`, `maxTenants`, `active`, `isDefault` y `updatedAt` (nunca de `code`), y `License` solo de `planId`, `featureOverrides` y `updatedAt` (nunca de `scope`, `instanceId`, `tenantId` ni `clientId`); sin `DELETE` ni `TRUNCATE` (borrado lógico, D-026). `UPDATE` es **por columnas** y excluye `id`, `createdAt`, `email`, `tokenHmac`, `userId`..., y las claves foráneas de la auditoría son `ON UPDATE/DELETE RESTRICT`: no se puede reescribir el id de un usuario ni arrastrar la auditoría. El dueño de las tablas es el rol de migración. `platform-migrate` ejecuta `prisma migrate deploy` y `prisma/scripts/grant-runtime-login.cjs`, que da `LOGIN` y la clave de `PLATFORM_RUNTIME_DB_PASSWORD`. La API se conecta siempre como `platform_runtime`, así que una inyección o un bug no pueden alterar la auditoría.
 
 `AuditService.record()` filtra secretos (claves tipo password, hash, token, secret, totp, recovery...) y se ejecuta en la misma transacción que el cambio. Se auditan: altas, ediciones (antes/después), transiciones con motivo y emisión de secretos (sin el secreto, solo `expiresAt`) de clientes, instancias y talleres; login correcto y fallido, alta y baja de TOTP, uso de códigos de recuperación, cambios de contraseña, reauth, cambios del equipo, revocación de sesiones y el alta de OWNER por CLI. Los textos que vienen del cliente (email intentado, user-agent) se tratan como no confiables: la UI los pinta solo como texto.
 

@@ -48,4 +48,13 @@ export const queryKeys = {
     list: (instanceId: string, filters: InventoryFilters) => ['tenants', 'list', instanceId, filters] as const,
     detail: (instanceId: string, id: string) => ['tenants', 'detail', instanceId, id] as const,
   },
+  plans: {
+    all: ['plans'] as const,
+    list: () => ['plans', 'list'] as const,
+  },
+  licenses: {
+    all: ['licenses'] as const,
+    instance: (instanceId: string) => ['licenses', 'instance', instanceId] as const,
+    tenant: (instanceId: string, id: string) => ['licenses', 'tenant', instanceId, id] as const,
+  },
 }

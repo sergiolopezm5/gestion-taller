@@ -24,7 +24,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0009 | 2026-11-25 | F4 | E-01 | feature | P1 | Actualizador en el host | borrador | `F4-lanzamiento/E-01-plataforma/T-0009-actualizador-host/` |
 | T-0008 | 2026-11-25 | F4 | E-01 | feature | P1 | Agente de instancia en la app del taller | borrador | `F4-lanzamiento/E-01-plataforma/T-0008-agente-instancia/` |
 | T-0007 | 2026-11-25 | F4 | E-01 | chore | P1 | Publicación de releases: imágenes y catálogo de versiones | borrador | `F4-lanzamiento/E-01-plataforma/T-0007-publicacion-releases/` |
-| T-0006 | 2026-11-25 | F4 | E-01 | feature | P1 | Planes y features de plan (licencia firmada con features) | preparado | `F4-lanzamiento/E-01-plataforma/T-0006-planes-licencias-limites/` |
+| T-0006 | 2026-11-25 | F4 | E-01 | feature | P1 | Planes y features de plan (licencia firmada con features) | hecho | `F4-lanzamiento/E-01-plataforma/T-0006-planes-licencias-limites/` |
 | T-0005 | 2026-11-25 | F4 | E-01 | feature | P1 | Clientes, instancias y talleres gestionados (modelo, estados y panel) | hecho | `F4-lanzamiento/E-01-plataforma/T-0005-gestion-instancias/` |
 | T-0004 | 2026-11-25 | F4 | E-01 | feature | P1 | Esqueleto de la plataforma | hecho | `F4-lanzamiento/E-01-plataforma/T-0004-esqueleto-plataforma/` |
 | T-0003 | 2026-11-25 | F4 | E-01 | docs | P1 | Diseñar la plataforma de gestión de clientes, licencias y actualizaciones | hecho | `F4-lanzamiento/E-01-plataforma/T-0003-diseno-plataforma/` |

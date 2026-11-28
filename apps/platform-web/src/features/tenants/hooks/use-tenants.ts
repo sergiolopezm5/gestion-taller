@@ -30,7 +30,11 @@ export function useTenantMutations() {
   const { withReauth } = useReauth()
   const onSuccess = () => invalidateInventory(queryClient)
 
-  const create = useMutation({ mutationFn: createTenant, gcTime: 0, onSuccess })
+  const create = useMutation({
+    mutationFn: (input: Parameters<typeof createTenant>[0]) => withReauth(() => createTenant(input)),
+    gcTime: 0,
+    onSuccess,
+  })
   const rename = useMutation({ mutationFn: renameTenant, onSuccess })
   const regenerateCode = useMutation({
     mutationFn: (input: Parameters<typeof regenerateActivationCode>[0]) => withReauth(() => regenerateActivationCode(input)),
@@ -41,6 +45,9 @@ export function useTenantMutations() {
     mutationFn: (input: Parameters<typeof transitionTenant>[0]) => withReauth(() => transitionTenant(input)),
     onSuccess,
   })
-  const assign = useMutation({ mutationFn: assignTenant, onSuccess })
+  const assign = useMutation({
+    mutationFn: (input: Parameters<typeof assignTenant>[0]) => withReauth(() => assignTenant(input)),
+    onSuccess,
+  })
   return { create, rename, regenerateCode, transition, assign }
 }

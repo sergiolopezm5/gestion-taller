@@ -10,7 +10,7 @@
 | Pagos / suscripción | Futuro: vinculados al tenant | No aplica (licencia o contrato aparte) |
 | Plataforma (ADR 0003) | Gestiona la instancia SaaS y sus tenants | Gestiona la instancia (alta, features, suspensión, versión). La plataforma no se instala en el cliente |
 | Actualizaciones | El proveedor las lanza desde la plataforma | La plataforma asigna la versión objetivo y el SUPERADMIN la aplica desde la vista de actualizaciones en un plazo (7 días); si vence, la aplica sola el `updater` en la ventana nocturna; el proveedor puede forzarla. Soporte N-2 (D-022, D-023, D-033, ADR 0004) |
-| Licencia | Por taller, firmada por la plataforma | Por instancia, firmada por la plataforma; sin contacto: aviso a los 7 días y solo lectura a los 30 (D-021, ADR 0004) |
+| Licencia | Por taller, firmada por la plataforma (`tenants[].license`: plan + features efectivas, T-0006) | Por instancia, firmada por la plataforma (`license` arriba, T-0006); sin contacto: aviso a los 7 días y solo lectura a los 30 (D-021, ADR 0004) |
 | Integraciones externas (IA, matrícula, iCloud) | Activas según el plan | Opcionales; con la instalación offline deben degradarse sin romper nada |
 | TLS / dominio | Dominio propio + certificado | Dominio del cliente, o LAN con HTTP o certificado propio |
 | Backups | Los hace el proveedor | Instalador o cliente (`scripts/production/backup-db.sh`) |

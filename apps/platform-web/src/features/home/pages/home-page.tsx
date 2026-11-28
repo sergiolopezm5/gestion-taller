@@ -71,6 +71,39 @@ function AttentionCard({ title, count, emptyText, text }: { title: string; count
   )
 }
 
+function WithoutLicenseCard({ dedicated, saas }: { dedicated: number; saas: number }) {
+  const total = dedicated + saas
+  return (
+    <section
+      aria-label="Sin licencia"
+      className={cn('space-y-2 rounded-surface border bg-card p-4 shadow-card', total > 0 && 'border-warning/50 bg-warning/5')}
+    >
+      <h2 className="text-base font-semibold">
+        <Link to="/instancias" className="text-primary hover:underline">
+          Sin licencia
+        </Link>
+      </h2>
+      {total > 0 ? (
+        <ul className="space-y-1 text-sm">
+          <li className="flex items-baseline gap-2">
+            <span className="text-2xl font-semibold tabular-nums text-warning">{dedicated}</span>
+            <span className="text-muted-foreground">instancias dedicadas sin licencia</span>
+          </li>
+          <li className="flex items-baseline gap-2">
+            <span className="text-2xl font-semibold tabular-nums text-warning">{saas}</span>
+            <span className="text-muted-foreground">talleres de la SaaS sin licencia</span>
+          </li>
+        </ul>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <StatusBadge meta={{ label: 'Todo en orden', tone: 'success' }} />
+          <span>Todas las instancias dedicadas y los talleres activos tienen licencia.</span>
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function HomePage() {
   const query = useOverview()
   const data = query.data
@@ -80,7 +113,7 @@ export function HomePage() {
       <QueryBoundary query={query}>
         {data ? (
           <div className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-3">
               <AttentionCard
                 title="Sin contacto"
                 count={data.instancesWithoutContact ?? 0}
@@ -92,6 +125,10 @@ export function HomePage() {
                 count={data.openAlerts ?? 0}
                 text="alertas de instancias por revisar"
                 emptyText="No hay alertas abiertas."
+              />
+              <WithoutLicenseCard
+                dedicated={data.withoutLicense?.dedicatedInstances ?? 0}
+                saas={data.withoutLicense?.saasTenants ?? 0}
               />
             </div>
             <div className="grid gap-4 md:grid-cols-3">

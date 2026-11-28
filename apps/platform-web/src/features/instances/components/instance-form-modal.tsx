@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react'
+import { useIsOwner } from '@/features/auth/hooks/use-is-owner'
 import { ClientSelect } from '@/features/clients/components/client-select'
 import { isValidUpdateWindow, type Instance } from '@/features/instances/model/types'
+import { PlanSelect } from '@/features/plans/components/plan-select'
+import { usePlanChoice } from '@/features/plans/hooks/use-plan-choice'
 import { FormField } from '@/shared/ui/form-field'
 import { FormModal } from '@/shared/ui/form-modal'
 
@@ -12,6 +15,8 @@ export type InstanceFormValues = {
   timezone: string
   updateDeadlineDays: number
   updateWindow: string
+  /** Solo en la dedicada y solo si hay que enviarlo. */
+  planId?: string
 }
 
 const TITLE: Record<InstanceFormMode, string> = {
@@ -45,6 +50,8 @@ export function InstanceFormModal({
   const [clientId, setClientId] = useState('')
   const [timezone, setTimezone] = useState(instance?.timezone ?? 'Europe/Madrid')
   const [days, setDays] = useState(String(instance?.updateDeadlineDays ?? 7))
+  const isOwner = useIsOwner()
+  const plan = usePlanChoice(isOwner)
   const [window, setWindow] = useState(instance?.updateWindow ?? '03:00-05:00')
 
   const daysNumber = Number(days)
@@ -59,6 +66,7 @@ export function InstanceFormModal({
       timezone: timezone.trim(),
       updateDeadlineDays: daysNumber,
       updateWindow: window.trim(),
+      ...(mode === 'dedicated' && plan.planId ? { planId: plan.planId } : {}),
     })
   }
 
@@ -86,6 +94,18 @@ export function InstanceFormModal({
       <form id="instance-form" onSubmit={handleSubmit} className="space-y-4">
         <FormField id="instance-name" label="Nombre" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
         {mode === 'dedicated' ? <ClientSelect id="instance-client" value={clientId} onChange={setClientId} /> : null}
+        {mode === 'dedicated' ? (
+          <PlanSelect
+            id="instance-plan"
+            value={plan.value}
+            onChange={plan.setValue}
+            plans={plan.activePlans}
+            defaultPlan={plan.defaultPlan}
+            loading={plan.query.isPending}
+            failed={plan.query.isError}
+            isOwner={isOwner}
+          />
+        ) : null}
         <FormField
           id="instance-timezone"
           label="Zona horaria"

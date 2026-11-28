@@ -45,7 +45,7 @@ describe('ninguna respuesta filtra hashes ni secretos (Postgres real)', () => {
   });
 
   async function run(
-    method: 'get' | 'post' | 'patch',
+    method: 'get' | 'post' | 'patch' | 'put',
     path: string,
     user: TestUser,
     opts: {
@@ -251,6 +251,92 @@ describe('ninguna respuesta filtra hashes ni secretos (Postgres real)', () => {
         expect([e.action, dump.includes(secret)]).toEqual([e.action, false]);
       for (const h of hashes)
         expect([e.action, dump.includes(h)]).toEqual([e.action, false]);
+    }
+  });
+
+  it('planes y licencias: ninguna respuesta ni auditoría lleva hashes, claves ni JWS', async () => {
+    const o = t.owner;
+    const client = (await run('post', '/clients', o, { body: { name: 'C' } }))
+      .body;
+    const ded = await run('post', '/instances', o, {
+      body: { name: 'Norte', clientId: client.id },
+      secret: true,
+    });
+    const dedId = ded.body.instance.id;
+    const saasId = (
+      await run('post', '/instances/saas', o, { body: { name: 'Nube' } })
+    ).body.instance.id;
+    const tn = await run('post', `/instances/${saasId}/tenants`, o, {
+      body: { name: 'T', clientId: client.id, ownerEmail: 'a@x.es' },
+      secret: true,
+    });
+    const tnId = tn.body.tenant.id;
+    const plans = (await run('get', '/plans', o)).body;
+    const comp = plans.find((p: any) => p.code === 'COMPLETO');
+    const created = await run('post', '/plans', o, {
+      body: { code: 'NS_1', name: 'Plan NS', features: ['plateLookup'] },
+    });
+    expect(created.status).toBe(201);
+    await run('get', `/plans/${comp.id}`, t.support);
+    await run('patch', `/plans/${created.body.id}`, o, {
+      body: { name: 'Otro' },
+    });
+    await run('post', `/plans/${created.body.id}/deactivate`, o);
+    await run('post', `/plans/${created.body.id}/reactivate`, o);
+    const lic = {
+      planId: comp.id,
+      featureOverrides: { aiEstimation: false },
+      reason: 'prueba',
+    };
+    const a = await run('put', `/instances/${dedId}/license`, o, { body: lic });
+    const b = await run(
+      'put',
+      `/instances/${saasId}/tenants/${tnId}/license`,
+      o,
+      { body: lic },
+    );
+    expect([a.status, b.status]).toEqual([200, 200]);
+    await run('put', `/instances/${saasId}/license`, o, { body: lic }); // 409
+    for (const u of [t.support, o]) {
+      await run('get', `/instances/${dedId}/license`, u);
+      await run('get', `/instances/${saasId}/tenants/${tnId}/license`, u);
+      await run('get', '/overview', u);
+    }
+    const mine = seen.filter((x) => /\/license|\/plans/.test(x.label));
+    expect(mine.length).toBeGreaterThanOrEqual(10);
+    for (const r of mine) {
+      const keys = allKeys(r.body);
+      expect([
+        r.label,
+        keys.filter((k) => /hash|secret|jws|token/i.test(k)),
+      ]).toEqual([r.label, []]);
+      const dump = JSON.stringify(r.body ?? null);
+      expect([r.label, /eyJ[A-Za-z0-9_-]{10,}\./.test(dump)]).toEqual([
+        r.label,
+        false,
+      ]);
+      for (const s of secrets)
+        expect([r.label, dump.includes(s)]).toEqual([r.label, false]);
+    }
+    const events = await db.auditEvent.findMany({
+      where: {
+        OR: [
+          { action: { startsWith: 'plan.' } },
+          { action: { startsWith: 'license.' } },
+        ],
+      },
+    });
+    expect(events.length).toBeGreaterThanOrEqual(5);
+    for (const e of events) {
+      const dump = JSON.stringify([e.before, e.after]);
+      expect([
+        e.action,
+        allKeys([e.before, e.after]).filter((k) =>
+          /hash|secret|token|key$/i.test(k),
+        ),
+      ]).toEqual([e.action, []]);
+      for (const s of secrets)
+        expect([e.action, dump.includes(s)]).toEqual([e.action, false]);
     }
   });
 

@@ -52,9 +52,11 @@ export type DedicatedInstanceInput = {
   timezone?: string
   updateDeadlineDays?: number
   updateWindow?: string
+  /** Solo se envía si es OWNER o distinto del predeterminado. */
+  planId?: string
 }
 
-export type SaasInstanceInput = Omit<DedicatedInstanceInput, 'clientId'>
+export type SaasInstanceInput = Omit<DedicatedInstanceInput, 'clientId' | 'planId'>
 
 export type InstanceEditInput = {
   name?: string
@@ -63,7 +65,8 @@ export type InstanceEditInput = {
   updateWindow?: string
 }
 
-export type InstanceCreated = { instance: Instance; secret?: string }
+export type CreatedLicense = { id: string; planCode: string } | null
+export type InstanceCreated = { instance: Instance; secret?: string; license?: CreatedLicense }
 export type SecretResult = { secret: string; expiresAt: string }
 export type KeyRevokeResult = SecretResult & { instance: Instance }
 export type KeyRevokeInput = { reason: string; confirmName?: string }

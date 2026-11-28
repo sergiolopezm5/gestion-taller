@@ -143,7 +143,7 @@ Mismo design system que la app del taller, en español. Se sirve en un host de a
   - `UpdateRun`: historial de actualizaciones.
 - **`tenant:create` / `tenant:features`:** se niegan en `dedicated` siempre, y en `saas` si existe `PlatformLink`. Quedan para desarrollo y para el SaaS antes de vincularlo.
 - **`plateLookupAllowed`:** con el agente activo, la fuente es la licencia firmada (también para `aiEstimation`). La columna queda como espejo y se retira más adelante. `plateLookupEnabled` no cambia.
-- **Adopción del taller en producción:** en el registro, la instancia anuncia sus tenants con identificadores de adopción aleatorios; el equipo los asigna a un cliente; el `plateLookupAllowed` actual se importa como sobrescritura. Nada cambia para el taller.
+- **Adopción del taller en producción:** en el registro, la instancia anuncia sus tenants con identificadores de adopción aleatorios; el equipo los asigna a un cliente; el `plateLookupAllowed` actual **no se importa** (D-072, T-0006): el OWNER crea la licencia con las features que ya tiene, y mientras `license: null` la instancia conserva lo local. Nada cambia para el taller.
 - **Solo lectura:** guard global `423 LICENSE_READ_ONLY` con `@AllowWhenReadOnly` (login, activación, health, agente, "Actualizar ahora"). Cubre también jobs y sincronización CalDAV. Fichar también se bloquea (D-034). En el front, banner y botones de escritura desactivados mediante un hook común.
 - **Aislamiento SaaS** (D-040): la licencia va por taller; ningún endpoint devuelve el JWS ni `PlatformLink`; vista y banners filtrados por el tenant del JWT.
 - **Listener interno** para el updater en un puerto aparte, no publicado; nginx bloquea `/api/internal/` (D-039).

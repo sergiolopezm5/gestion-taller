@@ -107,7 +107,7 @@ export function InstancesPage() {
         setMode(null)
         navigate(`/instancias/${result.instance.id}`)
       } else {
-        const result = await createDedicated.mutateAsync({ ...common, clientId: values.clientId })
+        const result = await createDedicated.mutateAsync({ ...common, clientId: values.clientId, planId: values.planId })
         setMode(null)
         // El secreto solo vive en el estado local: se vacía la caché de la mutación.
         createDedicated.reset()

@@ -7,6 +7,7 @@ export function invalidateInventory(queryClient: QueryClient) {
     queryClient.invalidateQueries({ queryKey: queryKeys.clients.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.instances.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.tenants.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.licenses.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.overview.all }),
   ])
 }

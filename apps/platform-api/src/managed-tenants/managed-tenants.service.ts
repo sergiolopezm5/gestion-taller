@@ -11,6 +11,7 @@ import { AuthContext } from '../common/auth-context';
 import { pageArgs, pageResult } from '../common/dto/pagination.dto';
 import { RequestMeta } from '../common/http/request-meta';
 import { lockActiveClient } from '../clients/lib/lock-client';
+import { createAutomaticLicense } from '../licenses/lib/create-license';
 import { issueActivationCode } from '../lifecycle/secrets';
 import { assertAssignable, assertTransition } from '../lifecycle/transitions';
 import { PrismaService } from '../prisma/prisma.service';
@@ -152,9 +153,23 @@ export class ManagedTenantsService {
         },
         tx,
       );
-      return created;
+      // Licencia automática (plan elegido o predeterminado) en la misma transacción.
+      const license = await createAutomaticLicense(tx, {
+        actor,
+        meta,
+        audit: this.audit,
+        scope: 'TENANT',
+        targetId: created.id,
+        clientId: dto.clientId,
+        planId: dto.planId,
+      });
+      return { created, license };
     });
-    return { tenant: toView(row), secret: code.secret };
+    return {
+      tenant: toView(row.created),
+      secret: code.secret,
+      license: row.license,
+    };
   }
 
   async update(
@@ -266,12 +281,28 @@ export class ManagedTenantsService {
         },
         tx,
       );
-      return toView(
-        await tx.managedTenant.findUniqueOrThrow({
-          where: { id },
-          select: VIEW,
-        }),
-      );
+      // Solo en la SaaS: en una dedicada manda la licencia de la instancia.
+      const license =
+        instance.type === 'SAAS'
+          ? await createAutomaticLicense(tx, {
+              actor,
+              meta,
+              audit: this.audit,
+              scope: 'TENANT',
+              targetId: id,
+              clientId: dto.clientId,
+              planId: dto.planId,
+            })
+          : null;
+      return {
+        ...toView(
+          await tx.managedTenant.findUniqueOrThrow({
+            where: { id },
+            select: VIEW,
+          }),
+        ),
+        license,
+      };
     });
   }
 

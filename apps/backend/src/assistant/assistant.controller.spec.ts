@@ -5,11 +5,12 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ROLES_KEY } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
-import { AssistantRateLimitInterceptor } from './assistant-rate-limit.interceptor';
+import { AssistantErrorsFilter } from './assistant-errors.filter';
 import { AssistantController } from './assistant.controller';
 import {
   CreateDraftDto,
   ListDraftsQueryDto,
+  RedictateDraftDto,
   RejectDraftDto,
   UpdateAssistantSettingsDto,
   UpdateDraftDto,
@@ -29,6 +30,7 @@ const ONLY_ADMINS: Role[] = ['ADMIN', 'SUPERADMIN'];
 const MATRIX: [handler: keyof AssistantController, allowed: Role[]][] = [
   ['capabilities', EVERYONE],
   ['createDraft', EVERYONE],
+  ['redictate', EVERYONE],
   ['listDrafts', EVERYONE],
   ['getDraft', EVERYONE],
   ['updateDraft', EVERYONE],
@@ -38,6 +40,7 @@ const MATRIX: [handler: keyof AssistantController, allowed: Role[]][] = [
   ['reject', ONLY_ADMINS],
   ['getSettings', ONLY_ADMINS],
   ['updateSettings', ONLY_ADMINS],
+  ['testSettings', ONLY_ADMINS],
 ];
 
 function contextFor(
@@ -79,15 +82,36 @@ describe('AssistantController · guards y roles', () => {
     }
   });
 
-  it('solo POST /drafts lleva el limitador', () => {
+  it('el limitador ya no es un interceptor: lo adquiere el servicio tras validar', () => {
     const proto = AssistantController.prototype as any;
     for (const [name] of MATRIX) {
       const interceptors: unknown[] =
         Reflect.getMetadata('__interceptors__', proto[name]) ?? [];
+      expect(
+        interceptors.some(
+          (i) => (i as any)?.name === 'AssistantRateLimitInterceptor',
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it('solo las rutas con audio llevan el interceptor de fichero y las que limitan, el filtro 413/429', () => {
+    const proto = AssistantController.prototype as any;
+    const withFilter = ['createDraft', 'redictate', 'testSettings'];
+    for (const [name] of MATRIX) {
+      const interceptors: unknown[] =
+        Reflect.getMetadata('__interceptors__', proto[name]) ?? [];
+      const filters: unknown[] =
+        Reflect.getMetadata('__exceptionFilters__', proto[name]) ?? [];
       expect({
         name,
-        limited: interceptors.includes(AssistantRateLimitInterceptor),
-      }).toEqual({ name, limited: name === 'createDraft' });
+        upload: interceptors.length > 0,
+        filter: filters.includes(AssistantErrorsFilter),
+      }).toEqual({
+        name,
+        upload: name === 'createDraft' || name === 'redictate',
+        filter: withFilter.includes(name),
+      });
     }
   });
 
@@ -136,9 +160,13 @@ describe('AssistantController · validación de entrada (400)', () => {
     await expect(run(CreateDraftDto, { text: 123 })).rejects.toMatchObject({
       status: 400,
     });
-    await expect(run(CreateDraftDto, {})).rejects.toMatchObject({
-      status: 400,
-    });
+    // Sin texto es válido para el DTO (en multipart llega el audio); el servicio exige uno de los dos.
+    await expect(run(CreateDraftDto, {})).resolves.toBeInstanceOf(
+      CreateDraftDto,
+    );
+    await expect(
+      run(CreateDraftDto, { contextWorkOrderId: 'no-uuid' }),
+    ).rejects.toMatchObject({ status: 400 });
     await expect(
       run(CreateDraftDto, { text: 'ok', contextWorkOrderId: 'no-uuid' }),
     ).rejects.toMatchObject({ status: 400 });
@@ -155,6 +183,31 @@ describe('AssistantController · validación de entrada (400)', () => {
       status: 'APPLIED',
     });
     expect(dto).toEqual({ text: 'para fichaje' });
+  });
+
+  it('redictate: revision entera >=0 (también como cadena del multipart) y texto <=1000', async () => {
+    await expect(run(RedictateDraftDto, {})).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(
+      run(RedictateDraftDto, { revision: -1 }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      run(RedictateDraftDto, { revision: 'abc' }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      run(RedictateDraftDto, { revision: 0, text: 'a'.repeat(1001) }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(run(RedictateDraftDto, { revision: '3' })).resolves.toEqual({
+      revision: 3,
+    });
+    const dto: any = await run(RedictateDraftDto, {
+      revision: 1,
+      text: 'dos horas',
+      status: 'APPLIED',
+      tenantId: 'otro',
+    });
+    expect(dto).toEqual({ revision: 1, text: 'dos horas' });
   });
 
   it('update: revision obligatoria y entera >=0, ids uuid, máximo 10 acciones', async () => {

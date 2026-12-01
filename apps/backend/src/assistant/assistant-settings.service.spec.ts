@@ -8,6 +8,35 @@ import { ASSISTANT_ACTION_TYPES } from './lib/assistant.types';
 const TENANT = 'tenant-1';
 const API_KEY = 'sk-super-secreta-1234567890abcd';
 
+const AI_GROQ = {
+  provider: 'OPENAI_COMPATIBLE',
+  apiKey: 'groq-ai-key',
+  model: 'm',
+  baseUrl: 'https://api.groq.com/openai/v1',
+};
+const AI_OTHER = {
+  provider: 'OPENAI_COMPATIBLE',
+  apiKey: 'otra',
+  model: 'm',
+  baseUrl: 'https://llm.example.org/v1',
+};
+
+/** Ajustes con la feature y la clave propia cifrada, como las guarda `update`. */
+function withKey(extra: Record<string, unknown> = {}) {
+  const crypto = new CredentialCryptoService({
+    get: () => 'a'.repeat(64),
+    getOrThrow: () => 'a'.repeat(64),
+  } as unknown as ConfigService);
+  const enc = crypto.encrypt(API_KEY);
+  return {
+    voiceAiAllowed: true,
+    voiceSttApiKeyEncrypted: enc.encryptedPassword,
+    voiceSttApiKeyIv: enc.credentialIv,
+    voiceSttApiKeyAuthTag: enc.credentialAuthTag,
+    ...extra,
+  };
+}
+
 function build(initial: Record<string, unknown> | null = null) {
   let row: Record<string, any> | null = initial ? { ...initial } : null;
   const prisma = {
@@ -26,9 +55,18 @@ function build(initial: Record<string, unknown> | null = null) {
   const registry = new AssistantApplierRegistry(
     {} as any,
     { startOwn: jest.fn(), stopEntry: jest.fn() } as any,
+    {} as any,
+    {} as any,
+    {} as any,
   );
-  const service = new AssistantSettingsService(prisma as any, crypto, registry);
-  return { service, prisma, crypto, registry, stored: () => row };
+  const aiSettings = { resolve: jest.fn().mockResolvedValue(null) };
+  const service = new AssistantSettingsService(
+    prisma as any,
+    crypto,
+    registry,
+    aiSettings as any,
+  );
+  return { service, prisma, crypto, registry, aiSettings, stored: () => row };
 }
 
 describe('AssistantSettingsService', () => {
@@ -132,26 +170,49 @@ describe('AssistantSettingsService', () => {
       expect(caps.stt.configured).toBeNull();
     });
 
-    it('con voiceAiAllowed ya no falta PLAN, y el STT sigue siendo BROWSER aunque haya otro configurado', async () => {
-      const { service } = build({
-        voiceAiAllowed: true,
-        voiceSttProvider: 'OPENAI',
-        voiceSttApiKeyEncrypted: 'x',
-      });
+    it('con voiceAiAllowed y un proveedor con clave propia: efectivo = el elegido, sin STT_KEY', async () => {
+      const { service, aiSettings } = build(
+        withKey({ voiceSttProvider: 'OPENAI' }),
+      );
+      aiSettings.resolve.mockResolvedValue(AI_OTHER);
       const caps = await service.getCapabilities(TENANT, Role.ADMIN);
-      expect(caps.missing).not.toContain('PLAN');
-      expect(caps.missing).not.toContain('STT_KEY');
-      expect(caps.stt).toEqual({ effective: 'BROWSER', configured: 'OPENAI' });
+      expect(caps.missing).toEqual([]);
+      expect(caps.stt).toEqual({ effective: 'OPENAI', configured: 'OPENAI' });
     });
 
-    it('proveedor en la nube sin clave: missing incluye STT_KEY', async () => {
-      const { service } = build({
+    it('proveedor en la nube sin clave: missing incluye STT_KEY y no cambia solo al navegador', async () => {
+      const { service, aiSettings } = build({
         voiceAiAllowed: true,
         voiceSttProvider: 'OPENAI',
       });
-      expect(
-        (await service.getCapabilities(TENANT, Role.ADMIN)).missing,
-      ).toEqual(['STT_KEY']);
+      aiSettings.resolve.mockResolvedValue(AI_OTHER);
+      const caps = await service.getCapabilities(TENANT, Role.ADMIN);
+      expect(caps.missing).toEqual(['STT_KEY']);
+      expect(caps.stt.effective).toBe('OPENAI');
+    });
+
+    it('sin la feature solo falta PLAN, aunque haya un proveedor de nube guardado', async () => {
+      const { service } = build({
+        voiceAiAllowed: false,
+        voiceSttProvider: 'GEMINI',
+      });
+      const caps = await service.getCapabilities(TENANT, Role.ADMIN);
+      expect(caps.missing).toEqual(['PLAN']);
+      expect(caps.stt).toEqual({ effective: 'BROWSER', configured: 'GEMINI' });
+    });
+
+    it('con la feature y sin LLM: AI_CONFIG; sin ajuste elegido y sin clave: también STT_KEY (Groq)', async () => {
+      const { service } = build({ voiceAiAllowed: true });
+      const caps = await service.getCapabilities(TENANT, Role.ADMIN);
+      expect(caps.missing).toEqual(['AI_CONFIG', 'STT_KEY']);
+      expect(caps.stt).toEqual({ effective: 'GROQ_WHISPER', configured: null });
+    });
+
+    it('la respuesta no lleva claves ni su IV', async () => {
+      const { service } = build(withKey({ voiceSttProvider: 'OPENAI' }));
+      const caps = await service.getCapabilities(TENANT, Role.ADMIN);
+      expect(JSON.stringify(caps)).not.toContain(API_KEY);
+      expect(JSON.stringify(caps)).not.toMatch(/Iv|AuthTag|Encrypted/);
     });
 
     it('asistente desactivado se refleja en enabled', async () => {
@@ -161,19 +222,47 @@ describe('AssistantSettingsService', () => {
       );
     });
 
-    it.each(['ADD_LABOR', 'ADD_MATERIAL', 'CREATE_WORK_ORDER'] as const)(
-      '%s sale como "Disponible próximamente" para todos los roles',
-      async (type) => {
-        const { service } = build();
+    it('MO, material y crear OT salen con la política de la matriz de roles (applier registrado)', async () => {
+      const { service } = build();
+      const expected: Record<string, Record<Role, string>> = {
+        ADD_LABOR: {
+          MECHANIC: 'APPROVAL',
+          RECEPTIONIST: 'APPROVAL',
+          ADMINISTRATION: 'APPROVAL',
+          ADMIN: 'TAP',
+          SUPERADMIN: 'TAP',
+        },
+        ADD_MATERIAL: {
+          MECHANIC: 'APPROVAL',
+          RECEPTIONIST: 'APPROVAL',
+          ADMINISTRATION: 'APPROVAL',
+          ADMIN: 'TAP',
+          SUPERADMIN: 'TAP',
+        },
+        CREATE_WORK_ORDER: {
+          MECHANIC: 'BLOCKED',
+          RECEPTIONIST: 'TAP',
+          ADMINISTRATION: 'BLOCKED',
+          ADMIN: 'TAP',
+          SUPERADMIN: 'TAP',
+        },
+      };
+      for (const [type, byRole] of Object.entries(expected))
         for (const role of Object.values(Role)) {
           const caps = await service.getCapabilities(TENANT, role);
-          expect(caps.actions[type]).toEqual({
-            mode: 'BLOCKED',
-            reason: 'Disponible próximamente',
-          });
+          expect(caps.actions[type].mode).toBe(byRole[role]);
         }
-      },
-    );
+    });
+
+    it('una acción sin applier registrado sale como "Disponible próximamente"', async () => {
+      const { service, registry } = build();
+      registry.unregister('ADD_LABOR');
+      const caps = await service.getCapabilities(TENANT, Role.ADMIN);
+      expect(caps.actions.ADD_LABOR).toEqual({
+        mode: 'BLOCKED',
+        reason: 'Disponible próximamente',
+      });
+    });
 
     it('fichajes por rol: R y AD bloqueados al iniciar, M/A/SA directo, todos pueden parar', async () => {
       const { service } = build();
@@ -212,5 +301,105 @@ describe('AssistantSettingsService', () => {
           (await service.getCapabilities(TENANT, role)).actions.ADD_LABOR.mode,
         ).toBe('TAP');
     });
+  });
+});
+
+describe('AssistantSettingsService.resolveStt (D-094)', () => {
+  it.each([
+    // [voiceAiAllowed, guardado, efectivo]
+    [true, null, 'GROQ_WHISPER'],
+    [false, null, 'BROWSER'],
+    [true, 'BROWSER', 'BROWSER'],
+    [false, 'BROWSER', 'BROWSER'],
+    [true, 'OPENAI', 'OPENAI'],
+    [true, 'GEMINI', 'GEMINI'],
+    [true, 'GROQ_WHISPER', 'GROQ_WHISPER'],
+    [false, 'OPENAI', 'BROWSER'],
+    [false, 'GROQ_WHISPER', 'BROWSER'],
+  ])(
+    'feature=%s guardado=%s -> efectivo %s',
+    async (allowed, saved, effective) => {
+      const { service } = build({
+        voiceAiAllowed: allowed,
+        voiceSttProvider: saved,
+      });
+      const stt = await service.resolveStt(TENANT);
+      expect(stt.effective).toBe(effective);
+      expect(stt.configured).toBe(saved);
+    },
+  );
+
+  it('sin fila de ajustes: Navegador', async () => {
+    const { service } = build();
+    expect((await service.resolveStt(TENANT)).effective).toBe('BROWSER');
+  });
+
+  it('usa la clave propia descifrada y el modelo por defecto o el guardado', async () => {
+    const { service } = build(withKey({ voiceSttProvider: 'OPENAI' }));
+    expect(await service.resolveStt(TENANT)).toMatchObject({
+      effective: 'OPENAI',
+      apiKey: API_KEY,
+      model: 'gpt-4o-mini-transcribe',
+    });
+    const other = build(
+      withKey({ voiceSttProvider: 'OPENAI', voiceSttModel: 'whisper-1' }),
+    );
+    expect((await other.service.resolveStt(TENANT)).model).toBe('whisper-1');
+  });
+
+  it('la clave propia tiene prioridad sobre la de IA del mismo servicio', async () => {
+    const { service, aiSettings } = build(withKey());
+    aiSettings.resolve.mockResolvedValue(AI_GROQ);
+    expect((await service.resolveStt(TENANT)).apiKey).toBe(API_KEY);
+  });
+
+  it('sin clave propia reutiliza la de IA si es del mismo servicio (Groq con Groq)', async () => {
+    const { service, aiSettings } = build({ voiceAiAllowed: true });
+    aiSettings.resolve.mockResolvedValue(AI_GROQ);
+    expect(await service.resolveStt(TENANT)).toMatchObject({
+      effective: 'GROQ_WHISPER',
+      apiKey: 'groq-ai-key',
+      aiConfigured: true,
+    });
+  });
+
+  it('Gemini reutiliza la clave de Gemini, pero OpenAI no usa la de Groq', async () => {
+    const gemini = build({ voiceAiAllowed: true, voiceSttProvider: 'GEMINI' });
+    gemini.aiSettings.resolve.mockResolvedValue({
+      provider: 'GEMINI',
+      apiKey: 'g-key',
+      model: 'm',
+      baseUrl: null,
+    });
+    expect((await gemini.service.resolveStt(TENANT)).apiKey).toBe('g-key');
+
+    const openai = build({ voiceAiAllowed: true, voiceSttProvider: 'OPENAI' });
+    openai.aiSettings.resolve.mockResolvedValue(AI_GROQ);
+    const stt = await openai.service.resolveStt(TENANT);
+    expect(stt.effective).toBe('OPENAI');
+    expect(stt.apiKey).toBeNull();
+  });
+
+  it('con un LLM de otro servicio no reutiliza su clave (y no cambia de proveedor)', async () => {
+    const { service, aiSettings } = build({ voiceAiAllowed: true });
+    aiSettings.resolve.mockResolvedValue(AI_OTHER);
+    expect(await service.resolveStt(TENANT)).toMatchObject({
+      effective: 'GROQ_WHISPER',
+      apiKey: null,
+    });
+  });
+
+  it('una clave propia que ya no se puede descifrar cuenta como ausente', async () => {
+    const { service } = build(
+      withKey({ voiceSttApiKeyAuthTag: 'AAAAAAAAAAAAAAAAAAAAAA==' }),
+    );
+    expect((await service.resolveStt(TENANT)).apiKey).toBeNull();
+  });
+
+  it('sin la feature no consulta la IA ni descifra nada', async () => {
+    const { service, aiSettings } = build(withKey({ voiceAiAllowed: false }));
+    const stt = await service.resolveStt(TENANT);
+    expect(stt).toMatchObject({ effective: 'BROWSER', apiKey: null });
+    expect(aiSettings.resolve).not.toHaveBeenCalled();
   });
 });

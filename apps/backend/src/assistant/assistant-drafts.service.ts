@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -11,6 +12,7 @@ import {
   AssistantDraftStatus,
   Prisma,
   Role,
+  VoiceSttProvider,
 } from '@prisma/client';
 import { IMPLIED_ROLES } from '../common/guards/roles.guard';
 import { PrismaService } from '../prisma/prisma.service';
@@ -21,33 +23,54 @@ import {
   AssistantApplierRegistry,
 } from './assistant-applier.registry';
 import {
+  AssistantInterpreterService,
+  InterpretOptions,
+  Interpretation,
+  InterpretedAction,
+} from './assistant-interpreter.service';
+import {
   ActorContext,
   AssistantResolverService,
+  CreateWorkOrderInput,
+  LaborInput,
+  MaterialInput,
   ResolutionOutcome,
 } from './assistant-resolver.service';
+import { AssistantRateLimiterService } from './assistant-rate-limiter.service';
 import { AssistantSettingsService } from './assistant-settings.service';
+import {
+  AssistantTranscriberService,
+  CloudStt,
+} from './assistant-transcriber.service';
 import {
   CreateDraftDto,
   ListDraftsQueryDto,
+  RedictateDraftDto,
   UpdateDraftDto,
 } from './dto/assistant.dto';
-import { policyFor } from './lib/action-policy';
+import { APPROVAL_TYPES, policyFor } from './lib/action-policy';
 import { describeApplyError } from './lib/apply-error';
+import { UploadedAudio, validateAudio } from './lib/audio';
 import { ASSISTANT_LIMITS } from './lib/assistant-limits';
+import {
+  NOTICE_NOT_IN_PLAN,
+  NOTICE_ONLY_CLOCKS,
+} from './lib/assistant-notices';
 import {
   AssistantActionStatus,
   AssistantActionV1,
 } from './lib/assistant.types';
-import {
-  ClockParseResult,
-  ParsedClockAction,
-  parseClockCommand,
-} from './lib/clock-parser';
+import { parseClockCommand } from './lib/clock-parser';
+import { carryChoices, isNotWorse, priorHints } from './lib/redictate';
 
-const NOTICE_ONLY_CLOCKS =
-  'Con el plan del taller el asistente solo entiende fichajes: «empieza fichaje en la 1234 BCD» o «para fichaje».';
-const NOTICE_NOT_IN_PLAN =
-  'Apuntar mano de obra, material o crear una OT por voz no está incluido en el plan del taller.';
+/** Lo que el usuario envía: texto, o audio ya validado y con su voz a texto de nube resuelta. */
+type DraftInput =
+  | { kind: 'text'; text: string; browser: boolean }
+  | {
+      kind: 'audio';
+      audio: { data: Buffer; mimeType: string };
+      stt: CloudStt;
+    };
 
 /** Estados de acción que ya no se tocan al confirmar o aprobar. */
 const SETTLED: AssistantActionStatus[] = ['APPLIED', 'REJECTED', 'BLOCKED'];
@@ -69,74 +92,296 @@ export class AssistantDraftsService {
     private readonly resolver: AssistantResolverService,
     private readonly settings: AssistantSettingsService,
     private readonly appliers: AssistantApplierRegistry,
+    private readonly interpreter: AssistantInterpreterService,
+    private readonly limiter: AssistantRateLimiterService,
+    private readonly transcriber: AssistantTranscriberService,
   ) {}
 
   // ---------------------------------------------------------------- crear
 
-  async create(tenantId: string, actor: ActorContext, dto: CreateDraftDto) {
+  async create(
+    tenantId: string,
+    actor: ActorContext,
+    dto: CreateDraftDto,
+    file?: UploadedAudio,
+  ) {
+    await this.assertEnabled(tenantId);
+    // Todo lo que puede rechazarse por la forma de la petición va antes del limitador:
+    // una petición inválida no gasta cupo.
+    const input = await this.readInput(
+      tenantId,
+      dto.text,
+      file,
+      dto.source,
+    );
+    const contextWorkOrderId = dto.contextWorkOrderId ?? null;
+    if (contextWorkOrderId)
+      await this.resolver.assertWorkOrderInTenant(tenantId, contextWorkOrderId);
+
+    return this.withQuota(tenantId, actor, async () => {
+      const spoken = await this.textOf(tenantId, input);
+      const { interpretation, actions } = await this.interpretAndResolve(
+        tenantId,
+        actor,
+        spoken.text,
+        contextWorkOrderId,
+      );
+
+      const row = await this.prisma.assistantDraft.create({
+        data: {
+          tenantId,
+          authorUserId: actor.userId,
+          authorRole: actor.role,
+          source: spoken.source,
+          sttProvider: spoken.sttProvider,
+          usedAi: interpretation.usedAi,
+          transcript: spoken.text,
+          contextWorkOrderId,
+          workOrderId: this.primaryWorkOrderId(actions),
+          actions: actions as unknown as Prisma.InputJsonValue,
+          notUnderstood: interpretation.notUnderstood,
+          notice: interpretation.notice,
+          status: 'OPEN',
+          expiresAt: new Date(
+            Date.now() +
+              ASSISTANT_LIMITS.DRAFT_TTL_DAYS * ASSISTANT_LIMITS.DAY_MS,
+          ),
+        },
+      });
+      return this.toResponse(row);
+    });
+  }
+
+  /**
+   * "Volver a hablar": reinterpreta el texto o audio nuevo y sustituye las acciones de un
+   * borrador `OPEN` del propio autor. Con IA reenvía el borrador resumido como pistas y
+   * conserva lo que el usuario eligió en las acciones equivalentes; sin IA vuelve a analizar el
+   * texto. Sube `revision` con el mismo guardado de siempre (409 si el borrador cambió).
+   */
+  async redictate(
+    tenantId: string,
+    actor: ActorContext,
+    id: string,
+    dto: RedictateDraftDto,
+    file?: UploadedAudio,
+  ) {
+    await this.assertEnabled(tenantId);
+    const row = await this.findOwn(tenantId, actor, id);
+    if (row.status !== 'OPEN')
+      throw new ConflictException('El borrador ya no está abierto');
+    if (dto.revision !== row.revision || this.isClaimed(row))
+      throw new ConflictException(
+        'El borrador ha cambiado. Recárgalo y vuelve a intentarlo',
+      );
+    const previous = this.readActions(row);
+    // Con acciones ya aplicadas, volver a interpretar las repetiría al confirmar.
+    if (previous.some((a) => a.status === 'APPLIED'))
+      throw new ConflictException(
+        'El borrador ya tiene acciones aplicadas: descártalo y dicta uno nuevo',
+      );
+    const input = await this.readInput(
+      tenantId,
+      dto.text,
+      file,
+      dto.source,
+    );
+
+    return this.withQuota(tenantId, actor, async () => {
+      const spoken = await this.textOf(tenantId, input);
+      const { interpretation, actions: fresh } = await this.interpretAndResolve(
+        tenantId,
+        actor,
+        spoken.text,
+        row.contextWorkOrderId,
+        { previous: priorHints(previous) },
+      );
+      // Un fallo de la IA no borra el borrador: se queda como estaba y se explica.
+      if (interpretation.failed)
+        throw new BadGatewayException(interpretation.notice ?? undefined);
+      const actions = interpretation.usedAi
+        ? await this.conserveChoices(
+            tenantId,
+            actor,
+            row.contextWorkOrderId,
+            previous,
+            fresh,
+          )
+        : fresh;
+
+      const { count } = await this.prisma.assistantDraft.updateMany({
+        where: this.guardedWhere(tenantId, row, [AssistantDraftStatus.OPEN]),
+        data: {
+          transcript: spoken.text,
+          source: spoken.source,
+          sttProvider: spoken.sttProvider,
+          usedAi: interpretation.usedAi,
+          notice: interpretation.notice,
+          notUnderstood: interpretation.notUnderstood,
+          actions: actions as unknown as Prisma.InputJsonValue,
+          workOrderId: this.primaryWorkOrderId(actions),
+          revision: { increment: 1 },
+        },
+      });
+      if (count === 0)
+        throw new ConflictException(
+          'El borrador ha cambiado. Recárgalo y vuelve a intentarlo',
+        );
+      return this.reload(tenantId, row.id);
+    });
+  }
+
+  /**
+   * En las acciones nuevas equivalentes a una anterior (mismo `type` y misma pista) vuelve a
+   * aplicar lo que eligió el usuario, validándolo otra vez con `applyCorrection` (ids del taller
+   * y de la OT). Si ya no vale o deja la acción peor, se queda la resolución nueva.
+   */
+  private async conserveChoices(
+    tenantId: string,
+    actor: ActorContext,
+    contextWorkOrderId: string | null,
+    previous: AssistantActionV1[],
+    fresh: AssistantActionV1[],
+  ): Promise<AssistantActionV1[]> {
+    const carried = carryChoices(previous, fresh);
+    const out: AssistantActionV1[] = [];
+    for (const [index, action] of fresh.entries()) {
+      const resolved = carried[index];
+      if (!resolved || action.status === 'BLOCKED') {
+        out.push(action);
+        continue;
+      }
+      try {
+        const outcome = await this.resolver.applyCorrection(
+          tenantId,
+          actor,
+          contextWorkOrderId,
+          { ...action, resolved },
+          {},
+        );
+        out.push(
+          isNotWorse(outcome.status, action.status as 'READY' | 'NEEDS_INPUT')
+            ? this.withOutcome(action, outcome)
+            : action,
+        );
+      } catch {
+        // Lo elegido ya no vale (OT cerrada, material desactivado…): resolución nueva.
+        out.push(action);
+      }
+    }
+    return out;
+  }
+
+  private async assertEnabled(tenantId: string) {
     if (!(await this.settings.isEnabled(tenantId))) {
       throw new ForbiddenException(
         'El asistente de voz está desactivado en este taller',
       );
     }
-    const text = dto.text.trim();
-    if (!text)
-      throw new BadRequestException('Escribe o dicta lo que necesitas');
-    const contextWorkOrderId = dto.contextWorkOrderId ?? null;
-    if (contextWorkOrderId)
-      await this.resolver.assertWorkOrderInTenant(tenantId, contextWorkOrderId);
+  }
 
-    const parsed = parseClockCommand(text);
+  /**
+   * Valida la entrada: o texto o audio. El audio se comprueba (tamaño, tipo y firma) y, si es
+   * válido, se exige un STT de nube efectivo con clave (400 con lo que falta). No consume cupo.
+   */
+  private async readInput(
+    tenantId: string,
+    text: string | undefined,
+    file: UploadedAudio | undefined,
+    source?: 'TEXT' | 'VOICE_BROWSER',
+  ): Promise<DraftInput> {
+    const clean = text?.trim() ?? '';
+    if (file) {
+      if (clean)
+        throw new BadRequestException('Envía el audio o el texto, no los dos');
+      const audio = validateAudio(file);
+      return {
+        kind: 'audio',
+        audio,
+        stt: await this.transcriber.resolveCloud(tenantId),
+      };
+    }
+    if (!clean)
+      throw new BadRequestException('Escribe o dicta lo que necesitas');
+    return { kind: 'text', text: clean, browser: source === 'VOICE_BROWSER' };
+  }
+
+  /** El texto de la petición: el escrito, o la transcripción del audio (≤ 2.000 caracteres). */
+  private async textOf(
+    tenantId: string,
+    input: DraftInput,
+  ): Promise<{
+    text: string;
+    source: 'TEXT' | 'VOICE_BROWSER' | 'VOICE_CLOUD';
+    sttProvider: VoiceSttProvider | null;
+  }> {
+    if (input.kind === 'text')
+      return input.browser
+        ? { text: input.text, source: 'VOICE_BROWSER', sttProvider: 'BROWSER' }
+        : { text: input.text, source: 'TEXT', sttProvider: null };
+    return {
+      text: await this.transcriber.transcribe(tenantId, input.stt, input.audio),
+      source: 'VOICE_CLOUD',
+      sttProvider: input.stt.provider,
+    };
+  }
+
+  /** Reserva cupo del limitador (429) y lo libera siempre al terminar. */
+  private async withQuota<T>(
+    tenantId: string,
+    actor: ActorContext,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    const release = this.limiter.acquire(tenantId, actor.userId);
+    try {
+      return await run();
+    } finally {
+      release();
+    }
+  }
+
+  /**
+   * Interpreta un texto y resuelve sus acciones contra el taller. Lo usan `create` y `redictate`
+   * (con `options.previous` para pasar el borrador anterior como pistas).
+   */
+  private async interpretAndResolve(
+    tenantId: string,
+    actor: ActorContext,
+    text: string,
+    contextWorkOrderId: string | null,
+    options?: InterpretOptions,
+  ): Promise<{ interpretation: Interpretation; actions: AssistantActionV1[] }> {
+    const interpretation = await this.interpreter.interpret(
+      tenantId,
+      text,
+      options,
+    );
     const actions: AssistantActionV1[] = [];
-    if (parsed.action)
+    for (const [index, item] of interpretation.actions.entries())
       actions.push(
-        await this.buildClockAction(
+        await this.buildAction(
           tenantId,
           actor,
-          'a1',
-          parsed.action,
+          `a${index + 1}`,
+          item,
           contextWorkOrderId,
         ),
       );
-
-    const row = await this.prisma.assistantDraft.create({
-      data: {
-        tenantId,
-        authorUserId: actor.userId,
-        authorRole: actor.role,
-        source: 'TEXT',
-        usedAi: false,
-        transcript: text,
-        contextWorkOrderId,
-        workOrderId: this.primaryWorkOrderId(actions),
-        actions: actions as unknown as Prisma.InputJsonValue,
-        status: 'OPEN',
-        expiresAt: new Date(
-          Date.now() +
-            ASSISTANT_LIMITS.DRAFT_TTL_DAYS * ASSISTANT_LIMITS.DAY_MS,
-        ),
-      },
-    });
-    return this.toResponse(row, parsed);
+    return { interpretation, actions };
   }
 
-  private async buildClockAction(
+  private async buildAction(
     tenantId: string,
     actor: ActorContext,
     key: string,
-    parsed: ParsedClockAction,
+    item: InterpretedAction,
     contextWorkOrderId: string | null,
   ): Promise<AssistantActionV1> {
     const base: AssistantActionV1 = {
       key,
-      type: parsed.type,
+      type: item.type,
       status: 'BLOCKED',
       blockedReason: null,
-      input: {
-        plateHint: parsed.plateHint,
-        digitsHint: parsed.digitsHint,
-        jobHint: parsed.jobHint,
-      },
+      input: item.input,
       resolved: {},
       doubts: [],
       warnings: [],
@@ -144,18 +389,58 @@ export class AssistantDraftsService {
       error: null,
     };
     const policy = policyFor(
-      parsed.type,
+      item.type,
       actor.role,
       this.appliers.implementedTypes(),
     );
     if (policy.mode === 'BLOCKED')
       return { ...base, blockedReason: policy.reason };
-    const outcome =
-      parsed.type === 'CLOCK_START'
-        ? await this.resolver.resolveClockStart(tenantId, actor, base.input, {
-            contextWorkOrderId,
-          })
-        : await this.resolver.resolveClockStop(tenantId, actor, base.input);
+    const opts = { contextWorkOrderId };
+    let outcome: ResolutionOutcome;
+    switch (item.type) {
+      case 'CLOCK_START':
+        outcome = await this.resolver.resolveClockStart(
+          tenantId,
+          actor,
+          item.input,
+          opts,
+        );
+        break;
+      case 'CLOCK_STOP':
+        outcome = await this.resolver.resolveClockStop(
+          tenantId,
+          actor,
+          item.input,
+        );
+        break;
+      case 'ADD_LABOR':
+        outcome = await this.resolver.resolveAddLabor(
+          tenantId,
+          actor,
+          item.input as LaborInput,
+          // D-103: la MO de un mecánico se le asigna a él.
+          {
+            ...opts,
+            mechanicId: actor.role === Role.MECHANIC ? actor.userId : null,
+          },
+        );
+        break;
+      case 'ADD_MATERIAL':
+        outcome = await this.resolver.resolveAddMaterial(
+          tenantId,
+          actor,
+          item.input as MaterialInput,
+          opts,
+        );
+        break;
+      case 'CREATE_WORK_ORDER':
+        outcome = await this.resolver.resolveCreateWorkOrder(
+          tenantId,
+          actor,
+          item.input as CreateWorkOrderInput,
+        );
+        break;
+    }
     return this.withOutcome(base, outcome);
   }
 
@@ -318,7 +603,28 @@ export class AssistantDraftsService {
         actor.role,
         this.appliers.implementedTypes(),
       );
-      const next = this.withOutcome(current, outcome);
+      let next = this.withOutcome(current, outcome);
+      // D-098: un borrador se refiere a una sola OT. Cambiar una acción a otra OT mientras
+      // otras acciones apuntan a una distinta se rechaza (no se propaga: sería cambiar en
+      // silencio lo que el usuario no ha tocado).
+      const newOrder = next.resolved.workOrderId;
+      if (
+        typeof newOrder === 'string' &&
+        actions.some(
+          (a, i) =>
+            i !== index &&
+            typeof a.resolved.workOrderId === 'string' &&
+            a.resolved.workOrderId !== newOrder,
+        )
+      )
+        throw new BadRequestException('Un borrador se refiere a una sola OT');
+      // Un administrador que corrige algo ya pendiente lo deja pendiente (no listo): `approve` lo aplicará.
+      if (
+        row.status === 'PENDING_APPROVAL' &&
+        APPROVAL_TYPES.has(current.type) &&
+        next.status === 'READY'
+      )
+        next = { ...next, status: 'PENDING_APPROVAL' };
       actions = actions.map((a, i) =>
         i !== index
           ? a
@@ -382,18 +688,27 @@ export class AssistantDraftsService {
       AssistantDraftStatus.OPEN,
     ]);
 
-    // Lo que aplica el propio autor se aplica ya; lo que necesita aprobación pasa a la bandeja.
+    // Lo que aplica el propio autor se aplica ya; lo que necesita aprobación pasa a la bandeja
+    // solo si todo lo del autor se aplicó: un borrador abierto nunca tiene acciones pendientes.
     const ctx = this.applyContext(tenantId, actor, row.id);
-    actions = await this.mapActions(actions, async (action) => {
-      if (SETTLED.includes(action.status)) return action;
-      const mode = policyFor(action.type, actor.role, implemented).mode;
-      return mode === 'APPROVAL'
-        ? { ...action, status: 'PENDING_APPROVAL' as const, error: null }
-        : this.applyOne(ctx, action);
+    const needsApproval = (a: AssistantActionV1) =>
+      !SETTLED.includes(a.status) &&
+      policyFor(a.type, actor.role, implemented).mode === 'APPROVAL';
+    const orderId = this.primaryWorkOrderId(actions);
+    actions = await this.mapActions(actions, async (action) =>
+      SETTLED.includes(action.status) || needsApproval(action)
+        ? action
+        : this.applyOne(ctx, action, orderId),
+    );
+    const failed = actions.some((a) => a.status === 'FAILED');
+    actions = actions.map((a) => {
+      if (!needsApproval(a)) return a;
+      return failed
+        ? { ...a, status: 'READY' as const, error: null }
+        : { ...a, status: 'PENDING_APPROVAL' as const, error: null };
     });
 
     const now = new Date();
-    const failed = actions.some((a) => a.status === 'FAILED');
     const status = failed
       ? AssistantDraftStatus.OPEN
       : actions.some((a) => a.status === 'PENDING_APPROVAL')
@@ -421,21 +736,32 @@ export class AssistantDraftsService {
         'El borrador no está pendiente de aprobación',
       );
 
+    const current = this.readActions(row);
+    const toApprove = (a: AssistantActionV1) =>
+      APPROVAL_TYPES.has(a.type) &&
+      (a.status === 'PENDING_APPROVAL' || a.status === 'FAILED');
+    if (
+      current.some(
+        (a) => APPROVAL_TYPES.has(a.type) && a.status === 'NEEDS_INPUT',
+      )
+    )
+      throw new BadRequestException('Hay acciones con dudas por resolver');
+    if (!current.some(toApprove))
+      throw new ConflictException('No hay acciones pendientes de aprobar');
+
     const revision = await this.claim(tenantId, row, [
       AssistantDraftStatus.PENDING_APPROVAL,
     ]);
-    // Se aplica con la identidad y el rol del administrador que aprueba.
+    // Se aplica con la identidad y el rol del administrador que aprueba, solo lo que necesita
+    // aprobación (nunca fichajes). Aplicar no llama a la IA: se aprueba aunque el taller haya perdido la feature.
     const ctx = this.applyContext(tenantId, actor, row.id);
-    const actions = await this.mapActions(
-      this.readActions(row),
-      async (action) =>
-        action.status === 'PENDING_APPROVAL' || action.status === 'FAILED'
-          ? this.applyOne(ctx, action)
-          : action,
+    const orderId = this.primaryWorkOrderId(current);
+    const actions = await this.mapActions(current, async (action) =>
+      toApprove(action) ? this.applyOne(ctx, action, orderId) : action,
     );
 
     const now = new Date();
-    const status = actions.some((a) => a.status === 'FAILED')
+    const status = actions.some((a) => !SETTLED.includes(a.status))
       ? AssistantDraftStatus.PENDING_APPROVAL
       : AssistantDraftStatus.APPLIED;
     await this.persistOutcome(tenantId, row.id, revision, {
@@ -597,7 +923,17 @@ export class AssistantDraftsService {
   private async applyOne(
     ctx: ApplyContext,
     action: AssistantActionV1,
+    draftOrderId: string | null,
   ): Promise<AssistantActionV1> {
+    // D-098: todas las acciones con OT apuntan a la del borrador; si no casan, no se aplican.
+    const own = action.resolved.workOrderId;
+    if (typeof own === 'string' && draftOrderId && own !== draftOrderId)
+      return {
+        ...action,
+        status: 'FAILED',
+        result: null,
+        error: 'Un borrador se refiere a una sola OT',
+      };
     const applier: ActionApplier | undefined = this.appliers.get(action.type);
     if (!applier)
       return {
@@ -645,19 +981,33 @@ export class AssistantDraftsService {
     return typeof id === 'string' ? id : null;
   }
 
-  /** La fila más un `notice` y `notUnderstood` derivados (no se guardan). */
-  private toResponse(row: AssistantDraft, parsed?: ClockParseResult) {
+  /**
+   * La fila con `notice` y `notUnderstood`. Se guardan al crear; solo un borrador antiguo
+   * (de antes de guardarlos) sin acciones los deriva del texto, como hacía T-0018a.
+   */
+  private toResponse(row: AssistantDraft) {
     const actions = this.readActions(row);
-    const base = {
+    const stored = row.notUnderstood ?? [];
+    const legacy = actions.length === 0 && stored.length === 0 && !row.notice;
+    const notice = legacy
+      ? parseClockCommand(row.transcript).mentionsAiActions
+        ? NOTICE_NOT_IN_PLAN
+        : NOTICE_ONLY_CLOCKS
+      : (row.notice ?? null);
+    return {
       id: row.id,
       status: row.status,
       source: row.source,
+      sttProvider: row.sttProvider ?? null,
+      usedAi: row.usedAi,
       authorUserId: row.authorUserId,
       authorRole: row.authorRole,
       transcript: row.transcript,
       contextWorkOrderId: row.contextWorkOrderId,
       workOrderId: row.workOrderId,
       actions,
+      notice,
+      notUnderstood: legacy ? [row.transcript] : stored,
       revision: row.revision,
       confirmedAt: row.confirmedAt,
       approvedByUserId: row.approvedByUserId,
@@ -669,19 +1019,6 @@ export class AssistantDraftsService {
       expiresAt: row.expiresAt,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
-    };
-    if (actions.length > 0)
-      return {
-        ...base,
-        notice: null as string | null,
-        notUnderstood: [] as string[],
-      };
-    const mentionsAi = (parsed ?? parseClockCommand(row.transcript))
-      .mentionsAiActions;
-    return {
-      ...base,
-      notice: mentionsAi ? NOTICE_NOT_IN_PLAN : NOTICE_ONLY_CLOCKS,
-      notUnderstood: [row.transcript],
     };
   }
 }

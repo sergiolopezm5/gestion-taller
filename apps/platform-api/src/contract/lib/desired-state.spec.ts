@@ -47,13 +47,13 @@ describe('license en el estado deseado', () => {
     expect(signedLicense(undefined)).toBeNull();
     expect(signedLicense(base)).toEqual({
       plan: 'BASE',
-      features: { plateLookup: false, aiEstimation: false },
+      features: { plateLookup: false, aiEstimation: false, voiceAi: false },
     });
     expect(
       signedLicense({ ...base, featureOverrides: { aiEstimation: true } }),
     ).toEqual({
       plan: 'BASE',
-      features: { plateLookup: false, aiEstimation: true },
+      features: { plateLookup: false, aiEstimation: true, voiceAi: false },
     });
   });
 
@@ -61,7 +61,7 @@ describe('license en el estado deseado', () => {
     const state = build('DEDICATED', complete, [tenant(base)]);
     expect(state.license).toEqual({
       plan: 'COMPLETO',
-      features: { plateLookup: true, aiEstimation: true },
+      features: { plateLookup: true, aiEstimation: true, voiceAi: false },
     });
     expect(state.tenants[0].license).toBeNull();
   });
@@ -71,7 +71,7 @@ describe('license en el estado deseado', () => {
     expect(state.license).toBeNull();
     expect(state.tenants[0].license).toEqual({
       plan: 'BASE',
-      features: { plateLookup: false, aiEstimation: false },
+      features: { plateLookup: false, aiEstimation: false, voiceAi: false },
     });
     expect(state.tenants[1].license).toBeNull();
   });

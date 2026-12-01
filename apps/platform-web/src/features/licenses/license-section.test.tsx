@@ -80,6 +80,7 @@ const licenseView = (overrides: Overrides = {}, plan = planRef()) => ({
     features: {
       plateLookup: { value: overrides.plateLookup ?? false, source: 'plateLookup' in overrides ? 'override' : 'plan' },
       aiEstimation: { value: overrides.aiEstimation ?? false, source: 'aiEstimation' in overrides ? 'override' : 'plan' },
+      voiceAi: { value: overrides.voiceAi ?? false, source: 'voiceAi' in overrides ? 'override' : 'plan' },
     },
     createdAt: '2026-11-01T10:00:00.000Z',
     updatedAt: '2026-11-01T10:00:00.000Z',

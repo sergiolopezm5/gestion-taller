@@ -155,10 +155,12 @@ const LETTER_NAMES: Record<string, [string, boolean]> = {
 
 const VOWEL_LIKE = new Set(['a', 'e', 'i', 'o', 'u', 'y']);
 
-type Sym =
+type SymBody =
   | { t: 'digits'; v: string }
   | { t: 'letters'; v: string; amb: boolean }
   | { t: 'other' };
+/** Cada símbolo recuerda los tokens de los que sale: `[from, to)`. */
+type Sym = SymBody & { from: number; to: number };
 
 function tokenize(text: string): string[] {
   return stripAccents(text.toLowerCase())
@@ -278,51 +280,55 @@ function toSymbols(tk: string[]): Sym[] {
   const out: Sym[] = [];
   let i = 0;
   while (i < tk.length) {
-    const w = tk[i];
-    if (/^\d+$/.test(w)) {
-      out.push({ t: 'digits', v: w });
-      i++;
-      continue;
-    }
-    const compact = /^([a-z]{0,2})(\d{4})([a-z]{0,3})$/.exec(w);
-    if (compact) {
-      if (compact[1])
-        out.push({ t: 'letters', v: compact[1].toUpperCase(), amb: false });
-      out.push({ t: 'digits', v: compact[2] });
-      if (compact[3])
-        out.push({ t: 'letters', v: compact[3].toUpperCase(), amb: false });
-      i++;
-      continue;
-    }
-    const cardinal = parseCardinal(tk, i);
-    if (cardinal) {
-      out.push({ t: 'digits', v: String(cardinal.value) });
-      i = cardinal.next;
-      continue;
-    }
-    const named = parseLetterName(tk, i);
-    if (named) {
-      out.push({ t: 'letters', v: named.letter, amb: named.amb });
-      i = named.next;
-      continue;
-    }
-    if (/^[a-z]$/.test(w)) {
-      out.push({ t: 'letters', v: w.toUpperCase(), amb: VOWEL_LIKE.has(w) });
-    } else if (/^[bcdfghjklmnpqrstvwxyz]{2,3}$/.test(w)) {
-      out.push({ t: 'letters', v: w.toUpperCase(), amb: false });
-    } else if (/^[a-z]{2}$/.test(w) && !STOP_TWO.has(w)) {
-      const upper = w.toUpperCase();
-      out.push({
-        t: 'letters',
-        v: upper,
-        amb: !PROVINCES.has(upper) || PROVINCES_AMBIGUOUS.has(upper),
-      });
-    } else {
-      out.push({ t: 'other' });
-    }
-    i++;
+    const body: SymBody[] = [];
+    const next = readSymbols(tk, i, body);
+    for (const sym of body) out.push({ ...sym, from: i, to: next });
+    i = next;
   }
   return out;
+}
+
+/** Lee los símbolos que empiezan en el token `i` y devuelve el siguiente token por leer. */
+function readSymbols(tk: string[], i: number, out: SymBody[]): number {
+  const w = tk[i];
+  if (/^\d+$/.test(w)) {
+    out.push({ t: 'digits', v: w });
+    return i + 1;
+  }
+  const compact = /^([a-z]{0,2})(\d{4})([a-z]{0,3})$/.exec(w);
+  if (compact) {
+    if (compact[1])
+      out.push({ t: 'letters', v: compact[1].toUpperCase(), amb: false });
+    out.push({ t: 'digits', v: compact[2] });
+    if (compact[3])
+      out.push({ t: 'letters', v: compact[3].toUpperCase(), amb: false });
+    return i + 1;
+  }
+  const cardinal = parseCardinal(tk, i);
+  if (cardinal) {
+    out.push({ t: 'digits', v: String(cardinal.value) });
+    return cardinal.next;
+  }
+  const named = parseLetterName(tk, i);
+  if (named) {
+    out.push({ t: 'letters', v: named.letter, amb: named.amb });
+    return named.next;
+  }
+  if (/^[a-z]$/.test(w)) {
+    out.push({ t: 'letters', v: w.toUpperCase(), amb: VOWEL_LIKE.has(w) });
+  } else if (/^[bcdfghjklmnpqrstvwxyz]{2,3}$/.test(w)) {
+    out.push({ t: 'letters', v: w.toUpperCase(), amb: false });
+  } else if (/^[a-z]{2}$/.test(w) && !STOP_TWO.has(w)) {
+    const upper = w.toUpperCase();
+    out.push({
+      t: 'letters',
+      v: upper,
+      amb: !PROVINCES.has(upper) || PROVINCES_AMBIGUOUS.has(upper),
+    });
+  } else {
+    out.push({ t: 'other' });
+  }
+  return i + 1;
 }
 
 function mergeDigits(syms: Sym[]): Sym[] {
@@ -330,7 +336,12 @@ function mergeDigits(syms: Sym[]): Sym[] {
   for (const s of syms) {
     const last = out[out.length - 1];
     if (s.t === 'digits' && last?.t === 'digits') {
-      out[out.length - 1] = { t: 'digits', v: last.v + s.v };
+      out[out.length - 1] = {
+        t: 'digits',
+        v: last.v + s.v,
+        from: last.from,
+        to: s.to,
+      };
     } else {
       out.push(s);
     }
@@ -345,9 +356,13 @@ export interface ExtractedPlate {
   digits: string | null;
 }
 
-/** Busca una matrícula en un texto escrito o dictado. */
-export function extractPlate(text: string): ExtractedPlate {
-  const syms = mergeDigits(toSymbols(tokenize(text)));
+interface PlateScan extends ExtractedPlate {
+  /** Tokens `[from, to)` que forman la matrícula, si hay matrícula completa. */
+  span: { from: number; to: number } | null;
+}
+
+function scanTokens(tk: string[]): PlateScan {
+  const syms = mergeDigits(toSymbols(tk));
   let firstDigits: string | null = null;
 
   for (let idx = 0; idx < syms.length; idx++) {
@@ -356,10 +371,12 @@ export function extractPlate(text: string): ExtractedPlate {
     firstDigits ??= sym.v;
 
     let suffix = '';
+    let lastSuffix = idx;
     for (let j = idx + 1; j < syms.length; j++) {
       const s = syms[j];
       if (s.t !== 'letters' || suffix.length + s.v.length > 3) break;
       suffix += s.v;
+      lastSuffix = j;
       if (suffix.length === 3) break;
     }
 
@@ -368,14 +385,20 @@ export function extractPlate(text: string): ExtractedPlate {
       PLATE_EXACT.test(`${sym.v}${suffix}`) &&
       /^[BCDFGHJKLMNPRSTVWXYZ]{3}$/.test(suffix)
     ) {
-      return { plate: `${sym.v}${suffix}`, digits: sym.v };
+      return {
+        plate: `${sym.v}${suffix}`,
+        digits: sym.v,
+        span: { from: sym.from, to: syms[lastSuffix].to },
+      };
     }
 
     let prefix = '';
+    let firstPrefix = idx;
     for (let j = idx - 1; j >= 0; j--) {
       const s = syms[j];
       if (s.t !== 'letters' || s.amb || prefix.length + s.v.length > 2) break;
       prefix = s.v + prefix;
+      firstPrefix = j;
     }
     if (
       prefix &&
@@ -384,10 +407,66 @@ export function extractPlate(text: string): ExtractedPlate {
       suffix.length <= 2 &&
       PLATE_EXACT.test(`${prefix}${sym.v}${suffix}`)
     ) {
-      return { plate: `${prefix}${sym.v}${suffix}`, digits: sym.v };
+      return {
+        plate: `${prefix}${sym.v}${suffix}`,
+        digits: sym.v,
+        span: { from: syms[firstPrefix].from, to: syms[lastSuffix].to },
+      };
     }
   }
-  return { plate: null, digits: firstDigits };
+  return { plate: null, digits: firstDigits, span: null };
+}
+
+/** Busca una matrícula en un texto escrito o dictado. */
+export function extractPlate(text: string): ExtractedPlate {
+  const { plate, digits } = scanTokens(tokenize(text));
+  return { plate, digits };
+}
+
+interface Word {
+  tokens: string[];
+  start: number;
+  end: number;
+}
+
+/** Palabras del texto original con sus desplazamientos; sus tokens son los de `tokenize`. */
+function wordsWithOffsets(text: string): Word[] {
+  const words: Word[] = [];
+  for (const m of text.matchAll(/[\p{L}\p{N}\p{M}]+/gu)) {
+    const tokens = tokenize(m[0]);
+    if (tokens.length > 0)
+      words.push({
+        tokens,
+        start: m.index,
+        end: m.index + m[0].length,
+      });
+  }
+  return words;
+}
+
+const MAX_SPOKEN_PLATES = 3;
+
+/**
+ * Devuelve el texto con cada matrícula (dicha con palabras o escrita) sustituida por su forma
+ * canónica (`1234 BCD`, `M 1234 AB`). Así el tokenizador de datos personales la reconoce y
+ * al LLM le llega `[MATRICULA_n]` y no los dígitos ni las letras dictadas. Lo que no es una
+ * matrícula completa se deja igual. No altera `extractPlate`.
+ */
+export function replaceSpokenPlates(text: string): string {
+  let out = '';
+  let rest = text;
+  for (let n = 0; n < MAX_SPOKEN_PLATES; n++) {
+    const words = wordsWithOffsets(rest);
+    const owner: number[] = [];
+    words.forEach((w, wi) => w.tokens.forEach(() => owner.push(wi)));
+    const scan = scanTokens(words.flatMap((w) => w.tokens));
+    if (!scan.plate || !scan.span) break;
+    const first = words[owner[scan.span.from]];
+    const last = words[owner[scan.span.to - 1]];
+    out += rest.slice(0, first.start) + formatPlate(scan.plate);
+    rest = rest.slice(last.end);
+  }
+  return out + rest;
 }
 
 /** Matrícula para comparar: mayúsculas, sin tildes, espacios ni guiones. */

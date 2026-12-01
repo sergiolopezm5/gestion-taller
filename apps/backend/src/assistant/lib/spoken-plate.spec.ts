@@ -4,6 +4,7 @@ import {
   normalizePlate,
   plateContainsDigits,
   platesEqual,
+  replaceSpokenPlates,
 } from './spoken-plate';
 
 describe('extractPlate', () => {
@@ -79,5 +80,33 @@ describe('normalizePlate y comparación', () => {
   it('formatea para mensajes', () => {
     expect(formatPlate('1234BCD')).toBe('1234 BCD');
     expect(formatPlate('m1234ab')).toBe('M 1234 AB');
+  });
+});
+
+describe('replaceSpokenPlates', () => {
+  it.each([
+    [
+      'apunta hora y media a la uno dos tres cuatro be ce de por el embrague',
+      'apunta hora y media a la 1234 BCD por el embrague',
+    ],
+    [
+      'mil doscientos treinta y cuatro be de Barcelona ce de casa de de dinamarca y aceite',
+      '1234 BCD y aceite',
+    ],
+    ['Uno, dos, tres, cuatro... BE, CE, DE. Gracias', '1234 BCD. Gracias'],
+    ['en la M-1234-AB cambio de aceite', 'en la M 1234 AB cambio de aceite'],
+    ['eme uno dos tres cuatro a be freno', 'M 1234 AB freno'],
+    ['la 1234bcd y la 5678jkl', 'la 1234 BCD y la 5678 JKL'],
+  ])('sustituye en %j', (text, expected) => {
+    expect(replaceSpokenPlates(text)).toBe(expected);
+  });
+
+  it('deja igual lo que no es una matrícula completa', () => {
+    for (const text of [
+      'la del 1234 por el embrague',
+      'cuatro litros de aceite',
+      'hola que tal',
+    ])
+      expect(replaceSpokenPlates(text)).toBe(text);
   });
 });

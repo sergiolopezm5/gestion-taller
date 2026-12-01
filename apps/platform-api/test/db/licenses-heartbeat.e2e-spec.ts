@@ -99,7 +99,7 @@ describe('licencias en el estado deseado firmado (Postgres real)', () => {
     expect(s1.seq).toBe(s0.seq + 1);
     expect(s1.license).toEqual({
       plan: 'BASE',
-      features: { plateLookup: false, aiEstimation: false },
+      features: { plateLookup: false, aiEstimation: false, voiceAi: false },
     });
     expect(s1.tenants).toEqual([]);
     expect((await beat(d.creds)).seq).toBe(s1.seq);
@@ -115,6 +115,7 @@ describe('licencias en el estado deseado firmado (Postgres real)', () => {
     expect(s2.license.features).toEqual({
       plateLookup: false,
       aiEstimation: true,
+      voiceAi: false,
     });
 
     // cambio de plan
@@ -123,7 +124,7 @@ describe('licencias en el estado deseado firmado (Postgres real)', () => {
     expect(s3.seq).toBe(s2.seq + 1);
     expect(s3.license).toEqual({
       plan: 'COMPLETO',
-      features: { plateLookup: true, aiEstimation: true },
+      features: { plateLookup: true, aiEstimation: true, voiceAi: false },
     });
 
     // editar las features del plan que usa (la sobrescritura se mantiene)
@@ -136,6 +137,7 @@ describe('licencias en el estado deseado firmado (Postgres real)', () => {
     expect(s4.license.features).toEqual({
       plateLookup: false,
       aiEstimation: true,
+      voiceAi: false,
     });
 
     // un cambio en el plan que NO afecta a las features firmadas (nombre, límite) no mueve seq
@@ -189,11 +191,11 @@ describe('licencias en el estado deseado firmado (Postgres real)', () => {
     );
     expect(byRef[s.a.platformRef]).toEqual({
       plan: 'COMPLETO',
-      features: { plateLookup: true, aiEstimation: true },
+      features: { plateLookup: true, aiEstimation: true, voiceAi: false },
     });
     expect(byRef[s.b.platformRef]).toEqual({
       plan: 'BASE',
-      features: { plateLookup: true, aiEstimation: false },
+      features: { plateLookup: true, aiEstimation: false, voiceAi: false },
     });
 
     // cambio en un solo taller
@@ -217,6 +219,7 @@ describe('licencias en el estado deseado firmado (Postgres real)', () => {
     expect(a.license.features).toEqual({
       plateLookup: false,
       aiEstimation: false,
+      voiceAi: false,
     });
   });
 
@@ -241,7 +244,7 @@ describe('licencias en el estado deseado firmado (Postgres real)', () => {
     expect(res.body.license.planCode).toBe('COMPLETO');
     expect(mine.license).toEqual({
       plan: 'COMPLETO',
-      features: { plateLookup: true, aiEstimation: true },
+      features: { plateLookup: true, aiEstimation: true, voiceAi: false },
     });
   });
 
@@ -298,6 +301,7 @@ describe('licencias en el estado deseado firmado (Postgres real)', () => {
     expect(Object.keys(state.license.features).sort()).toEqual([
       'aiEstimation',
       'plateLookup',
+      'voiceAi',
     ]);
   });
 });

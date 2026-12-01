@@ -1,5 +1,5 @@
 import { Role } from '@prisma/client';
-import { IMPLEMENTED_ACTIONS, policyFor, rolePolicyFor } from './action-policy';
+import { APPROVAL_TYPES, policyFor, rolePolicyFor } from './action-policy';
 import { AssistantActionType } from './assistant.types';
 
 const ALL_IMPLEMENTED = new Set<AssistantActionType>([
@@ -53,8 +53,8 @@ describe('action-policy', () => {
     expect(rolePolicyFor('CLOCK_STOP', 'MECHANIC').reason).toBeNull();
   });
 
-  it('hoy solo están implementados los fichajes; el resto sale "Disponible próximamente"', () => {
-    expect([...IMPLEMENTED_ACTIONS].sort()).toEqual([
+  it('una acción sin applier registrado sale "Disponible próximamente" para todos los roles', () => {
+    const onlyClocks = new Set<AssistantActionType>([
       'CLOCK_START',
       'CLOCK_STOP',
     ]);
@@ -64,12 +64,16 @@ describe('action-policy', () => {
         'ADD_MATERIAL',
         'CREATE_WORK_ORDER',
       ] as const) {
-        expect(policyFor(type, role)).toEqual({
+        expect(policyFor(type, role, onlyClocks)).toEqual({
           mode: 'BLOCKED',
           reason: 'Disponible próximamente',
         });
       }
     }
+  });
+
+  it('solo MO y material requieren aprobación', () => {
+    expect([...APPROVAL_TYPES].sort()).toEqual(['ADD_LABOR', 'ADD_MATERIAL']);
   });
 
   it('SUPERADMIN se comporta como ADMIN', () => {

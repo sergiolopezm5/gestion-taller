@@ -1,11 +1,11 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ASSISTANT_LIMITS, ASSISTANT_NOW } from './lib/assistant-limits';
+import {
+  AssistantRateLimitException,
+  RateLimitReason,
+} from './lib/rate-limit.exception';
 
-export type RateLimitReason =
-  | 'IN_FLIGHT'
-  | 'USER_MINUTE'
-  | 'USER_DAY'
-  | 'TENANT_DAY';
+export type { RateLimitReason };
 
 export type RateLimitResult =
   | { ok: true; release: () => void }
@@ -29,6 +29,21 @@ export class AssistantRateLimiterService {
     @Inject(ASSISTANT_NOW)
     private readonly now: () => number = Date.now,
   ) {}
+
+  /**
+   * Reserva cupo o lanza 429 (con `Retry-After` vía `AssistantErrorsFilter`). Se llama después
+   * de validar la petición y antes de contactar con el STT o la IA; quien lo recibe debe
+   * llamar a la función devuelta en un `finally`.
+   */
+  acquire(tenantId: string, userId: string): () => void {
+    const result = this.tryAcquire(tenantId, userId);
+    if ('reason' in result)
+      throw new AssistantRateLimitException(
+        result.reason,
+        result.retryAfterSeconds,
+      );
+    return result.release;
+  }
 
   tryAcquire(tenantId: string, userId: string): RateLimitResult {
     const now = this.now();

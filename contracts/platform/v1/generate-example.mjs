@@ -19,7 +19,7 @@ const payload = {
   mode: 'dedicated',
   suspended: false,
   // Dedicada: la licencia va arriba y tenants[].license es null (D-040).
-  license: { plan: 'COMPLETO', features: { aiEstimation: true, plateLookup: true } },
+  license: { plan: 'COMPLETO', features: { aiEstimation: true, plateLookup: true, voiceAi: true } },
   tenants: [
     {
       ref: '7a90c6a4-8f3e-4c6e-9f43-2b1d0f6a1c11',
@@ -68,14 +68,14 @@ const saasPayload = {
       name: 'Taller Norte',
       status: 'ACTIVE',
       owner: null,
-      license: { plan: 'COMPLETO', features: { aiEstimation: true, plateLookup: true } },
+      license: { plan: 'COMPLETO', features: { aiEstimation: true, plateLookup: true, voiceAi: true } },
     },
     {
       ref: '3c1d5b88-2f0a-4d57-8a6b-0e9f4c7d2a22',
       name: 'Taller Centro',
       status: 'ACTIVE',
       owner: null,
-      license: { plan: 'BASE', features: { aiEstimation: false, plateLookup: true } },
+      license: { plan: 'BASE', features: { aiEstimation: false, plateLookup: true, voiceAi: false } },
     },
     {
       ref: 'b1c2d3e4-f5a6-4b7c-8d9e-0a1b2c3d4e5f',

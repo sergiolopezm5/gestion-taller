@@ -1,6 +1,6 @@
 /**
  * Apoyo solo para tests del asistente: un Prisma en memoria con la semántica mínima de los
- * `where` que usa el módulo (igualdad, null, in/notIn, gt/lt/lte, OR). Devuelve copias, como
+ * `where` que usa el módulo (igualdad, null, in/notIn, gt/lt/lte, contains/equals, AND, OR). Devuelve copias, como
  * Prisma, para que las carreras entre dos peticiones sean reales. Registra cada llamada para
  * poder comprobar que toda consulta lleva el `tenantId` del argumento.
  */
@@ -11,7 +11,9 @@ function isOperator(value: unknown): value is Record<string, unknown> {
     !!value &&
     typeof value === 'object' &&
     !(value instanceof Date) &&
-    ['in', 'notIn', 'gt', 'gte', 'lt', 'lte', 'not'].some((k) => k in value)
+    ['in', 'notIn', 'gt', 'gte', 'lt', 'lte', 'not', 'contains', 'equals'].some(
+      (k) => k in value,
+    )
   );
 }
 
@@ -21,11 +23,21 @@ export function matches(row: Row, where: Row = {}): boolean {
   return Object.entries(where).every(([key, expected]) => {
     if (key === 'OR')
       return (expected as Row[]).some((clause) => matches(row, clause));
+    if (key === 'AND')
+      return (expected as Row[]).every((clause) => matches(row, clause));
     const actual = row[key];
     if (isOperator(expected)) {
       const op = expected as Record<string, any>;
       if ('in' in op && !op.in.includes(actual)) return false;
       if ('notIn' in op && op.notIn.includes(actual)) return false;
+      const text = (v: unknown) => String(v ?? '').toLowerCase();
+      if ('contains' in op && !text(actual).includes(text(op.contains)))
+        return false;
+      if (
+        'equals' in op &&
+        !(actual != null && text(actual) === text(op.equals))
+      )
+        return false;
       if ('gt' in op && !(actual != null && num(actual) > num(op.gt)))
         return false;
       if ('gte' in op && !(actual != null && num(actual) >= num(op.gte)))
@@ -61,6 +73,9 @@ export function draftRow(overrides: Row = {}): Row {
     contextWorkOrderId: null,
     workOrderId: null,
     actions: [],
+    notUnderstood: [],
+    notice: null,
+    sttProvider: null,
     status: 'OPEN',
     revision: 0,
     applyingAt: null,
@@ -83,6 +98,14 @@ export class FakeAssistantPrisma {
   workOrders: Row[] = [];
   services: Row[] = [];
   timeEntries: Row[] = [];
+  /** Cada material lleva su `inventoryItem` ({ id } o null) dentro, como el `select` del resolutor. */
+  materials: Row[] = [];
+  /** Cada línea de inventario lleva su `material` dentro. */
+  inventoryItems: Row[] = [];
+  vehicles: Row[] = [];
+  /** Cada plantilla lleva sus `labors` ({ estimatedMinutes }). */
+  serviceTemplates: Row[] = [];
+  tenantSettingsRows: Row[] = [];
   private seq = 0;
 
   /** Todas las condiciones `where` recibidas, por modelo y operación. */
@@ -144,6 +167,70 @@ export class FakeAssistantPrisma {
     findMany: jest.fn(async ({ where }: { where: Row }) => {
       this.spy('workOrderService.findMany', where);
       return this.services.filter((s) => matches(s, where));
+    }),
+    findFirst: jest.fn(async ({ where }: { where: Row }) => {
+      this.spy('workOrderService.findFirst', where);
+      const row = this.services.find((s) => matches(s, where));
+      return row ? { ...row } : null;
+    }),
+  };
+
+  material = {
+    findMany: jest.fn(
+      async ({ where, take }: { where: Row; take?: number }) => {
+        this.spy('material.findMany', where);
+        return this.materials
+          .filter((m) => matches(m, where))
+          .slice(0, take)
+          .map((m) => ({ ...m }));
+      },
+    ),
+  };
+
+  inventoryItem = {
+    findFirst: jest.fn(async ({ where }: { where: Row }) => {
+      this.spy('inventoryItem.findFirst', where);
+      const row = this.inventoryItems.find((i) => matches(i, where));
+      return row ? { ...row } : null;
+    }),
+  };
+
+  vehicle = {
+    findMany: jest.fn(
+      async ({ where, take }: { where: Row; take?: number }) => {
+        this.spy('vehicle.findMany', where);
+        return this.vehicles
+          .filter((v) => matches(v, where))
+          .slice(0, take)
+          .map((v) => ({ ...v }));
+      },
+    ),
+    findFirst: jest.fn(async ({ where }: { where: Row }) => {
+      this.spy('vehicle.findFirst', where);
+      const row = this.vehicles.find((v) => matches(v, where));
+      return row ? { ...row } : null;
+    }),
+  };
+
+  serviceTemplate = {
+    findMany: jest.fn(async ({ where }: { where: Row }) => {
+      this.spy('serviceTemplate.findMany', where);
+      return this.serviceTemplates
+        .filter((t) => matches(t, where))
+        .map((t) => ({ ...t }));
+    }),
+    findFirst: jest.fn(async ({ where }: { where: Row }) => {
+      this.spy('serviceTemplate.findFirst', where);
+      const row = this.serviceTemplates.find((t) => matches(t, where));
+      return row ? { ...row } : null;
+    }),
+  };
+
+  tenantSettings = {
+    findFirst: jest.fn(async ({ where }: { where: Row }) => {
+      this.spy('tenantSettings.findFirst', where);
+      const row = this.tenantSettingsRows.find((t) => matches(t, where));
+      return row ? { ...row } : null;
     }),
   };
 

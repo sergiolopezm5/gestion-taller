@@ -6,5 +6,6 @@ import { WorkOrderPartsService } from './work-order-parts.service';
 @Module({
   controllers: [WorkOrderPartsController],
   providers: [WorkOrderPartsService, InventorySettingsResolverService],
+  exports: [WorkOrderPartsService],
 })
 export class WorkOrderPartsModule {}

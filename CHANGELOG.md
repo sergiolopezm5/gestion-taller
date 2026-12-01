@@ -10,6 +10,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 ## Sin publicar
 
 ### Interno
+- 2026-12-01 · T-0018b · F-VOICE · Asistente de voz: voz a texto en la nube (Groq, OpenAI, Gemini), interpretación con la IA del taller sin datos personales, y mano de obra, material y crear OT con aprobación del ADMIN (todavía sin interfaz). Nueva feature de plan `voiceAi` en la plataforma.
 - 2026-12-01 · T-0018a · F-VOICE · Núcleo del asistente de voz (fichajes por texto), sin interfaz todavía.
 - 2026-12-01 · T-0017 · F-VOICE · Diseño del asistente de voz: spec, ADR 0005 y decisiones D-092 a D-103.
 - 2026-12-01 · T-0007 · F-PLATFORM · Las releases se publican por tag con imágenes firmadas y un manifiesto de versión (cadena de releases).

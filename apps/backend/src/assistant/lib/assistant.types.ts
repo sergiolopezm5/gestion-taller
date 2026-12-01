@@ -44,10 +44,29 @@ export interface AssistantActionV1 {
   error: string | null;
 }
 
+/** Trabajo de una OT nueva (`CREATE_WORK_ORDER`). */
+export interface AssistantPatchJob {
+  name: string;
+  estimatedMinutes: number;
+}
+
 /** Campos que el cliente puede corregir con PATCH en `resolved`. */
 export interface AssistantResolvedPatch {
   workOrderId?: string;
   workOrderServiceId?: string;
   workOrderServiceLaborId?: string;
   timeEntryId?: string;
+  // ADD_LABOR
+  serviceId?: string;
+  newServiceName?: string;
+  minutes?: number;
+  // ADD_MATERIAL
+  inventoryItemId?: string;
+  isPlaceholder?: boolean;
+  placeholderLabel?: string;
+  quantity?: number;
+  unit?: string;
+  // CREATE_WORK_ORDER
+  vehicleId?: string;
+  jobs?: AssistantPatchJob[];
 }

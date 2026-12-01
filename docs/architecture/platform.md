@@ -96,7 +96,7 @@ En el VPS la lista blanca ve la IP real (DNAT de iptables).
 
 Sustituyen a `pnpm tenant:features` cuando la instancia tenga agente (T-0008a).
 
-**Catálogo de features.** Es la constante `FEATURES` de `src/contract/dto/enums.ts` (`plateLookup`, `aiEstimation`, D-031) y es la **única fuente**: un test comprueba que coinciden con el esquema JSON del contrato y con los planes sembrados.
+**Catálogo de features.** Es la constante `FEATURES` de `src/contract/dto/enums.ts` (`plateLookup`, `aiEstimation`, `voiceAi`, D-031) y es la **única fuente**: un test comprueba que coincide con el esquema JSON del contrato y que los planes sembrados son un subconjunto. Añadir una feature es un cambio aditivo del contrato: cambia la licencia firmada de las instancias (el `seq` sube en su siguiente latido) y el OWNER la añade a los planes desde /planes.
 
 **`Plan`**
 - Campos:
@@ -106,7 +106,7 @@ Sustituyen a `pnpm tenant:features` cuando la instancia tenga agente (T-0008a).
   - `maxUsers` y `maxTenants`: enteros ≥ 1, o `null` = sin límite. Se guardan, pero **no se aplican hasta T-0014**.
   - `active`.
   - `isDefault`: como mucho uno, con un índice único parcial.
-- Planes sembrados por la migración: `BASE` (sin features) y `COMPLETO` (las dos), sin predeterminado.
+- Planes sembrados por la migración: `BASE` (sin features) y `COMPLETO` (`plateLookup` y `aiEstimation`; las features nuevas no se añaden por migración, D-073: el OWNER las activa desde /planes), sin predeterminado.
 - Un plan desactivado queda **congelado**: no se edita, no admite licencias nuevas y ninguna licencia puede pasar a él. Las licencias que ya lo usan siguen igual y se les pueden cambiar las sobrescrituras.
 - El plan predeterminado no se puede desactivar.
 - Cambiar las features de un plan cambia el estado deseado de **todas** las instancias que lo usan: su `seq` sube en el siguiente latido.

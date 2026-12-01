@@ -2,7 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { EstimateSource, Prisma, WorkOrderStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
-import { AiSettingsService } from './ai-settings.service';
+import { AiSettingsService } from '../ai/ai-settings.service';
 import { EstimateRequestDto } from './dto/estimations.dto';
 import { HistoryCase, HistoryStats, historyStatsFor } from './lib/history-stats';
 import {
@@ -12,7 +12,8 @@ import {
   sanitizeForAi,
   VehicleProfile,
 } from './lib/job-text';
-import { AiJobEstimate, AiProviderError } from './providers/ai-estimator.provider';
+import { AiProviderError } from '../ai/ai.types';
+import { AiJobEstimate } from './lib/ai-estimation';
 
 /** Las respuestas de la IA se reutilizan durante este tiempo. */
 const AI_CACHE_DAYS = 180;

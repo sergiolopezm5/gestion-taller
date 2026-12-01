@@ -1,7 +1,7 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/src/**/*.controller.ts. NO EDITAR A MANO. -->
 # API · índice de endpoints
 
-Total: 272 endpoints en 44 controladores. Sin prefijo global (en producción el proxy añade `/api`).
+Total: 274 endpoints en 44 controladores. Sin prefijo global (en producción el proxy añade `/api`).
 
 Formato: `MÉTODO ruta roles handler body:Dto ⚠flags :línea`. Roles: SA=SUPERADMIN (implica A), A=ADMIN, AD=ADMINISTRATION, R=RECEPTIONIST, M=MECHANIC, *=cualquier usuario autenticado.
 Flags: `PÚBLICO` sin JwtAuthGuard · `sin-Tenant` sin TenantGuard · `cualquier-rol` sin @Roles efectivo · `body-sin-validar` @Body sin ValidationPipe (no hay pipe global).
@@ -64,17 +64,19 @@ POST   /appointments/:id/convert-to-work-order            A,R,AD     convertToWo
 
 ## /assistant  ·  src/assistant/assistant.controller.ts  ·  guards: Jwt+Tenant+Roles
 ```
-GET    /assistant/capabilities                            M,R,AD,A   capabilities  :57
-GET    /assistant/settings                                A          getSettings  :66
-PATCH  /assistant/settings                                A          updateSettings body:UpdateAssistantSettingsDto  :72
-POST   /assistant/drafts                                  M,R,AD,A   createDraft body:CreateDraftDto  :81
-GET    /assistant/drafts                                  M,R,AD,A   listDrafts body:ListDraftsQueryDto  :92
-GET    /assistant/drafts/:id                              M,R,AD,A   getDraft  :102
-PATCH  /assistant/drafts/:id                              M,R,AD,A   updateDraft body:UpdateDraftDto  :112
-POST   /assistant/drafts/:id/confirm                      M,R,AD,A   confirm  :123
-POST   /assistant/drafts/:id/approve                      A          approve  :133
-POST   /assistant/drafts/:id/reject                       A          reject body:RejectDraftDto  :143
-POST   /assistant/drafts/:id/discard                      M,R,AD,A   discard  :154
+GET    /assistant/capabilities                            M,R,AD,A   capabilities  :78
+GET    /assistant/settings                                A          getSettings  :87
+PATCH  /assistant/settings                                A          updateSettings body:UpdateAssistantSettingsDto  :93
+POST   /assistant/settings/test                           A          testSettings  :103
+POST   /assistant/drafts                                  M,R,AD,A   createDraft body:CreateDraftDto  :114
+POST   /assistant/drafts/:id/redictate                    M,R,AD,A   redictate body:RedictateDraftDto  :128
+GET    /assistant/drafts                                  M,R,AD,A   listDrafts body:ListDraftsQueryDto  :142
+GET    /assistant/drafts/:id                              M,R,AD,A   getDraft  :152
+PATCH  /assistant/drafts/:id                              M,R,AD,A   updateDraft body:UpdateDraftDto  :162
+POST   /assistant/drafts/:id/confirm                      M,R,AD,A   confirm  :173
+POST   /assistant/drafts/:id/approve                      A          approve  :183
+POST   /assistant/drafts/:id/reject                       A          reject body:RejectDraftDto  :193
+POST   /assistant/drafts/:id/discard                      M,R,AD,A   discard  :204
 ```
 
 ## /auth  ·  src/auth/auth.controller.ts  ·  guards: —

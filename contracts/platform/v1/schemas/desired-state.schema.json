@@ -44,11 +44,15 @@
             },
             "aiEstimation": {
               "type": "boolean"
+            },
+            "voiceAi": {
+              "type": "boolean"
             }
           },
           "required": [
             "plateLookup",
-            "aiEstimation"
+            "aiEstimation",
+            "voiceAi"
           ],
           "additionalProperties": {
             "type": "boolean"
@@ -137,11 +141,15 @@
                   },
                   "aiEstimation": {
                     "type": "boolean"
+                  },
+                  "voiceAi": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
                   "plateLookup",
-                  "aiEstimation"
+                  "aiEstimation",
+                  "voiceAi"
                 ],
                 "additionalProperties": {
                   "type": "boolean"

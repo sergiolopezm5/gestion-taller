@@ -11,9 +11,9 @@ export interface ActionPolicy {
 
 export const COMING_SOON_REASON = 'Disponible próximamente';
 
-/** Acciones que el backend sabe aplicar hoy (T-0018b irá añadiendo el resto). */
-export const IMPLEMENTED_ACTIONS: ReadonlySet<AssistantActionType> =
-  new Set<AssistantActionType>(['CLOCK_START', 'CLOCK_STOP']);
+/** Acciones de MO y material: si el autor no es ADMIN, las aplica un ADMIN al aprobar. */
+export const APPROVAL_TYPES: ReadonlySet<AssistantActionType> =
+  new Set<AssistantActionType>(['ADD_LABOR', 'ADD_MATERIAL']);
 
 const TAP: ActionPolicy = { mode: 'TAP', reason: null };
 const APPROVAL: ActionPolicy = { mode: 'APPROVAL', reason: null };
@@ -51,11 +51,14 @@ export function rolePolicyFor(
   }
 }
 
-/** Política final: una acción sin implementar sale bloqueada para todos los roles. */
+/**
+ * Política final: una acción sin applier registrado sale bloqueada para todos los roles.
+ * `implemented` sale del registro de appliers (única fuente de verdad).
+ */
 export function policyFor(
   type: AssistantActionType,
   role: Role,
-  implemented: ReadonlySet<AssistantActionType> = IMPLEMENTED_ACTIONS,
+  implemented: ReadonlySet<AssistantActionType>,
 ): ActionPolicy {
   if (!implemented.has(type)) return blocked(COMING_SOON_REASON);
   return rolePolicyFor(type, role);

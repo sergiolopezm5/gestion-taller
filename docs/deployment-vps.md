@@ -331,6 +331,8 @@ docker compose -f docker-compose.platform.yml --env-file .env.platform run --rm 
 
 Guarda la contraseña temporal que imprime; en el primer acceso se cambia y se da de alta el TOTP. Para actualizar: `git pull` (o checkout del tag) y repetir el `up -d --build`: `platform-migrate` aplica las migraciones antes de arrancar la API.
 
+**Orden al añadir una feature de plan** (p. ej. `voiceAi`): despliega la plataforma **antes** que cualquier instancia que la informe en `featuresInUse`; si no, la plataforma rechazaría el latido. Los planes no se tocan por migración: el OWNER añade la feature a `COMPLETO` (u otro plan) desde /planes si quiere activarla, lo que cambia la licencia firmada y sube `seq`.
+
 ### 11.4 Backup diario y copia de la auditoría fuera del host
 
 Define `PLATFORM_BACKUP_REMOTE` (p. ej. `backup@otro-host:/srv/backups/plataforma/`, con clave SSH sin contraseña para el usuario `plataforma`) y programa con `crontab -e` como `plataforma`:

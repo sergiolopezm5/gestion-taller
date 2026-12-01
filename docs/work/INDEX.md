@@ -22,7 +22,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0019b | 2026-12-01 | F5 | E-02 | feature | P2 | Frontend: acciones con IA y bandeja | borrador | `F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/` |
 | T-0019a | 2026-12-01 | F5 | E-02 | feature | P2 | Frontend: grabadora, borrador y fichajes | borrador | `F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/` |
 | T-0018b | 2026-12-01 | F5 | E-02 | feature | P2 | Backend: IA, voz a texto y plan | borrador | `F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/` |
-| T-0018a | 2026-12-01 | F5 | E-02 | feature | P2 | Backend: núcleo y fichajes | preparado | `F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/` |
+| T-0018a | 2026-12-01 | F5 | E-02 | feature | P2 | Backend: núcleo y fichajes | hecho | `F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/` |
 | T-0017 | 2026-12-01 | F5 | E-02 | docs | P2 | Diseñar el asistente de voz | hecho | `F5-features/E-02-asistente-voz/T-0017-diseno-asistente-voz/` |
 | T-0016 | 2026-12-01 | F4 | E-01 | chore | P1 | Altas de taller y scripts de tenant en modo imagen | borrador | `F4-lanzamiento/E-01-plataforma/T-0016-tenant-scripts-imagen/` |
 | T-0015 | 2026-11-28 | F4 | E-01 | feature | P1 | Catálogo de versiones en la plataforma | borrador | `F4-lanzamiento/E-01-plataforma/T-0015-catalogo-versiones/` |

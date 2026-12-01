@@ -86,10 +86,23 @@ export function generatePassword(): string {
 
 export type SetFeaturesArgs =
   | { mode: 'list' }
-  | { mode: 'set'; tenantId: string; plateLookup: boolean };
+  | { mode: 'set'; tenantId: string; plateLookup?: boolean; voiceAi?: boolean };
+
+function parseOnOff(flags: RawFlags, name: string): boolean | undefined {
+  const value = flags.get(name);
+  if (value === undefined) return undefined;
+  if (value !== 'on' && value !== 'off') {
+    throw new ArgsError(`--${name} debe ser "on" o "off".`);
+  }
+  return value === 'on';
+}
 
 export function parseSetFeaturesArgs(argv: string[]): SetFeaturesArgs {
-  const flags = readFlags(argv, ['tenant', 'plate-lookup'], ['list']);
+  const flags = readFlags(
+    argv,
+    ['tenant', 'plate-lookup', 'voice-ai'],
+    ['list'],
+  );
 
   if (flags.get('list') === true) {
     if (flags.size > 1) {
@@ -99,10 +112,13 @@ export function parseSetFeaturesArgs(argv: string[]): SetFeaturesArgs {
   }
 
   const tenantId = String(flags.get('tenant') ?? '').trim();
-  const plate = flags.get('plate-lookup');
   if (!tenantId) throw new ArgsError('Falta --tenant <id>.');
-  if (plate !== 'on' && plate !== 'off') {
-    throw new ArgsError('--plate-lookup debe ser "on" o "off".');
+  const plateLookup = parseOnOff(flags, 'plate-lookup');
+  const voiceAi = parseOnOff(flags, 'voice-ai');
+  if (plateLookup === undefined && voiceAi === undefined) {
+    throw new ArgsError(
+      'Indica al menos --plate-lookup <on|off> o --voice-ai <on|off>.',
+    );
   }
-  return { mode: 'set', tenantId, plateLookup: plate === 'on' };
+  return { mode: 'set', tenantId, plateLookup, voiceAi };
 }

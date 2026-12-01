@@ -12,6 +12,7 @@
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
 2. T-0014 (borrador, siguiente en el orden de la épica): afinar con `/nuevo-prompt T-0014`. Después T-0015 (catálogo, dependencias hechas) y T-0008a (agente, borrador; T-0012 y T-0006 hechas). T-0008 a T-0010 siguen en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
+2a. Épica E-02 (asistente de voz, F5, P2): T-0017 diseño preparada (`/ejecutar T-0017`); T-0018 a T-0020 en borrador. Dependencia externa: HTTPS en el taller (SEC-06)
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
 4. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración

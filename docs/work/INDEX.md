@@ -8,6 +8,7 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
+| E-02 | 2026-12-01 | F5 | Asistente de voz para el taller | T-0017 a T-0020 | preparado | `F5-features/E-02-asistente-voz/` |
 | E-01 | 2026-11-25 | F4 | Plataforma de gestión de clientes y actualizaciones | T-0003 a T-0010 | en-curso | `F4-lanzamiento/E-01-plataforma/` |
 
 ## Tareas
@@ -16,6 +17,10 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0020 | 2026-12-01 | F5 | E-02 | feature | P2 | Seguridad y regresión del asistente de voz | borrador | `F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/` |
+| T-0019 | 2026-12-01 | F5 | E-02 | feature | P2 | Frontend del asistente de voz | borrador | `F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/` |
+| T-0018 | 2026-12-01 | F5 | E-02 | feature | P2 | Backend del asistente de voz | borrador | `F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/` |
+| T-0017 | 2026-12-01 | F5 | E-02 | docs | P2 | Diseñar el asistente de voz | preparado | `F5-features/E-02-asistente-voz/T-0017-diseno-asistente-voz/` |
 | T-0016 | 2026-12-01 | F4 | E-01 | chore | P1 | Altas de taller y scripts de tenant en modo imagen | borrador | `F4-lanzamiento/E-01-plataforma/T-0016-tenant-scripts-imagen/` |
 | T-0015 | 2026-11-28 | F4 | E-01 | feature | P1 | Catálogo de versiones en la plataforma | borrador | `F4-lanzamiento/E-01-plataforma/T-0015-catalogo-versiones/` |
 | T-0014 | 2026-11-27 | F4 | E-01 | feature | P1 | Licencias: límites, caducidad, renovación, gracia, suspensión y revocación | borrador | `F4-lanzamiento/E-01-plataforma/T-0014-licencias-limites-caducidad/` |

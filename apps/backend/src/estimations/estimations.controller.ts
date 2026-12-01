@@ -5,7 +5,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
-import { AiSettingsService } from './ai-settings.service';
+import { AiSettingsService } from '../ai/ai-settings.service';
 import { EstimateRequestDto, UpdateAiSettingsDto } from './dto/estimations.dto';
 import { EstimationsService } from './estimations.service';
 

@@ -13,6 +13,19 @@ const KNOWN_MESSAGES: Record<string, string> = {
   'Not allowed to stop this entry': 'No puedes parar este fichaje',
   'workOrderServiceId is required': 'Falta elegir el trabajo en el que fichar',
   'Order is invoiced': 'La OT está facturada y no se puede modificar',
+  'Work order service not found': 'El trabajo ya no existe en la OT',
+  'Mechanic not found': 'El mecánico asignado ya no existe',
+  'Not enough stock to add this part':
+    'No hay stock suficiente para añadir este material',
+  'Inventory item not found': 'El material ya no está en el inventario',
+  'quantity must be greater than zero': 'La cantidad debe ser mayor que cero',
+  'Service estimated minutes must be greater than 0':
+    'Cada trabajo necesita minutos estimados mayores que cero',
+  'Service name is required': 'Falta el nombre de un trabajo',
+  'Customer not found': 'El cliente del vehículo ya no existe',
+  'Vehicle not found': 'El vehículo ya no existe',
+  'Vehicle not found for this customer':
+    'El vehículo ya no pertenece a ese cliente',
 };
 
 export const GENERIC_APPLY_ERROR = 'No se pudo aplicar la acción';
@@ -36,7 +49,10 @@ export function describeApplyError(error: unknown): string {
   const message = messageOf(error);
   if (KNOWN_MESSAGES[message]) return KNOWN_MESSAGES[message];
   // Los mensajes en español de nuestros servicios llevan tilde, ñ o signos propios; los demás van al genérico.
-  if (/[áéíóúñ¿¡]/i.test(message) || /^La |^El |^Los |^Las /.test(message))
+  if (
+    /[áéíóúñ¿¡]/i.test(message) ||
+    /^(La |El |Los |Las |Falta|Faltan |Cada |Indica )/.test(message)
+  )
     return message.slice(0, 200);
   return GENERIC_APPLY_ERROR;
 }

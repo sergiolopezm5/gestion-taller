@@ -7,10 +7,13 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseFilters,
   UseGuards,
   UseInterceptors,
   ValidationPipe,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
@@ -22,15 +25,18 @@ import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { AssistantDraftsService } from './assistant-drafts.service';
-import { AssistantRateLimitInterceptor } from './assistant-rate-limit.interceptor';
+import { AssistantErrorsFilter } from './assistant-errors.filter';
 import { AssistantSettingsService } from './assistant-settings.service';
+import { AssistantTranscriberService } from './assistant-transcriber.service';
 import {
   CreateDraftDto,
   ListDraftsQueryDto,
+  RedictateDraftDto,
   RejectDraftDto,
   UpdateAssistantSettingsDto,
   UpdateDraftDto,
 } from './dto/assistant.dto';
+import { AUDIO_MAX_BYTES, UploadedAudio } from './lib/audio';
 
 /** Todos los roles usan el asistente; SUPERADMIN entra por implicar ADMIN. */
 const ASSISTANT_ROLES: Role[] = [
@@ -39,6 +45,20 @@ const ASSISTANT_ROLES: Role[] = [
   'ADMINISTRATION',
   'ADMIN',
 ];
+
+/**
+ * Audio en memoria (sin `storage` ni `dest`, multer usa `memoryStorage`: nunca toca el disco),
+ * un solo fichero `audio` de 2 MB y pocos campos de texto.
+ */
+export const AUDIO_UPLOAD_OPTIONS = {
+  limits: {
+    fileSize: AUDIO_MAX_BYTES,
+    files: 1,
+    fields: 5,
+    fieldSize: 4096,
+    fieldNameSize: 100,
+  },
+};
 
 const pipe = () => new ValidationPipe({ transform: true, whitelist: true });
 const actorOf = (user: CurrentUser) => ({
@@ -52,6 +72,7 @@ export class AssistantController {
   constructor(
     private readonly drafts: AssistantDraftsService,
     private readonly settings: AssistantSettingsService,
+    private readonly transcriber: AssistantTranscriberService,
   ) {}
 
   @Get('capabilities')
@@ -78,15 +99,44 @@ export class AssistantController {
     return this.settings.update(tenantId, dto);
   }
 
+  /** Prueba la clave de voz a texto con un WAV de silencio generado en memoria. */
+  @Post('settings/test')
+  @Roles('ADMIN')
+  @UseFilters(AssistantErrorsFilter)
+  testSettings(
+    @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+  ) {
+    return this.transcriber.testConnection(tenantId, user.userId);
+  }
+
+  /** JSON `{ text }` o `multipart/form-data` con el campo `audio`. */
   @Post('drafts')
   @Roles(...ASSISTANT_ROLES)
-  @UseInterceptors(AssistantRateLimitInterceptor)
+  @UseInterceptors(FileInterceptor('audio', AUDIO_UPLOAD_OPTIONS))
+  @UseFilters(AssistantErrorsFilter)
   createDraft(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
     @Body(pipe()) dto: CreateDraftDto,
+    @UploadedFile() audio?: UploadedAudio,
   ) {
-    return this.drafts.create(tenantId, actorOf(user), dto);
+    return this.drafts.create(tenantId, actorOf(user), dto, audio);
+  }
+
+  /** "Volver a hablar": JSON `{ revision, text }` o `multipart` con `audio` y `revision`. */
+  @Post('drafts/:id/redictate')
+  @Roles(...ASSISTANT_ROLES)
+  @UseInterceptors(FileInterceptor('audio', AUDIO_UPLOAD_OPTIONS))
+  @UseFilters(AssistantErrorsFilter)
+  redictate(
+    @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(pipe()) dto: RedictateDraftDto,
+    @UploadedFile() audio?: UploadedAudio,
+  ) {
+    return this.drafts.redictate(tenantId, actorOf(user), id, dto, audio);
   }
 
   @Get('drafts')

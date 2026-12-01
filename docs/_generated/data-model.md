@@ -71,7 +71,7 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **WorkOrderServiceInspectionLink** [T]: service→WorkOrderService, inspection→WorkOrderInspection · @@unique([tenantId,serviceId,inspectionId])
 - **ServiceTemplateLabor** [T]: name:Str, description:Str?, estimatedMinutes:Int?, billedMinutes:Int?, rateSnapshot:Dec?, discountPercent:Dec?, discountAmount:Dec?, template→ServiceTemplate
 - **ServiceTemplatePart** [T]: isPlaceholder:Bool, placeholderLabel:Str?, placeholderCategory:Str?, placeholderRequired:Bool, nameSnapshot:Str, referenceSnapshot:Str?, quantity:Dec, unit:Str?, unitPriceSnapshot:Dec?, discountAmount:Dec?, template→ServiceTemplate, inventoryItem→InventoryItem?
-- **AssistantDraft** [T]: authorRole:Role, source:AssistantDraftSource, sttProvider:VoiceSttProvider?, usedAi:Bool, transcript:Str, contextWorkOrderId:Str?, workOrderId:Str?, actions:Json, schemaVersion:Int, status:AssistantDraftStatus, revision:Int, applyingAt:Date?, confirmedAt:Date?, approvedByUserId:Str?, approvedAt:Date?, rejectedByUserId:Str?, rejectedAt:Date?, rejectReason:Str?, appliedAt:Date?, expiresAt:Date, author(authorUserId)→User
+- **AssistantDraft** [T]: authorRole:Role, source:AssistantDraftSource, sttProvider:VoiceSttProvider?, usedAi:Bool, transcript:Str, contextWorkOrderId:Str?, workOrderId:Str?, actions:Json, notUnderstood:Str[], notice:Str?, schemaVersion:Int, status:AssistantDraftStatus, revision:Int, applyingAt:Date?, confirmedAt:Date?, approvedByUserId:Str?, approvedAt:Date?, rejectedByUserId:Str?, rejectedAt:Date?, rejectReason:Str?, appliedAt:Date?, expiresAt:Date, author(authorUserId)→User
 
 ## Enums
 

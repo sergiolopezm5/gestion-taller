@@ -1,29 +1,64 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
 import { AssistantDraftStatus, VoiceSttProvider } from '@prisma/client';
+import { ASSISTANT_UNITS } from '../lib/assistant-actions.parser';
 import { ASSISTANT_LIMITS } from '../lib/assistant-limits';
 
+/**
+ * JSON `{ text, contextWorkOrderId? }` o `multipart/form-data` con el campo de fichero `audio`
+ * y `contextWorkOrderId?` (el multipart no lleva `text`). Que haya texto o audio lo comprueba
+ * el servicio, que es quien conoce el fichero.
+ */
 export class CreateDraftDto {
+  @IsOptional()
   @IsString()
   @MaxLength(ASSISTANT_LIMITS.MAX_TEXT_LENGTH)
-  text: string;
+  text?: string;
 
   @IsOptional()
   @IsUUID()
   contextWorkOrderId?: string;
+
+  /** Origen del texto: dictado del navegador o escrito. Con audio el servidor fija VOICE_CLOUD. */
+  @IsOptional()
+  @IsIn(['TEXT', 'VOICE_BROWSER'])
+  source?: 'TEXT' | 'VOICE_BROWSER';
+}
+
+/** "Volver a hablar": JSON `{ revision, text }` o multipart `audio` + `revision`. */
+export class RedictateDraftDto {
+  /** En multipart llega como cadena: se convierte antes de validar. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  revision: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(ASSISTANT_LIMITS.MAX_TEXT_LENGTH)
+  text?: string;
+
+  @IsOptional()
+  @IsIn(['TEXT', 'VOICE_BROWSER'])
+  source?: 'TEXT' | 'VOICE_BROWSER';
 }
 
 export class ListDraftsQueryDto {
@@ -49,6 +84,21 @@ export class ListDraftsQueryDto {
   pageSize?: number;
 }
 
+const SINGLE_LINE = /^[^\r\n]+$/;
+
+export class PatchJobDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  @Matches(SINGLE_LINE)
+  name: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(2400)
+  estimatedMinutes: number;
+}
+
 export class ResolvedPatchDto {
   @IsOptional()
   @IsUUID()
@@ -65,6 +115,67 @@ export class ResolvedPatchDto {
   @IsOptional()
   @IsUUID()
   timeEntryId?: string;
+
+  // ---- ADD_LABOR
+  @IsOptional()
+  @IsUUID()
+  serviceId?: string;
+
+  /** Crear un trabajo nuevo con este nombre (una sola línea). */
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  @Matches(SINGLE_LINE)
+  newServiceName?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(2400)
+  minutes?: number;
+
+  // ---- ADD_MATERIAL
+  @IsOptional()
+  @IsUUID()
+  inventoryItemId?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isPlaceholder?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  @Matches(SINGLE_LINE)
+  placeholderLabel?: string;
+
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() !== '' ? Number(value) : value,
+  )
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @Max(9999)
+  quantity?: number;
+
+  @IsOptional()
+  @IsIn(ASSISTANT_UNITS)
+  unit?: string;
+
+  // ---- CREATE_WORK_ORDER
+  @IsOptional()
+  @IsUUID()
+  vehicleId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => PatchJobDto)
+  jobs?: PatchJobDto[];
 }
 
 export class ActionPatchDto {

@@ -6,13 +6,13 @@
 
 ## En curso
 
-- Épica E-02 (asistente de voz), prioritaria (D-090): T-0017 diseño hecho (spec, ADR 0005, D-092 a D-103); T-0018a núcleo backend hecho, sin interfaz (D-104 a D-114). Siguiente: T-0018b.
+- Épica E-02 (asistente de voz), prioritaria (D-090): T-0017 diseño hecho (spec, ADR 0005, D-092 a D-103); T-0018a núcleo backend hecho, sin interfaz (D-104 a D-114); T-0018b IA, voz a texto y plan en backend hecho, sin interfaz (D-115 a D-126). Siguiente: T-0019a.
 - Épica E-01 (F-PLATFORM) en pausa tras T-0007: T-0003 a T-0007, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel, planes y licencia firmada, cadena de releases). Siguiente: T-0014 (límites y caducidad, borrador). T-0015 (catálogo de versiones) ya tiene sus dependencias; T-0016 (scripts de tenant en imagen), nueva, borrador
 
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. **Prioridad (D-090): épica E-02, asistente de voz** (F5, P2): **T-0018b** backend IA, voz a texto y plan, preparada (`/ejecutar T-0018b`). T-0019a puede prepararse ya (depende de T-0018a, hecha). Después T-0019a/b y T-0020. En paralelo, su requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`)
+2. **Prioridad (D-090): épica E-02, asistente de voz** (F5, P2): **T-0019a** frontend (grabadora, borrador y fichajes), en borrador: antes `/nuevo-prompt T-0019a` (depende de T-0018a, hecha; el STT en la nube, de T-0018b, ya está). Después T-0019a/b y T-0020. En paralelo, su requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`)
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
@@ -32,7 +32,7 @@
 
 | Área | Estado |
 |---|---|
-| Seguridad | 1 P0 (SEC-02), 5 P1 abiertos; SEC-15…21 de diseño sin implementar salvo SEC-20 (completa para `/v1`); SEC-23 a SEC-25 P3 nuevos (`architecture/security.md`) |
+| Seguridad | 1 P0 (SEC-02), 5 P1 abiertos; SEC-15…21 de diseño sin implementar salvo SEC-20 (completa para `/v1`); SEC-23 a SEC-27 P3 nuevos (`architecture/security.md`) |
 | Tests back | 52 specs; 6 suites preexistentes rotas (customers, vehicles, capacity, security); tests de aislamiento en users/maintenance (Prisma mock) |
 | Tests front | platform-web: 113 (T-0006); apps/frontend: ninguno |
 | CI | solo `release.yml` (T-0007, manual, runner self-hosted): sin probar contra GitHub real; no hay CI por push ni PR |
@@ -41,6 +41,7 @@
 
 ## Últimas entregas
 
+- 2026-12-01 · T-0018b (feat, E-02) · backend del asistente con IA: voz a texto en la nube (Groq, OpenAI, Gemini), interpretación sin datos personales, MO, material y crear OT con aprobación del ADMIN, feature `voiceAi` en la plataforma. Sin interfaz. Seguridad: APTO, P3 corregidos. 771/771 en las suites tocadas; 21 fallos previos en `dev`. D-115…D-126. Pendientes (Groq real, spike) en `work/F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/log.md`
 - 2026-12-01 · T-0018a (feat, E-02) · núcleo del asistente en backend: borradores por texto, fichajes, resolución de matrícula/OT/trabajo, matriz de roles, aprobación, caducidad, limitador y `tenant:features --voice-ai`. Sin interfaz. 349/349 en las suites tocadas; 21 fallos previos en `dev`, ajenos. D-104…D-114. Pendientes en `work/F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/log.md`
 - 2026-12-01 · T-0017 (docs, E-02) · diseño del asistente de voz: spec, ADR 0005 y D-092 a D-103. Sin código; pendientes en `work/F5-features/E-02-asistente-voz/T-0017-diseno-asistente-voz/log.md`
 - 2026-12-01 · T-0007 (chore, E-01) · cadena de releases: imágenes `taller-backend`/`frontend`/`migrate` firmadas con cosign en GHCR privado, `release.json` firmado (también OCI), compose de instancia por imágenes y `deploy.sh --image-tag`. Seguridad: APTO tras 3 vueltas; SEC-17 y SEC-19 abiertos hasta los pasos manuales. D-079…D-086
@@ -49,8 +50,5 @@
 - 2026-11-26 · T-0012 (feat, E-01) · contrato v1: registro con token de un solo uso y adopción de talleres, latido con estado deseado firmado (EdDSA), rotación y revocación de clave, alertas y fixtures; host público separado. Seguridad: APTO CON CAMBIOS, corregido y re-revisado. D-058…D-067. Sin UI (T-0013)
 - 2026-11-26 · T-0005 (feat, E-01) · clientes, instancias y talleres gestionados: modelo con una sola SaaS, estados, secretos de alta (una vez, solo hash) y panel con reauth TOTP. Seguridad: APTO, P3 corregidos. D-053…D-057. Sin hablar aún con instancias (T-0012)
 - 2026-11-26 · T-0004 (feat, E-01) · esqueleto de la plataforma: `platform-api` y `platform-web` con login del equipo, TOTP obligatorio y auditoría; stack Docker probado. Seguridad: APTO CON CAMBIOS, corregido. D-047…D-051
-- 2026-11-26 · T-0003 (docs, E-01) · diseño de la plataforma: spec de la épica y ADR 0004 (contrato, licencias, updater, releases, seguridad); D-020…D-046
 - 2026-11-25 · v0.3.2 (hotfix) · clave de matrículas fuera del compose; búsqueda de matrícula configurable en producción (T-0002). Pendiente: rotar la clave en RapidAPI
 - 2026-11-25 · v0.3.1 (hotfix) · registro público desactivado, /admin eliminado, scripts de alta (T-0001)
-- 2026-11-24 · F0 · sistema multiagente: docs, agentes, skills, generadores, registro de decisiones y changelog (ADR 0001–0003)
-- 2026-11-17 · v0.3.0 (tag) · borrado forzado de OT/documentos, limpieza de datos

@@ -42,7 +42,16 @@ export class WorkOrderServicesService {
     });
   }
 
-  async createService(tenantId: string, workOrderId: string, dto: CreateWorkOrderServiceDto) {
+  /**
+   * `options` es interno (no está en el DTO ni en el endpoint): lo usa el asistente de voz para
+   * enlazar la plantilla sin copiar sus labores ni sus piezas (eso es "aplicar plantilla").
+   */
+  async createService(
+    tenantId: string,
+    workOrderId: string,
+    dto: CreateWorkOrderServiceDto,
+    options: { serviceTemplateId?: string } = {},
+  ) {
     await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
 
     return this.prisma.$transaction(async (tx) => {
@@ -61,6 +70,9 @@ export class WorkOrderServicesService {
           position: nextPosition,
           tags: normalizeTags(dto.tags),
           estimatedMinutes: dto.estimatedMinutes ?? 0,
+          ...(options.serviceTemplateId
+            ? { serviceTemplateId: options.serviceTemplateId }
+            : {}),
         }),
       });
 

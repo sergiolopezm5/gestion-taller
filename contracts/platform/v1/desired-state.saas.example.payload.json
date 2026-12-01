@@ -15,7 +15,8 @@
         "plan": "COMPLETO",
         "features": {
           "aiEstimation": true,
-          "plateLookup": true
+          "plateLookup": true,
+          "voiceAi": true
         }
       }
     },
@@ -28,7 +29,8 @@
         "plan": "BASE",
         "features": {
           "aiEstimation": false,
-          "plateLookup": true
+          "plateLookup": true,
+          "voiceAi": false
         }
       }
     },

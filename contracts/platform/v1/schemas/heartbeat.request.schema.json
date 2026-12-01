@@ -170,12 +170,13 @@
           },
           "featuresInUse": {
             "type": "array",
-            "maxItems": 2,
+            "maxItems": 3,
             "uniqueItems": true,
             "items": {
               "enum": [
                 "plateLookup",
-                "aiEstimation"
+                "aiEstimation",
+                "voiceAi"
               ]
             }
           },

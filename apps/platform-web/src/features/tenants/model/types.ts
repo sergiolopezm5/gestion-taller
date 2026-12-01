@@ -37,6 +37,7 @@ export type ManagedTenant = {
 export const FEATURE_LABEL: Record<string, string> = {
   plateLookup: 'Consulta de matrículas',
   aiEstimation: 'Presupuestos con IA',
+  voiceAi: 'Asistente de voz con IA',
 }
 
 export const NO_OWNER_TEXT = 'Sin dueño asignado'

@@ -2122,6 +2122,10 @@ model AssistantDraft {
   workOrderId        String?
   /// AssistantActionV1[]
   actions            Json
+  /// Fragmentos que el asistente no entendió (≤ 120 caracteres cada uno).
+  notUnderstood      String[]             @default([])
+  /// Aviso para el usuario (sin plan, sin IA, fallo de la IA…).
+  notice             String?
   schemaVersion      Int                  @default(1)
   status             AssistantDraftStatus @default(OPEN)
   /// Concurrencia optimista.

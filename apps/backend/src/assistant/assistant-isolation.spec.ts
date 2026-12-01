@@ -2,6 +2,8 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { AssistantApplierRegistry } from './assistant-applier.registry';
 import { AssistantDraftsService } from './assistant-drafts.service';
+import { AssistantInterpreterService } from './assistant-interpreter.service';
+import { AssistantRateLimiterService } from './assistant-rate-limiter.service';
 import { AssistantResolverService } from './assistant-resolver.service';
 import { AssistantActionV1 } from './lib/assistant.types';
 import { draftRow, FakeAssistantPrisma } from './testing/fake-prisma';
@@ -82,14 +84,27 @@ function build() {
     svc('srv-x', T2, 'wo-x', [{ id: 'lab-x', mechanicId: M.userId }]),
   );
   const timeEntries = { startOwn: jest.fn(), stopEntry: jest.fn() };
-  const registry = new AssistantApplierRegistry(db as any, timeEntries as any);
+  const registry = new AssistantApplierRegistry(
+    db as any,
+    timeEntries as any,
+    {} as any,
+    {} as any,
+    {} as any,
+  );
   const resolver = new AssistantResolverService(db as any);
   const settings = { isEnabled: jest.fn().mockResolvedValue(true) };
+  const interpreter = new AssistantInterpreterService(
+    { isVoiceAiAllowed: jest.fn().mockResolvedValue(false) } as any,
+    { resolve: jest.fn().mockResolvedValue(null) } as any,
+  );
   const service = new AssistantDraftsService(
     db as any,
     resolver,
     settings as any,
     registry,
+    interpreter,
+    new AssistantRateLimiterService(),
+    { resolveCloud: jest.fn(), transcribe: jest.fn() } as any,
   );
   return { db, service, resolver, timeEntries };
 }

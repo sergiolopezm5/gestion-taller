@@ -27,7 +27,7 @@ describe('catálogo único de features', () => {
     }
   });
 
-  it('el plan COMPLETO que siembra la migración tiene todo el catálogo y BASE ninguna', () => {
+  it('el plan COMPLETO sembrado es un subconjunto del catálogo y BASE no tiene ninguna', () => {
     const dir = join(__dirname, '../../../prisma/migrations');
     const folder = readdirSync(dir).find((d) =>
       d.endsWith('_t0006_plans_licenses'),
@@ -38,7 +38,8 @@ describe('catálogo único de features', () => {
       .split(',')
       .map((item) => item.trim().replace(/'/g, ''))
       .filter(Boolean);
-    expect(seeded.sort()).toEqual([...FEATURES].sort());
+    // D-073: los planes no se tocan por migración; el sembrado es un subconjunto
+    expect(FEATURES).toEqual(expect.arrayContaining(seeded));
     expect(sql).toMatch(/'BASE',\s*'Base',\s*ARRAY\[\]::TEXT\[\]/);
   });
 });
@@ -70,6 +71,7 @@ describe('effectiveFeatures', () => {
       expect(value(plan, overrides)).toEqual({
         plateLookup: a,
         aiEstimation: b,
+        voiceAi: false,
       });
     },
   );
@@ -79,14 +81,17 @@ describe('effectiveFeatures', () => {
       effectiveFeatures(['plateLookup'], {
         plateLookup: true,
         aiEstimation: true,
+        voiceAi: true,
       }),
     ).toEqual({
       plateLookup: { value: true, source: 'override' },
       aiEstimation: { value: true, source: 'override' },
+      voiceAi: { value: true, source: 'override' },
     });
     expect(effectiveFeatures(['plateLookup'], {})).toEqual({
       plateLookup: { value: true, source: 'plan' },
       aiEstimation: { value: false, source: 'plan' },
+      voiceAi: { value: false, source: 'plan' },
     });
   });
 
@@ -97,16 +102,18 @@ describe('effectiveFeatures', () => {
         aiEstimation: 'true',
         plateLookup: null,
       }),
-    ).toEqual({ plateLookup: true, aiEstimation: false });
+    ).toEqual({ plateLookup: true, aiEstimation: false, voiceAi: false });
     for (const weird of [null, undefined, 3, 'x', [], [true]]) {
       expect(value(['aiEstimation'], weird)).toEqual({
         plateLookup: false,
         aiEstimation: true,
+        voiceAi: false,
       });
     }
     expect(value(null, {})).toEqual({
       plateLookup: false,
       aiEstimation: false,
+      voiceAi: false,
     });
   });
 
@@ -115,7 +122,7 @@ describe('effectiveFeatures', () => {
     expect(value([], inherited).plateLookup).toBe(false);
     expect(
       value([], JSON.parse('{"__proto__": {"plateLookup": true}}')),
-    ).toEqual({ plateLookup: false, aiEstimation: false });
+    ).toEqual({ plateLookup: false, aiEstimation: false, voiceAi: false });
   });
 });
 

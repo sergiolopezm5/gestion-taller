@@ -2,7 +2,7 @@
 
 > Lo lee la próxima sesión en lugar del historial de la conversación. Telegráfico. Máx. ~40 líneas por iteración.
 
-## 2026-12-01 · iteración 1 · opus-5.5/alto (modo plan; agentes backend y qa)
+## 2026-12-01 · T-0018a · iteración 1 · opus-5.5/alto (modo plan; agentes backend y qa)
 
 **Resultado:** hecho — núcleo del asistente en backend, sin interfaz ni IA.
 
@@ -46,3 +46,37 @@
 - El limitador cuenta también peticiones con cuerpo inválido (el interceptor corre antes del pipe).
 - Limitador en memoria, no compartido entre réplicas (D-109).
 - Tests de integración con Prisma en memoria; sin BD real ni HTTP e2e con JWT.
+
+
+## 2026-12-01 · T-0018b · iteración 1 · opus-5.5/alto (modo plan; agentes backend ×4, qa, security)
+
+**Resultado:** hecho — IA, voz a texto y plan en backend, sin interfaz. Groq real sin probar.
+
+**Cambios**
+- `apps/backend/src/ai/` — `AiModule` nuevo: `LlmProvider.completeJson` y `SpeechToTextProvider.transcribe` (Groq Whisper, OpenAI, Gemini; URL fija, `language: es`, `temperature: 0`, vocabulario fijo). `ai-settings.service.ts` y proveedores movidos desde `estimations/`.
+- `ai/providers/` — `errorForStatus` sin cuerpo de respuesta; `AiProviderError.kind` + `UNSUPPORTED_AUDIO`/`TOO_LARGE`/`EMPTY`; `sameServiceKey`.
+- `estimations/lib/ai-estimation.ts` — F-EST como caso de uso; comportamiento y tests sin cambios.
+- `estimations/lib/job-text.ts` — `tokenizePersonalData`/`reinjectPersonalData` (`[MATRICULA_n]`, `[TELEFONO_n]`, `[CORREO_n]`, `[DNI_n]`); `sanitizeForAi` intacto.
+- `assistant/` — intérprete con LLM (prompt, `parseAssistantActions` esquema v1, composición D-098, respaldo del analizador de fichajes); matrículas y correos dictados normalizados antes de tokenizar; resolución y appliers de `ADD_LABOR`, `ADD_MATERIAL`, `CREATE_WORK_ORDER`; aprobación; `redictate` conserva elecciones; audio multipart (MIME + firma, 2 MB, memoria); `settings/test` con WAV de silencio; STT efectivo (D-094) y `capabilities.missing` real; limitador en el servicio; `source: VOICE_BROWSER`.
+- `prisma/migrations/20261201120000_assistant_interpretation/` — aditiva: `AssistantDraft.notUnderstood`, `notice`.
+- `work-order-services` — `createService` con tercer parámetro interno `{serviceTemplateId}`; exports en `WorkOrderServicesModule` y `WorkOrderPartsModule`. Se elimina `assistant-rate-limit.interceptor.ts`.
+- `apps/platform-*` — `voiceAi` en `FEATURES`, esquemas y fixtures del contrato v1, etiqueta "Asistente de voz con IA" en `platform-web`; `features.spec` comprueba que el `COMPLETO` sembrado es subconjunto del catálogo.
+- Docs de plataforma (`platform-contract.md`, `platform.md`, `deployment-vps.md`) ya actualizados.
+- `apps/backend/test/assistant-spike.ts` (opcional, con `GROQ_API_KEY`) y `assistant/assistant-phrases.spec.ts`: 20 frases de fichajes (T-0018a) + 16 de MO/material/crear OT con LLM simulado.
+
+**Decisiones:** D-115 a D-126.
+
+**Verificación**
+- `pnpm build` backend ✅ · assistant+estimations+ai+time-entries+work-order 39 suites, 771/771 ✅ · `pnpm test` completo: 21 fallos = línea base de `dev`.
+- platform-api 207/207 ✅ · e2e con BD 372/372 ✅ · platform-web build y 113/113 ✅ · `generate.mjs --check` ✅.
+- qa: LISTO. security: APTO (P3 corregidos: teléfonos con separadores, DNI, correos dictados, una OT por borrador, `fieldSize`).
+- Manual en Docker: sin la feature, MO → "no incluido en el plan"; con ella, STT Groq efectivo y `missing` STT_KEY; audio sin clave → 400 en español; audio falso → 415; >2 MB → 413; `settings/test` ok:false con motivo; logs sin texto ni audio.
+
+**Pendiente / riesgos**
+- Validar con Groq real y STT real (webm/mp4 en Gemini, latencia): ejecutar `test/assistant-spike.ts`.
+- Las 30 frases del diseño no existían en el repo: se hicieron 20 + 16.
+- SEC-26 (datos personales residuales; doble aplicación) y SEC-27 (`GET /settings` devuelve claves cifradas al ADMIN): tarea aparte.
+- Búsqueda de material limita a 200 candidatos.
+- `CREATE_WORK_ORDER` no enlaza la plantilla en `WorkOrdersService.create` (se enlaza por parámetro interno, D-117).
+- Sin integración con Postgres real ni e2e HTTP con JWT.
+- 21 tests rotos y lint masivo siguen en `dev` (tareas aparte).

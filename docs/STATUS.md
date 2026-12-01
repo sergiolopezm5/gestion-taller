@@ -6,13 +6,13 @@
 
 ## En curso
 
-- Épica E-02 (asistente de voz) preparada y prioritaria (D-090).
+- Épica E-02 (asistente de voz), prioritaria (D-090): T-0017 diseño hecho (spec, ADR 0005, D-092 a D-103). Siguiente: T-0018a.
 - Épica E-01 (F-PLATFORM) en pausa tras T-0007: T-0003 a T-0007, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel, planes y licencia firmada, cadena de releases). Siguiente: T-0014 (límites y caducidad, borrador). T-0015 (catálogo de versiones) ya tiene sus dependencias; T-0016 (scripts de tenant en imagen), nueva, borrador
 
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. **Prioridad (D-090): épica E-02, asistente de voz** (F5, P2): T-0017 diseño preparada (`/ejecutar T-0017`); T-0018 a T-0020 en borrador. En paralelo, su requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`)
+2. **Prioridad (D-090): épica E-02, asistente de voz** (F5, P2): **T-0018a** backend núcleo y fichajes, en borrador; afinar con `/nuevo-prompt T-0018a`. Después T-0018b, T-0019a/b y T-0020. En paralelo, su requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`)
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
@@ -26,6 +26,7 @@
 - Rotar la clave de RapidAPI y ponerla en `.env.prod` del VPS antes de desplegar v0.3.2 (`work/F1-seguridad/T-0002-clave-matricula-fuera-del-compose/log.md`)
 - Producción: confirmar con SQL que no hubo registros ajenos antes de v0.3.1 (`work/F1-seguridad/T-0001-registro-superadmin/log.md`)
 - Antes de desplegar la plataforma: generar la clave de firma de producción, añadirla a `contracts/platform/keyring.json` y crear el DNS del host público. Sin esto no arranca (`deployment-vps.md` §11.2b, T-0012)
+- Contradicción sin resolver: `architecture/deployment-models.md` (dedicada sin licencia válida = solo lectura, D-018/D-042) frente a D-077 (`license: null` no cambia nada) (`decisions/LOG.md`)
 
 ## Salud (baseline 2026-11-23)
 
@@ -40,6 +41,7 @@
 
 ## Últimas entregas
 
+- 2026-12-01 · T-0017 (docs, E-02) · diseño del asistente de voz: spec, ADR 0005 y D-092 a D-103. Sin código; pendientes en `work/F5-features/E-02-asistente-voz/T-0017-diseno-asistente-voz/log.md`
 - 2026-12-01 · T-0007 (chore, E-01) · cadena de releases: imágenes `taller-backend`/`frontend`/`migrate` firmadas con cosign en GHCR privado, `release.json` firmado (también OCI), compose de instancia por imágenes y `deploy.sh --image-tag`. Seguridad: APTO tras 3 vueltas; SEC-17 y SEC-19 abiertos hasta los pasos manuales. D-079…D-086
 - 2026-11-28 · T-0006 (feat, E-01) · planes y features de plan: catálogo con límites, licencia por taller o instancia con sobrescrituras, `license.features` firmada en el estado deseado y licencia automática con el predeterminado en las altas. Seguridad: APTO, P3 corregidos. D-072…D-077. Con `license: null` la instancia no cambia nada
 - 2026-11-27 · T-0013 (feat, E-01) · panel del contrato v1: estado de cada instancia y "Sin contacto", alertas, rotar/revocar clave (token de un solo uso), talleres "Por asignar" y Inicio con alertas. Seguridad: APTO, P3 aplicado. D-068…D-070. `platform-api` sin cambios

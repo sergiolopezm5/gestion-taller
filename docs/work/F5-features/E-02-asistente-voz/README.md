@@ -3,7 +3,7 @@ id: E-02
 titulo: Asistente de voz para el taller
 fase: F5-features
 features: [F-VOICE]
-estado: preparado
+estado: en-curso
 creado: 2026-12-01
 ---
 
@@ -11,34 +11,46 @@ creado: 2026-12-01
 
 ## Objetivo
 
-Un botón de micrófono permite dictar lo que se quiere hacer (fichar, apuntar mano de obra y material en una OT, crear una OT). La app transcribe, la IA interpreta y se muestra un **borrador** que la persona valida, corrige o vuelve a dictar. Un mecánico crea borradores que aprueba ADMIN o RECEPTIONIST. La IA nunca escribe en la BD. Presupuestos quedan para la siguiente iteración.
+Un botón de micrófono permite dictar lo que se quiere hacer (fichar, apuntar mano de obra y material en una OT, crear una OT). La app transcribe, interpreta y muestra un **borrador** que la persona valida, corrige o vuelve a dictar. La mano de obra y el material que dicta alguien que no es ADMIN quedan pendientes de aprobación de un ADMIN. La IA nunca escribe en la BD. Presupuestos quedan para la siguiente iteración.
 
-Entrada de la épica: [brief.md](brief.md) (alcance, reglas de resolución, privacidad, criterios).
+Entrada de la épica: [brief.md](brief.md). Diseño: [spec.md](spec.md) y [ADR 0005](../../../decisions/0005-asistente-voz.md).
 
 ## Decisiones de partida
 
 - Alcance v1: fichar/parar, mano de obra, material (inventario o placeholder) y crear OT (D-087)
-- Permisos: todos dictan; los cambios del mecánico en la OT los aprueba ADMIN/RECEPTIONIST; el fichaje propio pide un toque y no necesita aprobación (D-088)
-- Voz a texto configurable por taller: Groq Whisper, Gemini, OpenAI o navegador (D-089)
-- Los fichajes se interpretan con un analizador sin IA; el resto con el LLM ya configurado, tras `sanitizeForAi` (brief)
-- Dependencia externa: HTTPS en el taller (SEC-06, D-050/D-028); sin él no hay micrófono en producción
+- Todos dictan; el fichaje propio pide un toque y no necesita aprobación (D-088)
+- **Aprobación de mano de obra y material: solo ADMIN** (SUPERADMIN lo implica). Se aplica con la identidad del ADMIN y sin cambiar roles de endpoints; se registran autor y aprobador. Matiza D-088: RECEPTIONIST no aprueba (D-092)
+- **Crear OT por voz: solo RECEPTIONIST, ADMIN y SUPERADMIN**, sin aprobación; MECHANIC y ADMINISTRATION, bloqueada con el motivo (D-093)
+- Voz a texto configurable por taller: Groq Whisper, Gemini, OpenAI o navegador (D-089). **Groq preseleccionado** si el plan incluye la IA; si no, navegador. Aviso de privacidad sin aceptación obligatoria (D-094)
+- **Borrador 30 días; el audio no se guarda nunca** (D-095)
+- **Venta**: básico (navegador o texto + fichajes) para todos; STT en la nube e interpretación con LLM = feature de plan `voiceAi`, leída del indicador local `voiceAiAllowed`; `license: null` no lo cambia (D-096)
+- El LLM no ve ids ni datos de la BD; los datos personales se tokenizan y se reinyectan (`sanitizeForAi` no basta) (D-097)
+- Un borrador = una OT; fichaje y crear OT van solos (D-098) · Refactor de la IA a `src/ai/` (D-099) · Limitador por usuario y por taller (D-100)
+- Dependencia externa: HTTPS en el taller, T-0021 (SEC-06, D-091). Sin él, solo texto (D-102)
 
 ## Tareas (en orden)
 
 | Orden | Tarea | Qué entrega | Depende de | Estado |
 |---|---|---|---|---|
-| 1 | T-0017 · Diseñar el asistente de voz | `spec.md` con acciones, esquema del borrador, flujo de aprobación, proveedores STT, permisos y privacidad; ADR | — | preparado |
-| 2 | T-0018 · Backend del asistente | Spike de audio, STT multi-proveedor, interpretar, borrador persistido, aprobar y aplicar, fichajes por voz | T-0017 | borrador |
-| 3 | T-0019 · Frontend del asistente | Botón global y en la OT, grabadora, vista del borrador, bandeja de aprobación, ajustes de STT | T-0018 | borrador |
-| 4 | T-0020 · Seguridad y regresión | Revisión de `security`, tests de aislamiento y juego de 30 frases, docs y changelog | T-0019 | borrador |
+| 1 | T-0017 · Diseñar el asistente de voz | `spec.md` con acciones, esquema del borrador, flujo de aprobación, proveedores STT, permisos y privacidad; ADR 0005 | — | hecho |
+| 2 | T-0018a · Backend: núcleo y fichajes (M) | Migración (`AssistantDraft`, ajustes), módulo `assistant` con borradores por texto, analizador de fichajes, resolución de matrícula/OT/trabajo, matriz de roles, caducidad, limitador, `tenant:features --voice-ai` | T-0017 | borrador |
+| 3 | T-0018b · Backend: IA, voz a texto y plan (M) | Refactor `src/ai/`, STT Groq/OpenAI/Gemini, tokenización, MO/material/crear OT, aprobación, volver a hablar, gating `voiceAi`, spike de Groq, `voiceAi` en el catálogo de la plataforma | T-0018a | borrador |
+| 4 | T-0019a · Frontend: grabadora, borrador y fichajes (M) | Spike de `MediaRecorder`/Web Speech, botón global y en la OT, grabadora, vista del borrador, fichajes, Ajustes > Asistente con aviso de privacidad | T-0018a (T-0018b para STT en la nube) | borrador |
+| 5 | T-0019b · Frontend: acciones con IA y bandeja (M) | Tarjetas de MO, material y crear OT, volver a hablar, bandeja `/asistente` con aprobación | T-0018b, T-0019a | borrador |
+| 6 | T-0020 · Seguridad y regresión (S) | Revisión de `security`, tests de aislamiento y por rol, juego de 30 frases, docs y changelog | T-0019b | borrador |
 
 - `borrador` = depende del diseño. Antes de lanzarla: `/nuevo-prompt T-NNNN`.
-- La puesta en producción del frontend exige HTTPS en el taller.
+- La partición sustituye a T-0018 y T-0019 únicas (D-101). Las carpetas `T-0018-*` y `T-0019-*` con sus prompts en borrador se rehacen con `/nuevo-prompt`.
+- La puesta en producción con micrófono exige HTTPS en el taller (T-0021).
 
 ## Preguntas abiertas de la épica
 
-- Con qué permisos se aplica un borrador aprobado por RECEPTIONIST (hoy solo ADMIN crea piezas y mano de obra)
-- Retención del borrador (propuesta 30 días) y si el asistente es una feature del plan (T-0006)
-- Crear OT por voz: ¿requiere aprobación siempre o solo para mecánicos?
-- Qué proveedor viene preseleccionado y cómo se avisa de la privacidad del audio
-- Quién resuelve HTTPS y cuándo (SEC-06)
+Cerradas en el diseño (respuestas en el [ADR 0005](../../../decisions/0005-asistente-voz.md)): permisos al aplicar, retención y feature de plan, aprobación de crear OT, proveedor preseleccionado y aviso, y HTTPS.
+
+Detalles cerrados por el usuario el 2026-12-01 (D-103):
+- Los minutos de MO dictados van a `billedMinutes`, y a `estimatedMinutes` solo si la labor es nueva
+- La MO dictada por un mecánico se le asigna a él
+- `voiceAiAllowed` se activa con el script en el taller en producción
+- Límites de 10/min y 200/día por usuario, y 1.000/día por taller
+- Material del catálogo sin ficha de inventario: placeholder
+- Autor y aprobador se conservan solo los 30 días del borrador

@@ -6,13 +6,14 @@
 
 ## En curso
 
-- Épica E-01 (F-PLATFORM) en curso: T-0003 a T-0007, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel, planes y licencia firmada, cadena de releases). Siguiente: T-0014 (límites y caducidad, borrador). T-0015 (catálogo de versiones) ya tiene sus dependencias; T-0016 (scripts de tenant en imagen), nueva, borrador
+- Épica E-02 (asistente de voz) preparada y prioritaria (D-090).
+- Épica E-01 (F-PLATFORM) en pausa tras T-0007: T-0003 a T-0007, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel, planes y licencia firmada, cadena de releases). Siguiente: T-0014 (límites y caducidad, borrador). T-0015 (catálogo de versiones) ya tiene sus dependencias; T-0016 (scripts de tenant en imagen), nueva, borrador
 
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. T-0014 (borrador, siguiente en el orden de la épica): afinar con `/nuevo-prompt T-0014`. Después T-0015 (catálogo, dependencias hechas) y T-0008a (agente, borrador; T-0012 y T-0006 hechas). T-0008 a T-0010 siguen en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
-2a. Épica E-02 (asistente de voz, F5, P2): T-0017 diseño preparada (`/ejecutar T-0017`); T-0018 a T-0020 en borrador. Dependencia externa: HTTPS en el taller (SEC-06)
+2. **Prioridad (D-090): épica E-02, asistente de voz** (F5, P2): T-0017 diseño preparada (`/ejecutar T-0017`); T-0018 a T-0020 en borrador. En paralelo, su requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`)
+2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
 4. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración

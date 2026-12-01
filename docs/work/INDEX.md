@@ -17,6 +17,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0021 | 2026-12-01 | F4 | — | security | P1 | HTTPS en el taller, con cabeceras de seguridad y CORS estricto (SEC-06) | preparado | `F4-lanzamiento/T-0021-https-taller/` |
 | T-0020 | 2026-12-01 | F5 | E-02 | feature | P2 | Seguridad y regresión del asistente de voz | borrador | `F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/` |
 | T-0019 | 2026-12-01 | F5 | E-02 | feature | P2 | Frontend del asistente de voz | borrador | `F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/` |
 | T-0018 | 2026-12-01 | F5 | E-02 | feature | P2 | Backend del asistente de voz | borrador | `F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/` |

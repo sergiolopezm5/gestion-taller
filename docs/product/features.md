@@ -24,6 +24,7 @@ Back = `apps/backend/src/<x>` · Front = `apps/frontend/src/features/<x>`. Rutas
 | F-SIGN | Consentimiento y firma | Firma del cliente en canvas | work-orders (consent) | workOrders | estable · captura HARDWARE solo modelada |
 | F-SRV | Servicios y mano de obra | Trabajos de la OT, MO por mecánico, plantillas | work-order-services, service-templates | workOrderServices, serviceTemplates | estable |
 | F-EST | Estimación IA | Horas por trabajo desde historial + IA (Gemini / OpenAI-compatible) | estimations | estimations | experimental |
+| F-VOICE | Asistente de voz | Dictar fichajes, mano de obra, material y crear OT; borrador con confirmación y aprobación de ADMIN | assistant, ai (por hacer) | assistant (por hacer) | diseño (T-0017, sin código) · básico (navegador + fichajes) para todos; IA como feature de plan `voiceAi` (E-02) |
 | F-TIME | Fichajes | Iniciar/parar, correcciones, historial, PDF | time-entries | timeEntries | estable · menú dice "Ticajes" (¿errata?) |
 | F-INSP | Inspecciones | Plantillas por secciones; inspección de OT/servicio | inspections | inspectionTemplates, workOrderInspections | estable |
 | F-PARTS | Piezas de la OT | Piezas/placeholder, efecto en stock, resumen de compras | work-order-parts | workOrderParts | estable |

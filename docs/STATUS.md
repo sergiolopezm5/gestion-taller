@@ -12,7 +12,7 @@
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. **Prioridad (D-090): épica E-02, asistente de voz** (F5, P2): **T-0018a** backend núcleo y fichajes, en borrador; afinar con `/nuevo-prompt T-0018a`. Después T-0018b, T-0019a/b y T-0020. En paralelo, su requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`)
+2. **Prioridad (D-090): épica E-02, asistente de voz** (F5, P2): **T-0018a** backend núcleo y fichajes, preparada (`/ejecutar T-0018a`). Después T-0018b, T-0019a/b y T-0020. En paralelo, su requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`)
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)

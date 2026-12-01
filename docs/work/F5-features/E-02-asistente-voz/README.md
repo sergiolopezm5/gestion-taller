@@ -33,7 +33,7 @@ Entrada de la épica: [brief.md](brief.md). Diseño: [spec.md](spec.md) y [ADR 0
 | Orden | Tarea | Qué entrega | Depende de | Estado |
 |---|---|---|---|---|
 | 1 | T-0017 · Diseñar el asistente de voz | `spec.md` con acciones, esquema del borrador, flujo de aprobación, proveedores STT, permisos y privacidad; ADR 0005 | — | hecho |
-| 2 | T-0018a · Backend: núcleo y fichajes (M) | Migración (`AssistantDraft`, ajustes), módulo `assistant` con borradores por texto, analizador de fichajes, resolución de matrícula/OT/trabajo, matriz de roles, caducidad, limitador, `tenant:features --voice-ai` | T-0017 | borrador |
+| 2 | T-0018a · Backend: núcleo y fichajes (M) | Migración (`AssistantDraft`, ajustes), módulo `assistant` con borradores por texto, analizador de fichajes, resolución de matrícula/OT/trabajo, matriz de roles, caducidad, limitador, `tenant:features --voice-ai` | T-0017 | preparado |
 | 3 | T-0018b · Backend: IA, voz a texto y plan (M) | Refactor `src/ai/`, STT Groq/OpenAI/Gemini, tokenización, MO/material/crear OT, aprobación, volver a hablar, gating `voiceAi`, spike de Groq, `voiceAi` en el catálogo de la plataforma | T-0018a | borrador |
 | 4 | T-0019a · Frontend: grabadora, borrador y fichajes (M) | Spike de `MediaRecorder`/Web Speech, botón global y en la OT, grabadora, vista del borrador, fichajes, Ajustes > Asistente con aviso de privacidad | T-0018a (T-0018b para STT en la nube) | borrador |
 | 5 | T-0019b · Frontend: acciones con IA y bandeja (M) | Tarjetas de MO, material y crear OT, volver a hablar, bandeja `/asistente` con aprobación | T-0018b, T-0019a | borrador |

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
@@ -36,10 +37,12 @@ import { WorkSlotsModule } from './work-slots/work-slots.module';
 import { ShopDayModule } from './shop-day/shop-day.module';
 import { DisplayScreensModule } from './display-screens/display-screens.module';
 import { EstimationsModule } from './estimations/estimations.module';
+import { AssistantModule } from './assistant/assistant.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ScheduleModule.forRoot(),
     PrismaModule,
     AuthModule,
     UsersModule,
@@ -73,6 +76,7 @@ import { EstimationsModule } from './estimations/estimations.module';
     ShopDayModule,
     DisplayScreensModule,
     EstimationsModule,
+    AssistantModule,
     MaintenanceModule,
   ],
   controllers: [AppController],

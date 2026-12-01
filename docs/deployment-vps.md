@@ -156,7 +156,14 @@ $DC run --rm backend pnpm tenant:features --list
 
 # Activar o desactivar la consulta de matrícula (plateLookupAllowed) de un taller.
 $DC run --rm backend pnpm tenant:features --tenant <tenantId> --plate-lookup on|off
+
+# Activar o desactivar la parte de IA del asistente de voz (voiceAiAllowed: voz a texto en la nube
+# e interpretación con LLM). Sin ella el taller tiene el asistente básico (navegador o texto + fichajes).
+$DC run --rm backend pnpm tenant:features --tenant <tenantId> --voice-ai on|off
 ```
+
+- `--plate-lookup` y `--voice-ai` se pueden combinar en la misma llamada; hace falta al menos una. `--list` muestra las dos columnas.
+- `voiceAiAllowed` nace a `false` en todos los talleres (también en los existentes); se activa con este script al taller que la tenga contratada (D-096, D-103).
 
 - La contraseña nunca se pasa por argumento (quedaría en el historial). Con `--ask-password` se pide dos veces por teclado, sin eco, con un mínimo de 8 caracteres.
 - Si el email ya existe, el script falla sin crear nada.

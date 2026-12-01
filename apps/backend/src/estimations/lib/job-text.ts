@@ -86,7 +86,7 @@ export function estimateFingerprint(jobName: string, vehicle: VehicleProfile) {
   return createHash('sha1').update(raw).digest('hex');
 }
 
-const PLATE = /\b\d{4}[\s-]?[BCDFGHJKLMNPRSTVWXYZ]{3}\b|\b[A-Z]{1,2}[\s-]?\d{4}[\s-]?[A-Z]{1,2}\b/gi;
+export const PLATE = /\b\d{4}[\s-]?[BCDFGHJKLMNPRSTVWXYZ]{3}\b|\b[A-Z]{1,2}[\s-]?\d{4}[\s-]?[A-Z]{1,2}\b/gi;
 const PHONE = /(?:\+?\d[\s-]?){9,}/g;
 const EMAIL = /[\w.+-]+@[\w-]+\.[\w.]+/g;
 

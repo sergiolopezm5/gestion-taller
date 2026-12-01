@@ -33,6 +33,7 @@ model Tenant {
   userWorkOrderCardPrefs            UserWorkOrderCardPrefs[]
   timeEntries                       TimeEntry[]
   settings                          TenantSettings?
+  assistantDrafts                   AssistantDraft[]
   suppliers                         Supplier[]
   materials                         Material[]
   inventoryCategories               InventoryCategory[]
@@ -93,6 +94,7 @@ model User {
   tenant      Tenant  @relation(fields: [tenantId], references: [id])
 
   timeEntries                       TimeEntry[]
+  assistantDrafts                   AssistantDraft[]
   appointmentsCreated               Appointment[]
   workOrderCardPrefs                UserWorkOrderCardPrefs[]
   dashboardPrefs                    UserDashboardPrefs[]
@@ -590,6 +592,17 @@ model TenantSettings {
   // Funcionalidades de pago (habilitadas por tenant desde el panel SaaS; activadas por el ADMIN del taller)
   plateLookupAllowed Boolean @default(false)
   plateLookupEnabled Boolean @default(true)
+
+  // Asistente de voz: `voiceAiAllowed` lo fija el plan (script/plataforma); el resto, el ADMIN del taller.
+  voiceAssistantEnabled   Boolean          @default(true)
+  voiceAiAllowed          Boolean          @default(false)
+  /// null = sin elegir: el efectivo depende del plan (D-094).
+  voiceSttProvider        VoiceSttProvider?
+  voiceSttModel           String?
+  voiceSttApiKeyEncrypted String?
+  voiceSttApiKeyIv        String?
+  voiceSttApiKeyAuthTag   String?
+  voiceSttApiKeyPreview   String?
 
   // Datos de empresa (para órdenes de reparación y facturas)
   companyName       String?
@@ -2071,4 +2084,65 @@ model ServiceTemplatePart {
   @@index([tenantId])
   @@index([tenantId, templateId])
   @@index([tenantId, inventoryItemId])
+}
+
+enum VoiceSttProvider {
+  BROWSER
+  GROQ_WHISPER
+  GEMINI
+  OPENAI
+}
+
+enum AssistantDraftStatus {
+  OPEN
+  PENDING_APPROVAL
+  APPLIED
+  REJECTED
+  DISCARDED
+}
+
+enum AssistantDraftSource {
+  VOICE_CLOUD
+  VOICE_BROWSER
+  TEXT
+}
+
+/// Borrador del asistente de voz. Caduca a los 30 días de crearse; el audio nunca se guarda.
+/// `workOrderId` y `contextWorkOrderId` sin FK: borrar una OT no debe fallar (se revalida al aplicar).
+model AssistantDraft {
+  id                 String               @id @default(uuid())
+  tenantId           String
+  authorUserId       String
+  authorRole         Role
+  source             AssistantDraftSource
+  sttProvider        VoiceSttProvider?
+  usedAi             Boolean              @default(false)
+  transcript         String
+  contextWorkOrderId String?
+  workOrderId        String?
+  /// AssistantActionV1[]
+  actions            Json
+  schemaVersion      Int                  @default(1)
+  status             AssistantDraftStatus @default(OPEN)
+  /// Concurrencia optimista.
+  revision           Int                  @default(0)
+  /// Reclamo para aplicar (caduca a los 2 min).
+  applyingAt         DateTime?
+  confirmedAt        DateTime?
+  approvedByUserId   String?
+  approvedAt         DateTime?
+  rejectedByUserId   String?
+  rejectedAt         DateTime?
+  rejectReason       String?
+  appliedAt          DateTime?
+  expiresAt          DateTime
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  author User   @relation(fields: [authorUserId], references: [id])
+
+  @@index([tenantId, status])
+  @@index([tenantId, authorUserId, createdAt])
+  @@index([expiresAt])
 }

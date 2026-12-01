@@ -1,0 +1,423 @@
+import { PLATE, stripAccents } from '../../estimations/lib/job-text';
+
+/**
+ * Normalizador de matrículas habladas o escritas ("uno dos tres cuatro be ce de",
+ * "mil doscientos treinta y cuatro be de Barcelona ce de casa de de dinamarca", "M 1234 AB").
+ * Determinista y sin IA. Lo que no reconoce no inventa: devuelve `plate: null`.
+ */
+
+const PLATE_EXACT = new RegExp(`^(?:${PLATE.source})$`, 'i');
+
+/** Códigos provinciales del formato antiguo (prefijo). */
+const PROVINCES = new Set(
+  (
+    'A AB AL AV B BA BI BU C CA CC CE CO CR CS CU GC GI GR GU H HU J L LE LO LU M MA ML MU NA O OR OU P PM PO ' +
+    'S SA SE SG SO SS T TE TF TO V VA VI Z ZA'
+  ).split(' '),
+);
+
+/** Provinciales de dos letras que además son palabras corrientes: no se aceptan como prefijo. */
+const PROVINCES_AMBIGUOUS = new Set([
+  'AL',
+  'LE',
+  'LO',
+  'SE',
+  'TE',
+  'TO',
+  'CA',
+  'CO',
+  'NA',
+  'MA',
+]);
+
+/** Palabras de dos letras que no son letras de matrícula. */
+const STOP_TWO = new Set([
+  'la',
+  'el',
+  'en',
+  'al',
+  'lo',
+  'le',
+  'un',
+  'es',
+  'se',
+  'si',
+  'no',
+  'me',
+  'mi',
+  'su',
+  'ya',
+  'ok',
+  'ot',
+  'os',
+  'tu',
+  'yo',
+  'ni',
+  'ha',
+  'he',
+  'va',
+  'ir',
+  'oh',
+  'ay',
+  'eh',
+]);
+
+const UNITS: Record<string, number> = {
+  cero: 0,
+  uno: 1,
+  dos: 2,
+  tres: 3,
+  cuatro: 4,
+  cinco: 5,
+  seis: 6,
+  siete: 7,
+  ocho: 8,
+  nueve: 9,
+};
+const TEENS: Record<string, number> = {
+  diez: 10,
+  once: 11,
+  doce: 12,
+  trece: 13,
+  catorce: 14,
+  quince: 15,
+  dieciseis: 16,
+  diecisiete: 17,
+  dieciocho: 18,
+  diecinueve: 19,
+  veinte: 20,
+  veintiuno: 21,
+  veintiun: 21,
+  veintidos: 22,
+  veintitres: 23,
+  veinticuatro: 24,
+  veinticinco: 25,
+  veintiseis: 26,
+  veintisiete: 27,
+  veintiocho: 28,
+  veintinueve: 29,
+};
+const TENS: Record<string, number> = {
+  treinta: 30,
+  cuarenta: 40,
+  cincuenta: 50,
+  sesenta: 60,
+  setenta: 70,
+  ochenta: 80,
+  noventa: 90,
+};
+const HUNDREDS: Record<string, number> = {
+  cien: 100,
+  ciento: 100,
+  doscientos: 200,
+  doscientas: 200,
+  trescientos: 300,
+  trescientas: 300,
+  cuatrocientos: 400,
+  cuatrocientas: 400,
+  quinientos: 500,
+  quinientas: 500,
+  seiscientos: 600,
+  seiscientas: 600,
+  setecientos: 700,
+  setecientas: 700,
+  ochocientos: 800,
+  ochocientas: 800,
+  novecientos: 900,
+  novecientas: 900,
+};
+
+/** Nombre hablado de cada letra → [letra, ambigua]. Ambigua = también es palabra corriente. */
+const LETTER_NAMES: Record<string, [string, boolean]> = {
+  be: ['B', false],
+  ce: ['C', false],
+  de: ['D', true],
+  efe: ['F', false],
+  ge: ['G', false],
+  hache: ['H', false],
+  jota: ['J', false],
+  ka: ['K', false],
+  ele: ['L', false],
+  eme: ['M', false],
+  ene: ['N', false],
+  pe: ['P', false],
+  cu: ['Q', false],
+  erre: ['R', false],
+  ese: ['S', true],
+  te: ['T', true],
+  uve: ['V', false],
+  ve: ['V', true],
+  equis: ['X', false],
+  ye: ['Y', false],
+  zeta: ['Z', false],
+  zeda: ['Z', false],
+};
+
+const VOWEL_LIKE = new Set(['a', 'e', 'i', 'o', 'u', 'y']);
+
+type Sym =
+  | { t: 'digits'; v: string }
+  | { t: 'letters'; v: string; amb: boolean }
+  | { t: 'other' };
+
+function tokenize(text: string): string[] {
+  return stripAccents(text.toLowerCase())
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean);
+}
+
+function under1000(tk: string[], start: number) {
+  let value = 0;
+  let pos = start;
+  let matched = false;
+  const hundred = HUNDREDS[tk[pos]];
+  if (hundred !== undefined) {
+    value += hundred;
+    pos++;
+    matched = true;
+  }
+  const tok = tk[pos];
+  if (tok !== undefined) {
+    if (TENS[tok] !== undefined) {
+      value += TENS[tok];
+      pos++;
+      matched = true;
+      const unit = UNITS[tk[pos + 1]];
+      if (tk[pos] === 'y' && unit !== undefined && unit > 0) {
+        value += unit;
+        pos += 2;
+      }
+    } else if (TEENS[tok] !== undefined) {
+      value += TEENS[tok];
+      pos++;
+      matched = true;
+    } else if (UNITS[tok] !== undefined && (!matched || UNITS[tok] > 0)) {
+      value += UNITS[tok];
+      pos++;
+      matched = true;
+    }
+  }
+  return { value, next: pos, matched };
+}
+
+/** Un número dicho ("mil doscientos treinta y cuatro" → 1234) a partir de `start`, o null. */
+function parseCardinal(
+  tk: string[],
+  start: number,
+): { value: number; next: number } | null {
+  let multiplier: number;
+  let pos: number;
+  if (tk[start] === 'mil') {
+    multiplier = 1;
+    pos = start + 1;
+  } else {
+    const head = under1000(tk, start);
+    if (!head.matched) return null;
+    if (tk[head.next] !== 'mil') return { value: head.value, next: head.next };
+    multiplier = head.value;
+    pos = head.next + 1;
+  }
+  const tail = under1000(tk, pos);
+  return {
+    value: multiplier * 1000 + (tail.matched ? tail.value : 0),
+    next: tail.matched ? tail.next : pos,
+  };
+}
+
+function isLetterWord(word: string) {
+  return (
+    word in LETTER_NAMES ||
+    word === 'doble' ||
+    word === 'griega' ||
+    /^[a-z]$/.test(word)
+  );
+}
+
+/** Letra deletreada que empieza en `i`: "be", "uve doble", "i griega", "be de Barcelona". */
+function parseLetterName(
+  tk: string[],
+  i: number,
+): { letter: string; amb: boolean; next: number } | null {
+  const w = tk[i];
+  let letter: string | null = null;
+  let amb = false;
+  let next = i + 1;
+
+  if ((w === 'uve' || w === 've') && tk[i + 1] === 'doble') {
+    letter = 'W';
+    next = i + 2;
+  } else if (w === 'doble' && (tk[i + 1] === 've' || tk[i + 1] === 'uve')) {
+    letter = 'W';
+    next = i + 2;
+  } else if (w === 'i' && tk[i + 1] === 'griega') {
+    letter = 'Y';
+    next = i + 2;
+  } else if (w in LETTER_NAMES) {
+    [letter, amb] = LETTER_NAMES[w];
+  } else {
+    return null;
+  }
+
+  // "be de Barcelona": la palabra de apoyo empieza por la misma letra y no es otra letra.
+  const support = tk[next + 1];
+  if (
+    tk[next] === 'de' &&
+    support &&
+    support[0] === letter.toLowerCase() &&
+    !isLetterWord(support) &&
+    !/^\d/.test(support)
+  ) {
+    return { letter, amb: false, next: next + 2 };
+  }
+  return { letter, amb, next };
+}
+
+function toSymbols(tk: string[]): Sym[] {
+  const out: Sym[] = [];
+  let i = 0;
+  while (i < tk.length) {
+    const w = tk[i];
+    if (/^\d+$/.test(w)) {
+      out.push({ t: 'digits', v: w });
+      i++;
+      continue;
+    }
+    const compact = /^([a-z]{0,2})(\d{4})([a-z]{0,3})$/.exec(w);
+    if (compact) {
+      if (compact[1])
+        out.push({ t: 'letters', v: compact[1].toUpperCase(), amb: false });
+      out.push({ t: 'digits', v: compact[2] });
+      if (compact[3])
+        out.push({ t: 'letters', v: compact[3].toUpperCase(), amb: false });
+      i++;
+      continue;
+    }
+    const cardinal = parseCardinal(tk, i);
+    if (cardinal) {
+      out.push({ t: 'digits', v: String(cardinal.value) });
+      i = cardinal.next;
+      continue;
+    }
+    const named = parseLetterName(tk, i);
+    if (named) {
+      out.push({ t: 'letters', v: named.letter, amb: named.amb });
+      i = named.next;
+      continue;
+    }
+    if (/^[a-z]$/.test(w)) {
+      out.push({ t: 'letters', v: w.toUpperCase(), amb: VOWEL_LIKE.has(w) });
+    } else if (/^[bcdfghjklmnpqrstvwxyz]{2,3}$/.test(w)) {
+      out.push({ t: 'letters', v: w.toUpperCase(), amb: false });
+    } else if (/^[a-z]{2}$/.test(w) && !STOP_TWO.has(w)) {
+      const upper = w.toUpperCase();
+      out.push({
+        t: 'letters',
+        v: upper,
+        amb: !PROVINCES.has(upper) || PROVINCES_AMBIGUOUS.has(upper),
+      });
+    } else {
+      out.push({ t: 'other' });
+    }
+    i++;
+  }
+  return out;
+}
+
+function mergeDigits(syms: Sym[]): Sym[] {
+  const out: Sym[] = [];
+  for (const s of syms) {
+    const last = out[out.length - 1];
+    if (s.t === 'digits' && last?.t === 'digits') {
+      out[out.length - 1] = { t: 'digits', v: last.v + s.v };
+    } else {
+      out.push(s);
+    }
+  }
+  return out;
+}
+
+export interface ExtractedPlate {
+  /** Matrícula completa normalizada (`1234BCD`, `M1234AB`) o null. */
+  plate: string | null;
+  /** Primer grupo de 4 dígitos, aunque la matrícula no esté completa ("la del 1234"). */
+  digits: string | null;
+}
+
+/** Busca una matrícula en un texto escrito o dictado. */
+export function extractPlate(text: string): ExtractedPlate {
+  const syms = mergeDigits(toSymbols(tokenize(text)));
+  let firstDigits: string | null = null;
+
+  for (let idx = 0; idx < syms.length; idx++) {
+    const sym = syms[idx];
+    if (sym.t !== 'digits' || sym.v.length !== 4) continue;
+    firstDigits ??= sym.v;
+
+    let suffix = '';
+    for (let j = idx + 1; j < syms.length; j++) {
+      const s = syms[j];
+      if (s.t !== 'letters' || suffix.length + s.v.length > 3) break;
+      suffix += s.v;
+      if (suffix.length === 3) break;
+    }
+
+    if (
+      suffix.length === 3 &&
+      PLATE_EXACT.test(`${sym.v}${suffix}`) &&
+      /^[BCDFGHJKLMNPRSTVWXYZ]{3}$/.test(suffix)
+    ) {
+      return { plate: `${sym.v}${suffix}`, digits: sym.v };
+    }
+
+    let prefix = '';
+    for (let j = idx - 1; j >= 0; j--) {
+      const s = syms[j];
+      if (s.t !== 'letters' || s.amb || prefix.length + s.v.length > 2) break;
+      prefix = s.v + prefix;
+    }
+    if (
+      prefix &&
+      PROVINCES.has(prefix) &&
+      suffix.length >= 1 &&
+      suffix.length <= 2 &&
+      PLATE_EXACT.test(`${prefix}${sym.v}${suffix}`)
+    ) {
+      return { plate: `${prefix}${sym.v}${suffix}`, digits: sym.v };
+    }
+  }
+  return { plate: null, digits: firstDigits };
+}
+
+/** Matrícula para comparar: mayúsculas, sin tildes, espacios ni guiones. */
+export function normalizePlate(value: string | null | undefined): string {
+  return stripAccents((value ?? '').toUpperCase()).replace(/[^A-Z0-9]/g, '');
+}
+
+/** Compara dos matrículas normalizando los dos lados. */
+export function platesEqual(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean {
+  const left = normalizePlate(a);
+  return left.length > 0 && left === normalizePlate(b);
+}
+
+/** ¿La matrícula contiene esos dígitos? (coincidencia parcial "la del 1234"). */
+export function plateContainsDigits(
+  plate: string | null | undefined,
+  digits: string,
+): boolean {
+  return digits.length > 0 && normalizePlate(plate).includes(digits);
+}
+
+/** Matrícula legible para mensajes: `1234 BCD`, `M 1234 AB`. */
+export function formatPlate(plate: string): string {
+  const p = normalizePlate(plate);
+  const modern = /^(\d{4})([A-Z]{3})$/.exec(p);
+  if (modern) return `${modern[1]} ${modern[2]}`;
+  const old = /^([A-Z]{1,2})(\d{4})([A-Z]{1,2})$/.exec(p);
+  if (old) return `${old[1]} ${old[2]} ${old[3]}`;
+  return p;
+}

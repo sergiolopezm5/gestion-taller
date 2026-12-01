@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "version": "v0.4.0",
+  "date": "2026-12-01",
+  "registry": "ghcr.io/example-owner",
+  "images": {
+    "backend": {
+      "repository": "ghcr.io/example-owner/taller-backend",
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "frontend": {
+      "repository": "ghcr.io/example-owner/taller-frontend",
+      "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "migrate": {
+      "repository": "ghcr.io/example-owner/taller-migrate",
+      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  },
+  "contractVersion": 1,
+  "minFromVersion": "v0.2.0",
+  "revokedKeys": [],
+  "notes": {
+    "novedades": [
+      "Ejemplo de novedad para los talleres."
+    ],
+    "mejoras": [
+      "Ejemplo de mejora."
+    ],
+    "correcciones": [
+      "Ejemplo de corrección."
+    ],
+    "seguridad": [
+      "Ejemplo de mejora de seguridad."
+    ]
+  }
+}

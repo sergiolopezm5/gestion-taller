@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "release.schema.json",
+  "title": "release.json: manifiesto firmado de una versión de Gestión Taller",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "version", "date", "registry", "images", "contractVersion", "minFromVersion", "revokedKeys", "notes"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "version": { "type": "string", "pattern": "^v\\d+\\.\\d+\\.\\d+$" },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "registry": { "type": "string", "pattern": "^ghcr\\.io/[a-z0-9]([a-z0-9-]*[a-z0-9])?$" },
+    "images": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["backend", "frontend", "migrate"],
+      "properties": {
+        "backend": { "$ref": "#/$defs/image" },
+        "frontend": { "$ref": "#/$defs/image" },
+        "migrate": { "$ref": "#/$defs/image" },
+        "updater": { "$ref": "#/$defs/image" }
+      }
+    },
+    "contractVersion": { "type": "integer", "minimum": 1, "maximum": 1000 },
+    "minFromVersion": { "type": "string", "pattern": "^v\\d+\\.\\d+\\.\\d+$" },
+    "revokedKeys": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" }
+    },
+    "notes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["novedades", "mejoras", "correcciones", "seguridad"],
+      "properties": {
+        "novedades": { "$ref": "#/$defs/noteList" },
+        "mejoras": { "$ref": "#/$defs/noteList" },
+        "correcciones": { "$ref": "#/$defs/noteList" },
+        "seguridad": { "$ref": "#/$defs/noteList" }
+      }
+    }
+  },
+  "$defs": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "digest"],
+      "properties": {
+        "repository": { "type": "string", "pattern": "^ghcr\\.io/[a-z0-9]([a-z0-9-]*[a-z0-9])?/taller-[a-z]+$" },
+        "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+      }
+    },
+    "noteList": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 2000 }
+    }
+  }
+}

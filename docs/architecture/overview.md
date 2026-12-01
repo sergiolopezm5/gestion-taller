@@ -13,7 +13,7 @@ Salidas: iCloud CalDAV (import), proveedores IA (Gemini/OpenAI-compatible), APIs
 | Frontend | React 19, Vite 7, TanStack Query 5, Tailwind 3 + Radix | `frontend.md`, `design-system.md` |
 | Infra | Docker Compose, nginx, VPS Arsys, despliegue por tags | `../deployment-vps.md` |
 | Modelos de despliegue | SaaS multi-tenant + instancias dedicadas | `deployment-models.md` |
-| Calidad | Jest (back), sin tests front, sin CI | `testing.md` |
+| Calidad | Jest (back), sin tests front, CI solo para publicar releases | `testing.md` |
 | Seguridad | multi-tenant por convención, JWT 1d | `security.md` |
 
 - Monorepo pnpm **sin `package.json` raíz**: cada app se instala y ejecuta en su carpeta.

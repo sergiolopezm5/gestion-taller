@@ -2,23 +2,24 @@
 
 > Estado vivo, máximo 60 líneas: lo antiguo pasa a `work/INDEX.md` o se borra. Lo actualiza el cierre de cada tarea. Las decisiones están en `decisions/LOG.md` y los cambios en `/CHANGELOG.md`.
 
-**Actualizado:** 2026-11-28 · **Último tag:** v0.3.2 (2026-11-25, hotfix SEC-13; v0.3.1 y v0.3.2 pendientes de desplegar) · **Producción:** v0.2.0 publicado el 2026-11-17 (falta confirmar si ya está v0.3.0) · **Fase actual:** F1-seguridad
+**Actualizado:** 2026-12-01 · **Último tag:** v0.3.2 (2026-11-25, hotfix SEC-13; v0.3.1 y v0.3.2 pendientes de desplegar) · **Producción:** v0.2.0 publicado el 2026-11-17 (falta confirmar si ya está v0.3.0) · **Fase actual:** F1-seguridad
 
 ## En curso
 
-- Épica E-01 (F-PLATFORM) en curso: T-0003 a T-0006, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel del contrato, planes y features firmadas). Siguiente: T-0014 (límites y caducidad, borrador: afinar con `/nuevo-prompt T-0014`). En paralelo: T-0007 (cadena de releases, preparada: `/ejecutar T-0007`; T-0015, catálogo de versiones, en borrador)
+- Épica E-01 (F-PLATFORM) en curso: T-0003 a T-0007, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel, planes y licencia firmada, cadena de releases). Siguiente: T-0014 (límites y caducidad, borrador). T-0015 (catálogo de versiones) ya tiene sus dependencias; T-0016 (scripts de tenant en imagen), nueva, borrador
 
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. T-0014 (borrador, siguiente en el orden de la épica): afinar con `/nuevo-prompt T-0014`. Después T-0007 (releases, preparada, puede ir en paralelo; T-0015 en borrador tras ella) y T-0008a (agente, borrador; sus dependencias T-0012 y T-0006 ya están hechas). T-0008 a T-0010 siguen en borrador hasta su turno
+2. T-0014 (borrador, siguiente en el orden de la épica): afinar con `/nuevo-prompt T-0014`. Después T-0015 (catálogo, dependencias hechas) y T-0008a (agente, borrador; T-0012 y T-0006 hechas). T-0008 a T-0010 siguen en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
 4. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
-5. Lint: pasar prettier al backend de una vez (`pnpm lint` lleva --fix y reformatea ~130 ficheros) y arreglar los errores de lint preexistentes del frontend (16, react-hooks/set-state-in-effect)
+5. Deuda de lint: `pnpm lint` del backend ya falla antes de T-0007 (17 errores) y su `--fix` reescribe ~130 ficheros; arreglar también los errores preexistentes del frontend (16, react-hooks/set-state-in-effect)
 
 ## Bloqueos y decisiones pendientes del usuario
 
+- Pasos manuales de `architecture/release-chain.md` antes de la primera release por imágenes (runner `taller-release`, clave cosign y copia offline, GHCR y cuenta de máquina, `cosign.pub` en repo y VPS). Sin ellos `release.yml` no corre; SEC-17 y SEC-19 siguen abiertos
 - Confirmar D-035 (exportación de talleres dados de baja por volcado SQL; la puso el orquestador, sin confirmar) (`decisions/LOG.md`)
 - Rotar la clave de RapidAPI y ponerla en `.env.prod` del VPS antes de desplegar v0.3.2 (`work/F1-seguridad/T-0002-clave-matricula-fuera-del-compose/log.md`)
 - Producción: confirmar con SQL que no hubo registros ajenos antes de v0.3.1 (`work/F1-seguridad/T-0001-registro-superadmin/log.md`)
@@ -31,12 +32,13 @@
 | Seguridad | 1 P0 (SEC-02), 5 P1 abiertos; SEC-15…21 de diseño sin implementar salvo SEC-20 (completa para `/v1`); SEC-23 a SEC-25 P3 nuevos (`architecture/security.md`) |
 | Tests back | 52 specs; 5 suites preexistentes rotas (customers, vehicles, capacity); tests de aislamiento en users/maintenance (Prisma mock) |
 | Tests front | platform-web: 113 (T-0006); apps/frontend: ninguno |
-| CI | no hay |
+| CI | solo `release.yml` (T-0007, manual, runner self-hosted): sin probar contra GitHub real; no hay CI por push ni PR |
 | Deuda UI | 404 colores de paleta, 31 tablas nativas (`architecture/design-system.md`) |
 | Flags API | 25 (`_generated/api-endpoints.md`) |
 
 ## Últimas entregas
 
+- 2026-12-01 · T-0007 (chore, E-01) · cadena de releases: imágenes `taller-backend`/`frontend`/`migrate` firmadas con cosign en GHCR privado, `release.json` firmado (también OCI), compose de instancia por imágenes y `deploy.sh --image-tag`. Seguridad: APTO tras 3 vueltas; SEC-17 y SEC-19 abiertos hasta los pasos manuales. D-079…D-086
 - 2026-11-28 · T-0006 (feat, E-01) · planes y features de plan: catálogo con límites, licencia por taller o instancia con sobrescrituras, `license.features` firmada en el estado deseado y licencia automática con el predeterminado en las altas. Seguridad: APTO, P3 corregidos. D-072…D-077. Con `license: null` la instancia no cambia nada
 - 2026-11-27 · T-0013 (feat, E-01) · panel del contrato v1: estado de cada instancia y "Sin contacto", alertas, rotar/revocar clave (token de un solo uso), talleres "Por asignar" y Inicio con alertas. Seguridad: APTO, P3 aplicado. D-068…D-070. `platform-api` sin cambios
 - 2026-11-26 · T-0012 (feat, E-01) · contrato v1: registro con token de un solo uso y adopción de talleres, latido con estado deseado firmado (EdDSA), rotación y revocación de clave, alertas y fixtures; host público separado. Seguridad: APTO CON CAMBIOS, corregido y re-revisado. D-058…D-067. Sin UI (T-0013)

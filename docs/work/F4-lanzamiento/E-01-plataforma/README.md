@@ -44,7 +44,8 @@ Una aplicación aparte (ADR 0003), con usuarios y BD propios, desde la que el pr
 | 3c | T-0013 · Panel del contrato v1 | Ficha de instancia (estado, alertas, claves), ficha de taller, "Por asignar" e Inicio con instancias sin contacto | T-0012 | hecho |
 | 4 | T-0006 · Planes y features de plan (sec) | Planes, licencia por taller/instancia con sobrescrituras y `license.features` firmada en el estado deseado | T-0012 | hecho |
 | 4b | T-0014 · Licencias: límites, caducidad y renovación (sec) | Límites, fechas, gracia, suspensión, revocación y estado de licencia firmados | T-0006 | borrador |
-| 5 | T-0007 · Cadena de releases e imágenes firmadas (sec) | Tag aprobado → 3 imágenes firmadas en GHCR + `release.json` firmado con notas; compose de instancia por imágenes; `deploy.sh --image-tag`; migración N-2 | T-0004 | preparado |
+| 5 | T-0007 · Cadena de releases e imágenes firmadas (sec) | Tag aprobado → 3 imágenes firmadas en GHCR + `release.json` firmado con notas; compose de instancia por imágenes; `deploy.sh --image-tag`; migración N-2 | T-0004 | hecho |
+| 5a | T-0016 · Scripts de tenant en modo imagen | `tenant:create` y `tenant:features` sin `tsx` ni `prisma/scripts/` en `taller-backend`: compilados en `dist/` o con un comando `taller-admin` | T-0007 | borrador |
 | 5b | T-0015 · Catálogo de versiones en la plataforma (sec) | Modelo `Release`, importación y sincronización con firma verificada, retirar, `/versiones` y "sin soporte" | T-0007, T-0013 | borrador |
 | 6 | T-0008 → **a** Agente (sec) · **b** Licencia aplicada (sec) | Registro, estado deseado y tenants; solo lectura, límites, banners y vista Plan | T-0012, T-0006 (a), T-0014 (b) | borrador |
 | 7 | T-0009 → **a** Updater en Linux (sec) · **b** Docker Desktop y VPS SaaS | Updater con proxy de socket: pull/verificar → backup → `migrate deploy` → vuelta atrás | T-0007, T-0008a | borrador |

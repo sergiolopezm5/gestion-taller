@@ -1,0 +1,393 @@
+# Publicación de una versión (T-0007). Flujo, pasos manuales y cómo reintentar: docs/architecture/release-chain.md
+#
+# Cómo se lanza (a mano, desde el sobremesa, sobre un tag ya empujado):
+#   gh workflow run release.yml --ref vX.Y.Z
+# Lanzarlo ES la aprobación humana (D-081). No hay push de tag como disparador, ni Environment, ni ruleset:
+# el plan gratuito de un repo privado no los tiene. Las comprobaciones de `verify` los sustituyen.
+#
+# Se ejecuta en un runner self-hosted dedicado a este repo (etiquetas self-hosted + taller-release). Hace falta
+# UN solo runner con esa etiqueta: las imágenes que pasan el gate se publican desde el mismo daemon de Docker, que
+# tiene que ser EXCLUSIVO del usuario del runner (Docker rootless, o una VM/daemon dedicado declarado con
+# TALLER_RUNNER_DOCKER_ISOLATED=1 en el `.env` del runner): ver scripts/release/check-docker-isolation.sh.
+# El runner trae instalados: git, node 20, docker (con buildx y compose), gh, cosign, oras y openssl. El directorio
+# del runner y las herramientas son de root (solo `_work` es del usuario del runner). El gate NO instala ni ejecuta
+# dependencias en el host: los Dockerfiles hacen `pnpm install` y el build dentro de `docker build`.
+# La clave privada de cosign NO está en GitHub: vive en el sobremesa, fuera del workspace, y el runner la
+# conoce por estas variables de su entorno (fichero `.env` del runner):
+#   TALLER_COSIGN_KEY_FILE       ruta de la clave privada cifrada (cosign.key)
+#   TALLER_COSIGN_PASSWORD_FILE  ruta del fichero (modo 0400) con su contraseña
+# Probado con cosign v3.1.6 (flags de firma sin Rekor y con firma suelta: ver `publish`), oras 1.4.0.
+#
+# Si algo falla ANTES del último paso de `publish` no queda GitHub Release. Se arregla la causa y, para reintentar con
+# el mismo tag, hay que borrar a mano la versión vX.Y.Z del paquete `taller-release` si llegó a subirse (verify rechaza
+# un tag cuyo artefacto OCI ya existe: así un tag publicado no se reutiliza). Las imágenes ya subidas se vuelven a
+# subir por tag y se vuelven a firmar; el digest que manda es el del release.json que se publica. Si el fallo fue en
+# `gh release create` y la release quedó a medias, se borra también con `gh release delete vX.Y.Z`.
+name: Release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Comprobar el tag
+    runs-on: [self-hosted, taller-release]
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read    # consultar si taller-release:TAG ya existe
+    steps:
+      # Antes de bajar código: quién lo lanza y sobre qué. (Se asume repo de usuario: en una organización
+      # github.actor nunca sería el owner y habría que cambiar esta regla. `triggering_actor` es quien lanzó o relanzó el run.)
+      - name: Comprobar quién lo lanza y sobre qué ref
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          [ "$REF_TYPE" = "tag" ] || { echo "::error::Se lanza sobre un tag, no sobre una rama (--ref vX.Y.Z)"; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::El tag debe ser vX.Y.Z"; exit 1; }
+          actor_lc="$(printf '%s' "$ACTOR" | tr '[:upper:]' '[:lower:]')"
+          owner_lc="$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          trig_lc="$(printf '%s' "$TRIGGERING_ACTOR" | tr '[:upper:]' '[:lower:]')"
+          [ "$actor_lc" = "$owner_lc" ] && [ "$trig_lc" = "$owner_lc" ] || { echo "::error::Solo el propietario del repositorio puede publicar"; exit 1; }
+
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: El commit está en main y el tag no se movió
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # fetch-depth 0 ya trae todas las ramas y tags (refs/remotes/origin/*), sin dejar credenciales en el disco.
+          git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null || { echo "::error::No se encuentra origin/main"; exit 1; }
+          [ "$(git rev-parse "refs/tags/${TAG}^{commit}")" = "$GITHUB_SHA" ] || { echo "::error::El tag ya no apunta al commit lanzado"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::El commit del tag no está en main"; exit 1; }
+
+      - name: CHANGELOG y release-meta válidos
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          node scripts/release/changelog-notes.mjs --version "$TAG" > /dev/null
+          # Genera un release.json de mentira (digests a cero): valida semver, minFromVersion <= versión y esquema.
+          zero="sha256:$(printf '0%.0s' {1..64})"
+          RELEASE_VERSION="$TAG" RELEASE_REGISTRY="ghcr.io/comprobacion" \
+            RELEASE_BACKEND_DIGEST="$zero" RELEASE_FRONTEND_DIGEST="$zero" RELEASE_MIGRATE_DIGEST="$zero" \
+            node scripts/release/make-release-json.mjs --output /dev/null
+
+      - name: La release no existe todavía
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if out="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" 2>&1)"; then
+            echo "::error::La release $TAG ya existe: no se sobrescribe (bórrala a mano si es un reintento tras un fallo)"
+            exit 1
+          fi
+          case "$out" in
+            *"release not found"*) echo "La release $TAG no existe: se puede publicar" ;;
+            *) echo "::error::No se pudo consultar la release: $out"; exit 1 ;;
+          esac
+
+      # Un tag publicado no se reutiliza: si el artefacto OCI del release ya está en el registro, se para. El paquete
+      # puede no existir todavía (primera release): "not found" cuenta como no publicado y cualquier otro error falla.
+      # Reintento tras un fallo: borrar a mano la versión del paquete `taller-release` (release-chain.md).
+      - name: El artefacto OCI del tag no existe todavía
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          owner_lc="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          cfg_dir="$RUNNER_TEMP/oras-verify-$GITHUB_RUN_ID"
+          rm -rf "$cfg_dir"; mkdir -m 700 "$cfg_dir"
+          trap 'rm -rf "$cfg_dir"' EXIT
+          export DOCKER_CONFIG="$cfg_dir"
+          printf '%s' "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin --registry-config "$cfg_dir/config.json"
+          ref="ghcr.io/${owner_lc}/taller-release:${TAG}"
+          if out="$(oras manifest fetch --registry-config "$cfg_dir/config.json" "$ref" 2>&1)"; then
+            echo "::error::$ref ya existe en el registro: un tag publicado no se reutiliza (si es un reintento, borra esa versión del paquete taller-release a mano)"
+            exit 1
+          fi
+          case "$out" in
+            *"not found"*|*"NOT_FOUND"*|*"MANIFEST_UNKNOWN"*|*"NAME_UNKNOWN"*) echo "$ref no existe: se puede publicar" ;;
+            *) echo "::error::No se pudo consultar $ref: ${out:0:300}"; exit 1 ;;
+          esac
+
+  gate:
+    name: Gate de CI
+    needs: verify
+    runs-on: [self-hosted, taller-release]
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    outputs:
+      backend_id: ${{ steps.build.outputs.backend_id }}
+      frontend_id: ${{ steps.build.outputs.frontend_id }}
+      migrate_id: ${{ steps.build.outputs.migrate_id }}
+      daemon_id: ${{ steps.build.outputs.daemon_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: El daemon de Docker es exclusivo del runner
+        run: bash scripts/release/check-docker-isolation.sh
+
+      # Los tests unitarios (pnpm test) siguen en /release-check: hoy hay 5 suites del backend rotas (D-082).
+      # No hay `pnpm install` en el host: `docker build` instala, compila el backend (nest build) y el frontend
+      # (tsc -b && vite build, con su type-check) dentro del contenedor. Estos dos pasos solo usan node:* (sin node_modules).
+      - name: Docs al día
+        run: node scripts/docs/generate.mjs --check
+
+      - name: Tests de los scripts de release
+        run: node --test scripts/release/*.test.mjs
+
+      # El ID de cada imagen (--iidfile) sale como `output` del job: `publish` lo compara con lo que hay en el daemon,
+      # y esos outputs no los puede falsificar un proceso local (las etiquetas de la imagen sí).
+      - name: Construir las imágenes
+        id: build
+        env:
+          TAG: ${{ github.ref_name }}
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          iid_dir="$RUNNER_TEMP/iid-$GITHUB_RUN_ID"
+          rm -rf "$iid_dir"
+          bash scripts/release/build-images.sh --version "$TAG" --iid-dir "$iid_dir"
+          for name in backend frontend migrate; do
+            id="$(tr -d '[:space:]' < "$iid_dir/${name}.iid")"
+            [[ "$id" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "::error::ID de imagen no válido para $name"; exit 1; }
+            echo "${name}_id=${id}" >> "$GITHUB_OUTPUT"
+          done
+          rm -rf "$iid_dir"
+          # ID del daemon donde quedan las imágenes: publish comprueba que habla con el mismo (DOCKER_HOST fijado).
+          daemon_id="$(docker info --format '{{.ID}}')"
+          [ -n "$daemon_id" ] || { echo "::error::No se pudo leer el ID del daemon de Docker"; exit 1; }
+          echo "daemon_id=${daemon_id}" >> "$GITHUB_OUTPUT"
+
+      - name: Migraciones desde N-2 y desde el tag anterior
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          read -r n2 previous < <(bash scripts/release/test-migration-chain.sh --select "$TAG")
+          echo "N-2: $n2 · anterior: $previous"
+          bash scripts/release/test-migration-chain.sh --from "$n2" --migrate-image "taller-migrate:${TAG}"
+          if [ "$previous" != "$n2" ]; then
+            bash scripts/release/test-migration-chain.sh --from "$previous" --migrate-image "taller-migrate:${TAG}"
+          fi
+
+      - name: Smoke de la instancia
+        env:
+          TAG: ${{ github.ref_name }}
+        run: bash scripts/release/smoke-instance.sh --version "$TAG"
+
+  publish:
+    name: Publicar
+    needs: [verify, gate]
+    runs-on: [self-hosted, taller-release]
+    timeout-minutes: 45
+    permissions:
+      contents: write   # gh release create
+      packages: write   # push a GHCR (imágenes y artefacto OCI del release.json)
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: El daemon de Docker es exclusivo del runner
+        run: bash scripts/release/check-docker-isolation.sh
+
+      - name: Preparar el entorno de publicación
+        run: |
+          set -euo pipefail
+          owner_lc="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          pub="contracts/platform/release/cosign.pub"
+          if [ ! -f "$pub" ]; then
+            echo "::error::Falta $pub (la clave pública de cosign). Ver docs/architecture/release-chain.md, pasos manuales"
+            exit 1
+          fi
+          for var in TALLER_COSIGN_KEY_FILE TALLER_COSIGN_PASSWORD_FILE; do
+            file="${!var:-}"
+            [ -n "$file" ] || { echo "::error::El runner no define $var. Ver docs/architecture/release-chain.md"; exit 1; }
+            [ -f "$file" ] || { echo "::error::$var apunta a un fichero que no existe"; exit 1; }
+            case "$file" in "$GITHUB_WORKSPACE"/*) echo "::error::$var no puede estar dentro del workspace"; exit 1 ;; esac
+          done
+          mode="$(stat -c %a "$TALLER_COSIGN_PASSWORD_FILE" 2>/dev/null || stat -f %Lp "$TALLER_COSIGN_PASSWORD_FILE")"
+          case "$mode" in 400|600) ;; *) echo "::error::El fichero de la contraseña debe tener modo 0400 (tiene $mode)"; exit 1 ;; esac
+          # Credenciales de Docker aisladas: no se toca el ~/.docker del usuario y se borran al terminar.
+          docker_config="$RUNNER_TEMP/docker-config-$GITHUB_RUN_ID"
+          rm -rf "$docker_config"; mkdir -m 700 "$docker_config"
+          {
+            echo "DOCKER_CONFIG=$docker_config"
+            echo "RELEASE_VERSION=$TAG"
+            echo "RELEASE_REGISTRY=ghcr.io/$owner_lc"
+          } >> "$GITHUB_ENV"
+
+      # Con DOCKER_CONFIG temporal no hay contextos: el daemon lo fija DOCKER_HOST en el .env del runner. Se comprueba
+      # que es el mismo daemon en el que el gate dejó las imágenes y que pasó la comprobación de aislamiento.
+      - name: Mismo daemon de Docker que en el gate
+        env:
+          GATE_DAEMON_ID: ${{ needs.gate.outputs.daemon_id }}
+        run: |
+          set -euo pipefail
+          current="$(docker info --format '{{.ID}}')"
+          [ -n "$GATE_DAEMON_ID" ] && [ "$current" = "$GATE_DAEMON_ID" ] || { echo "::error::El daemon de Docker no es el del gate. Define DOCKER_HOST en el .env del runner (release-chain.md, paso 3)"; exit 1; }
+          bash scripts/release/check-docker-isolation.sh
+
+      - name: Login a GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          printf '%s' "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin --registry-config "$DOCKER_CONFIG/config.json"
+
+      # Se suben las imágenes que ya pasaron el gate (mismo runner, mismo daemon): no se vuelven a construir,
+      # así lo que se firma es exactamente lo que se probó. La comprobación es por ID de imagen: el `docker build
+      # --iidfile` del gate lo publicó como output del job, y un proceso local no puede falsificarlo (las etiquetas OCI
+      # de la imagen sí se pueden). Se sube la imagen por ID, no por etiqueta, para que nada pueda cambiar tras comprobarla.
+      - name: Subir las imágenes y obtener sus digests
+        env:
+          GATE_BACKEND_ID: ${{ needs.gate.outputs.backend_id }}
+          GATE_FRONTEND_ID: ${{ needs.gate.outputs.frontend_id }}
+          GATE_MIGRATE_ID: ${{ needs.gate.outputs.migrate_id }}
+        run: |
+          set -euo pipefail
+          for name in backend frontend migrate; do
+            local_ref="taller-${name}:${TAG}"
+            remote_ref="${RELEASE_REGISTRY}/taller-${name}:${TAG}"
+            expected_var="GATE_$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')_ID"
+            expected="${!expected_var}"
+            [[ "$expected" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "::error::El gate no publicó un ID válido para $name"; exit 1; }
+            actual="$(docker image inspect -f '{{.Id}}' "$local_ref")"
+            [ "$actual" = "$expected" ] || { echo "::error::$local_ref no es la imagen que construyó el gate (ID distinto)"; exit 1; }
+            rev="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$expected")"
+            ver="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$expected")"
+            [ "$rev" = "$GITHUB_SHA" ] && [ "$ver" = "$TAG" ] || { echo "::error::$local_ref no lleva las etiquetas de este commit"; exit 1; }
+            docker tag "$expected" "$remote_ref"
+            docker push "$remote_ref"
+            digest="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$remote_ref" | grep -F "${RELEASE_REGISTRY}/taller-${name}@" | head -n1 | sed 's/^.*@//')"
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "::error::No se pudo obtener el digest de $name"; exit 1; }
+            echo "${name}: ${digest}"
+            echo "RELEASE_$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')_DIGEST=${digest}" >> "$GITHUB_ENV"
+          done
+
+      # cosign v3.1.6. Sin Rekor (D-083: un repo privado no publica sus digests en un log público) y firma
+      # suelta en el registro: --tlog-upload=false --use-signing-config=false --new-bundle-format=false.
+      - name: Firmar cada imagen por digest
+        run: |
+          set -euo pipefail
+          password="$(cat "$TALLER_COSIGN_PASSWORD_FILE")"
+          [ -n "$password" ] || { echo "::error::La contraseña de cosign está vacía"; exit 1; }
+          echo "::add-mask::$password"
+          export COSIGN_PASSWORD="$password"
+          for name in backend frontend migrate; do
+            var="RELEASE_$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')_DIGEST"
+            ref="${RELEASE_REGISTRY}/taller-${name}@${!var}"
+            cosign sign --key "$TALLER_COSIGN_KEY_FILE" --tlog-upload=false --use-signing-config=false --new-bundle-format=false --yes "$ref"
+          done
+
+      - name: Verificar las firmas con la clave pública del repo
+        run: |
+          set -euo pipefail
+          for name in backend frontend migrate; do
+            var="RELEASE_$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')_DIGEST"
+            cosign verify --key contracts/platform/release/cosign.pub --insecure-ignore-tlog=true \
+              "${RELEASE_REGISTRY}/taller-${name}@${!var}" > /dev/null
+            echo "Firma de taller-${name} verificada"
+          done
+
+      - name: Generar y firmar release.json
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/release-$GITHUB_RUN_ID"
+          rm -rf "$out"; mkdir -m 700 "$out"
+          echo "RELEASE_OUT=$out" >> "$GITHUB_ENV"
+          node scripts/release/make-release-json.mjs --output "$out/release.json"
+          node scripts/release/changelog-notes.mjs --version "$TAG" > "$out/notes.md"
+          password="$(cat "$TALLER_COSIGN_PASSWORD_FILE")"
+          echo "::add-mask::$password"
+          export COSIGN_PASSWORD="$password"
+          cosign sign-blob --key "$TALLER_COSIGN_KEY_FILE" --tlog-upload=false --use-signing-config=false --new-bundle-format=false \
+            --output-signature "$out/release.json.sig" --yes "$out/release.json"
+          # Sin --allow-test-key: si la clave fuese la de pruebas, aquí se para todo.
+          bash scripts/release/verify-release.sh "$out/release.json" "$out/release.json.sig" contracts/platform/release/cosign.pub
+
+      # --registry-config: las credenciales del DOCKER_CONFIG aislado. La anotación `source` vincula el paquete
+      # taller-release al repo en GHCR (las imágenes se vinculan por la etiqueta OCI del mismo nombre).
+      - name: Subir release.json y su firma como artefacto OCI
+        env:
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd "$RELEASE_OUT"
+          oras push --registry-config "$DOCKER_CONFIG/config.json" --annotation "org.opencontainers.image.source=$SOURCE_URL" \
+            --artifact-type application/vnd.taller.release.v1 "${RELEASE_REGISTRY}/taller-release:${TAG}" \
+            release.json:application/vnd.taller.release.manifest.v1+json release.json.sig:text/plain
+
+      # ÚLTIMO paso: hasta aquí un fallo no deja ninguna release publicada. Antes se vuelve a comprobar en GitHub
+      # (el checkout no deja credenciales y el repo es privado, así que va por la API) que el tag sigue en el commit.
+      - name: Crear la GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          read -r type sha < <(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '[.object.type, .object.sha] | join(" ")')
+          for _ in 1 2 3 4 5; do
+            [ "$type" = "tag" ] || break
+            read -r type sha < <(gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq '[.object.type, .object.sha] | join(" ")')
+          done
+          [ "$type" = "commit" ] && [ "$sha" = "$GITHUB_SHA" ] || { echo "::error::El tag $TAG ya no apunta al commit lanzado ($GITHUB_SHA) en GitHub"; exit 1; }
+          gh release create "$TAG" "$RELEASE_OUT/release.json" "$RELEASE_OUT/release.json.sig" \
+            --repo "$GITHUB_REPOSITORY" --title "$TAG" --verify-tag --notes-file "$RELEASE_OUT/notes.md"
+
+      - name: Limpiar credenciales y temporales
+        if: always()
+        run: |
+          docker logout ghcr.io > /dev/null 2>&1 || true
+          [ -z "${DOCKER_CONFIG:-}" ] || rm -rf "$DOCKER_CONFIG"
+          [ -z "${RELEASE_OUT:-}" ] || rm -rf "$RELEASE_OUT"
+
+  cleanup:
+    name: Limpiar imágenes de este tag
+    needs: [verify, gate, publish]
+    if: always()
+    runs-on: [self-hosted, taller-release]
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      # Solo se borran las imágenes de ESTE tag (sin prune): el daemon es del usuario.
+      - name: Borrar las imágenes locales del tag
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
+          owner_lc="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          for name in backend frontend migrate; do
+            docker rmi "taller-${name}:${TAG}" "ghcr.io/${owner_lc}/taller-${name}:${TAG}" > /dev/null 2>&1 || true
+          done

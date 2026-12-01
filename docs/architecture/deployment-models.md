@@ -29,7 +29,8 @@
 
 ## Estado actual (2026-11-24)
 
-- Despliegue: `docker-compose.prod.yml` construye las imágenes **en el servidor** a partir de un tag git (VPS Arsys, `deployment-vps.md`). Sirve para SaaS. Para instancias dedicadas conviene publicar **imágenes versionadas** en un registro, para que el cliente no necesite el código.
+- Despliegue: `docker-compose.prod.yml` construye las imágenes **en el servidor** a partir de un tag git (VPS Arsys, `deployment-vps.md`). Sirve para SaaS.
+- **Imágenes en registro (T-0007)**: la cadena de releases ([`release-chain.md`](release-chain.md)) publica `taller-backend`, `taller-frontend` y `taller-migrate` firmadas (cosign) en GHCR privado, más un `release.json` firmado, para que una instancia no necesite el código. Existe el mecanismo; la primera publicación real depende de los pasos manuales de esa guía.
 - Configuración ya por entorno: BD, JWT, CORS y dominio. CORS admite IPs privadas por defecto: útil en una instalación LAN, pero en SaaS debería ser estricto según el modo.
 - No existen todavía `DEPLOYMENT_MODE`, la plataforma, la desactivación del autorregistro (T-0001) ni un instalador para instancias dedicadas.
 
@@ -37,9 +38,18 @@
 
 Una instancia (SaaS o dedicada) se enlaza con la plataforma por el contrato `/v1` ([`platform-contract.md`](platform-contract.md)): el equipo da de alta la instancia en el panel, entrega **una vez** el token de registro (72 h), y la instancia lo canjea en `POST /v1/register` por su `instanceId` y su clave. La instancia inicia siempre la conexión (pull); el host público de `/v1` no tiene lista blanca de IP. Los talleres que ya existen se **adoptan** en ese registro con un `adoptionId` aleatorio; la plataforma devuelve su `platformRef` y el equipo los asigna a un cliente desde el panel. La SaaS nace `ACTIVE` y sin clave: el OWNER emite su token de registro con "Revocar clave". La clave se rota o revoca desde el panel (OWNER, con TOTP reciente).
 
+## Compose de instancia (T-0007)
+
+`docker-compose.instance.yml` es el compose de una instancia (cliente o VPS propio): **solo imágenes de release, sin `build:` ni rutas del repo**. Servicios `postgres` (fijado por digest), `migrate` (`restart: "no"`), `backend` y `frontend` (nginx dentro de la imagen, con el único puerto publicado: `HTTP_PORT`), con healthchecks. Usa los mismos nombres de servicio y el volumen `postgres_data` que producción, para pasar el VPS a imágenes sin mover datos. Deja comentado el hueco del `updater` y su proxy de socket (T-0009).
+
+- Las imágenes llegan por `TALLER_BACKEND_IMAGE`, `TALLER_FRONTEND_IMAGE` y `TALLER_MIGRATE_IMAGE` (`repo@sha256:…`). Las rellena `deploy.sh --image-tag` en `.env.images` tras verificar la firma; vacías, `docker compose config` falla a propósito.
+- **`.env.instance.example`** es la plantilla del `.env` de la instancia: solo valores `CAMBIAR_*` (más `COMPOSE_PROJECT_NAME`, `HTTP_PORT` y las variables de `x-backend-env`). Las imágenes `backend` y `migrate` se niegan a arrancar con un `CAMBIAR*` (D-085), y `deploy.sh` también aborta.
+- nginx no expone `/api/health` ni `/api/internal/` (404): la versión solo se ve por la red interna (D-080). El backend informa `{ status, version }` en `GET /health`.
+- Uso en el VPS: `deployment-vps.md` §12. Cómo se verifican y publican: `release-chain.md`.
+
 ## Pendiente en el roadmap (F4)
 
-`DEPLOYMENT_MODE` y flags · épica de la plataforma y las actualizaciones (`product/roadmap.md` F4.1) · imágenes en un registro (p. ej. GHCR) · script de instalación para instancias dedicadas (genera secretos y `.env`, levanta compose, crea el tenant y su admin) · política de versiones soportadas (p. ej. N-2) · guía de instalación para el cliente · TLS en los dos modos.
+`DEPLOYMENT_MODE` y flags · épica de la plataforma y las actualizaciones (`product/roadmap.md` F4.1) · ~~imágenes en un registro (p. ej. GHCR)~~ (T-0007: mecanismo hecho) · script de instalación para instancias dedicadas (genera secretos y `.env`, levanta compose, crea el tenant y su admin) · política de versiones soportadas (p. ej. N-2) · guía de instalación para el cliente · TLS en los dos modos.
 
 ## Preguntas resueltas (T-0003, [ADR 0004](../decisions/0004-plataforma-contrato-licencias-actualizaciones.md))
 

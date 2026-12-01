@@ -8,7 +8,7 @@ Dueño: agente `qa`. Baseline 2026-11-23.
 - e2e (`test/app.e2e-spec.ts`): scaffold de Nest que espera "Hello World!" → **roto/no útil**.
 - Frontend del taller (`apps/frontend`): **sin tests ni runner**.
 - Plataforma (`apps/platform-*`, T-0004): `platform-api` con ~31 unitarios, un smoke e2e con Prisma simulado, un test de arranque y una suite de integración con Postgres real (9 ficheros, ~133 casos); `platform-web` con Vitest + Testing Library (primer front con tests). Receta abajo.
-- Sin CI (no hay `.github/`).
+- CI: solo el workflow de publicación `.github/workflows/release.yml` (manual, runner self-hosted; `release-chain.md`). No hay CI en cada push ni PR.
 
 ## Pirámide objetivo
 
@@ -39,6 +39,36 @@ Flujos críticos E2E (smoke de release): login · crear cita → recepcionar →
 5. Riesgos P0/P1 de `security.md` sin regresión; ninguno nuevo sin aceptar.
 6. Smoke manual o Playwright de los flujos críticos.
 7. Tag `vX.Y.Z` + notas en `STATUS.md` (despliegue: `deployment-vps.md`).
+
+### Gate de CI del workflow de release frente a `/release-check`
+
+Son dos gates distintos y se complementan (D-082). `/release-check` corre **antes** de mergear y taggear; el workflow corre al **publicar** sobre el tag ya empujado.
+
+| | `/release-check` (humano, en `dev`) | Gate del workflow (`release.yml`, job `gate`) |
+|---|---|---|
+| Lint y tests unitarios (`pnpm lint`, `pnpm test`) | Sí (backend y frontend) | **No**: hoy hay 5 suites del backend rotas; se añadirá `pnpm test` cuando se arreglen |
+| Auditoría de seguridad del diff, riesgos P0/P1, CHANGELOG | Sí | No (solo comprueba que existe la sección del tag) |
+| Build de backend y frontend | Sí (en el host) | Sí, **dentro de `docker build`** (el gate no ejecuta `pnpm install` en el host) |
+| `generate.mjs --check` | Sí | Sí |
+| Tests de los scripts de release | No | Sí (`node --test scripts/release/*.test.mjs`) |
+| Imágenes, migración desde N-2 y desde el tag anterior, *smoke* de la instancia | No (solo revisa que las migraciones sean aditivas) | Sí |
+| Quién lanza y sobre qué commit (`verify`) | — | Sí: actor y `triggering_actor` = propietario, tag en `main`, sin release ni artefacto OCI previos |
+| Daemon de Docker exclusivo del runner | — | Sí (`check-docker-isolation.sh`, en `gate` y `publish`) |
+
+### Tests de la cadena de releases
+
+```bash
+node --test scripts/release/*.test.mjs                    # notas del CHANGELOG, release.json, esquema, selección de tags, verificador
+bash scripts/production/tests/deploy-build-mode.test.sh   # el modo build de deploy/rollback/backup hace las mismas llamadas que v0.3.2 (docker y git falsos)
+bash scripts/production/tests/deploy-image-mode.test.sh   # flags readonly, clave pública fuera del checkout, --verify-only, rollback verifica antes de restaurar
+bash scripts/release/build-images.test.sh                 # --iid-dir y BUILD_DATE desde el commit (docker falso)
+bash scripts/release/check-docker-isolation.test.sh       # daemon exclusivo del runner (docker y uname falsos)
+bash docker/images/env-check.test.sh                      # con imágenes construidas: marcadores CAMBIAR*, compose endurecido
+bash docker/images/image-content.test.sh taller-backend:v0.0.0-smoke taller-frontend:v0.0.0-smoke taller-migrate:v0.0.0-smoke
+bash docker/images/nginx-routes.test.sh                   # rutas de nginx de taller-frontend
+```
+
+Con el **glob**: `node --test scripts/release/` (directorio) no funciona en Node 24. Pruebas con Docker real, fuera de los tests unitarios: `bash scripts/release/smoke-instance.sh --build`, `bash scripts/release/test-migration-chain.sh --from <tag>` y el ensayo con registro local de `deployment-vps.md` §12.3. Hay que tener `shellcheck` limpio en `scripts/release/*.sh`, `scripts/production/*.sh` y `docker/images/*.sh`.
 
 ## Receta: `platform-web` (Vitest + Testing Library)
 

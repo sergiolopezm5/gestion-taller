@@ -1,0 +1,102 @@
+# Compose de instancia (cliente o VPS propio): solo imágenes de release, sin build ni rutas del repo.
+# Uso: docker compose -f docker-compose.instance.yml --env-file .env up -d
+# Las imágenes se indican por digest (repo@sha256:...) en TALLER_*_IMAGE.
+
+x-backend-env: &backend-env
+  DATABASE_URL: ${DATABASE_URL:?Falta DATABASE_URL en el .env}
+  JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en el .env}
+  JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1d}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Falta CORS_ALLOWED_ORIGINS en el .env}
+  # Opcional: si queda vacío, las credenciales de calendario se cifran con JWT_SECRET.
+  CALENDAR_CREDENTIAL_ENCRYPTION_KEY: ${CALENDAR_CREDENTIAL_ENCRYPTION_KEY:-}
+  # Opcional: sin ellas, la búsqueda automática de matrícula queda desactivada.
+  PLATE_LOOKUP_PROVIDER: ${PLATE_LOOKUP_PROVIDER:-}
+  PLATE_LOOKUP_API_KEY: ${PLATE_LOOKUP_API_KEY:-}
+  PORT: "3000"
+  HOST: 0.0.0.0
+
+# Endurecimiento de los contenedores de la aplicación: sistema de ficheros de solo lectura (el código de la imagen
+# es de root y el usuario de ejecución no puede modificarlo), sin capacidades de Linux y sin escalada de privilegios.
+# El backend no escribe en disco (sin uploads ni ficheros temporales: los PDF se generan en memoria); /tmp es un tmpfs
+# por si una librería lo necesita y nginx guarda en él su pid y sus temporales. postgres no se endurece así (escribe en su datadir).
+x-hardening: &hardening
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  postgres:
+    image: postgres:15.5@sha256:15b7f8dd3b75bc8f86ba8e875e92e560c03fd6314fe0a4d1315e169421aace01
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Falta POSTGRES_DB en el .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Falta POSTGRES_USER en el .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en el .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  migrate:
+    <<: *hardening
+    image: "${TALLER_MIGRATE_IMAGE:?Falta TALLER_MIGRATE_IMAGE: indica la imagen taller-migrate (repo@sha256:...)}"
+    restart: "no"
+    environment: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    <<: *hardening
+    image: "${TALLER_BACKEND_IMAGE:?Falta TALLER_BACKEND_IMAGE: indica la imagen taller-backend (repo@sha256:...)}"
+    restart: unless-stopped
+    environment: *backend-env
+    # Sin `depends_on: migrate`: deploy.sh ejecuta `compose run --rm migrate` y después
+    # `up -d backend frontend`; con service_completed_successfully, `up` volvería a lanzar
+    # la migración y fallaría si el contenedor ya se retiró. El orden lo garantiza deploy.sh.
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:3000/health', (res) => process.exit(res.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  frontend:
+    <<: *hardening
+    image: "${TALLER_FRONTEND_IMAGE:?Falta TALLER_FRONTEND_IMAGE: indica la imagen taller-frontend (repo@sha256:...)}"
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:?Falta HTTP_PORT en el .env}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # T-0009a: aquí irán `updater` y `docker-socket-proxy` (sin implementar todavía).
+  # updater:
+  # docker-socket-proxy:
+
+volumes:
+  postgres_data:

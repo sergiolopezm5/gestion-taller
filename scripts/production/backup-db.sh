@@ -8,10 +8,11 @@ source "$SCRIPT_DIR/lib.sh"
 
 ENV_FILE="$REPO_ROOT/.env.prod"
 OUTPUT_FILE=""
+IMAGES_ENV_ARG=""
 
 usage() {
   cat <<'EOF'
-Usage: bash scripts/production/backup-db.sh [--env-file /path/to/.env.prod] [--output /path/to/backup.sql.gz]
+Usage: bash scripts/production/backup-db.sh [--env-file /path/to/.env.prod] [--output /path/to/backup.sql.gz] [--images-env-file /path/to/.env.images]
 EOF
 }
 
@@ -27,6 +28,11 @@ while [[ $# -gt 0 ]]; do
       OUTPUT_FILE="$(resolve_path "$2")"
       shift 2
       ;;
+    --images-env-file)
+      [[ $# -ge 2 ]] || die "Missing value for --images-env-file"
+      IMAGES_ENV_ARG="$(resolve_path "$2")"
+      shift 2
+      ;;
     -h|--help)
       usage
       exit 0
@@ -40,6 +46,9 @@ done
 require_commands docker gzip
 load_env_file "$ENV_FILE"
 require_env_vars POSTGRES_DB POSTGRES_USER
+# Modo imagen (compose de instancia): solo con --images-env-file.
+enable_instance_mode "$IMAGES_ENV_ARG"
+load_images_env_if_enabled
 
 if [[ -z "$OUTPUT_FILE" ]]; then
   backup_dir="$(resolve_path "${BACKUP_DIR:-backups}")"

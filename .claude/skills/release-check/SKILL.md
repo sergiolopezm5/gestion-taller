@@ -30,3 +30,5 @@ Tabla `paso | resultado | detalle`, la lista de bloqueantes y el veredicto **APT
 - El borrador de Novedades.
 - La edición de `CHANGELOG.md` ("Sin publicar" → `## vX.Y.Z · fecha`). Con el OK del usuario, se commitea en `dev` como `chore(release): vX.Y.Z`.
 - Los comandos exactos de la release (`git checkout main && git merge --no-ff dev && git tag vX.Y.Z`, push de la rama y del tag) y los de despliegue de `docs/deployment-vps.md` (backup previo incluido). No hagas merge a `main`, no crees el tag y no despliegues: eso lo hace el usuario o lo confirma explícitamente.
+
+Después del APTO, el merge a `main` y el tag, la publicación se lanza con `gh workflow run release.yml --ref vX.Y.Z` (ver `docs/architecture/release-chain.md`).

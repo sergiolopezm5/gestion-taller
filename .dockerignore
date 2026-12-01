@@ -1,0 +1,22 @@
+# Contexto de build = raíz del repo (docker/images/*.Dockerfile)
+.git
+.claude
+.pnpm-store
+docs
+backups
+legacy
+docker/postgres
+apps/platform-*
+**/node_modules
+**/dist
+**/coverage
+**/.turbo
+**/.cache
+**/.env
+**/.env.*
+**/.DS_Store
+**/*.log
+**/*.key
+**/*.pem
+**/*.password
+**/.npmrc

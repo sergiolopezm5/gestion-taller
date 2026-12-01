@@ -12,7 +12,7 @@ Punto de entrada para personas y agentes. **Lee solo lo que tu tarea necesita**:
 | Pantalla nueva / cambio UI | `architecture/design-system.md` → `architecture/frontend.md` → `_generated/frontend-map.md` | backend.md |
 | Cambio de schema Prisma | `architecture/backend.md` §Prisma → `_generated/data-model.md` | — |
 | Seguridad / auditoría | `architecture/security.md` → `_generated/api-endpoints.md` §Resumen de flags | design-system |
-| Tests / release | `architecture/testing.md` | product/* |
+| Tests / release | `architecture/testing.md` (publicar una versión: `architecture/release-chain.md`) | product/* |
 | Evaluar feature nueva | `product/scope.md` → `product/features.md` → `product/roadmap.md` | architecture/* salvo impacto |
 | Desplegar | `deployment-vps.md` | todo lo demás |
 | Ramas, merges, releases | `git-workflow.md` | — |
@@ -29,7 +29,7 @@ docs/
   README.md            este mapa
   STATUS.md            estado vivo: versión, en curso, siguiente, bloqueos
   product/             QUÉ: scope, catálogo de features, roadmap, glosario
-  architecture/        CÓMO: stack, backend, frontend, design-system, security, testing
+  architecture/        CÓMO: stack, backend, frontend, design-system, security, testing, release-chain (publicación de versiones)
   decisions/           POR QUÉ: LOG.md (registro de todas las decisiones, D-NNN) + ADRs (NNNN-titulo.md), inmutables una vez aceptados
   _generated/          DERIVADO del código por scripts/docs/generate.mjs — nunca a mano
   work/                TRABAJO: INDEX.md + <fase>/<T-NNNN-slug>/ (prompt, log) o <fase>/<E-NN-slug>/ (épica con sus tareas)

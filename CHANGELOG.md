@@ -10,6 +10,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 ## Sin publicar
 
 ### Interno
+- 2026-12-01 · T-0007 · F-PLATFORM · Las releases se publican por tag con imágenes firmadas y un manifiesto de versión (cadena de releases).
 - 2026-11-28 · T-0006 · F-PLATFORM · La plataforma ya gestiona planes y features por taller o instancia y las firma en el estado deseado.
 - 2026-11-27 · T-0013 · F-PLATFORM · El panel muestra el estado de cada instancia, sus alertas y sus talleres por asignar, y permite rotar y revocar claves.
 - 2026-11-26 · T-0012 · F-PLATFORM · La plataforma ya acepta el registro y el latido de las instalaciones, con estado deseado firmado.

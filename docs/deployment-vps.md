@@ -13,6 +13,7 @@ Publicar `Gestion Taller` en un VPS limpio usando Docker, con acceso por `http:/
 - `scripts/production/backup-db.sh`: backup PostgreSQL.
 - `scripts/production/restore-db.sh`: restauración PostgreSQL.
 - `scripts/production/rollback.sh`: rollback a un tag/commit anterior.
+- `docker-compose.instance.yml` y `.env.instance.example`: despliegue **por imagen** firmada, sin build en el servidor (§12).
 
 ## 1. Preparar el VPS
 
@@ -128,11 +129,7 @@ Verificar salud de la API:
 curl http://IP_PUBLICA/api/health
 ```
 
-Debe responder:
-
-```json
-{"status":"ok"}
-```
+Debe responder `{"status":"ok","version":"dev"}` (en modo build la versión es `dev`; con imágenes, la del tag). En modo imagen esa ruta **no** se publica (404): ver §12.
 
 Verificar también:
 
@@ -360,3 +357,132 @@ El usuario `plataforma` está en el grupo `docker`, que equivale a root en el ho
 ### 11.8 Aviso: TLS del taller y el puerto 443
 
 La plataforma usa **dos sitios en el mismo 443** (panel e instancias, `PLATFORM_ADMIN_URL` y `PLATFORM_PUBLIC_URL`), distinguidos por nombre de host. Hoy el taller va por HTTP en el 80 y la plataforma por el 443, así que no chocan. Cuando el taller pase a TLS (sección 10) los dos necesitarán el 443: habrá que poner **un proxy frontal común** (D-050) que enrute por nombre de host, o mudar la plataforma a otro VPS (D-028). Hazlo antes de activar TLS en el taller.
+
+## 12. Despliegue por imagen (T-0007)
+
+Alternativa al build en el servidor: el VPS descarga las imágenes firmadas de GHCR por digest, verifica la firma y arranca `docker-compose.instance.yml`. Cómo se publican: [`architecture/release-chain.md`](architecture/release-chain.md). El modo build (§4 y §6) sigue funcionando igual, sin ningún flag nuevo.
+
+### 12.1 Requisitos y variables
+
+En el VPS, además de Docker: `cosign` v3.1.6, `oras` 1.4.0, `openssl` y `node` 20 (mismas instrucciones que el sobremesa, en `release-chain.md`). Los pasos manuales de esa guía (clave pública, cuenta de máquina y token) tienen que estar hechos.
+
+`deploy.sh --image-tag` lee del `.env.prod` y **aborta** si falta una:
+
+| Variable | Valor |
+|---|---|
+| `TALLER_REGISTRY` | `ghcr.io/<owner>` (en minúsculas). Debe coincidir con el `registry` del `release.json` |
+| `TALLER_REGISTRY_USER` | La cuenta de máquina de GHCR |
+| `TALLER_REGISTRY_TOKEN_FILE` | Ruta del fichero con el PAT `read:packages`, modo `0600` o más estricto (o `--registry-token-file`) |
+| `TALLER_COSIGN_PUB_FILE` | Ruta de `cosign.pub`, p. ej. `/etc/gestion-taller/cosign.pub` (o `--cosign-pub`). **Fuera del checkout** y no escribible por grupo ni otros: si no, `deploy.sh` aborta (solo `--allow-test-key`, en ensayo, admite la del repo) |
+| `HTTP_PORT` | Puerto que publica el `frontend`. `80` para sustituir al proxy |
+| `COMPOSE_PROJECT_NAME` | **El mismo del despliegue por build** (`gestion-taller`): así se reutiliza el volumen `postgres_data` |
+
+Más las de siempre (`POSTGRES_*`, `DATABASE_URL`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS`). Un valor que empiece por `cambiar` (sin distinguir mayúsculas) o que contenga `CAMBIAR_` (p. ej. `postgresql://u:CAMBIAR_x@h/db`) en el `.env.prod` también aborta el script. Los flags `--allow-test-key` y `--registry-plain-http` solo se leen de la línea de comandos: ninguna asignación del `.env.prod` los activa (las variables internas son `readonly` y una asignación a ellas aborta). Ojo: un comentario al final de una línea con `CAMBIAR_` también aborta (falla seguro); quítalo.
+
+### 12.2 Comandos
+
+```bash
+# Desplegar una versión (descarga release.json, verifica firma y esquema, verifica cada imagen con cosign,
+# baja por digest, migra y arranca; sin tocar nada si algo no verifica)
+bash scripts/production/deploy.sh --env-file .env.prod --image-tag vX.Y.Z
+
+# Backup y restauración con el compose de instancia: pasa el .env.images del último despliegue
+bash scripts/production/backup-db.sh  --env-file .env.prod --images-env-file .env.images
+bash scripts/production/restore-db.sh --env-file .env.prod --images-env-file .env.images --backup backups/pre-vX.Y.Z.sql.gz
+
+# Solo verificar una release (login, oras pull, firma y esquema de release.json, cosign verify, docker pull):
+# no toca compose, .env.images ni deployments.log
+bash scripts/production/deploy.sh --env-file .env.prod --image-tag vX.Y.Z --verify-only
+
+# Rollback a una versión anterior (no usa git; --ref y --image-tag son excluyentes).
+# Con --restore-db, ANTES de restaurar la BD ejecuta `deploy.sh --verify-only` de esa versión: si no verifica, no se restaura nada
+bash scripts/production/rollback.sh --env-file .env.prod --image-tag vX.Y.Z-anterior [--restore-db backups/pre-vX.Y.Z.sql.gz]
+```
+
+- **`.env.images`**, junto al `.env.prod` (o en `--images-env-file`): lo escribe `deploy.sh` con `TALLER_*_IMAGE=repo@sha256:…`. No se edita. `backup-db.sh` y `restore-db.sh` solo usan el compose de instancia si les pasas este fichero; sin él siguen en modo build.
+- **`deployments.log`**, junto al `.env.prod`: una línea `start` con la versión y los tres digests al empezar y una `ok` al terminar. Un `start` sin su `ok` es un despliegue que falló a medias.
+- El `frontend` publica `HTTP_PORT`; nginx va dentro de la imagen y **no sirve `/api/health` ni `/api/internal/`** (404): la versión solo se ve por la red interna (D-080).
+- **Endurecimiento del compose de instancia**: `backend`, `frontend` y `migrate` corren con el sistema de ficheros de solo lectura (`read_only`, con `/tmp` en tmpfs; el backend no escribe en disco), `cap_drop: [ALL]` y `no-new-privileges`. El código y los estáticos de las imágenes son de root: el usuario de ejecución (`node`, `nginx`) no puede cambiarlos. `postgres` no lleva `read_only` (escribe en su datadir). Si añades un servicio o una función que escriba en disco, declara su volumen o tmpfs.
+- Las imágenes viejas hacen falta para el rollback: no las borres del registro mientras quieras volver a ellas.
+
+Comprobación tras desplegar:
+
+```bash
+DC="docker compose --env-file .env.prod --env-file .env.images -f docker-compose.instance.yml"
+$DC ps                                                   # postgres, backend y frontend healthy; migrate terminado
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:${HTTP_PORT:-80}/        # 200
+$DC exec -T backend node -e "require('http').get('http://127.0.0.1:3000/health',r=>r.pipe(process.stdout))"   # {"status":"ok","version":"vX.Y.Z"}
+```
+
+**Aviso (pendiente):** los scripts de alta de §5.1 (`pnpm tenant:create`, `tenant:features`) usan `tsx` y `prisma/scripts/`, que la imagen `taller-backend` (solo `dist/` y dependencias de producción) no incluye. Con el compose de instancia no se pueden ejecutar así; hasta resolverlo (lo hará el agente de la instancia, T-0008a, o una tarea aparte), haz las altas antes de pasar a imágenes o desde un checkout en build.
+
+### 12.3 Pasar el VPS actual de build a imágenes
+
+**Primero se ensaya en local**, sin GHCR, con un registro `registry:2`, la clave de pruebas y los flags de ensayo (`--allow-test-key --registry-plain-http`; el segundo exige el primero y solo vale para ensayos). Desde la raíz del repo, en un equipo con Docker, `cosign` y `oras`:
+
+```bash
+REG=localhost:5000/ensayo; VER=v0.4.0; W="$(mktemp -d)"
+docker run -d --name registro-ensayo -p 127.0.0.1:5000:5000 registry:2
+
+# 1. Construir (amd64) y subir
+bash scripts/release/build-images.sh --version "$VER" --tag-prefix "$REG"
+for n in backend frontend migrate; do docker push "$REG/taller-$n:$VER"; done
+digest() { docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$REG/taller-$1:$VER" | grep -F "$REG/taller-$1@" | head -n1 | sed 's/^.*@//'; }
+
+# 2. Firmar con la clave de pruebas (contraseña vacía) y sin Rekor
+export COSIGN_PASSWORD=
+KEY=contracts/platform/release/test-keys/cosign-test.key
+for n in backend frontend migrate; do
+  cosign sign --key "$KEY" --tlog-upload=false --use-signing-config=false --new-bundle-format=false \
+    --allow-insecure-registry --yes "$REG/taller-$n@$(digest $n)"
+done
+
+# 3. release.json firmado y subido como artefacto OCI. El esquema exige ghcr.io en `registry`:
+#    en el ensayo el manifiesto dice ghcr.io/ensayo y las imágenes se bajan de TALLER_REGISTRY.
+printf '# Novedades y cambios\n\n## %s · 2026-12-01\n\n### Mejoras\n- 2026-12-01 · — · — · Ensayo.\n' "$VER" > "$W/CHANGELOG.md"
+node scripts/release/make-release-json.mjs --version "$VER" --registry ghcr.io/ensayo \
+  --backend-digest "$(digest backend)" --frontend-digest "$(digest frontend)" --migrate-digest "$(digest migrate)" \
+  --changelog "$W/CHANGELOG.md" --output "$W/release.json"
+cosign sign-blob --key "$KEY" --tlog-upload=false --use-signing-config=false --new-bundle-format=false \
+  --output-signature "$W/release.json.sig" --yes "$W/release.json"
+( cd "$W" && oras push --plain-http --artifact-type application/vnd.taller.release.v1 "$REG/taller-release:$VER" \
+    release.json:application/vnd.taller.release.manifest.v1+json release.json.sig:text/plain )
+
+# 4. Un .env de ensayo (ignorado por git) a partir de .env.instance.example, sin ningún CAMBIAR*,
+#    con otro nombre de proyecto y un puerto libre
+cp .env.instance.example .env.ensayo && chmod 600 .env.ensayo
+#    edita: COMPOSE_PROJECT_NAME=ensayo-taller · HTTP_PORT=18080 · POSTGRES_PASSWORD, DATABASE_URL y JWT_SECRET (openssl rand -hex 24)
+#           CORS_ALLOWED_ORIGINS=http://localhost:18080
+#    añade: TALLER_REGISTRY=localhost:5000/ensayo · TALLER_COSIGN_PUB_FILE=$PWD/contracts/platform/release/test-keys/cosign-test.pub
+
+# 5. Desplegar como se haría en el VPS
+bash scripts/production/deploy.sh --env-file .env.ensayo --image-tag "$VER" --allow-test-key --registry-plain-http
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18080/        # 200
+
+# 6. Limpiar
+docker compose -p ensayo-taller --env-file .env.ensayo --env-file .env.images -f docker-compose.instance.yml down -v
+docker rm -f registro-ensayo; rm -f .env.ensayo .env.images; rm -rf "$W"
+```
+
+Qué debe pasar: `deploy.sh` avisa de que usa la clave de pruebas, verifica `release.json` y las tres firmas, escribe `.env.images` y `deployments.log` y deja `backend` y `frontend` healthy. Sin `--allow-test-key` tiene que **negarse** (la clave de pruebas se rechaza por su huella).
+
+**En el VPS**, con el ensayo hecho y la primera release publicada:
+
+1. Haz los pasos manuales pendientes de `release-chain.md` (§8: acceso de la cuenta de máquina a los paquetes; token y `cosign.pub` en `/etc/gestion-taller/`). Instala `cosign`, `oras`, `openssl` y `node`.
+2. `git fetch --tags --prune && git checkout vX.Y.Z` (los scripts y el compose de instancia salen del tag).
+3. **Backup antes de tocar nada**, con el modo actual, y cópialo fuera del VPS: `bash scripts/production/backup-db.sh --env-file .env.prod --output backups/pre-imagenes-vX.Y.Z.sql.gz`.
+4. Añade al `.env.prod` las variables de §12.1. `COMPOSE_PROJECT_NAME` tiene que ser el actual: `docker volume ls | grep postgres_data` debe mostrar `<proyecto>_postgres_data`, que es el volumen que reutiliza el compose de instancia (mismos nombres de servicio y de volumen, sin mover datos).
+5. `bash scripts/production/deploy.sh --env-file .env.prod --image-tag vX.Y.Z`. Migra y levanta `backend` y `frontend` con `--remove-orphans`: eso **retira el `proxy`** del despliegue anterior, y el `frontend` toma el puerto 80 (`HTTP_PORT=80`). Hay un corte de segundos.
+6. Valida (§12.2) y comprueba en el navegador. El `proxy`, `docker/proxy/nginx.prod.conf` y `docker-compose.prod.yml` dejan de usarse.
+7. **Actualiza el cron de backup** (§9) a `backup-db.sh --env-file .env.prod --images-env-file .env.images`: sin ese flag usaría el compose de build y recrearía el contenedor de Postgres con otra definición.
+
+### 12.4 Volver al build
+
+Si algo falla y quieres volver al despliegue por build:
+
+```bash
+git checkout vX.Y.Z-conbuild        # el último tag desplegado por build (v0.3.2 al escribir esto)
+bash scripts/production/deploy.sh --env-file .env.prod     # sin --image-tag
+```
+
+Sin el flag, `deploy.sh` reconstruye las imágenes, recrea `backend` y `frontend` con `docker-compose.prod.yml` (el `frontend` deja de publicar el 80) y recrea el `proxy`. La BD es la misma. Si la release por imagen aplicó migraciones que el tag viejo no entiende, restaura antes el backup de §12.3 con `restore-db.sh` **sin** `--images-env-file` (o usa `rollback.sh --ref … --restore-db …`).

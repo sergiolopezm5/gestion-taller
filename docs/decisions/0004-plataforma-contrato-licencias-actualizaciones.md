@@ -117,6 +117,7 @@ Una sola plataforma gestiona la instancia SaaS (nuestra, en el VPS) y las dedica
   - las actions van fijadas por SHA y no se usa `pull_request_target`;
   - 2FA obligatorio en toda cuenta con escritura;
   - en el VPS, la *deploy key* es de **solo lectura** (obligatoria).
+- > **Nota (T-0007).** D-037 se ejecuta con un **runner self-hosted** y `workflow_dispatch` como aprobación humana, no con Environment ni ruleset (un repo privado del plan gratuito no los tiene): la clave cosign vive fuera de GitHub (D-081). Las firmas van **sin Rekor** (D-083) y `release.json` se publica también como artefacto OCI `taller-release:vX.Y.Z` (D-084). El `updater` no está en esta entrega. Detalle y riesgo residual: `docs/architecture/release-chain.md`.
 - **Notas** desde `CHANGELOG.md`: Novedades, Mejoras, Correcciones y Seguridad se muestran al taller; Interno no.
 - **Catálogo:** la plataforma sincroniza las GitHub Releases cada hora o a mano, verifica la firma del manifiesto y lo guarda. Una release se puede **retirar**.
 - **Migraciones aditivas y encadenadas** (principio 5); **N-2 minor** (D-023). El CI prueba en cada release la migración desde un volcado de N-2. El VPS SaaS pasa a imágenes; `deploy.sh --image-tag` conserva el build como respaldo.

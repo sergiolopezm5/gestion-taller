@@ -11,7 +11,7 @@ export class AppController {
   }
 
   @Get('health')
-  health(): { status: 'ok' } {
-    return { status: 'ok' };
+  health(): { status: 'ok'; version: string } {
+    return { status: 'ok', version: process.env.APP_VERSION || 'dev' };
   }
 }

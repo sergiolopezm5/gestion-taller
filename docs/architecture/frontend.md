@@ -36,4 +36,4 @@ Pública por token, lazy, polling 20s, wake lock, CSS propio (`tv.css`). Horizon
 
 ## Comandos
 
-`pnpm dev` (5173) · `pnpm build` (tsc + vite, **es el type-check**) · `pnpm lint`. Tests: no hay (ver `testing.md`).
+`pnpm dev` (5173) · `pnpm build` (tsc + vite, **es el type-check**) · `pnpm lint`. Tests: no hay. Vitest aplazado a F2 (D-132): no se pudo instalar en T-0019a (almacén de pnpm de root); la lógica pura de `features/assistant/lib/` queda lista para probarla.

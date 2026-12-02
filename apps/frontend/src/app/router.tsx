@@ -20,6 +20,7 @@ import { WorkflowPage } from "@/features/workflow/pages/workflow-page";
 import { SettingsShelvesPage } from "@/features/settings/pages/settings-shelves-page";
 import { SettingsScreensPage } from "@/features/settings/pages/settings-screens-page";
 import { SettingsAiPage } from "@/features/settings/pages/settings-ai-page";
+import { SettingsAssistantPage } from "@/features/settings/pages/settings-assistant-page";
 import { DocumentsPage } from "@/features/documents/pages/documents-page";
 import { DocumentsQuotesPage } from "@/features/documents/pages/documents-quotes-page";
 import { DocumentsRepairOrdersPage } from "@/features/documents/pages/documents-repair-orders-page";
@@ -318,6 +319,7 @@ const router = createBrowserRouter([
           { path: "estanterias", element: <SettingsShelvesPage /> },
           { path: "pantallas", element: <SettingsScreensPage /> },
           { path: "ia", element: <SettingsAiPage /> },
+          { path: "asistente", element: <SettingsAssistantPage /> },
           {
             path: "inspection-templates",
             element: <SettingsInspectionTemplatesPage />,

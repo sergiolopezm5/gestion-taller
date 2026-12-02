@@ -32,7 +32,8 @@ Objetivo: **toda la app se ve y se comporta igual**. Esta es la norma; el códig
 | Selector buscable con alta | `EntityPicker` | — |
 | Duración | `DurationInput` | — |
 | Ajustes | `SectionWithSubnavLayout` | `/settings/*` |
-| Crear desde móvil | intent `?create=<x>` (`shared/hooks/use-create-intent.ts`, `shared/config/create-actions.ts`) | — |
+| Crear desde móvil | intent `?create=<x>` (`shared/hooks/use-create-intent.ts`, `shared/config/create-actions.ts`). Con el asistente activo, el «+» va en el topbar móvil (`shared/ui/app-shell/create-action-button.tsx`) y el centro de la barra inferior es el micrófono; con el asistente desactivado, el «+» vuelve al centro | — |
+| Asistente de voz | Móvil: micrófono en el centro de la barra inferior. Escritorio: botón cta «Asistente» encima de «Inicio» en el sidebar (≥lg), sidebar móvil (md–lg) y botón en la cabecera de la OT. Panel: `AdaptiveDrawer` (móvil) / `Sheet` (escritorio) | `features/assistant/` | — |
 
 Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg`. En móvil los modales son drawers inferiores.
 

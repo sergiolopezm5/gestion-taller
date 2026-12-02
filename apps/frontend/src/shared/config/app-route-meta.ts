@@ -124,6 +124,7 @@ const ROUTE_META: RouteMeta[] = [
   { match: exact('/settings/estanterias'), title: 'Estanterías' },
   { match: exact('/settings/pantallas'), title: 'Pantallas TV' },
   { match: exact('/settings/ia'), title: 'Estimación con IA' },
+  { match: exact('/settings/asistente'), title: 'Asistente de voz' },
   {
     match: exact('/settings/inspection-templates'),
     title: 'Plantillas de inspección',

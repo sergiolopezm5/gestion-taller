@@ -8,6 +8,7 @@ import {
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { AssistantSidebarButton } from "@/features/assistant/components/assistant-mic-button";
 import { hasRequiredRole } from "@/features/auth/lib/permissions";
 import {
   Sheet,
@@ -251,6 +252,9 @@ export function DesktopSidebar({
       )}
     >
       <Brand collapsed={collapsed} />
+      <div className="px-2 pt-2">
+        <AssistantSidebarButton collapsed={collapsed} className="mb-0" />
+      </div>
       <NavItems
         collapsed={collapsed}
         userRole={userRole}
@@ -308,6 +312,10 @@ export function MobileSidebar({
         </SheetHeader>
         <div className="flex h-full flex-col">
           <Brand collapsed={false} />
+          {/* Entre md y lg no hay barra inferior ni sidebar fijo: el micrófono vive aquí. En móvil lo da la barra. */}
+          <div className="hidden px-2 pt-2 md:block">
+            <AssistantSidebarButton collapsed={false} className="mb-0" onOpened={() => onOpenChange(false)} />
+          </div>
           <NavItems
             collapsed={false}
             onNavigate={() => onOpenChange(false)}

@@ -9,6 +9,9 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+### Novedades
+- 2026-12-02 · T-0019a · F-VOICE · El asistente de voz permite fichar y parar hablando o escribiendo, desde el micrófono de la barra inferior (móvil) o del menú lateral (escritorio); en producción necesita HTTPS.
+
 ### Interno
 - 2026-12-01 · T-0018b · F-VOICE · Asistente de voz: voz a texto en la nube (Groq, OpenAI, Gemini), interpretación con la IA del taller sin datos personales, y mano de obra, material y crear OT con aprobación del ADMIN (todavía sin interfaz). Nueva feature de plan `voiceAi` en la plataforma.
 - 2026-12-01 · T-0018a · F-VOICE · Núcleo del asistente de voz (fichajes por texto), sin interfaz todavía.

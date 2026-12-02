@@ -20,7 +20,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0026 | 2026-12-02 | F5 | — | bug | P2 | Los roles RECEPTIONIST y ADMINISTRATION no pueden leer clientes ni vehículos | borrador | `F5-features/T-0026-bug-lectura-clientes-vehiculos/` |
 | T-0025 | 2026-12-02 | F5 | E-02 | feature | P2 | Frontend: tarjetas de cita (crear, mover, estado, trabajos y mecánico) | borrador | `F5-features/E-02-asistente-voz/T-0025-frontend-tarjetas-cita/` |
 | T-0024 | 2026-12-02 | F5 | E-02 | feature | P2 | Backend: acciones sobre citas existentes (mover, estado, trabajos, mecánico) | borrador | `F5-features/E-02-asistente-voz/T-0024-backend-acciones-citas/` |
-| T-0023 | 2026-12-02 | F5 | E-02 | feature | P2 | Backend: crear cita por voz | borrador | `F5-features/E-02-asistente-voz/T-0023-backend-cita-voz/` |
+| T-0023 | 2026-12-02 | F5 | E-02 | feature | P2 | Backend: crear cita por voz | preparado | `F5-features/E-02-asistente-voz/T-0023-backend-cita-voz/` |
 | T-0022 | 2026-12-02 | F5 | E-02 | feature | P1 | Paridad del asistente con el modo manual (back y front); bug de unidades primero | hecho | `F5-features/E-02-asistente-voz/T-0022-paridad-modo-manual/` |
 | T-0021 | 2026-12-01 | F4 | — | security | P1 | HTTPS en el taller, con cabeceras de seguridad y CORS estricto (SEC-06) | preparado | `F4-lanzamiento/T-0021-https-taller/` |
 | T-0020 | 2026-12-01 | F5 | E-02 | feature | P2 | Seguridad y regresión del asistente de voz | borrador | `F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/` |

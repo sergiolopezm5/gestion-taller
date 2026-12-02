@@ -40,7 +40,7 @@ Entrada de la épica: [brief.md](brief.md). Ampliación (2026-12-02, D-139 a D-1
 | 3 | T-0018b · Backend: IA, voz a texto y plan (M) | Refactor `src/ai/`, STT Groq/OpenAI/Gemini, tokenización, MO/material/crear OT, aprobación, volver a hablar, gating `voiceAi`, spike de Groq, `voiceAi` en el catálogo de la plataforma | T-0018a | hecho |
 | 4 | T-0019a · Frontend: grabadora, borrador y fichajes (M) | Spike de `MediaRecorder`/Web Speech, botón global y en la OT, grabadora, vista del borrador, fichajes, Ajustes > Asistente con aviso de privacidad | T-0018a, T-0018b | hecho |
 | 5 | T-0019b · Frontend: acciones con IA y bandeja (M) | Tarjetas de MO, material y crear OT, volver a hablar, bandeja `/asistente` con aprobación | T-0018b, T-0019a | hecho |
-| 6 | T-0022 · Paridad del asistente con el modo manual (M) | Fallos 1-7 de la ampliación (unidades primero, con test) y trabas de datos de §1; permisos sin cambios (D-139) | T-0019b | borrador |
+| 6 | T-0022 · Paridad del asistente con el modo manual (M) | Fallos 1-7 de la ampliación (unidades primero, con test) y trabas de datos de §1; permisos sin cambios (D-139) | T-0019b | preparado |
 | 7 | T-0023 · Backend: crear cita por voz (M) | Parser, fechas (`spoken-date`), teléfonos y `[NOMBRE_n]`, resolver, applier y ~12 frases (D-140, D-141) | T-0018b, T-0022 | borrador |
 | 8 | T-0024 · Backend: acciones sobre citas existentes (M) | Mover, estado, añadir trabajos y asignar mecánico; duda con valor por defecto; volver a hablar | T-0023 | borrador |
 | 9 | T-0025 · Frontend: tarjetas de cita (M) | Tarjetas de crear y de acciones sobre citas, huecos, «Otra hora» y mecánico | T-0024 | borrador |

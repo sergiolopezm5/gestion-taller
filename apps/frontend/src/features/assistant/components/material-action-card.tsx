@@ -7,6 +7,7 @@ import { Select } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import {
   doubtOn,
+  conversionText,
   doubtPatch,
   isAssistantUnit,
   materialQuantityPatch,
@@ -47,8 +48,9 @@ export function MaterialActionCard({
   const orderDoubt = doubtOn(action, 'workOrderId')
   const itemDoubt = doubtOn(action, 'inventoryItemId')
   const itemOptions = (itemDoubt?.options?.length ?? 0) > 0 ? itemDoubt : null
-  const unitDoubt = doubtOn(action, 'unit')
-  const unitOptions = (unitDoubt?.options?.length ?? 0) > 0 ? unitDoubt : null
+  const serviceDoubt = doubtOn(action, 'serviceId')
+  const noService = action.resolved?.noService === true
+  const conversion = conversionText(action.resolved)
   // Sin artículo ni opciones (no se entendió qué material es): se escribe qué material es.
   const needsLabel = !material && !placeholder && !itemOptions
 
@@ -72,7 +74,17 @@ export function MaterialActionCard({
           onResolve={(field, optionId) => send(doubtPatch(field, optionId))}
         />
       ) : null}
-      {job ? <p className="text-sm text-muted-foreground">Trabajo: {job}</p> : null}
+      {serviceDoubt && action.status === 'NEEDS_INPUT' ? (
+        <DoubtPicker
+          doubt={serviceDoubt}
+          disabled={locked}
+          onResolve={(field, optionId) => send(doubtPatch(field, optionId))}
+        />
+      ) : job ? (
+        <p className="text-sm text-muted-foreground">Trabajo: {job}</p>
+      ) : noService ? (
+        <p className="text-sm text-muted-foreground">Sin trabajo concreto</p>
+      ) : null}
 
       {material ? <p className="text-sm font-medium">{material}</p> : null}
 
@@ -132,38 +144,36 @@ export function MaterialActionCard({
             if (result.ok) send(materialQuantityPatch(action, result.value))
           }}
         />
-        <div className="w-32 space-y-1">
-          <Label htmlFor={`${action.key}-unit`} className="text-xs text-muted-foreground">
-            Unidad
-          </Label>
-          <Select
-            id={`${action.key}-unit`}
-            value={unit}
-            disabled={locked}
-            onChange={(event) => send(materialUnitPatch(action, event.target.value))}
-          >
-            {isAssistantUnit(unit) ? null : <option value={unit}>{unit || 'Elige…'}</option>}
-            {UNITS.map((option) => (
-              <option key={option} value={option}>
-                {unitLabel(option)}
-              </option>
-            ))}
-          </Select>
-        </div>
+        {placeholder ? (
+          <div className="w-32 space-y-1">
+            <Label htmlFor={`${action.key}-unit`} className="text-xs text-muted-foreground">
+              Unidad
+            </Label>
+            <Select
+              id={`${action.key}-unit`}
+              value={unit}
+              disabled={locked}
+              onChange={(event) => send(materialUnitPatch(action, event.target.value))}
+            >
+              {isAssistantUnit(unit) ? null : <option value={unit}>{unit || 'Elige…'}</option>}
+              {UNITS.map((option) => (
+                <option key={option} value={option}>
+                  {unitLabel(option)}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : unit ? (
+          // En inventario la unidad es la del catálogo y no se cambia: la cantidad se edita en ella.
+          <div className="space-y-1">
+            <p className="text-xs text-muted-foreground">Unidad</p>
+            <p className="flex h-11 items-center text-sm font-medium lg:h-[30px]">{unit}</p>
+          </div>
+        ) : null}
       </div>
 
-      {unitOptions && action.status === 'NEEDS_INPUT' ? (
-        <div className="space-y-1">
-          <p className="text-xs text-muted-foreground">
-            La unidad que has dicho no es la del material. Elige cuál usar.
-          </p>
-          <DoubtPicker
-            doubt={unitOptions}
-            disabled={locked}
-            onResolve={(field, optionId) => send(doubtPatch(field, optionId))}
-          />
-        </div>
-      ) : null}
+      {conversion ? <p className="text-xs text-muted-foreground">{conversion}</p> : null}
+
     </ActionCardShell>
   )
 }

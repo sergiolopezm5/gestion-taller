@@ -30,6 +30,7 @@ export function matches(row: Row, where: Row = {}): boolean {
       const op = expected as Record<string, any>;
       if ('in' in op && !op.in.includes(actual)) return false;
       if ('notIn' in op && op.notIn.includes(actual)) return false;
+      if ('not' in op && (actual ?? null) === (op.not ?? null)) return false;
       const text = (v: unknown) => String(v ?? '').toLowerCase();
       if ('contains' in op && !text(actual).includes(text(op.contains)))
         return false;
@@ -48,8 +49,28 @@ export function matches(row: Row, where: Row = {}): boolean {
         return false;
       return true;
     }
+    // Filtro sobre una relación anidada (`vehicle: { plate: … }`).
+    if (expected && typeof expected === 'object' && !(expected instanceof Date))
+      return (
+        !!actual &&
+        typeof actual === 'object' &&
+        matches(actual as Row, expected as Row)
+      );
     return (actual ?? null) === (expected ?? null);
   });
+}
+
+/** Ordena por `createdAt desc` o por un campo asc, como los `orderBy` que usa el módulo. */
+function ordered(rows: Row[], orderBy: Row | Row[] | undefined): Row[] {
+  const first = Array.isArray(orderBy) ? orderBy[0] : orderBy;
+  const [field, dir] = first ? Object.entries(first)[0] : [];
+  if (!field) return rows;
+  const key = (r: Row) => num(r[field]) as any;
+  return [...rows].sort(
+    (a, b) =>
+      (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) *
+      (dir === 'desc' ? -1 : 1),
+  );
 }
 
 function applyData(row: Row, data: Row) {
@@ -155,11 +176,19 @@ export class FakeAssistantPrisma {
       const row = this.workOrders.find((w) => matches(w, where));
       return row ? { ...row } : null;
     }),
-    findMany: jest.fn(async ({ where }: { where: Row }) => {
+    findMany: jest.fn(async ({ where, skip = 0, take, orderBy }: Row) => {
       this.spy('workOrder.findMany', where);
-      return this.workOrders
-        .filter((w) => matches(w, where))
+      const found = ordered(
+        this.workOrders.filter((w) => matches(w, where)),
+        orderBy,
+      );
+      return found
+        .slice(skip, take ? skip + take : undefined)
         .map((w) => ({ ...w }));
+    }),
+    count: jest.fn(async ({ where }: { where: Row }) => {
+      this.spy('workOrder.count', where);
+      return this.workOrders.filter((w) => matches(w, where)).length;
     }),
   };
 
@@ -196,15 +225,19 @@ export class FakeAssistantPrisma {
   };
 
   vehicle = {
-    findMany: jest.fn(
-      async ({ where, take }: { where: Row; take?: number }) => {
-        this.spy('vehicle.findMany', where);
-        return this.vehicles
-          .filter((v) => matches(v, where))
-          .slice(0, take)
-          .map((v) => ({ ...v }));
-      },
-    ),
+    findMany: jest.fn(async ({ where, take, skip = 0, orderBy }: Row) => {
+      this.spy('vehicle.findMany', where);
+      return ordered(
+        this.vehicles.filter((v) => matches(v, where)),
+        orderBy,
+      )
+        .slice(skip, take ? skip + take : undefined)
+        .map((v) => ({ ...v }));
+    }),
+    count: jest.fn(async ({ where }: { where: Row }) => {
+      this.spy('vehicle.count', where);
+      return this.vehicles.filter((v) => matches(v, where)).length;
+    }),
     findFirst: jest.fn(async ({ where }: { where: Row }) => {
       this.spy('vehicle.findFirst', where);
       const row = this.vehicles.find((v) => matches(v, where));

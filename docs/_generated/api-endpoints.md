@@ -1,7 +1,7 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/src/**/*.controller.ts. NO EDITAR A MANO. -->
 # API · índice de endpoints
 
-Total: 274 endpoints en 44 controladores. Sin prefijo global (en producción el proxy añade `/api`).
+Total: 277 endpoints en 44 controladores. Sin prefijo global (en producción el proxy añade `/api`).
 
 Formato: `MÉTODO ruta roles handler body:Dto ⚠flags :línea`. Roles: SA=SUPERADMIN (implica A), A=ADMIN, AD=ADMINISTRATION, R=RECEPTIONIST, M=MECHANIC, *=cualquier usuario autenticado.
 Flags: `PÚBLICO` sin JwtAuthGuard · `sin-Tenant` sin TenantGuard · `cualquier-rol` sin @Roles efectivo · `body-sin-validar` @Body sin ValidationPipe (no hay pipe global).
@@ -64,19 +64,21 @@ POST   /appointments/:id/convert-to-work-order            A,R,AD     convertToWo
 
 ## /assistant  ·  src/assistant/assistant.controller.ts  ·  guards: Jwt+Tenant+Roles
 ```
-GET    /assistant/capabilities                            M,R,AD,A   capabilities  :78
-GET    /assistant/settings                                A          getSettings  :87
-PATCH  /assistant/settings                                A          updateSettings body:UpdateAssistantSettingsDto  :93
-POST   /assistant/settings/test                           A          testSettings  :103
-POST   /assistant/drafts                                  M,R,AD,A   createDraft body:CreateDraftDto  :114
-POST   /assistant/drafts/:id/redictate                    M,R,AD,A   redictate body:RedictateDraftDto  :128
-GET    /assistant/drafts                                  M,R,AD,A   listDrafts body:ListDraftsQueryDto  :142
-GET    /assistant/drafts/:id                              M,R,AD,A   getDraft  :152
-PATCH  /assistant/drafts/:id                              M,R,AD,A   updateDraft body:UpdateDraftDto  :162
-POST   /assistant/drafts/:id/confirm                      M,R,AD,A   confirm  :173
-POST   /assistant/drafts/:id/approve                      A          approve  :183
-POST   /assistant/drafts/:id/reject                       A          reject body:RejectDraftDto  :193
-POST   /assistant/drafts/:id/discard                      M,R,AD,A   discard  :204
+GET    /assistant/capabilities                            M,R,AD,A   capabilities  :81
+GET    /assistant/lookup/work-orders                      M,R,AD,A   lookupWorkOrders body:LookupQueryDto  :91
+GET    /assistant/lookup/vehicles                         R,A        lookupVehicles body:LookupQueryDto  :101
+GET    /assistant/settings                                A          getSettings  :110
+PATCH  /assistant/settings                                A          updateSettings body:UpdateAssistantSettingsDto  :116
+POST   /assistant/settings/test                           A          testSettings  :126
+POST   /assistant/drafts                                  M,R,AD,A   createDraft body:CreateDraftDto  :137
+POST   /assistant/drafts/:id/redictate                    M,R,AD,A   redictate body:RedictateDraftDto  :151
+GET    /assistant/drafts                                  M,R,AD,A   listDrafts body:ListDraftsQueryDto  :165
+GET    /assistant/drafts/:id                              M,R,AD,A   getDraft  :175
+PATCH  /assistant/drafts/:id                              M,R,AD,A   updateDraft body:UpdateDraftDto  :185
+POST   /assistant/drafts/:id/confirm                      M,R,AD,A   confirm  :196
+POST   /assistant/drafts/:id/approve                      A          approve  :206
+POST   /assistant/drafts/:id/reject                       A          reject body:RejectDraftDto  :216
+POST   /assistant/drafts/:id/discard                      M,R,AD,A   discard  :227
 ```
 
 ## /auth  ·  src/auth/auth.controller.ts  ·  guards: —
@@ -302,7 +304,8 @@ DELETE /service-templates/:id/parts/:partId               A          removePart 
 ```
 GET    /settings                                          A          get  :23
 GET    /settings/appearance                               *          getAppearance  ⚠ cualquier-rol  :28
-PUT    /settings                                          A          update body:UpdateTenantSettingsDto  :34
+GET    /settings/labor-defaults                           A,M,R,AD   getLaborDefaults  :35
+PUT    /settings                                          A          update body:UpdateTenantSettingsDto  :41
 ```
 
 ## /  ·  src/shelves/shelves.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A,R,AD,M

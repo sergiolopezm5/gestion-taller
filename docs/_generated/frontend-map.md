@@ -75,8 +75,8 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 
 - **agenda** (4 ficheros, 344 líneas) · pages: — · api: 5 fns → /agenda · components: 1
 - **appointments** (8 ficheros, 1231 líneas) · pages: — · api: 7 fns → /appointments · components: 5
-- **assistant** (46 ficheros, 4365 líneas) · pages: assistant-inbox-page · api: 15 fns → /assistant · components: 26
-- **auth** (6 ficheros, 296 líneas) · pages: login-page · api: 2 fns → /auth /me · components: 1
+- **assistant** (48 ficheros, 4813 líneas) · pages: assistant-inbox-page · api: 16 fns → /assistant · components: 27
+- **auth** (6 ficheros, 301 líneas) · pages: login-page · api: 2 fns → /auth /me · components: 1
 - **calendarIntegrations** (5 ficheros, 1131 líneas) · pages: — · api: 6 fns → /calendar-integrations · components: 2
 - **customers** (7 ficheros, 1143 líneas) · pages: customer-detail-page, customers-page · api: 5 fns → /customers · components: 3
 - **dashboard** (6 ficheros, 1352 líneas) · pages: dashboard-page · api: 4 fns → /dashboard · components: 3
@@ -92,7 +92,7 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **purchaseRequests** (5 ficheros, 1014 líneas) · pages: — · api: 6 fns → /purchase-requests · components: 2
 - **schedule** (10 ficheros, 2387 líneas) · pages: schedule-page · api: 0 fns → — · components: 7
 - **serviceTemplates** (13 ficheros, 1652 líneas) · pages: service-templates-settings-page · api: 14 fns → /service-templates · components: 9
-- **settings** (24 ficheros, 1931 líneas) · pages: settings-agenda-page, settings-ai-page, settings-apariencia-page, settings-assistant-page, settings-cleanup-page, settings-empresa-page, settings-inspection-templates-page, settings-integraciones-page, settings-inventory-categories-page, settings-inventory-configuration-page, settings-page, settings-screens-page, settings-service-templates-page, settings-shelves-page, settings-users-page · api: 4 fns → /settings · components: 6
+- **settings** (25 ficheros, 1971 líneas) · pages: settings-agenda-page, settings-ai-page, settings-apariencia-page, settings-assistant-page, settings-cleanup-page, settings-empresa-page, settings-inspection-templates-page, settings-integraciones-page, settings-inventory-categories-page, settings-inventory-configuration-page, settings-page, settings-screens-page, settings-service-templates-page, settings-shelves-page, settings-users-page · api: 5 fns → /settings · components: 6
 - **shelves** (6 ficheros, 475 líneas) · pages: — · api: 7 fns → /shelves /work-orders · components: 3
 - **supplierInvoices** (6 ficheros, 1045 líneas) · pages: — · api: 7 fns → /supplier-invoices · components: 4
 - **supplierRectificationInvoices** (4 ficheros, 560 líneas) · pages: — · api: 4 fns → /supplier-rectification-invoices · components: 2
@@ -104,7 +104,7 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **vehicles** (7 ficheros, 1373 líneas) · pages: vehicle-detail-page, vehicles-page · api: 6 fns → /vehicles · components: 3
 - **workOrderInspections** (13 ficheros, 1415 líneas) · pages: — · api: 11 fns → /work-orders · components: 10
 - **workOrderParts** (8 ficheros, 1020 líneas) · pages: — · api: 5 fns → /work-orders · components: 6
-- **workOrderServices** (16 ficheros, 4857 líneas) · pages: — · api: 17 fns → /work-orders · components: 13
+- **workOrderServices** (16 ficheros, 4863 líneas) · pages: — · api: 17 fns → /work-orders · components: 13
 - **workOrders** (38 ficheros, 5773 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 23
 - **workflow** (33 ficheros, 5771 líneas) · pages: workflow-page · api: 19 fns → /shop-day /work-slots /appointments /work-orders /users · components: 20
 

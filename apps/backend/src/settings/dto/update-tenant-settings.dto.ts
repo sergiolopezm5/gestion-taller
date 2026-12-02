@@ -148,6 +148,13 @@ export class UpdateTenantSettingsDto {
   @Max(100)
   defaultIvaPercent?: number;
 
+  /** Tarifa de mano de obra por defecto (€/h); null la quita. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(9999.99)
+  defaultLaborRate?: number | null;
+
   @IsOptional()
   @IsString()
   invoiceFooterText?: string;

@@ -43,6 +43,15 @@ type EntityPickerProps<T> = {
   onClear?: () => void
   invalid?: boolean
   ariaDescribedBy?: string
+  /**
+   * Búsqueda en servidor: se avisa del texto escrito y la lista (`items`) se muestra tal cual,
+   * sin filtrarla en el cliente. El que lo usa aplica el debounce.
+   */
+  onSearchChange?: (text: string) => void
+  /** Con búsqueda en servidor: hay una petición en curso. */
+  loading?: boolean
+  /** Pie de la lista (p. ej. «Hay más resultados: afina la búsqueda»). */
+  listFooter?: ReactNode
 }
 
 export function EntityPicker<T>({
@@ -77,6 +86,9 @@ export function EntityPicker<T>({
   onClear,
   invalid,
   ariaDescribedBy,
+  onSearchChange,
+  loading,
+  listFooter,
 }: EntityPickerProps<T>) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -109,16 +121,25 @@ export function EntityPicker<T>({
     }
   }, [open, autoFocusSearch])
 
+  const serverSearch = Boolean(onSearchChange)
+  const onSearchChangeRef = useRef(onSearchChange)
+  useEffect(() => {
+    onSearchChangeRef.current = onSearchChange
+  })
+  useEffect(() => {
+    onSearchChangeRef.current?.(search.trim())
+  }, [search])
+
   const normalizedSearch = search.trim().toLowerCase()
 
   const filteredItems = useMemo(() => {
-    if (!normalizedSearch) return items
+    if (serverSearch || !normalizedSearch) return items
     return items.filter((item) => {
       const labelText = getItemLabel(item)
       const searchText = getItemSearchText?.(item) ?? labelText
       return searchText.toLowerCase().includes(normalizedSearch)
     })
-  }, [items, normalizedSearch, getItemLabel, getItemSearchText])
+  }, [items, serverSearch, normalizedSearch, getItemLabel, getItemSearchText])
 
   const selectedItem = useMemo(
     () => items.find((item) => getItemId(item) === value) ?? null,
@@ -303,8 +324,11 @@ export function EntityPicker<T>({
                   )
                 })
               ) : (
-                <div className="px-2 py-4 text-sm text-muted-foreground">{emptyLabel}</div>
+                <div className="px-2 py-4 text-sm text-muted-foreground">
+                  {loading ? 'Buscando…' : emptyLabel}
+                </div>
               )}
+              {listFooter ? <div className="px-2 py-2 text-xs text-muted-foreground">{listFooter}</div> : null}
             </div>
           </div>
 

@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { getSettingsRequest, updateSettingsRequest } from '@/features/settings/api/settings-api'
 import type { UpdateCompanySettingsDto } from '@/features/settings/model/types'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
-
-const INPUT_CLS = 'w-full rounded-md border bg-background px-3 py-2 text-sm'
 
 function FormField({
   label,
@@ -22,7 +23,7 @@ function FormField({
 }) {
   return (
     <div className={`space-y-1 ${className ?? ''}`}>
-      <label className="text-sm font-medium">{label}</label>
+      <Label className="text-sm font-medium">{label}</Label>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       {children}
     </div>
@@ -47,6 +48,7 @@ export function SettingsEmpresaPage() {
     mutationFn: (payload: UpdateCompanySettingsDto) => updateSettingsRequest(payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.laborDefaults })
     },
   })
 
@@ -62,6 +64,7 @@ export function SettingsEmpresaPage() {
   const [companyEmail, setCompanyEmail] = useState('')
   const [companyLogoUrl, setCompanyLogoUrl] = useState('')
   const [defaultIvaPercent, setDefaultIvaPercent] = useState('21')
+  const [defaultLaborRate, setDefaultLaborRate] = useState('')
   const [invoiceFooterText, setInvoiceFooterText] = useState('')
 
   useEffect(() => {
@@ -76,6 +79,7 @@ export function SettingsEmpresaPage() {
     setCompanyEmail(s.companyEmail ?? '')
     setCompanyLogoUrl(s.companyLogoUrl ?? '')
     setDefaultIvaPercent(s.defaultIvaPercent ? String(parseFloat(s.defaultIvaPercent)) : '21')
+    setDefaultLaborRate(s.defaultLaborRate ? String(parseFloat(s.defaultLaborRate)) : '')
     setInvoiceFooterText(s.invoiceFooterText ?? '')
   }, [s])
 
@@ -92,20 +96,21 @@ export function SettingsEmpresaPage() {
       companyEmail: companyEmail || undefined,
       companyLogoUrl: companyLogoUrl || undefined,
       defaultIvaPercent: defaultIvaPercent ? parseFloat(defaultIvaPercent) : undefined,
+      defaultLaborRate: defaultLaborRate.trim() ? parseFloat(defaultLaborRate.replace(',', '.')) : null,
       invoiceFooterText: invoiceFooterText || undefined,
     })
   }
 
   return (
     <div className="space-y-4">
-      <header className="space-y-1 rounded-2xl border bg-white p-5 shadow-sm">
+      <header className="space-y-1 rounded-surface border bg-card p-5 shadow-card">
         <h2 className="text-lg font-semibold">Datos de empresa</h2>
         <p className="text-sm text-muted-foreground">
           Información fiscal y de contacto que aparecerá en órdenes de reparación y facturas.
         </p>
       </header>
 
-      <div className="rounded-2xl border bg-white p-5 shadow-sm">
+      <div className="rounded-surface border bg-card p-5 shadow-card">
         {settingsQuery.isLoading ? <LoadingState label="Cargando ajustes..." /> : null}
         {settingsQuery.error ? <ErrorState message={settingsQuery.error.message} /> : null}
 
@@ -114,79 +119,71 @@ export function SettingsEmpresaPage() {
             <SectionTitle>Identificación fiscal</SectionTitle>
 
             <FormField label="Razón social">
-              <input
+              <Input
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
                 placeholder="Taller Mecánico S.L."
-                className={INPUT_CLS}
               />
             </FormField>
 
             <FormField label="CIF / NIF">
-              <input
+              <Input
                 value={companyCif}
                 onChange={(e) => setCompanyCif(e.target.value)}
                 placeholder="B12345678"
-                className={INPUT_CLS}
               />
             </FormField>
 
             <SectionTitle>Dirección</SectionTitle>
 
             <FormField label="Dirección" className="md:col-span-2">
-              <input
+              <Input
                 value={companyAddress}
                 onChange={(e) => setCompanyAddress(e.target.value)}
                 placeholder="Calle, número..."
-                className={INPUT_CLS}
               />
             </FormField>
 
             <FormField label="Ciudad">
-              <input
+              <Input
                 value={companyCity}
                 onChange={(e) => setCompanyCity(e.target.value)}
                 placeholder="Madrid"
-                className={INPUT_CLS}
               />
             </FormField>
 
             <FormField label="Código postal">
-              <input
+              <Input
                 value={companyPostalCode}
                 onChange={(e) => setCompanyPostalCode(e.target.value)}
                 placeholder="28001"
-                className={INPUT_CLS}
               />
             </FormField>
 
             <FormField label="Provincia" className="md:col-span-2">
-              <input
+              <Input
                 value={companyProvince}
                 onChange={(e) => setCompanyProvince(e.target.value)}
                 placeholder="Madrid"
-                className={INPUT_CLS}
               />
             </FormField>
 
             <SectionTitle>Contacto</SectionTitle>
 
             <FormField label="Teléfono">
-              <input
+              <Input
                 value={companyPhone}
                 onChange={(e) => setCompanyPhone(e.target.value)}
                 placeholder="91 000 00 00"
-                className={INPUT_CLS}
               />
             </FormField>
 
             <FormField label="Email">
-              <input
+              <Input
                 type="email"
                 value={companyEmail}
                 onChange={(e) => setCompanyEmail(e.target.value)}
                 placeholder="info@taller.com"
-                className={INPUT_CLS}
               />
             </FormField>
 
@@ -196,7 +193,7 @@ export function SettingsEmpresaPage() {
               label="IVA por defecto (%)"
               hint="Tipo impositivo general. Se puede cambiar por línea en la factura."
             >
-              <input
+              <Input
                 type="number"
                 min={0}
                 max={100}
@@ -204,7 +201,22 @@ export function SettingsEmpresaPage() {
                 value={defaultIvaPercent}
                 onChange={(e) => setDefaultIvaPercent(e.target.value)}
                 placeholder="21"
-                className={INPUT_CLS}
+              />
+            </FormField>
+
+            <FormField
+              label="Tarifa de mano de obra por defecto (€/h)"
+              hint="Opcional. Se propone al apuntar mano de obra, a mano o con el asistente. Déjalo vacío si no quieres tarifa por defecto."
+            >
+              <Input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                max={9999.99}
+                step={0.01}
+                value={defaultLaborRate}
+                onChange={(e) => setDefaultLaborRate(e.target.value)}
+                placeholder="45"
               />
             </FormField>
 
@@ -212,11 +224,10 @@ export function SettingsEmpresaPage() {
               label="URL del logotipo"
               hint="URL pública de la imagen que aparecerá en los documentos."
             >
-              <input
+              <Input
                 value={companyLogoUrl}
                 onChange={(e) => setCompanyLogoUrl(e.target.value)}
                 placeholder="https://..."
-                className={INPUT_CLS}
               />
             </FormField>
 
@@ -225,12 +236,12 @@ export function SettingsEmpresaPage() {
               hint="Texto legal que aparecerá al pie de las facturas y órdenes."
               className="md:col-span-2"
             >
-              <textarea
+              <Textarea
                 value={invoiceFooterText}
                 onChange={(e) => setInvoiceFooterText(e.target.value)}
                 placeholder="Registro mercantil de Madrid, tomo XX, folio XX..."
                 rows={3}
-                className={`${INPUT_CLS} resize-none`}
+                className="resize-none"
               />
             </FormField>
 
@@ -240,7 +251,7 @@ export function SettingsEmpresaPage() {
                   {settingsMutation.isPending ? 'Guardando...' : 'Guardar cambios'}
                 </Button>
                 {settingsMutation.isSuccess ? (
-                  <span className="text-sm text-emerald-600">Cambios guardados</span>
+                  <span className="text-sm text-success">Cambios guardados</span>
                 ) : null}
               </div>
               {settingsMutation.error ? (

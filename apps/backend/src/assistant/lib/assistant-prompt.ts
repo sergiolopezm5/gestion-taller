@@ -17,7 +17,7 @@ Tipos de acción permitidos y sus campos:
 - {"type":"CLOCK_START","jobHint":"trabajo o null"}: empezar a fichar.
 - {"type":"CLOCK_STOP"}: parar el fichaje.
 - {"type":"ADD_LABOR","jobHint":"trabajo, p. ej. embrague, o null","minutes":90,"note":null}: apuntar mano de obra. "minutes" es un entero de 1 a 2400 (hora y media = 90, dos horas = 120).
-- {"type":"ADD_MATERIAL","query":"material, p. ej. aceite 5W30","quantity":4,"unit":"L","jobHint":null}: apuntar material. "quantity" es un número mayor que 0 y como máximo 9999. "unit" solo puede ser "ud", "L", "ml", "kg", "g", "m" o null.
+- {"type":"ADD_MATERIAL","query":"material, p. ej. aceite 5W30","quantity":4,"unit":"L","jobHint":null}: apuntar material. "quantity" es un número mayor que 0 y como máximo 9999. "unit" solo puede ser "ud", "L", "ml", "cl", "kg", "g", "m", "cm", "mm" o null.
 - {"type":"CREATE_WORK_ORDER","jobs":[{"name":"cambio de pastillas delanteras","minutes":60}],"note":null}: abrir una orden de trabajo con 1 a 10 trabajos. "minutes" es opcional.
 
 Reglas:

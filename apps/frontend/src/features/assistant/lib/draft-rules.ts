@@ -127,7 +127,6 @@ const DOUBT_LABELS: Record<string, string> = {
   minutes: 'el tiempo',
   inventoryItemId: 'el material',
   quantity: 'la cantidad',
-  unit: 'la unidad',
   vehicleId: 'el vehículo',
   jobs: 'los trabajos',
 }
@@ -144,11 +143,6 @@ export function appliedWorkOrderId(action: Pick<DraftAction, 'resolved' | 'resul
   if (typeof created === 'string' && created) return created
   const affected = action.resolved?.workOrderId
   return typeof affected === 'string' && affected ? affected : null
-}
-
-/** El bloqueo de «crear OT» cuando el vehículo no existe en el taller. */
-export function isVehicleMissingReason(reason: string | null | undefined): boolean {
-  return Boolean(reason && /da de alta el veh[ií]culo/i.test(reason))
 }
 
 /** Acciones cuyos campos todavía se pueden corregir (también las pendientes: las corrige un administrador). */

@@ -29,7 +29,8 @@ const material = (
   query: string,
   quantity: number | null,
   unit: string | null = null,
-) => ({ type: 'ADD_MATERIAL', query, quantity, unit, jobHint: null });
+  jobHint: string | null = null,
+) => ({ type: 'ADD_MATERIAL', query, quantity, unit, jobHint });
 
 export const PHRASES: {
   clock: [text: string, type: string, plate: string | null][];
@@ -91,9 +92,11 @@ export const PHRASES: {
           resolved: { serviceId: 's-1', minutes: 90 },
         },
         {
+          // Dos trabajos en la OT y sin pista para el material: pregunta (T-0022).
           type: 'ADD_MATERIAL',
-          status: 'READY',
+          status: 'NEEDS_INPUT',
           resolved: { inventoryItemId: 'inv-m-1', quantity: '4' },
+          doubt: 'serviceId:MISSING',
         },
       ],
     },
@@ -109,13 +112,15 @@ export const PHRASES: {
       expect: [
         {
           type: 'ADD_MATERIAL',
-          status: 'READY',
+          status: 'NEEDS_INPUT',
           resolved: { inventoryItemId: 'inv-m-2' },
+          doubt: 'serviceId:MISSING',
         },
         {
           type: 'ADD_MATERIAL',
-          status: 'READY',
+          status: 'NEEDS_INPUT',
           resolved: { inventoryItemId: 'inv-m-3' },
+          doubt: 'serviceId:MISSING',
         },
       ],
     },
@@ -190,10 +195,40 @@ export const PHRASES: {
       expect: [
         {
           type: 'ADD_MATERIAL',
-          status: 'READY',
+          status: 'NEEDS_INPUT',
           resolved: { inventoryItemId: 'inv-m-4', quantity: '2' },
+          doubt: 'serviceId:MISSING',
         },
       ],
+    },
+    {
+      // T-0022: lo dictado en otra unidad de la misma magnitud se convierte a la del catálogo.
+      text: 'pon 500 mililitros de líquido de frenos en frenos delanteros a la 1234 BCD',
+      llm: {
+        plate: P1,
+        actions: [
+          material('líquido de frenos', 500, 'ml', 'frenos delanteros'),
+        ],
+      },
+      expect: [
+        {
+          type: 'ADD_MATERIAL',
+          status: 'READY',
+          resolved: {
+            inventoryItemId: 'inv-m-4',
+            serviceId: 's-2',
+            quantity: '0.5',
+            unit: 'L',
+            spokenQuantity: '500',
+            spokenUnit: 'ml',
+          },
+        },
+      ],
+    },
+    {
+      text: 'pon dos kilos de filtro de aceite a la 1234 BCD',
+      llm: { plate: P1, actions: [material('filtro de aceite', 2, 'kg')] },
+      expect: [{ type: 'ADD_MATERIAL', status: 'BLOCKED', blocked: true }],
     },
     {
       text: 'unas pastillas delanteras a la 1234 BCD',
@@ -212,8 +247,9 @@ export const PHRASES: {
       expect: [
         {
           type: 'ADD_MATERIAL',
-          status: 'READY',
+          status: 'NEEDS_INPUT',
           resolved: { isPlaceholder: true },
+          doubt: 'serviceId:MISSING',
         },
       ],
     },
@@ -270,7 +306,53 @@ export const PHRASES: {
           },
         ],
       },
-      expect: [{ type: 'CREATE_WORK_ORDER', status: 'BLOCKED', blocked: true }],
+      // T-0022 (D-139): una matrícula sin dar de alta ya no bloquea: OT con matrícula temporal.
+      expect: [
+        {
+          type: 'CREATE_WORK_ORDER',
+          status: 'READY',
+          warning: true,
+          resolved: { vehiclePlateText: '9999 ZZZ' },
+        },
+      ],
+    },
+    {
+      text: 'abre una OT a la 1234 XYZ',
+      llm: {
+        plate: P1,
+        actions: [{ type: 'CREATE_WORK_ORDER', jobs: [], note: null }],
+      },
+      // Sin vehículo dado de alta y sin trabajos: matrícula temporal y «Servicio» de 0 minutos.
+      expect: [
+        {
+          type: 'CREATE_WORK_ORDER',
+          status: 'READY',
+          warning: true,
+          resolved: { vehiclePlateText: '1234 XYZ', services: [] },
+        },
+      ],
+    },
+    {
+      text: 'abre una OT a la M 1234 AB, cambio de aceite',
+      llm: {
+        plate: P1,
+        actions: [
+          {
+            type: 'CREATE_WORK_ORDER',
+            jobs: [{ name: 'cambio de aceite', minutes: 30 }],
+            note: null,
+          },
+        ],
+      },
+      // Matrícula antigua no dada de alta: se guarda tal como se lee.
+      expect: [
+        {
+          type: 'CREATE_WORK_ORDER',
+          status: 'READY',
+          warning: true,
+          resolved: { vehiclePlateText: 'M 1234 AB' },
+        },
+      ],
     },
     {
       text: 'abre una OT a la 5678 FGH para una revisión',

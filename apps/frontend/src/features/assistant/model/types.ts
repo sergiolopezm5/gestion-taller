@@ -123,10 +123,17 @@ export interface ResolvedPatch {
   workOrderServiceId?: string
   workOrderServiceLaborId?: string
   timeEntryId?: string
-  // ADD_LABOR
+  // CLOCK_START
+  /** Vacío la borra. */
+  notes?: string
+  // ADD_LABOR y ADD_MATERIAL (`serviceId` admite `'none'` = sin trabajo concreto)
   serviceId?: string
   newServiceName?: string
   minutes?: number
+  /** Cadena `^\d{1,4}(\.\d{1,2})?$` o `null` (sin tarifa a propósito). */
+  rateSnapshot?: string | null
+  /** Una línea, ≤120; vacío la borra. */
+  note?: string
   // ADD_MATERIAL
   inventoryItemId?: string
   isPlaceholder?: boolean
@@ -135,6 +142,10 @@ export interface ResolvedPatch {
   unit?: string
   // CREATE_WORK_ORDER
   vehicleId?: string
+  /** Matrícula temporal; no se manda junto a `vehicleId`. */
+  vehiclePlateText?: string
+  customerContactName?: string
+  customerContactPhone?: string
   jobs?: PatchJob[]
 }
 
@@ -168,6 +179,13 @@ export interface ListDraftsParams {
   status?: DraftStatus
   page?: number
   pageSize?: number
+}
+
+export type LookupKind = 'work-orders' | 'vehicles'
+
+export interface LookupResponse {
+  items: DoubtOption[]
+  total: number
 }
 
 export interface DraftListResponse {

@@ -6,7 +6,17 @@ import {
 } from '../../estimations/lib/job-text';
 import { ASSISTANT_ACTION_TYPES, AssistantActionType } from './assistant.types';
 
-export const ASSISTANT_UNITS = ['ud', 'L', 'ml', 'kg', 'g', 'm'] as const;
+export const ASSISTANT_UNITS = [
+  'ud',
+  'L',
+  'ml',
+  'cl',
+  'kg',
+  'g',
+  'm',
+  'cm',
+  'mm',
+] as const;
 export type AssistantUnit = (typeof ASSISTANT_UNITS)[number];
 
 const MAX_ACTIONS = 10;

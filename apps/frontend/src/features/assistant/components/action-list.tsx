@@ -27,13 +27,14 @@ export function ActionList({
   return (
     <div className="space-y-3">
       {actions.map((action) => {
-        if (action.status === 'BLOCKED') return <BlockedNotice key={action.key} action={action} onNavigate={onNavigate} />
+        if (action.status === 'BLOCKED') return <BlockedNotice key={action.key} action={action} />
         if (isClockAction(action))
           return (
             <ClockActionCard
               key={action.key}
               action={action}
               disabled={disabled}
+              onPatch={onPatch}
               onResolve={(actionKey, field, optionId) => {
                 const resolved = doubtPatch(field, optionId)
                 if (resolved) onPatch(actionKey, resolved)

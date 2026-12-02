@@ -368,10 +368,16 @@ export class WorkOrdersService {
     };
   }
 
+  /**
+   * `options` es interno (no está en el DTO ni en el endpoint): lo usa el asistente de voz para
+   * enlazar la plantilla de cada trabajo (por posición, ya comprobada) sin copiar sus labores
+   * ni sus piezas (eso es "aplicar plantilla"). Mismo patrón que `createService` (D-117).
+   */
   async create(
     tenantId: string,
     dto: CreateWorkOrderDto,
     capturedByUserId?: string,
+    options: { serviceTemplateIds?: (string | null)[] } = {},
   ) {
     const workOrder = await this.prisma.$transaction(async (tx) => {
       const services = dto.services?.length
@@ -425,6 +431,12 @@ export class WorkOrdersService {
             tags: [],
             position: service.position,
             estimatedMinutes: service.estimatedMinutes,
+            ...(options.serviceTemplateIds?.[service.position]
+              ? {
+                  serviceTemplateId:
+                    options.serviceTemplateIds[service.position],
+                }
+              : {}),
           }),
         ),
       });

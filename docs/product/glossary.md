@@ -4,6 +4,7 @@
 |---|---|---|
 | Taller | `Tenant` | Unidad de aislamiento |
 | OT (orden de trabajo) | `WorkOrder` | `internalNumber` único por tenant |
+| OT abierta | `OPEN_WORK_ORDER_WHERE` | No facturada y no anulada; terminada o entregada, con aviso (`architecture/backend.md`) |
 | Trabajo / servicio | `WorkOrderService` | Desde `ServiceTemplate` o libre |
 | Mano de obra | `WorkOrderServiceLabor` | Asignada a mecánico |
 | Visita / hueco planificado | `WorkSlot` | Tiempo de un trabajo en el calendario |

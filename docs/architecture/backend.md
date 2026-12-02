@@ -35,6 +35,7 @@ export class RecursoController {
 - **Transacciones**: `prisma.$transaction(async (tx) => …)` para todo flujo multi-tabla (stock, documentos, numeración). Toda la cadena recibe `tx`.
 - **Decimales**: `Decimal` de Prisma; conversión con `common/utils/decimal.util.ts` (no redefinir `toDecimal`). Importes viajan como `string` en JSON.
 - **Fechas/zona**: `common/time/zoned-time.ts` (zona del tenant en `TenantSettings.timeZone`).
+- **OT abierta** (destino de fichajes, mano de obra y material del asistente): `invoicedAt` nulo y `status` distinto de `CANCELLED`; `DONE` y `DELIVERED` se admiten con aviso. Definida una sola vez en `work-orders/lib/work-order-status.ts` (`OPEN_WORK_ORDER_WHERE`, `isOpenWorkOrder`, `openWorkOrderWarning`); el bloqueo real de edición sigue siendo `invoicedAt` (`assertWorkOrderEditable`). Tablero, jornada, organizador y dashboard usan sus propios filtros de vista, que no son este criterio.
 - **Numeración**: `DocumentSequence` vía el servicio de procurement, dentro de la transacción.
 - **DTOs** en `dto/`, no inline en el controlador (admin y display-screens incumplen: deuda).
 - **Código compartido entre dominios**: `ensureMaterial/ensureSupplier/ensureInventoryItem` están duplicados en inventory, goods-receipts, supplier-invoices y purchase-requests → extraer a `procurement/` al tocarlos.

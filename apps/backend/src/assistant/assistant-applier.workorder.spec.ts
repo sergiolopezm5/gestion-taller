@@ -26,6 +26,7 @@ function build() {
       invoicedAt: new Date(),
     },
     { id: 'wo-done', tenantId: T1, status: 'DELIVERED', invoicedAt: null },
+    { id: 'wo-cancel', tenantId: T1, status: 'CANCELLED', invoicedAt: null },
     { id: 'wo-x', tenantId: T2, status: 'IN_PROGRESS', invoicedAt: null },
   );
   db.services.push(
@@ -201,10 +202,9 @@ describe('applier ADD_LABOR', () => {
 
   it.each([
     ['OT facturada', { workOrderId: 'wo-inv', serviceId: 's-2' }],
-    ['OT entregada', { workOrderId: 'wo-done', serviceId: 's-1' }],
+    ['OT cancelada', { workOrderId: 'wo-cancel', serviceId: 's-1' }],
     ['OT de otro taller', { workOrderId: 'wo-x', serviceId: 's-1' }],
     ['OT inexistente', { workOrderId: 'wo-no', serviceId: 's-1' }],
-    ['trabajo cerrado', { workOrderId: 'wo-1', serviceId: 's-done' }],
     ['trabajo de otra OT', { workOrderId: 'wo-1', serviceId: 's-2' }],
   ])(
     'revalida al aplicar: %s → falla y no escribe nada',
@@ -217,6 +217,30 @@ describe('applier ADD_LABOR', () => {
       expect(workOrderServices.createLabor).not.toHaveBeenCalled();
     },
   );
+
+  it('una OT entregada o un trabajo terminado son destinos válidos (con aviso en el dictado)', async () => {
+    const { db, registry, workOrderServices } = build();
+    db.services.push({
+      id: 's-delivered',
+      tenantId: T1,
+      workOrderId: 'wo-done',
+      status: 'IN_PROGRESS',
+      name: 'Entregado',
+    });
+    await apply(registry, {
+      workOrderId: 'wo-done',
+      serviceId: 's-delivered',
+      name: 'x',
+      minutes: 10,
+    });
+    await apply(registry, {
+      workOrderId: 'wo-1',
+      serviceId: 's-done',
+      name: 'x',
+      minutes: 10,
+    });
+    expect(workOrderServices.createLabor).toHaveBeenCalledTimes(2);
+  });
 
   it('sin minutos o sin trabajo ni nombre → falla', async () => {
     const { registry, workOrderServices } = build();
@@ -252,7 +276,11 @@ describe('applier ADD_MATERIAL', () => {
 
   it('línea de inventario: cantidad decimal en texto, trabajo y la OT del tenant', async () => {
     const { db, registry, workOrderParts } = build();
-    db.inventoryItems.push({ id: 'inv-1', tenantId: T1 });
+    db.inventoryItems.push({
+      id: 'inv-1',
+      tenantId: T1,
+      material: { unit: 'L' },
+    });
     const result = await apply(registry, {
       workOrderId: 'wo-1',
       serviceId: 's-1',
@@ -271,6 +299,28 @@ describe('applier ADD_MATERIAL', () => {
       }),
     );
     expect(result).toEqual({ workOrderPartId: 'part-new' });
+  });
+
+  it('si la unidad del material cambió desde el dictado → 400 y no aplica la cantidad convertida', async () => {
+    const { db, registry, workOrderParts } = build();
+    db.inventoryItems.push({
+      id: 'inv-1',
+      tenantId: T1,
+      material: { unit: 'ml' },
+    });
+    // Se resolvió en litros (0,5 L) y el catálogo pasó a ml: aplicarlo guardaría 0,5 ml.
+    await expect(
+      apply(registry, {
+        workOrderId: 'wo-1',
+        inventoryItemId: 'inv-1',
+        isPlaceholder: false,
+        quantity: '0.5',
+        unit: 'L',
+      }),
+    ).rejects.toThrow(
+      'La unidad del material cambió desde el dictado; vuelve a dictarlo',
+    );
+    expect(workOrderParts.create).not.toHaveBeenCalled();
   });
 
   it('placeholder con su etiqueta y unidad', async () => {
@@ -350,6 +400,7 @@ describe('applier CREATE_WORK_ORDER', () => {
   it('crea la OT con la identidad del autor y el cliente que tiene el vehículo ahora', async () => {
     const { db, registry, workOrders } = build();
     db.vehicles.push({ id: 'veh-1', tenantId: T1, customerId: 'cust-actual' });
+    db.serviceTemplates.push({ id: 'tpl-1', tenantId: T1, isArchived: false });
     const result = await apply(registry, {
       vehicleId: 'veh-1',
       customerId: 'cust-viejo',
@@ -367,8 +418,53 @@ describe('applier CREATE_WORK_ORDER', () => {
         notes: 'ruido',
       }),
       'user-r',
+      { serviceTemplateIds: ['tpl-1'] },
     );
     expect(result).toEqual({ workOrderId: 'wo-new' });
+  });
+
+  it('sin trabajos: no manda services (el backend crea el «Servicio» de 0 minutos) ni plantillas', async () => {
+    const { db, registry, workOrders } = build();
+    db.vehicles.push({ id: 'veh-1', tenantId: T1, customerId: 'c' });
+    await apply(registry, { vehicleId: 'veh-1', services: [] });
+    const dto = workOrders.create.mock.calls[0][1];
+    expect(dto.services).toBeUndefined();
+    expect(workOrders.create.mock.calls[0][3]).toEqual({
+      serviceTemplateIds: [],
+    });
+  });
+
+  it('matrícula temporal: manda vehiclePlateText y el contacto, sin vehículo ni cliente', async () => {
+    const { db, registry, workOrders } = build();
+    const result = await apply(registry, {
+      vehiclePlateText: '1234 XYZ',
+      customerContactName: ' Ana ',
+      customerContactPhone: '600111222',
+      services: [{ name: 'Revisión', estimatedMinutes: 30 }],
+    });
+    const dto = workOrders.create.mock.calls[0][1];
+    expect(dto).toMatchObject({
+      vehiclePlateText: '1234 XYZ',
+      customerContactName: 'Ana',
+      customerContactPhone: '600111222',
+    });
+    expect(dto.vehicleId).toBeUndefined();
+    expect(dto.customerId).toBeUndefined();
+    expect(result).toEqual({ workOrderId: 'wo-new' });
+    expect(db.wheres).toEqual([]); // sin ids del cliente que verificar: no consulta nada
+  });
+
+  it('con vehículo ignora la matrícula y el contacto temporales guardados', async () => {
+    const { db, registry, workOrders } = build();
+    db.vehicles.push({ id: 'veh-1', tenantId: T1, customerId: 'c' });
+    await apply(registry, {
+      vehicleId: 'veh-1',
+      vehiclePlateText: 'ZZ',
+      customerContactName: 'Ana',
+    });
+    const dto = workOrders.create.mock.calls[0][1];
+    expect(dto.vehiclePlateText).toBeUndefined();
+    expect(dto.customerContactName).toBeUndefined();
   });
 
   it.each([
@@ -376,7 +472,8 @@ describe('applier CREATE_WORK_ORDER', () => {
       'vehículo de otro taller',
       { vehicleId: 'veh-x', services: [{ name: 'a', estimatedMinutes: 10 }] },
     ],
-    ['sin trabajos', { vehicleId: 'veh-1', services: [] }],
+    ['sin vehículo ni matrícula', { services: [] }],
+    ['matrícula temporal de un solo carácter', { vehiclePlateText: 'A' }],
     [
       'trabajo sin minutos',
       { vehicleId: 'veh-1', services: [{ name: 'a', estimatedMinutes: null }] },

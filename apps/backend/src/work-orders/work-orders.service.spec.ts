@@ -264,6 +264,36 @@ describe('WorkOrdersService', () => {
     expect(result).toMatchObject({ id: 'wo-1', consentGiven: false });
   });
 
+  it('links the internal template of each service by position without touching the DTO', async () => {
+    sequence.next.mockResolvedValue('OT-2026-000011');
+    prisma.workOrder.create.mockResolvedValue({ id: 'wo-11' });
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-11',
+      estimatedMinutes: 90,
+      consentGiven: false,
+      consent: null,
+    });
+
+    await service.create(
+      'tenant-1',
+      {
+        services: [
+          { name: 'Revisión', estimatedMinutes: 60 },
+          { name: 'Frenos', estimatedMinutes: 30 },
+        ],
+      },
+      undefined,
+      { serviceTemplateIds: [null, 'tpl-1'] },
+    );
+
+    const { data } = prisma.workOrderService.createMany.mock.calls[0][0];
+    expect(data[0].serviceTemplateId).toBeUndefined();
+    expect(data[1]).toMatchObject({
+      name: 'Frenos',
+      serviceTemplateId: 'tpl-1',
+    });
+  });
+
   it('creates the requested services in order and stores their total estimated minutes', async () => {
     sequence.next.mockResolvedValue('OT-2026-000010');
     prisma.workOrder.create.mockResolvedValue({ id: 'wo-10' });

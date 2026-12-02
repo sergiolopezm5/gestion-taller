@@ -8,6 +8,7 @@ describe('SettingsController', () => {
   const serviceMock = {
     getOrCreateByTenant: jest.fn(),
     getAppearanceByTenant: jest.fn(),
+    getLaborDefaultsByTenant: jest.fn(),
     upsertByTenant: jest.fn(),
   };
 
@@ -54,6 +55,27 @@ describe('SettingsController', () => {
     expect(Reflect.getMetadata(ROLES_KEY, controller.getAppearance)).toEqual(
       [],
     );
+    expect(Reflect.getMetadata(ROLES_KEY, SettingsController)).toEqual([
+      'ADMIN',
+    ]);
+  });
+
+  it('exposes the default labor rate read-only to the roles that add labor', async () => {
+    serviceMock.getLaborDefaultsByTenant.mockResolvedValue({
+      defaultLaborRate: '45.00',
+    });
+
+    const result = await controller.getLaborDefaults('tenant-1');
+
+    expect(serviceMock.getLaborDefaultsByTenant).toHaveBeenCalledWith(
+      'tenant-1',
+    );
+    expect(result).toEqual({ defaultLaborRate: '45.00' });
+    expect(Reflect.getMetadata(ROLES_KEY, controller.getLaborDefaults)).toEqual(
+      ['ADMIN', 'MECHANIC', 'RECEPTIONIST', 'ADMINISTRATION'],
+    );
+    // El resto del controlador sigue siendo solo de ADMIN.
+    expect(Reflect.getMetadata(ROLES_KEY, controller.get)).toBeUndefined();
     expect(Reflect.getMetadata(ROLES_KEY, SettingsController)).toEqual([
       'ADMIN',
     ]);

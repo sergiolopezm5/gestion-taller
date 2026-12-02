@@ -6,13 +6,13 @@
 
 ## En curso
 
-- Épica E-02 (asistente de voz), prioritaria (D-090): T-0017 diseño, T-0018a/b backend hechos (D-092 a D-126); T-0019a/b frontend hechos (D-127 a D-132; T-0019b, D-133 a D-141), sin probar en móvil (HTTPS, T-0021). Ampliación (paridad y citas por voz) en T-0022 a T-0025; T-0020 al final.
+- Épica E-02 (asistente de voz), prioritaria (D-090): T-0017 diseño, T-0018a/b backend hechos (D-092 a D-126); T-0019a/b frontend hechos (D-127 a D-132; T-0019b, D-133 a D-141), sin probar en móvil (HTTPS, T-0021). T-0022 hecha (D-142 a D-149); pendientes T-0023 a T-0025 (citas por voz) y T-0020 al final.
 - Épica E-01 (F-PLATFORM) en pausa tras T-0007: T-0003 a T-0007, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel, planes y licencia firmada, cadena de releases). Siguiente: T-0014 (límites y caducidad, borrador). T-0015 (catálogo de versiones) ya tiene sus dependencias; T-0016 (scripts de tenant en imagen), nueva, borrador
 
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. **Prioridad (D-090): épica E-02** (F5, P2): **T-0022** preparada (`/ejecutar T-0022`; paridad con el manual, el bug de unidades primero y con test). Después T-0023 a T-0025 (citas, D-140) y T-0020 al final. Requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`); sin él, Chrome Android y Safari iOS quedan sin probar
+2. **Prioridad (D-090): épica E-02** (F5, P2): **T-0023** (crear cita por voz): antes `/nuevo-prompt T-0023`, luego `/ejecutar T-0023`. Después T-0024 y T-0025 (citas, D-140) y T-0020 al final. Requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`); sin él, Chrome Android y Safari iOS quedan sin probar
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 2c. Bug fuera de E-02 (P2, borrador): T-0026, RECEPTIONIST y ADMINISTRATION no leen clientes ni vehículos (`/nuevo-prompt T-0026`).
@@ -23,7 +23,6 @@
 ## Bloqueos y decisiones pendientes del usuario
 
 - Pasos manuales de `architecture/release-chain.md` antes de la primera release por imágenes (runner `taller-release`, clave cosign y copia offline, GHCR y cuenta de máquina, `cosign.pub` en repo y VPS). Sin ellos `release.yml` no corre; SEC-17 y SEC-19 siguen abiertos
-- Bug de unidades en inventario por voz (T-0018b): «500 ml» se guarda como 500 L. Corregir en T-0022 con test **antes de publicar** una versión con el asistente
 - Confirmar D-035 (exportación de talleres dados de baja por volcado SQL; la puso el orquestador, sin confirmar) (`decisions/LOG.md`)
 - Rotar la clave de RapidAPI y ponerla en `.env.prod` del VPS antes de desplegar v0.3.2 (`work/F1-seguridad/T-0002-clave-matricula-fuera-del-compose/log.md`)
 - Producción: confirmar con SQL que no hubo registros ajenos antes de v0.3.1 (`work/F1-seguridad/T-0001-registro-superadmin/log.md`)
@@ -38,11 +37,12 @@
 | Tests back | 52 specs; 6 suites preexistentes rotas (customers, vehicles, capacity, security); tests de aislamiento en users/maintenance (Prisma mock) |
 | Tests front | platform-web: 113 (T-0006); apps/frontend: ninguno |
 | CI | solo `release.yml` (T-0007, manual, runner self-hosted): sin probar contra GitHub real; no hay CI por push ni PR |
-| Deuda UI | 404 colores de paleta, 31 tablas nativas (`architecture/design-system.md`) |
+| Deuda UI | 372 colores de paleta, 31 tablas nativas (`architecture/design-system.md`) |
 | Flags API | 25 (`_generated/api-endpoints.md`) |
 
 ## Últimas entregas
 
+- 2026-12-02 · T-0022 (feat, E-02) · paridad del asistente con el modo manual: el material guarda la unidad dictada (500 ml → 0,5 L, con test), tarifa de MO en Ajustes > Empresa, OT sin vehículo ni trabajos, buscadores de OT y vehículo, labores al fichar por rol. Permisos sin cambios. Seguridad: 4 puntos abiertos (SEC-28 a SEC-31) para T-0020. D-142 a D-149. Pendientes en `work/F5-features/E-02-asistente-voz/T-0022-paridad-modo-manual/log.md`
 - 2026-12-02 · T-0019b (feat, E-02) · frontend del asistente: tarjetas editables de MO, material y crear OT, «Volver a hablar», bandeja `/asistente` y `/asistente/por-aprobar` (ADMIN aprueba, corrige o rechaza), contador en el menú y `authorName` en el backend. Sin tests de front. D-133 a D-141 (ampliación: paridad y citas por voz). Pendientes en `work/F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/log.md`
 - 2026-12-02 · T-0019a (feat, E-02) · frontend del asistente de voz: grabadora de 60 s, borrador, fichajes, Ajustes > Asistente y botones (micrófono en móvil, cta en sidebar, cabecera de OT). Build en verde; sin tests de front. D-127…D-132. Pendientes (móvil sin HTTPS, Vitest, «un 234») en `work/F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/log.md`
 - 2026-12-01 · T-0018b (feat, E-02) · backend del asistente con IA: voz a texto en la nube (Groq, OpenAI, Gemini), interpretación sin datos personales, MO, material y crear OT con aprobación del ADMIN, feature `voiceAi` en la plataforma. Sin interfaz. Seguridad: APTO, P3 corregidos. 771/771 en las suites tocadas; 21 fallos previos en `dev`. D-115…D-126. Pendientes (Groq real, spike) en `work/F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/log.md`

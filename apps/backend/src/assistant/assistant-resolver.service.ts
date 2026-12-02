@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  Prisma,
   Role,
   WorkOrderServiceLaborStatus,
   WorkOrderServiceStatus,
@@ -17,6 +18,10 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import {
+  OPEN_WORK_ORDER_WHERE,
+  openWorkOrderWarning,
+} from '../work-orders/lib/work-order-status';
+import {
   AssistantActionV1,
   AssistantDoubt,
   AssistantResolvedPatch,
@@ -29,12 +34,19 @@ import {
   pickClearMaterial,
   rankMaterials,
 } from './lib/material-match';
+import { UnitConversion, convertQuantity } from './lib/unit-conversion';
 import {
   formatPlate,
   normalizePlate,
   plateContainsDigits,
+  plateSearchKeys,
   platesEqual,
 } from './lib/spoken-plate';
+import {
+  OPEN_WO_SELECT,
+  OpenWorkOrder,
+  woLabel,
+} from './lib/work-order-labels';
 
 export interface ActorContext {
   userId: string;
@@ -56,16 +68,6 @@ export interface ClockStartHints {
   jobHint?: string | null;
 }
 
-interface OpenWorkOrder {
-  id: string;
-  internalNumber: string;
-  title: string | null;
-  status: WorkOrderStatus;
-  createdAt: Date;
-  vehiclePlateText: string | null;
-  vehicle: { plate: string } | null;
-}
-
 /** Un job candidato para fichar con sus labores abiertas. */
 interface ServiceCandidate {
   id: string;
@@ -82,6 +84,8 @@ interface ServiceCandidate {
 interface JobCandidate {
   id: string;
   name: string;
+  status?: WorkOrderServiceStatus;
+  serviceTemplateId?: string | null;
 }
 
 interface TemplateCandidate {
@@ -101,6 +105,7 @@ interface VehicleCandidate {
 
 export interface LaborInput extends ClockStartHints {
   minutes?: number | null;
+  note?: string | null;
 }
 
 export interface MaterialInput extends ClockStartHints {
@@ -119,16 +124,6 @@ interface ResolveOpts {
   overrides?: AssistantResolvedPatch;
 }
 
-const OPEN_WO_SELECT = {
-  id: true,
-  internalNumber: true,
-  title: true,
-  status: true,
-  createdAt: true,
-  vehiclePlateText: true,
-  vehicle: { select: { plate: true } },
-} as const;
-
 /** Tope de OT abiertas que se cargan para comparar matrículas en memoria. */
 const MAX_OPEN_WORK_ORDERS = 1000;
 const MAX_OPTIONS = 10;
@@ -137,24 +132,25 @@ const MAX_MATERIAL_CANDIDATES = 200;
 const MAX_MATERIAL_OPTIONS = 5;
 const MAX_TEMPLATES = 500;
 const MAX_VEHICLE_CANDIDATES = 50;
+/** Candidatas que se traen de BD para comparar matrículas normalizadas en memoria. */
+const MAX_PLATE_CANDIDATES = 200;
+const CONTACT_NAME_MAX = 120;
+const CONTACT_PHONE_MAX = 30;
+const PLATE_TEXT_MAX = 20;
+const VEHICLE_SELECT = {
+  id: true,
+  plate: true,
+  brand: true,
+  model: true,
+  customerId: true,
+} as const;
 const DEFAULT_LABOR_NAME = 'Mano de obra';
-
-function woPlate(wo: OpenWorkOrder): string | null {
-  return wo.vehicle?.plate ?? wo.vehiclePlateText ?? null;
-}
-
-function formatDate(date: Date): string {
-  const d = String(date.getUTCDate()).padStart(2, '0');
-  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
-  return `${d}/${m}/${date.getUTCFullYear()}`;
-}
-
-function woLabel(wo: OpenWorkOrder): string {
-  const plate = woPlate(wo);
-  const subject =
-    wo.title?.trim() || (plate ? formatPlate(plate) : 'Sin matrícula');
-  return `OT ${wo.internalNumber} · ${subject} · ${formatDate(wo.createdAt)}`;
-}
+/** Valor del PATCH `serviceId` que deja el material sin trabajo. */
+const NO_SERVICE_ID = 'none';
+const NOTES_MAX = 300;
+const LABOR_NOTE_MAX = 120;
+const NO_SERVICE_OPTION = { id: NO_SERVICE_ID, label: 'Sin trabajo concreto' };
+const RATE_PATTERN = /^\d{1,4}(\.\d{1,2})?$/;
 
 function matchesPlate(wo: OpenWorkOrder, plate: string): boolean {
   return (
@@ -187,6 +183,16 @@ function str(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined;
 }
 
+/** Número con coma decimal, como se lee en la interfaz ("0,5"). */
+function spanishNumber(value: number): string {
+  return formatQuantity(value).replace('.', ',');
+}
+
+/** Texto guardado en `resolved`, también vacío (un borrado explícito). */
+function text(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
 function num(value: unknown): number | undefined {
   const n =
     typeof value === 'number'
@@ -200,6 +206,41 @@ function num(value: unknown): number | undefined {
 /** Cantidad como decimal en texto ("4", "0.5"), como la espera `WorkOrderPartsService`. */
 function formatQuantity(value: number): string {
   return String(Math.round(value * 1000) / 1000);
+}
+
+/** Tarifa como cadena decimal con 2 decimales ("45.00"); null si no hay o no es válida. */
+function rateString(value: unknown): string | null {
+  if (value === null || value === undefined || value === '') return null;
+  try {
+    const rate = new Prisma.Decimal(String(value));
+    return rate.isNegative() ? null : rate.toFixed(2);
+  } catch {
+    return null;
+  }
+}
+
+function isClosedJob(service: { status?: WorkOrderServiceStatus }): boolean {
+  return (
+    service.status === WorkOrderServiceStatus.DONE ||
+    service.status === WorkOrderServiceStatus.CANCELLED
+  );
+}
+
+/** Aviso (no bloqueo) si el trabajo elegido está terminado o cancelado. */
+function jobWarning(service: JobCandidate): string | null {
+  if (service.status === WorkOrderServiceStatus.DONE)
+    return `El trabajo «${service.name}» está terminado`;
+  if (service.status === WorkOrderServiceStatus.CANCELLED)
+    return `El trabajo «${service.name}» está cancelado`;
+  return null;
+}
+
+/** Matrícula temporal tecleada: mayúsculas y espacios simples; null si no tiene 2 letras o números. */
+function cleanPlateText(value: string): string | null {
+  const text = value.trim().replace(/\s+/g, ' ').toUpperCase();
+  return normalizePlate(text).length >= 2 && text.length <= PLATE_TEXT_MAX
+    ? text
+    : null;
 }
 
 function vehicleLabel(v: VehicleCandidate): string {
@@ -239,15 +280,21 @@ export class AssistantResolverService {
 
   private loadOpenWorkOrders(tenantId: string): Promise<OpenWorkOrder[]> {
     return this.prisma.workOrder.findMany({
-      where: TenantPrisma.where(tenantId, {
-        status: {
-          notIn: [WorkOrderStatus.DELIVERED, WorkOrderStatus.CANCELLED],
-        },
-        invoicedAt: null,
-      }),
+      where: TenantPrisma.where(tenantId, { ...OPEN_WORK_ORDER_WHERE }),
       select: OPEN_WO_SELECT,
       orderBy: { createdAt: 'desc' },
       take: MAX_OPEN_WORK_ORDERS,
+    });
+  }
+
+  /** Una OT abierta del taller por id (la elegida a mano puede ser más antigua que el tope). */
+  private loadOpenWorkOrder(
+    tenantId: string,
+    id: string,
+  ): Promise<OpenWorkOrder | null> {
+    return this.prisma.workOrder.findFirst({
+      where: TenantPrisma.where(tenantId, { id, ...OPEN_WORK_ORDER_WHERE }),
+      select: OPEN_WO_SELECT,
     });
   }
 
@@ -285,13 +332,15 @@ export class AssistantResolverService {
     | { wo: OpenWorkOrder; partialMatch: boolean }
     | { outcome: ResolutionOutcome }
   > {
-    const wos = await this.loadOpenWorkOrders(tenantId);
     const blocked = (reason: string) => ({
       outcome: blockedOutcome(reason),
     });
 
     if (opts.overrideWorkOrderId) {
-      const wo = wos.find((w) => w.id === opts.overrideWorkOrderId);
+      const wo = await this.loadOpenWorkOrder(
+        tenantId,
+        opts.overrideWorkOrderId,
+      );
       if (!wo)
         throw new BadRequestException(
           'La OT indicada no existe o ya no está abierta',
@@ -302,27 +351,29 @@ export class AssistantResolverService {
     const plate = hints.plateHint ?? null;
     const digits = plate ? null : (hints.digitsHint ?? null);
     const ctx = opts.contextWorkOrderId
-      ? wos.find((w) => w.id === opts.contextWorkOrderId)
-      : undefined;
+      ? await this.loadOpenWorkOrder(tenantId, opts.contextWorkOrderId)
+      : null;
     if (opts.contextWorkOrderId && !ctx)
       return blocked('La OT fijada ya no está abierta');
 
-    const matches = plate
-      ? wos.filter((w) => matchesPlate(w, plate))
-      : digits
-        ? wos.filter((w) => matchesDigits(w, digits))
-        : null;
+    const hasHint = !!plate || !!digits;
+    const matcher = (w: OpenWorkOrder) =>
+      plate ? matchesPlate(w, plate) : matchesDigits(w, digits!);
     const noMatchReason = plate
       ? `La ${formatPlate(plate)} no tiene OT abierta`
       : `Ninguna OT abierta tiene una matrícula con ${digits}`;
 
     if (ctx) {
-      if (!matches || matches.some((w) => w.id === ctx.id))
-        return { wo: ctx, partialMatch: false };
-      if (matches.length === 0) return blocked(noMatchReason);
-      return { outcome: this.workOrderDoubt([ctx, ...matches]) };
+      if (!hasHint || matcher(ctx)) return { wo: ctx, partialMatch: false };
+      const others = (await this.loadOpenWorkOrders(tenantId)).filter(
+        (w) => w.id !== ctx.id && matcher(w),
+      );
+      if (others.length === 0) return blocked(noMatchReason);
+      return { outcome: this.workOrderDoubt([ctx, ...others]) };
     }
-    if (!matches) {
+
+    const wos = await this.loadOpenWorkOrders(tenantId);
+    if (!hasHint) {
       return {
         outcome: {
           status: 'NEEDS_INPUT',
@@ -339,6 +390,7 @@ export class AssistantResolverService {
         },
       };
     }
+    const matches = wos.filter(matcher);
     if (matches.length === 0) return blocked(noMatchReason);
     if (matches.length > 1) return { outcome: this.workOrderDoubt(matches) };
     return { wo: matches[0], partialMatch: !plate };
@@ -347,7 +399,7 @@ export class AssistantResolverService {
   async resolveClockStart(
     tenantId: string,
     actor: ActorContext,
-    hints: ClockStartHints,
+    hints: ClockStartHints & { notes?: string | null },
     opts: {
       contextWorkOrderId?: string | null;
       overrides?: AssistantResolvedPatch;
@@ -370,6 +422,10 @@ export class AssistantResolverService {
       workOrderLabel: woLabel(wo),
     };
     if (partialMatch) resolved.partialMatch = true;
+    // Un PATCH vacío borra las notas dictadas (queda `''`, para que no reaparezcan al re-resolver).
+    const notes = (overrides.notes ?? hints.notes)?.trim();
+    if (notes !== undefined && (notes || overrides.notes !== undefined))
+      resolved.notes = notes.slice(0, NOTES_MAX);
 
     // 2. Qué trabajo (y labor)
     const services = await this.loadServiceCandidates(tenantId, wo.id);
@@ -396,6 +452,8 @@ export class AssistantResolverService {
     }
 
     const warnings: string[] = [];
+    const woWarning = openWorkOrderWarning(wo);
+    if (woWarning) warnings.push(woWarning);
     const stopWarning = await this.activeEntryWarning(tenantId, actor.userId);
     if (stopWarning) warnings.push(stopWarning);
 
@@ -469,23 +527,18 @@ export class AssistantResolverService {
 
   // ------------------------------------------------------------ mano de obra, material y crear OT
 
+  /** Trabajos de la OT en cualquier estado (como el modo manual), los activos primero. */
   private async loadJobCandidates(
     tenantId: string,
     workOrderId: string,
   ): Promise<JobCandidate[]> {
-    return this.prisma.workOrderService.findMany({
-      where: TenantPrisma.where(tenantId, {
-        workOrderId,
-        status: {
-          in: [
-            WorkOrderServiceStatus.DRAFT,
-            WorkOrderServiceStatus.IN_PROGRESS,
-          ],
-        },
-      }),
+    const rows: JobCandidate[] = await this.prisma.workOrderService.findMany({
+      where: TenantPrisma.where(tenantId, { workOrderId }),
       orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-      select: { id: true, name: true },
+      select: { id: true, name: true, status: true, serviceTemplateId: true },
     });
+    const rank = (s: JobCandidate) => (isClosedJob(s) ? 1 : 0);
+    return [...rows].sort((x, y) => rank(x) - rank(y));
   }
 
   private async loadTemplates(tenantId: string): Promise<TemplateCandidate[]> {
@@ -548,6 +601,16 @@ export class AssistantResolverService {
       .map((s) => ({ id: s.id, label: s.name }));
   }
 
+  /**
+   * El trabajo que se elige solo cuando no hay pista: el único activo (o el único, si todos
+   * están cerrados). Con varios, se pregunta.
+   */
+  private onlyJob(services: JobCandidate[]): JobCandidate | undefined {
+    const active = services.filter((s) => !isClosedJob(s));
+    const pool = active.length > 0 ? active : services;
+    return pool.length === 1 ? pool[0] : undefined;
+  }
+
   private status(doubts: AssistantDoubt[]): 'READY' | 'NEEDS_INPUT' {
     return doubts.length ? 'NEEDS_INPUT' : 'READY';
   }
@@ -584,7 +647,7 @@ export class AssistantResolverService {
       const service = services.find((s) => s.id === overrides.serviceId);
       if (!service)
         throw new BadRequestException(
-          'El trabajo indicado no pertenece a esta OT o ya está cerrado',
+          'El trabajo indicado no pertenece a esta OT',
         );
       resolved.serviceId = service.id;
       resolved.serviceName = service.name;
@@ -604,16 +667,26 @@ export class AssistantResolverService {
       } else {
         newServiceName = hint;
       }
-    } else if (services.length === 1) {
-      resolved.serviceId = services[0].id;
-      resolved.serviceName = services[0].name;
     } else {
-      doubts.push({
-        field: 'serviceId',
-        kind: 'MISSING',
-        options: this.jobOptions(services),
-      });
+      const only = this.onlyJob(services);
+      if (only) {
+        resolved.serviceId = only.id;
+        resolved.serviceName = only.name;
+      } else {
+        doubts.push({
+          field: 'serviceId',
+          kind: 'MISSING',
+          options: this.jobOptions(services),
+        });
+      }
     }
+
+    const warnings: string[] = [];
+    const woWarning = openWorkOrderWarning(wo);
+    if (woWarning) warnings.push(woWarning);
+    const chosenService = services.find((s) => s.id === resolved.serviceId);
+    const chosenWarning = chosenService ? jobWarning(chosenService) : null;
+    if (chosenWarning) warnings.push(chosenWarning);
 
     if (newServiceName) {
       resolved.newServiceName = newServiceName;
@@ -630,13 +703,81 @@ export class AssistantResolverService {
     else resolved.minutes = minutes;
     if (opts.mechanicId) resolved.mechanicId = opts.mechanicId;
 
+    // Un PATCH vacío borra la nota dictada (queda `''`, para que no reaparezca al re-resolver).
+    const note = (overrides.note ?? input.note)?.trim();
+    if (note !== undefined && (note || overrides.note !== undefined))
+      resolved.note = note.slice(0, LABOR_NOTE_MAX);
+
+    // Tarifa: la elegida a mano, la de la plantilla del trabajo o la del taller.
+    const templateId = resolved.serviceId
+      ? services.find((s) => s.id === resolved.serviceId)?.serviceTemplateId
+      : str(resolved.serviceTemplateId);
+    const rate = await this.resolveLaborRate(tenantId, overrides, templateId);
+    resolved.rateSnapshot = rate.rateSnapshot;
+    resolved.rateSource = rate.rateSource;
+
     return {
       status: this.status(doubts),
       blockedReason: null,
       resolved,
       doubts,
-      warnings: [],
+      warnings,
     };
+  }
+
+  /**
+   * Tarifa de una línea de MO. Prioridad: la tecleada (PATCH, `null` = sin tarifa a propósito),
+   * la primera labor con tarifa de la plantilla del trabajo y la tarifa por defecto del taller.
+   */
+  private async resolveLaborRate(
+    tenantId: string,
+    overrides: AssistantResolvedPatch,
+    templateId: string | null | undefined,
+  ): Promise<{
+    rateSnapshot: string | null;
+    rateSource: 'TEMPLATE' | 'TENANT' | 'MANUAL' | null;
+  }> {
+    if (overrides.rateSnapshot !== undefined) {
+      if (
+        overrides.rateSnapshot !== null &&
+        !RATE_PATTERN.test(overrides.rateSnapshot)
+      )
+        throw new BadRequestException(
+          'La tarifa debe ser un importe de 0 a 9999,99 con dos decimales como mucho',
+        );
+      return {
+        rateSnapshot:
+          overrides.rateSnapshot === null
+            ? null
+            : rateString(overrides.rateSnapshot),
+        rateSource: 'MANUAL',
+      };
+    }
+    if (templateId) {
+      const template = await this.prisma.serviceTemplate.findFirst({
+        where: TenantPrisma.where(tenantId, { id: templateId }),
+        select: {
+          labors: {
+            where: { tenantId },
+            orderBy: { createdAt: 'asc' },
+            select: { rateSnapshot: true },
+          },
+        },
+      });
+      for (const l of template?.labors ?? []) {
+        const rateSnapshot = rateString(l.rateSnapshot);
+        if (rateSnapshot !== null)
+          return { rateSnapshot, rateSource: 'TEMPLATE' };
+      }
+    }
+    const settings = await this.prisma.tenantSettings.findFirst({
+      where: TenantPrisma.where(tenantId, {}),
+      select: { defaultLaborRate: true },
+    });
+    const tenantRate = rateString(settings?.defaultLaborRate);
+    return tenantRate !== null
+      ? { rateSnapshot: tenantRate, rateSource: 'TENANT' }
+      : { rateSnapshot: null, rateSource: null };
   }
 
   /** Materiales activos del taller que pueden encajar con la búsqueda (filtro en BD, puntuación en memoria). */
@@ -711,22 +852,43 @@ export class AssistantResolverService {
     const doubts: AssistantDoubt[] = [];
     const query = input.query?.trim() ?? '';
 
-    // Trabajo al que va el material: solo si encaja claro; si no, sin trabajo.
+    // Trabajo al que va el material: el elegido, el de la pista, el único de la OT o una duda.
     const services = await this.loadJobCandidates(tenantId, wo.id);
     let service: JobCandidate | undefined;
-    if (overrides.serviceId) {
+    if (overrides.serviceId === NO_SERVICE_ID) {
+      resolved.noService = true;
+    } else if (overrides.serviceId) {
       service = services.find((s) => s.id === overrides.serviceId);
       if (!service)
         throw new BadRequestException(
-          'El trabajo indicado no pertenece a esta OT o ya está cerrado',
+          'El trabajo indicado no pertenece a esta OT',
         );
-    } else if (input.jobHint?.trim()) {
-      const match = this.matchJobs(services, input.jobHint);
-      if (match.kind === 'one') service = match.service;
+    } else {
+      const hint = input.jobHint?.trim();
+      const match = hint ? this.matchJobs(services, hint) : null;
+      if (match?.kind === 'one') service = match.service;
+      else if (match?.kind === 'many')
+        doubts.push({
+          field: 'serviceId',
+          kind: 'MULTIPLE',
+          options: [...this.jobOptions(match.services), NO_SERVICE_OPTION],
+        });
+      else if (this.onlyJob(services)) service = this.onlyJob(services);
+      else if (services.length > 1)
+        doubts.push({
+          field: 'serviceId',
+          kind: 'MISSING',
+          options: [...this.jobOptions(services), NO_SERVICE_OPTION],
+        });
     }
+    const warnings: string[] = [];
+    const woWarning = openWorkOrderWarning(wo);
+    if (woWarning) warnings.push(woWarning);
     if (service) {
       resolved.serviceId = service.id;
       resolved.serviceName = service.name;
+      const warning = jobWarning(service);
+      if (warning) warnings.push(warning);
     }
 
     // Material.
@@ -806,70 +968,131 @@ export class AssistantResolverService {
       }
     }
 
-    // Cantidad y unidad.
+    // Cantidad y unidad. Una línea de inventario va siempre en la unidad del catálogo: lo
+    // dictado en otra unidad de la misma magnitud se convierte; si no se puede, se bloquea.
     const quantity = overrides.quantity ?? input.quantity ?? null;
-    if (quantity === null || !(quantity > 0))
-      doubts.push({ field: 'quantity', kind: 'MISSING' });
-    else resolved.quantity = formatQuantity(quantity);
+    const hasQuantity = quantity !== null && quantity > 0;
+    if (!hasQuantity) doubts.push({ field: 'quantity', kind: 'MISSING' });
 
-    const dictated = canonicalUnit(overrides.unit ?? input.unit);
+    const dictated = canonicalUnit(input.unit);
     const catalog = canonicalUnit(materialUnit);
-    if (overrides.unit) {
-      resolved.unit = overrides.unit;
-      resolved.unitConfirmed = true;
-    } else if (dictated && catalog && dictated !== catalog) {
-      resolved.unit = dictated;
-      doubts.push({
-        field: 'unit',
-        kind: 'MULTIPLE',
-        options: [
-          { id: catalog, label: `${catalog} (unidad del material)` },
-          { id: dictated, label: `${dictated} (la que dijiste)` },
-        ],
-      });
+    const isInventory = typeof resolved.inventoryItemId === 'string';
+    let finalQuantity = hasQuantity ? quantity : null;
+    if (!isInventory) {
+      if (overrides.unit) {
+        resolved.unit = overrides.unit;
+        resolved.unitConfirmed = true;
+      } else {
+        resolved.unit = dictated ?? catalog ?? materialUnit ?? null;
+      }
     } else {
-      resolved.unit = dictated ?? catalog ?? materialUnit ?? null;
+      resolved.unit = catalog ?? materialUnit ?? null;
+      const edited = overrides.quantity !== undefined;
+      if (dictated && dictated !== catalog && !edited) {
+        const unitLabel = materialUnit?.trim() || 'sin unidad';
+        const asked = `${hasQuantity ? `${spanishNumber(quantity)} ` : ''}${dictated}`;
+        const blockedBy = (detail: string) =>
+          blockedOutcome(
+            `Este material se cuenta en ${unitLabel}: ${detail}. Díctalo en ${unitLabel}.`,
+            resolved,
+          );
+        const probe: UnitConversion = catalog
+          ? convertQuantity(hasQuantity ? quantity : 1, dictated, catalog)
+          : { ok: false, quantity: null, reason: 'MAGNITUDE' };
+        if (!probe.ok && probe.reason === 'MAGNITUDE')
+          return blockedBy(`no se puede pasar ${asked}`);
+        if (!probe.ok && probe.reason === 'RANGE')
+          return blockedBy(
+            `${asked} pasa de 9.999 ${unitLabel}, el máximo de una línea`,
+          );
+        if (!probe.ok)
+          return blockedBy(
+            `no se puede pasar ${asked} sin perder precisión (máximo 3 decimales)`,
+          );
+        if (hasQuantity) {
+          finalQuantity = probe.quantity;
+          resolved.spokenQuantity = formatQuantity(quantity);
+          resolved.spokenUnit = dictated;
+        }
+      }
     }
+    if (finalQuantity !== null)
+      resolved.quantity = formatQuantity(finalQuantity);
+    if (overrides.quantity !== undefined) resolved.quantityEdited = true;
 
     return {
       status: this.status(doubts),
       blockedReason: null,
       resolved,
       doubts,
-      warnings: [],
+      warnings,
     };
   }
 
+  /**
+   * Vehículos del taller que encajan con la matrícula dictada. Con matrícula completa se busca
+   * en BD por sus tramos (la guardada puede llevar espacios o guiones, y no tiene por qué ser
+   * española) y se confirma comparando normalizados los dos lados. La búsqueda parcial por
+   * dígitos queda solo para cuando únicamente se dictan dígitos.
+   */
   private async findVehicles(
     tenantId: string,
     hints: ClockStartHints,
   ): Promise<{ vehicles: VehicleCandidate[]; partial: boolean }> {
     const plate = hints.plateHint ?? null;
-    const digits = plate
-      ? (/\d{4}/.exec(normalizePlate(plate))?.[0] ?? null)
-      : (hints.digitsHint ?? null);
-    if (!digits) return { vehicles: [], partial: !plate };
+    const insensitive = 'insensitive' as const;
+    let where: Prisma.VehicleWhereInput;
+    if (plate) {
+      const keys = plateSearchKeys(plate);
+      if (keys.length === 0) return { vehicles: [], partial: false };
+      where = {
+        OR: keys.map((k) => ({
+          plate: { contains: k, mode: insensitive },
+        })),
+      };
+    } else {
+      const digits = hints.digitsHint ?? null;
+      if (!digits) return { vehicles: [], partial: true };
+      where = { plate: { contains: digits, mode: insensitive } };
+    }
     const rows = (await this.prisma.vehicle.findMany({
-      where: TenantPrisma.where(tenantId, {
-        plate: { contains: digits, mode: 'insensitive' },
-      }),
-      select: {
-        id: true,
-        plate: true,
-        brand: true,
-        model: true,
-        customerId: true,
-      },
-      take: MAX_VEHICLE_CANDIDATES,
+      where: TenantPrisma.where(tenantId, where),
+      select: VEHICLE_SELECT,
+      take: plate ? MAX_PLATE_CANDIDATES : MAX_VEHICLE_CANDIDATES,
     })) as VehicleCandidate[];
-    // Se compara normalizando los dos lados.
     return {
       vehicles: plate ? rows.filter((v) => platesEqual(v.plate, plate)) : rows,
       partial: !plate,
     };
   }
 
-  /** `CREATE_WORK_ORDER`: vehículo del taller (sin él, bloqueada), trabajos con minutos y aviso si ya hay OT abierta. */
+  /** OT abierta con esa matrícula temporal (la guardada puede llevar espacios o guiones). */
+  private async openWorkOrderByPlateText(
+    tenantId: string,
+    plate: string,
+  ): Promise<{ internalNumber: string } | undefined> {
+    const keys = plateSearchKeys(plate);
+    if (keys.length === 0) return undefined;
+    const rows = (await this.prisma.workOrder.findMany({
+      where: TenantPrisma.where(tenantId, {
+        ...OPEN_WORK_ORDER_WHERE,
+        vehicleId: null,
+        OR: keys.map((k) => ({
+          vehiclePlateText: { contains: k, mode: 'insensitive' },
+        })),
+      }),
+      select: { internalNumber: true, vehiclePlateText: true },
+      orderBy: { createdAt: 'desc' },
+      take: MAX_PLATE_CANDIDATES,
+    })) as { internalNumber: string; vehiclePlateText: string | null }[];
+    return rows.find((w) => platesEqual(w.vehiclePlateText, plate));
+  }
+
+  /**
+   * `CREATE_WORK_ORDER`: vehículo del taller o matrícula temporal, trabajos con minutos (pueden
+   * faltar: el backend crea el «Servicio» de 0 minutos) y aviso si ya hay OT abierta.
+   * Nunca bloquea por un vehículo sin dar de alta (D-139).
+   */
   async resolveCreateWorkOrder(
     tenantId: string,
     _actor: ActorContext,
@@ -883,29 +1106,43 @@ export class AssistantResolverService {
 
     let vehicle: VehicleCandidate | undefined;
     let partialMatch = false;
+    /** Matrícula para una OT sin vehículo del taller. */
+    let tempPlate: string | undefined;
+    let searchHints: ClockStartHints | null = null;
+
     if (overrides.vehicleId) {
       vehicle = (await this.prisma.vehicle.findFirst({
         where: TenantPrisma.where(tenantId, { id: overrides.vehicleId }),
-        select: {
-          id: true,
-          plate: true,
-          brand: true,
-          model: true,
-          customerId: true,
-        },
+        select: VEHICLE_SELECT,
       })) as VehicleCandidate | undefined;
       if (!vehicle)
         throw new BadRequestException('El vehículo indicado no existe');
-    } else if (!input.plateHint && !input.digitsHint) {
-      doubts.push({ field: 'vehicleId', kind: 'MISSING' });
+    } else if (overrides.vehiclePlateText !== undefined) {
+      const typed = cleanPlateText(overrides.vehiclePlateText);
+      if (!typed)
+        throw new BadRequestException(
+          'La matrícula debe tener de 2 a 20 caracteres, con al menos 2 letras o números',
+        );
+      searchHints = { plateHint: typed };
+      tempPlate = typed;
+    } else if (input.plateHint || input.digitsHint) {
+      searchHints = input;
+      if (input.plateHint) tempPlate = formatPlate(input.plateHint);
     } else {
-      const { vehicles, partial } = await this.findVehicles(tenantId, input);
-      if (vehicles.length === 0)
-        return blockedOutcome('Da de alta el vehículo primero');
+      doubts.push({ field: 'vehicleId', kind: 'MISSING' });
+    }
+
+    if (searchHints) {
+      const { vehicles, partial } = await this.findVehicles(
+        tenantId,
+        searchHints,
+      );
       if (vehicles.length === 1) {
         vehicle = vehicles[0];
         partialMatch = partial;
-      } else {
+        tempPlate = undefined;
+      } else if (vehicles.length > 1) {
+        tempPlate = undefined;
         doubts.push({
           field: 'vehicleId',
           kind: 'MULTIPLE',
@@ -913,6 +1150,9 @@ export class AssistantResolverService {
             .slice(0, MAX_OPTIONS)
             .map((v) => ({ id: v.id, label: vehicleLabel(v) })),
         });
+      } else if (!tempPlate) {
+        // Solo dígitos y ninguna coincidencia: no hay matrícula que guardar.
+        doubts.push({ field: 'vehicleId', kind: 'MISSING' });
       }
     }
 
@@ -924,10 +1164,7 @@ export class AssistantResolverService {
       const open = await this.prisma.workOrder.findFirst({
         where: TenantPrisma.where(tenantId, {
           vehicleId: vehicle.id,
-          status: {
-            notIn: [WorkOrderStatus.DELIVERED, WorkOrderStatus.CANCELLED],
-          },
-          invoicedAt: null,
+          ...OPEN_WORK_ORDER_WHERE,
         }),
         select: { internalNumber: true },
       });
@@ -935,9 +1172,28 @@ export class AssistantResolverService {
         warnings.push(
           `La ${formatPlate(vehicle.plate)} ya tiene una OT abierta (OT ${open.internalNumber})`,
         );
+    } else if (tempPlate) {
+      resolved.vehiclePlateText = tempPlate;
+      warnings.push(
+        `La matrícula ${tempPlate} no está dada de alta: la OT se creará con matrícula temporal`,
+      );
+      const open = await this.openWorkOrderByPlateText(tenantId, tempPlate);
+      if (open)
+        warnings.push(
+          `La ${tempPlate} ya tiene una OT abierta (OT ${open.internalNumber})`,
+        );
+    }
+    if (!vehicle) {
+      // Contacto temporal: solo sin vehículo (con vehículo, el cliente es el del vehículo).
+      const name = overrides.customerContactName?.trim();
+      const phone = overrides.customerContactPhone?.trim();
+      if (name) resolved.customerContactName = name.slice(0, CONTACT_NAME_MAX);
+      if (phone)
+        resolved.customerContactPhone = phone.slice(0, CONTACT_PHONE_MAX);
     }
 
     // Trabajos: los minutos son los dictados, o los de la plantilla que encaje; si no, duda.
+    // Sin trabajos se permite: el backend crea el «Servicio» de 0 minutos.
     const jobs = overrides.jobs
       ? overrides.jobs.map((j) => ({
           name: j.name,
@@ -961,7 +1217,6 @@ export class AssistantResolverService {
         ...(template ? { serviceTemplateId: template.id } : {}),
       };
     });
-    if (services.length === 0) doubts.push({ field: 'jobs', kind: 'MISSING' });
     resolved.services = services;
     if (overrides.jobs) resolved.jobsEdited = true;
     if (input.note) resolved.notes = input.note;
@@ -988,10 +1243,12 @@ export class AssistantResolverService {
   ): Promise<ResolutionOutcome> {
     const provided = Object.entries(patch).filter(([, v]) => v !== undefined);
     if (action.type === 'CLOCK_START') {
-      if (patch.timeEntryId !== undefined)
-        throw new BadRequestException(
-          'Ese campo no se puede corregir en esta acción',
-        );
+      assertPatchFields(patch, [
+        'workOrderId',
+        'workOrderServiceId',
+        'workOrderServiceLaborId',
+        'notes',
+      ]);
       const prev = action.resolved;
       const prevWo = str(prev.workOrderId);
       const prevService = str(prev.workOrderServiceId);
@@ -1007,11 +1264,12 @@ export class AssistantResolverService {
           (woChanged || serviceChanged
             ? undefined
             : str(prev.workOrderServiceLaborId)),
+        notes: patch.notes ?? text(prev.notes),
       };
       return this.resolveClockStart(
         tenantId,
         actor,
-        action.input as ClockStartHints,
+        action.input as ClockStartHints & { notes?: string | null },
         { contextWorkOrderId, overrides },
       );
     }
@@ -1058,6 +1316,8 @@ export class AssistantResolverService {
       'serviceId',
       'newServiceName',
       'minutes',
+      'rateSnapshot',
+      'note',
     ]);
     const prev = action.resolved;
     const prevWo = str(prev.workOrderId);
@@ -1072,6 +1332,14 @@ export class AssistantResolverService {
         : (patch.newServiceName ??
           (woChanged ? undefined : str(prev.newServiceName))),
       minutes: patch.minutes ?? num(prev.minutes),
+      note: patch.note ?? text(prev.note),
+      // Una tarifa elegida a mano se conserva; la automática se recalcula con el trabajo.
+      rateSnapshot:
+        patch.rateSnapshot !== undefined
+          ? patch.rateSnapshot
+          : prev.rateSource === 'MANUAL'
+            ? (str(prev.rateSnapshot) ?? null)
+            : undefined,
     };
     return this.resolveAddLabor(tenantId, actor, action.input as LaborInput, {
       contextWorkOrderId,
@@ -1102,10 +1370,16 @@ export class AssistantResolverService {
     const placeholder =
       patch.isPlaceholder ??
       (patch.inventoryItemId ? false : prev.isPlaceholder === true);
+    // La unidad solo se corrige en un placeholder: una línea de inventario va en la del catálogo.
+    if (patch.unit !== undefined && !placeholder)
+      throw new BadRequestException(
+        'La unidad la fija el material: dicta la cantidad en su unidad',
+      );
+    const keptService =
+      prev.noService === true ? NO_SERVICE_ID : str(prev.serviceId);
     const overrides: AssistantResolvedPatch = {
       workOrderId: patch.workOrderId ?? prevWo,
-      serviceId:
-        patch.serviceId ?? (woChanged ? undefined : str(prev.serviceId)),
+      serviceId: patch.serviceId ?? (woChanged ? undefined : keptService),
       inventoryItemId: placeholder
         ? undefined
         : (patch.inventoryItemId ?? str(prev.inventoryItemId)),
@@ -1113,10 +1387,14 @@ export class AssistantResolverService {
       placeholderLabel: placeholder
         ? (patch.placeholderLabel ?? str(prev.placeholderLabel))
         : undefined,
-      quantity: patch.quantity ?? num(prev.quantity),
-      unit:
-        patch.unit ??
-        (prev.unitConfirmed === true ? str(prev.unit) : undefined),
+      // Solo se conserva la cantidad tecleada: la dictada se recalcula (y reconvierte) del input.
+      quantity:
+        patch.quantity ??
+        (prev.quantityEdited === true ? num(prev.quantity) : undefined),
+      unit: placeholder
+        ? (patch.unit ??
+          (prev.unitConfirmed === true ? str(prev.unit) : undefined))
+        : undefined,
     };
     return this.resolveAddMaterial(
       tenantId,
@@ -1132,21 +1410,42 @@ export class AssistantResolverService {
     action: AssistantActionV1,
     patch: AssistantResolvedPatch,
   ) {
-    assertPatchFields(patch, ['vehicleId', 'jobs']);
+    assertPatchFields(patch, [
+      'vehicleId',
+      'vehiclePlateText',
+      'customerContactName',
+      'customerContactPhone',
+      'jobs',
+    ]);
+    if (patch.vehicleId !== undefined && patch.vehiclePlateText !== undefined)
+      throw new BadRequestException(
+        'Indica el vehículo o una matrícula temporal, no las dos cosas',
+      );
+    const prev = action.resolved;
+    // Lo editado a mano se conserva, aunque quede vacío: sin trabajos es válido.
     const edited =
-      action.resolved.jobsEdited === true &&
-      Array.isArray(action.resolved.services)
-        ? (action.resolved.services as Record<string, unknown>[]).flatMap(
-            (j) =>
-              typeof j.name === 'string' &&
-              typeof j.estimatedMinutes === 'number'
-                ? [{ name: j.name, estimatedMinutes: j.estimatedMinutes }]
-                : [],
+      prev.jobsEdited === true && Array.isArray(prev.services)
+        ? (prev.services as Record<string, unknown>[]).flatMap((j) =>
+            typeof j.name === 'string' && typeof j.estimatedMinutes === 'number'
+              ? [{ name: j.name, estimatedMinutes: j.estimatedMinutes }]
+              : [],
           )
         : undefined;
+    // Elegir vehículo quita la matrícula temporal y teclear una matrícula quita el vehículo.
     const overrides: AssistantResolvedPatch = {
-      vehicleId: patch.vehicleId ?? str(action.resolved.vehicleId),
-      jobs: patch.jobs ?? (edited?.length ? edited : undefined),
+      vehicleId:
+        patch.vehiclePlateText !== undefined
+          ? undefined
+          : (patch.vehicleId ?? str(prev.vehicleId)),
+      vehiclePlateText:
+        patch.vehicleId !== undefined
+          ? undefined
+          : (patch.vehiclePlateText ?? str(prev.vehiclePlateText)),
+      customerContactName:
+        patch.customerContactName ?? text(prev.customerContactName),
+      customerContactPhone:
+        patch.customerContactPhone ?? text(prev.customerContactPhone),
+      jobs: patch.jobs ?? edited,
     };
     return this.resolveCreateWorkOrder(
       tenantId,
@@ -1226,8 +1525,12 @@ export class AssistantResolverService {
     error?: string;
   } {
     const isMechanic = actor.role === Role.MECHANIC;
+    // Un MECHANIC solo ficha en labores asignadas a él (`startOwn` rechaza las demás);
+    // ADMIN y SUPERADMIN ven todas las del trabajo.
     const mineOf = (s: ServiceCandidate) =>
-      s.labors.filter((l) => l.mechanicId === actor.userId);
+      isMechanic
+        ? s.labors.filter((l) => l.mechanicId === actor.userId)
+        : s.labors;
 
     // Elección explícita (PATCH): se valida contra los candidatos de la OT.
     if (overrides.workOrderServiceLaborId) {

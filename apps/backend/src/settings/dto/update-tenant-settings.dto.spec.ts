@@ -29,4 +29,27 @@ describe('UpdateTenantSettingsDto', () => {
     expect(errors[0].property).toBe(field);
     expect(errors[0].constraints?.matches).toBeDefined();
   });
+
+  it.each([0, 45, 45.5, 45.25, 9999.99, null])(
+    'accepts defaultLaborRate %p',
+    async (value) => {
+      const dto = new UpdateTenantSettingsDto();
+      dto.defaultLaborRate = value;
+
+      await expect(validate(dto)).resolves.toHaveLength(0);
+    },
+  );
+
+  it.each([-1, 45.123, 10000, Number.NaN])(
+    'rejects defaultLaborRate %p',
+    async (value) => {
+      const dto = new UpdateTenantSettingsDto();
+      dto.defaultLaborRate = value;
+
+      const errors = await validate(dto);
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0].property).toBe('defaultLaborRate');
+    },
+  );
 });

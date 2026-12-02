@@ -500,3 +500,28 @@ export function formatPlate(plate: string): string {
   if (old) return `${old[1]} ${old[2]} ${old[3]}`;
   return p;
 }
+
+/** Tramos de solo letras o solo dígitos de una matrícula normalizada ("AB123CD" → AB, 123, CD). */
+export function plateRuns(value: string | null | undefined): string[] {
+  return normalizePlate(value).match(/[A-Z]+|\d+/g) ?? [];
+}
+
+/**
+ * Tramos con los que buscar en BD una matrícula completa que puede estar guardada con espacios
+ * o guiones ("B MW 123", "AB-123-CD"): el tramo de dígitos más largo si tiene 3 o más (es el
+ * más selectivo y los separadores casi nunca lo parten); si no, los tramos de 2 o más
+ * caracteres (el de dígitos y el de letras más largos) y, como último recurso, el más largo.
+ * El resultado es un OR de `contains`: quien lo use debe filtrar después con `platesEqual`.
+ */
+export function plateSearchKeys(plate: string | null | undefined): string[] {
+  const runs = plateRuns(plate);
+  const longest = (list: string[]) =>
+    list.reduce((best, r) => (r.length > best.length ? r : best), '');
+  const digits = longest(runs.filter((r) => /^\d/.test(r)));
+  const letters = longest(runs.filter((r) => /^[A-Z]/.test(r)));
+  if (digits.length >= 3) return [digits];
+  const keys = [...new Set([digits, letters].filter((k) => k.length >= 2))];
+  if (keys.length > 0) return keys;
+  const any = longest(runs);
+  return any ? [any] : [];
+}

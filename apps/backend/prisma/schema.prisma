@@ -615,6 +615,8 @@ model TenantSettings {
   companyEmail      String?
   companyLogoUrl    String?
   defaultIvaPercent Decimal @default(21.00) @db.Decimal(5, 2)
+  /// Tarifa de mano de obra (€/h) que se propone cuando ni la plantilla ni el usuario aportan una.
+  defaultLaborRate  Decimal? @db.Decimal(12, 2)
   invoiceFooterText String?
 
   createdAt DateTime @default(now())

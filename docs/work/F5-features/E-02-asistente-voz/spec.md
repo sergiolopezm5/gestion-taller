@@ -91,29 +91,32 @@ Orden: **normalizar → tokenizar → interpretar → reinyectar → resolver lo
 **Matrícula**
 - Normalizador determinista antes de nada: números dichos ("uno dos tres cuatro", "mil doscientos treinta y cuatro"), letras deletreadas ("be ce de", "be de Barcelona") → `1234BCD`. Formatos: actual (`0000 BBB`, sin vocales, Ñ ni Q) y provincial antiguo (`M-1234-AB`), los mismos que `PLATE` de `job-text.ts`.
 - Se compara normalizando **los dos lados** (mayúsculas, sin espacios ni guiones) contra `Vehicle.plate` y, para OT sin vehículo, `WorkOrder.vehiclePlateText`.
+- Matrícula completa (también extranjeras, ciclomotores o históricas sin 4 dígitos seguidos): se busca por sus tramos de letras y dígitos y se filtra comparando la matrícula normalizada completa (T-0022). Dictada, el normalizador solo reconoce los formatos españoles; las demás se escriben o se eligen en la tarjeta.
 - Solo dígitos ("la del 1234"): se buscan vehículos con OT abierta cuya matrícula contenga esos dígitos. Uno solo → se propone **marcado como coincidencia parcial** (la tarjeta lo resalta). Varios → duda.
 - Con la OT fijada por el botón de la ficha, no hace falta matrícula; si se dicta otra distinta, duda: "¿la OT abierta o la 1234 BCD?".
 
 **OT**
-- OT abierta = `status` distinto de `DELIVERED` y `CANCELLED` y `invoicedAt` nulo.
-- Ninguna → `CLOCK_START`, `ADD_LABOR` y `ADD_MATERIAL` bloqueadas ("La 1234 BCD no tiene OT abierta"). Varias → duda con selector (número interno, fecha, título).
-- `CREATE_WORK_ORDER`: necesita un `Vehicle` del tenant (el alta de vehículo queda fuera). Sin vehículo → bloqueada con "Da de alta el vehículo primero" y enlace. Si ya tiene una OT abierta → aviso, no bloqueo. `customerId` sale del vehículo.
+- OT abierta = `invoicedAt` nulo y `status` distinto de `CANCELLED`; si está `DONE` o `DELIVERED`, aviso sin bloqueo (T-0022, criterio único en `work-orders/lib/work-order-status.ts`, ver `architecture/backend.md`).
+- Ninguna → `CLOCK_START`, `ADD_LABOR` y `ADD_MATERIAL` bloqueadas ("La 1234 BCD no tiene OT abierta"). Varias → duda con selector (número interno, fecha, título) y buscador (`GET /assistant/lookup/work-orders`, con límite y paginación).
+- `CREATE_WORK_ORDER` (D-139): matrícula del tenant → ese vehículo y su cliente. Matrícula que no existe → OT con matrícula temporal (`vehiclePlateText`) y contacto temporal tecleado en la tarjeta, como el formulario manual. Sin matrícula → duda con buscador de vehículos (`GET /assistant/lookup/vehicles`, R, A y SA) o matrícula temporal. Sin trabajos → el backend crea el «Servicio» de 0 minutos. Si ya tiene una OT abierta → aviso, no bloqueo. Cada trabajo enlaza su `ServiceTemplate` si la hay.
 
 **Trabajo (fichaje)**
 - Candidatos: `WorkOrderService` de la OT con estado `DRAFT` o `IN_PROGRESS`.
 - Se elige solo si hay un único trabajo pendiente, o una única labor `PENDING`/`IN_PROGRESS` asignada al autor (y entonces también se envía `workOrderServiceLaborId`). Si no, duda.
-- Si el autor es MECHANIC, solo se ofrecen labores asignadas a él o sin asignar a otro (misma regla que `startOwn`). OT en `WAITING_PARTS` con labor → bloqueada con el motivo de `startOwn`.
+- Si el autor es MECHANIC, solo se ofrecen las labores asignadas a él (misma regla que `startOwn`, que rechaza a un mecánico en una labor sin asignar). ADMIN y SUPERADMIN ven todas las labores del trabajo (T-0022). OT en `WAITING_PARTS` con labor → bloqueada con el motivo de `startOwn`.
 - Si el autor ya tiene un fichaje activo, la tarjeta lo dice: "Se parará el fichaje de la 5678 FGH" (`startOwn` hace `autoStopRunning`).
 
 **Trabajo (mano de obra)**
-- La pista (`jobHint`, p. ej. "embrague") se compara con los trabajos de la OT con `jobTokens`/`jobSimilarity`. Coincidencia clara (un candidato por encima del umbral) → ese trabajo. Varios → duda. Ninguno → se propone **crear el trabajo** con ese nombre, enlazado a la `ServiceTemplate` que encaje por `normalizeJobName`, si la hay.
+- La pista (`jobHint`, p. ej. "embrague") se compara con los trabajos de la OT con `jobTokens`/`jobSimilarity`. Coincidencia clara (un candidato por encima del umbral) → ese trabajo. Varios → duda. Ninguno → se propone **crear el trabajo** con ese nombre, enlazado a la `ServiceTemplate` que encaje por `normalizeJobName`, si la hay. Se admiten trabajos en cualquier estado, con aviso si está terminado o cancelado (T-0022).
+- Tarifa (T-0022): la de la plantilla del trabajo (primera labor con tarifa); si no, la tarifa por defecto del taller (`TenantSettings.defaultLaborRate`); si no, la línea queda sin importe y la tarjeta lo avisa y deja teclearla. La nota dictada va a la descripción de la labor.
 - Minutos: los que se dictan, convertidos ("hora y media" → 90). Rango 1 a 2.400. A qué campo van (`billedMinutes`, `estimatedMinutes` o ambos): **pregunta abierta** (recomendación en "Preguntas").
 
 **Material**
 - La pista (`query`, p. ej. "aceite 5W30") se busca en `Material` del tenant activo (`name`, `nameNormalized`, `sku`, `ean`, `manufacturerRef`, `brand`).
 - Una coincidencia clara con `InventoryItem` → línea de inventario (`inventoryItemId`). Varias → duda con los 5 mejores. Ninguna → **placeholder** (`isPlaceholder: true`, `placeholderLabel` = la pista), que entra en el circuito de compras como hoy.
 - Material sin `InventoryItem`: placeholder con el nombre del material (el DTO actual solo admite `inventoryItemId`; ver "Preguntas").
-- Cantidad y unidad normalizadas (`ud`, `L`, `ml`, `kg`, `g`, `m`). Si la unidad dicha no encaja con `Material.unit` → duda.
+- Cantidad y unidad normalizadas (`ud`, `L`, `cl`, `ml`, `kg`, `g`, `m`, `cm`, `mm`). Si la unidad dicha no es la de `Material.unit`, se convierte la cantidad dentro de la misma magnitud (volumen, masa, longitud) y la tarjeta enseña la conversión («500 ml → 0,5 L»); sin conversión exacta posible → bloqueada con motivo (T-0022). Al aplicar, si la unidad del catálogo cambió, la acción falla.
+- Trabajo: pista con una coincidencia → ese; empate, o varios trabajos sin pista → duda con la opción «Sin trabajo concreto»; un único trabajo sin pista → se elige solo.
 - Precios y efecto en stock: los que pone el servicio al crear la línea a mano.
 
 **Mecánico por nombre**: fuera de v1 (fichar a otro está fuera). El LLM no recibe nombres de usuarios.

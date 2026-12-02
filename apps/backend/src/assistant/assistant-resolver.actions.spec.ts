@@ -217,12 +217,24 @@ describe('resolveAddLabor', () => {
     expect(out.doubts).toEqual([{ field: 'minutes', kind: 'MISSING' }]);
   });
 
-  it('los trabajos cerrados o de otra OT no cuentan', async () => {
+  it('un trabajo terminado sí cuenta (con aviso); el de otra OT no', async () => {
     const { db, resolver } = build();
     db.services.push(
       { ...svc('s-1', T1, 'wo-1', 'Embrague'), status: 'DONE' },
       svc('s-2', T1, 'wo-2', 'Embrague'),
     );
+    const out = await resolver.resolveAddLabor(
+      T1,
+      A,
+      labor({ jobHint: 'embrague', minutes: 10 }),
+    );
+    expect(out.resolved.serviceId).toBe('s-1');
+    expect(out.warnings).toEqual(['El trabajo «Embrague» está terminado']);
+  });
+
+  it('sin trabajos en la OT de otro taller: trabajo nuevo', async () => {
+    const { db, resolver } = build();
+    db.services.push(svc('s-2', T1, 'wo-2', 'Embrague'));
     const out = await resolver.resolveAddLabor(
       T1,
       A,
@@ -442,7 +454,7 @@ describe('resolveAddMaterial', () => {
     expect(out.resolved.isPlaceholder).toBe(true);
   });
 
-  it('unidad dicha incompatible con la del material → duda de unidad; compatible no', async () => {
+  it('unidad dicha de otra magnitud → BLOQUEADA con motivo (ya no hay duda de unidad); compatible no', async () => {
     const { db, resolver } = build();
     db.materials.push(mat('m-1', T1, 'Aceite 5W30', { unit: 'ud' }));
     const bad = await resolver.resolveAddMaterial(
@@ -450,17 +462,11 @@ describe('resolveAddMaterial', () => {
       A,
       material({ query: 'aceite 5W30', unit: 'L' }),
     );
-    expect(bad.status).toBe('NEEDS_INPUT');
-    expect(bad.doubts).toEqual([
-      {
-        field: 'unit',
-        kind: 'MULTIPLE',
-        options: [
-          { id: 'ud', label: 'ud (unidad del material)' },
-          { id: 'L', label: 'L (la que dijiste)' },
-        ],
-      },
-    ]);
+    expect(bad.status).toBe('BLOCKED');
+    expect(bad.doubts).toEqual([]);
+    expect(bad.blockedReason).toBe(
+      'Este material se cuenta en ud: no se puede pasar 4 L. Díctalo en ud.',
+    );
 
     db.materials[0].unit = 'litros';
     const ok = await resolver.resolveAddMaterial(
@@ -483,7 +489,7 @@ describe('resolveAddMaterial', () => {
     expect(out.resolved.unit).toBe('L');
   });
 
-  it('la pista de trabajo asigna el material a un trabajo solo si encaja claro', async () => {
+  it('la pista de trabajo asigna el material a un trabajo si encaja claro; si no, pregunta', async () => {
     const { db, resolver } = build();
     db.services.push(
       svc('s-1', T1, 'wo-1', 'Cambio de embrague'),
@@ -496,12 +502,16 @@ describe('resolveAddMaterial', () => {
       material({ query: 'kit embrague', jobHint: 'embrague', unit: null }),
     );
     expect(withJob.resolved.serviceId).toBe('s-1');
+    // Una pista que no encaja con ningún trabajo equivale a no darla: con varios, se pregunta.
     const noJob = await resolver.resolveAddMaterial(
       T1,
       A,
       material({ query: 'kit embrague', jobHint: 'carrocería', unit: null }),
     );
     expect(noJob.resolved.serviceId).toBeUndefined();
+    expect(noJob.doubts.map((d) => `${d.field}:${d.kind}`)).toEqual([
+      'serviceId:MISSING',
+    ]);
   });
 
   describe('corrección', () => {
@@ -621,14 +631,17 @@ describe('resolveCreateWorkOrder', () => {
     db.expectAllScopedTo(T1);
   });
 
-  it('sin vehículo (o solo de otro taller) → BLOCKED "Da de alta el vehículo primero"', async () => {
+  it('sin vehículo (o solo de otro taller) → READY con matrícula temporal y aviso (D-139)', async () => {
     const { db, resolver } = build();
     db.vehicles.push(vehicle('veh-x', T2, '1234 BCD'));
     const out = await resolver.resolveCreateWorkOrder(T1, A, create({}));
-    expect(out).toMatchObject({
-      status: 'BLOCKED',
-      blockedReason: 'Da de alta el vehículo primero',
-    });
+    expect(out.status).toBe('READY');
+    expect(out.blockedReason).toBeNull();
+    expect(out.resolved.vehiclePlateText).toBe('1234 BCD');
+    expect(out.resolved.vehicleId).toBeUndefined();
+    expect(out.warnings).toContain(
+      'La matrícula 1234 BCD no está dada de alta: la OT se creará con matrícula temporal',
+    );
   });
 
   it('la matrícula se compara normalizando los dos lados', async () => {
@@ -687,7 +700,7 @@ describe('resolveCreateWorkOrder', () => {
     ]);
   });
 
-  it('una plantilla sin minutos no sirve; sin trabajos → duda MISSING de jobs', async () => {
+  it('una plantilla sin minutos no sirve; sin trabajos es válido (sin duda)', async () => {
     const { db, resolver } = build();
     db.vehicles.push(vehicle('veh-1', T1, '1234 BCD'));
     db.serviceTemplates.push({
@@ -708,7 +721,9 @@ describe('resolveCreateWorkOrder', () => {
       A,
       create({ jobs: [] }),
     );
-    expect(noJobs.doubts).toEqual([{ field: 'jobs', kind: 'MISSING' }]);
+    expect(noJobs.doubts).toEqual([]);
+    expect(noJobs.status).toBe('READY');
+    expect(noJobs.resolved.services).toEqual([]);
   });
 
   it('sin matrícula → duda MISSING de vehicleId', async () => {

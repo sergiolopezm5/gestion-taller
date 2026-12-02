@@ -61,6 +61,11 @@ export function canManageShopFloor(role: UserRole | null | undefined) {
   return hasRequiredRole(role, ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION"]);
 }
 
+/** Crear órdenes de trabajo (y, con el asistente, buscar vehículos para ellas). */
+export function canCreateWorkOrder(role: UserRole | null | undefined) {
+  return hasRequiredRole(role, ["SUPERADMIN", "ADMIN", "RECEPTIONIST"]);
+}
+
 export function canCreatePurchaseRequest(role: UserRole | null | undefined) {
   return isOperativeRole(role);
 }

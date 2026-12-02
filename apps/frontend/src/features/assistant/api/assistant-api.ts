@@ -5,6 +5,10 @@ import type {
   AssistantSettings,
   CreateAudioDraftInput,
   CreateTextDraftInput,
+  DraftListResponse,
+  ListDraftsParams,
+  RedictateAudioInput,
+  RedictateTextInput,
   SttTestResult,
   UpdateAssistantSettingsInput,
   UpdateDraftInput,
@@ -52,4 +56,39 @@ export function confirmDraftRequest(id: string) {
 
 export function discardDraftRequest(id: string) {
   return httpRequest<AssistantDraft>(`/assistant/drafts/${id}/discard`, { method: 'POST' })
+}
+
+/** "Volver a hablar" con texto (escrito o dictado del navegador). */
+export function redictateTextRequest(id: string, { revision, text, source }: RedictateTextInput) {
+  return httpRequest<AssistantDraft>(`/assistant/drafts/${id}/redictate`, {
+    method: 'POST',
+    body: { revision, text, source },
+  })
+}
+
+/** "Volver a hablar" con audio: multipart con `audio` y `revision`. */
+export function redictateAudioRequest(id: string, { revision, audio, fileName }: RedictateAudioInput) {
+  const form = new FormData()
+  form.append('audio', audio, fileName)
+  form.append('revision', String(revision))
+  return httpRequest<AssistantDraft>(`/assistant/drafts/${id}/redictate`, { method: 'POST', body: form })
+}
+
+export function listDraftsRequest({ scope, status, page, pageSize }: ListDraftsParams) {
+  const search = new URLSearchParams({ scope })
+  if (status) search.set('status', status)
+  if (page) search.set('page', String(page))
+  if (pageSize) search.set('pageSize', String(pageSize))
+  return httpRequest<DraftListResponse>(`/assistant/drafts?${search.toString()}`)
+}
+
+export function approveDraftRequest(id: string) {
+  return httpRequest<AssistantDraft>(`/assistant/drafts/${id}/approve`, { method: 'POST' })
+}
+
+export function rejectDraftRequest(id: string, reason?: string) {
+  return httpRequest<AssistantDraft>(`/assistant/drafts/${id}/reject`, {
+    method: 'POST',
+    body: reason ? { reason } : {},
+  })
 }

@@ -1,42 +1,54 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { discardDraftRequest, getDraftRequest } from '@/features/assistant/api/assistant-api'
 import { assistantErrorMessage } from '@/features/assistant/lib/assistant-errors'
 import { audioFileName } from '@/features/assistant/lib/audio-format'
+import { doubtPatch } from '@/features/assistant/lib/draft-edits'
 import { markPrivacySeen } from '@/features/assistant/lib/privacy'
-import type { AssistantDraft } from '@/features/assistant/model/types'
+import type { AssistantDraft, ResolvedPatch } from '@/features/assistant/model/types'
 import {
   useConfirmDraft,
   useCreateAudioDraft,
   useCreateTextDraft,
   useDiscardDraft,
-  useUpdateDraft,
+  useRedictateAudio,
+  useRedictateText,
 } from '@/features/assistant/hooks/use-assistant'
 import { useAudioRecorder, type RecordedAudio } from '@/features/assistant/hooks/use-audio-recorder'
 import { useBrowserDictation } from '@/features/assistant/hooks/use-browser-dictation'
+import { useDraftEditor } from '@/features/assistant/hooks/use-draft-editor'
 
-export type FlowPhase = 'capture' | 'review' | 'done'
+export type FlowPhase = 'loading' | 'capture' | 'redictate' | 'review' | 'done'
 
 /**
  * Estado del panel: captura (voz o texto) → borrador → resultado. Vive en el panel y se
- * reinicia en cada apertura (el panel se monta con otra `key`).
+ * reinicia en cada apertura (el panel se monta con otra `key`). Con `draftId` retoma un borrador
+ * abierto desde la bandeja: ese no se descarta al cerrar el panel (solo con «Descartar»).
  */
 export function useAssistantFlow({
   contextWorkOrderId,
+  draftId,
   onClose,
 }: {
   contextWorkOrderId: string | null
+  draftId: string | null
   onClose: () => void
 }) {
   const [text, setText] = useState('')
   const [dictated, setDictated] = useState(false)
   const [draft, setDraftState] = useState<AssistantDraft | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(Boolean(draftId))
+  const [correcting, setCorrecting] = useState(false)
+  const [resumed, setResumed] = useState(Boolean(draftId))
   const draftRef = useRef<AssistantDraft | null>(null)
+  const correctingRef = useRef(false)
+  const resumedRef = useRef(Boolean(draftId))
   const disposedRef = useRef(false)
 
   const createText = useCreateTextDraft()
   const createAudio = useCreateAudioDraft()
-  const updateDraft = useUpdateDraft()
+  const redictateText = useRedictateText()
+  const redictateAudio = useRedictateAudio()
   const confirmDraft = useConfirmDraft()
   const discardDraft = useDiscardDraft()
 
@@ -47,55 +59,114 @@ export function useAssistantFlow({
     setDraftState(next)
   }
 
-  /**
-   * Lanza una petición del flujo. `recoverId`: si falla con 409 o 404 se recarga ese borrador
-   * para no repetir la petición con una `revision` vieja.
-   */
-  async function run(action: () => Promise<AssistantDraft>, recoverId?: string) {
-    setError(null)
-    try {
-      const result = await action()
-      if (disposedRef.current) {
-        // Se cerró el panel con la petición en vuelo: no queda nadie para confirmarlo.
-        if (result.status === 'OPEN') void discardDraftRequest(result.id).catch(() => undefined)
-        return
-      }
-      setDraft(result)
+  function setCorrectingMode(next: boolean) {
+    correctingRef.current = next
+    setCorrecting(next)
+  }
+
+  const editor = useDraftEditor({
+    onDraft: (next) => {
+      setDraft(next)
       markPrivacySeen()
-    } catch (caught) {
-      if (disposedRef.current) return
-      setError(assistantErrorMessage(caught))
-      const status = (caught as { status?: unknown } | null)?.status
-      if (recoverId && (status === 409 || status === 404)) {
-        try {
-          const fresh = await getDraftRequest(recoverId)
-          if (!disposedRef.current) setDraft(fresh)
-        } catch {
-          if (!disposedRef.current) setDraft(null)
-        }
-      }
+    },
+    onGone: () => {
+      setCorrectingMode(false)
+      setDraft(null)
+    },
+    onError: setError,
+    isDisposed: () => disposedRef.current,
+  })
+
+  // Retomar un borrador de la bandeja.
+  useEffect(() => {
+    if (!draftId) return
+    let cancelled = false
+    getDraftRequest(draftId)
+      .then((loaded) => {
+        if (!cancelled) setDraft(loaded)
+      })
+      .catch((caught) => {
+        if (cancelled) return
+        setError(assistantErrorMessage(caught))
+        // Sin borrador retomado: lo que se cree desde aquí sí es del panel y se descarta al cerrar.
+        resumedRef.current = false
+        setResumed(false)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+    // Se carga una sola vez: el panel se monta de nuevo en cada apertura.
+  }, [draftId])
+
+  /** Crea un borrador; si el panel se cerró con la petición en vuelo, no queda nadie para confirmarlo. */
+  function create(action: () => Promise<AssistantDraft>) {
+    return editor.run(action, undefined, (result) => {
+      if (result.status === 'OPEN') void discardDraftRequest(result.id).catch(() => undefined)
+    })
+  }
+
+  /** «Volver a hablar»: con 409/404 se recarga el borrador y se sale del modo corrección. */
+  async function redictate(action: () => Promise<AssistantDraft>, id: string) {
+    const result = await editor.run(action, id)
+    if (result) {
+      setCorrectingMode(false)
+      setText('')
+      setDictated(false)
     }
   }
 
   const recorder = useAudioRecorder((audio: RecordedAudio) => {
-    void run(() =>
+    const current = draftRef.current
+    const fileName = audioFileName(audio.mimeType)
+    if (correctingRef.current && current) {
+      void redictate(
+        () =>
+          redictateAudio
+            .mutateAsync({ id: current.id, revision: current.revision, audio: audio.blob, fileName })
+            .finally(() => redictateAudio.reset()),
+        current.id,
+      )
+      return
+    }
+    void create(() =>
       createAudio
-        .mutateAsync({ audio: audio.blob, fileName: audioFileName(audio.mimeType), ...context })
+        .mutateAsync({ audio: audio.blob, fileName, ...context })
         // Que el audio no se quede en la caché de mutaciones.
         .finally(() => createAudio.reset()),
     )
   })
   const dictation = useBrowserDictation(setText)
 
-  const phase: FlowPhase = !draft ? 'capture' : draft.status === 'OPEN' ? 'review' : 'done'
-  const submitting = createText.isPending || createAudio.isPending
-  const busy = submitting || updateDraft.isPending || confirmDraft.isPending || discardDraft.isPending
+  const phase: FlowPhase = loading
+    ? 'loading'
+    : !draft
+      ? 'capture'
+      : correcting
+        ? 'redictate'
+        : draft.status === 'OPEN'
+          ? 'review'
+          : 'done'
+  const submitting =
+    createText.isPending || createAudio.isPending || redictateText.isPending || redictateAudio.isPending
+  const busy = submitting || editor.updating || confirmDraft.isPending || discardDraft.isPending
 
   function sendText() {
     const value = text.trim()
     if (!value || submitting) return
     dictation.cancel()
-    void run(() => createText.mutateAsync({ text: value, source: dictated ? 'VOICE_BROWSER' : 'TEXT', ...context }))
+    const source = dictated ? 'VOICE_BROWSER' : 'TEXT'
+    const current = draftRef.current
+    if (correctingRef.current && current) {
+      void redictate(
+        () => redictateText.mutateAsync({ id: current.id, revision: current.revision, text: value, source }),
+        current.id,
+      )
+      return
+    }
+    void create(() => createText.mutateAsync({ text: value, source, ...context }))
   }
 
   function startDictation() {
@@ -109,17 +180,20 @@ export function useAssistantFlow({
     void recorder.start()
   }
 
+  /** Corrige un campo del borrador (dudas y ediciones de las tarjetas). */
+  function patch(actionKey: string, resolved: ResolvedPatch) {
+    if (!draft || busy) return
+    void editor.patch(draft, actionKey, resolved)
+  }
+
   function resolveDoubt(actionKey: string, field: string, optionId: string) {
-    if (!draft) return
-    void run(() =>
-      updateDraft.mutateAsync({ id: draft.id, revision: draft.revision, actions: [{ key: actionKey, resolved: { [field]: optionId } }] }),
-      draft.id,
-    )
+    const resolved = doubtPatch(field, optionId)
+    if (resolved) patch(actionKey, resolved)
   }
 
   function confirm() {
     if (!draft || busy) return
-    void run(() => confirmDraft.mutateAsync(draft.id), draft.id)
+    void editor.run(() => confirmDraft.mutateAsync(draft.id), draft.id)
   }
 
   async function discard() {
@@ -136,6 +210,24 @@ export function useAssistantFlow({
     onClose()
   }
 
+  /** Empieza «Volver a hablar»: se corrige el borrador con una frase nueva. */
+  function startCorrecting() {
+    if (!draft || busy) return
+    setError(null)
+    setText('')
+    setDictated(false)
+    setCorrectingMode(true)
+  }
+
+  function cancelCorrecting() {
+    recorder.cancel()
+    dictation.cancel()
+    setError(null)
+    setText('')
+    setDictated(false)
+    setCorrectingMode(false)
+  }
+
   /** Vuelve a la captura con el texto dicho, para corregirlo y reenviarlo. */
   async function editAndRetry() {
     // Con acciones ya aplicadas, repetir la orden las duplicaría.
@@ -143,6 +235,8 @@ export function useAssistantFlow({
     const previous = draft
     setText(previous.transcript)
     setError(null)
+    resumedRef.current = false
+    setResumed(false)
     setDraft(null)
     try {
       await discardDraft.mutateAsync(previous.id)
@@ -152,24 +246,28 @@ export function useAssistantFlow({
   }
 
   function startOver() {
+    resumedRef.current = false
+    setResumed(false)
     setText('')
     setDictated(false)
     setError(null)
+    setCorrectingMode(false)
     setDraft(null)
   }
 
-  /** Al cerrar: suelta el micrófono y descarta lo que quedó sin confirmar. */
+  /** Al cerrar: suelta el micrófono y descarta lo que quedó sin confirmar (salvo un borrador retomado). */
   function dispose() {
     disposedRef.current = true
     recorder.cancel()
     dictation.cancel()
     const open = draftRef.current
-    if (open && open.status === 'OPEN') void discardDraftRequest(open.id).catch(() => undefined)
+    if (open && open.status === 'OPEN' && !resumedRef.current) void discardDraftRequest(open.id).catch(() => undefined)
   }
 
   return {
     phase,
     draft,
+    resumed,
     text,
     setText,
     error: error ?? recorder.error ?? dictation.error,
@@ -180,16 +278,19 @@ export function useAssistantFlow({
     },
     submitting,
     busy,
-    updating: updateDraft.isPending,
+    updating: editor.updating,
     confirming: confirmDraft.isPending,
     recorder,
     dictation,
     sendText,
     startDictation,
     startRecording,
+    patch,
     resolveDoubt,
     confirm,
     discard,
+    startCorrecting,
+    cancelCorrecting,
     editAndRetry,
     startOver,
     dispose,

@@ -20,6 +20,7 @@ Reglas: una feature no importa `components/` de otra salvo vía `shared/` (si do
 - **Claves de query: siempre `queryKeys` de `shared/api/query-keys.ts`**, también en `invalidateQueries` (hoy hay 72 literales: deuda).
 - Patrón objetivo: `features/<f>/hooks/use-<entidad>.ts` con `useQuery`/`useMutation`; componentes no llaman `useQuery` en línea (hoy sí en 60 ficheros: migrar al tocar).
 - Mutaciones: `onSuccess` → `invalidateQueries` del prefijo de la entidad. Optimista solo en drag & drop (workflow).
+- Borrador editable (asistente): `features/assistant/hooks/use-draft-editor.ts` envía solo lo cambiado, con la `revision` actual, al salir del campo o con Enter; recuperación en 409/404. Lo usan el panel y la bandeja.
 - Auth: `features/auth/model/auth-store.tsx` (Zustand), valida con `GET /me`. **No hay manejo global de 401** (deuda: limpiar token y redirigir a /login).
 
 ## Formularios

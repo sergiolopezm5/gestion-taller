@@ -21,7 +21,7 @@ export function DoubtPicker({
   if (options.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Falta indicar {what}. Descarta la orden y repítela con más detalle.
+        Falta indicar {what}. Usa «Volver a hablar» para decirlo.
       </p>
     )
   }

@@ -26,14 +26,14 @@ Objetivo: **toda la app se ve y se comporta igual**. Esta es la norma; el códig
 | Lista | Móvil: tarjetas `rounded-surface border bg-card shadow-card`; escritorio: tabla en `overflow-x-auto rounded-surface border bg-card`, cabecera `bg-muted/40` | `features/customers/components/customer-list.tsx` |
 | Detalle | `PageContainer` + `useMobileDetailTopbar` | `features/customers/pages/customer-detail-page.tsx` |
 | Formulario / alta / edición | `FormModal` (Drawer en móvil, Dialog en escritorio; footer Cancelar/Guardar; `errorMessage`) | 41 usos |
-| Panel lateral / detalle flotante | `AdaptiveDrawer` | work-order detail |
+| Panel lateral / detalle flotante | `AdaptiveDrawer`; panel sin formulario: `SidePanel` (`shared/ui/side-panel.tsx`; AdaptiveDrawer en móvil, Sheet en escritorio) | work-order detail; asistente |
 | Confirmación / aviso | `useAppAlert().confirm/alert` (tonos info/warning/danger/success) | — |
 | Carga / vacío / error | `LoadingState` / `EmptyState` / `ErrorState` de `shared/ui/states.tsx` | — |
 | Selector buscable con alta | `EntityPicker` | — |
 | Duración | `DurationInput` | — |
 | Ajustes | `SectionWithSubnavLayout` | `/settings/*` |
 | Crear desde móvil | intent `?create=<x>` (`shared/hooks/use-create-intent.ts`, `shared/config/create-actions.ts`). Con el asistente activo, el «+» va en el topbar móvil (`shared/ui/app-shell/create-action-button.tsx`) y el centro de la barra inferior es el micrófono; con el asistente desactivado, el «+» vuelve al centro | — |
-| Asistente de voz | Móvil: micrófono en el centro de la barra inferior. Escritorio: botón cta «Asistente» encima de «Inicio» en el sidebar (≥lg), sidebar móvil (md–lg) y botón en la cabecera de la OT. Panel: `AdaptiveDrawer` (móvil) / `Sheet` (escritorio) | `features/assistant/` | — |
+| Asistente de voz | Móvil: micrófono en el centro de la barra inferior. Escritorio: botón cta «Asistente» encima de «Inicio» en el sidebar (≥lg), sidebar móvil (md–lg) y botón en la cabecera de la OT. Panel: `SidePanel` (AdaptiveDrawer en móvil, Sheet en escritorio) | `features/assistant/` | — |
 
 Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg`. En móvil los modales son drawers inferiores.
 

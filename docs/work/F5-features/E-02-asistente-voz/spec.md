@@ -1,5 +1,7 @@
 # F-VOICE · Asistente de voz · evaluación y diseño
 
+> Ampliada el 2026-12-02 por D-139 a D-141: ver [ampliacion-paridad-y-citas.md](ampliacion-paridad-y-citas.md).
+
 > T-0017 · 2026-12-01 · Entrada: [brief.md](brief.md). Decisiones de partida: D-087 a D-091, más las **decisiones del usuario del 2026-12-01** (aprobación solo ADMIN, crear OT solo R/A/SA, Groq preseleccionado, 30 días, venta básica + feature de plan), que prevalecen sobre el brief y matizan D-088. ADR: [0005](../../../decisions/0005-asistente-voz.md).
 
 **Veredicto:** hacer ahora (F5, prioridad sobre el resto de la plataforma por D-090). Encaja en el alcance, no da permisos nuevos y reutiliza la IA, los fichajes y los servicios de la OT.

@@ -10,11 +10,12 @@ interface PanelState {
   open: boolean
   session: number
   contextWorkOrderId: string | null
+  draftId: string | null
 }
 
 /** Guarda si el panel está abierto y con qué OT. El panel se monta con una `key` nueva por apertura. */
 export function AssistantProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<PanelState>({ open: false, session: 0, contextWorkOrderId: null })
+  const [state, setState] = useState<PanelState>({ open: false, session: 0, contextWorkOrderId: null, draftId: null })
 
   const value = useMemo<AssistantPanelContextValue>(
     () => ({
@@ -24,6 +25,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           open: true,
           session: prev.session + 1,
           contextWorkOrderId: options?.contextWorkOrderId ?? null,
+          draftId: options?.draftId ?? null,
         })),
       close: () => setState((prev) => ({ ...prev, open: false })),
     }),
@@ -38,6 +40,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           key={state.session}
           open={state.open}
           contextWorkOrderId={state.contextWorkOrderId}
+          draftId={state.draftId}
           onClose={value.close}
         />
       ) : null}

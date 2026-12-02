@@ -24,10 +24,21 @@ export function CaptureStep({
   onNavigate: () => void
 }) {
   const recording = flow.recorder.status !== 'idle'
+  const correcting = flow.phase === 'redictate'
 
   return (
     <div className="space-y-4">
-      {hasContextOrder ? (
+      {correcting && flow.draft ? (
+        <div className="space-y-2 text-sm">
+          <p className="font-medium">Has dicho</p>
+          <p className="rounded-control border bg-muted/40 p-3">{flow.draft.transcript}</p>
+          <p className="text-muted-foreground">
+            Di solo lo que quieres cambiar, por ejemplo «son tres horas». Lo que ya has elegido se mantiene.
+          </p>
+        </div>
+      ) : null}
+
+      {hasContextOrder && !correcting ? (
         <p className="rounded-control border bg-muted/40 p-2 text-sm text-muted-foreground">
           Se usará la orden de trabajo que tienes abierta.
         </p>
@@ -46,7 +57,15 @@ export function CaptureStep({
       )}
 
       <div className="space-y-1.5">
-        <Label htmlFor="assistant-text">{environment.mode === 'text-only' ? 'Escribe la orden' : 'O escríbela'}</Label>
+        <Label htmlFor="assistant-text">
+          {correcting
+            ? environment.mode === 'text-only'
+              ? 'Escribe la corrección'
+              : 'O escríbela'
+            : environment.mode === 'text-only'
+              ? 'Escribe la orden'
+              : 'O escríbela'}
+        </Label>
         <Textarea
           id="assistant-text"
           value={flow.text}
@@ -54,7 +73,7 @@ export function CaptureStep({
           rows={3}
           readOnly={flow.dictation.listening}
           disabled={recording || flow.submitting}
-          placeholder="Ejemplo: empieza fichaje en la 1234 BCD"
+          placeholder={correcting ? 'Ejemplo: son tres horas' : 'Ejemplo: empieza fichaje en la 1234 BCD'}
           onChange={(event) => flow.setText(event.target.value)}
         />
         {flow.dictation.listening ? <p className="text-xs text-muted-foreground">Escuchando… habla con normalidad.</p> : null}
@@ -69,10 +88,13 @@ export function CaptureStep({
         </div>
       ) : null}
 
-      {flow.submitting ? <LoadingState label="Interpretando la orden…" /> : null}
+      {flow.submitting ? <LoadingState label={correcting ? 'Corrigiendo la orden…' : 'Interpretando la orden…'} /> : null}
       {flow.error ? <ErrorState message={flow.error} /> : null}
 
-      <PrivacyLink />
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <PrivacyLink />
+        {correcting ? null : <SettingsLinkButton link={{ to: '/asistente', label: 'Mis borradores' }} onNavigate={onNavigate} />}
+      </div>
     </div>
   )
 }

@@ -74,9 +74,12 @@ export interface DraftAction {
   type: ActionType
   status: ActionStatus
   blockedReason: string | null
+  input: Record<string, unknown>
   resolved: Record<string, unknown>
   doubts: ActionDoubt[]
   warnings: string[]
+  /** Lo que dejó la acción al aplicarse (`workOrderId` al crear una OT). */
+  result: Record<string, unknown> | null
   error: string | null
 }
 
@@ -90,6 +93,16 @@ export interface AssistantDraft {
   notice: string | null
   notUnderstood: string[]
   revision: number
+  authorUserId: string
+  authorRole: string
+  /** Solo en la lista y el detalle (nombre o email del autor); `null` en el resto de respuestas. */
+  authorName: string | null
+  /** OT principal sobre la que actúa el borrador. */
+  workOrderId: string | null
+  rejectReason: string | null
+  createdAt: string
+  appliedAt: string | null
+  expiresAt: string
 }
 
 export interface CreateTextDraftInput {
@@ -104,8 +117,62 @@ export interface CreateAudioDraftInput {
   contextWorkOrderId?: string
 }
 
+/** Corrección de `resolved` que admite el backend (`ResolvedPatchDto`); solo se manda lo cambiado. */
+export interface ResolvedPatch {
+  workOrderId?: string
+  workOrderServiceId?: string
+  workOrderServiceLaborId?: string
+  timeEntryId?: string
+  // ADD_LABOR
+  serviceId?: string
+  newServiceName?: string
+  minutes?: number
+  // ADD_MATERIAL
+  inventoryItemId?: string
+  isPlaceholder?: boolean
+  placeholderLabel?: string
+  quantity?: number
+  unit?: string
+  // CREATE_WORK_ORDER
+  vehicleId?: string
+  jobs?: PatchJob[]
+}
+
+export interface PatchJob {
+  name: string
+  estimatedMinutes: number
+}
+
 export interface UpdateDraftInput {
   revision: number
   transcript?: string
-  actions?: Array<{ key: string; resolved: Record<string, string> }>
+  actions?: Array<{ key: string; resolved: ResolvedPatch }>
+}
+
+export interface RedictateTextInput {
+  revision: number
+  text: string
+  source: 'TEXT' | 'VOICE_BROWSER'
+}
+
+export interface RedictateAudioInput {
+  revision: number
+  audio: Blob
+  fileName: string
+}
+
+export type DraftScope = 'mine' | 'approval'
+
+export interface ListDraftsParams {
+  scope: DraftScope
+  status?: DraftStatus
+  page?: number
+  pageSize?: number
+}
+
+export interface DraftListResponse {
+  items: AssistantDraft[]
+  total: number
+  page: number
+  pageSize: number
 }

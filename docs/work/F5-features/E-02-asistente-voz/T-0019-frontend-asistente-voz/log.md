@@ -55,3 +55,31 @@ Conclusiones:
 - Sin tests de frontend. Vitest aplazado a F2 (D-132).
 - `GET /assistant/settings` no devuelve el proveedor efectivo; se lee de capabilities.
 - Siguiente: T-0019b (borrador; afinar con `/nuevo-prompt T-0019b` antes de lanzarla).
+
+## T-0019b · Cierre (2026-12-02)
+
+**Resultado:** hecho — acciones con IA y bandeja de aprobación en el frontend del asistente. Modelo Opus 5.5 orquestando; agentes frontend, qa, Explore y feature-analyst. Móvil sin probar hasta HTTPS (T-0021).
+
+**Cambios**
+- `apps/backend/src/assistant/assistant-drafts.service.ts` — `authorName` en `GET /assistant/drafts` y `/:id`; null en el resto. Test en `assistant-drafts.lifecycle.spec.ts`.
+- `apps/frontend/src/features/assistant/components/` — tarjetas editables de MO, material (con «Pendiente de pedir» si es placeholder) y crear OT, y genérica para tipos desconocidos (sustituyen a `read-only-action-card`, borrada); `minutes-field`, `commit-input`, `jobs-editor`; botón según `capabilities.actions[tipo].mode` (fichaje siempre un toque); «Volver a hablar» (`POST /drafts/:id/redictate`).
+- `features/assistant/pages/assistant-inbox-page.tsx` — `/asistente` (Mis borradores) y `/asistente/por-aprobar` (ADMIN y SA, `RequireRole`): detalle para corregir, aprobar y rechazar con motivo.
+- `hooks/use-draft-editor.ts` — PATCH con recuperación en 409/404, compartido por panel y bandeja. `lib/draft-edits.ts` y `lib/draft-summary.ts` (lógica pura).
+- Shell: `shared/ui/side-panel.tsx` (`SidePanel`, sin formulario); entrada «Asistente» en `navigation.ts` y `sidebar.tsx` con contador de pendientes; `router.tsx`, `app-route-meta.ts`, `query-keys.ts` (`assistantDraftsAll`, `assistantDrafts`, `assistantPendingCount`, prefijos de OT).
+
+**Decisiones**
+- D-133 a D-141 en `decisions/LOG.md`. D-139 a D-141 salen de la revisión del usuario: ver `../E-02-asistente-voz/ampliacion-paridad-y-citas.md`.
+
+**Verificación**
+- Backend: `pnpm test -- assistant` 23 suites, 665 tests OK · `pnpm build` OK.
+- Frontend: `pnpm build` OK · `pnpm lint` 15 errores y 1 aviso previos, ninguno en lo tocado · grep de reglas de diseño limpio.
+- qa: LISTO. Corregido: selector de duda `workOrderId` faltaba en MO y material (crítico); `authorName` se perdía tras PATCH en el detalle; borrador huérfano al fallar la carga al retomar; refresco de la lista al cerrar el detalle.
+- Orquestador: «1.500» se leía como 1,5 (ahora pide coma decimal); se podía quitar un trabajo dejando la lista inválida (corregido).
+- Docker local desde cero y `voiceAi` activado en «Taller Demo». El usuario lo probó: el diseño funciona; su revisión dio la ampliación.
+
+**Pendiente / riesgos**
+- **Bug de unidades** (T-0018b, sin corregir): en líneas de inventario se ignora la unidad dictada («500 ml» acaba en 500 L). T-0022, con test. Corregir antes de publicar.
+- MO por voz sin tarifa (sin importe): T-0022.
+- Sin tests de frontend (Vitest a F2, D-132). Móvil sin probar hasta HTTPS (T-0021). Revisión de `security` en T-0020.
+- La transcripción cambió «Cita» por «Matrícula»: añadirlo al juego de frases de T-0020.
+- Siguiente: `/nuevo-prompt T-0022` y luego `/ejecutar T-0022`. Ampliación: T-0022 a T-0025; T-0026 (bug, fuera de E-02).

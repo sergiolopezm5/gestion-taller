@@ -75,6 +75,15 @@ type DraftInput =
 /** Estados de acción que ya no se tocan al confirmar o aprobar. */
 const SETTLED: AssistantActionStatus[] = ['APPLIED', 'REJECTED', 'BLOCKED'];
 
+/** Nombre del autor para la bandeja (solo datos del propio tenant: la fila ya se filtró por él). */
+const AUTHOR_INCLUDE = {
+  author: { select: { displayName: true, email: true } },
+} as const;
+
+type DraftWithAuthor = AssistantDraft & {
+  author?: { displayName: string | null; email: string | null } | null;
+};
+
 function isAdmin(role: Role) {
   return IMPLIED_ROLES[role].includes(Role.ADMIN);
 }
@@ -486,6 +495,7 @@ export class AssistantDraftsService {
     const [rows, total] = await Promise.all([
       this.prisma.assistantDraft.findMany({
         where,
+        include: AUTHOR_INCLUDE,
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
@@ -501,7 +511,9 @@ export class AssistantDraftsService {
   }
 
   async get(tenantId: string, actor: ActorContext, id: string) {
-    return this.toResponse(await this.findVisible(tenantId, actor, id));
+    return this.toResponse(
+      await this.findVisible(tenantId, actor, id, AUTHOR_INCLUDE),
+    );
   }
 
   /** Borrador vivo del taller; el autor o un administrador lo ven, el resto recibe 404. */
@@ -509,12 +521,14 @@ export class AssistantDraftsService {
     tenantId: string,
     actor: ActorContext,
     id: string,
-  ): Promise<AssistantDraft> {
+    include?: typeof AUTHOR_INCLUDE,
+  ): Promise<DraftWithAuthor> {
     const row = await this.prisma.assistantDraft.findFirst({
       where: TenantPrisma.where(tenantId, {
         id,
         expiresAt: { gt: new Date() },
       }),
+      ...(include ? { include } : {}),
     });
     if (!row || (row.authorUserId !== actor.userId && !isAdmin(actor.role))) {
       throw new NotFoundException('El borrador no existe');
@@ -985,7 +999,7 @@ export class AssistantDraftsService {
    * La fila con `notice` y `notUnderstood`. Se guardan al crear; solo un borrador antiguo
    * (de antes de guardarlos) sin acciones los deriva del texto, como hacía T-0018a.
    */
-  private toResponse(row: AssistantDraft) {
+  private toResponse(row: DraftWithAuthor) {
     const actions = this.readActions(row);
     const stored = row.notUnderstood ?? [];
     const legacy = actions.length === 0 && stored.length === 0 && !row.notice;
@@ -1002,6 +1016,10 @@ export class AssistantDraftsService {
       usedAi: row.usedAi,
       authorUserId: row.authorUserId,
       authorRole: row.authorRole,
+      // Solo en la lista y el detalle (bandeja de aprobación); null en el resto de respuestas.
+      authorName: row.author
+        ? row.author.displayName?.trim() || row.author.email || null
+        : null,
       transcript: row.transcript,
       contextWorkOrderId: row.contextWorkOrderId,
       workOrderId: row.workOrderId,

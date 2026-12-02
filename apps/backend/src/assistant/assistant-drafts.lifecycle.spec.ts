@@ -248,6 +248,44 @@ describe('AssistantDraftsService · matriz de roles por acción', () => {
     },
   );
 
+  it('list y get devuelven authorName (displayName, o el email si no hay) para la bandeja', async () => {
+    const { service, db } = build();
+    seed(db, {
+      id: 'p1',
+      status: 'PENDING_APPROVAL',
+      authorUserId: M.userId,
+      author: { displayName: 'Paco Mecánico', email: 'paco@taller.test' },
+    });
+    seed(db, {
+      id: 'p2',
+      status: 'PENDING_APPROVAL',
+      authorUserId: R.userId,
+      author: { displayName: '  ', email: 'recepcion@taller.test' },
+    });
+    const out = await service.list(TENANT, A, { scope: 'approval' });
+    expect(
+      Object.fromEntries(out.items.map((i) => [i.id, i.authorName])),
+    ).toEqual({ p1: 'Paco Mecánico', p2: 'recepcion@taller.test' });
+    expect(db.assistantDraft.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: { author: { select: { displayName: true, email: true } } },
+      }),
+    );
+    await expect(service.get(TENANT, A, 'p1')).resolves.toMatchObject({
+      authorName: 'Paco Mecánico',
+    });
+    expect(db.assistantDraft.findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({ include: expect.anything() }),
+    );
+  });
+
+  it('las respuestas de crear, corregir o confirmar no inventan authorName (null)', async () => {
+    const { service, db } = build();
+    seed(db, { authorUserId: M.userId, actions: [action()] });
+    const confirmed = await service.confirm(TENANT, M, 'draft-1');
+    expect(confirmed.authorName).toBeNull();
+  });
+
   it('A y SA no pueden confirmar ni descartar el borrador ajeno (404)', async () => {
     const { service, db } = build();
     seed(db, { authorUserId: M.userId, actions: [action()] });

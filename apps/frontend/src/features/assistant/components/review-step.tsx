@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { Info } from 'lucide-react'
 import { ActionList } from '@/features/assistant/components/action-list'
 import type { AssistantFlow } from '@/features/assistant/hooks/use-assistant-flow'
@@ -5,7 +6,16 @@ import type { AssistantDraft } from '@/features/assistant/model/types'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
 /** Segunda fase (y resultado): lo que se ha entendido, las tarjetas de acción y los avisos. */
-export function ReviewStep({ draft, flow }: { draft: AssistantDraft; flow: AssistantFlow }) {
+export function ReviewStep({
+  draft,
+  flow,
+  onNavigate,
+}: {
+  draft: AssistantDraft
+  flow: AssistantFlow
+  /** Se llama al seguir un enlace: cierra el panel. */
+  onNavigate: () => void
+}) {
   return (
     <div className="space-y-4">
       <div className="space-y-1">
@@ -21,12 +31,26 @@ export function ReviewStep({ draft, flow }: { draft: AssistantDraft; flow: Assis
       ) : null}
 
       {draft.status === 'PENDING_APPROVAL' ? (
-        <p className="rounded-surface border bg-muted/40 p-3 text-sm" role="status">
-          Pendiente de aprobación de un administrador.
-        </p>
+        <div className="space-y-1 rounded-surface border bg-muted/40 p-3 text-sm" role="status">
+          <p>Queda pendiente de un administrador. Cuando la apruebe, se aplicará.</p>
+          <Link
+            to="/asistente"
+            onClick={onNavigate}
+            className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline lg:min-h-0"
+          >
+            Seguirla en Mis borradores
+          </Link>
+        </div>
       ) : null}
 
-      <ActionList actions={draft.actions} disabled={flow.busy} onResolve={flow.resolveDoubt} />
+      <ActionList
+        actions={draft.actions}
+        // Enviado a aprobación o ya resuelto: solo un administrador corrige, desde la bandeja.
+        disabled={flow.busy || draft.status !== 'OPEN'}
+        rejectReason={draft.rejectReason}
+        onPatch={flow.patch}
+        onNavigate={onNavigate}
+      />
 
       {draft.notUnderstood.length > 0 ? (
         <div className="space-y-1 text-sm">

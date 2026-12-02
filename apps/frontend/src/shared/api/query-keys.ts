@@ -155,4 +155,19 @@ export const queryKeys = {
   assistantCapabilities: ["assistant", "capabilities"] as const,
   assistantSettings: ["assistant", "settings"] as const,
   assistantDraft: (id: string) => ["assistant", "draft", id] as const,
+  // Bandeja: el prefijo invalida todas las listas; el contador es una consulta aparte.
+  assistantDraftsAll: ["assistant", "drafts"] as const,
+  assistantDrafts: (params: {
+    scope: string;
+    status?: string;
+    page?: number;
+    pageSize?: number;
+  }) => ["assistant", "drafts", params] as const,
+  assistantPendingCount: ["assistant", "pending-count"] as const,
+  // Prefijos que cambia aplicar mano de obra, material u OT nuevas.
+  workOrderLaborsAll: ["work-order-labors"] as const,
+  workOrderPartsAll: ["work-order-parts"] as const,
+  workOrderServiceLaborsAll: ["work-order-service-labors"] as const,
+  workOrdersAll: ["work-orders"] as const,
+  workflowBoardAll: ["workflow-board"] as const,
 };

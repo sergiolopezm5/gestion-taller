@@ -10,6 +10,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 ## Sin publicar
 
 ### Novedades
+- 2026-12-02 · T-0019b · F-VOICE · El asistente de voz apunta mano de obra y material y crear órdenes de trabajo; lo que dicta quien no es administrador queda en la nueva sección «Asistente» para que un administrador lo corrija, apruebe o rechace.
 - 2026-12-02 · T-0019a · F-VOICE · El asistente de voz permite fichar y parar hablando o escribiendo, desde el micrófono de la barra inferior (móvil) o del menú lateral (escritorio); en producción necesita HTTPS.
 
 ### Interno

@@ -1,16 +1,27 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
+  approveDraftRequest,
   confirmDraftRequest,
   createAudioDraftRequest,
   createTextDraftRequest,
   discardDraftRequest,
   getAssistantSettingsRequest,
   getCapabilitiesRequest,
+  listDraftsRequest,
+  redictateAudioRequest,
+  redictateTextRequest,
+  rejectDraftRequest,
   testAssistantSettingsRequest,
   updateAssistantSettingsRequest,
   updateDraftRequest,
 } from '@/features/assistant/api/assistant-api'
-import type { AssistantDraft, UpdateDraftInput } from '@/features/assistant/model/types'
+import type {
+  AssistantDraft,
+  ListDraftsParams,
+  RedictateAudioInput,
+  RedictateTextInput,
+  UpdateDraftInput,
+} from '@/features/assistant/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
 
 /** Capacidades del rol y del taller. Si falla o `enabled` es falso, no se muestra ningún botón. */
@@ -75,22 +86,97 @@ export function useUpdateDraft() {
   })
 }
 
-/** Aplicar un fichaje cambia fichajes, trabajos y "Mis trabajos": se invalida por prefijo. */
+/**
+ * Aplicar un borrador (confirmar o aprobar) toca fichajes, trabajos, mano de obra, piezas y, al
+ * crear una OT, las listas de órdenes y el workflow. Se invalida por prefijo, más las listas de
+ * la bandeja y su contador.
+ */
+function invalidateAfterApply(queryClient: QueryClient, draft: AssistantDraft) {
+  queryClient.setQueryData(queryKeys.assistantDraft(draft.id), draft)
+  for (const queryKey of [
+    queryKeys.timeEntriesAll,
+    queryKeys.workOrderServicesAll,
+    queryKeys.workOrderDetailAll,
+    queryKeys.workOrderLaborsAll,
+    queryKeys.workOrderServiceLaborsAll,
+    queryKeys.workOrderPartsAll,
+    queryKeys.workOrdersAll,
+    queryKeys.workflowBoardAll,
+    queryKeys.shopDayAll,
+    queryKeys.assistantDraftsAll,
+    queryKeys.assistantPendingCount,
+  ]) {
+    void queryClient.invalidateQueries({ queryKey })
+  }
+}
+
 export function useConfirmDraft() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => confirmDraftRequest(id),
+    onSuccess: (draft: AssistantDraft) => invalidateAfterApply(queryClient, draft),
+  })
+}
+
+export function useApproveDraft() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => approveDraftRequest(id),
+    onSuccess: (draft: AssistantDraft) => invalidateAfterApply(queryClient, draft),
+  })
+}
+
+export function useRejectDraft() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) => rejectDraftRequest(id, reason),
     onSuccess: (draft: AssistantDraft) => {
       queryClient.setQueryData(queryKeys.assistantDraft(draft.id), draft)
-      for (const queryKey of [
-        queryKeys.timeEntriesAll,
-        queryKeys.workOrderServicesAll,
-        queryKeys.workOrderDetailAll,
-        queryKeys.shopDayAll,
-      ]) {
-        void queryClient.invalidateQueries({ queryKey })
-      }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.assistantDraftsAll })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.assistantPendingCount })
     },
+  })
+}
+
+export function useRedictateText() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...payload }: { id: string } & RedictateTextInput) => redictateTextRequest(id, payload),
+    onSuccess: (draft) => queryClient.setQueryData(queryKeys.assistantDraft(draft.id), draft),
+  })
+}
+
+export function useRedictateAudio() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...payload }: { id: string } & RedictateAudioInput) => redictateAudioRequest(id, payload),
+    onSuccess: (draft) => queryClient.setQueryData(queryKeys.assistantDraft(draft.id), draft),
+  })
+}
+
+/** Bandeja: «Mis borradores» (cualquier rol) o «Por aprobar» (solo ADMIN/SUPERADMIN). */
+export function useDraftList(params: ListDraftsParams, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.assistantDrafts(params),
+    queryFn: () => listDraftsRequest(params),
+    enabled,
+    retry: false,
+  })
+}
+
+const PENDING_COUNT_PARAMS: ListDraftsParams = { scope: 'approval', status: 'PENDING_APPROVAL', pageSize: 1 }
+
+/** Contador del menú: una consulta ligera, sin sondeo agresivo (al volver a la pestaña y cada 5 min). */
+export function usePendingApprovalCount(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.assistantPendingCount,
+    queryFn: () => listDraftsRequest(PENDING_COUNT_PARAMS),
+    select: (data) => data.total,
+    enabled,
+    retry: false,
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 5 * 60_000,
   })
 }
 
@@ -98,6 +184,10 @@ export function useDiscardDraft() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => discardDraftRequest(id),
-    onSuccess: (draft: AssistantDraft) => queryClient.setQueryData(queryKeys.assistantDraft(draft.id), draft),
+    onSuccess: (draft: AssistantDraft) => {
+      queryClient.setQueryData(queryKeys.assistantDraft(draft.id), draft)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.assistantDraftsAll })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.assistantPendingCount })
+    },
   })
 }

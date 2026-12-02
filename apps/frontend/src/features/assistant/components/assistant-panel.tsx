@@ -12,13 +12,17 @@ import { ErrorState, LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 
 const TITLES: Record<FlowPhase, string> = {
+  loading: 'Borrador',
   capture: 'Asistente de voz',
+  redictate: 'Volver a hablar',
   review: 'Revisa la orden',
   done: 'Orden aplicada',
 }
 
 const DESCRIPTIONS: Record<FlowPhase, string> = {
+  loading: 'Cargando el borrador…',
   capture: 'Habla o escribe qué quieres hacer, por ejemplo «para fichaje».',
+  redictate: 'Dime qué corregir y lo cambio en el borrador.',
   review: 'Comprueba lo que he entendido y confirma con un toque.',
   done: 'Esto es lo que ha pasado con tu orden.',
 }
@@ -30,16 +34,19 @@ const DESCRIPTIONS: Record<FlowPhase, string> = {
 export function AssistantPanel({
   open,
   contextWorkOrderId,
+  draftId,
   onClose,
 }: {
   open: boolean
   contextWorkOrderId: string | null
+  /** Borrador abierto que se retoma desde la bandeja. */
+  draftId: string | null
   onClose: () => void
 }) {
   const isMobile = useIsMobile()
   const capabilities = useAssistantCapabilities()
   const environment = useInputEnvironment(capabilities.data)
-  const flow = useAssistantFlow({ contextWorkOrderId, onClose })
+  const flow = useAssistantFlow({ contextWorkOrderId, draftId, onClose })
 
   const { confirm } = useAppAlert()
 
@@ -52,7 +59,7 @@ export function AssistantPanel({
   // En móvil, arrastrar la hoja o tocar fuera también cierra: con un borrador abierto en pantalla
   // se pregunta antes, porque cerrar lo descarta.
   async function confirmMobileClose() {
-    if (flow.phase !== 'review' || flow.draft?.status !== 'OPEN') return true
+    if (flow.phase !== 'review' || flow.draft?.status !== 'OPEN' || flow.resumed) return true
     return confirm({
       tone: 'warning',
       title: 'Descartar la orden',
@@ -67,12 +74,14 @@ export function AssistantPanel({
     ) : (
       <LoadingState />
     )
-  ) : flow.phase === 'capture' || !flow.draft ? (
+  ) : flow.phase === 'loading' ? (
+    <LoadingState label="Cargando el borrador…" />
+  ) : flow.phase === 'capture' || flow.phase === 'redictate' || !flow.draft ? (
     <CaptureStep flow={flow} environment={environment} hasContextOrder={Boolean(contextWorkOrderId)} onNavigate={() => handleOpenChange(false)} />
   ) : (
-    <ReviewStep draft={flow.draft} flow={flow} />
+    <ReviewStep draft={flow.draft} flow={flow} onNavigate={() => handleOpenChange(false)} />
   )
-  const footer = environment ? <PanelFooter flow={flow} onClose={() => handleOpenChange(false)} /> : null
+  const footer = environment ? <PanelFooter flow={flow} capabilities={capabilities.data} onClose={() => handleOpenChange(false)} /> : null
 
   const title = flow.draft?.status === 'PENDING_APPROVAL' ? 'Enviada a aprobación' : TITLES[flow.phase]
   const description = DESCRIPTIONS[flow.phase]

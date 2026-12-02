@@ -6,6 +6,7 @@ import {
   ClipboardList,
   FileText,
   LayoutDashboard,
+  Mic,
   Settings,
   Timer,
   Users,
@@ -24,6 +25,8 @@ export type SidebarNavItem = {
   label: string;
   icon: LucideIcon;
   requiredRoles?: UserRole[];
+  /** Solo se muestra si el asistente de voz está activo en el taller. */
+  requiresAssistant?: boolean;
   children?: SidebarNavChild[];
 };
 
@@ -126,6 +129,13 @@ export const APP_NAV_ITEMS: SidebarNavItem[] = [
     to: "/time-tracking",
     label: "Ticajes",
     icon: Timer,
+    requiredRoles: ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION", "MECHANIC"],
+  },
+  {
+    to: "/asistente",
+    label: "Asistente",
+    icon: Mic,
+    requiresAssistant: true,
     requiredRoles: ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION", "MECHANIC"],
   },
   {

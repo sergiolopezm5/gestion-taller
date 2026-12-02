@@ -67,7 +67,7 @@ export function seedWorkshop(db: FakeAssistantPrisma) {
   db.inventoryItems.push({
     id: 'inv-m-1',
     tenantId: T,
-    material: { id: 'm-1' },
+    material: { id: 'm-1', unit: 'L' },
   });
 }
 

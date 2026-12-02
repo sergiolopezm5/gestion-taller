@@ -42,6 +42,19 @@ export class SettingsService {
     );
   }
 
+  /** Tarifa de MO por defecto como cadena decimal ("45.00"), o null si no hay. */
+  async getLaborDefaultsByTenant(tenantId: string) {
+    const settings = await this.prisma.tenantSettings.findUnique({
+      where: { tenantId },
+      select: { defaultLaborRate: true },
+    });
+    return {
+      defaultLaborRate: settings?.defaultLaborRate
+        ? settings.defaultLaborRate.toFixed(2)
+        : null,
+    };
+  }
+
   async upsertByTenant(tenantId: string, dto: UpdateTenantSettingsDto) {
     const normalizedDto = {
       ...dto,
@@ -57,10 +70,16 @@ export class SettingsService {
       const schedule = validateWeeklySchedule(normalizedDto.weeklySchedule);
       normalizedDto.weeklySchedule = schedule;
       // Jornada global (para el calendario): primer inicio y último fin de la semana.
-      const minutes = WEEKDAY_KEYS.flatMap((key) => spansToMinutes(schedule[key]));
+      const minutes = WEEKDAY_KEYS.flatMap((key) =>
+        spansToMinutes(schedule[key]),
+      );
       if (minutes.length > 0) {
-        normalizedDto.workdayStartTime = minutesToHhmm(Math.min(...minutes.map((m) => m.start)));
-        normalizedDto.workdayEndTime = minutesToHhmm(Math.max(...minutes.map((m) => m.end)));
+        normalizedDto.workdayStartTime = minutesToHhmm(
+          Math.min(...minutes.map((m) => m.start)),
+        );
+        normalizedDto.workdayEndTime = minutesToHhmm(
+          Math.max(...minutes.map((m) => m.end)),
+        );
       }
     }
 
@@ -68,7 +87,9 @@ export class SettingsService {
       try {
         new Intl.DateTimeFormat('es-ES', { timeZone: normalizedDto.timeZone });
       } catch {
-        throw new BadRequestException(`Zona horaria no válida: ${normalizedDto.timeZone}`);
+        throw new BadRequestException(
+          `Zona horaria no válida: ${normalizedDto.timeZone}`,
+        );
       }
     }
 

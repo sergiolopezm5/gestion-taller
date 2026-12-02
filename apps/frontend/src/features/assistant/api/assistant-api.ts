@@ -7,6 +7,8 @@ import type {
   CreateTextDraftInput,
   DraftListResponse,
   ListDraftsParams,
+  LookupKind,
+  LookupResponse,
   RedictateAudioInput,
   RedictateTextInput,
   SttTestResult,
@@ -91,4 +93,11 @@ export function rejectDraftRequest(id: string, reason?: string) {
     method: 'POST',
     body: reason ? { reason } : {},
   })
+}
+
+/** Búsqueda en servidor para las dudas (OT o vehículos). `q` admite hasta 80 caracteres. */
+export function lookupRequest(kind: LookupKind, q: string, pageSize: number) {
+  const search = new URLSearchParams({ pageSize: String(pageSize) })
+  if (q) search.set('q', q.slice(0, 80))
+  return httpRequest<LookupResponse>(`/assistant/lookup/${kind}?${search.toString()}`)
 }

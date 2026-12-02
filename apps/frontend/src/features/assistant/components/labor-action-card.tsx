@@ -1,4 +1,4 @@
-import { Wrench } from 'lucide-react'
+import { AlertTriangle, Wrench } from 'lucide-react'
 import { ActionCardShell } from '@/features/assistant/components/action-card-shell'
 import { CommitInput } from '@/features/assistant/components/commit-input'
 import { DoubtPicker } from '@/features/assistant/components/doubt-picker'
@@ -8,13 +8,21 @@ import {
   doubtPatch,
   laborMinutesPatch,
   laborNewServicePatch,
+  notePatch,
+  parseRate,
+  LIMITS,
+  ratePatch,
+  rateSourceLabel,
   resolvedNumber,
   validateLine,
+  validateOptionalLine,
 } from '@/features/assistant/lib/draft-edits'
 import { isEditableAction, resolvedText } from '@/features/assistant/lib/draft-rules'
 import type { DraftAction, ResolvedPatch } from '@/features/assistant/model/types'
+import { calculateLaborNetSubtotal } from '@/features/workOrders/lib/work-order-pricing'
+import { formatCurrency } from '@/shared/lib/format'
 
-/** Tarjeta de `ADD_LABOR`: OT, trabajo (existente o nuevo) y tiempo facturado, editables. */
+/** Tarjeta de `ADD_LABOR`: OT, trabajo (existente o nuevo), tiempo, tarifa (€/h) y nota, editables. */
 export function LaborActionCard({
   action,
   disabled,
@@ -35,6 +43,16 @@ export function LaborActionCard({
   const serviceDoubt = doubtOn(action, 'serviceId')
   const orderDoubt = doubtOn(action, 'workOrderId')
   const pickService = serviceDoubt && (serviceDoubt.options?.length ?? 0) > 0 ? serviceDoubt : null
+
+  const minutes = resolvedNumber(action, 'minutes')
+  const rateRaw = action.resolved?.rateSnapshot
+  const rate = typeof rateRaw === 'string' && rateRaw.trim() ? rateRaw : null
+  const sourceLabel = rate ? rateSourceLabel(action.resolved?.rateSource) : null
+  const note = resolvedText(action, 'note') ?? ''
+  const amount =
+    rate !== null && minutes !== null
+      ? formatCurrency(calculateLaborNetSubtotal({ billedMinutes: minutes, hourlyRate: rate, discountPercent: 0 }))
+      : null
 
   function send(patch: ResolvedPatch | null) {
     if (patch) onPatch(action.key, patch)
@@ -87,6 +105,48 @@ export function LaborActionCard({
         />
         <p className="text-xs text-muted-foreground">Se apunta como tiempo facturado de la mano de obra.</p>
       </div>
+
+      <div className="space-y-1">
+        <CommitInput
+          id={`${action.key}-rate`}
+          label="Tarifa (€/h)"
+          value={rate === null ? '' : rate.replace('.', ',')}
+          inputMode="decimal"
+          placeholder="Sin tarifa"
+          disabled={locked}
+          validate={(text) => {
+            const result = parseRate(text)
+            return result.ok ? null : result.error
+          }}
+          onCommit={(text) => {
+            const result = parseRate(text)
+            if (result.ok) send(ratePatch(action, result.value))
+          }}
+        />
+        {rate === null ? (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
+            Sin tarifa: no tendrá importe.
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {[sourceLabel, amount ? `Importe estimado: ${amount}` : null].filter(Boolean).join(' · ')}
+          </p>
+        )}
+      </div>
+
+      <CommitInput
+        id={`${action.key}-note`}
+        label="Nota (opcional)"
+        value={note}
+        maxLength={LIMITS.maxLaborNote}
+        disabled={locked}
+        validate={(text) => {
+          const result = validateOptionalLine(text, LIMITS.maxLaborNote, 'La nota')
+          return result.ok ? null : result.error
+        }}
+        onCommit={(text) => send(notePatch(action, text))}
+      />
     </ActionCardShell>
   )
 }

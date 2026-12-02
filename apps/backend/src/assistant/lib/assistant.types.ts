@@ -56,10 +56,16 @@ export interface AssistantResolvedPatch {
   workOrderServiceId?: string;
   workOrderServiceLaborId?: string;
   timeEntryId?: string;
+  // CLOCK_START
+  notes?: string;
   // ADD_LABOR
+  /** En ADD_MATERIAL también admite `'none'` (sin trabajo concreto). */
   serviceId?: string;
   newServiceName?: string;
   minutes?: number;
+  /** Cadena decimal ≥ 0 con 2 decimales como mucho, o null (sin tarifa). */
+  rateSnapshot?: string | null;
+  note?: string;
   // ADD_MATERIAL
   inventoryItemId?: string;
   isPlaceholder?: boolean;
@@ -68,5 +74,10 @@ export interface AssistantResolvedPatch {
   unit?: string;
   // CREATE_WORK_ORDER
   vehicleId?: string;
+  /** Matrícula temporal (sin vehículo dado de alta); excluye a `vehicleId`. */
+  vehiclePlateText?: string;
+  /** Contacto temporal; solo cuenta cuando no hay vehículo. Vacío lo borra. */
+  customerContactName?: string;
+  customerContactPhone?: string;
   jobs?: AssistantPatchJob[];
 }

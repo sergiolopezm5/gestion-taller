@@ -35,6 +35,7 @@ export type TenantSettings = {
   companyEmail?: string | null
   companyLogoUrl?: string | null
   defaultIvaPercent?: string | null
+  defaultLaborRate?: string | null
   invoiceFooterText?: string | null
   createdAt: string
   updatedAt: string
@@ -68,6 +69,8 @@ export type UpdateTenantSettingsDto = {
   companyEmail?: string
   companyLogoUrl?: string
   defaultIvaPercent?: number
+  /** `null` borra la tarifa por defecto. */
+  defaultLaborRate?: number | null
   invoiceFooterText?: string
 }
 
@@ -88,6 +91,7 @@ export type UpdateCompanySettingsDto = Pick<
   | 'companyEmail'
   | 'companyLogoUrl'
   | 'defaultIvaPercent'
+  | 'defaultLaborRate'
   | 'invoiceFooterText'
 >
 
@@ -104,4 +108,9 @@ export type UpdatePlanningSettingsDto = {
   tvRotationSeconds?: number
   trackInventory?: boolean
   allowNegativeStock?: boolean
+}
+
+export type LaborDefaults = {
+  /** Tarifa del taller en €/h (p. ej. `"45.00"`), o `null` si no hay. */
+  defaultLaborRate: string | null
 }

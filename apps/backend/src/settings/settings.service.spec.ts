@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SettingsService } from './settings.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -71,6 +72,34 @@ describe('SettingsService', () => {
     expect(result).toEqual(appearance);
   });
 
+  it('returns the default labor rate of the current tenant as a decimal string', async () => {
+    prismaMock.tenantSettings.findUnique.mockResolvedValue({
+      defaultLaborRate: new Prisma.Decimal('45'),
+    });
+
+    const result = await service.getLaborDefaultsByTenant('tenant-1');
+
+    expect(prismaMock.tenantSettings.findUnique).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant-1' },
+      select: { defaultLaborRate: true },
+    });
+    expect(result).toEqual({ defaultLaborRate: '45.00' });
+  });
+
+  it('returns a null labor rate when none is set or there are no settings', async () => {
+    prismaMock.tenantSettings.findUnique.mockResolvedValueOnce({
+      defaultLaborRate: null,
+    });
+    await expect(service.getLaborDefaultsByTenant('tenant-1')).resolves.toEqual(
+      { defaultLaborRate: null },
+    );
+
+    prismaMock.tenantSettings.findUnique.mockResolvedValueOnce(null);
+    await expect(service.getLaborDefaultsByTenant('tenant-1')).resolves.toEqual(
+      { defaultLaborRate: null },
+    );
+  });
+
   it('returns default appearance without writing when tenant settings do not exist', async () => {
     prismaMock.tenantSettings.findUnique.mockResolvedValue(null);
 
@@ -97,6 +126,23 @@ describe('SettingsService', () => {
 
     expect(prismaMock.tenantSettings.upsert).not.toHaveBeenCalled();
   });
+
+  it.each([[45.5], [null]])(
+    'persists defaultLaborRate %p for the current tenant only (null clears it)',
+    async (rate) => {
+      prismaMock.tenantSettings.upsert.mockResolvedValue({});
+
+      await service.upsertByTenant('tenant-1', { defaultLaborRate: rate });
+
+      const call = prismaMock.tenantSettings.upsert.mock.calls[0][0];
+      expect(call.where).toEqual({ tenantId: 'tenant-1' });
+      expect(call.update.defaultLaborRate).toBe(rate);
+      expect(call.create).toMatchObject({
+        tenantId: 'tenant-1',
+        defaultLaborRate: rate,
+      });
+    },
+  );
 
   it('upserts settings for tenant when payload is valid', async () => {
     const payload = {

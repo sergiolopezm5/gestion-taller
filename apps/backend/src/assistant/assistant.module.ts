@@ -9,6 +9,7 @@ import { WorkOrdersModule } from '../work-orders/work-orders.module';
 import { AssistantApplierRegistry } from './assistant-applier.registry';
 import { AssistantCleanupService } from './assistant-cleanup.service';
 import { AssistantDraftsService } from './assistant-drafts.service';
+import { AssistantLookupService } from './assistant-lookup.service';
 import { AssistantInterpreterService } from './assistant-interpreter.service';
 import { AssistantRateLimiterService } from './assistant-rate-limiter.service';
 import { AssistantResolverService } from './assistant-resolver.service';
@@ -35,6 +36,7 @@ import { AssistantController } from './assistant.controller';
     AssistantRateLimiterService,
     AssistantTranscriberService,
     AssistantCleanupService,
+    AssistantLookupService,
     CredentialCryptoService,
   ],
 })

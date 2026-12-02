@@ -14,7 +14,7 @@ interface Row {
 }
 
 /**
- * Trabajos de la OT nueva (1 a 10) con nombre y minutos. Los cambios se envían completos
+ * Trabajos de la OT nueva (0 a 10) con nombre y minutos. Los cambios se envían completos
  * al salir de una fila o al quitar uno, solo si toda la lista es válida.
  * El padre lo remonta (`key`) cuando el borrador cambia desde fuera.
  */
@@ -115,6 +115,11 @@ export function JobsEditor({
           />
         </div>
       ))}
+      {rows.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          Sin trabajos: se creará un «Servicio» de 0 minutos.
+        </p>
+      ) : null}
       {error ? (
         <p className="text-xs text-destructive" role="alert">
           {error}

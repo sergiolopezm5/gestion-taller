@@ -49,6 +49,10 @@ JWT `{sub, tenantId, role}` HS, expira `JWT_EXPIRES_IN` (def. 1d), sin refresh n
 | SEC-25 | P3 | Riesgo aceptado (D-075): SUPPORT da de alta con el plan predeterminado sin reauth. Queda auditado y acotado: el predeterminado lo fija el OWNER y cualquier otro plan exige OWNER + TOTP reciente | `platform-api` (altas de dedicada, SaaS y adoptados) | aceptado (T-0006) · **requisito para T-0008a**: aplicar `license: null` sin cambiar nada en la instancia |
 | SEC-26 | P3 | Datos personales que aún pueden llegar al LLM (teléfonos dichos con palabras, nombres propios) y doble aplicación si el proceso cae entre aplicar una acción y guardar el resultado (reclamo de 2 min) | `assistant/`, `ai/` | abierto (T-0018b) · riesgo residual de D-126 · arreglo de la doble aplicación: guardar cada acción al aplicarla o marca idempotente |
 | SEC-27 | P3 | Deuda: `GET /settings` devuelve al ADMIN las columnas cifradas de las claves de IA y voz a texto | `settings` | abierto (T-0018b) · añadir `select` sin esas columnas; tarea aparte |
+| SEC-28 | P2 | Endpoints de búsqueda del asistente (`/assistant/lookup/*`) sin limitador propio; `lookup/vehicles` da lectura mínima a RECEPTIONIST | `assistant`, `work-orders`, `vehicles` | abierto (T-0022, D-146) · revisar en T-0020: limitador y rol |
+| SEC-29 | P2 | OT creada por voz con matrícula y contacto temporales: datos ficticios que llegan a la BD y a los listados | `assistant`, `work-orders` | abierto (T-0022) · revisar en T-0020: marca de temporal y límites |
+| SEC-30 | P3 | `GET /settings/labor-defaults` accesible a todos los roles que dictan (solo expone la tarifa) | `settings` | aceptado (T-0022, D-149) · revisar en T-0020 |
+| SEC-31 | P2 | Matrículas extranjeras dictadas no se reconocen y pueden llegar al LLM sin tokenizar (`extractPlate` solo formatos españoles) | `assistant/lib`, `ai` | abierto (T-0022) · T-0020: tokenización (D-097) |
 
 Lo que está bien: sin SQL crudo; `updateMany/deleteMany` con tenant; FK de cabeceras validadas en compras, OT, slots, agenda; credenciales externas cifradas AES-256-GCM; sin secretos en git.
 

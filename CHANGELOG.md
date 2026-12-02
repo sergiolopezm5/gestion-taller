@@ -10,8 +10,13 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 ## Sin publicar
 
 ### Novedades
+- 2026-12-02 · T-0022 · F-CFG · Tarifa de mano de obra por defecto del taller en Ajustes > Empresa; rellena la tarifa al añadir mano de obra.
+- 2026-12-02 · T-0022 · F-VOICE · El asistente de voz crea órdenes sin vehículo dado de alta (matrícula y contacto temporales) y sin trabajos, calcula el importe de la mano de obra, permite buscar la orden y el vehículo y pregunta a qué trabajo va el material.
 - 2026-12-02 · T-0019b · F-VOICE · El asistente de voz apunta mano de obra y material y crear órdenes de trabajo; lo que dicta quien no es administrador queda en la nueva sección «Asistente» para que un administrador lo corrija, apruebe o rechace.
 - 2026-12-02 · T-0019a · F-VOICE · El asistente de voz permite fichar y parar hablando o escribiendo, desde el micrófono de la barra inferior (móvil) o del menú lateral (escritorio); en producción necesita HTTPS.
+
+### Correcciones
+- 2026-12-02 · T-0022 · F-VOICE · El asistente de voz guardaba el material en la unidad del catálogo en vez de la dictada («500 ml» salía como 500 L); ahora convierte la cantidad (0,5 L) o avisa si no se puede.
 
 ### Interno
 - 2026-12-01 · T-0018b · F-VOICE · Asistente de voz: voz a texto en la nube (Groq, OpenAI, Gemini), interpretación con la IA del taller sin datos personales, y mano de obra, material y crear OT con aprobación del ADMIN (todavía sin interfaz). Nueva feature de plan `voiceAi` en la plataforma.

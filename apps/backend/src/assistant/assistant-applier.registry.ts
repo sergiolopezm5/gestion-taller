@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Role, WorkOrderServiceStatus, WorkOrderStatus } from '@prisma/client';
+import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { StartOwnEntryDto } from '../time-entries/dto/start-own-entry.dto';
@@ -14,8 +14,11 @@ import { WorkOrderServicesService } from '../work-order-services/work-order-serv
 import { CreateWorkOrderPartDto } from '../work-order-parts/dto/create-work-order-part.dto';
 import { WorkOrderPartsService } from '../work-order-parts/work-order-parts.service';
 import { CreateWorkOrderDto } from '../work-orders/dto/create-work-order.dto';
+import { isOpenWorkOrder } from '../work-orders/lib/work-order-status';
 import { WorkOrdersService } from '../work-orders/work-orders.service';
 import { AssistantActionType, AssistantActionV1 } from './lib/assistant.types';
+import { canonicalUnit } from './lib/material-match';
+import { normalizePlate } from './lib/spoken-plate';
 
 /** Identidad con la que se aplica: la del JWT de quien confirma o aprueba, nunca el `authorRole` guardado. */
 export interface ApplyContext {
@@ -36,6 +39,26 @@ export interface ActionApplier {
 function optionalId(action: AssistantActionV1, field: string): string | null {
   const value = action.resolved[field];
   return typeof value === 'string' && value ? value : null;
+}
+
+function optionalText(action: AssistantActionV1, field: string): string | null {
+  const value = action.resolved[field];
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+/** Tarifa resuelta ("45.00"), o undefined si no hay; una tarifa mal formada no se aplica. */
+function resolvedRate(action: AssistantActionV1): string | undefined {
+  const value = action.resolved.rateSnapshot;
+  if (value === null || value === undefined) return undefined;
+  if (typeof value !== 'string' || !/^\d{1,4}(\.\d{1,2})?$/.test(value))
+    throw new BadRequestException('La tarifa de la mano de obra no es válida');
+  return value;
+}
+
+/** Unidad comparable: la canónica si la hay (L = l = litros) o el texto tal cual; null si no hay. */
+function unitKey(unit: string | null | undefined): string | null {
+  const text = unit?.trim().toLowerCase();
+  return text ? (canonicalUnit(text) ?? text) : null;
 }
 
 function requiredText(action: AssistantActionV1, field: string): string {
@@ -77,6 +100,9 @@ export class AssistantApplierRegistry {
             typeof action.resolved.workOrderServiceLaborId === 'string'
               ? action.resolved.workOrderServiceLaborId
               : undefined,
+          ...(optionalText(action, 'notes')
+            ? { notes: optionalText(action, 'notes')! }
+            : {}),
         });
         const entry = await this.timeEntries.startOwn(
           ctx.tenantId,
@@ -128,34 +154,21 @@ export class AssistantApplierRegistry {
       throw new BadRequestException(
         'La OT está facturada y no se puede modificar',
       );
-    if (
-      wo.status === WorkOrderStatus.DELIVERED ||
-      wo.status === WorkOrderStatus.CANCELLED
-    )
+    if (!isOpenWorkOrder(wo))
       throw new BadRequestException('La OT ya no está abierta');
   }
 
-  /** El trabajo sigue en esa OT del taller y no está cerrado. */
-  private async assertOpenService(
+  /** El trabajo sigue en esa OT del taller (en cualquier estado, como el modo manual). */
+  private async assertServiceInWorkOrder(
     tenantId: string,
     workOrderId: string,
     serviceId: string,
   ): Promise<void> {
     const service = await this.prisma.workOrderService.findFirst({
-      where: TenantPrisma.where(tenantId, {
-        id: serviceId,
-        workOrderId,
-        status: {
-          in: [
-            WorkOrderServiceStatus.DRAFT,
-            WorkOrderServiceStatus.IN_PROGRESS,
-          ],
-        },
-      }),
+      where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
       select: { id: true },
     });
-    if (!service)
-      throw new NotFoundException('El trabajo ya no existe o está cerrado');
+    if (!service) throw new NotFoundException('El trabajo ya no existe');
   }
 
   private registerWorkOrderAppliers(): void {
@@ -171,13 +184,18 @@ export class AssistantApplierRegistry {
           throw new BadRequestException(
             'Faltan los minutos de la mano de obra',
           );
+        const rateSnapshot = resolvedRate(action);
         await this.assertOpenWorkOrder(ctx.tenantId, workOrderId);
 
         const existingId = optionalId(action, 'serviceId');
         let serviceId = existingId;
         let isNewService = false;
         if (serviceId) {
-          await this.assertOpenService(ctx.tenantId, workOrderId, serviceId);
+          await this.assertServiceInWorkOrder(
+            ctx.tenantId,
+            workOrderId,
+            serviceId,
+          );
         } else {
           const name = requiredText(action, 'newServiceName');
           const templateId = await this.activeTemplateId(
@@ -212,6 +230,8 @@ export class AssistantApplierRegistry {
               // Los minutos estimados solo se fijan si el trabajo lo crea el asistente (D-103).
               ...(isNewService ? { estimatedMinutes: minutes } : {}),
               mechanicId: optionalId(action, 'mechanicId') ?? undefined,
+              rateSnapshot,
+              description: optionalText(action, 'note') ?? undefined,
             }),
           );
           return {
@@ -233,7 +253,11 @@ export class AssistantApplierRegistry {
         await this.assertOpenWorkOrder(ctx.tenantId, workOrderId);
         const serviceId = optionalId(action, 'serviceId');
         if (serviceId)
-          await this.assertOpenService(ctx.tenantId, workOrderId, serviceId);
+          await this.assertServiceInWorkOrder(
+            ctx.tenantId,
+            workOrderId,
+            serviceId,
+          );
 
         const quantity = action.resolved.quantity;
         if (
@@ -250,13 +274,24 @@ export class AssistantApplierRegistry {
         if (inventoryItemId) {
           const item = await this.prisma.inventoryItem.findFirst({
             where: TenantPrisma.where(ctx.tenantId, { id: inventoryItemId }),
-            select: { id: true },
+            select: { id: true, material: { select: { unit: true } } },
           });
           if (!item)
             throw new NotFoundException(
               'El material ya no está en el inventario',
             );
+          // El servicio impone la unidad del catálogo: si cambió desde el dictado, la cantidad
+          // convertida ya no vale y no se aplica a otra unidad.
+          const resolvedUnit =
+            typeof action.resolved.unit === 'string'
+              ? action.resolved.unit
+              : null;
+          if (unitKey(item.material?.unit) !== unitKey(resolvedUnit))
+            throw new BadRequestException(
+              'La unidad del material cambió desde el dictado; vuelve a dictarlo',
+            );
           dto.inventoryItemId = item.id;
+          if (resolvedUnit) dto.unit = resolvedUnit;
         } else if (action.resolved.isPlaceholder === true) {
           dto.isPlaceholder = true;
           dto.placeholderLabel = requiredText(action, 'placeholderLabel');
@@ -276,18 +311,47 @@ export class AssistantApplierRegistry {
 
     this.register('CREATE_WORK_ORDER', {
       apply: async (ctx, action) => {
-        const vehicleId = requiredId(action, 'vehicleId');
-        // El cliente sale del vehículo del taller en este momento, no de lo guardado.
-        const vehicle = await this.prisma.vehicle.findFirst({
-          where: TenantPrisma.where(ctx.tenantId, { id: vehicleId }),
-          select: { id: true, customerId: true },
-        });
-        if (!vehicle) throw new NotFoundException('El vehículo ya no existe');
+        const vehicleId = optionalId(action, 'vehicleId');
+        // Con vehículo, el cliente sale del vehículo del taller en este momento, no de lo
+        // guardado. Sin vehículo, matrícula y contacto temporales, como el formulario manual.
+        let owner: Partial<CreateWorkOrderDto>;
+        if (vehicleId) {
+          const vehicle = await this.prisma.vehicle.findFirst({
+            where: TenantPrisma.where(ctx.tenantId, { id: vehicleId }),
+            select: { id: true, customerId: true },
+          });
+          if (!vehicle) throw new NotFoundException('El vehículo ya no existe');
+          owner = { vehicleId: vehicle.id, customerId: vehicle.customerId };
+        } else {
+          const plateText = optionalText(action, 'vehiclePlateText');
+          if (!plateText || normalizePlate(plateText).length < 2)
+            throw new BadRequestException(
+              'Falta el vehículo o la matrícula de la OT',
+            );
+          owner = {
+            vehiclePlateText: plateText,
+            ...(optionalText(action, 'customerContactName')
+              ? {
+                  customerContactName: optionalText(
+                    action,
+                    'customerContactName',
+                  )!,
+                }
+              : {}),
+            ...(optionalText(action, 'customerContactPhone')
+              ? {
+                  customerContactPhone: optionalText(
+                    action,
+                    'customerContactPhone',
+                  )!,
+                }
+              : {}),
+          };
+        }
+        // Sin trabajos es válido: `WorkOrdersService.create` crea el «Servicio» de 0 minutos.
         const services = Array.isArray(action.resolved.services)
           ? (action.resolved.services as Record<string, unknown>[])
           : [];
-        if (services.length === 0)
-          throw new BadRequestException('Falta indicar los trabajos de la OT');
         const jobs = services.map((s) => {
           const name = typeof s.name === 'string' ? s.name.trim() : '';
           const minutes = s.estimatedMinutes;
@@ -300,8 +364,21 @@ export class AssistantApplierRegistry {
             throw new BadRequestException(
               'Cada trabajo necesita minutos estimados mayores que cero',
             );
-          return { name, estimatedMinutes: minutes };
+          return {
+            name,
+            estimatedMinutes: minutes,
+            serviceTemplateId:
+              typeof s.serviceTemplateId === 'string'
+                ? s.serviceTemplateId
+                : null,
+          };
         });
+        // La plantilla se vuelve a comprobar: pudo archivarse desde el dictado.
+        const serviceTemplateIds = await Promise.all(
+          jobs.map((j) =>
+            this.activeTemplateId(ctx.tenantId, j.serviceTemplateId),
+          ),
+        );
         const notes =
           typeof action.resolved.notes === 'string' && action.resolved.notes
             ? action.resolved.notes
@@ -309,12 +386,19 @@ export class AssistantApplierRegistry {
         const created = await this.workOrders.create(
           ctx.tenantId,
           Object.assign(new CreateWorkOrderDto(), {
-            vehicleId: vehicle.id,
-            customerId: vehicle.customerId,
-            services: jobs,
+            ...owner,
+            ...(jobs.length > 0
+              ? {
+                  services: jobs.map(({ name, estimatedMinutes }) => ({
+                    name,
+                    estimatedMinutes,
+                  })),
+                }
+              : {}),
             ...(notes ? { notes } : {}),
           }),
           ctx.userId,
+          { serviceTemplateIds },
         );
         return { workOrderId: created.id };
       },

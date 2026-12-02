@@ -25,10 +25,14 @@ const ALL_ROLES: Role[] = [
 ];
 const EVERYONE = ALL_ROLES;
 const ONLY_ADMINS: Role[] = ['ADMIN', 'SUPERADMIN'];
+/** Crear OT es de R, A y SA (D-093): el buscador de vehículos va con ellos. */
+const OT_CREATORS: Role[] = ['RECEPTIONIST', 'ADMIN', 'SUPERADMIN'];
 
 /** Matriz del spec: handler → roles (efectivos, con SUPERADMIN implicando ADMIN) que pasan. */
 const MATRIX: [handler: keyof AssistantController, allowed: Role[]][] = [
   ['capabilities', EVERYONE],
+  ['lookupWorkOrders', EVERYONE],
+  ['lookupVehicles', OT_CREATORS],
   ['createDraft', EVERYONE],
   ['redictate', EVERYONE],
   ['listDrafts', EVERYONE],

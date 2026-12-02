@@ -31,6 +31,13 @@ export class SettingsController {
     return this.settingsService.getAppearanceByTenant(tenantId);
   }
 
+  /** Tarifa por defecto para quien añade mano de obra (el asistente la propone). Solo lectura. */
+  @Get('labor-defaults')
+  @Roles('ADMIN', 'MECHANIC', 'RECEPTIONIST', 'ADMINISTRATION')
+  getLaborDefaults(@TenantId() tenantId: string) {
+    return this.settingsService.getLaborDefaultsByTenant(tenantId);
+  }
+
   @Put()
   update(
     @TenantId() tenantId: string,

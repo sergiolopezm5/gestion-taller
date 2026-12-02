@@ -164,6 +164,11 @@ export const queryKeys = {
     pageSize?: number;
   }) => ["assistant", "drafts", params] as const,
   assistantPendingCount: ["assistant", "pending-count"] as const,
+  // Búsqueda en servidor de las dudas del asistente (`work-orders` | `vehicles`).
+  assistantLookup: (kind: string, q: string, pageSize: number) =>
+    ["assistant", "lookup", kind, q, pageSize] as const,
+  // Tarifa de mano de obra por defecto del taller (precarga el alta a mano).
+  laborDefaults: ["settings", "labor-defaults"] as const,
   // Prefijos que cambia aplicar mano de obra, material u OT nuevas.
   workOrderLaborsAll: ["work-order-labors"] as const,
   workOrderPartsAll: ["work-order-parts"] as const,

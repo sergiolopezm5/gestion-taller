@@ -1,7 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
-  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsEnum,
@@ -85,6 +84,9 @@ export class ListDraftsQueryDto {
 }
 
 const SINGLE_LINE = /^[^\r\n]+$/;
+const RATE_FORMAT = /^\d{1,4}(\.\d{1,2})?$/;
+const SERVICE_ID_OR_NONE =
+  /^(none|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/;
 
 export class PatchJobDto {
   @IsString()
@@ -116,9 +118,17 @@ export class ResolvedPatchDto {
   @IsUUID()
   timeEntryId?: string;
 
-  // ---- ADD_LABOR
+  // ---- CLOCK_START
+  /** Notas del fichaje; vacío las borra. */
   @IsOptional()
-  @IsUUID()
+  @IsString()
+  @MaxLength(300)
+  notes?: string;
+
+  // ---- ADD_LABOR / ADD_MATERIAL
+  /** UUID del trabajo; en ADD_MATERIAL también `'none'` (sin trabajo concreto). */
+  @IsOptional()
+  @Matches(SERVICE_ID_OR_NONE)
   serviceId?: string;
 
   /** Crear un trabajo nuevo con este nombre (una sola línea). */
@@ -134,6 +144,18 @@ export class ResolvedPatchDto {
   @Min(1)
   @Max(2400)
   minutes?: number;
+
+  /** Tarifa (€/h) con punto decimal, de 0 a 9999.99; null = sin tarifa. */
+  @IsOptional()
+  @Matches(RATE_FORMAT)
+  rateSnapshot?: string | null;
+
+  /** Nota de la línea de mano de obra; vacía la borra. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  @Matches(/^[^\r\n]*$/)
+  note?: string;
 
   // ---- ADD_MATERIAL
   @IsOptional()
@@ -162,16 +184,37 @@ export class ResolvedPatchDto {
 
   @IsOptional()
   @IsIn(ASSISTANT_UNITS)
-  unit?: string;
+  unit?: string; // solo en placeholders: los de inventario van en la unidad del catálogo
 
   // ---- CREATE_WORK_ORDER
   @IsOptional()
   @IsUUID()
   vehicleId?: string;
 
+  /** Matrícula sin vehículo dado de alta (2 a 20 caracteres); excluye a `vehicleId`. */
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(20)
+  @Matches(SINGLE_LINE)
+  vehiclePlateText?: string;
+
+  /** Contacto temporal (solo sin vehículo); vacío lo borra. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  @Matches(/^[^\r\n]*$/)
+  customerContactName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  @Matches(/^[^\r\n]*$/)
+  customerContactPhone?: string;
+
+  /** Sin trabajos (`[]`) es válido: el backend crea el «Servicio» de 0 minutos. */
   @IsOptional()
   @IsArray()
-  @ArrayMinSize(1)
   @ArrayMaxSize(10)
   @ValidateNested({ each: true })
   @Type(() => PatchJobDto)
@@ -233,4 +276,25 @@ export class UpdateAssistantSettingsDto {
   @IsString()
   @MaxLength(500)
   apiKey?: string | null;
+}
+
+/** Búsqueda de OT o vehículos para las dudas del asistente: texto libre y paginación corta. */
+export class LookupQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  q?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  pageSize?: number;
 }

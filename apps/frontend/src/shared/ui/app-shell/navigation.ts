@@ -70,6 +70,7 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
       { to: "/settings/estanterias", label: "Estanterías" },
       { to: "/settings/pantallas", label: "Pantallas TV" },
       { to: "/settings/ia", label: "Estimación con IA" },
+      { to: "/settings/asistente", label: "Asistente de voz" },
       { to: "/settings/inspection-templates", label: "Inspecciones" },
       { to: "/settings/service-templates", label: "Servicios predeterminados" },
     ],

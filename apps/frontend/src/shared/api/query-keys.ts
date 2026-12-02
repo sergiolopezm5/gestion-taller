@@ -147,4 +147,12 @@ export const queryKeys = {
     ["time-entries", { workOrderServiceId }] as const,
   myActiveTimeEntry: (userId?: string) =>
     ["time-entries", { active: "true", userId: userId ?? null }] as const,
+  // Prefijos para invalidar tras aplicar un fichaje por voz.
+  timeEntriesAll: ["time-entries"] as const,
+  workOrderServicesAll: ["work-order-services"] as const,
+  workOrderDetailAll: ["work-order-detail"] as const,
+  shopDayAll: ["shop-day"] as const,
+  assistantCapabilities: ["assistant", "capabilities"] as const,
+  assistantSettings: ["assistant", "settings"] as const,
+  assistantDraft: (id: string) => ["assistant", "draft", id] as const,
 };

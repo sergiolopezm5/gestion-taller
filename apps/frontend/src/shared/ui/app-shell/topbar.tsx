@@ -10,6 +10,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { CurrentUser } from '@/features/auth/model/types'
+import { useAssistantEnabled } from '@/features/assistant/hooks/use-assistant'
+import { CreateActionButton } from '@/shared/ui/app-shell/create-action-button'
 import { getRouteMeta } from '@/shared/config/app-route-meta'
 import {
   useCanGoBackWithinApp,
@@ -65,6 +67,7 @@ export function Topbar({
   const detailTitle = useRegisteredMobileDetailTitle(pathname)
   const title = detailTitle ?? routeMeta.title
   const canGoBackWithinApp = useCanGoBackWithinApp()
+  const assistantEnabled = useAssistantEnabled()
 
   const goBack = () => {
     if (canGoBackWithinApp) {
@@ -111,27 +114,34 @@ export function Topbar({
           </div>
         </div>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-11 rounded-full px-1 lg:h-9">
-              <div className="grid h-9 w-9 place-items-center rounded-full bg-amber-300 text-xs font-semibold text-foreground lg:h-8 lg:w-8">
-                {initials}
-              </div>
-              <span className="sr-only">Abrir menú de usuario</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>
-              <p className="text-sm">Usuario conectado</p>
-              <p className="text-xs font-normal text-muted-foreground">{user?.role ?? 'SIN_ROL'}</p>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onLogout} className="cursor-pointer">
-              <LogOut className="mr-2 h-4 w-4" />
-              Cerrar sesión
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex shrink-0 items-center gap-1">
+          {assistantEnabled ? (
+            <div className="md:hidden">
+              <CreateActionButton userRole={user?.role} menuSide="bottom" className="h-10 w-10" />
+            </div>
+          ) : null}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-11 rounded-full px-1 lg:h-9">
+                <div className="grid h-9 w-9 place-items-center rounded-full bg-amber-300 text-xs font-semibold text-foreground lg:h-8 lg:w-8">
+                  {initials}
+                </div>
+                <span className="sr-only">Abrir menú de usuario</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel>
+                <p className="text-sm">Usuario conectado</p>
+                <p className="text-xs font-normal text-muted-foreground">{user?.role ?? 'SIN_ROL'}</p>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={onLogout} className="cursor-pointer">
+                <LogOut className="mr-2 h-4 w-4" />
+                Cerrar sesión
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
     </header>
   )

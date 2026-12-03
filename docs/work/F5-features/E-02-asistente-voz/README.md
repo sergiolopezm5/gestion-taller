@@ -43,7 +43,7 @@ Entrada de la épica: [brief.md](brief.md). Ampliación (2026-12-02, D-139 a D-1
 | 6 | T-0022 · Paridad del asistente con el modo manual (M) | Fallos 1-7 de la ampliación (unidades primero, con test) y trabas de datos de §1; permisos sin cambios (D-139) | T-0019b | hecho |
 | 7 | T-0023 · Backend: crear cita por voz (M) | Parser, fechas (`spoken-date`), teléfonos y `[NOMBRE_n]`, resolver, applier y ~12 frases (D-140, D-141) | T-0018b, T-0022 | hecho |
 | 8 | T-0024 · Backend: acciones sobre citas existentes (M) | Mover, estado, añadir trabajos y asignar mecánico; duda con valor por defecto; volver a hablar | T-0023 | hecho |
-| 9 | T-0025 · Frontend: tarjetas de cita (M) | Tarjetas de crear y de acciones sobre citas, huecos, «Otra hora» y mecánico | T-0024 | borrador |
+| 9 | T-0025 · Frontend: tarjetas de cita (M) | Tarjetas de crear y de acciones sobre citas, huecos, «Otra hora» y mecánico | T-0024 | preparado |
 | 10 | T-0020 · Seguridad y regresión (S→M) | Al final y cubre también las citas (D-141): tokenización, roles, aislamiento de `appointmentId`, frases de citas y revisión de `security` | T-0025 | borrador |
 
 - `borrador` = depende del diseño. Antes de lanzarla: `/nuevo-prompt T-NNNN`.

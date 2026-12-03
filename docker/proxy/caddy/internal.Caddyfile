@@ -1,0 +1,24 @@
+# Modo internal: HTTPS con la CA interna de Caddy (LAN de una dedicada, sin dominio público).
+# La raíz está en el volumen caddy_data: /data/caddy/pki/authorities/local/root.crt. Hay que instalarla en cada equipo.
+{
+	admin 127.0.0.1:2019
+	auto_https disable_redirects
+	local_certs
+	skip_install_trust
+	servers {
+		protocols h1 h2
+	}
+}
+
+import /etc/caddy/common.caddy
+
+{$APP_DOMAIN} {
+	import security_headers
+	import hsts
+	import app
+}
+
+http:// {
+	import security_headers
+	import http_side_{$TALLER_HTTPS_REDIRECT:on}
+}

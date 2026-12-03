@@ -220,4 +220,4 @@ Copia fuera del host: `scripts/platform/backup-audit.sh` exporta `AuditEvent` a 
 - El grupo `docker` equivale a root en el host y no aísla secretos entre el taller y la plataforma si comparten VPS (SEC-16). Los backups van sin cifrar salvo que se defina `PLATFORM_BACKUP_AGE_RECIPIENT`; la copia remota debe ir a un destino de confianza.
 - Red: `platform-postgres`, `platform-migrate`, `platform-api` y `platform-web` están en una red `internal` (sin salida a Internet); solo `platform-proxy` publica puerto (IPv4) y sale a Internet para ACME.
 - Misma máquina que el taller de producción (D-028, SEC-16 abierto): hay que mudarla a un VPS aparte antes de lanzar a clientes.
-- Cuando el taller pase a TLS, los dos necesitarán el 443: hará falta un proxy frontal común (D-050).
+- Desde T-0021 el proxy del taller publica el 80 y el 443: la plataforma va en **otro VPS** (D-168, D-028) y no hay proxy frontal común. En el mismo host, su compose fallaría al publicar el 443 sin afectar al taller.

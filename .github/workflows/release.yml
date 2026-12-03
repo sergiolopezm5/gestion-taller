@@ -161,6 +161,10 @@ jobs:
       - name: Tests de los scripts de release
         run: node --test scripts/release/*.test.mjs
 
+      # El compose de instancia lleva la configuración del proxy en línea (T-0021): debe coincidir con docker/proxy/caddy/.
+      - name: Configs del proxy de instancia al día
+        run: node scripts/production/caddy-instance-configs.mjs --check
+
       # El ID de cada imagen (--iidfile) sale como `output` del job: `publish` lo compara con lo que hay en el daemon,
       # y esos outputs no los puede falsificar un proceso local (las etiquetas de la imagen sí).
       - name: Construir las imágenes

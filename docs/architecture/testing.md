@@ -51,6 +51,7 @@ Son dos gates distintos y se complementan (D-082). `/release-check` corre **ante
 | Build de backend y frontend | Sí (en el host) | Sí, **dentro de `docker build`** (el gate no ejecuta `pnpm install` en el host) |
 | `generate.mjs --check` | Sí | Sí |
 | Tests de los scripts de release | No | Sí (`node --test scripts/release/*.test.mjs`) |
+| Configs del proxy de instancia al día (T-0021) | No | Sí (`caddy-instance-configs.mjs --check`) |
 | Imágenes, migración desde N-2 y desde el tag anterior, *smoke* de la instancia | No (solo revisa que las migraciones sean aditivas) | Sí |
 | Quién lanza y sobre qué commit (`verify`) | — | Sí: actor y `triggering_actor` = propietario, tag en `main`, sin release ni artefacto OCI previos |
 | Daemon de Docker exclusivo del runner | — | Sí (`check-docker-isolation.sh`, en `gate` y `publish`) |
@@ -66,6 +67,10 @@ bash scripts/release/check-docker-isolation.test.sh       # daemon exclusivo del
 bash docker/images/env-check.test.sh                      # con imágenes construidas: marcadores CAMBIAR*, compose endurecido
 bash docker/images/image-content.test.sh taller-backend:v0.0.0-smoke taller-frontend:v0.0.0-smoke taller-migrate:v0.0.0-smoke
 bash docker/images/nginx-routes.test.sh                   # rutas de nginx de taller-frontend
+bash scripts/production/tests/proxy-tls.test.sh           # proxy Caddy (T-0021): 4 modos, redirección y excepción TV, cabeceras, HTTP/2, rutas bloqueadas, 16 MiB, CA interna, ACME caído
+bash scripts/production/tests/check-tls-prereqs.test.sh   # comprobaciones previas a HTTPS (dig/ss/ip/docker falsos)
+node scripts/production/caddy-instance-configs.mjs --check  # el bloque configs del compose de instancia coincide con docker/proxy/caddy/
+cd apps/backend && pnpm test -- cors && pnpm test -- trust-proxy   # CORS estricto, 403 sin traza, trust proxy
 ```
 
 Con el **glob**: `node --test scripts/release/` (directorio) no funciona en Node 24. Pruebas con Docker real, fuera de los tests unitarios: `bash scripts/release/smoke-instance.sh --build`, `bash scripts/release/test-migration-chain.sh --from <tag>` y el ensayo con registro local de `deployment-vps.md` §12.3. Hay que tener `shellcheck` limpio en `scripts/release/*.sh`, `scripts/production/*.sh` y `docker/images/*.sh`.

@@ -8,7 +8,7 @@ Cómo se publica una versión instalable sin código fuente: tres imágenes firm
 
 | Artefacto | Dónde | Para qué |
 |---|---|---|
-| `taller-backend`, `taller-frontend`, `taller-migrate` | `ghcr.io/<owner>/taller-<nombre>:vX.Y.Z` (privado), **solo `linux/amd64`** (D-086) | Lo que ejecuta la instancia. `taller-frontend` lleva nginx dentro y publica el puerto de entrada (D-079) |
+| `taller-backend`, `taller-frontend`, `taller-migrate` | `ghcr.io/<owner>/taller-<nombre>:vX.Y.Z` (privado), **solo `linux/amd64`** (D-086) | Lo que ejecuta la instancia. `taller-frontend` lleva nginx dentro (SPA y `/api` de respaldo); desde T-0021 el puerto de entrada lo publica el `proxy` Caddy del compose de instancia (imagen oficial fijada por digest, fuera de `release.json` como `postgres`) |
 | Firma cosign de cada imagen | En el mismo registro, por **digest** | Comprobar que la imagen la publicó la cadena |
 | `release.json` + `release.json.sig` | Assets de la GitHub Release **y** artefacto OCI `ghcr.io/<owner>/taller-release:vX.Y.Z` (D-084) | Versión, digests, `minFromVersion`, claves revocadas y notas. El VPS lo baja con el mismo token `read:packages` que las imágenes |
 
@@ -315,4 +315,4 @@ Limitaciones que debes conocer (todas aceptadas, por diseño de un repo privado 
 
 ## Ficheros
 
-`.github/workflows/release.yml` · `scripts/release/` · `contracts/platform/release/` (esquema, ejemplo, clave de pruebas y, cuando la pongas, `cosign.pub`) · `docker/images/` (Dockerfiles, `nginx.conf` y `env-check.sh`) · `docker-compose.instance.yml` y `.env.instance.example` · `scripts/production/{deploy,rollback,backup-db,restore-db}.sh` · `scripts/release/check-docker-isolation.sh` (daemon exclusivo).
+`.github/workflows/release.yml` · `scripts/release/` · `contracts/platform/release/` (esquema, ejemplo, clave de pruebas y, cuando la pongas, `cosign.pub`) · `docker/images/` (Dockerfiles, `nginx.conf` y `env-check.sh`) · `docker-compose.instance.yml` y `.env.instance.example` (el bloque `configs` del proxy se genera desde `docker/proxy/caddy/` con `scripts/production/caddy-instance-configs.mjs`; el gate lo comprueba con `--check`) · `scripts/production/{deploy,rollback,backup-db,restore-db}.sh` · `scripts/release/check-docker-isolation.sh` (daemon exclusivo).

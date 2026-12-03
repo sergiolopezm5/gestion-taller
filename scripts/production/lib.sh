@@ -142,3 +142,81 @@ wait_for_container_health() {
     sleep 3
   done
 }
+
+# ---------------------------------------------------------------------------------------------
+# Proxy (T-0021): modo de TLS, avisos de CORS y validación del Caddyfile antes de sustituir el proxy.
+# ---------------------------------------------------------------------------------------------
+
+# Valida las variables del proxy ya cargadas en el entorno (bash puro, sin llamadas a docker). Aborta con un error si
+# la configuración es inválida y solo avisa (WARNING/INFO) de lo que es probable pero no seguro.
+check_proxy_settings() {
+  local mode="${TALLER_TLS_MODE:-off}"
+  local redirect="${TALLER_HTTPS_REDIRECT:-on}"
+  local domain="${APP_DOMAIN:-}"
+  local origin trimmed has_https=0 has_http=0
+
+  case "$mode" in
+    off|auto|internal|external) ;;
+    *) die "TALLER_TLS_MODE must be one of off, auto, internal, external (got: $mode)" ;;
+  esac
+  case "$redirect" in
+    on|off) ;;
+    *) die "TALLER_HTTPS_REDIRECT must be on or off (got: $redirect)" ;;
+  esac
+  if [[ "$mode" == "auto" || "$mode" == "internal" ]]; then
+    [[ -n "$domain" ]] || die "APP_DOMAIN is required when TALLER_TLS_MODE=$mode"
+  fi
+  # Las variables se sustituyen tal cual en el Caddyfile: solo caracteres seguros (sin espacios, llaves ni ';').
+  if [[ -n "$domain" && ! "$domain" =~ ^[A-Za-z0-9.-]+$ ]]; then
+    die "APP_DOMAIN must be a bare host name or IPv4 address (letters, digits, '.' and '-'), got: $domain"
+  fi
+  if [[ -n "${TALLER_HSTS_MAX_AGE:-}" && ! "${TALLER_HSTS_MAX_AGE}" =~ ^[0-9]+$ ]]; then
+    die "TALLER_HSTS_MAX_AGE must be a number of seconds, got: $TALLER_HSTS_MAX_AGE"
+  fi
+  if [[ -n "${TALLER_ACME_CA:-}" && ! "${TALLER_ACME_CA}" =~ ^https://[A-Za-z0-9._:/-]+$ ]]; then
+    die "TALLER_ACME_CA must be an https:// ACME directory URL, got: $TALLER_ACME_CA"
+  fi
+  if [[ "$mode" == "external" && "${TALLER_TRUSTED_PROXIES:-private_ranges}" == "private_ranges" ]]; then
+    log "WARNING: TALLER_TLS_MODE=external trusts X-Forwarded-* from every private network (private_ranges). Set TALLER_TRUSTED_PROXIES to the IP of the customer's TLS proxy."
+  fi
+  if [[ "$mode" == "auto" ]]; then
+    # Let's Encrypt no emite certificados para IP en este flujo: hace falta un nombre de dominio.
+    if [[ "$domain" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ || "$domain" == *:* ]]; then
+      die "APP_DOMAIN must be a domain name, not an IP address, when TALLER_TLS_MODE=auto (got: $domain)"
+    fi
+  fi
+  if [[ -n "${TRUST_PROXY:-}" && ! "${TRUST_PROXY}" =~ ^[0-9]+$ ]]; then
+    die "TRUST_PROXY must be a non-negative integer (number of trusted proxy hops), got: $TRUST_PROXY"
+  fi
+  case "${CORS_ALLOW_PRIVATE_NETWORKS:-false}" in
+    true|false) ;;
+    *) die "CORS_ALLOW_PRIVATE_NETWORKS must be true or false (got: ${CORS_ALLOW_PRIVATE_NETWORKS})" ;;
+  esac
+
+  if [[ -n "$domain" ]]; then
+    local -a origins=()
+    IFS=',' read -r -a origins <<<"${CORS_ALLOWED_ORIGINS:-}"
+    for origin in ${origins[@]+"${origins[@]}"}; do
+      trimmed="${origin#"${origin%%[![:space:]]*}"}"
+      trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
+      trimmed="${trimmed%/}"
+      [[ "$trimmed" != "https://$domain" ]] || has_https=1
+      [[ "$trimmed" != "http://$domain" ]] || has_http=1
+    done
+    if [[ "$has_https" -eq 0 ]]; then
+      log "WARNING: CORS_ALLOWED_ORIGINS does not include https://$domain. Once the site is served over HTTPS the browser sends that origin and the backend will reject POST/PATCH/PUT/DELETE. Add it (keep the http one during the transition)."
+    elif [[ "$mode" == "auto" && "$has_http" -eq 1 ]]; then
+      log "INFO: CORS_ALLOWED_ORIGINS still includes http://$domain. Remove it when the transition to HTTPS is finished."
+    fi
+  fi
+}
+
+# Comprueba el Caddyfile del modo elegido con la imagen del proxy, sin publicar puertos y ANTES de sustituir el proxy
+# en marcha: un Caddyfile inválido aborta el despliegue sin tumbar el proxy actual.
+validate_proxy_config() {
+  local mode="${TALLER_TLS_MODE:-off}"
+
+  log "Validating proxy configuration ($mode)"
+  compose run --rm --no-deps proxy caddy validate --config "/etc/caddy/$mode.Caddyfile" --adapter caddyfile >/dev/null \
+    || die "The proxy configuration for TALLER_TLS_MODE=$mode is invalid (caddy validate failed). Nothing was replaced."
+}

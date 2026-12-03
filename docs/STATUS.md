@@ -6,13 +6,13 @@
 
 ## En curso
 
-- Épica E-02 (asistente de voz), prioritaria (D-090): T-0017 diseño, T-0018a/b backend hechos (D-092 a D-126); T-0019a/b frontend hechos (D-127 a D-132; T-0019b, D-133 a D-141), sin probar en móvil (HTTPS, T-0021). T-0022 hecha (D-142 a D-149); T-0023 hecha (D-150 a D-153, crear cita por voz, sin pantalla); T-0024 hecha (D-154 a D-161, mover, anular, reactivar, trabajos y mecánico por voz, sin pantalla). T-0025 hecha (D-162 a D-167; tarjetas de cita y controles editables en todas las acciones; la prueba con IA real la hace el usuario). Pendiente T-0020 al final.
+- Épica E-02 (asistente de voz), prioritaria (D-090): T-0017 diseño, T-0018a/b backend hechos (D-092 a D-126); T-0019a/b frontend hechos (D-127 a D-132; T-0019b, D-133 a D-141), sin probar en móvil (HTTPS listo en código con T-0021; falta activarlo en el VPS, `deployment-vps.md` §10). T-0022 hecha (D-142 a D-149); T-0023 hecha (D-150 a D-153, crear cita por voz, sin pantalla); T-0024 hecha (D-154 a D-161, mover, anular, reactivar, trabajos y mecánico por voz, sin pantalla). T-0025 hecha (D-162 a D-167; tarjetas de cita y controles editables en todas las acciones; la prueba con IA real la hace el usuario). Pendiente T-0020 al final.
 - Épica E-01 (F-PLATFORM) en pausa tras T-0007: T-0003 a T-0007, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel, planes y licencia firmada, cadena de releases). Siguiente: T-0014 (límites y caducidad, borrador). T-0015 (catálogo de versiones) ya tiene sus dependencias; T-0016 (scripts de tenant en imagen), nueva, borrador
 
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. **Prioridad (D-090): épica E-02** (F5, P2): **T-0020** (seguridad y regresión, borrador: `/nuevo-prompt T-0020` antes de `/ejecutar`). Requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`); sin él, Chrome Android y Safari iOS quedan sin probar
+2. **Prioridad (D-090): épica E-02** (F5, P2): **T-0020** (seguridad y regresión, borrador: `/nuevo-prompt T-0020` antes de `/ejecutar`). Requisito en producción: **T-0021 hecha** (HTTPS del taller, D-168 a D-176): **activar TLS en el VPS** (`deployment-vps.md` §10, con staging y redirect off primero) y probar el asistente en móvil; sin HTTPS, Chrome Android y Safari iOS quedan sin probar
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 2c. Bug fuera de E-02 (P2, borrador): T-0026, RECEPTIONIST y ADMINISTRATION no leen clientes ni vehículos (`/nuevo-prompt T-0026`).
@@ -34,7 +34,7 @@
 
 | Área | Estado |
 |---|---|
-| Seguridad | 1 P0 (SEC-02), 5 P1 abiertos; SEC-15…21 de diseño sin implementar salvo SEC-20 (completa para `/v1`); SEC-23 a SEC-27 P3 nuevos (`architecture/security.md`) |
+| Seguridad | 1 P0 (SEC-02), 5 P1 abiertos (SEC-06 parcial, T-0021); SEC-15…21 de diseño sin implementar salvo SEC-20 (completa para `/v1`); SEC-23 a SEC-27 P3 nuevos (`architecture/security.md`) |
 | Tests back | 52 specs; 6 suites preexistentes rotas (customers, vehicles, capacity, security); tests de aislamiento en users/maintenance (Prisma mock) |
 | Tests front | platform-web: 113 (T-0006); apps/frontend: ninguno |
 | CI | solo `release.yml` (T-0007, manual, runner self-hosted): sin probar contra GitHub real; no hay CI por push ni PR |
@@ -43,6 +43,7 @@
 
 ## Últimas entregas
 
+- 2026-12-03 · T-0021 (security, F4) · HTTPS del taller: proxy Caddy con TLS por entorno (`off` por defecto, `auto`, `internal`, `external`), redirección 302 y HSTS por fases, cabeceras, CORS estricto (403 sin traza), `TRUST_PROXY` por entorno y guía de paso en `deployment-vps.md` §10. Seguridad: NO APTO por un P1 en el comando de prueba del 443; corregido, APTO. Pendiente: activar TLS en el VPS (usuario), CSP completa en Report-Only y deuda SEC-06. D-168 a D-176. Pendientes en `work/F4-lanzamiento/T-0021-https-taller/log.md`
 - 2026-12-03 · T-0025 (feat, E-02) · frontend de citas: crear (hueco o «Otra hora» en la zona del taller, mecánico, contacto, trabajos), mover, anular, «no se presentó», reactivar, añadir trabajos y asignar mecánico; controles editables en las diez acciones (D-161). Build en verde; lint sin errores nuevos; sin tests de front. Prueba con IA real, a cargo del usuario. D-162 a D-167. Pendientes en `work/F5-features/E-02-asistente-voz/T-0025-frontend-tarjetas-cita/log.md`
 - 2026-12-03 · T-0024 (feat, E-02) · backend de acciones sobre citas existentes: mover, anular, «no se presentó», reactivar, añadir trabajos y asignar mecánico, con la cita localizada entre las del tenant (varias = duda) y relectura al aplicar. Matrícula sin formato español tras disparador como matrícula temporal. Sin pantalla (T-0025). D-154 a D-161. Pendientes en `work/F5-features/E-02-asistente-voz/T-0024-backend-acciones-citas/log.md`
 - 2026-12-03 · T-0023 (feat, E-02) · backend de crear cita por voz: fechas habladas calculadas por el backend, nombre y teléfono tokenizados antes de la IA, minutos dictados o estimados, 3 huecos de la capacidad con «Otra hora» y revalidación al aplicar; crear OT admite el contacto dictado. Sin pantalla (T-0025). D-150 a D-153. Pendientes en `work/F5-features/E-02-asistente-voz/T-0023-backend-cita-voz/log.md`

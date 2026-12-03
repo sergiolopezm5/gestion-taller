@@ -2,13 +2,14 @@
 
 ## Objetivo
 
-Publicar `Gestion Taller` en un VPS limpio usando Docker, con acceso por `http://IP_PUBLICA/`, frontend servido por proxy en `:80`, API detrás de `/api` y PostgreSQL sin exposición pública.
+Publicar `Gestion Taller` en un VPS limpio usando Docker: un proxy (Caddy) en el `:80` y el `:443`, frontend en `/`, API detrás de `/api` y PostgreSQL sin exposición pública. Arranca por HTTP (`TALLER_TLS_MODE=off`, `http://IP_PUBLICA/`) y pasa a HTTPS con dominio siguiendo §10.
 
 ## Artefactos incluidos
 
 - `docker-compose.prod.yml`: topología de producción.
 - `.env.prod.example`: plantilla de variables para el VPS.
-- `docker/proxy/nginx.prod.conf`: reverse proxy público.
+- `docker/proxy/caddy/`: proxy público (Caddy), un fichero por modo de TLS (`off`, `auto`, `internal`, `external`) más `common.caddy` con las rutas y las cabeceras.
+- `scripts/production/check-tls-prereqs.sh`: comprobaciones previas al paso a HTTPS (§10.1).
 - `scripts/production/deploy.sh`: build + migraciones + arranque.
 - `scripts/production/backup-db.sh`: backup PostgreSQL.
 - `scripts/production/restore-db.sh`: restauración PostgreSQL.
@@ -61,11 +62,12 @@ Cerrar y abrir sesión SSH tras añadir el usuario al grupo `docker`.
 ```bash
 sudo ufw allow OpenSSH
 sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
 sudo ufw enable
 sudo ufw status
 ```
 
-Mantener cerrados `3000/tcp` y `5432/tcp`.
+Mantener cerrados `3000/tcp` y `5432/tcp`. Además de `ufw`, el firewall del panel de Arsys tiene que permitir 80 y 443 (TCP). HTTP/3 (UDP 443) está desactivado en el proxy: no hace falta abrir UDP.
 
 ## 2. Preparar el repositorio
 
@@ -78,6 +80,24 @@ cp .env.prod.example .env.prod
 ```
 
 Si el repositorio es privado, configurar una deploy key de solo lectura antes del `git clone`.
+
+### Por qué no hay `.env` en el VPS
+
+Las variables de producción viven en **`.env.prod`**, no en `.env`. `docker compose` solo lee `.env` por defecto, así que **todo comando a mano lleva `--env-file .env.prod`** (los scripts de `scripts/production/` ya lo pasan):
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.prod ps
+```
+
+Sin `--env-file .env.prod` falla con «DATABASE_URL is required». No crees un `.env` para evitarlo: tendrías dos ficheros de secretos que se desincronizan.
+
+### No levantes `docker-compose.yml` en el VPS
+
+`docker-compose.yml` (sin `.prod`) es el compose de **desarrollo**: publica PostgreSQL (5432), la API (3000) y el frontend (8080) con credenciales de ejemplo. En el VPS solo se usan `docker-compose.prod.yml` (build) o `docker-compose.instance.yml` (imagen, §12). Un `docker compose up` sin `-f` en `/opt/gestion-taller` levantaría el de desarrollo y expondría la base de datos.
+
+### No uses `docker compose down -v`
+
+`-v` borra los volúmenes con nombre: `postgres_data` (**la base de datos**) y `caddy_data` (certificados, cuenta ACME y la CA interna del modo `internal`). Sin `caddy_data` Caddy vuelve a pedir el certificado; Let's Encrypt limita a 5 certificados iguales por semana, y en modo `internal` habría que reinstalar la raíz en cada equipo. Para parar: `docker compose -f docker-compose.prod.yml --env-file .env.prod down` (sin `-v`).
 
 ## 3. Configurar variables de producción
 
@@ -93,6 +113,9 @@ JWT_SECRET=<SECRETO_LARGO_Y_ALEATORIO>
 JWT_EXPIRES_IN=1d
 CORS_ALLOWED_ORIGINS=http://IP_PUBLICA
 VITE_API_BASE_URL=/api
+# Proxy y TLS (§10). off = HTTP como hasta ahora.
+TALLER_TLS_MODE=off
+APP_DOMAIN=gestion.example.com
 BACKUP_DIR=backups
 # Opcional: búsqueda automática de matrícula. Sin estas dos variables queda desactivada
 # aunque el taller la tenga activada (`pnpm tenant:features`).
@@ -102,7 +125,21 @@ PLATE_LOOKUP_API_KEY=<CLAVE_RAPIDAPI>
 
 Las claves de proveedores externos solo van en `.env.prod` (no versionado), nunca en los `docker-compose*.yml`.
 
-`CORS_ALLOWED_ORIGINS` debe incluir el origen público exacto, con protocolo. Mientras no exista dominio, usar `http://IP_PUBLICA`.
+`CORS_ALLOWED_ORIGINS` debe incluir el origen público exacto, con protocolo, y admite varios separados por comas. Mientras no exista dominio, usar `http://IP_PUBLICA`. En producción el backend **solo** acepta esos orígenes (`CORS_ALLOW_PRIVATE_NETWORKS=false` por defecto en el compose): `localhost` y las IP privadas ya no se admiten solas. Un origen no permitido recibe 403.
+
+Variables del proxy y del backend (todas opcionales; el valor por defecto entre paréntesis):
+
+| Variable | Uso |
+|---|---|
+| `TALLER_TLS_MODE` (`off`) | `off`: HTTP. `auto`: certificado de Let's Encrypt para `APP_DOMAIN`. `internal`: CA interna de Caddy (instalaciones en LAN, §10.6). `external`: detrás de un proxy TLS del cliente |
+| `APP_DOMAIN` | Dominio público. Obligatorio en `auto` (no puede ser una IP) e `internal` |
+| `TALLER_HTTPS_REDIRECT` (`on`) | `off` = fase de prueba: HTTPS disponible pero sin redirigir HTTP |
+| `TALLER_HSTS_MAX_AGE` (`300`) | Segundos de HSTS. Se sube por fases (§10.4) |
+| `TALLER_ACME_CA` (Let's Encrypt producción) | `https://acme-staging-v02.api.letsencrypt.org/directory` para probar sin gastar límites |
+| `TALLER_TRUSTED_PROXIES` (`private_ranges`) | Solo `external`: IP o CIDR del proxy del cliente cuyo `X-Forwarded-Proto` se acepta |
+| `HTTP_PORT` / `HTTPS_PORT` (`80` / `443`) | Puertos que publica el proxy |
+| `TRUST_PROXY` (`1`) | Saltos de proxy que el backend acepta en `X-Forwarded-*` (`2` en `external`) |
+| `CORS_ALLOW_PRIVATE_NETWORKS` (`false`) | `true` solo en dedicadas en LAN que entran por IP privada cambiante |
 
 ## 4. Primer despliegue
 
@@ -117,24 +154,26 @@ El script realiza:
 1. validación del `docker-compose.prod.yml`
 2. pull de imágenes base
 3. build de backend y frontend
-4. arranque de PostgreSQL
-5. ejecución explícita de `prisma migrate deploy`
-6. arranque de backend, frontend y proxy
+4. comprobación de las variables del proxy (`TALLER_TLS_MODE`, `APP_DOMAIN`, origen `https` en CORS) y `caddy validate` de la configuración **antes** de sustituir el proxy
+5. arranque de PostgreSQL
+6. ejecución explícita de `prisma migrate deploy`
+7. arranque de backend y frontend, y recreación del proxy
 
 ## 5. Validación inicial
 
-Verificar salud de la API:
+Verificar salud de la API **por la red interna** (el proxy no publica `/api/health` ni `/api/internal*`: responde 404, D-080):
 
 ```bash
-curl http://IP_PUBLICA/api/health
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec backend \
+  node -e "require('http').get('http://127.0.0.1:3000/health',r=>r.pipe(process.stdout))"
 ```
 
-Debe responder `{"status":"ok","version":"dev"}` (en modo build la versión es `dev`; con imágenes, la del tag). En modo imagen esa ruta **no** se publica (404): ver §12.
+Debe responder `{"status":"ok","version":"dev"}` (en modo build la versión es `dev`; con imágenes, la del tag).
 
 Verificar también:
 
 - `http://IP_PUBLICA/` carga el frontend.
-- `http://IP_PUBLICA/api/health` responde desde el proxy.
+- `curl -sI http://IP_PUBLICA/api/` responde el backend a través del proxy, y `curl -sI http://IP_PUBLICA/api/health` da 404.
 - `http://IP_PUBLICA:3000` no es accesible desde Internet.
 - `http://IP_PUBLICA:5432` no es accesible desde Internet.
 
@@ -196,7 +235,7 @@ bash scripts/production/deploy.sh --env-file .env.prod
 Terminar con smoke test:
 
 ```bash
-curl http://IP_PUBLICA/api/health
+curl -sI https://<dominio>/ | head -1      # o http://IP_PUBLICA/ si sigue en TLS_MODE=off
 docker compose --env-file .env.prod -f docker-compose.prod.yml ps
 ```
 
@@ -257,26 +296,133 @@ Entrada diaria a las 03:00 UTC:
 
 La rotación y copia externa de backups quedan como siguiente fase recomendada.
 
-## 10. Cambio futuro a dominio
+## 10. Paso a HTTPS (dominio y certificado)
 
-Cuando exista dominio:
+El proxy es Caddy en todos los modos (D-169). Con `TALLER_TLS_MODE=off` (por defecto) sirve HTTP en el 80 como el nginx anterior; con `auto` pide y renueva solo el certificado de Let's Encrypt para `APP_DOMAIN`, redirige HTTP a HTTPS y sirve HTTP/2. El frontend usa `/api` relativo: **no hay que reconstruirlo**. HTTPS es necesario para el micrófono del asistente de voz (el navegador solo da `getUserMedia` en contexto seguro).
 
-1. actualizar DNS al VPS
-2. cambiar `CORS_ALLOWED_ORIGINS` al origen final
-3. sustituir el proxy HTTP por una variante con TLS
-4. redeploy con `bash scripts/production/deploy.sh --env-file .env.prod`
+**Quién tiene el 443:** en este VPS, el taller (D-168). La plataforma se despliega en otro VPS (§11.8).
 
-La aplicación ya queda preparada para mantener la API detrás de `/api` sin reconstruir el frontend por cambios de host.
+### 10.1 Comprobaciones previas
+
+En el VPS, con la versión nueva ya en el checkout:
+
+```bash
+bash scripts/production/check-tls-prereqs.sh --env-file .env.prod --public-ip <IP_PUBLICA>
+```
+
+Comprueba `APP_DOMAIN`, el origen `https` en CORS, el DNS (A, AAAA y CAA), que nada ajeno al proxy ocupa el 80 o el 443, `ufw` y la versión de Compose; termina con `FAIL` si algo impide el certificado. Lo que no puede ver desde dentro (el firewall de Arsys) lo imprime como comandos para ejecutar **desde otra red**: `nc -vz <dominio> 443` debe dar `succeeded` cuando el proxy escucha (`Connection refused` = llega al host pero nada escucha; *timeout* = un firewall descarta).
+
+### 10.2 Preparar `.env.prod`
+
+```dotenv
+APP_DOMAIN=gestion.example.com
+# Transición: https y http a la vez. El http se quita al final (10.4).
+CORS_ALLOWED_ORIGINS=https://gestion.example.com,http://gestion.example.com
+```
+
+Con `TALLER_TLS_MODE=off` el **443 ya queda publicado** (sin certificado) para que el cambio de modo solo recree el proxy. `deploy.sh` avisa si `APP_DOMAIN` está y falta `https://<APP_DOMAIN>` en `CORS_ALLOWED_ORIGINS`: sin él, todo `POST/PATCH/PUT/DELETE` del navegador por HTTPS recibe 403.
+
+### 10.3 Procedimiento
+
+1. **Backup**: `bash scripts/production/backup-db.sh --env-file .env.prod`.
+2. **Desplegar la versión** con `TALLER_TLS_MODE=off` (§6). Todo sigue por HTTP.
+3. **Certificado de prueba sin redirección.** En `.env.prod`:
+   ```dotenv
+   TALLER_TLS_MODE=auto
+   TALLER_HTTPS_REDIRECT=off
+   TALLER_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory
+   ```
+   y recrea solo el proxy:
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --no-deps --force-recreate proxy
+   docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f proxy   # "certificate obtained successfully"
+   echo | openssl s_client -connect <dominio>:443 -servername <dominio> 2>/dev/null | openssl x509 -noout -issuer
+   ```
+   El emisor dice `(STAGING)`. Los usuarios siguen por HTTP. Si no llega el certificado, el proxy sigue sirviendo HTTP: revisa los logs y 10.1.
+4. **Certificado real.** Quita la línea `TALLER_ACME_CA` y recrea el proxy igual. Comprueba `https://<dominio>/` en el navegador (candado válido).
+5. **Probar por HTTPS** sin forzar a nadie: login, una OT, un PDF, el micrófono del asistente y la TV (10.5) por `https` y por `http`.
+6. **Activar la redirección**: quita `TALLER_HTTPS_REDIRECT=off` y recrea el proxy. `http://<dominio>/` responde 302 a `https://`, salvo la vista TV (10.5).
+
+### 10.4 Después del cambio
+
+- **HSTS por fases.** Empieza en 300 s. Tras unos días sin problemas: `TALLER_HSTS_MAX_AGE=86400`; tras unas semanas: `31536000`. Recrea el proxy en cada cambio. Mientras sea corto, la vuelta atrás a HTTP funciona en minutos.
+- **CORS solo `https`.** Pasadas unas semanas, deja `CORS_ALLOWED_ORIGINS=https://<dominio>` y despliega. Hasta entonces **no lo quites**: es lo que permite volver a HTTP.
+- El certificado se renueva solo (Caddy, unos 30 días antes de caducar) y vive en el volumen `caddy_data`: no uses `down -v` (§2).
+
+### 10.5 Pantallas TV
+
+La vista TV (`/tv/<token>`) funciona por **HTTPS y por HTTP** (D-170): en el lado HTTP solo se sirven sin redirección `GET`/`HEAD` de `/tv/*`, `/assets/*`, `/vite.svg`, `/favicon.ico` y `/api/display/*`; el login y el resto de la API redirigen a HTTPS.
+
+- Lo normal: la Raspberry abre `https://<dominio>/tv/<token>` (el enlace que copia la app ya es `https`).
+- Respaldo si el HTTPS falla en ese equipo: **`http://<IP_PUBLICA>/tv/<token>`**. Por IP y no por dominio: un Chromium que ya visitó el dominio por HTTPS recibió HSTS y convierte `http://<dominio>` en `https` sin dejar saltarse un error de certificado; HSTS no se aplica a una IP.
+- Por HTTP el token y los datos del tablero viajan en claro, como hasta ahora (riesgo aceptado en SEC-06).
+
+### 10.6 Instalaciones en LAN sin dominio (`internal`)
+
+Para una dedicada en la red del taller: `TALLER_TLS_MODE=internal` y `APP_DOMAIN` = el nombre o la IP fija del servidor en la LAN (p. ej. `taller.lan` o `192.168.1.20`), con `CORS_ALLOWED_ORIGINS=https://<ese nombre>`. Caddy firma el certificado con su propia CA; cada equipo que abra la app tiene que confiar en su raíz **una vez**:
+
+```bash
+docker compose -f <compose> --env-file <env> cp proxy:/data/caddy/pki/authorities/local/root.crt ./taller-root.crt
+```
+
+- **Windows**: doble clic → Instalar certificado → Equipo local → «Entidades de certificación raíz de confianza».
+- **macOS**: Acceso a Llaveros → Sistema → arrastrar el fichero → «Confiar siempre».
+- **Android**: Ajustes → Seguridad → Cifrado y credenciales → Instalar certificado → Certificado de CA.
+- **iOS/iPadOS**: abrir el fichero, instalar el perfil y activarlo en Ajustes → General → Información → Ajustes de confianza de certificados.
+- **Raspberry Pi (Chromium)**: Chromium usa su propio almacén (NSS), no basta con `update-ca-certificates`:
+  ```bash
+  sudo apt install libnss3-tools
+  certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n taller-ca -i taller-root.crt
+  ```
+
+La raíz dura 10 años y vive en `caddy_data`: si se borra el volumen hay que repetir la instalación en todos los equipos. Sin instalarla, el navegador muestra un aviso y el micrófono no funciona.
+
+### 10.7 Detrás de un proxy del cliente (`external`)
+
+Si el cliente ya termina TLS en su propio proxy: `TALLER_TLS_MODE=external`, `TALLER_TRUSTED_PROXIES=<IP del proxy del cliente>` (no dejes `private_ranges` si hay otros equipos en esa red: cualquiera de ellos podría falsear `X-Forwarded-Proto`) y `TRUST_PROXY=2`. Caddy sirve HTTP, envía HSTS y no redirige: la redirección la hace el proxy del cliente.
+
+### 10.8 Vuelta atrás a HTTP (un paso)
+
+Después de editar `.env.prod` y antes de **cualquier** recreación manual del proxy (también en los pasos de abajo), valida la configuración (un modo mal escrito, p. ej. `Auto`, deja el proxy reiniciándose y caen el 80 y el 443):
+
+```bash
+DC="docker compose -f docker-compose.prod.yml --env-file .env.prod"
+MODE=$(sed -n 's/^TALLER_TLS_MODE=//p' .env.prod)
+$DC run --rm --no-deps proxy caddy validate --config "/etc/caddy/${MODE:-off}.Caddyfile" --adapter caddyfile
+```
+
+(`deploy.sh` ya lo hace, junto con la comprobación de las variables.)
+
+**Vuelta atrás recomendada (el HTTPS no funciona bien pero el certificado sí está):** quedarse en `auto` sin redirigir y **borrar el HSTS** de los navegadores:
+
+```bash
+grep -q '^TALLER_HTTPS_REDIRECT=' .env.prod && sed -i 's/^TALLER_HTTPS_REDIRECT=.*/TALLER_HTTPS_REDIRECT=off/' .env.prod || echo 'TALLER_HTTPS_REDIRECT=off' >> .env.prod
+grep -q '^TALLER_HSTS_MAX_AGE=' .env.prod && sed -i 's/^TALLER_HSTS_MAX_AGE=.*/TALLER_HSTS_MAX_AGE=0/' .env.prod || echo 'TALLER_HSTS_MAX_AGE=0' >> .env.prod
+$DC up -d --no-deps --force-recreate proxy
+```
+
+Todo vuelve a funcionar por HTTP y el 443 sigue respondiendo, así que los navegadores que ya tenían HSTS entran por HTTPS y reciben `max-age=0`, que lo borra.
+
+**Vuelta atrás total a `off`** (sin certificado, o cuando el HSTS anterior ya ha caducado):
+
+```bash
+grep -q '^TALLER_TLS_MODE=' .env.prod && sed -i 's/^TALLER_TLS_MODE=.*/TALLER_TLS_MODE=off/' .env.prod || echo 'TALLER_TLS_MODE=off' >> .env.prod
+$DC up -d --no-deps --force-recreate proxy
+```
+
+En `off` el 443 no responde: un navegador con HSTS vigente no podrá entrar hasta que caduque. Por eso el HSTS empieza en 300 s y solo se sube cuando el HTTPS lleva días estable (10.4).
+
+Ninguna de las dos toca backend, frontend ni base de datos. Requisito: `http://<dominio>` sigue en `CORS_ALLOWED_ORIGINS` (10.4). La redirección es 302 (no se cachea). `rollback.sh --ref <tag anterior>` devuelve además el nginx antiguo en el 80; los volúmenes de Caddy quedan sin uso.
 
 ## 11. Plataforma del proveedor
 
-La plataforma (`apps/platform-*`) se despliega con su propio compose (`docker-compose.platform.yml`, proyecto `gestion-plataforma`), sin tocar los pasos anteriores del taller. Diseño y variables: [`docs/architecture/platform.md`](architecture/platform.md).
+La plataforma (`apps/platform-*`) se despliega con su propio compose (`docker-compose.platform.yml`, proyecto `gestion-plataforma`), sin tocar los pasos anteriores del taller. **Va en un VPS distinto del taller** (D-168, §11.8): desde T-0021 el proxy del taller ocupa el 80 y el 443. Diseño y variables: [`docs/architecture/platform.md`](architecture/platform.md).
 
 ### 11.1 Requisitos
 
 - **DNS:** un subdominio propio (p. ej. `plataforma.<tu-dominio>`) con un registro A hacia la IP del VPS.
 - **DNS del host público de las instancias (`/v1`)**: un segundo subdominio (p. ej. `instancias.<tu-dominio>`) con su propio registro A hacia la misma IP. Lo crea el usuario; sin él, Caddy no puede obtener su certificado y las instancias no pueden registrarse. Va en `PLATFORM_PUBLIC_URL` y **no lleva lista blanca de IP** (las instalaciones de los clientes llegan desde cualquier sitio).
-- **Puerto 443 libre.** El 80 es del taller (nginx), así que Caddy no lo publica: obtiene el certificado por TLS-ALPN-01 en el 443. Abre el 443 en el firewall (`sudo ufw allow 443/tcp`).
+- **Puerto 443 libre.** La plataforma no publica el 80 y obtiene el certificado por TLS-ALPN-01 en el 443. Abre el 443 en el firewall (`sudo ufw allow 443/tcp`). En el VPS del taller el 443 ya está ocupado por su proxy: ver §11.8.
 - **Usuario y directorio propios**, separados de `deploy` y `/opt/gestion-taller`:
 
 ```bash
@@ -363,9 +509,9 @@ Si la BD se perdió: restaura el último `--backup` y, en la misma orden, añade
 
 El usuario `plataforma` está en el grupo `docker`, que equivale a root en el host: **no aísla** los secretos del taller ni de la plataforma mientras compartan VPS. Es una limitación aceptada de D-028; la solución es el VPS aparte antes de lanzar a clientes.
 
-### 11.8 Aviso: TLS del taller y el puerto 443
+### 11.8 El puerto 443: taller y plataforma en VPS distintos
 
-La plataforma usa **dos sitios en el mismo 443** (panel e instancias, `PLATFORM_ADMIN_URL` y `PLATFORM_PUBLIC_URL`), distinguidos por nombre de host. Hoy el taller va por HTTP en el 80 y la plataforma por el 443, así que no chocan. Cuando el taller pase a TLS (sección 10) los dos necesitarán el 443: habrá que poner **un proxy frontal común** (D-050) que enrute por nombre de host, o mudar la plataforma a otro VPS (D-028). Hazlo antes de activar TLS en el taller.
+Desde T-0021 el proxy del taller publica el **80 y el 443** siempre (también con `TALLER_TLS_MODE=off`). Decisión (D-168, sustituye a la parte pendiente de D-050): **no hay proxy frontal común**; la plataforma se despliega en **otro VPS** (D-028, SEC-16). Si alguien lanza el compose de la plataforma en el VPS del taller, Docker falla con «port is already allocated» al publicar el 443 y la plataforma no arranca, sin afectar al taller. Si algún día tuvieran que compartir host, antes hay que montar un proxy frontal que enrute por nombre de host y ajustar los dos compose.
 
 ## 12. Despliegue por imagen (T-0007)
 
@@ -383,7 +529,7 @@ En el VPS, además de Docker: `cosign` v3.1.6, `oras` 1.4.0, `openssl` y `node` 
 | `TALLER_REGISTRY_USER` | La cuenta de máquina de GHCR |
 | `TALLER_REGISTRY_TOKEN_FILE` | Ruta del fichero con el PAT `read:packages`, modo `0600` o más estricto (o `--registry-token-file`) |
 | `TALLER_COSIGN_PUB_FILE` | Ruta de `cosign.pub`, p. ej. `/etc/gestion-taller/cosign.pub` (o `--cosign-pub`). **Fuera del checkout** y no escribible por grupo ni otros: si no, `deploy.sh` aborta (solo `--allow-test-key`, en ensayo, admite la del repo) |
-| `HTTP_PORT` | Puerto que publica el `frontend`. `80` para sustituir al proxy |
+| `HTTP_PORT` | Puerto HTTP que publica el `proxy` (Caddy). `80` en el VPS. `HTTPS_PORT` (443 por defecto) es el HTTPS. El modo de TLS y sus variables son los de §3 y §10 |
 | `COMPOSE_PROJECT_NAME` | **El mismo del despliegue por build** (`gestion-taller`): así se reutiliza el volumen `postgres_data` |
 
 Más las de siempre (`POSTGRES_*`, `DATABASE_URL`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS`). Un valor que empiece por `cambiar` (sin distinguir mayúsculas) o que contenga `CAMBIAR_` (p. ej. `postgresql://u:CAMBIAR_x@h/db`) en el `.env.prod` también aborta el script. Los flags `--allow-test-key` y `--registry-plain-http` solo se leen de la línea de comandos: ninguna asignación del `.env.prod` los activa (las variables internas son `readonly` y una asignación a ellas aborta). Ojo: un comentario al final de una línea con `CAMBIAR_` también aborta (falla seguro); quítalo.
@@ -410,15 +556,15 @@ bash scripts/production/rollback.sh --env-file .env.prod --image-tag vX.Y.Z-ante
 
 - **`.env.images`**, junto al `.env.prod` (o en `--images-env-file`): lo escribe `deploy.sh` con `TALLER_*_IMAGE=repo@sha256:…`. No se edita. `backup-db.sh` y `restore-db.sh` solo usan el compose de instancia si les pasas este fichero; sin él siguen en modo build.
 - **`deployments.log`**, junto al `.env.prod`: una línea `start` con la versión y los tres digests al empezar y una `ok` al terminar. Un `start` sin su `ok` es un despliegue que falló a medias.
-- El `frontend` publica `HTTP_PORT`; nginx va dentro de la imagen y **no sirve `/api/health` ni `/api/internal/`** (404): la versión solo se ve por la red interna (D-080).
-- **Endurecimiento del compose de instancia**: `backend`, `frontend` y `migrate` corren con el sistema de ficheros de solo lectura (`read_only`, con `/tmp` en tmpfs; el backend no escribe en disco), `cap_drop: [ALL]` y `no-new-privileges`. El código y los estáticos de las imágenes son de root: el usuario de ejecución (`node`, `nginx`) no puede cambiarlos. `postgres` no lleva `read_only` (escribe en su datadir). Si añades un servicio o una función que escriba en disco, declara su volumen o tmpfs.
+- El `proxy` (Caddy, el mismo que en build) publica `HTTP_PORT` y `HTTPS_PORT`; el `frontend` no publica nada. Su configuración va **en línea** en el compose (`configs:`, generada desde `docker/proxy/caddy/` con `node scripts/production/caddy-instance-configs.mjs`), así que la instancia sigue sin rutas del repo. Requiere **Docker Compose ≥ 2.23.1**; con una versión anterior `compose config` falla antes de tocar nada. Ni el proxy ni el nginx de la imagen sirven `/api/health` ni `/api/internal/` (404): la versión solo se ve por la red interna (D-080). Como en build, el certificado vive en `caddy_data` (no uses `down -v`).
+- **Endurecimiento del compose de instancia**: `backend`, `frontend` y `migrate` corren con el sistema de ficheros de solo lectura (`read_only`, con `/tmp` en tmpfs; el backend no escribe en disco), `cap_drop: [ALL]` y `no-new-privileges`. El código y los estáticos de las imágenes son de root: el usuario de ejecución (`node`, `nginx`) no puede cambiarlos. `postgres` no lleva `read_only` (escribe en su datadir), ni el `proxy`: Compose no puede copiar los `configs` en línea a un contenedor de solo lectura; conserva `cap_drop: [ALL]` + `NET_BIND_SERVICE`, `no-new-privileges` y `/tmp` en tmpfs. Si añades un servicio o una función que escriba en disco, declara su volumen o tmpfs.
 - Las imágenes viejas hacen falta para el rollback: no las borres del registro mientras quieras volver a ellas.
 
 Comprobación tras desplegar:
 
 ```bash
 DC="docker compose --env-file .env.prod --env-file .env.images -f docker-compose.instance.yml"
-$DC ps                                                   # postgres, backend y frontend healthy; migrate terminado
+$DC ps                                                   # postgres, backend, frontend y proxy healthy; migrate terminado
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:${HTTP_PORT:-80}/        # 200
 $DC exec -T backend node -e "require('http').get('http://127.0.0.1:3000/health',r=>r.pipe(process.stdout))"   # {"status":"ok","version":"vX.Y.Z"}
 ```
@@ -481,8 +627,8 @@ Qué debe pasar: `deploy.sh` avisa de que usa la clave de pruebas, verifica `rel
 2. `git fetch --tags --prune && git checkout vX.Y.Z` (los scripts y el compose de instancia salen del tag).
 3. **Backup antes de tocar nada**, con el modo actual, y cópialo fuera del VPS: `bash scripts/production/backup-db.sh --env-file .env.prod --output backups/pre-imagenes-vX.Y.Z.sql.gz`.
 4. Añade al `.env.prod` las variables de §12.1. `COMPOSE_PROJECT_NAME` tiene que ser el actual: `docker volume ls | grep postgres_data` debe mostrar `<proyecto>_postgres_data`, que es el volumen que reutiliza el compose de instancia (mismos nombres de servicio y de volumen, sin mover datos).
-5. `bash scripts/production/deploy.sh --env-file .env.prod --image-tag vX.Y.Z`. Migra y levanta `backend` y `frontend` con `--remove-orphans`: eso **retira el `proxy`** del despliegue anterior, y el `frontend` toma el puerto 80 (`HTTP_PORT=80`). Hay un corte de segundos.
-6. Valida (§12.2) y comprueba en el navegador. El `proxy`, `docker/proxy/nginx.prod.conf` y `docker-compose.prod.yml` dejan de usarse.
+5. `bash scripts/production/deploy.sh --env-file .env.prod --image-tag vX.Y.Z`. Valida la configuración de Caddy, migra, levanta `backend` y `frontend` y recrea el `proxy` (el mismo servicio y el mismo volumen `caddy_data` que en build: no se vuelve a pedir el certificado). Hay un corte de segundos.
+6. Valida (§12.2) y comprueba en el navegador. `docker-compose.prod.yml` deja de usarse; el `proxy` sigue, ahora definido en el compose de instancia.
 7. **Actualiza el cron de backup** (§9) a `backup-db.sh --env-file .env.prod --images-env-file .env.images`: sin ese flag usaría el compose de build y recrearía el contenedor de Postgres con otra definición.
 
 ### 12.4 Volver al build
@@ -494,4 +640,4 @@ git checkout vX.Y.Z-conbuild        # el último tag desplegado por build (v0.3.
 bash scripts/production/deploy.sh --env-file .env.prod     # sin --image-tag
 ```
 
-Sin el flag, `deploy.sh` reconstruye las imágenes, recrea `backend` y `frontend` con `docker-compose.prod.yml` (el `frontend` deja de publicar el 80) y recrea el `proxy`. La BD es la misma. Si la release por imagen aplicó migraciones que el tag viejo no entiende, restaura antes el backup de §12.3 con `restore-db.sh` **sin** `--images-env-file` (o usa `rollback.sh --ref … --restore-db …`).
+Sin el flag, `deploy.sh` reconstruye las imágenes, recrea `backend` y `frontend` con `docker-compose.prod.yml` y recrea el `proxy` (Caddy, con los ficheros de `docker/proxy/caddy/`). La BD es la misma. Si la release por imagen aplicó migraciones que el tag viejo no entiende, restaura antes el backup de §12.3 con `restore-db.sh` **sin** `--images-env-file` (o usa `rollback.sh --ref … --restore-db …`).

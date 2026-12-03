@@ -24,6 +24,8 @@ services:
       JWT_EXPIRES_IN: 1d
       # Solo desarrollo: habilita POST /auth/register (en producción no se define).
       # ALLOW_PUBLIC_SIGNUP: "true"
+      # Desarrollo: acepta localhost y redes privadas (en producción va a "false").
+      CORS_ALLOW_PRIVATE_NETWORKS: "true"
       CALENDAR_CREDENTIAL_ENCRYPTION_KEY: dev-calendar-credential-key-change-me
       # Búsqueda de matrícula (opcional): se leen del .env de la raíz, que no se versiona.
       PLATE_LOOKUP_PROVIDER: ${PLATE_LOOKUP_PROVIDER:-}

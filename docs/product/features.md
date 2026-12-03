@@ -37,7 +37,7 @@ Back = `apps/backend/src/<x>` · Front = `apps/frontend/src/features/<x>`. Rutas
 | F-DOCS | Documentos de venta | Órdenes de reparación y facturas de cliente | work-orders (invoice) | documents | parcial · presupuestos y rectificativas = "Próximamente"; sin PDF de OT/factura |
 | F-TV | Pantallas TV | Pantalla pública por token con el día del taller | display-screens | tv | estable · decisiones de diseño en ADR/memoria del usuario |
 | F-CAL | Integración calendario | Importar de iCloud (CalDAV/ICS) con vista previa | calendar-integrations | calendarIntegrations | parcial · solo migración puntual; sync periódica retirada a legacy/ |
-| F-CFG | Ajustes del taller | Empresa, apariencia, marca; tarifa de mano de obra por defecto (T-0022) | settings | settings | estable |
+| F-CFG | Ajustes del taller | Empresa, apariencia, marca; tarifa de mano de obra por defecto (T-0022); HTTPS, cabeceras y CORS estricto del taller (T-0021, `deployment-vps.md` §10) | settings | settings | estable |
 | F-MAINT | Mantenimiento de datos | Impacto de borrado, borrado forzado, purga | maintenance | maintenance | estable (nov-2026) |
 
 ## Deuda funcional conocida

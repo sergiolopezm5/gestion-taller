@@ -98,6 +98,30 @@ check "--verify-only sin --image-tag se rechaza" 1 "$(run deploy.sh --env-file "
 check "despliegue completo con la misma clave pasa" 0 "$(run deploy.sh --env-file "$TMP/env" --image-tag v0.4.0 --images-env-file "$TMP/out.images")"
 check "el despliegue sí llama a compose" yes "$([ "$(compose_calls)" -gt 0 ] && echo yes || echo no)"
 
+# --- proxy (T-0021): pull y validate antes de arrancar nada, y recreación del proxy al final
+pull_line="$(grep -n 'compose.* pull proxy' "$FAKE_LOG" | head -n1 | cut -d: -f1)"
+validate_line="$(grep -n 'run --rm --no-deps proxy caddy validate --config /etc/caddy/off.Caddyfile --adapter caddyfile' "$FAKE_LOG" | head -n1 | cut -d: -f1)"
+first_up_line="$(grep -n 'compose.* up -d' "$FAKE_LOG" | head -n1 | cut -d: -f1)"
+recreate_line="$(grep -n 'up -d --no-deps --force-recreate proxy' "$FAKE_LOG" | head -n1 | cut -d: -f1)"
+last_up_line="$(grep -n 'up -d --remove-orphans backend frontend' "$FAKE_LOG" | tail -n1 | cut -d: -f1)"
+check "pull del proxy, luego validate, antes de cualquier up" yes \
+  "$([ -n "$pull_line" ] && [ -n "$validate_line" ] && [ "$pull_line" -lt "$validate_line" ] && [ "$validate_line" -lt "$first_up_line" ] && echo yes || echo no)"
+check "el proxy se recrea después de backend y frontend" yes \
+  "$([ -n "$recreate_line" ] && [ -n "$last_up_line" ] && [ "$last_up_line" -lt "$recreate_line" ] && echo yes || echo no)"
+check "se espera la salud del proxy" 1 "$(grep -c 'ps -q proxy' "$FAKE_LOG" | sed 's/^[2-9].*/1/')"
+
+# --- ajustes del proxy inválidos: abortan antes de tocar docker
+for line in TALLER_TLS_MODE=https TALLER_HTTPS_REDIRECT=quizas TALLER_TLS_MODE=auto "TALLER_TLS_MODE=auto APP_DOMAIN=203.0.113.7" TRUST_PROXY=x; do
+  # shellcheck disable=SC2086
+  write_env "$TMP/env.proxy" ${line}
+  check "$line aborta" 1 "$(run deploy.sh --env-file "$TMP/env.proxy" --image-tag v0.4.0 --images-env-file "$TMP/out.images")"
+  check "$line no llama a docker" 0 "$(wc -l <"$FAKE_LOG" | tr -d ' ')"
+done
+write_env "$TMP/env.proxy" TALLER_TLS_MODE=auto APP_DOMAIN=taller.example.com
+check "auto con dominio despliega" 0 "$(run deploy.sh --env-file "$TMP/env.proxy" --image-tag v0.4.0 --images-env-file "$TMP/out.images")"
+check "avisa de que falta el origen https" 1 "$(grep -c 'WARNING: CORS_ALLOWED_ORIGINS does not include https://taller.example.com' "$TMP/out")"
+check "valida auto.Caddyfile" 1 "$(grep -c 'caddy validate --config /etc/caddy/auto.Caddyfile' "$FAKE_LOG")"
+
 # --- flags en el env file
 for line in ALLOW_TEST_KEY=1 PLAIN_HTTP=1 GT_DEPLOY_ALLOW_TEST_KEY=1 GT_DEPLOY_PLAIN_HTTP=1 GT_DEPLOY_VERIFY_ONLY=1 GT_DEPLOY_IMAGE_TAG=v9.9.9 "export GT_DEPLOY_PLAIN_HTTP=1"; do
   write_env "$TMP/env.flag" "$line"

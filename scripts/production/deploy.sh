@@ -30,8 +30,8 @@ images by digest, writes .env.images next to the env file and appends to deploym
   Env file: TALLER_REGISTRY (ghcr.io/<owner>), TALLER_REGISTRY_USER, TALLER_REGISTRY_TOKEN_FILE (or
   --registry-token-file; mode 0600 or stricter), TALLER_COSIGN_PUB_FILE (or --cosign-pub), HTTP_PORT,
   COMPOSE_PROJECT_NAME.
-  The frontend container publishes HTTP_PORT (e.g. 80) and --remove-orphans retires the build-mode
-  proxy of the same compose project, so the port is released first.
+  The proxy (Caddy) publishes HTTP_PORT (e.g. 80) and HTTPS_PORT (default 443); the frontend publishes nothing.
+  TALLER_TLS_MODE (off|auto|internal|external) picks the Caddyfile; see docs/deployment-vps.md.
   --allow-test-key and --registry-plain-http are for local rehearsals only (the second needs the first).
   --verify-only does the login, oras pull, release.json verification, cosign verify and docker pull, and stops:
   it does not touch compose, .env.images or deployments.log (rollback.sh runs it before restoring a backup).
@@ -105,6 +105,7 @@ deploy_from_images() {
   else
     require_env_vars POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD DATABASE_URL JWT_SECRET CORS_ALLOWED_ORIGINS \
       COMPOSE_PROJECT_NAME HTTP_PORT TALLER_REGISTRY
+    check_proxy_settings
   fi
   [[ "$TALLER_REGISTRY" =~ ^[A-Za-z0-9._:/-]+$ ]] || die "TALLER_REGISTRY has an invalid format"
 
@@ -268,6 +269,10 @@ deploy_from_images() {
   log "Validating instance compose configuration"
   compose config >/dev/null
 
+  log "Pulling proxy image"
+  compose pull proxy
+  validate_proxy_config
+
   log "Starting PostgreSQL"
   compose up -d postgres
   wait_for_container_health postgres 120
@@ -279,6 +284,11 @@ deploy_from_images() {
   compose up -d --remove-orphans backend frontend
   wait_for_container_health backend 180
   wait_for_container_health frontend 180
+
+  # El proxy se recrea siempre: recarga el Caddyfile y vuelve a resolver las IPs de backend y frontend.
+  log "Recreating proxy"
+  compose up -d --no-deps --force-recreate proxy
+  wait_for_container_health proxy 60
 
   printf '%s ok %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$GT_DEPLOY_IMAGE_TAG" >>"$deployment_log"
   log "Deployment of $GT_DEPLOY_IMAGE_TAG completed"
@@ -350,12 +360,14 @@ fi
 require_commands docker git
 load_env_file "$ENV_FILE"
 require_env_vars POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD DATABASE_URL JWT_SECRET CORS_ALLOWED_ORIGINS
+check_proxy_settings
 
 log "Validating production compose configuration"
 compose config >/dev/null
 
 log "Pulling base images"
 compose pull postgres proxy
+validate_proxy_config
 
 log "Building application and migration images"
 compose build backend frontend migrate
@@ -372,8 +384,8 @@ compose up -d backend frontend
 wait_for_container_health backend 180
 wait_for_container_health frontend 180
 
-# El proxy se recrea siempre: así recarga nginx.prod.conf (montado como fichero, que
-# git sustituye al hacer checkout) y vuelve a resolver las IPs de backend/frontend.
+# El proxy se recrea siempre: así recarga el Caddyfile (montado desde el checkout, que git sustituye) y vuelve a
+# resolver las IPs de backend/frontend. Sin depends_on: si falla, backend y frontend ya están sirviendo.
 log "Recreating proxy"
 compose up -d --no-deps --force-recreate proxy
 wait_for_container_health proxy 60

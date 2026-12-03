@@ -5,7 +5,7 @@ fase: F4-lanzamiento
 tipo: security
 feature: F-CFG
 prioridad: P1
-estado: preparado
+estado: hecho
 creado: 2026-12-01
 epica: —
 lanzar:
@@ -36,6 +36,7 @@ Que la app del taller se sirva por HTTPS con certificado automático, redirecci�
 - El frontend se construye con `VITE_API_BASE_URL=/api` (relativo): pasar a HTTPS **no obliga a reconstruir** el frontend.
 - Las variables viven en **`.env.prod`**, no en `.env`: es lo normal. `deploy.sh` y la guía usan `--env-file .env.prod`; `docker compose` solo lee `.env` por defecto, así que un `docker compose -f docker-compose.prod.yml …` a mano **sin `--env-file .env.prod`** falla con «DATABASE_URL is required»
 - Ojo con el fichero `docker-compose.yml` (sin `.prod`): es el de **desarrollo** (nombres `gestion_taller_*`, puertos 5432, 3000 y 8080 publicados, `postgres:postgres`). No es lo que corre en el VPS y **no debe levantarse allí** (expondría la base de datos y la API)
+- **Comprobado por el usuario el 2026-12-03:** stack sano (`ps`: los 4 servicios `healthy`); `dig +short gestion.lopezmilan.es` → `212.227.107.105`; `.env.prod` ya tiene `APP_DOMAIN=gestion.lopezmilan.es` y `CORS_ALLOWED_ORIGINS=http://212.227.107.105,http://gestion.lopezmilan.es,https://gestion.lopezmilan.es` (el origen `https` ya está); `nc -vz gestion.lopezmilan.es 443` desde fuera → `Connection refused` (llega al host y no hay nada escuchando; un firewall que descarta daría *timeout*). Con un servidor de prueba en el 443 del VPS (`sudo timeout 60 python3 -m http.server 443`), `nc -vz gestion.lopezmilan.es 443` desde fuera → `succeeded`: ni `ufw` ni el firewall de Arsys bloquean el 443, y el dominio llega a este VPS. `dig +short AAAA gestion.lopezmilan.es` → vacío (Let's Encrypt validará por IPv4) y `dig +short CAA lopezmilan.es` → vacío (cualquier CA puede emitir). **No queda ningún requisito de red ni de DNS pendiente**: si falla, el fallo está en la configuración del proxy, no en el entorno
 - No editar ficheros del repo a mano en el VPS: el despliegue es `git fetch --tags` y `git checkout vX.Y.Z`, y un árbol sucio lo rompe. Todo cambio va por la rama de esta tarea y un tag
 
 ### El intento anterior (2026-06-27)

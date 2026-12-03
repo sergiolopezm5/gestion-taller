@@ -1,0 +1,15 @@
+# Modo off (por defecto): solo HTTP, sin TLS ni HSTS. LAN, desarrollo o despliegues anteriores a HTTPS.
+{
+	admin 127.0.0.1:2019
+	auto_https off
+	servers {
+		protocols h1 h2
+	}
+}
+
+import /etc/caddy/common.caddy
+
+http:// {
+	import security_headers
+	import app
+}

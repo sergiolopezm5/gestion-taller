@@ -30,7 +30,9 @@ export function RouteErrorPage() {
           <Button type="button" variant="outline" onClick={() => navigate(-1)}>
             Volver
           </Button>
-          <Button type="button" variant="outline" onClick={() => navigate('/dashboard')}>
+          {/* Navegación completa (no de la SPA): pasa por el proxy, que lleva a HTTPS si la pantalla (p. ej. la TV)
+              se abrió por HTTP. Una navegación interna dejaría el login en http:// (T-0021). */}
+          <Button type="button" variant="outline" onClick={() => window.location.assign('/dashboard')}>
             Ir al inicio
           </Button>
           <Button type="button" onClick={() => window.location.reload()}>

@@ -1,0 +1,68 @@
+# Fragmentos comunes de los Caddyfile del proxy del taller (T-0021). Solo define snippets: no abre sitios.
+# Los importa cada <modo>.Caddyfile con `import /etc/caddy/common.caddy`.
+# Variables (todas con valor por defecto): APP_DOMAIN, TALLER_HSTS_MAX_AGE, TALLER_WEB_UPSTREAM, TALLER_HTTPS_REDIRECT.
+
+# Cabeceras de seguridad. La CSP aplicada es mínima; la completa va en Report-Only hasta comprobar que no rompe la app (SEC-06).
+(security_headers) {
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(self), geolocation=(), payment=(), usb=()"
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+		-X-Powered-By
+	}
+}
+
+# HSTS empieza corto (5 min) y se sube por entorno. Sin includeSubDomains ni preload a propósito.
+(hsts) {
+	header Strict-Transport-Security "max-age={$TALLER_HSTS_MAX_AGE:300}"
+}
+
+# Rutas de la aplicación. `route` respeta el orden escrito. /api/health e /api/internal no se exponen (D-080/D-039).
+# Sin compresión en /api. Límite de cuerpo: el backend acepta JSON de hasta 15 MB (importación de calendarios).
+(app) {
+	route {
+		request_body {
+			max_size 16MiB
+		}
+
+		@blocked path /api/health /api/health/* /api/internal /api/internal/*
+		respond @blocked 404
+
+		redir /api /api/ 301
+
+		handle_path /api/* {
+			reverse_proxy backend:3000
+		}
+
+		handle {
+			encode zstd gzip
+			reverse_proxy {$TALLER_WEB_UPSTREAM:frontend:80}
+		}
+	}
+}
+
+# Lado HTTP con redirección a HTTPS. Se sirven sin redirigir solo GET/HEAD de la pantalla TV y sus estáticos y API
+# (navegadores de TV antiguos); lo demás sube a https://APP_DOMAIN con 302 (reversible, a diferencia de un 301).
+(http_side_on) {
+	@tv {
+		method GET HEAD
+		path /tv/* /assets/* /vite.svg /favicon.ico /api/display/*
+	}
+	route {
+		handle @tv {
+			import app
+		}
+		handle {
+			redir https://{$APP_DOMAIN}{uri} 302
+		}
+	}
+}
+
+# Lado HTTP sin redirección (fase de prueba del HTTPS, o modos sin TLS).
+(http_side_off) {
+	import app
+}

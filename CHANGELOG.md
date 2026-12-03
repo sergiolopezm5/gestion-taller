@@ -22,7 +22,11 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 ### Correcciones
 - 2026-12-02 · T-0022 · F-VOICE · El asistente de voz guardaba el material en la unidad del catálogo en vez de la dictada («500 ml» salía como 500 L); ahora convierte la cantidad (0,5 L) o avisa si no se puede.
 
+### Seguridad
+- 2026-12-03 · T-0021 · F-CFG · La app del taller funciona con HTTPS (conexión cifrada); necesario para el asistente de voz.
+
 ### Interno
+- 2026-12-03 · T-0021 · F-CFG · Proxy Caddy con modos de TLS por entorno, cabeceras de seguridad, CORS estricto en producción y guía de paso a HTTPS (`deployment-vps.md` §10).
 - 2026-12-03 · T-0024 · F-VOICE · El asistente de voz mueve, anula, reactiva y asigna mecánico o trabajos a citas en el backend (sin pantalla todavía).
 - 2026-12-03 · T-0023 · F-VOICE · El asistente de voz crea citas en el backend (sin pantalla todavía): fechas habladas calculadas por el backend, nombre y teléfono protegidos antes de la IA, minutos dictados o estimados y huecos de la capacidad; crear OT por voz admite el contacto dictado.
 - 2026-12-01 · T-0018b · F-VOICE · Asistente de voz: voz a texto en la nube (Groq, OpenAI, Gemini), interpretación con la IA del taller sin datos personales, y mano de obra, material y crear OT con aprobación del ADMIN (todavía sin interfaz). Nueva feature de plan `voiceAi` en la plataforma.

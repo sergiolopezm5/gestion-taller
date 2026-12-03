@@ -1,3 +1,4 @@
+import { replaceSpokenPhones } from '../../assistant/lib/spoken-phone';
 import {
   isPersonalDataMarker,
   reinjectPersonalData,
@@ -76,5 +77,169 @@ describe('tokenizePersonalData: separadores y DNI/NIE', () => {
     expect(text).toContain('[DNI_2]');
     expect(map['[DNI_2]']).toBe('X1234567L');
     expect(reinjectPersonalData(text, map)).toContain('12345678Z');
+  });
+});
+
+describe('tokenizePersonalData · [NOMBRE_n]', () => {
+  const tokenizeName = (input: string) => tokenizePersonalData(input);
+
+  it.each([
+    [
+      'a nombre de Luis',
+      'cambio de aceite a nombre de Luis',
+      'cambio de aceite a nombre de [NOMBRE_1]',
+      'Luis',
+    ],
+    [
+      'nombre y apellidos',
+      'a nombre de Luis García Pérez, teléfono',
+      'a nombre de [NOMBRE_1], teléfono',
+      'Luis García Pérez',
+    ],
+    [
+      'con "de" y "de la"',
+      'a nombre de María de la Fuente López',
+      'a nombre de [NOMBRE_1]',
+      'María de la Fuente López',
+    ],
+    [
+      'con "del"',
+      'cliente Juan del Río.',
+      'cliente [NOMBRE_1].',
+      'Juan del Río',
+    ],
+    [
+      'minúsculas con disparador fuerte',
+      'a nombre de luis garcía teléfono',
+      'a nombre de [NOMBRE_1] teléfono',
+      'luis garcía',
+    ],
+    [
+      'cliente en minúsculas',
+      'el cliente pedro martínez viene el lunes',
+      'el cliente [NOMBRE_1] viene el lunes',
+      'pedro martínez',
+    ],
+    [
+      'del cliente',
+      'ficha del cliente Ana Ruiz',
+      'ficha del cliente [NOMBRE_1]',
+      'Ana Ruiz',
+    ],
+    ['se llama', 'se llama Carmen', 'se llama [NOMBRE_1]', 'Carmen'],
+    ['contacto', 'contacto: Jose Luis', 'contacto: [NOMBRE_1]', 'Jose Luis'],
+    [
+      '"para" con mayúscula',
+      'cita para Luis García, cambio de aceite',
+      'cita para [NOMBRE_1], cambio de aceite',
+      'Luis García',
+    ],
+    [
+      'corta en un día',
+      'a nombre de Luis el jueves',
+      'a nombre de [NOMBRE_1] el jueves',
+      'Luis',
+    ],
+    [
+      'corta en "para"',
+      'a nombre de Luis para mañana',
+      'a nombre de [NOMBRE_1] para mañana',
+      'Luis',
+    ],
+    [
+      'máximo cuatro palabras',
+      'a nombre de Ana María López García Pérez',
+      'a nombre de [NOMBRE_1] Pérez',
+      'Ana María López García',
+    ],
+    [
+      'apellido con apóstrofo o guion',
+      "a nombre de Pedro O'Neil-Ruiz",
+      'a nombre de [NOMBRE_1]',
+      "Pedro O'Neil-Ruiz",
+    ],
+  ])('detecta: %s', (_n, input, expected, name) => {
+    const { text, map } = tokenizeName(input);
+    expect(text).toBe(expected);
+    expect(map['[NOMBRE_1]']).toBe(name);
+    expect(reinjectPersonalData(text, map)).toBe(input);
+  });
+
+  it.each([
+    'cita para el jueves',
+    'cita para la 1234 BCD',
+    'cambio de aceite para mañana',
+    'para cambio de aceite',
+    'Para fichaje',
+    'para el fichaje.',
+    'para Mañana a las diez',
+    'para Jueves',
+    'para Seat Ibiza',
+    'revisión para Ford Focus',
+    'para dos horas',
+    'para Cambio de pastillas',
+    'cliente nuevo',
+    'es cliente habitual del taller',
+    'contacto con el proveedor',
+    'se llama la atención',
+    'a nombre de la empresa',
+    'a nombre de [TELEFONO_1]',
+    'para qué sirve esto',
+    'cliente',
+    'a nombre de',
+    '',
+  ])('no toca: %p', (input) => {
+    const { text, map } = tokenizeName(input);
+    expect(text.replace(/\[MATRICULA_1\]/, '1234 BCD')).toBe(input);
+    expect(Object.keys(map).filter((k) => k.startsWith('[NOMBRE'))).toEqual([]);
+  });
+
+  it('el mismo nombre repetido usa el mismo marcador; nombres distintos, otro', () => {
+    const { text, map } = tokenizeName(
+      'a nombre de Luis, y cliente luis; contacto Ana',
+    );
+    expect(text).toBe(
+      'a nombre de [NOMBRE_1], y cliente [NOMBRE_1]; contacto [NOMBRE_2]',
+    );
+    expect(map['[NOMBRE_2]']).toBe('Ana');
+  });
+
+  it('la frase del asistente no deja nombre, teléfono ni matrícula', () => {
+    const input =
+      'cita para la 1234 BCD el jueves a las 10, cambio de aceite, a nombre de Luis, teléfono 600 12 34 56';
+    const { text, map } = tokenizeName(input);
+    expect(text).toBe(
+      'cita para la [MATRICULA_1] el jueves a las 10, cambio de aceite, a nombre de [NOMBRE_1], teléfono [TELEFONO_1]',
+    );
+    for (const secret of ['Luis', '600', '12 34 56', '1234']) {
+      expect(text).not.toContain(secret);
+    }
+    expect(reinjectPersonalData(text, map)).toBe(input);
+  });
+
+  it('con el teléfono dicho en palabras (tras replaceSpokenPhones) tampoco', () => {
+    const spoken =
+      'cita para la 1234 BCD el jueves a las 10, cambio de aceite, a nombre de Luis, teléfono seiscientos doce treinta y cuatro cincuenta y seis';
+    const { text, map } = tokenizeName(replaceSpokenPhones(spoken));
+    expect(text).toBe(
+      'cita para la [MATRICULA_1] el jueves a las 10, cambio de aceite, a nombre de [NOMBRE_1], teléfono [TELEFONO_1]',
+    );
+    for (const secret of [
+      'Luis',
+      '600',
+      '123456',
+      '1234',
+      'seiscientos',
+      'cincuenta',
+    ]) {
+      expect(text).not.toContain(secret);
+    }
+    expect(map['[TELEFONO_1]']).toBe('600123456');
+  });
+
+  it('un nombre dicho sin disparador no se detecta (riesgo residual conocido)', () => {
+    expect(tokenizeName('apunta a Luis García para el jueves').text).toBe(
+      'apunta a Luis García para el jueves',
+    );
   });
 });

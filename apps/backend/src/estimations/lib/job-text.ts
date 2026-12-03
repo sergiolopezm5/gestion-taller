@@ -105,6 +105,7 @@ export function sanitizeForAi(value: string | null | undefined, maxLength = 300)
 export type PersonalDataMap = Record<string, string>;
 
 const plateKey = (value: string) => value.replace(/[\s-]/g, '').toUpperCase();
+const nameKey = (value: string) => stripAccents(value.toLowerCase()).replace(/\s+/g, ' ').trim();
 const phoneKey = (value: string) => value.replace(/[\s.\-()]/g, '');
 
 /**
@@ -119,7 +120,9 @@ const DNI_TOKEN = /\b(?:\d{8}|[XYZ][\s-]?\d{7})[\s-]?[A-Z]\b/gi;
  * Sustituye matrículas, teléfonos, DNI/NIE y correos por marcadores numerados
  * ([MATRICULA_1], [TELEFONO_1], [DNI_1], [CORREO_1]) para enviar el texto a la IA.
  * `map` permite reinyectar los valores originales en la respuesta.
- * Riesgo residual: un teléfono dictado con palabras ("seis cero cero ...") no se detecta.
+ * También el nombre del cliente que sigue a un disparador ("a nombre de Luis García" → [NOMBRE_1],
+ * ver `NAME_TRIGGER`). Heurística: un nombre dicho sin disparador ("apunta a Luis García") NO se detecta.
+ * Los teléfonos dictados con palabras se normalizan antes (`replaceSpokenPhones` en el asistente).
  */
 export function tokenizePersonalData(text: string): { text: string; map: PersonalDataMap } {
   const map: PersonalDataMap = {};
@@ -136,7 +139,7 @@ export function tokenizePersonalData(text: string): { text: string; map: Persona
     return token;
   };
   // Orden: correo, teléfono, matrícula (igual que sanitizeForAi).
-  const out = (text ?? '')
+  let out = (text ?? '')
     .replace(new RegExp(EMAIL.source, 'g'), (m) => marker('CORREO', m, m.toLowerCase()))
     .replace(new RegExp(DNI_TOKEN.source, 'gi'), (m) =>
       marker('DNI', m, m.replace(/[\s-]/g, '').toUpperCase()),
@@ -147,12 +150,113 @@ export function tokenizePersonalData(text: string): { text: string; map: Persona
       return marker('TELEFONO', phone, phoneKey(phone)) + tail;
     })
     .replace(new RegExp(PLATE.source, 'gi'), (m) => marker('MATRICULA', m, plateKey(m)));
+  // Los nombres van al final: los marcadores ya puestos cortan la captura ("[" no es letra).
+  out = replaceNames(out, (raw) => marker('NOMBRE', raw, nameKey(raw)));
   return { text: out, map };
+}
+
+// ── Nombre del cliente ([NOMBRE_n]) ─────────────────────────────────────────────────────────────
+// Disparadores fuertes: aceptan el nombre en minúsculas (el transcriptor a veces no capitaliza).
+// "para" es débil: exige mayúscula inicial para no confundir "para cambio de aceite" con un nombre.
+const NAME_TRIGGER =
+  /(?<![\p{L}\p{N}])(?:(a\s+nombre\s+de|del\s+cliente|cliente|se\s+llama|contacto)|(para))(?:\s*:\s*|\s+)/giu;
+const NAME_WORD = /^[\p{L}][\p{L}'’-]*/u;
+const NAME_MAX_WORDS = 4;
+
+/** Palabras que nunca abren ni continúan un nombre (sin tildes, en minúscula). */
+const NOT_NAME = new Set(
+  (
+    'el la los las un una unos unas de del al a en con por para que y e o u se su sus mi tu lo es esta este ' +
+    'tiene nuevo nueva habitual antiguo particular final cuyo cuya quien como ' +
+    'telefono tel tlf movil celular numero correo email mail matricula coche vehiculo moto furgoneta ' +
+    'nombre apellido apellidos cliente contacto mecanico jefe taller ot orden trabajo cita fichaje hora horas minutos ' +
+    'lunes martes miercoles jueves viernes sabado domingo hoy manana ayer pasado tarde mediodia noche semana ' +
+    'mes dia dias proxima proximo siguiente ' +
+    'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre ' +
+    'uno dos tres cuatro cinco seis siete ocho nueve diez once doce ' +
+    'cambio cambiar revision revisar reparar reparacion montar poner hacer arreglar diagnostico mantenimiento itv ' +
+    'aceite filtro filtros freno frenos pastillas discos neumaticos ruedas embrague correa distribucion bateria ' +
+    'alineado equilibrado aire acondicionado escape amortiguadores luces ' +
+    'viene vendra trae llega llamo llama dice quiere pide necesita deja pasa pasara vuelve volvera ' +
+    'urgente favor ya tambien'
+  ).split(' '),
+);
+
+/** Marcas de coche frecuentes: "para Seat Ibiza" es un vehículo, no una persona (solo con "para"). */
+const CAR_BRANDS = new Set(
+  (
+    'seat ford opel renault peugeot citroen volkswagen vw audi bmw mercedes toyota nissan honda hyundai kia fiat ' +
+    'skoda dacia mazda volvo mini suzuki jeep land rover lexus porsche tesla mitsubishi subaru alfa romeo cupra ' +
+    'smart ds iveco man scania yamaha kawasaki ducati harley'
+  ).split(' '),
+);
+
+const isCapitalized = (word: string) => /^\p{Lu}/u.test(word);
+
+/**
+ * Nombre (1-4 palabras, con "de", "del", "de la"… entre ellas) que sigue a un disparador.
+ * Devuelve [inicio, fin) en `text` o `null` si no parece un nombre.
+ */
+function captureName(text: string, from: number, weak: boolean): [number, number] | null {
+  let pos = from;
+  let end = -1;
+  let words = 0;
+  let capitalized = false;
+  let pendingConnector = false;
+  let afterDe = false;
+  while (words < NAME_MAX_WORDS) {
+    const match = NAME_WORD.exec(text.slice(pos));
+    if (!match) break;
+    const word = match[0];
+    const norm = stripAccents(word.toLowerCase());
+    const isConnector =
+      words > 0 && (norm === 'de' || norm === 'del' || (afterDe && (norm === 'la' || norm === 'los' || norm === 'las')));
+    if (isConnector) {
+      // "de", "del", "de la": solo cuentan si después viene otra palabra del nombre.
+      if (pendingConnector && !afterDe) break;
+      afterDe = norm === 'de';
+      pendingConnector = true;
+    } else {
+      if (NOT_NAME.has(norm)) break;
+      if (words === 0 && weak && (!isCapitalized(word) || CAR_BRANDS.has(norm))) break;
+      if (words === 0) capitalized = isCapitalized(word);
+      // Si el nombre empezó con mayúscula, las demás palabras también ("Luis cambio" corta en "cambio").
+      else if (capitalized && !isCapitalized(word)) break;
+      words += 1;
+      pendingConnector = false;
+      afterDe = false;
+      end = pos + word.length;
+    }
+    const sep = /^[ \t]+/.exec(text.slice(pos + word.length));
+    if (!sep) break;
+    pos += word.length + sep[0].length;
+  }
+  return end > from ? [from, end] : null;
+}
+
+function replaceNames(text: string, tokenize: (raw: string) => string): string {
+  const edits: Array<[number, number]> = [];
+  let last = 0;
+  for (const m of text.matchAll(NAME_TRIGGER)) {
+    const from = m.index + m[0].length;
+    if (from < last) continue;
+    const span = captureName(text, from, !m[1]);
+    if (!span) continue;
+    edits.push(span);
+    last = span[1];
+  }
+  let out = '';
+  let cursor = 0;
+  for (const [start, end] of edits) {
+    out += text.slice(cursor, start) + tokenize(text.slice(start, end));
+    cursor = end;
+  }
+  return out + text.slice(cursor);
 }
 
 /** Devuelve los valores originales en lugar de los marcadores. */
 export function reinjectPersonalData(text: string, map: PersonalDataMap) {
-  return text.replace(/\[(?:MATRICULA|TELEFONO|CORREO|DNI)_\d+\]/g, (token) => map[token] ?? token);
+  return text.replace(/\[(?:MATRICULA|TELEFONO|CORREO|DNI|NOMBRE)_\d+\]/g, (token) => map[token] ?? token);
 }
 
 /** ¿El valor es exactamente un marcador generado por tokenizePersonalData? */

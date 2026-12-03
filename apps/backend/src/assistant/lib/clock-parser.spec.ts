@@ -85,6 +85,11 @@ describe('parseClockCommand: fichajes', () => {
     expect(
       parseClockCommand('abre una OT a la 1234 BCD').mentionsAiActions,
     ).toBe(true);
+    // T-0023: una cita sin voiceAi da el aviso de plan, no «solo entiende fichajes».
+    expect(
+      parseClockCommand('cita para la 1234 BCD el jueves a las 10').mentionsAiActions,
+    ).toBe(true);
+    expect(parseClockCommand('dame el primer hueco libre').mentionsAiActions).toBe(true);
     expect(parseClockCommand('hola').mentionsAiActions).toBe(false);
     expect(parseClockCommand('empieza fichaje').mentionsAiActions).toBe(false);
   });

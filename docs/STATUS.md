@@ -2,23 +2,23 @@
 
 > Estado vivo, máximo 60 líneas: lo antiguo pasa a `work/INDEX.md` o se borra. Lo actualiza el cierre de cada tarea. Las decisiones están en `decisions/LOG.md` y los cambios en `/CHANGELOG.md`.
 
-**Actualizado:** 2026-12-02 · **Último tag:** v0.3.2 (2026-11-25, hotfix SEC-13; v0.3.1 y v0.3.2 pendientes de desplegar) · **Producción:** v0.2.0 publicado el 2026-11-17 (falta confirmar si ya está v0.3.0) · **Fase actual:** F1-seguridad
+**Actualizado:** 2026-12-03 · **Último tag:** v0.3.2 (2026-11-25, hotfix SEC-13; v0.3.1 y v0.3.2 pendientes de desplegar) · **Producción:** v0.2.0 publicado el 2026-11-17 (falta confirmar si ya está v0.3.0) · **Fase actual:** F1-seguridad
 
 ## En curso
 
-- Épica E-02 (asistente de voz), prioritaria (D-090): T-0017 diseño, T-0018a/b backend hechos (D-092 a D-126); T-0019a/b frontend hechos (D-127 a D-132; T-0019b, D-133 a D-141), sin probar en móvil (HTTPS, T-0021). T-0022 hecha (D-142 a D-149); pendientes T-0023 a T-0025 (citas por voz) y T-0020 al final.
+- Épica E-02 (asistente de voz), prioritaria (D-090): T-0017 diseño, T-0018a/b backend hechos (D-092 a D-126); T-0019a/b frontend hechos (D-127 a D-132; T-0019b, D-133 a D-141), sin probar en móvil (HTTPS, T-0021). T-0022 hecha (D-142 a D-149); T-0023 hecha (D-150 a D-153, cita por voz en backend, sin pantalla); pendientes T-0024 y T-0025 (citas, D-140) y T-0020 al final.
 - Épica E-01 (F-PLATFORM) en pausa tras T-0007: T-0003 a T-0007, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel, planes y licencia firmada, cadena de releases). Siguiente: T-0014 (límites y caducidad, borrador). T-0015 (catálogo de versiones) ya tiene sus dependencias; T-0016 (scripts de tenant en imagen), nueva, borrador
 
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. **Prioridad (D-090): épica E-02** (F5, P2): **T-0023** (crear cita por voz), preparada (`/ejecutar T-0023`). Después T-0024 y T-0025 (citas, D-140) y T-0020 al final. Requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`); sin él, Chrome Android y Safari iOS quedan sin probar
+2. **Prioridad (D-090): épica E-02** (F5, P2): **T-0024** (acciones sobre citas existentes), en borrador: `/nuevo-prompt T-0024` antes de `/ejecutar`. Después T-0025 (tarjetas de cita, D-140) y T-0020 al final. Requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`); sin él, Chrome Android y Safari iOS quedan sin probar
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 2c. Bug fuera de E-02 (P2, borrador): T-0026, RECEPTIONIST y ADMINISTRATION no leen clientes ni vehículos (`/nuevo-prompt T-0026`).
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
 4. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
-5. Deuda de lint: `pnpm lint` del backend ya falla antes de T-0007 (17 errores) y su `--fix` reescribe ~130 ficheros; arreglar también los errores preexistentes del frontend (16, react-hooks/set-state-in-effect)
+5. Deuda de lint: `pnpm lint` del backend ya falla antes de T-0007 (17 errores) y su `--fix` reescribe ~125 ficheros (T-0023 los restauró; propuesta: `chore` aparte); `capacity.service.spec` depende de la fecha; arreglar también los errores preexistentes del frontend (16, react-hooks/set-state-in-effect)
 
 ## Bloqueos y decisiones pendientes del usuario
 
@@ -42,12 +42,12 @@
 
 ## Últimas entregas
 
+- 2026-12-03 · T-0023 (feat, E-02) · backend de crear cita por voz: fechas habladas calculadas por el backend, nombre y teléfono tokenizados antes de la IA, minutos dictados o estimados, 3 huecos de la capacidad con «Otra hora» y revalidación al aplicar; crear OT admite el contacto dictado. Sin pantalla (T-0025). D-150 a D-153. Pendientes en `work/F5-features/E-02-asistente-voz/T-0023-backend-cita-voz/log.md`
 - 2026-12-02 · T-0022 (feat, E-02) · paridad del asistente con el modo manual: el material guarda la unidad dictada (500 ml → 0,5 L, con test), tarifa de MO en Ajustes > Empresa, OT sin vehículo ni trabajos, buscadores de OT y vehículo, labores al fichar por rol. Permisos sin cambios. Seguridad: 4 puntos abiertos (SEC-28 a SEC-31) para T-0020. D-142 a D-149. Pendientes en `work/F5-features/E-02-asistente-voz/T-0022-paridad-modo-manual/log.md`
 - 2026-12-02 · T-0019b (feat, E-02) · frontend del asistente: tarjetas editables de MO, material y crear OT, «Volver a hablar», bandeja `/asistente` y `/asistente/por-aprobar` (ADMIN aprueba, corrige o rechaza), contador en el menú y `authorName` en el backend. Sin tests de front. D-133 a D-141 (ampliación: paridad y citas por voz). Pendientes en `work/F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/log.md`
 - 2026-12-02 · T-0019a (feat, E-02) · frontend del asistente de voz: grabadora de 60 s, borrador, fichajes, Ajustes > Asistente y botones (micrófono en móvil, cta en sidebar, cabecera de OT). Build en verde; sin tests de front. D-127…D-132. Pendientes (móvil sin HTTPS, Vitest, «un 234») en `work/F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/log.md`
 - 2026-12-01 · T-0018b (feat, E-02) · backend del asistente con IA: voz a texto en la nube (Groq, OpenAI, Gemini), interpretación sin datos personales, MO, material y crear OT con aprobación del ADMIN, feature `voiceAi` en la plataforma. Sin interfaz. Seguridad: APTO, P3 corregidos. 771/771 en las suites tocadas; 21 fallos previos en `dev`. D-115…D-126. Pendientes (Groq real, spike) en `work/F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/log.md`
 - 2026-12-01 · T-0018a (feat, E-02) · núcleo del asistente en backend: borradores por texto, fichajes, resolución de matrícula/OT/trabajo, matriz de roles, aprobación, caducidad, limitador y `tenant:features --voice-ai`. Sin interfaz. 349/349 en las suites tocadas; 21 fallos previos en `dev`, ajenos. D-104…D-114. Pendientes en `work/F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/log.md`
-- 2026-12-01 · T-0017 (docs, E-02) · diseño del asistente de voz: spec, ADR 0005 y D-092 a D-103. Sin código; pendientes en `work/F5-features/E-02-asistente-voz/T-0017-diseno-asistente-voz/log.md`
 - 2026-12-01 · T-0007 (chore, E-01) · cadena de releases: imágenes `taller-backend`/`frontend`/`migrate` firmadas con cosign en GHCR privado, `release.json` firmado (también OCI), compose de instancia por imágenes y `deploy.sh --image-tag`. Seguridad: APTO tras 3 vueltas; SEC-17 y SEC-19 abiertos hasta los pasos manuales. D-079…D-086
 - 2026-11-28 · T-0006 (feat, E-01) · planes y features de plan: catálogo con límites, licencia por taller o instancia con sobrescrituras, `license.features` firmada en el estado deseado y licencia automática con el predeterminado en las altas. Seguridad: APTO, P3 corregidos. D-072…D-077. Con `license: null` la instancia no cambia nada
 - 2026-11-27 · T-0013 (feat, E-01) · panel del contrato v1: estado de cada instancia y "Sin contacto", alertas, rotar/revocar clave (token de un solo uso), talleres "Por asignar" y Inicio con alertas. Seguridad: APTO, P3 aplicado. D-068…D-070. `platform-api` sin cambios

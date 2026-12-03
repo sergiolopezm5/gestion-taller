@@ -8,6 +8,7 @@ const ALL_IMPLEMENTED = new Set<AssistantActionType>([
   'ADD_LABOR',
   'ADD_MATERIAL',
   'CREATE_WORK_ORDER',
+  'CREATE_APPOINTMENT',
 ]);
 
 type Expected = 'TAP' | 'APPROVAL' | 'BLOCKED';
@@ -26,6 +27,7 @@ const MATRIX: Record<AssistantActionType, Expected[]> = {
   ADD_LABOR: ['APPROVAL', 'APPROVAL', 'APPROVAL', 'TAP', 'TAP'],
   ADD_MATERIAL: ['APPROVAL', 'APPROVAL', 'APPROVAL', 'TAP', 'TAP'],
   CREATE_WORK_ORDER: ['BLOCKED', 'TAP', 'BLOCKED', 'TAP', 'TAP'],
+  CREATE_APPOINTMENT: ['BLOCKED', 'TAP', 'TAP', 'TAP', 'TAP'],
 };
 
 describe('action-policy', () => {
@@ -51,6 +53,9 @@ describe('action-policy', () => {
       expect.any(String),
     );
     expect(rolePolicyFor('CLOCK_STOP', 'MECHANIC').reason).toBeNull();
+    expect(rolePolicyFor('CREATE_APPOINTMENT', 'MECHANIC').reason).toBe(
+      'Tu rol no gestiona citas',
+    );
   });
 
   it('una acción sin applier registrado sale "Disponible próximamente" para todos los roles', () => {
@@ -63,6 +68,7 @@ describe('action-policy', () => {
         'ADD_LABOR',
         'ADD_MATERIAL',
         'CREATE_WORK_ORDER',
+        'CREATE_APPOINTMENT',
       ] as const) {
         expect(policyFor(type, role, onlyClocks)).toEqual({
           mode: 'BLOCKED',

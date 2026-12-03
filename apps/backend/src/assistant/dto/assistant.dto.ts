@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsDateString,
   IsEnum,
   IsIn,
   IsInt,
@@ -219,6 +220,28 @@ export class ResolvedPatchDto {
   @ValidateNested({ each: true })
   @Type(() => PatchJobDto)
   jobs?: PatchJobDto[];
+
+  // ---- CREATE_APPOINTMENT (también admite vehicleId, vehiclePlateText, contacto y jobs)
+  /** Hueco propuesto: id sintético `startAtISO|mechanicId|bayId` (se verifica en el servicio). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  slotId?: string;
+
+  /** «Otra hora»: ISO 8601 con zona; no puede estar en el pasado. */
+  @IsOptional()
+  @IsDateString()
+  startAt?: string;
+
+  /** Mecánico de la cita (id del taller); `null` = sin mecánico. */
+  @IsOptional()
+  @IsUUID()
+  mechanicId?: string | null;
+
+  /** `true` vuelve a pedir huecos a la capacidad. */
+  @IsOptional()
+  @IsBoolean()
+  refreshSlots?: boolean;
 }
 
 export class ActionPatchDto {

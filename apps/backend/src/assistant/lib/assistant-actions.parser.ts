@@ -5,6 +5,7 @@ import {
   reinjectPersonalData,
 } from '../../estimations/lib/job-text';
 import { ASSISTANT_ACTION_TYPES, AssistantActionType } from './assistant.types';
+import { SpokenWhen, parseSpokenWhen } from './spoken-date';
 
 export const ASSISTANT_UNITS = [
   'ud',
@@ -32,6 +33,12 @@ export interface ParsedJob {
   minutes: number | null;
 }
 
+/** Contacto dictado ("a nombre de Luis, teléfono 600…"): ya reinyectado y acotado. */
+export interface ParsedContact {
+  name: string | null;
+  phone: string | null;
+}
+
 /** Acción validada del esquema v1, con los textos ya reinyectados. Nunca lleva ids. */
 export type ParsedAssistantAction =
   | { type: 'CLOCK_START'; jobHint: string | null }
@@ -49,7 +56,22 @@ export type ParsedAssistantAction =
       unit: AssistantUnit | null;
       jobHint: string | null;
     }
-  | { type: 'CREATE_WORK_ORDER'; jobs: ParsedJob[]; note: string | null };
+  | {
+      type: 'CREATE_WORK_ORDER';
+      jobs: ParsedJob[];
+      note: string | null;
+      /** Solo si se dictó (nombre o teléfono). */
+      contact?: ParsedContact;
+    }
+  | {
+      type: 'CREATE_APPOINTMENT';
+      jobs: ParsedJob[];
+      /** `null` si el LLM no dio un `when` coherente: el resolutor pregunta cuándo. */
+      when: SpokenWhen | null;
+      contact: ParsedContact | null;
+      mechanicHint: string | null;
+      note: string | null;
+    };
 
 export interface ParsedAssistantOutput {
   /** Matrícula original (reinyectada) del marcador, o null. */
@@ -63,6 +85,9 @@ type Json = Record<string, unknown>;
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001f\u007f\u2028\u2029]+/g;
 const PLATE_MARKER = /^\[MATRICULA_\d+\]$/;
+const LEFTOVER_MARKER = /\[[A-ZÁÉÍÓÚ]+_\d+\]/;
+const PHONE_SHAPE = /^\+?[\d\s().-]{6,30}$/;
+const MECHANIC_HINT_MAX = 60;
 
 const isObject = (v: unknown): v is Json =>
   !!v && typeof v === 'object' && !Array.isArray(v);
@@ -147,7 +172,36 @@ function parseJobs(value: unknown): ParsedJob[] {
   return jobs;
 }
 
-function parseAction(entry: unknown): ParsedAssistantAction | null {
+/**
+ * Contacto del esquema: solo `name` y `phone`, textos cortos. Un marcador que no emitió el
+ * backend (`[NOMBRE_9]`) o un teléfono que no lo parece se descartan. Se reinyecta aquí mismo:
+ * el valor ya validado es el que se guarda.
+ */
+function parseContact(
+  value: unknown,
+  map: PersonalDataMap,
+): ParsedContact | null {
+  if (!isObject(value)) return null;
+  const rawName = cleanText(value.name, TEXT_MAX);
+  const rawPhone = cleanText(value.phone, 40);
+  const name = rawName
+    ? reinjectPersonalData(rawName, map).slice(0, TEXT_MAX)
+    : null;
+  const phone = rawPhone ? reinjectPersonalData(rawPhone, map).trim() : null;
+  const cleanName = name && !LEFTOVER_MARKER.test(name) ? name : null;
+  const cleanPhone =
+    phone && PHONE_SHAPE.test(phone) && phone.replace(/\D/g, '').length >= 6
+      ? phone.slice(0, 30)
+      : null;
+  return cleanName || cleanPhone
+    ? { name: cleanName, phone: cleanPhone }
+    : null;
+}
+
+function parseAction(
+  entry: unknown,
+  map: PersonalDataMap,
+): ParsedAssistantAction | null {
   if (!isObject(entry)) return null;
   const type = entry.type;
   if (
@@ -181,10 +235,23 @@ function parseAction(entry: unknown): ParsedAssistantAction | null {
         jobHint: cleanText(entry.jobHint, TEXT_MAX),
       };
     }
-    case 'CREATE_WORK_ORDER':
+    case 'CREATE_WORK_ORDER': {
+      const contact = parseContact(entry.contact, map);
       return {
         type: 'CREATE_WORK_ORDER',
         jobs: parseJobs(entry.jobs),
+        note: cleanText(entry.note, NOTE_MAX),
+        ...(contact ? { contact } : {}),
+      };
+    }
+    case 'CREATE_APPOINTMENT':
+      return {
+        type: 'CREATE_APPOINTMENT',
+        jobs: parseJobs(entry.jobs),
+        // Solo `mode`, `day`, `time` y `partOfDay`; nada de fechas absolutas ni ISO.
+        when: parseSpokenWhen(entry.when),
+        contact: parseContact(entry.contact, map),
+        mechanicHint: cleanText(entry.mechanicHint, MECHANIC_HINT_MAX),
         note: cleanText(entry.note, NOTE_MAX),
       };
   }
@@ -218,6 +285,16 @@ function reinjectAction(
         ...action,
         query: reinject(action.query, map, TEXT_MAX) ?? action.query,
         jobHint: reinject(action.jobHint, map, TEXT_MAX),
+      };
+    case 'CREATE_APPOINTMENT':
+      return {
+        ...action,
+        jobs: action.jobs.map((j) => ({
+          ...j,
+          name: reinject(j.name, map, TEXT_MAX) ?? j.name,
+        })),
+        mechanicHint: reinject(action.mechanicHint, map, MECHANIC_HINT_MAX),
+        note: reinject(action.note, map, NOTE_MAX),
       };
     case 'CREATE_WORK_ORDER':
       return {
@@ -264,7 +341,7 @@ export function parseAssistantActions(
   const actions: ParsedAssistantAction[] = [];
   let ignored = 0;
   for (const entry of json.actions) {
-    const parsed = parseAction(entry);
+    const parsed = parseAction(entry, personalMap);
     if (!parsed) {
       addNotUnderstood(describeRejected(entry));
       continue;

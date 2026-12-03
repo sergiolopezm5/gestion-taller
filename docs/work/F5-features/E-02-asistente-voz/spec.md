@@ -99,6 +99,7 @@ Orden: **normalizar → tokenizar → interpretar → reinyectar → resolver lo
 - OT abierta = `invoicedAt` nulo y `status` distinto de `CANCELLED`; si está `DONE` o `DELIVERED`, aviso sin bloqueo (T-0022, criterio único en `work-orders/lib/work-order-status.ts`, ver `architecture/backend.md`).
 - Ninguna → `CLOCK_START`, `ADD_LABOR` y `ADD_MATERIAL` bloqueadas ("La 1234 BCD no tiene OT abierta"). Varias → duda con selector (número interno, fecha, título) y buscador (`GET /assistant/lookup/work-orders`, con límite y paginación).
 - `CREATE_WORK_ORDER` (D-139): matrícula del tenant → ese vehículo y su cliente. Matrícula que no existe → OT con matrícula temporal (`vehiclePlateText`) y contacto temporal tecleado en la tarjeta, como el formulario manual. Sin matrícula → duda con buscador de vehículos (`GET /assistant/lookup/vehicles`, R, A y SA) o matrícula temporal. Sin trabajos → el backend crea el «Servicio» de 0 minutos. Si ya tiene una OT abierta → aviso, no bloqueo. Cada trabajo enlaza su `ServiceTemplate` si la hay.
+- `CREATE_APPOINTMENT` (T-0023, D-140, D-141): mismo vehículo, matrícula temporal y contacto que crear OT (ahora también dictado: `[NOMBRE_n]` y teléfonos hablados). Minutos dictados o del estimador de la agenda (histórico → IA → plantilla); si no, duda. Fechas habladas calculadas por el backend (`lib/spoken-date.ts`) con la zona del taller. Hora exacta comprobada con `checkPlacements`: taller cerrado, fuera de horario o varios días → no se confirma a esa hora (decisión del usuario, más estricto que la agenda manual); el resto, aviso. Primer hueco, un día o la semana que viene → 3 huecos de `suggest` con el primero preseleccionado (duda `CHOICE`). Contrato completo: [T-0023/contrato.md](T-0023-backend-cita-voz/contrato.md).
 
 **Trabajo (fichaje)**
 - Candidatos: `WorkOrderService` de la OT con estado `DRAFT` o `IN_PROGRESS`.
@@ -189,7 +190,9 @@ Estado en la app del taller: **no existe hoy ningún lector de `license.features
 - **URL fija por proveedor**, sin `baseUrl` configurable para STT. No amplía el SSRF de SEC-09. Son APIs de terceros, como `GEMINI_URL` hoy, no dominios propios (regla 10).
 - **Aviso de privacidad** en Ajustes > Asistente, siempre visible y **sin aceptación obligatoria** (decisión del usuario 3). Texto propuesto:
 
-  > El audio que grabas se envía al proveedor de voz a texto elegido (Groq, Google u OpenAI; con "Navegador", a Google o Apple según el navegador) para convertirlo en texto. La app **no guarda el audio**. Los planes gratuitos de algunos proveedores pueden usar los datos para mejorar sus modelos. Antes de enviar el texto a la IA, la app quita matrículas, teléfonos y correos. Los borradores se borran a los 30 días.
+  > El audio que grabas se envía al proveedor de voz a texto elegido (Groq, Google u OpenAI; con "Navegador", a Google o Apple según el navegador) para convertirlo en texto. La app **no guarda el audio**. Los planes gratuitos de algunos proveedores pueden usar los datos para mejorar sus modelos. Antes de enviar el texto a la IA, la app quita matrículas, teléfonos y correos, y el nombre del cliente cuando lo dices tras «a nombre de», «cliente» o «se llama»; un nombre dicho de otra forma puede llegar a la IA. Los borradores se borran a los 30 días.
+
+  (Línea del nombre añadida en T-0023, D-141; el texto de la UI lo actualiza T-0025.)
 
   Debajo del botón de micrófono, la primera vez, un enlace "Cómo se usa tu voz" que abre el mismo texto.
 - **Probar**: `POST /assistant/settings/test` manda un WAV de silencio de 1 s generado en memoria y comprueba la clave sin enviar voz real.

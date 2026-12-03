@@ -379,3 +379,269 @@ export const PHRASES: {
     },
   ],
 };
+
+/** Esquema de `when` del LLM (T-0023): nunca lleva fechas absolutas. */
+const when = (
+  mode: 'EXACT' | 'FIRST_FREE' | 'ON_DAY',
+  day: Record<string, unknown> | null,
+  time: string | null,
+  partOfDay: 'AM' | 'PM' | 'ANY' = 'ANY',
+) => ({ mode, day, time, partOfDay });
+
+const appointment = (
+  jobs: { name: string; minutes?: number | null }[],
+  w: ReturnType<typeof when> | null,
+  extra: Record<string, unknown> = {},
+) => ({
+  type: 'CREATE_APPOINTMENT',
+  jobs,
+  when: w,
+  contact: null,
+  mechanicHint: null,
+  note: null,
+  ...extra,
+});
+
+export interface AppointmentPhrase {
+  text: string;
+  /** Respuesta simulada del LLM según el esquema v1. */
+  llm: Record<string, unknown>;
+  /** Quien dicta (por defecto RECEPTIONIST). El reloj del spec es jueves 3-dic-2026, 10:00 en Madrid. */
+  actor?: 'RECEPTIONIST' | 'MECHANIC';
+  contextWorkOrderId?: string;
+  /** Preparación del escenario: OT cerrada o estimador sin respuesta. */
+  scenario?: 'WO_INVOICED' | 'NO_ESTIMATE';
+  expect: {
+    status: 'READY' | 'NEEDS_INPUT' | 'BLOCKED';
+    resolved?: Record<string, unknown>;
+    doubt?: string;
+    warning?: boolean;
+    blockedReason?: string;
+  };
+}
+
+/** Frases de citas (T-0023) con el LLM simulado; el reloj lo fija el spec. */
+export const APPOINTMENT_PHRASES: AppointmentPhrase[] = [
+  {
+    text: 'cita para la 1234 BCD el jueves a las 10, cambio de aceite, a nombre de Luis, teléfono 600 12 34 56',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+          { contact: { name: '[NOMBRE_1]', phone: '[TELEFONO_1]' } },
+        ),
+      ],
+    },
+    // «el jueves» siendo jueves es el de la semana que viene (no cuenta hoy).
+    expect: {
+      status: 'READY',
+      resolved: {
+        vehicleId: 'veh-1',
+        slotSource: 'EXACT',
+        slot: { startAt: '2026-12-10T09:00:00.000Z' },
+      },
+    },
+  },
+  {
+    text: 'cita en el primer hueco para la 1234 BCD, revisión de frenos',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'revisión de frenos', minutes: 60 }],
+          when('FIRST_FREE', null, null),
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      doubt: 'slot:CHOICE',
+      resolved: { slotSource: 'SUGGESTED', durationMinutes: 60 },
+    },
+  },
+  {
+    text: 'cita el viernes por la mañana para la 1234 BCD, cambio de aceite',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('ON_DAY', { kind: 'WEEKDAY', weekday: 5 }, null, 'AM'),
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      doubt: 'slot:CHOICE',
+      resolved: { slot: { startAt: '2026-12-04T08:00:00.000Z' } },
+    },
+  },
+  {
+    text: 'cita la semana que viene para la 1234 BCD, cambio de aceite',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('ON_DAY', { kind: 'NEXT_WEEK' }, null),
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      doubt: 'slot:CHOICE',
+      resolved: { slot: { startAt: '2026-12-07T08:00:00.000Z' } },
+    },
+  },
+  {
+    text: 'cita mañana a las 4 para la 1234 BCD, cambio de aceite',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('EXACT', { kind: 'TOMORROW' }, '04:00'),
+        ),
+      ],
+    },
+    // De madrugada el taller está cerrado: solo cabe la tarde (16:00 Madrid).
+    expect: {
+      status: 'READY',
+      resolved: { slot: { startAt: '2026-12-04T15:00:00.000Z' } },
+    },
+  },
+  {
+    text: 'cita hoy a las 8 para la 1234 BCD, cambio de aceite',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('EXACT', { kind: 'TODAY' }, '08:00'),
+        ),
+      ],
+    },
+    expect: { status: 'NEEDS_INPUT', doubt: 'slot:MISSING' },
+  },
+  {
+    text: 'cita el jueves a las 10 para la 9876 KLM, frenos, a nombre de Luis García, teléfono seiscientos doce treinta y cuatro cincuenta y seis',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'frenos', minutes: 45 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+          { contact: { name: '[NOMBRE_1]', phone: '[TELEFONO_1]' } },
+        ),
+      ],
+    },
+    // Matrícula sin dar de alta: temporal con el contacto dictado.
+    expect: {
+      status: 'READY',
+      warning: true,
+      resolved: {
+        vehiclePlateText: '9876 KLM',
+        customerContactName: 'Luis García',
+        customerContactPhone: '600123456',
+      },
+    },
+  },
+  {
+    text: 'cita el jueves a las 10, cambio de aceite',
+    llm: {
+      plate: null,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+        ),
+      ],
+    },
+    expect: { status: 'NEEDS_INPUT', doubt: 'vehicleId:MISSING' },
+  },
+  {
+    text: 'cita el jueves a las 10 para la 1234 BCD, ruido raro en la dirección',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'ruido raro en la dirección', minutes: null }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+        ),
+      ],
+    },
+    scenario: 'NO_ESTIMATE',
+    expect: {
+      status: 'NEEDS_INPUT',
+      doubt: 'jobs[0].estimatedMinutes:MISSING',
+    },
+  },
+  {
+    text: 'cita para la 1234 BCD en el primer hueco, frenos, que la haga Juan',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'frenos', minutes: 60 }],
+          when('FIRST_FREE', null, null),
+          { mechanicHint: 'Juan' },
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      resolved: { mechanicId: '11111111-1111-4111-8111-111111111111' },
+    },
+  },
+  {
+    text: 'otra cita para esta orden el jueves a las 10, cambio de aceite',
+    llm: {
+      plate: null,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+        ),
+      ],
+    },
+    contextWorkOrderId: 'wo-1',
+    expect: {
+      status: 'READY',
+      resolved: { workOrderId: 'wo-1', vehicleId: 'veh-1' },
+    },
+  },
+  {
+    text: 'otra cita para esta orden el jueves a las 10, cambio de aceite (OT facturada)',
+    llm: {
+      plate: null,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+        ),
+      ],
+    },
+    contextWorkOrderId: 'wo-1',
+    scenario: 'WO_INVOICED',
+    expect: {
+      status: 'BLOCKED',
+      blockedReason: 'La orden está cerrada: no se le pueden añadir citas',
+    },
+  },
+  {
+    text: 'cita para la 1234 BCD el jueves a las 10, cambio de aceite',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+        ),
+      ],
+    },
+    actor: 'MECHANIC',
+    expect: { status: 'BLOCKED', blockedReason: 'Tu rol no gestiona citas' },
+  },
+];

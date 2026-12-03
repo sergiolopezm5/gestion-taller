@@ -31,6 +31,7 @@ import {
 import {
   ActorContext,
   AssistantResolverService,
+  CreateAppointmentInput,
   CreateWorkOrderInput,
   LaborInput,
   MaterialInput,
@@ -447,6 +448,14 @@ export class AssistantDraftsService {
           tenantId,
           actor,
           item.input as CreateWorkOrderInput,
+        );
+        break;
+      case 'CREATE_APPOINTMENT':
+        outcome = await this.resolver.resolveCreateAppointment(
+          tenantId,
+          actor,
+          item.input as CreateAppointmentInput,
+          opts,
         );
         break;
     }

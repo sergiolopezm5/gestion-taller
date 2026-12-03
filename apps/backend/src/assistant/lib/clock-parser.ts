@@ -84,7 +84,7 @@ const NEEDS_CLOCK_CONTEXT = new Set([
 ]);
 
 const AI_ACTIONS_HINT =
-  /\b(mano de obra|material(es)?|recambios?|piezas?|litros?|horas?|abre una|crea una|nueva ot|nueva orden|orden de (trabajo|reparacion)|aniade|anade|apunta|anota)\b/;
+  /\b(mano de obra|material(es)?|recambios?|piezas?|litros?|horas?|abre una|crea una|nueva ot|nueva orden|orden de (trabajo|reparacion)|aniade|anade|apunta|anota|cita|citas|hueco)\b/;
 
 export function normalizeCommandText(text: string): string {
   return stripAccents(text.toLowerCase())

@@ -19,6 +19,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-02 · T-0022 · F-VOICE · El asistente de voz guardaba el material en la unidad del catálogo en vez de la dictada («500 ml» salía como 500 L); ahora convierte la cantidad (0,5 L) o avisa si no se puede.
 
 ### Interno
+- 2026-12-03 · T-0023 · F-VOICE · El asistente de voz crea citas en el backend (sin pantalla todavía): fechas habladas calculadas por el backend, nombre y teléfono protegidos antes de la IA, minutos dictados o estimados y huecos de la capacidad; crear OT por voz admite el contacto dictado.
 - 2026-12-01 · T-0018b · F-VOICE · Asistente de voz: voz a texto en la nube (Groq, OpenAI, Gemini), interpretación con la IA del taller sin datos personales, y mano de obra, material y crear OT con aprobación del ADMIN (todavía sin interfaz). Nueva feature de plan `voiceAi` en la plataforma.
 - 2026-12-01 · T-0018a · F-VOICE · Núcleo del asistente de voz (fichajes por texto), sin interfaz todavía.
 - 2026-12-01 · T-0017 · F-VOICE · Diseño del asistente de voz: spec, ADR 0005 y decisiones D-092 a D-103.

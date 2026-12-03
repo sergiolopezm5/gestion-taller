@@ -1,4 +1,7 @@
+import { zonedToUtc } from '../../common/time/zoned-time';
 import { AssistantApplierRegistry } from '../assistant-applier.registry';
+import { AssistantAppointmentApplier } from '../assistant-appointment.applier';
+import { AssistantAppointmentResolver } from '../assistant-appointment.resolver';
 import { AssistantDraftsService } from '../assistant-drafts.service';
 import { AssistantInterpreterService } from '../assistant-interpreter.service';
 import { AssistantRateLimiterService } from '../assistant-rate-limiter.service';
@@ -71,8 +74,96 @@ export function seedWorkshop(db: FakeAssistantPrisma) {
   });
 }
 
+export const MECH_JUAN = '11111111-1111-4111-8111-111111111111';
+export const MECH_LUIS = '22222222-2222-4222-8222-222222222222';
+export const BAY_1 = '33333333-3333-4333-8333-333333333333';
+
+/** Horario de lunes a viernes 08:00-14:00 y 15:00-18:00; sábado y domingo cerrado. */
+export const SHOP_SCHEDULE: Record<string, { start: string; end: string }[]> =
+  Object.fromEntries(
+    ['1', '2', '3', '4', '5', '6', '7'].map((d) => [
+      d,
+      Number(d) <= 5
+        ? [
+            { start: '08:00', end: '14:00' },
+            { start: '15:00', end: '18:00' },
+          ]
+        : [],
+    ]),
+  );
+
+/**
+ * Capacidad, estimador y citas simulados (solo con `appointments: true`): lo justo para
+ * resolver y aplicar `CREATE_APPOINTMENT` sin base de datos de agenda.
+ */
+export function appointmentMocks() {
+  const capacity = {
+    getResources: jest.fn().mockResolvedValue({
+      timeZone: 'Europe/Madrid',
+      shopSchedule: SHOP_SCHEDULE,
+      mechanics: [
+        { id: MECH_JUAN, name: 'Juan Pérez' },
+        { id: MECH_LUIS, name: 'Luis Gómez' },
+      ],
+      bays: [{ id: BAY_1, name: 'Elevador 1' }],
+    }),
+    checkPlacements: jest.fn(async (_t: string, items: any[]) => ({
+      items: items.map((i) => ({
+        key: i.key,
+        startAt: i.startAt,
+        endAt: new Date(i.startAt.getTime() + i.durationMinutes * 60_000),
+        conflicts: [],
+      })),
+    })),
+    // Huecos cada hora desde las 09:00 del día pedido (hora del taller), sin pasar de `notBefore`.
+    suggest: jest.fn(async (_t: string, o: any) => ({
+      suggestions: [0, 1, 2, 3, 4, 5]
+        .map((i) => {
+          const startAt = zonedToUtc(
+            o.fromDate,
+            9 * 60 + i * 60,
+            'Europe/Madrid',
+          );
+          return {
+            date: o.fromDate,
+            startAt,
+            endAt: new Date(startAt.getTime() + o.durationMinutes * 60_000),
+            mechanicId: o.mechanicId ?? null,
+            bayId: null,
+          };
+        })
+        .filter((s) => !o.notBefore || s.startAt > o.notBefore)
+        .slice(0, o.limit ?? 6),
+      reason: null,
+    })),
+  };
+  const estimations = {
+    estimate: jest.fn(async (_t: string, dto: any) => ({
+      jobs: dto.jobs.map((j: any) => ({
+        key: j.key,
+        name: j.name,
+        suggestion: {
+          minutes: 30,
+          source: 'HISTORY',
+          confidence: 'high',
+          requiresBay: false,
+          requiresBaySource: 'RULE',
+          estimateId: `est-${j.key}`,
+        },
+      })),
+    })),
+  };
+  const appointments = { create: jest.fn().mockResolvedValue({ id: 'apt-1' }) };
+  return { capacity, estimations, appointments };
+}
+
 export function buildHarness(
-  opts: { voiceAi?: boolean; completion?: string; seed?: boolean } = {},
+  opts: {
+    voiceAi?: boolean;
+    completion?: string;
+    seed?: boolean;
+    appointments?: boolean;
+  } = {},
 ) {
   const db = new FakeAssistantPrisma();
   if (opts.seed !== false) seedWorkshop(db);
@@ -94,6 +185,22 @@ export function buildHarness(
     workOrderParts as any,
     workOrders as any,
   );
+  const resolver = new AssistantResolverService(db as any);
+  const appointmentMocks_ = opts.appointments ? appointmentMocks() : null;
+  if (appointmentMocks_) {
+    new AssistantAppointmentResolver(
+      db as any,
+      appointmentMocks_.capacity as any,
+      appointmentMocks_.estimations as any,
+      resolver,
+    );
+    new AssistantAppointmentApplier(
+      registry,
+      db as any,
+      appointmentMocks_.appointments as any,
+      appointmentMocks_.capacity as any,
+    );
+  }
   const settings = {
     isEnabled: jest.fn().mockResolvedValue(true),
     isVoiceAiAllowed: jest.fn().mockResolvedValue(opts.voiceAi ?? true),
@@ -111,7 +218,7 @@ export function buildHarness(
   );
   const service = new AssistantDraftsService(
     db as any,
-    new AssistantResolverService(db as any),
+    resolver,
     settings as any,
     registry,
     interpreter,
@@ -128,6 +235,13 @@ export function buildHarness(
     workOrderParts,
     workOrders,
     completeJson,
+    resolver,
+    registry,
+    ...(appointmentMocks_ ?? {
+      capacity: undefined,
+      estimations: undefined,
+      appointments: undefined,
+    }),
   };
 }
 

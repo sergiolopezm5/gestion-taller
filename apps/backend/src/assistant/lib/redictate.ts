@@ -36,6 +36,12 @@ export function priorHints(actions: AssistantActionV1[]): PriorActionHint[] {
         unit: text(input.unit),
         minutes: numeric(input.minutes),
         ...(jobs?.length ? { jobs } : {}),
+        ...(a.type === 'CREATE_APPOINTMENT'
+          ? {
+              ...(input.when ? { when: input.when } : {}),
+              mechanicHint: text(input.mechanicHint),
+            }
+          : {}),
       };
     });
 }
@@ -43,8 +49,14 @@ export function priorHints(actions: AssistantActionV1[]): PriorActionHint[] {
 /** Pista normalizada de una acción, sin la matrícula. */
 function hintKey(action: AssistantActionV1): string {
   const input = action.input as Json;
+  // En una cita los minutos dictados cuentan: otra duración es otra cita (cambia los huecos).
+  const withMinutes = action.type === 'CREATE_APPOINTMENT';
   const jobs = Array.isArray(input.jobs)
-    ? (input.jobs as Json[]).map((j) => norm(j.name)).join('|')
+    ? (input.jobs as Json[])
+        .map(
+          (j) => norm(j.name) + (withMinutes ? `:${numeric(j.minutes)}` : ''),
+        )
+        .join('|')
     : '';
   return [action.type, norm(input.jobHint), norm(input.query), jobs].join('#');
 }
@@ -103,6 +115,33 @@ export function carryChoices(
       delete resolved.quantity;
       delete resolved.unit;
       delete resolved.unitConfirmed;
+    }
+    const was2 = (was.contact ?? {}) as Json;
+    const now2 = (now.contact ?? {}) as Json;
+    if (
+      text(was2.name) !== text(now2.name) ||
+      text(was2.phone) !== text(now2.phone)
+    ) {
+      delete resolved.customerContactName;
+      delete resolved.customerContactPhone;
+      delete resolved.contactEdited;
+    }
+    if (action.type === 'CREATE_APPOINTMENT') {
+      // El hueco y el mecánico elegidos solo valen si la pista (cuándo y quién) es la misma.
+      const sameWhen =
+        JSON.stringify(before.resolved.when ?? null) ===
+        JSON.stringify(action.resolved.when ?? null);
+      const sameMechanic = norm(was.mechanicHint) === norm(now.mechanicHint);
+      if (!sameWhen || !sameMechanic) {
+        delete resolved.slot;
+        delete resolved.slotSource;
+        delete resolved.acceptedConflicts;
+      }
+      if (!sameMechanic) {
+        delete resolved.mechanicId;
+        delete resolved.mechanicLabel;
+        delete resolved.mechanicEdited;
+      }
     }
     return resolved;
   });

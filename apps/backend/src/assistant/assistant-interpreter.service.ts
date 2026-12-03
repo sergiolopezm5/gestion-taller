@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AiSettingsService } from '../ai/ai-settings.service';
 import { AiErrorKind, AiProviderError } from '../ai/ai.types';
 import { replaceSpokenEmails } from './lib/spoken-email';
+import { replaceSpokenPhones } from './lib/spoken-phone';
 import { tokenizePersonalData } from '../estimations/lib/job-text';
 import { AssistantSettingsService } from './assistant-settings.service';
 import {
@@ -76,6 +77,7 @@ function describe(action: ParsedAssistantAction): string {
     case 'CLOCK_START':
       return action.jobHint ?? action.type;
     case 'CREATE_WORK_ORDER':
+    case 'CREATE_APPOINTMENT':
       return action.jobs[0]?.name ?? action.type;
     default:
       return action.type;
@@ -83,7 +85,7 @@ function describe(action: ParsedAssistantAction): string {
 }
 
 /**
- * D-098: un fichaje va solo, `CREATE_WORK_ORDER` va solo y MO y material pueden ir juntos.
+ * D-098: un fichaje va solo, `CREATE_WORK_ORDER` y `CREATE_APPOINTMENT` van solas y MO y material pueden ir juntos.
  * Decide la primera acción; lo que no entra en su grupo pasa a `notUnderstood`.
  */
 export function composeActions(actions: ParsedAssistantAction[]): {
@@ -165,10 +167,12 @@ export class AssistantInterpreterService {
     if (!config) return none(NOTICE_AI_NOT_CONFIGURED);
 
     // Normalizar y después tokenizar: la matrícula dictada con palabras ("uno dos tres cuatro
-    // be ce de") pasa a su forma canónica para que salga como [MATRICULA_n] y no en claro.
+    // be ce de") y el teléfono dictado ("seis cero cero ...") pasan a su forma escrita para que
+    // salgan como [MATRICULA_n] y [TELEFONO_n] y no en claro. El nombre ([NOMBRE_n]) lo detecta
+    // la propia tokenización.
     const { text: userPrompt, map } = tokenizePersonalData(
       buildAssistantUserPrompt(
-        replaceSpokenEmails(replaceSpokenPlates(text)),
+        replaceSpokenEmails(replaceSpokenPlates(replaceSpokenPhones(text))),
         options.previous,
       ),
     );

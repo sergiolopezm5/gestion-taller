@@ -4,6 +4,7 @@ export const ASSISTANT_ACTION_TYPES = [
   'ADD_LABOR',
   'ADD_MATERIAL',
   'CREATE_WORK_ORDER',
+  'CREATE_APPOINTMENT',
 ] as const;
 
 export type AssistantActionType = (typeof ASSISTANT_ACTION_TYPES)[number];
@@ -17,7 +18,11 @@ export type AssistantActionStatus =
   | 'FAILED'
   | 'REJECTED';
 
-export type AssistantDoubtKind = 'MULTIPLE' | 'MISSING';
+/**
+ * `CHOICE` es una duda con valor por defecto (`defaultOptionId`): ya está aplicado en `resolved`,
+ * no impide `READY` y el cliente puede cambiarlo.
+ */
+export type AssistantDoubtKind = 'MULTIPLE' | 'MISSING' | 'CHOICE';
 
 export interface AssistantDoubtOption {
   id: string;
@@ -28,6 +33,10 @@ export interface AssistantDoubt {
   field: string;
   kind: AssistantDoubtKind;
   options?: AssistantDoubtOption[];
+  /** Solo con `kind: 'CHOICE'`: la opción ya elegida. */
+  defaultOptionId?: string;
+  /** Motivo en español para mostrar (huecos sin opciones, hora pasada, fuera de horario…). */
+  message?: string;
 }
 
 /** Acción guardada en `AssistantDraft.actions` (esquema v1). */
@@ -80,4 +89,13 @@ export interface AssistantResolvedPatch {
   customerContactName?: string;
   customerContactPhone?: string;
   jobs?: AssistantPatchJob[];
+  // CREATE_APPOINTMENT
+  /** Id sintético de un hueco propuesto: `startAtISO|mechanicId|bayId`. */
+  slotId?: string;
+  /** «Otra hora»: ISO 8601, no en el pasado. */
+  startAt?: string;
+  /** Mecánico de la cita; `null` = sin mecánico. */
+  mechanicId?: string | null;
+  /** Vuelve a pedir huecos a la capacidad (también tras un hueco ocupado). */
+  refreshSlots?: boolean;
 }

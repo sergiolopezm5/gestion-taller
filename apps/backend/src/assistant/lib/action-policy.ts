@@ -46,6 +46,12 @@ export function rolePolicyFor(
       return isAdmin || role === Role.RECEPTIONIST
         ? TAP
         : blocked('Tu rol no puede crear órdenes de trabajo');
+    case 'CREATE_APPOINTMENT':
+      return isAdmin ||
+        role === Role.RECEPTIONIST ||
+        role === Role.ADMINISTRATION
+        ? TAP
+        : blocked('Tu rol no gestiona citas');
     default:
       return blocked(COMING_SOON_REASON);
   }

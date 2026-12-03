@@ -37,11 +37,10 @@ import {
 import { UnitConversion, convertQuantity } from './lib/unit-conversion';
 import {
   formatPlate,
-  normalizePlate,
   plateContainsDigits,
-  plateSearchKeys,
   platesEqual,
 } from './lib/spoken-plate';
+import { resolveOwner } from './assistant-owner.resolver';
 import {
   OPEN_WO_SELECT,
   OpenWorkOrder,
@@ -95,14 +94,6 @@ interface TemplateCandidate {
   minutes: number;
 }
 
-interface VehicleCandidate {
-  id: string;
-  plate: string;
-  brand: string | null;
-  model: string | null;
-  customerId: string;
-}
-
 export interface LaborInput extends ClockStartHints {
   minutes?: number | null;
   note?: string | null;
@@ -117,6 +108,37 @@ export interface MaterialInput extends ClockStartHints {
 export interface CreateWorkOrderInput extends ClockStartHints {
   jobs?: { name: string; minutes?: number | null }[] | null;
   note?: string | null;
+  /** Contacto dictado (D-145): solo cuenta sin vehículo y el PATCH manda sobre él. */
+  contact?: { name?: string | null; phone?: string | null } | null;
+}
+
+/** Entrada de `CREATE_APPOINTMENT` guardada en `input` (textos ya reinyectados). */
+export interface CreateAppointmentInput extends ClockStartHints {
+  jobs?: { name: string; minutes?: number | null }[] | null;
+  when?: unknown;
+  contact?: { name?: string | null; phone?: string | null } | null;
+  mechanicHint?: string | null;
+  note?: string | null;
+}
+
+/**
+ * Resolución de `CREATE_APPOINTMENT` (servicio aparte: este ya es enorme). Se engancha con
+ * `useAppointments` para no crear dependencias circulares ni cambiar quién construye este servicio.
+ */
+export interface AppointmentResolverPort {
+  resolve(
+    tenantId: string,
+    actor: ActorContext,
+    input: CreateAppointmentInput,
+    opts: { contextWorkOrderId?: string | null },
+  ): Promise<ResolutionOutcome>;
+  correct(
+    tenantId: string,
+    actor: ActorContext,
+    contextWorkOrderId: string | null,
+    action: AssistantActionV1,
+    patch: AssistantResolvedPatch,
+  ): Promise<ResolutionOutcome>;
 }
 
 interface ResolveOpts {
@@ -131,19 +153,6 @@ const JOB_MATCH_THRESHOLD = 0.3;
 const MAX_MATERIAL_CANDIDATES = 200;
 const MAX_MATERIAL_OPTIONS = 5;
 const MAX_TEMPLATES = 500;
-const MAX_VEHICLE_CANDIDATES = 50;
-/** Candidatas que se traen de BD para comparar matrículas normalizadas en memoria. */
-const MAX_PLATE_CANDIDATES = 200;
-const CONTACT_NAME_MAX = 120;
-const CONTACT_PHONE_MAX = 30;
-const PLATE_TEXT_MAX = 20;
-const VEHICLE_SELECT = {
-  id: true,
-  plate: true,
-  brand: true,
-  model: true,
-  customerId: true,
-} as const;
 const DEFAULT_LABOR_NAME = 'Mano de obra';
 /** Valor del PATCH `serviceId` que deja el material sin trabajo. */
 const NO_SERVICE_ID = 'none';
@@ -235,23 +244,10 @@ function jobWarning(service: JobCandidate): string | null {
   return null;
 }
 
-/** Matrícula temporal tecleada: mayúsculas y espacios simples; null si no tiene 2 letras o números. */
-function cleanPlateText(value: string): string | null {
-  const text = value.trim().replace(/\s+/g, ' ').toUpperCase();
-  return normalizePlate(text).length >= 2 && text.length <= PLATE_TEXT_MAX
-    ? text
-    : null;
-}
-
-function vehicleLabel(v: VehicleCandidate): string {
-  const model = [v.brand, v.model].filter(Boolean).join(' ');
-  return model ? `${formatPlate(v.plate)} · ${model}` : formatPlate(v.plate);
-}
-
 const NO_FIELD_MESSAGE = 'Ese campo no se puede corregir en esta acción';
 
 /** Falla con 400 si el PATCH trae un campo que la acción no admite. */
-function assertPatchFields(patch: AssistantResolvedPatch, allowed: string[]) {
+export function assertPatchFields(patch: AssistantResolvedPatch, allowed: string[]) {
   const extra = Object.entries(patch).some(
     ([k, v]) => v !== undefined && !allowed.includes(k),
   );
@@ -264,7 +260,29 @@ function assertPatchFields(patch: AssistantResolvedPatch, allowed: string[]) {
  */
 @Injectable()
 export class AssistantResolverService {
+  private appointments: AppointmentResolverPort | null = null;
+
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Lo llama `AssistantAppointmentResolver` al crearse. */
+  useAppointments(port: AppointmentResolverPort): void {
+    this.appointments = port;
+  }
+
+  private appointmentResolver(): AppointmentResolverPort {
+    if (!this.appointments)
+      throw new BadRequestException('Las citas por voz no están disponibles');
+    return this.appointments;
+  }
+
+  resolveCreateAppointment(
+    tenantId: string,
+    actor: ActorContext,
+    input: CreateAppointmentInput,
+    opts: { contextWorkOrderId?: string | null } = {},
+  ): Promise<ResolutionOutcome> {
+    return this.appointmentResolver().resolve(tenantId, actor, input, opts);
+  }
 
   /** La OT fijada con `contextWorkOrderId` debe ser del taller (404 si no). */
   async assertWorkOrderInTenant(
@@ -1030,65 +1048,6 @@ export class AssistantResolverService {
   }
 
   /**
-   * Vehículos del taller que encajan con la matrícula dictada. Con matrícula completa se busca
-   * en BD por sus tramos (la guardada puede llevar espacios o guiones, y no tiene por qué ser
-   * española) y se confirma comparando normalizados los dos lados. La búsqueda parcial por
-   * dígitos queda solo para cuando únicamente se dictan dígitos.
-   */
-  private async findVehicles(
-    tenantId: string,
-    hints: ClockStartHints,
-  ): Promise<{ vehicles: VehicleCandidate[]; partial: boolean }> {
-    const plate = hints.plateHint ?? null;
-    const insensitive = 'insensitive' as const;
-    let where: Prisma.VehicleWhereInput;
-    if (plate) {
-      const keys = plateSearchKeys(plate);
-      if (keys.length === 0) return { vehicles: [], partial: false };
-      where = {
-        OR: keys.map((k) => ({
-          plate: { contains: k, mode: insensitive },
-        })),
-      };
-    } else {
-      const digits = hints.digitsHint ?? null;
-      if (!digits) return { vehicles: [], partial: true };
-      where = { plate: { contains: digits, mode: insensitive } };
-    }
-    const rows = (await this.prisma.vehicle.findMany({
-      where: TenantPrisma.where(tenantId, where),
-      select: VEHICLE_SELECT,
-      take: plate ? MAX_PLATE_CANDIDATES : MAX_VEHICLE_CANDIDATES,
-    })) as VehicleCandidate[];
-    return {
-      vehicles: plate ? rows.filter((v) => platesEqual(v.plate, plate)) : rows,
-      partial: !plate,
-    };
-  }
-
-  /** OT abierta con esa matrícula temporal (la guardada puede llevar espacios o guiones). */
-  private async openWorkOrderByPlateText(
-    tenantId: string,
-    plate: string,
-  ): Promise<{ internalNumber: string } | undefined> {
-    const keys = plateSearchKeys(plate);
-    if (keys.length === 0) return undefined;
-    const rows = (await this.prisma.workOrder.findMany({
-      where: TenantPrisma.where(tenantId, {
-        ...OPEN_WORK_ORDER_WHERE,
-        vehicleId: null,
-        OR: keys.map((k) => ({
-          vehiclePlateText: { contains: k, mode: 'insensitive' },
-        })),
-      }),
-      select: { internalNumber: true, vehiclePlateText: true },
-      orderBy: { createdAt: 'desc' },
-      take: MAX_PLATE_CANDIDATES,
-    })) as { internalNumber: string; vehiclePlateText: string | null }[];
-    return rows.find((w) => platesEqual(w.vehiclePlateText, plate));
-  }
-
-  /**
    * `CREATE_WORK_ORDER`: vehículo del taller o matrícula temporal, trabajos con minutos (pueden
    * faltar: el backend crea el «Servicio» de 0 minutos) y aviso si ya hay OT abierta.
    * Nunca bloquea por un vehículo sin dar de alta (D-139).
@@ -1100,97 +1059,13 @@ export class AssistantResolverService {
     opts: ResolveOpts = {},
   ): Promise<ResolutionOutcome> {
     const overrides = opts.overrides ?? {};
-    const doubts: AssistantDoubt[] = [];
-    const warnings: string[] = [];
-    const resolved: Record<string, unknown> = {};
-
-    let vehicle: VehicleCandidate | undefined;
-    let partialMatch = false;
-    /** Matrícula para una OT sin vehículo del taller. */
-    let tempPlate: string | undefined;
-    let searchHints: ClockStartHints | null = null;
-
-    if (overrides.vehicleId) {
-      vehicle = (await this.prisma.vehicle.findFirst({
-        where: TenantPrisma.where(tenantId, { id: overrides.vehicleId }),
-        select: VEHICLE_SELECT,
-      })) as VehicleCandidate | undefined;
-      if (!vehicle)
-        throw new BadRequestException('El vehículo indicado no existe');
-    } else if (overrides.vehiclePlateText !== undefined) {
-      const typed = cleanPlateText(overrides.vehiclePlateText);
-      if (!typed)
-        throw new BadRequestException(
-          'La matrícula debe tener de 2 a 20 caracteres, con al menos 2 letras o números',
-        );
-      searchHints = { plateHint: typed };
-      tempPlate = typed;
-    } else if (input.plateHint || input.digitsHint) {
-      searchHints = input;
-      if (input.plateHint) tempPlate = formatPlate(input.plateHint);
-    } else {
-      doubts.push({ field: 'vehicleId', kind: 'MISSING' });
-    }
-
-    if (searchHints) {
-      const { vehicles, partial } = await this.findVehicles(
-        tenantId,
-        searchHints,
-      );
-      if (vehicles.length === 1) {
-        vehicle = vehicles[0];
-        partialMatch = partial;
-        tempPlate = undefined;
-      } else if (vehicles.length > 1) {
-        tempPlate = undefined;
-        doubts.push({
-          field: 'vehicleId',
-          kind: 'MULTIPLE',
-          options: vehicles
-            .slice(0, MAX_OPTIONS)
-            .map((v) => ({ id: v.id, label: vehicleLabel(v) })),
-        });
-      } else if (!tempPlate) {
-        // Solo dígitos y ninguna coincidencia: no hay matrícula que guardar.
-        doubts.push({ field: 'vehicleId', kind: 'MISSING' });
-      }
-    }
-
-    if (vehicle) {
-      resolved.vehicleId = vehicle.id;
-      resolved.vehicleLabel = vehicleLabel(vehicle);
-      resolved.customerId = vehicle.customerId;
-      if (partialMatch) resolved.partialMatch = true;
-      const open = await this.prisma.workOrder.findFirst({
-        where: TenantPrisma.where(tenantId, {
-          vehicleId: vehicle.id,
-          ...OPEN_WORK_ORDER_WHERE,
-        }),
-        select: { internalNumber: true },
-      });
-      if (open)
-        warnings.push(
-          `La ${formatPlate(vehicle.plate)} ya tiene una OT abierta (OT ${open.internalNumber})`,
-        );
-    } else if (tempPlate) {
-      resolved.vehiclePlateText = tempPlate;
-      warnings.push(
-        `La matrícula ${tempPlate} no está dada de alta: la OT se creará con matrícula temporal`,
-      );
-      const open = await this.openWorkOrderByPlateText(tenantId, tempPlate);
-      if (open)
-        warnings.push(
-          `La ${tempPlate} ya tiene una OT abierta (OT ${open.internalNumber})`,
-        );
-    }
-    if (!vehicle) {
-      // Contacto temporal: solo sin vehículo (con vehículo, el cliente es el del vehículo).
-      const name = overrides.customerContactName?.trim();
-      const phone = overrides.customerContactPhone?.trim();
-      if (name) resolved.customerContactName = name.slice(0, CONTACT_NAME_MAX);
-      if (phone)
-        resolved.customerContactPhone = phone.slice(0, CONTACT_PHONE_MAX);
-    }
+    const { resolved, doubts, warnings } = await resolveOwner(
+      this.prisma,
+      tenantId,
+      input,
+      overrides,
+      'OT',
+    );
 
     // Trabajos: los minutos son los dictados, o los de la plantilla que encaje; si no, duda.
     // Sin trabajos se permite: el backend crea el «Servicio» de 0 minutos.
@@ -1295,6 +1170,14 @@ export class AssistantResolverService {
       );
     if (action.type === 'ADD_MATERIAL')
       return this.correctAddMaterial(
+        tenantId,
+        actor,
+        contextWorkOrderId,
+        action,
+        patch,
+      );
+    if (action.type === 'CREATE_APPOINTMENT')
+      return this.appointmentResolver().correct(
         tenantId,
         actor,
         contextWorkOrderId,
@@ -1441,10 +1324,15 @@ export class AssistantResolverService {
         patch.vehicleId !== undefined
           ? undefined
           : (patch.vehiclePlateText ?? str(prev.vehiclePlateText)),
+      // Un contacto borrado a mano (`contactEdited`) no vuelve a salir del dictado.
       customerContactName:
-        patch.customerContactName ?? text(prev.customerContactName),
+        patch.customerContactName ??
+        text(prev.customerContactName) ??
+        (prev.contactEdited === true ? '' : undefined),
       customerContactPhone:
-        patch.customerContactPhone ?? text(prev.customerContactPhone),
+        patch.customerContactPhone ??
+        text(prev.customerContactPhone) ??
+        (prev.contactEdited === true ? '' : undefined),
       jobs: patch.jobs ?? edited,
     };
     return this.resolveCreateWorkOrder(

@@ -5,6 +5,10 @@ export const ASSISTANT_ACTION_TYPES = [
   'ADD_MATERIAL',
   'CREATE_WORK_ORDER',
   'CREATE_APPOINTMENT',
+  'RESCHEDULE_APPOINTMENT',
+  'SET_APPOINTMENT_STATUS',
+  'ADD_APPOINTMENT_JOBS',
+  'ASSIGN_APPOINTMENT_MECHANIC',
 ] as const;
 
 export type AssistantActionType = (typeof ASSISTANT_ACTION_TYPES)[number];
@@ -98,4 +102,9 @@ export interface AssistantResolvedPatch {
   mechanicId?: string | null;
   /** Vuelve a pedir huecos a la capacidad (también tras un hueco ocupado). */
   refreshSlots?: boolean;
+  // RESCHEDULE_APPOINTMENT, SET_APPOINTMENT_STATUS, ADD_APPOINTMENT_JOBS, ASSIGN_APPOINTMENT_MECHANIC
+  /** Cita elegida entre las candidatas de la duda `appointmentId`. */
+  appointmentId?: string;
+  /** `SET_APPOINTMENT_STATUS`: `CANCELLED`, `NO_SHOW` o `SCHEDULED`. */
+  newStatus?: string;
 }

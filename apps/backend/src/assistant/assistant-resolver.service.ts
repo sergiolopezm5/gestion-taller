@@ -42,6 +42,10 @@ import {
 } from './lib/spoken-plate';
 import { resolveOwner } from './assistant-owner.resolver';
 import {
+  AppointmentActionType,
+  isAppointmentAction,
+} from './lib/appointment-target';
+import {
   OPEN_WO_SELECT,
   OpenWorkOrder,
   woLabel,
@@ -121,6 +125,20 @@ export interface CreateAppointmentInput extends ClockStartHints {
   note?: string | null;
 }
 
+/** Entrada de las acciones sobre una cita existente guardada en `input` (T-0024). */
+export interface ExistingAppointmentInput extends ClockStartHints {
+  /** Cuándo está ahora la cita (día y/o hora). */
+  target?: unknown;
+  /** `SET_APPOINTMENT_STATUS`. */
+  status?: string | null;
+  /** `RESCHEDULE_APPOINTMENT`: el nuevo momento. */
+  when?: unknown;
+  /** `ADD_APPOINTMENT_JOBS`. */
+  jobs?: { name: string; minutes?: number | null }[] | null;
+  /** `RESCHEDULE_APPOINTMENT` y `ASSIGN_APPOINTMENT_MECHANIC`. */
+  mechanicHint?: string | null;
+}
+
 /**
  * Resolución de `CREATE_APPOINTMENT` (servicio aparte: este ya es enorme). Se engancha con
  * `useAppointments` para no crear dependencias circulares ni cambiar quién construye este servicio.
@@ -132,6 +150,15 @@ export interface AppointmentResolverPort {
     input: CreateAppointmentInput,
     opts: { contextWorkOrderId?: string | null },
   ): Promise<ResolutionOutcome>;
+  /** Acciones sobre una cita existente (T-0024). */
+  resolveExisting(
+    tenantId: string,
+    actor: ActorContext,
+    type: AppointmentActionType,
+    input: ExistingAppointmentInput,
+    opts: { contextWorkOrderId?: string | null },
+  ): Promise<ResolutionOutcome>;
+  /** Corrige cualquier acción de cita (la de crear y las cuatro sobre citas existentes). */
   correct(
     tenantId: string,
     actor: ActorContext,
@@ -282,6 +309,22 @@ export class AssistantResolverService {
     opts: { contextWorkOrderId?: string | null } = {},
   ): Promise<ResolutionOutcome> {
     return this.appointmentResolver().resolve(tenantId, actor, input, opts);
+  }
+
+  resolveExistingAppointment(
+    tenantId: string,
+    actor: ActorContext,
+    type: AppointmentActionType,
+    input: ExistingAppointmentInput,
+    opts: { contextWorkOrderId?: string | null } = {},
+  ): Promise<ResolutionOutcome> {
+    return this.appointmentResolver().resolveExisting(
+      tenantId,
+      actor,
+      type,
+      input,
+      opts,
+    );
   }
 
   /** La OT fijada con `contextWorkOrderId` debe ser del taller (404 si no). */
@@ -1176,7 +1219,10 @@ export class AssistantResolverService {
         action,
         patch,
       );
-    if (action.type === 'CREATE_APPOINTMENT')
+    if (
+      action.type === 'CREATE_APPOINTMENT' ||
+      isAppointmentAction(action.type)
+    )
       return this.appointmentResolver().correct(
         tenantId,
         actor,

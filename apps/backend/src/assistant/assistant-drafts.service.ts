@@ -32,6 +32,7 @@ import {
   ActorContext,
   AssistantResolverService,
   CreateAppointmentInput,
+  ExistingAppointmentInput,
   CreateWorkOrderInput,
   LaborInput,
   MaterialInput,
@@ -455,6 +456,18 @@ export class AssistantDraftsService {
           tenantId,
           actor,
           item.input as CreateAppointmentInput,
+          opts,
+        );
+        break;
+      case 'RESCHEDULE_APPOINTMENT':
+      case 'SET_APPOINTMENT_STATUS':
+      case 'ADD_APPOINTMENT_JOBS':
+      case 'ASSIGN_APPOINTMENT_MECHANIC':
+        outcome = await this.resolver.resolveExistingAppointment(
+          tenantId,
+          actor,
+          item.type,
+          item.input as ExistingAppointmentInput,
           opts,
         );
         break;

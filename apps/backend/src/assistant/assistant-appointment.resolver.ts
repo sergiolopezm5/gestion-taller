@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { WorkOrderStatus } from '@prisma/client';
+import { Prisma, WorkOrderStatus } from '@prisma/client';
 import { CapacityService } from '../capacity/capacity.service';
 import { isoWeekday } from '../common/time/zoned-time';
 import { EstimationsService } from '../estimations/estimations.service';
@@ -9,12 +9,32 @@ import { TenantPrisma } from '../prisma/tenant-prisma';
 import {
   ActorContext,
   AppointmentResolverPort,
+  ExistingAppointmentInput,
   AssistantResolverService,
   CreateAppointmentInput,
   ResolutionOutcome,
   assertPatchFields,
 } from './assistant-resolver.service';
 import { OwnerOverrides, resolveOwner } from './assistant-owner.resolver';
+import {
+  AppointmentRef,
+  AppointmentTargetLocator,
+} from './assistant-appointment-target.resolver';
+import {
+  VISIT_STARTED_REASON,
+  VisitSlot,
+  activeVisits,
+  isStarted,
+  mainVisit,
+  visitView,
+} from './lib/appointment-visits';
+import {
+  AppointmentActionType,
+  SettableStatus,
+  asSettableStatus,
+  isAppointmentAction,
+  readTarget,
+} from './lib/appointment-target';
 import {
   ParsedSlotId,
   buildSlotId,
@@ -79,6 +99,8 @@ interface SlotOverride {
 
 interface AppointmentOverrides extends OwnerOverrides {
   jobs?: { name: string; estimatedMinutes: number }[];
+  /** Notas corregidas a mano (vacío las borra). */
+  notes?: string;
   /** Trabajos ya resueltos (no se vuelve a estimar lo que ya tiene minutos). */
   prevJobs?: AppointmentResolvedJob[];
   /** `undefined` = por la pista dictada; `null` = sin mecánico. */
@@ -93,6 +115,67 @@ interface ResolveOpts {
   now?: Date;
 }
 
+/** Lo que se carga de la cita para resolver las acciones sobre citas existentes. */
+const DETAIL_SELECT = {
+  id: true,
+  status: true,
+  startAt: true,
+  vehicleId: true,
+  jobs: {
+    select: { id: true, name: true },
+    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+  },
+  slots: {
+    select: {
+      id: true,
+      label: true,
+      startAt: true,
+      endAt: true,
+      durationMinutes: true,
+      mechanicId: true,
+      bayId: true,
+      requiresBay: true,
+      status: true,
+    },
+    orderBy: { startAt: 'asc' },
+  },
+} satisfies Prisma.AppointmentSelect;
+
+interface AppointmentDetail {
+  id: string;
+  status: string;
+  startAt: Date;
+  vehicleId: string | null;
+  jobs: { id: string; name: string }[];
+  slots: VisitSlot[];
+}
+
+/** Correcciones del `PATCH` ya traducidas para las acciones sobre citas existentes. */
+interface ExistingOverrides {
+  refreshSlots?: boolean;
+  slot?: SlotOverride;
+  /** `SET_APPOINTMENT_STATUS`: el estado corregido a mano. */
+  status?: SettableStatus;
+  /** `undefined` = por la pista; `null` = sin mecánico (mover). */
+  mechanicId?: string | null;
+  jobs?: { name: string; estimatedMinutes: number }[];
+  prevJobs?: AppointmentResolvedJob[];
+}
+
+interface ExistingCtx {
+  tenantId: string;
+  res: Resources;
+  now: Date;
+  input: ExistingAppointmentInput;
+  ov: ExistingOverrides;
+  detail: AppointmentDetail;
+  appointment: AppointmentRef;
+  resolved: Record<string, unknown>;
+  doubts: AssistantDoubt[];
+  warnings: string[];
+}
+
+const MAX_REACTIVATE_VISITS = 10;
 const MAX_MINUTES_PER_SLOT = 24 * 60;
 const MIN_SLOT_MINUTES = 5;
 const SLOT_OPTIONS = 3;
@@ -127,6 +210,10 @@ interface PlaceParams {
   mechanicId: string | null;
   label: string;
   when: SpokenWhen | null;
+  /** Visita que se mueve: su hueco actual no cuenta como ocupado (T-0024). */
+  excludeSlotIds?: string[];
+  /** Elevador que conserva una hora dictada o «Otra hora» (mover); null/ausente = ninguno. */
+  bayId?: string | null;
 }
 
 const asJob = (value: unknown): AppointmentResolvedJob | null => {
@@ -160,6 +247,7 @@ const text = (v: unknown) => (typeof v === 'string' ? v : undefined);
 @Injectable()
 export class AssistantAppointmentResolver implements AppointmentResolverPort {
   private readonly logger = new Logger(AssistantAppointmentResolver.name);
+  private readonly locator: AppointmentTargetLocator;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -167,7 +255,487 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     private readonly estimations: EstimationsService,
     resolver: AssistantResolverService,
   ) {
+    this.locator = new AppointmentTargetLocator(prisma);
     resolver.useAppointments(this);
+  }
+
+  /** Acciones sobre una cita existente (T-0024): primero se localiza la cita. */
+  resolveExisting(
+    tenantId: string,
+    _actor: ActorContext,
+    type: AppointmentActionType,
+    input: ExistingAppointmentInput,
+    opts: { contextWorkOrderId?: string | null } = {},
+  ): Promise<ResolutionOutcome> {
+    return this.runExisting(tenantId, type, input, opts);
+  }
+
+  private async runExisting(
+    tenantId: string,
+    type: AppointmentActionType,
+    input: ExistingAppointmentInput,
+    opts: {
+      contextWorkOrderId?: string | null;
+      chosen?: { id: string; kept: boolean };
+      overrides?: ExistingOverrides;
+      now?: Date;
+    },
+  ): Promise<ResolutionOutcome> {
+    const now = opts.now ?? new Date();
+    const ov = opts.overrides ?? {};
+    const newStatus =
+      type === 'SET_APPOINTMENT_STATUS'
+        ? (ov.status ?? asSettableStatus(input.status))
+        : null;
+    if (type === 'SET_APPOINTMENT_STATUS' && !newStatus)
+      return this.blocked('Ese estado no se puede poner por voz');
+
+    const res = await this.capacity.getResources(tenantId);
+    const located = await this.locator.locate(tenantId, {
+      type,
+      newStatus,
+      plateHint: input.plateHint,
+      digitsHint: input.digitsHint,
+      target: readTarget(input.target),
+      contextWorkOrderId: opts.contextWorkOrderId,
+      chosen: opts.chosen,
+      timeZone: res.timeZone,
+      now,
+    });
+    if (located.blockedReason) return this.blocked(located.blockedReason);
+
+    // Esqueleto común de `resolved` para las cuatro acciones (contrato de T-0024).
+    const appointment = located.appointment;
+    const resolved: Record<string, unknown> = {
+      appointmentId: appointment?.id ?? null,
+      appointment,
+      candidates: located.candidates,
+      ...(opts.chosen && appointment?.id === opts.chosen.id
+        ? { appointmentEdited: true }
+        : {}),
+    };
+    const doubts: AssistantDoubt[] = [...located.doubts];
+    const warnings: string[] = [...located.warnings];
+
+    if (appointment) {
+      // Visitas y trabajos actuales, siempre del tenant (la fila de la duda puede ser antigua).
+      const detail = (await this.prisma.appointment.findFirst({
+        where: TenantPrisma.where(tenantId, { id: appointment.id }),
+        select: DETAIL_SELECT,
+      })) as unknown as AppointmentDetail | null;
+      if (!detail) return this.blocked('La cita ya no existe');
+      const ctx: ExistingCtx = {
+        tenantId,
+        res,
+        now,
+        input,
+        ov,
+        detail,
+        resolved,
+        doubts,
+        warnings,
+        appointment,
+      };
+      let stop: ResolutionOutcome | null = null;
+      switch (type) {
+        case 'SET_APPOINTMENT_STATUS':
+          stop = await this.resolveStatus(ctx, newStatus!);
+          break;
+        case 'RESCHEDULE_APPOINTMENT':
+          stop = await this.resolveReschedule(ctx);
+          break;
+        case 'ASSIGN_APPOINTMENT_MECHANIC':
+          stop = await this.resolveAssign(ctx);
+          break;
+        case 'ADD_APPOINTMENT_JOBS':
+          stop = await this.resolveAddJobs(ctx);
+          break;
+      }
+      if (stop) return stop;
+    }
+
+    const waiting = doubts.some((d) => d.kind !== 'CHOICE');
+    return {
+      status: waiting ? 'NEEDS_INPUT' : 'READY',
+      blockedReason: null,
+      resolved,
+      doubts,
+      warnings,
+    };
+  }
+
+  // ------------------------------------------------------------ SET_APPOINTMENT_STATUS
+
+  /**
+   * Anular o marcar «no se presentó» no tiene más que resolver. Al reactivar, sus visitas
+   * vuelven a la agenda: si ya pasó la hora o ahora chocan es un **aviso**, no un bloqueo
+   * (igual que la agenda manual), y se sugiere moverla.
+   */
+  private async resolveStatus(
+    c: ExistingCtx,
+    newStatus: SettableStatus,
+  ): Promise<ResolutionOutcome | null> {
+    c.resolved.newStatus = newStatus;
+    if (c.ov.status) c.resolved.statusEdited = true;
+    c.resolved.previousStatus = c.appointment.status;
+    if (newStatus !== 'SCHEDULED') return null;
+
+    const visits = c.detail.slots
+      .filter((s) => s.status === 'CANCELLED' && s.startAt)
+      .slice(0, MAX_REACTIVATE_VISITS);
+    if (visits.length === 0) return null;
+    const { items } = await this.capacity.checkPlacements(
+      c.tenantId,
+      visits.map((s) => ({
+        key: s.id,
+        slotId: s.id,
+        startAt: s.startAt!,
+        durationMinutes: s.durationMinutes,
+        mechanicId: s.mechanicId,
+        bayId: s.bayId,
+        requiresBay: s.requiresBay,
+        label: s.label,
+      })),
+    );
+    const messages = new Set<string>();
+    for (const item of items)
+      for (const conflict of item.conflicts)
+        if (!conflict.info) messages.add(conflict.message);
+    if (visits.some((s) => s.startAt!.getTime() <= c.now.getTime()))
+      messages.add('La hora de la cita ya ha pasado');
+    if (messages.size > 0) {
+      c.warnings.push(...messages);
+      c.warnings.push(
+        'Se reactiva igualmente: puedes moverla a otra hora después',
+      );
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------ RESCHEDULE_APPOINTMENT
+
+  private mainVisitOrBlock(
+    c: ExistingCtx,
+  ): { main: VisitSlot; count: number } | ResolutionOutcome {
+    const visits = activeVisits(c.detail.slots);
+    const main = visits[0];
+    if (!main) return this.blocked('La cita no tiene ninguna visita');
+    if (isStarted(main)) return this.blocked(VISIT_STARTED_REASON);
+    c.resolved.visit = visitView(main);
+    c.resolved.visitCount = visits.length;
+    if (visits.length > 1)
+      c.warnings.push(
+        `La cita tiene ${visits.length} visitas: solo se cambia la principal`,
+      );
+    return { main, count: visits.length };
+  }
+
+  /**
+   * Mueve la visita principal con la misma colocación que crear (`placeSlot`), sin contar su
+   * propio hueco como ocupado (`excludeSlotIds`). Mecánico: el de la pista, el corregido o el
+   * que ya tenía; elevador: el que ya tenía.
+   */
+  private async resolveReschedule(
+    c: ExistingCtx,
+  ): Promise<ResolutionOutcome | null> {
+    const found = this.mainVisitOrBlock(c);
+    if ('status' in found) return found;
+    const { main } = found;
+    const { res, ov, input, doubts, warnings, resolved } = c;
+
+    let mechanic: { id: string; name: string } | null = null;
+    let ambiguous = false;
+    if (ov.mechanicId !== undefined) {
+      resolved.mechanicEdited = true;
+      if (ov.mechanicId !== null) {
+        mechanic = res.mechanics.find((m) => m.id === ov.mechanicId) ?? null;
+        if (!mechanic)
+          throw new BadRequestException('El mecánico indicado no existe');
+      }
+    } else if (input.mechanicHint) {
+      const matches = matchMechanics(input.mechanicHint, res.mechanics);
+      if (matches.length === 1) mechanic = matches[0];
+      else if (matches.length > 1) {
+        ambiguous = true;
+        doubts.push({
+          field: 'mechanicId',
+          kind: 'MULTIPLE',
+          options: matches.map((m) => ({ id: m.id, label: m.name })),
+        });
+      } else
+        warnings.push(
+          `No encuentro a ningún mecánico llamado «${input.mechanicHint}»: se mantiene el actual`,
+        );
+    }
+    resolved.mechanicId = mechanic?.id ?? null;
+    resolved.mechanicLabel = mechanic?.name ?? null;
+    const current =
+      main.mechanicId && res.mechanics.some((m) => m.id === main.mechanicId)
+        ? main.mechanicId
+        : null;
+    const placeMechanic = mechanic
+      ? mechanic.id
+      : ov.mechanicId === null
+        ? null
+        : current;
+
+    resolved.durationMinutes = main.durationMinutes;
+    let plan = this.emptyPlan();
+    if (!ambiguous || ov.slot) {
+      plan = await this.placeSlot(
+        {
+          tenantId: c.tenantId,
+          res,
+          now: c.now,
+          durationMinutes: Math.max(MIN_SLOT_MINUTES, main.durationMinutes),
+          requiresBay: main.requiresBay,
+          mechanicId: placeMechanic,
+          label: main.label.slice(0, 120),
+          when:
+            parseSpokenWhen(input.when) ??
+            (ov.refreshSlots
+              ? { mode: 'FIRST_FREE', day: null, time: null, partOfDay: 'ANY' }
+              : null),
+          excludeSlotIds: [main.id],
+          bayId: main.bayId,
+        },
+        ov.slot,
+      );
+      warnings.push(...plan.warnings);
+      doubts.push(...plan.doubts);
+    }
+    resolved.slot = plan.slot;
+    resolved.slotSource = plan.source;
+    resolved.when = plan.when;
+    resolved.acceptedConflicts = plan.accepted;
+    if (
+      plan.slot &&
+      main.startAt &&
+      plan.slot.startAt === main.startAt.toISOString() &&
+      (plan.slot.mechanicId ?? null) === (main.mechanicId ?? null)
+    )
+      warnings.push('La cita ya está a esa hora');
+    return null;
+  }
+
+  // ------------------------------------------------------------ ASSIGN_APPOINTMENT_MECHANIC
+
+  /**
+   * Asigna mecánico a la visita principal. Solo valen los mecánicos planificables del taller
+   * (los de la agenda); si está ocupado o ausente a esa hora es un aviso.
+   */
+  private async resolveAssign(
+    c: ExistingCtx,
+  ): Promise<ResolutionOutcome | null> {
+    const found = this.mainVisitOrBlock(c);
+    if ('status' in found) return found;
+    const { main } = found;
+    const { res, ov, input, doubts, warnings, resolved } = c;
+    if (res.mechanics.length === 0)
+      return this.blocked('El taller no tiene mecánicos planificables');
+
+    let mechanic: { id: string; name: string } | null = null;
+    if (ov.mechanicId !== undefined) {
+      if (ov.mechanicId === null)
+        throw new BadRequestException('Elige un mecánico');
+      mechanic = res.mechanics.find((m) => m.id === ov.mechanicId) ?? null;
+      if (!mechanic)
+        throw new BadRequestException(
+          'El mecánico indicado no es planificable en este taller',
+        );
+      resolved.mechanicEdited = true;
+    } else {
+      const matches = matchMechanics(input.mechanicHint, res.mechanics);
+      if (matches.length === 1) mechanic = matches[0];
+      else if (matches.length > 1)
+        doubts.push({
+          field: 'mechanicId',
+          kind: 'MULTIPLE',
+          options: matches.map((m) => ({ id: m.id, label: m.name })),
+        });
+      else
+        doubts.push({
+          field: 'mechanicId',
+          kind: 'MULTIPLE',
+          options: res.mechanics.map((m) => ({ id: m.id, label: m.name })),
+          message: `No encuentro a ningún mecánico llamado «${input.mechanicHint ?? ''}». Elige uno`,
+        });
+    }
+    resolved.mechanicId = mechanic?.id ?? null;
+    resolved.mechanicLabel = mechanic?.name ?? null;
+    resolved.acceptedConflicts = [];
+    if (!mechanic) return null;
+
+    if (main.mechanicId === mechanic.id)
+      warnings.push(`La cita ya la tiene asignada ${mechanic.name}`);
+    if (main.startAt) {
+      const placement = await this.check(
+        {
+          tenantId: c.tenantId,
+          res,
+          now: c.now,
+          durationMinutes: Math.max(MIN_SLOT_MINUTES, main.durationMinutes),
+          requiresBay: main.requiresBay,
+          mechanicId: mechanic.id,
+          label: main.label.slice(0, 120),
+          when: null,
+          excludeSlotIds: [main.id],
+        },
+        main.startAt,
+        mechanic.id,
+        main.bayId,
+      );
+      // La hora no cambia: todo lo que dice la capacidad son avisos (ocupado, ausente…).
+      const all = [...placement.blocking, ...placement.warnings];
+      warnings.push(...all.map((x) => x.message));
+      resolved.acceptedConflicts = all.map((x) => x.code);
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------ ADD_APPOINTMENT_JOBS
+
+  /**
+   * Replica la agenda manual: `AppointmentsService.update` solo con `jobs` (los que ya tiene
+   * por `id` y los nuevos), sin `slots`: la visita no se alarga. Minutos dictados o estimados.
+   */
+  private async resolveAddJobs(
+    c: ExistingCtx,
+  ): Promise<ResolutionOutcome | null> {
+    const { ov, input, doubts, warnings, resolved, detail } = c;
+    const jobs = await this.resolveJobs(
+      c.tenantId,
+      { jobs: input.jobs ?? [] },
+      { jobs: ov.jobs, prevJobs: ov.prevJobs },
+      detail.vehicleId,
+      doubts,
+    );
+    resolved.jobs = jobs;
+    if (ov.jobs) resolved.jobsEdited = true;
+    resolved.existingJobIds = detail.jobs.map((j) => j.id);
+    resolved.durationMinutes = jobs.reduce((s, j) => s + (j.minutes ?? 0), 0);
+    const main = mainVisit(detail.slots);
+    if (main && jobs.length > 0)
+      warnings.push(
+        `La visita sigue durando ${main.durationMinutes} min; amplíala en la agenda si hace falta`,
+      );
+    return null;
+  }
+
+  // ------------------------------------------------------------ PATCH
+
+  private correctExisting(
+    tenantId: string,
+    contextWorkOrderId: string | null,
+    action: AssistantActionV1,
+    patch: AssistantResolvedPatch,
+  ): Promise<ResolutionOutcome> {
+    const type = action.type as AppointmentActionType;
+    const own: Record<AppointmentActionType, string[]> = {
+      RESCHEDULE_APPOINTMENT: ['slotId', 'startAt', 'mechanicId'],
+      SET_APPOINTMENT_STATUS: ['newStatus'],
+      ADD_APPOINTMENT_JOBS: ['jobs'],
+      ASSIGN_APPOINTMENT_MECHANIC: ['mechanicId'],
+    };
+    assertPatchFields(patch, ['appointmentId', 'refreshSlots', ...own[type]]);
+    if (patch.slotId !== undefined && patch.startAt !== undefined)
+      throw new BadRequestException(
+        'Elige un hueco o indica otra hora, no las dos cosas',
+      );
+    const prev = action.resolved;
+    const prevId = str(prev.appointmentId);
+    const chosen = patch.appointmentId
+      ? { id: patch.appointmentId, kept: false }
+      : prev.appointmentEdited === true && prevId
+        ? { id: prevId, kept: true }
+        : undefined;
+    // Otra cita: lo resuelto para la anterior (hueco, mecánico, minutos) ya no vale.
+    const changed =
+      !!prevId && !!patch.appointmentId && patch.appointmentId !== prevId;
+    const overrides: ExistingOverrides = {
+      refreshSlots: patch.refreshSlots === true,
+    };
+
+    if (type === 'SET_APPOINTMENT_STATUS') {
+      if (patch.newStatus !== undefined) {
+        const status = asSettableStatus(patch.newStatus);
+        if (!status)
+          throw new BadRequestException(
+            'Solo se puede anular, marcar «no se presentó» o reactivar',
+          );
+        overrides.status = status;
+      } else if (prev.statusEdited === true)
+        overrides.status = asSettableStatus(prev.newStatus) ?? undefined;
+    }
+    if (type === 'RESCHEDULE_APPOINTMENT') {
+      const prevSlot = this.readSlot(prev.slot);
+      const prevSource =
+        (prev.slotSource as SlotSource | undefined) ?? 'SUGGESTED';
+      const mechanicChanged = patch.mechanicId !== undefined;
+      if (patch.refreshSlots) overrides.slot = undefined;
+      else if (patch.slotId !== undefined)
+        overrides.slot = {
+          kind: 'ID',
+          value: patch.slotId,
+          source: 'SUGGESTED',
+          kept: false,
+        };
+      else if (patch.startAt !== undefined)
+        overrides.slot = {
+          kind: 'START',
+          value: patch.startAt,
+          source: 'CUSTOM',
+          kept: false,
+        };
+      else if (prevSlot && !changed) {
+        if (!mechanicChanged)
+          overrides.slot = {
+            kind: 'ID',
+            value: prevSlot.id,
+            source: prevSource,
+            kept: true,
+          };
+        else if (prevSource === 'CUSTOM')
+          overrides.slot = {
+            kind: 'START',
+            value: prevSlot.startAt,
+            source: 'CUSTOM',
+            kept: true,
+          };
+      }
+      overrides.mechanicId = mechanicChanged
+        ? patch.mechanicId
+        : prev.mechanicEdited === true && !changed
+          ? ((str(prev.mechanicId) ?? null) as string | null)
+          : undefined;
+    }
+    if (type === 'ASSIGN_APPOINTMENT_MECHANIC')
+      overrides.mechanicId =
+        patch.mechanicId !== undefined
+          ? patch.mechanicId
+          : prev.mechanicEdited === true && !changed
+            ? (str(prev.mechanicId) ?? undefined)
+            : undefined;
+    if (type === 'ADD_APPOINTMENT_JOBS') {
+      const prevJobs = (Array.isArray(prev.jobs) ? prev.jobs : [])
+        .map(asJob)
+        .filter((j): j is AppointmentResolvedJob => !!j);
+      const edited = patch.jobs !== undefined || prev.jobsEdited === true;
+      overrides.jobs =
+        patch.jobs ??
+        (prev.jobsEdited === true
+          ? prevJobs.flatMap((j) =>
+              j.minutes ? [{ name: j.name, estimatedMinutes: j.minutes }] : [],
+            )
+          : undefined);
+      overrides.prevJobs = edited || changed ? undefined : prevJobs;
+    }
+    return this.runExisting(
+      tenantId,
+      type,
+      action.input as ExistingAppointmentInput,
+      { contextWorkOrderId, chosen, overrides },
+    );
   }
 
   resolve(
@@ -187,6 +755,8 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     action: AssistantActionV1,
     patch: AssistantResolvedPatch,
   ): Promise<ResolutionOutcome> {
+    if (isAppointmentAction(action.type))
+      return this.correctExisting(tenantId, contextWorkOrderId, action, patch);
     assertPatchFields(patch, [
       'slotId',
       'startAt',
@@ -197,6 +767,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       'customerContactName',
       'customerContactPhone',
       'jobs',
+      'notes',
     ]);
     if (patch.vehicleId !== undefined && patch.vehiclePlateText !== undefined)
       throw new BadRequestException(
@@ -280,6 +851,12 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
         text(prev.customerContactPhone) ??
         (prev.contactEdited === true ? '' : undefined),
       jobs,
+      notes:
+        patch.notes !== undefined
+          ? patch.notes
+          : prev.notesEdited === true
+            ? (text(prev.notes) ?? '')
+            : undefined,
       prevJobs: jobsEdited
         ? undefined
         : prevJobs.map((j) =>
@@ -418,7 +995,10 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     );
     resolved.jobs = jobs;
     if (overrides.jobs) resolved.jobsEdited = true;
-    if (input.note) resolved.notes = input.note.slice(0, NOTES_MAX);
+    const note =
+      overrides.notes !== undefined ? overrides.notes : (input.note ?? '');
+    if (note.trim()) resolved.notes = note.trim().slice(0, NOTES_MAX);
+    if (overrides.notes !== undefined) resolved.notesEdited = true;
     const known = jobs.length > 0 && jobs.every((j) => j.minutes !== null);
     const total = known ? jobs.reduce((s, j) => s + (j.minutes ?? 0), 0) : 0;
     resolved.durationMinutes = total;
@@ -613,17 +1193,24 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     mechanicId: string | null,
     bayId: string | null,
   ) {
-    const { items } = await this.capacity.checkPlacements(p.tenantId, [
-      {
-        key: 'cita',
-        startAt,
-        durationMinutes: p.durationMinutes,
-        mechanicId,
-        bayId,
-        requiresBay: p.requiresBay,
-        label: p.label,
-      },
-    ]);
+    const exclude = p.excludeSlotIds?.length
+      ? [{ excludeSlotIds: p.excludeSlotIds }]
+      : [];
+    const { items } = await this.capacity.checkPlacements(
+      p.tenantId,
+      [
+        {
+          key: 'cita',
+          startAt,
+          durationMinutes: p.durationMinutes,
+          mechanicId,
+          bayId,
+          requiresBay: p.requiresBay,
+          label: p.label,
+        },
+      ],
+      ...exclude,
+    );
     const item = items[0];
     return {
       endAt: item.endAt,
@@ -704,6 +1291,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       if (Number.isNaN(startAt.getTime()))
         return fail('La fecha y hora indicadas no son válidas');
       mechanicId = p.mechanicId;
+      bayId = p.bayId ?? null;
     }
     if (startAt.getTime() <= p.now.getTime())
       return fail('Esa hora ya ha pasado');
@@ -800,6 +1388,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       requiresBay: p.requiresBay,
       limit: SLOT_OPTIONS,
       notBefore: p.now,
+      ...(p.excludeSlotIds?.length ? { excludeSlotIds: p.excludeSlotIds } : {}),
     });
   }
 
@@ -835,14 +1424,19 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       // «A las 4»: las dos horas posibles, solo las que caben, sin elegir ninguna.
       const options: AssistantDoubtOption[] = [];
       for (const candidate of rw.candidates) {
-        const placement = await this.check(p, candidate, p.mechanicId, null);
+        const placement = await this.check(
+          p,
+          candidate,
+          p.mechanicId,
+          p.bayId ?? null,
+        );
         if (placement.blocking.length > 0) continue;
         const slot = this.toSlot(
           p,
           candidate,
           placement.endAt ?? candidate,
           p.mechanicId,
-          null,
+          p.bayId ?? null,
         );
         options.push({ id: slot.id, label: slot.label });
       }
@@ -857,7 +1451,12 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     }
 
     if (rw.kind === 'EXACT') {
-      const placement = await this.check(p, rw.startAt, p.mechanicId, null);
+      const placement = await this.check(
+        p,
+        rw.startAt,
+        p.mechanicId,
+        p.bayId ?? null,
+      );
       if (placement.blocking.length > 0) {
         plan.warnings.push(...placement.blocking.map((c) => c.message));
         const flow = await this.propose(p, rw.date, FIRST_FREE_DAYS, 'ANY');
@@ -878,7 +1477,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
         rw.startAt,
         placement.endAt ?? rw.startAt,
         p.mechanicId,
-        null,
+        p.bayId ?? null,
       );
       plan.source = 'EXACT';
       plan.warnings = placement.warnings.map((c) => c.message);

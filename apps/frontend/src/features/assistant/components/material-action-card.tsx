@@ -1,10 +1,12 @@
 import { Package } from 'lucide-react'
 import { ActionCardShell } from '@/features/assistant/components/action-card-shell'
 import { CommitInput } from '@/features/assistant/components/commit-input'
+import { EditDetails } from '@/features/assistant/components/edit-details'
+import { JobSelect } from '@/features/assistant/components/job-select'
+import { MaterialChooser } from '@/features/assistant/components/material-chooser'
 import { DoubtPicker } from '@/features/assistant/components/doubt-picker'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
-import { Badge } from '@/components/ui/badge'
 import {
   doubtOn,
   conversionText,
@@ -13,16 +15,21 @@ import {
   materialQuantityPatch,
   materialUnitPatch,
   parseQuantity,
-  placeholderLabelPatch,
   resolvedNumber,
   UNITS,
   unitLabel,
-  validateLine,
 } from '@/features/assistant/lib/draft-edits'
 import { isEditableAction, resolvedText } from '@/features/assistant/lib/draft-rules'
-import type { DraftAction, ResolvedPatch } from '@/features/assistant/model/types'
+import { inventoryItemPatch, jobPatch, placeholderPatch, quantityText, workOrderPatch } from '@/features/assistant/lib/target-edits'
+import { useAuth } from '@/features/auth/model/auth-store'
+import { canSearchInventory } from '@/features/auth/lib/permissions'
+import type { DraftAction, PatchHandler, ResolvedPatch } from '@/features/assistant/model/types'
 
-/** Tarjeta de `ADD_MATERIAL`: artículo (o «pendiente de pedir»), cantidad y unidad, editables. */
+/**
+ * Tarjeta de `ADD_MATERIAL`: resumen y, en «Editar datos», OT, trabajo (o «Sin trabajo concreto»),
+ * artículo (buscador de inventario si el rol puede, o «pendiente de pedir»), cantidad y unidad.
+ * Se abre sola si falta el artículo, la cantidad o el trabajo.
+ */
 export function MaterialActionCard({
   action,
   disabled,
@@ -33,9 +40,10 @@ export function MaterialActionCard({
   action: DraftAction
   disabled?: boolean
   rejectReason?: string | null
-  onPatch: (actionKey: string, resolved: ResolvedPatch) => void
+  onPatch: PatchHandler
   onNavigate?: () => void
 }) {
+  const { user } = useAuth()
   const locked = disabled || !isEditableAction(action)
   const order = resolvedText(action, 'workOrderLabel')
   const job = resolvedText(action, 'serviceName')
@@ -48,132 +56,119 @@ export function MaterialActionCard({
   const orderDoubt = doubtOn(action, 'workOrderId')
   const itemDoubt = doubtOn(action, 'inventoryItemId')
   const itemOptions = (itemDoubt?.options?.length ?? 0) > 0 ? itemDoubt : null
-  const serviceDoubt = doubtOn(action, 'serviceId')
+  const workOrderId = resolvedText(action, 'workOrderId')
+  const serviceId = resolvedText(action, 'serviceId')
+  const pending = action.status === 'NEEDS_INPUT'
   const noService = action.resolved?.noService === true
   const conversion = conversionText(action.resolved)
-  // Sin artículo ni opciones (no se entendió qué material es): se escribe qué material es.
-  const needsLabel = !material && !placeholder && !itemOptions
 
   function send(patch: ResolvedPatch | null) {
     if (patch) onPatch(action.key, patch)
   }
 
-  const validateLabel = (text: string) => {
-    const result = validateLine(text, 'El nombre del material')
-    return result.ok ? null : result.error
-  }
+  const materialText = placeholder
+    ? `${placeholderLabel ?? 'Sin nombre'} (pendiente de pedir)`
+    : (material ?? 'Sin elegir')
+  const summary = [
+    { label: 'Orden', value: order ?? 'Sin elegir' },
+    { label: 'Trabajo', value: job ?? (noService ? 'Sin trabajo concreto' : 'Sin elegir') },
+    { label: 'Material', value: materialText },
+    { label: 'Cantidad', value: quantityText(action) ?? 'Sin indicar' },
+  ]
 
   return (
     <ActionCardShell action={action} icon={Package} rejectReason={rejectReason} onNavigate={onNavigate}>
-      {order ? <p className="truncate text-sm">{order}</p> : null}
-
-      {orderDoubt && action.status === 'NEEDS_INPUT' ? (
-        <DoubtPicker
-          doubt={orderDoubt}
-          disabled={locked}
-          onResolve={(field, optionId) => send(doubtPatch(field, optionId))}
-        />
-      ) : null}
-      {serviceDoubt && action.status === 'NEEDS_INPUT' ? (
-        <DoubtPicker
-          doubt={serviceDoubt}
-          disabled={locked}
-          onResolve={(field, optionId) => send(doubtPatch(field, optionId))}
-        />
-      ) : job ? (
-        <p className="text-sm text-muted-foreground">Trabajo: {job}</p>
-      ) : noService ? (
-        <p className="text-sm text-muted-foreground">Sin trabajo concreto</p>
-      ) : null}
-
-      {material ? <p className="text-sm font-medium">{material}</p> : null}
-
-      {placeholder ? (
-        <div className="space-y-2">
-          <Badge variant="outline" className="border-warning/40 bg-warning/10 text-sm">
-            Pendiente de pedir
-          </Badge>
-          <p className="text-xs text-muted-foreground">
-            No está en el inventario: se apunta con este nombre para pedirlo después.
-          </p>
-          <CommitInput
-            id={`${action.key}-placeholder`}
-            label="Nombre del material"
-            value={placeholderLabel ?? ''}
-            maxLength={120}
+      <EditDetails summary={summary} forceOpen={pending}>
+        {orderDoubt && pending ? (
+          <DoubtPicker
+            doubt={orderDoubt}
             disabled={locked}
-            validate={validateLabel}
-            onCommit={(text) => send(placeholderLabelPatch(action, text))}
+            onResolve={(field, optionId) => send(doubtPatch(field, optionId))}
           />
-        </div>
-      ) : null}
+        ) : (
+          <DoubtPicker
+            doubt={{ field: 'workOrderId', kind: 'MISSING', options: [] }}
+            label="Cambiar de orden de trabajo"
+            disabled={locked}
+            onResolve={(_field, optionId) => send(workOrderPatch(action, optionId))}
+          />
+        )}
 
-      {itemOptions && action.status === 'NEEDS_INPUT' ? (
-        <DoubtPicker
-          doubt={itemOptions}
+        <JobSelect
+          idPrefix={action.key}
+          workOrderId={workOrderId}
+          serviceId={serviceId}
+          noService={noService}
+          newName={null}
+          allowNone
           disabled={locked}
-          onResolve={(field, optionId) => send(doubtPatch(field, optionId))}
+          onPickService={(id) => send(jobPatch(action, id))}
+          onCommitNewName={() => undefined}
         />
-      ) : null}
 
-      {needsLabel ? (
-        <CommitInput
-          id={`${action.key}-label`}
-          label="¿Qué material es?"
-          value=""
-          maxLength={120}
-          disabled={locked}
-          validate={validateLabel}
-          onCommit={(text) => send(placeholderLabelPatch(action, text))}
-        />
-      ) : null}
-
-      <div className="grid grid-cols-[1fr_auto] items-start gap-2">
-        <CommitInput
-          id={`${action.key}-quantity`}
-          label="Cantidad"
-          value={quantity === null ? '' : String(quantity).replace('.', ',')}
-          inputMode="decimal"
-          disabled={locked}
-          validate={(text) => {
-            const result = parseQuantity(text)
-            return result.ok ? null : result.error
-          }}
-          onCommit={(text) => {
-            const result = parseQuantity(text)
-            if (result.ok) send(materialQuantityPatch(action, result.value))
-          }}
-        />
-        {placeholder ? (
-          <div className="w-32 space-y-1">
-            <Label htmlFor={`${action.key}-unit`} className="text-xs text-muted-foreground">
-              Unidad
-            </Label>
-            <Select
-              id={`${action.key}-unit`}
-              value={unit}
-              disabled={locked}
-              onChange={(event) => send(materialUnitPatch(action, event.target.value))}
-            >
-              {isAssistantUnit(unit) ? null : <option value={unit}>{unit || 'Elige…'}</option>}
-              {UNITS.map((option) => (
-                <option key={option} value={option}>
-                  {unitLabel(option)}
-                </option>
-              ))}
-            </Select>
-          </div>
-        ) : unit ? (
-          // En inventario la unidad es la del catálogo y no se cambia: la cantidad se edita en ella.
-          <div className="space-y-1">
-            <p className="text-xs text-muted-foreground">Unidad</p>
-            <p className="flex h-11 items-center text-sm font-medium lg:h-[30px]">{unit}</p>
-          </div>
+        {itemOptions && pending ? (
+          <DoubtPicker
+            doubt={itemOptions}
+            disabled={locked}
+            onResolve={(field, optionId) => send(doubtPatch(field, optionId))}
+          />
         ) : null}
-      </div>
 
-      {conversion ? <p className="text-xs text-muted-foreground">{conversion}</p> : null}
+        <MaterialChooser
+          idPrefix={action.key}
+          canSearch={canSearchInventory(user?.role)}
+          placeholderLabel={placeholder ? (placeholderLabel ?? '') : ''}
+          disabled={locked}
+          onPickItem={(id) => send(inventoryItemPatch(action, id))}
+          onCommitPlaceholder={(label) => send(placeholderPatch(action, label))}
+        />
 
+        <div className="grid grid-cols-[1fr_auto] items-start gap-2">
+          <CommitInput
+            id={`${action.key}-quantity`}
+            label="Cantidad"
+            value={quantity === null ? '' : String(quantity).replace('.', ',')}
+            inputMode="decimal"
+            disabled={locked}
+            validate={(text) => {
+              const result = parseQuantity(text)
+              return result.ok ? null : result.error
+            }}
+            onCommit={(text) => {
+              const result = parseQuantity(text)
+              if (result.ok) send(materialQuantityPatch(action, result.value))
+            }}
+          />
+          {placeholder ? (
+            <div className="w-32 space-y-1">
+              <Label htmlFor={`${action.key}-unit`} className="text-xs text-muted-foreground">
+                Unidad
+              </Label>
+              <Select
+                id={`${action.key}-unit`}
+                value={unit}
+                disabled={locked}
+                onChange={(event) => send(materialUnitPatch(action, event.target.value))}
+              >
+                {isAssistantUnit(unit) ? null : <option value={unit}>{unit || 'Elige…'}</option>}
+                {UNITS.map((option) => (
+                  <option key={option} value={option}>
+                    {unitLabel(option)}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : unit ? (
+            // En inventario la unidad es la del catálogo y no se cambia: la cantidad se edita en ella.
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">Unidad</p>
+              <p className="flex h-11 items-center text-sm font-medium lg:h-[30px]">{unit}</p>
+            </div>
+          ) : null}
+        </div>
+
+        {conversion ? <p className="text-xs text-muted-foreground">{conversion}</p> : null}
+      </EditDetails>
     </ActionCardShell>
   )
 }

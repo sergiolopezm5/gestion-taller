@@ -10,6 +10,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 ## Sin publicar
 
 ### Novedades
+- 2026-12-03 · T-0025 · F-VOICE · El asistente de voz crea, mueve, anula y reactiva citas, añade trabajos y asigna mecánico; y todas sus tarjetas se pueden corregir sin volver a hablar.
 - 2026-12-02 · T-0022 · F-CFG · Tarifa de mano de obra por defecto del taller en Ajustes > Empresa; rellena la tarifa al añadir mano de obra.
 - 2026-12-02 · T-0022 · F-VOICE · El asistente de voz crea órdenes sin vehículo dado de alta (matrícula y contacto temporales) y sin trabajos, calcula el importe de la mano de obra, permite buscar la orden y el vehículo y pregunta a qué trabajo va el material.
 - 2026-12-02 · T-0019b · F-VOICE · El asistente de voz apunta mano de obra y material y crear órdenes de trabajo; lo que dicta quien no es administrador queda en la nueva sección «Asistente» para que un administrador lo corrija, apruebe o rechace.

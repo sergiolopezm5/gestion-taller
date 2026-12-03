@@ -14,7 +14,7 @@ interface Row {
 }
 
 /**
- * Trabajos de la OT nueva (0 a 10) con nombre y minutos. Los cambios se envían completos
+ * Trabajos de la OT o cita nueva (0 o 1 a 10 según `minJobs`) con nombre y minutos. Los cambios se envían completos
  * al salir de una fila o al quitar uno, solo si toda la lista es válida.
  * El padre lo remonta (`key`) cuando el borrador cambia desde fuera.
  */
@@ -22,11 +22,14 @@ export function JobsEditor({
   idPrefix,
   jobs,
   disabled,
+  minJobs = LIMITS.minJobs,
   onCommit,
 }: {
   idPrefix: string
   jobs: JobView[]
   disabled?: boolean
+  /** Mínimo de trabajos: 0 en una OT, 1 en una cita. */
+  minJobs?: number
   onCommit: (jobs: PatchJob[]) => void
 }) {
   const [rows, setRows] = useState<Row[]>(() => jobs.map((job, index) => ({ id: index, ...job })))
@@ -36,7 +39,7 @@ export function JobsEditor({
   const [error, setError] = useState<string | null>(null)
 
   function commit(next: Row[]) {
-    const result = validateJobs(next)
+    const result = validateJobs(next, minJobs)
     setError(result.ok ? null : result.error)
     if (result.ok) onCommit(result.value)
   }
@@ -54,7 +57,7 @@ export function JobsEditor({
     const next = rowsRef.current.filter((row) => row.id !== id)
     // Si lo que queda no es válido (p. ej. una fila nueva en blanco), no se quita: la pantalla y
     // el borrador no deben diferir.
-    const result = validateJobs(next)
+    const result = validateJobs(next, minJobs)
     if (!result.ok) {
       setError(`${result.error} Complétalo antes de quitar otro.`)
       return
@@ -99,7 +102,7 @@ export function JobsEditor({
               variant="ghost"
               size="icon"
               className="h-11 w-11 shrink-0 lg:h-[30px] lg:w-[30px]"
-              disabled={disabled || rows.length <= LIMITS.minJobs}
+              disabled={disabled || rows.length <= minJobs}
               onClick={() => remove(row.id)}
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -115,7 +118,7 @@ export function JobsEditor({
           />
         </div>
       ))}
-      {rows.length === 0 ? (
+      {rows.length === 0 && minJobs === 0 ? (
         <p className="text-xs text-muted-foreground">
           Sin trabajos: se creará un «Servicio» de 0 minutos.
         </p>

@@ -5,6 +5,7 @@ import {
   canConfirm,
   hasAppliedActions,
   hasPendingDoubts,
+  isDestructiveOnly,
   primaryActionBusyLabel,
   primaryActionLabel,
   redictateMissingReason,
@@ -82,7 +83,14 @@ export function PanelFooter({
         <p className="text-center text-sm text-muted-foreground">No hay nada que se pueda aplicar.</p>
       ) : null}
       {confirmable ? (
-        <Button type="button" size="lg" className="h-12 w-full lg:h-11" disabled={flow.busy} onClick={flow.confirm}>
+        <Button
+          type="button"
+          size="lg"
+          variant={isDestructiveOnly(actions) ? 'destructive' : 'default'}
+          className="h-12 w-full lg:h-11"
+          disabled={flow.busy}
+          onClick={flow.confirm}
+        >
           {flow.confirming ? primaryActionBusyLabel(label) : label}
         </Button>
       ) : null}

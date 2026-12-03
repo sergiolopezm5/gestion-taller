@@ -22,6 +22,8 @@ import type {
   RedictateTextInput,
   UpdateDraftInput,
 } from '@/features/assistant/model/types'
+import { isAppointmentAction } from '@/features/assistant/lib/draft-rules'
+import { invalidatePlanning } from '@/features/planning/hooks/use-planning'
 import { queryKeys } from '@/shared/api/query-keys'
 
 /** Capacidades del rol y del taller. Si falla o `enabled` es falso, no se muestra ningún botón. */
@@ -107,6 +109,13 @@ function invalidateAfterApply(queryClient: QueryClient, draft: AssistantDraft) {
     queryKeys.assistantPendingCount,
   ]) {
     void queryClient.invalidateQueries({ queryKey })
+  }
+  // Una cita creada o cambiada mueve la agenda, la capacidad y los huecos libres.
+  if (draft.actions.some((action) => isAppointmentAction(action))) {
+    void invalidatePlanning()
+    for (const prefix of ['schedule-slots', 'schedule-availability']) {
+      void queryClient.invalidateQueries({ queryKey: [prefix] })
+    }
   }
 }
 

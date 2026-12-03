@@ -167,7 +167,7 @@ export function DraftDetailPanel({
             actions={draft.actions}
             disabled={!approval || busy || draft.status !== 'PENDING_APPROVAL'}
             rejectReason={draft.rejectReason}
-            onPatch={(actionKey, resolved) => void editor.patch(draft, actionKey, resolved)}
+            onPatch={(actionKey, resolved, onInlineError) => void editor.patch(draft, actionKey, resolved, onInlineError)}
             onNavigate={onClose}
           />
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, type LucideIcon } from 'lucide-react'
-import { appliedWorkOrderId, actionStatusLabel, actionTypeLabel } from '@/features/assistant/lib/draft-rules'
+import { appliedWorkOrderId, actionStatusLabel, actionTypeLabel, isAppointmentAction } from '@/features/assistant/lib/draft-rules'
 import type { DraftAction } from '@/features/assistant/model/types'
 import { cn } from '@/lib/utils'
 
@@ -25,6 +25,7 @@ export function ActionCardShell({
 }) {
   const orderId = action.status === 'APPLIED' ? appliedWorkOrderId(action) : null
   const partial = action.resolved?.partialMatch === true
+  const agenda = action.status === 'APPLIED' && isAppointmentAction(action)
   const failed = action.status === 'FAILED'
   const rejected = action.status === 'REJECTED'
 
@@ -75,6 +76,15 @@ export function ActionCardShell({
         </p>
       ) : null}
       {rejected && rejectReason ? <p className="text-sm text-muted-foreground">Motivo: {rejectReason}</p> : null}
+      {agenda ? (
+        <Link
+          to="/schedule"
+          onClick={onNavigate}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline lg:min-h-0"
+        >
+          Ver en la agenda
+        </Link>
+      ) : null}
       {orderId ? (
         <Link
           to={`/work-orders/${orderId}`}

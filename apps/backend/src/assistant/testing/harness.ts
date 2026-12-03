@@ -1,6 +1,7 @@
 import { zonedToUtc } from '../../common/time/zoned-time';
 import { AssistantApplierRegistry } from '../assistant-applier.registry';
 import { AssistantAppointmentApplier } from '../assistant-appointment.applier';
+import { AssistantExistingAppointmentApplier } from '../assistant-existing-appointment.applier';
 import { AssistantAppointmentResolver } from '../assistant-appointment.resolver';
 import { AssistantDraftsService } from '../assistant-drafts.service';
 import { AssistantInterpreterService } from '../assistant-interpreter.service';
@@ -153,8 +154,13 @@ export function appointmentMocks() {
       })),
     })),
   };
-  const appointments = { create: jest.fn().mockResolvedValue({ id: 'apt-1' }) };
-  return { capacity, estimations, appointments };
+  const appointments = {
+    create: jest.fn().mockResolvedValue({ id: 'apt-1' }),
+    update: jest.fn().mockResolvedValue({ id: 'apt-1' }),
+    setStatus: jest.fn().mockResolvedValue({ id: 'apt-1' }),
+  };
+  const workSlots = { update: jest.fn().mockResolvedValue({ id: 'slot-1' }) };
+  return { capacity, estimations, appointments, workSlots };
 }
 
 export function buildHarness(
@@ -200,6 +206,13 @@ export function buildHarness(
       appointmentMocks_.appointments as any,
       appointmentMocks_.capacity as any,
     );
+    new AssistantExistingAppointmentApplier(
+      registry,
+      db as any,
+      appointmentMocks_.appointments as any,
+      appointmentMocks_.workSlots as any,
+      appointmentMocks_.capacity as any,
+    );
   }
   const settings = {
     isEnabled: jest.fn().mockResolvedValue(true),
@@ -241,6 +254,7 @@ export function buildHarness(
       capacity: undefined,
       estimations: undefined,
       appointments: undefined,
+      workSlots: undefined,
     }),
   };
 }

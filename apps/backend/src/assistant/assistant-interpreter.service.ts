@@ -24,6 +24,7 @@ import { AssistantActionType } from './lib/assistant.types';
 import { parseClockCommand } from './lib/clock-parser';
 import {
   extractPlate,
+  findNonStandardPlates,
   normalizePlate,
   replaceSpokenPlates,
 } from './lib/spoken-plate';
@@ -78,6 +79,7 @@ function describe(action: ParsedAssistantAction): string {
       return action.jobHint ?? action.type;
     case 'CREATE_WORK_ORDER':
     case 'CREATE_APPOINTMENT':
+    case 'ADD_APPOINTMENT_JOBS':
       return action.jobs[0]?.name ?? action.type;
     default:
       return action.type;
@@ -170,11 +172,15 @@ export class AssistantInterpreterService {
     // be ce de") y el teléfono dictado ("seis cero cero ...") pasan a su forma escrita para que
     // salgan como [MATRICULA_n] y [TELEFONO_n] y no en claro. El nombre ([NOMBRE_n]) lo detecta
     // la propia tokenización.
+    // Matrícula sin formato español («vehículo 7777 AA»): también se tokeniza, y si el LLM no
+    // la devuelve se usa la detectada en local.
+    const cleaned = replaceSpokenEmails(
+      replaceSpokenPlates(replaceSpokenPhones(text)),
+    );
+    const nonStandard = findNonStandardPlates(cleaned);
     const { text: userPrompt, map } = tokenizePersonalData(
-      buildAssistantUserPrompt(
-        replaceSpokenEmails(replaceSpokenPlates(replaceSpokenPhones(text))),
-        options.previous,
-      ),
+      buildAssistantUserPrompt(cleaned, options.previous),
+      nonStandard,
     );
     let parsed: ReturnType<typeof parseAssistantActions>;
     try {
@@ -205,9 +211,21 @@ export class AssistantInterpreterService {
     // La matrícula dicha con palabras ("uno dos tres cuatro be ce de") no se tokeniza: se
     // resuelve en local con el normalizador determinista si el LLM no devolvió marcador.
     const spoken = extractPlate(text);
-    const plate = parsed.plate ? normalizePlate(parsed.plate) : spoken.plate;
+    const rawPlate =
+      parsed.plate && nonStandard.includes(parsed.plate)
+        ? parsed.plate
+        : !parsed.plate && !spoken.plate && nonStandard.length === 1
+          ? nonStandard[0]
+          : null;
+    const plate = rawPlate
+      ? normalizePlate(rawPlate)
+      : parsed.plate
+        ? normalizePlate(parsed.plate)
+        : spoken.plate;
     const digits = plate ? null : spoken.digits;
-    const actions = kept.map((a) => this.toInterpreted(a, plate, digits));
+    const actions = kept.map((a) =>
+      this.toInterpreted(a, plate, digits, rawPlate),
+    );
 
     return {
       actions,
@@ -222,11 +240,19 @@ export class AssistantInterpreterService {
     action: ParsedAssistantAction,
     plateHint: string | null,
     digitsHint: string | null,
+    plateText: string | null = null,
   ): InterpretedAction {
     const { type, ...fields } = action;
     return {
       type,
-      input: { plateHint, digitsHint, ...fields },
+      input: {
+        plateHint,
+        digitsHint,
+        ...(plateText
+          ? { plateText: plateText.replace(/-/g, ' ').trim() }
+          : {}),
+        ...fields,
+      },
     };
   }
 }

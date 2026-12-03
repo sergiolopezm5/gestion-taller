@@ -6,13 +6,13 @@
 
 ## En curso
 
-- Épica E-02 (asistente de voz), prioritaria (D-090): T-0017 diseño, T-0018a/b backend hechos (D-092 a D-126); T-0019a/b frontend hechos (D-127 a D-132; T-0019b, D-133 a D-141), sin probar en móvil (HTTPS, T-0021). T-0022 hecha (D-142 a D-149); T-0023 hecha (D-150 a D-153, cita por voz en backend, sin pantalla); pendientes T-0024 y T-0025 (citas, D-140) y T-0020 al final.
+- Épica E-02 (asistente de voz), prioritaria (D-090): T-0017 diseño, T-0018a/b backend hechos (D-092 a D-126); T-0019a/b frontend hechos (D-127 a D-132; T-0019b, D-133 a D-141), sin probar en móvil (HTTPS, T-0021). T-0022 hecha (D-142 a D-149); T-0023 hecha (D-150 a D-153, crear cita por voz, sin pantalla); T-0024 hecha (D-154 a D-161, mover, anular, reactivar, trabajos y mecánico por voz, sin pantalla). Pendientes T-0025 (tarjetas de cita; controles editables bajo «Has dicho» para todas las acciones, D-161) y T-0020 al final.
 - Épica E-01 (F-PLATFORM) en pausa tras T-0007: T-0003 a T-0007, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel, planes y licencia firmada, cadena de releases). Siguiente: T-0014 (límites y caducidad, borrador). T-0015 (catálogo de versiones) ya tiene sus dependencias; T-0016 (scripts de tenant en imagen), nueva, borrador
 
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. **Prioridad (D-090): épica E-02** (F5, P2): **T-0024** (acciones sobre citas existentes), preparada (`/ejecutar T-0024`). Después T-0025 (tarjetas de cita, D-140) y T-0020 al final. Requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`); sin él, Chrome Android y Safari iOS quedan sin probar
+2. **Prioridad (D-090): épica E-02** (F5, P2): **T-0025** (frontend de tarjetas de cita, en borrador: `/nuevo-prompt T-0025`). Incluye los controles editables bajo «Has dicho» para todas las acciones (README de la épica). Después T-0020 al final. Requisito en producción: **T-0021 HTTPS del taller** (SEC-06, preparada, `/ejecutar T-0021`); sin él, Chrome Android y Safari iOS quedan sin probar
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 2c. Bug fuera de E-02 (P2, borrador): T-0026, RECEPTIONIST y ADMINISTRATION no leen clientes ni vehículos (`/nuevo-prompt T-0026`).
@@ -42,6 +42,7 @@
 
 ## Últimas entregas
 
+- 2026-12-03 · T-0024 (feat, E-02) · backend de acciones sobre citas existentes: mover, anular, «no se presentó», reactivar, añadir trabajos y asignar mecánico, con la cita localizada entre las del tenant (varias = duda) y relectura al aplicar. Matrícula sin formato español tras disparador como matrícula temporal. Sin pantalla (T-0025). D-154 a D-161. Pendientes en `work/F5-features/E-02-asistente-voz/T-0024-backend-acciones-citas/log.md`
 - 2026-12-03 · T-0023 (feat, E-02) · backend de crear cita por voz: fechas habladas calculadas por el backend, nombre y teléfono tokenizados antes de la IA, minutos dictados o estimados, 3 huecos de la capacidad con «Otra hora» y revalidación al aplicar; crear OT admite el contacto dictado. Sin pantalla (T-0025). D-150 a D-153. Pendientes en `work/F5-features/E-02-asistente-voz/T-0023-backend-cita-voz/log.md`
 - 2026-12-02 · T-0022 (feat, E-02) · paridad del asistente con el modo manual: el material guarda la unidad dictada (500 ml → 0,5 L, con test), tarifa de MO en Ajustes > Empresa, OT sin vehículo ni trabajos, buscadores de OT y vehículo, labores al fichar por rol. Permisos sin cambios. Seguridad: 4 puntos abiertos (SEC-28 a SEC-31) para T-0020. D-142 a D-149. Pendientes en `work/F5-features/E-02-asistente-voz/T-0022-paridad-modo-manual/log.md`
 - 2026-12-02 · T-0019b (feat, E-02) · frontend del asistente: tarjetas editables de MO, material y crear OT, «Volver a hablar», bandeja `/asistente` y `/asistente/por-aprobar` (ADMIN aprueba, corrige o rechaza), contador en el menú y `authorName` en el backend. Sin tests de front. D-133 a D-141 (ampliación: paridad y citas por voz). Pendientes en `work/F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/log.md`

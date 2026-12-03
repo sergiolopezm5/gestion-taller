@@ -124,7 +124,11 @@ const DNI_TOKEN = /\b(?:\d{8}|[XYZ][\s-]?\d{7})[\s-]?[A-Z]\b/gi;
  * ver `NAME_TRIGGER`). Heurística: un nombre dicho sin disparador ("apunta a Luis García") NO se detecta.
  * Los teléfonos dictados con palabras se normalizan antes (`replaceSpokenPhones` en el asistente).
  */
-export function tokenizePersonalData(text: string): { text: string; map: PersonalDataMap } {
+export function tokenizePersonalData(
+  text: string,
+  /** Matrículas sin formato español ya detectadas por el asistente: también van a `[MATRICULA_n]`. */
+  extraPlates: string[] = [],
+): { text: string; map: PersonalDataMap } {
   const map: PersonalDataMap = {};
   const seen = new Map<string, string>();
   const counters: Record<string, number> = {};
@@ -139,7 +143,10 @@ export function tokenizePersonalData(text: string): { text: string; map: Persona
     return token;
   };
   // Orden: correo, teléfono, matrícula (igual que sanitizeForAi).
-  let out = (text ?? '')
+  let out = text ?? '';
+  for (const plate of extraPlates)
+    if (plate) out = out.split(plate).join(marker('MATRICULA', plate, plateKey(plate)));
+  out = out
     .replace(new RegExp(EMAIL.source, 'g'), (m) => marker('CORREO', m, m.toLowerCase()))
     .replace(new RegExp(DNI_TOKEN.source, 'gi'), (m) =>
       marker('DNI', m, m.replace(/[\s-]/g, '').toUpperCase()),

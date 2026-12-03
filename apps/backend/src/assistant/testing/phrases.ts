@@ -645,3 +645,341 @@ export const APPOINTMENT_PHRASES: AppointmentPhrase[] = [
     expect: { status: 'BLOCKED', blockedReason: 'Tu rol no gestiona citas' },
   },
 ];
+
+// ------------------------------------------------------------------ T-0024
+
+const target = (day: Record<string, unknown> | null, time: string | null) => ({
+  day,
+  time,
+});
+const existing = (type: string, extra: Record<string, unknown> = {}) => ({
+  type,
+  target: null,
+  ...extra,
+});
+
+/** Citas de partida de cada frase (las monta el spec con el reloj de jueves 3-dic-2026, 10:00). */
+export type ExistingScenario =
+  | 'ONE_FRI9'
+  | 'TWO_SAME_PLATE'
+  | 'CANCELLED'
+  | 'CANCELLED_TODAY_PAST'
+  | 'FROM_WORK_ORDER'
+  | 'NONE'
+  | 'RECEIVED';
+
+export interface ExistingAppointmentPhrase {
+  text: string;
+  llm: Record<string, unknown>;
+  type:
+    | 'RESCHEDULE_APPOINTMENT'
+    | 'SET_APPOINTMENT_STATUS'
+    | 'ADD_APPOINTMENT_JOBS'
+    | 'ASSIGN_APPOINTMENT_MECHANIC';
+  scenario: ExistingScenario;
+  actor?: 'RECEPTIONIST' | 'MECHANIC';
+  contextWorkOrderId?: string;
+  /** El estimador no devuelve sugerencia. */
+  noEstimate?: boolean;
+  expect: AppointmentPhrase['expect'];
+}
+
+/** Frases sobre citas que ya existen (T-0024) con el LLM simulado. */
+export const EXISTING_APPOINTMENT_PHRASES: ExistingAppointmentPhrase[] = [
+  {
+    text: 'mueve la cita de la 1234 BCD al lunes a las 9',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('RESCHEDULE_APPOINTMENT', {
+          when: when('EXACT', { kind: 'WEEKDAY', weekday: 1 }, '09:00'),
+          mechanicHint: null,
+        }),
+      ],
+    },
+    type: 'RESCHEDULE_APPOINTMENT',
+    scenario: 'ONE_FRI9',
+    expect: {
+      status: 'READY',
+      resolved: {
+        appointmentId: 'apt-1',
+        slotSource: 'EXACT',
+        slot: { startAt: '2026-12-07T08:00:00.000Z' },
+      },
+    },
+  },
+  {
+    text: 'pasa la cita de mañana a las 9 al primer hueco',
+    llm: {
+      plate: null,
+      actions: [
+        existing('RESCHEDULE_APPOINTMENT', {
+          target: target({ kind: 'TOMORROW' }, '09:00'),
+          when: when('FIRST_FREE', null, null),
+          mechanicHint: null,
+        }),
+      ],
+    },
+    type: 'RESCHEDULE_APPOINTMENT',
+    scenario: 'ONE_FRI9',
+    expect: {
+      status: 'READY',
+      doubt: 'slot:CHOICE',
+      resolved: { appointmentId: 'apt-1', slotSource: 'SUGGESTED' },
+    },
+  },
+  {
+    text: 'anula la cita de la 1234 BCD',
+    llm: {
+      plate: P1,
+      actions: [existing('SET_APPOINTMENT_STATUS', { status: 'CANCELLED' })],
+    },
+    type: 'SET_APPOINTMENT_STATUS',
+    scenario: 'ONE_FRI9',
+    expect: {
+      status: 'READY',
+      resolved: {
+        appointmentId: 'apt-1',
+        newStatus: 'CANCELLED',
+        previousStatus: 'SCHEDULED',
+      },
+    },
+  },
+  {
+    text: 'la 1234 BCD no se presentó',
+    llm: {
+      plate: P1,
+      actions: [existing('SET_APPOINTMENT_STATUS', { status: 'NO_SHOW' })],
+    },
+    type: 'SET_APPOINTMENT_STATUS',
+    scenario: 'ONE_FRI9',
+    expect: {
+      status: 'READY',
+      resolved: { appointmentId: 'apt-1', newStatus: 'NO_SHOW' },
+    },
+  },
+  {
+    text: 'reactiva la cita de la 1234 BCD',
+    llm: {
+      plate: P1,
+      actions: [existing('SET_APPOINTMENT_STATUS', { status: 'SCHEDULED' })],
+    },
+    type: 'SET_APPOINTMENT_STATUS',
+    scenario: 'CANCELLED',
+    expect: {
+      status: 'READY',
+      resolved: {
+        appointmentId: 'apt-1',
+        newStatus: 'SCHEDULED',
+        previousStatus: 'CANCELLED',
+      },
+    },
+  },
+  {
+    text: 'recupera la cita de hoy de la 1234 BCD',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('SET_APPOINTMENT_STATUS', {
+          target: target({ kind: 'TODAY' }, null),
+          status: 'SCHEDULED',
+        }),
+      ],
+    },
+    type: 'SET_APPOINTMENT_STATUS',
+    scenario: 'CANCELLED_TODAY_PAST',
+    // La hora ya pasó: se reactiva igualmente, con aviso.
+    expect: { status: 'READY', warning: true },
+  },
+  {
+    text: 'a la cita de la 1234 BCD añade revisar frenos, 45 minutos',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('ADD_APPOINTMENT_JOBS', {
+          jobs: [{ name: 'revisar frenos', minutes: 45 }],
+        }),
+      ],
+    },
+    type: 'ADD_APPOINTMENT_JOBS',
+    scenario: 'ONE_FRI9',
+    expect: {
+      status: 'READY',
+      warning: true,
+      resolved: { appointmentId: 'apt-1', durationMinutes: 45 },
+    },
+  },
+  {
+    text: 'añade a la cita de la 1234 BCD el cambio de luces',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('ADD_APPOINTMENT_JOBS', {
+          jobs: [{ name: 'cambio de luces', minutes: null }],
+        }),
+      ],
+    },
+    type: 'ADD_APPOINTMENT_JOBS',
+    scenario: 'ONE_FRI9',
+    expect: {
+      status: 'READY',
+      resolved: {
+        durationMinutes: 30,
+        jobs: [{ name: 'cambio de luces', source: 'HISTORY' }],
+      },
+    },
+  },
+  {
+    text: 'añade a la cita de la 1234 BCD una cosa que no conozco',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('ADD_APPOINTMENT_JOBS', {
+          jobs: [{ name: 'cosa que no conozco', minutes: null }],
+        }),
+      ],
+    },
+    type: 'ADD_APPOINTMENT_JOBS',
+    scenario: 'ONE_FRI9',
+    noEstimate: true,
+    expect: {
+      status: 'NEEDS_INPUT',
+      doubt: 'jobs[0].estimatedMinutes:MISSING',
+    },
+  },
+  {
+    text: 'asigna a Luis la cita de la 1234 BCD',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('ASSIGN_APPOINTMENT_MECHANIC', { mechanicHint: 'Luis' }),
+      ],
+    },
+    type: 'ASSIGN_APPOINTMENT_MECHANIC',
+    scenario: 'ONE_FRI9',
+    expect: {
+      status: 'READY',
+      resolved: { appointmentId: 'apt-1', mechanicLabel: 'Luis Gómez' },
+    },
+  },
+  {
+    text: 'asigna a Pedro la cita de la 1234 BCD',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('ASSIGN_APPOINTMENT_MECHANIC', { mechanicHint: 'Pedro' }),
+      ],
+    },
+    type: 'ASSIGN_APPOINTMENT_MECHANIC',
+    scenario: 'ONE_FRI9',
+    expect: { status: 'NEEDS_INPUT', doubt: 'mechanicId:MULTIPLE' },
+  },
+  {
+    text: 'anula la cita de la 1234 BCD',
+    llm: {
+      plate: P1,
+      actions: [existing('SET_APPOINTMENT_STATUS', { status: 'CANCELLED' })],
+    },
+    type: 'SET_APPOINTMENT_STATUS',
+    scenario: 'TWO_SAME_PLATE',
+    // Dos citas de la misma matrícula: nunca elige sola.
+    expect: { status: 'NEEDS_INPUT', doubt: 'appointmentId:MULTIPLE' },
+  },
+  {
+    text: 'anula la cita de la 1234 BCD del lunes',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('SET_APPOINTMENT_STATUS', {
+          target: target({ kind: 'WEEKDAY', weekday: 1 }, null),
+          status: 'CANCELLED',
+        }),
+      ],
+    },
+    type: 'SET_APPOINTMENT_STATUS',
+    scenario: 'TWO_SAME_PLATE',
+    expect: { status: 'READY', resolved: { appointmentId: 'apt-2' } },
+  },
+  {
+    text: 'anula la cita de esta orden',
+    llm: {
+      plate: null,
+      actions: [existing('SET_APPOINTMENT_STATUS', { status: 'CANCELLED' })],
+    },
+    type: 'SET_APPOINTMENT_STATUS',
+    scenario: 'FROM_WORK_ORDER',
+    contextWorkOrderId: 'wo-1',
+    // Desde la ficha de la OT: solo cuentan las citas de esa orden.
+    expect: { status: 'READY', resolved: { appointmentId: 'apt-2' } },
+  },
+  {
+    text: 'anula la cita',
+    llm: {
+      plate: null,
+      actions: [existing('SET_APPOINTMENT_STATUS', { status: 'CANCELLED' })],
+    },
+    type: 'SET_APPOINTMENT_STATUS',
+    scenario: 'ONE_FRI9',
+    expect: { status: 'NEEDS_INPUT', doubt: 'appointmentId:MISSING' },
+  },
+  {
+    text: 'anula la cita de la 1234 BCD',
+    llm: {
+      plate: P1,
+      actions: [existing('SET_APPOINTMENT_STATUS', { status: 'CANCELLED' })],
+    },
+    type: 'SET_APPOINTMENT_STATUS',
+    scenario: 'NONE',
+    expect: {
+      status: 'BLOCKED',
+      blockedReason: 'No encuentro ninguna cita pendiente de la 1234 BCD',
+    },
+  },
+  {
+    text: 'mueve la cita de la 1234 BCD al lunes a las 9',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('RESCHEDULE_APPOINTMENT', {
+          when: when('EXACT', { kind: 'WEEKDAY', weekday: 1 }, '09:00'),
+          mechanicHint: null,
+        }),
+      ],
+    },
+    type: 'RESCHEDULE_APPOINTMENT',
+    scenario: 'CANCELLED',
+    expect: {
+      status: 'BLOCKED',
+      blockedReason: 'La cita está anulada: reactívala antes',
+    },
+  },
+  {
+    text: 'añade a la cita de la 1234 BCD revisar frenos, 30 minutos',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('ADD_APPOINTMENT_JOBS', {
+          jobs: [{ name: 'revisar frenos', minutes: 30 }],
+        }),
+      ],
+    },
+    type: 'ADD_APPOINTMENT_JOBS',
+    scenario: 'RECEIVED',
+    expect: {
+      status: 'BLOCKED',
+      blockedReason:
+        'El vehículo ya se ha recibido: gestiónalo desde la orden de trabajo',
+    },
+  },
+  {
+    text: 'anula la cita de la 1234 BCD',
+    llm: {
+      plate: P1,
+      actions: [existing('SET_APPOINTMENT_STATUS', { status: 'CANCELLED' })],
+    },
+    type: 'SET_APPOINTMENT_STATUS',
+    scenario: 'ONE_FRI9',
+    actor: 'MECHANIC',
+    expect: { status: 'BLOCKED', blockedReason: 'Tu rol no gestiona citas' },
+  },
+];

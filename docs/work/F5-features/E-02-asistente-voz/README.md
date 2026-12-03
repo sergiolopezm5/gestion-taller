@@ -42,7 +42,7 @@ Entrada de la épica: [brief.md](brief.md). Ampliación (2026-12-02, D-139 a D-1
 | 5 | T-0019b · Frontend: acciones con IA y bandeja (M) | Tarjetas de MO, material y crear OT, volver a hablar, bandeja `/asistente` con aprobación | T-0018b, T-0019a | hecho |
 | 6 | T-0022 · Paridad del asistente con el modo manual (M) | Fallos 1-7 de la ampliación (unidades primero, con test) y trabas de datos de §1; permisos sin cambios (D-139) | T-0019b | hecho |
 | 7 | T-0023 · Backend: crear cita por voz (M) | Parser, fechas (`spoken-date`), teléfonos y `[NOMBRE_n]`, resolver, applier y ~12 frases (D-140, D-141) | T-0018b, T-0022 | hecho |
-| 8 | T-0024 · Backend: acciones sobre citas existentes (M) | Mover, estado, añadir trabajos y asignar mecánico; duda con valor por defecto; volver a hablar | T-0023 | preparado |
+| 8 | T-0024 · Backend: acciones sobre citas existentes (M) | Mover, estado, añadir trabajos y asignar mecánico; duda con valor por defecto; volver a hablar | T-0023 | hecho |
 | 9 | T-0025 · Frontend: tarjetas de cita (M) | Tarjetas de crear y de acciones sobre citas, huecos, «Otra hora» y mecánico | T-0024 | borrador |
 | 10 | T-0020 · Seguridad y regresión (S→M) | Al final y cubre también las citas (D-141): tokenización, roles, aislamiento de `appointmentId`, frases de citas y revisión de `security` | T-0025 | borrador |
 
@@ -50,6 +50,13 @@ Entrada de la épica: [brief.md](brief.md). Ampliación (2026-12-02, D-139 a D-1
 - La partición sustituye a T-0018 y T-0019 únicas (D-101). Las carpetas `T-0018-*` y `T-0019-*` con sus prompts en borrador se rehacen con `/nuevo-prompt`.
 - La puesta en producción con micrófono exige HTTPS en el taller (T-0021).
 - Fuera de la épica: T-0026 (bug de lectura de clientes y vehículos para RECEPTIONIST y ADMINISTRATION), en `ampliacion-paridad-y-citas.md` §Aparte.
+
+## Requisito para T-0025 (pedido del usuario, 2026-12-03, en la revisión de T-0024)
+
+- Debajo de «Has dicho» y del texto, el borrador muestra **controles manuales con los datos relevantes de cada acción**, para corregir solo lo que haga falta sin volver a hablar ni reescribir el texto. Vale para **todos** los tipos de acción (fichaje, MO, material, crear OT, crear cita y las acciones sobre citas), no solo para las citas.
+- Ejemplo de crear cita: matrícula (o vehículo), servicios, fecha y hora (hueco u «Otra hora»), mecánico y los datos que falten (contacto opcional, como en el modo manual).
+- Cada control usa el `PATCH /assistant/drafts/:id` que ya existe (campos en los `contrato.md` de T-0023 y T-0024). Una duda sin control editable («Falta un dato» a secas) no es aceptable.
+- Las tarjetas editables de T-0019b se revisan con el mismo criterio.
 
 ## Preguntas abiertas de la épica
 

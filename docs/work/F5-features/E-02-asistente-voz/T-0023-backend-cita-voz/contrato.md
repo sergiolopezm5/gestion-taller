@@ -100,3 +100,16 @@ R, AD, A y SA: `TAP`. MECHANIC: `BLOCKED` «Tu rol no gestiona citas». Requiere
 - `AssistantResolverService` delega en el resolutor de citas con `useAppointments` (sin dependencias circulares y sin cambiar su constructor).
 - `CREATE_WORK_ORDER` también acepta `contact`; sigue valiendo solo sin vehículo y el `PATCH` manda.
 - Deuda para T-0026: `GET /assistant/lookup/vehicles` solo admite ADMIN y RECEPTIONIST, así que ADMINISTRATION (que sí puede dictar citas) no puede usar el buscador de la duda de vehículo.
+
+## Vehículo: matrícula sin formato español (cambio de T-0024, 2026-12-03)
+
+La agenda manual acepta cualquier texto como matrícula temporal; el asistente también.
+- **Detección local antes del LLM** (`findNonStandardPlates`, `lib/spoken-plate.ts`): se reconoce una matrícula escrita sin formato español cuando la precede un disparador y se tokeniza como `[MATRICULA_n]` (no llega al LLM).
+  - Disparadores fuertes: «matrícula», «vehículo», «coche», «furgoneta», «furgón», «moto», «camión», «turismo» (admiten «es», «de», «del», «con» detrás). Pide ≥ 3 cifras.
+  - Disparadores débiles: «la», «el». Piden ≥ 4 cifras.
+  - Forma: de 1 a 3 grupos alfanuméricos **en mayúsculas** separados por espacio o guion; 4 a 10 caracteres, cifras y letras mezcladas, ≤ 6 cifras.
+  - Aceptadas: «vehículo 7777 AA», «coche AB 123 CD», «la matrícula es 7777-AA», «matrícula 12345 XY9», «matrícula 7777AA». Si hay cola en mayúsculas («7777 AA CAMBIO») se recorta.
+  - Rechazadas: horas («a las 9», «10:30»), teléfonos, minutos («30 minutos»), cantidades («2 litros», «15 KG»), fechas («el 15»), OT («OT-1234», «la OT 1234 AB»), siglas (AM, PM, KM, ITV…), viscosidades («el 5W30»), motores («el 206 HDI»), minúsculas («la 7777 aa»), sin disparador y las españolas completas (las trata el tokenizador de siempre).
+- Si el LLM no devuelve el marcador y hay una sola detectada, se usa la local. `input.plateText` lleva el texto dictado («7777 AA») y `plateHint` la normalizada.
+- **Resolución** (`resolveOwner`, compartido por `CREATE_APPOINTMENT` y `CREATE_WORK_ORDER`): si coincide con un vehículo del taller, ese vehículo; si no, `vehiclePlateText` = el texto dictado y los avisos «La matrícula X no está dada de alta…» y, si no tiene formato `1234BCD` o `M1234AB`, «La matrícula X no tiene el formato habitual: compruébala». Sin matrícula, la duda `vehicleId MISSING` se mantiene. El contacto solo avisa.
+- `CREATE_APPOINTMENT` admite ahora también `PATCH notes` (vacío la borra).

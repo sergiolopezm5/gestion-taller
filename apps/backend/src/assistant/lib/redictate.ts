@@ -1,5 +1,6 @@
 import { jobTokens } from '../../estimations/lib/job-text';
 import { PriorActionHint } from './assistant-prompt';
+import { isAppointmentAction } from './appointment-target';
 import { AssistantActionV1 } from './assistant.types';
 
 type Json = Record<string, unknown>;
@@ -36,10 +37,16 @@ export function priorHints(actions: AssistantActionV1[]): PriorActionHint[] {
         unit: text(input.unit),
         minutes: numeric(input.minutes),
         ...(jobs?.length ? { jobs } : {}),
-        ...(a.type === 'CREATE_APPOINTMENT'
+        ...(a.type === 'CREATE_APPOINTMENT' || isAppointmentAction(a.type)
           ? {
               ...(input.when ? { when: input.when } : {}),
               mechanicHint: text(input.mechanicHint),
+            }
+          : {}),
+        ...(isAppointmentAction(a.type)
+          ? {
+              ...(input.target ? { target: input.target } : {}),
+              status: text(input.status),
             }
           : {}),
       };
@@ -50,7 +57,9 @@ export function priorHints(actions: AssistantActionV1[]): PriorActionHint[] {
 function hintKey(action: AssistantActionV1): string {
   const input = action.input as Json;
   // En una cita los minutos dictados cuentan: otra duración es otra cita (cambia los huecos).
-  const withMinutes = action.type === 'CREATE_APPOINTMENT';
+  const withMinutes =
+    action.type === 'CREATE_APPOINTMENT' ||
+    action.type === 'ADD_APPOINTMENT_JOBS';
   const jobs = Array.isArray(input.jobs)
     ? (input.jobs as Json[])
         .map(
@@ -58,7 +67,17 @@ function hintKey(action: AssistantActionV1): string {
         )
         .join('|')
     : '';
-  return [action.type, norm(input.jobHint), norm(input.query), jobs].join('#');
+  // En las acciones sobre una cita existente, otra cita (`target`) u otro estado es otra acción.
+  const existing = isAppointmentAction(action.type)
+    ? `${JSON.stringify(input.target ?? null)}#${text(input.status) ?? ''}`
+    : '';
+  return [
+    action.type,
+    norm(input.jobHint),
+    norm(input.query),
+    jobs,
+    existing,
+  ].join('#');
 }
 
 const plateOf = (action: AssistantActionV1) => {
@@ -141,6 +160,28 @@ export function carryChoices(
         delete resolved.mechanicId;
         delete resolved.mechanicLabel;
         delete resolved.mechanicEdited;
+      }
+    }
+    if (isAppointmentAction(action.type)) {
+      // La cita elegida entre varias solo vale si la pista (matrícula y `target`, ya en la clave)
+      // es la misma. El hueco o el mecánico, solo si lo dictado (cuándo y quién) no cambió.
+      const sameWhen =
+        JSON.stringify(was.when ?? null) === JSON.stringify(now.when ?? null);
+      const sameMechanic = norm(was.mechanicHint) === norm(now.mechanicHint);
+      if (!sameWhen) {
+        delete resolved.slot;
+        delete resolved.slotSource;
+        delete resolved.acceptedConflicts;
+      }
+      if (!sameMechanic) {
+        delete resolved.mechanicId;
+        delete resolved.mechanicLabel;
+        delete resolved.mechanicEdited;
+        if (action.type === 'RESCHEDULE_APPOINTMENT') {
+          delete resolved.slot;
+          delete resolved.slotSource;
+          delete resolved.acceptedConflicts;
+        }
       }
     }
     return resolved;

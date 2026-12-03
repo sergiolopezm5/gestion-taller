@@ -28,6 +28,15 @@ export interface VehicleCandidate {
 export interface OwnerHints {
   plateHint?: string | null;
   digitsHint?: string | null;
+  /** Matrícula sin formato español tal como se dictó («7777 AA»): es el texto de la temporal. */
+  plateText?: string | null;
+}
+
+/** ¿Tiene el formato español habitual (`1234BCD`, `M1234AB`)? */
+export function hasStandardPlateFormat(plate: string): boolean {
+  return /^(\d{4}[BCDFGHJKLMNPRSTVWXYZ]{3}|[A-Z]{1,2}\d{4}[A-Z]{1,2})$/.test(
+    normalizePlate(plate),
+  );
 }
 
 export interface OwnerInput extends OwnerHints {
@@ -179,7 +188,10 @@ export async function resolveOwner(
     tempPlate = typed;
   } else if (input.plateHint || input.digitsHint) {
     searchHints = input;
-    if (input.plateHint) tempPlate = formatPlate(input.plateHint);
+    if (input.plateHint)
+      tempPlate =
+        (input.plateText ? cleanPlateText(input.plateText) : null) ??
+        formatPlate(input.plateHint);
   } else {
     doubts.push({ field: 'vehicleId', kind: 'MISSING' });
   }
@@ -234,6 +246,10 @@ export async function resolveOwner(
         subject === 'OT' ? 'la OT' : 'la cita'
       } se creará con matrícula temporal`,
     );
+    if (!hasStandardPlateFormat(tempPlate))
+      warnings.push(
+        `La matrícula ${tempPlate} no tiene el formato habitual: compruébala`,
+      );
     if (subject === 'OT') {
       const open = await openWorkOrderByPlateText(prisma, tenantId, tempPlate);
       if (open)

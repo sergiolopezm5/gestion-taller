@@ -525,3 +525,91 @@ export function plateSearchKeys(plate: string | null | undefined): string[] {
   const any = longest(runs);
   return any ? [any] : [];
 }
+
+// ── Matrículas «no estándar» (extranjeras, antiguas o mal dictadas) ─────────────────────────────
+// La agenda manual acepta cualquier texto como matrícula temporal; el asistente reconoce una
+// escrita («7777 AA», «M 1234 AB», «AB 123 CD») cuando la precede un disparador claro.
+
+/** Disparadores fuertes: «matrícula», «vehículo», «coche»… Aceptan 3 o más cifras. */
+const STRONG_PLATE_TRIGGER =
+  /(?<![\p{L}\p{N}])(?:matr[ií]cula|veh[ií]culo|coche|furgoneta|furg[oó]n|moto|cami[oó]n|turismo)\s+(?:(?:es|de|del|con)\s+)*/giu;
+/** Disparadores débiles («la», «el»): exigen 4 o más cifras para no confundir «el 206 HDI». */
+const WEAK_PLATE_TRIGGER = /(?<![\p{L}\p{N}])(?:la|el)\s+/giu;
+/** Hasta 3 grupos alfanuméricos en MAYÚSCULAS separados por espacio o guion. */
+const PLATE_CANDIDATE =
+  /[A-Z0-9]{1,8}(?:[ -][A-Z0-9]{1,8}){0,2}(?![\p{L}\p{N}])/uy;
+/** Grupos de letras que son unidades u otras siglas, no parte de una matrícula. */
+const NOT_PLATE_LETTERS = new Set([
+  'AM',
+  'PM',
+  'KM',
+  'KG',
+  'ML',
+  'CL',
+  'CM',
+  'MM',
+  'MIN',
+  'HS',
+  'HRS',
+  'UD',
+  'OT',
+  'ITV',
+  'DNI',
+  'NIE',
+  'CV',
+  'KW',
+]);
+const MAX_NON_STANDARD_PLATES = 3;
+
+function plateCandidateOk(raw: string, minDigits: number): boolean {
+  const groups = raw.split(/[ -]/);
+  if (groups.some((g) => NOT_PLATE_LETTERS.has(g.replace(/\d/g, ''))))
+    return false;
+  const compact = raw.replace(/[ -]/g, '');
+  if (compact.length < 4 || compact.length > 10) return false;
+  const digits = compact.replace(/\D/g, '').length;
+  const letters = compact.replace(/[^A-Z]/g, '').length;
+  if (digits < minDigits || digits > 6 || letters < 1) return false;
+  if (/^\d{1,2}W\d{2}$/.test(compact)) return false; // viscosidad del aceite (5W30)
+  return true;
+}
+
+/** Matrícula española completa: ya la trata `replaceSpokenPlates` y el tokenizador. */
+const isStandardPlate = (raw: string) =>
+  /^(\d{4}[BCDFGHJKLMNPRSTVWXYZ]{3}|[A-Z]{1,2}\d{4}[A-Z]{1,2})$/.test(
+    raw.replace(/[ -]/g, ''),
+  );
+
+/**
+ * Matrículas que no tienen formato español, tal como están escritas en el texto, cuando las
+ * precede un disparador («matrícula», «vehículo», «coche», «la», «el»…): de 4 a 10 caracteres
+ * en mayúsculas que mezclan cifras y letras (hasta 6 cifras). Se rechazan horas, teléfonos,
+ * minutos, cantidades, fechas, números de OT y viscosidades (no llevan disparador, no mezclan
+ * cifras y letras en mayúsculas o están en la lista de siglas). Devuelve como mucho 3.
+ */
+export function findNonStandardPlates(text: string): string[] {
+  const found: string[] = [];
+  const scan = (trigger: RegExp, minDigits: number) => {
+    for (const m of text.matchAll(trigger)) {
+      const start = (m.index ?? 0) + m[0].length;
+      PLATE_CANDIDATE.lastIndex = start;
+      const hit = PLATE_CANDIDATE.exec(text);
+      if (!hit) continue;
+      // Una cola de palabras en mayúsculas ("7777 AA CAMBIO") no es parte de la matrícula.
+      let candidate = hit[0];
+      if (isStandardPlate(candidate)) continue;
+      while (candidate && !plateCandidateOk(candidate, minDigits)) {
+        const cut = candidate.search(/[ -][A-Z0-9]+$/);
+        if (cut < 0) {
+          candidate = '';
+          break;
+        }
+        candidate = candidate.slice(0, cut);
+      }
+      if (candidate && !found.includes(candidate)) found.push(candidate);
+    }
+  };
+  scan(STRONG_PLATE_TRIGGER, 3);
+  scan(WEAK_PLATE_TRIGGER, 4);
+  return found.slice(0, MAX_NON_STANDARD_PLATES);
+}

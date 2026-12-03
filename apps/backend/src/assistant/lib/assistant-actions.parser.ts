@@ -5,6 +5,12 @@ import {
   reinjectPersonalData,
 } from '../../estimations/lib/job-text';
 import { ASSISTANT_ACTION_TYPES, AssistantActionType } from './assistant.types';
+import {
+  SpokenTarget,
+  SettableStatus,
+  asSettableStatus,
+  parseSpokenTarget,
+} from './appointment-target';
 import { SpokenWhen, parseSpokenWhen } from './spoken-date';
 
 export const ASSISTANT_UNITS = [
@@ -71,6 +77,29 @@ export type ParsedAssistantAction =
       contact: ParsedContact | null;
       mechanicHint: string | null;
       note: string | null;
+    }
+  /** Las cuatro acciones sobre una cita existente: nunca llevan ids; la cita se localiza en local. */
+  | {
+      type: 'RESCHEDULE_APPOINTMENT';
+      target: SpokenTarget | null;
+      /** Nuevo momento; `null` si el LLM no dio uno coherente (el resolutor pregunta). */
+      when: SpokenWhen | null;
+      mechanicHint: string | null;
+    }
+  | {
+      type: 'SET_APPOINTMENT_STATUS';
+      target: SpokenTarget | null;
+      status: SettableStatus;
+    }
+  | {
+      type: 'ADD_APPOINTMENT_JOBS';
+      target: SpokenTarget | null;
+      jobs: ParsedJob[];
+    }
+  | {
+      type: 'ASSIGN_APPOINTMENT_MECHANIC';
+      target: SpokenTarget | null;
+      mechanicHint: string;
     };
 
 export interface ParsedAssistantOutput {
@@ -254,6 +283,53 @@ function parseAction(
         mechanicHint: cleanText(entry.mechanicHint, MECHANIC_HINT_MAX),
         note: cleanText(entry.note, NOTE_MAX),
       };
+    case 'RESCHEDULE_APPOINTMENT':
+    case 'SET_APPOINTMENT_STATUS':
+    case 'ADD_APPOINTMENT_JOBS':
+    case 'ASSIGN_APPOINTMENT_MECHANIC':
+      return parseExistingAppointmentAction(type as ExistingType, entry);
+  }
+}
+
+type ExistingType =
+  | 'RESCHEDULE_APPOINTMENT'
+  | 'SET_APPOINTMENT_STATUS'
+  | 'ADD_APPOINTMENT_JOBS'
+  | 'ASSIGN_APPOINTMENT_MECHANIC';
+
+/**
+ * Acciones sobre una cita existente. Solo se leen los campos del esquema (un `appointmentId`,
+ * `id` o cualquier otro campo del LLM se ignora). Se descarta la acción entera si falta lo que
+ * la define: estado fuera de CANCELLED/NO_SHOW/SCHEDULED («borrar», COMPLETED, CONFIRMED…),
+ * `target` roto (ignorarlo ampliaría la búsqueda a otras citas), trabajos o mecánico vacíos.
+ */
+function parseExistingAppointmentAction(
+  type: ExistingType,
+  entry: Json,
+): ParsedAssistantAction | null {
+  const parsedTarget = parseSpokenTarget(entry.target);
+  if (!parsedTarget.ok) return null;
+  const target = parsedTarget.target;
+  switch (type) {
+    case 'RESCHEDULE_APPOINTMENT':
+      return {
+        type,
+        target,
+        when: parseSpokenWhen(entry.when),
+        mechanicHint: cleanText(entry.mechanicHint, MECHANIC_HINT_MAX),
+      };
+    case 'SET_APPOINTMENT_STATUS': {
+      const status = asSettableStatus(entry.status);
+      return status ? { type, target, status } : null;
+    }
+    case 'ADD_APPOINTMENT_JOBS': {
+      const jobs = parseJobs(entry.jobs);
+      return jobs.length > 0 ? { type, target, jobs } : null;
+    }
+    case 'ASSIGN_APPOINTMENT_MECHANIC': {
+      const mechanicHint = cleanText(entry.mechanicHint, MECHANIC_HINT_MAX);
+      return mechanicHint ? { type, target, mechanicHint } : null;
+    }
   }
 }
 
@@ -295,6 +371,26 @@ function reinjectAction(
         })),
         mechanicHint: reinject(action.mechanicHint, map, MECHANIC_HINT_MAX),
         note: reinject(action.note, map, NOTE_MAX),
+      };
+    case 'ADD_APPOINTMENT_JOBS':
+      return {
+        ...action,
+        jobs: action.jobs.map((j) => ({
+          ...j,
+          name: reinject(j.name, map, TEXT_MAX) ?? j.name,
+        })),
+      };
+    case 'RESCHEDULE_APPOINTMENT':
+      return {
+        ...action,
+        mechanicHint: reinject(action.mechanicHint, map, MECHANIC_HINT_MAX),
+      };
+    case 'ASSIGN_APPOINTMENT_MECHANIC':
+      return {
+        ...action,
+        mechanicHint:
+          reinject(action.mechanicHint, map, MECHANIC_HINT_MAX) ??
+          action.mechanicHint,
       };
     case 'CREATE_WORK_ORDER':
       return {

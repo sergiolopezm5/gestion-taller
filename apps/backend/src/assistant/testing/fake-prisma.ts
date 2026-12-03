@@ -127,6 +127,8 @@ export class FakeAssistantPrisma {
   /** Cada plantilla lleva sus `labors` ({ estimatedMinutes }). */
   serviceTemplates: Row[] = [];
   tenantSettingsRows: Row[] = [];
+  /** Cada cita lleva su `vehicle` ({ plate } o null) dentro, como el `select` del localizador. */
+  appointments: Row[] = [];
   private seq = 0;
 
   /** Todas las condiciones `where` recibidas, por modelo y operación. */
@@ -256,6 +258,23 @@ export class FakeAssistantPrisma {
       this.spy('serviceTemplate.findFirst', where);
       const row = this.serviceTemplates.find((t) => matches(t, where));
       return row ? { ...row } : null;
+    }),
+  };
+
+  appointment = {
+    findFirst: jest.fn(async ({ where }: { where: Row }) => {
+      this.spy('appointment.findFirst', where);
+      const row = this.appointments.find((a) => matches(a, where));
+      return row ? { ...row } : null;
+    }),
+    findMany: jest.fn(async ({ where, take, orderBy }: Row) => {
+      this.spy('appointment.findMany', where);
+      return ordered(
+        this.appointments.filter((a) => matches(a, where)),
+        orderBy,
+      )
+        .slice(0, take)
+        .map((a) => ({ ...a }));
     }),
   };
 

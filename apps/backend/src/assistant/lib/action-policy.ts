@@ -47,6 +47,10 @@ export function rolePolicyFor(
         ? TAP
         : blocked('Tu rol no puede crear órdenes de trabajo');
     case 'CREATE_APPOINTMENT':
+    case 'RESCHEDULE_APPOINTMENT':
+    case 'SET_APPOINTMENT_STATUS':
+    case 'ADD_APPOINTMENT_JOBS':
+    case 'ASSIGN_APPOINTMENT_MECHANIC':
       return isAdmin ||
         role === Role.RECEPTIONIST ||
         role === Role.ADMINISTRATION

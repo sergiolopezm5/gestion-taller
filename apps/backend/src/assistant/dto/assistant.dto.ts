@@ -238,6 +238,17 @@ export class ResolvedPatchDto {
   @IsUUID()
   mechanicId?: string | null;
 
+  // ---- Acciones sobre citas existentes
+  /** Cita elegida entre las candidatas (se verifica contra el tenant y las candidatas). */
+  @IsOptional()
+  @IsUUID()
+  appointmentId?: string;
+
+  /** Estado que se pone a la cita (solo estos tres; otro valor → 400). */
+  @IsOptional()
+  @IsIn(['CANCELLED', 'NO_SHOW', 'SCHEDULED'])
+  newStatus?: string;
+
   /** `true` vuelve a pedir huecos a la capacidad. */
   @IsOptional()
   @IsBoolean()

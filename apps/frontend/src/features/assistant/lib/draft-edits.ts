@@ -139,7 +139,11 @@ export function validateLine(text: string, what = 'El texto'): Validated<string>
 }
 
 /** Lista de trabajos de una OT nueva: de 0 a 10, cada uno con nombre y minutos válidos. */
-export function validateJobs(jobs: ReadonlyArray<{ name: string; estimatedMinutes: number | null }>): Validated<PatchJob[]> {
+export function validateJobs(
+  jobs: ReadonlyArray<{ name: string; estimatedMinutes: number | null }>,
+  minJobs: number = LIMITS.minJobs,
+): Validated<PatchJob[]> {
+  if (jobs.length < minJobs) return fail(minJobs === 1 ? 'Añade al menos un trabajo.' : `Añade al menos ${minJobs} trabajos.`)
   if (jobs.length > LIMITS.maxJobs) return fail(`Una orden admite ${LIMITS.maxJobs} trabajos como máximo.`)
   const out: PatchJob[] = []
   for (const [index, job] of jobs.entries()) {
@@ -279,10 +283,14 @@ const DOUBT_STRING_FIELDS = [
   'serviceId',
   'inventoryItemId',
   'vehicleId',
+  'appointmentId',
+  'mechanicId',
 ] as const
 
 /** PATCH al elegir una opción de una duda; `null` si el campo no es de los que se corrigen con un id. */
 export function doubtPatch(field: string, optionId: string): ResolvedPatch | null {
+  // La duda del hueco se llama `slot`, pero el campo del PATCH es `slotId`.
+  if (field === 'slot') return { slotId: optionId }
   return (DOUBT_STRING_FIELDS as readonly string[]).includes(field) ? ({ [field]: optionId } as ResolvedPatch) : null
 }
 

@@ -75,8 +75,8 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 
 - **agenda** (4 ficheros, 344 líneas) · pages: — · api: 5 fns → /agenda · components: 1
 - **appointments** (8 ficheros, 1231 líneas) · pages: — · api: 7 fns → /appointments · components: 5
-- **assistant** (48 ficheros, 4813 líneas) · pages: assistant-inbox-page · api: 16 fns → /assistant · components: 27
-- **auth** (6 ficheros, 301 líneas) · pages: login-page · api: 2 fns → /auth /me · components: 1
+- **assistant** (67 ficheros, 6725 líneas) · pages: assistant-inbox-page · api: 16 fns → /assistant · components: 42
+- **auth** (6 ficheros, 306 líneas) · pages: login-page · api: 2 fns → /auth /me · components: 1
 - **calendarIntegrations** (5 ficheros, 1131 líneas) · pages: — · api: 6 fns → /calendar-integrations · components: 2
 - **customers** (7 ficheros, 1143 líneas) · pages: customer-detail-page, customers-page · api: 5 fns → /customers · components: 3
 - **dashboard** (6 ficheros, 1352 líneas) · pages: dashboard-page · api: 4 fns → /dashboard · components: 3

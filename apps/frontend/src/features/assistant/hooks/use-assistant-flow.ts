@@ -181,9 +181,9 @@ export function useAssistantFlow({
   }
 
   /** Corrige un campo del borrador (dudas y ediciones de las tarjetas). */
-  function patch(actionKey: string, resolved: ResolvedPatch) {
+  function patch(actionKey: string, resolved: ResolvedPatch, onInlineError?: (message: string) => void) {
     if (!draft || busy) return
-    void editor.patch(draft, actionKey, resolved)
+    void editor.patch(draft, actionKey, resolved, onInlineError)
   }
 
   function resolveDoubt(actionKey: string, field: string, optionId: string) {

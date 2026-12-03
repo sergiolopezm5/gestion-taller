@@ -24,11 +24,14 @@ export function useDraftEditor({ onDraft, onGone, onError, isDisposed }: DraftEd
   /**
    * `recoverId`: borrador que se recarga si la petición falla con 409 o 404.
    * `onDisposedResult`: qué hacer con el resultado si se cerró el contenedor con la petición en vuelo.
+   * `onInlineError`: si se pasa, un 400 (dato rechazado, p. ej. «Otra hora» fuera de horario) se
+   * entrega ahí, para pintarlo junto al control, y no va al error general; 409 y 404 no cambian.
    */
   async function run(
     action: () => Promise<AssistantDraft>,
     recoverId?: string,
     onDisposedResult?: (draft: AssistantDraft) => void,
+    onInlineError?: (message: string) => void,
   ): Promise<AssistantDraft | null> {
     onError(null)
     try {
@@ -41,8 +44,12 @@ export function useDraftEditor({ onDraft, onGone, onError, isDisposed }: DraftEd
       return result
     } catch (caught) {
       if (isDisposed?.()) return null
-      onError(assistantErrorMessage(caught))
       const status = (caught as { status?: unknown } | null)?.status
+      if (status === 400 && onInlineError) {
+        onInlineError(assistantErrorMessage(caught))
+        return null
+      }
+      onError(assistantErrorMessage(caught))
       if (recoverId && (status === 409 || status === 404)) {
         try {
           const fresh = await getDraftRequest(recoverId)
@@ -56,7 +63,12 @@ export function useDraftEditor({ onDraft, onGone, onError, isDisposed }: DraftEd
   }
 
   /** Corrige `resolved` de una acción con la `revision` actual del borrador. */
-  function patch(draft: AssistantDraft, actionKey: string, resolved: ResolvedPatch) {
+  function patch(
+    draft: AssistantDraft,
+    actionKey: string,
+    resolved: ResolvedPatch,
+    onInlineError?: (message: string) => void,
+  ) {
     if (updateDraft.isPending) return Promise.resolve(null)
     return run(
       () =>
@@ -66,6 +78,8 @@ export function useDraftEditor({ onDraft, onGone, onError, isDisposed }: DraftEd
           actions: [{ key: actionKey, resolved }],
         }),
       draft.id,
+      undefined,
+      onInlineError,
     )
   }
 

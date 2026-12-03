@@ -6,6 +6,19 @@ export function isClockAction(action: Pick<DraftAction, 'type'>): boolean {
   return CLOCK_TYPES.includes(action.type)
 }
 
+const APPOINTMENT_TYPES: readonly string[] = [
+  'CREATE_APPOINTMENT',
+  'RESCHEDULE_APPOINTMENT',
+  'SET_APPOINTMENT_STATUS',
+  'ADD_APPOINTMENT_JOBS',
+  'ASSIGN_APPOINTMENT_MECHANIC',
+]
+
+/** ¿Acción de agenda (crear cita o tocar una existente)? Al aplicarse hay que refrescar la agenda. */
+export function isAppointmentAction(action: Pick<DraftAction, 'type'>): boolean {
+  return APPOINTMENT_TYPES.includes(action.type)
+}
+
 /** Estados en los que la acción se aplicará al confirmar (`FAILED` se reintenta). */
 export function isApplicable(action: Pick<DraftAction, 'status'>): boolean {
   return action.status === 'READY' || action.status === 'FAILED'
@@ -14,6 +27,8 @@ export function isApplicable(action: Pick<DraftAction, 'status'>): boolean {
 /**
  * Se puede confirmar si ninguna acción espera una respuesta (`NEEDS_INPUT`) y al menos una es
  * aplicable. Las `BLOCKED` no impiden confirmar el resto; si todas lo están, no hay botón.
+ * Una duda `CHOICE` (hueco o cita con opción por defecto) no cambia el estado: la acción llega
+ * `READY` con la opción por defecto ya resuelta y se puede confirmar sin tocarla.
  */
 export function canConfirm(actions: ReadonlyArray<Pick<DraftAction, 'status'>>): boolean {
   if (actions.some((action) => action.status === 'NEEDS_INPUT')) return false
@@ -34,6 +49,11 @@ export const ACTION_TYPES = {
   addLabor: 'ADD_LABOR',
   addMaterial: 'ADD_MATERIAL',
   createWorkOrder: 'CREATE_WORK_ORDER',
+  createAppointment: 'CREATE_APPOINTMENT',
+  rescheduleAppointment: 'RESCHEDULE_APPOINTMENT',
+  setAppointmentStatus: 'SET_APPOINTMENT_STATUS',
+  addAppointmentJobs: 'ADD_APPOINTMENT_JOBS',
+  assignAppointmentMechanic: 'ASSIGN_APPOINTMENT_MECHANIC',
 } as const
 
 /** Cómo se aplicará la acción para quien mira: `TAP` se aplica al confirmar, `APPROVAL` pasa a un administrador. */
@@ -67,6 +87,21 @@ export function primaryActionBusyLabel(label: string): string {
   return label === 'Confirmar' || label === 'Reintentar' ? 'Aplicando…' : 'Enviando…'
 }
 
+/**
+ * ¿Lo que se va a aplicar es solo anular o marcar «no se presentó» una cita? El botón principal sale
+ * con estilo destructivo (sigue siendo un toque, D-154).
+ */
+export function isDestructiveOnly(actions: ReadonlyArray<Pick<DraftAction, 'type' | 'status' | 'resolved'>>): boolean {
+  const live = actions.filter(isApplicable)
+  return (
+    live.length > 0 &&
+    live.every((action) => {
+      const status = action.resolved?.newStatus
+      return action.type === 'SET_APPOINTMENT_STATUS' && (status === 'CANCELLED' || status === 'NO_SHOW')
+    })
+  )
+}
+
 /** ¿Alguna acción ya se aplicó? Repetir la orden la duplicaría. */
 export function hasAppliedActions(actions: ReadonlyArray<Pick<DraftAction, 'status'>>): boolean {
   return actions.some((action) => action.status === 'APPLIED')
@@ -92,6 +127,11 @@ const TYPE_LABELS: Record<string, string> = {
   ADD_LABOR: 'Apuntar mano de obra',
   ADD_MATERIAL: 'Añadir material',
   CREATE_WORK_ORDER: 'Crear orden de trabajo',
+  CREATE_APPOINTMENT: 'Crear cita',
+  RESCHEDULE_APPOINTMENT: 'Mover cita',
+  SET_APPOINTMENT_STATUS: 'Cambiar estado de la cita',
+  ADD_APPOINTMENT_JOBS: 'Añadir trabajos a la cita',
+  ASSIGN_APPOINTMENT_MECHANIC: 'Asignar mecánico',
 }
 
 /** Nombre legible del tipo; uno desconocido sale como "Acción". */
@@ -129,6 +169,9 @@ const DOUBT_LABELS: Record<string, string> = {
   quantity: 'la cantidad',
   vehicleId: 'el vehículo',
   jobs: 'los trabajos',
+  slot: 'la hora',
+  mechanicId: 'el mecánico',
+  appointmentId: 'la cita',
 }
 
 /** "la orden de trabajo", "el trabajo"… para textos como "Elige la orden de trabajo". */

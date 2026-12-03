@@ -1,12 +1,21 @@
 import { AlertTriangle, Play, Square } from 'lucide-react'
+import { ClockTargetSelect } from '@/features/assistant/components/clock-target-select'
 import { CommitInput } from '@/features/assistant/components/commit-input'
 import { DoubtPicker } from '@/features/assistant/components/doubt-picker'
+import { EditDetails } from '@/features/assistant/components/edit-details'
 import { clockNotesPatch, validateClockNotes } from '@/features/assistant/lib/draft-edits'
 import { actionStatusLabel, actionTypeLabel, isEditableAction, resolvedText } from '@/features/assistant/lib/draft-rules'
-import type { DraftAction, ResolvedPatch } from '@/features/assistant/model/types'
+import { clockLaborPatch, clockServicePatch, workOrderPatch } from '@/features/assistant/lib/target-edits'
+import type { DraftAction, PatchHandler, ResolvedPatch } from '@/features/assistant/model/types'
+import { useAuth } from '@/features/auth/model/auth-store'
 import { cn } from '@/lib/utils'
 
-/** Tarjeta de `CLOCK_START` / `CLOCK_STOP`: qué OT y trabajo se van a fichar. */
+const TARGET_FIELDS = ['workOrderServiceId', 'workOrderServiceLaborId']
+
+/**
+ * Tarjeta de `CLOCK_START` / `CLOCK_STOP`. Empezar: OT, trabajo, labor y notas en «Editar datos»
+ * (abierto si falta algo). Parar: el fichaje en marcha, sin nada que elegir (el backend lo toma solo).
+ */
 export function ClockActionCard({
   action,
   disabled,
@@ -16,8 +25,9 @@ export function ClockActionCard({
   action: DraftAction
   disabled?: boolean
   onResolve: (actionKey: string, field: string, optionId: string) => void
-  onPatch: (actionKey: string, resolved: ResolvedPatch) => void
+  onPatch: PatchHandler
 }) {
+  const { user } = useAuth()
   const isStart = action.type === 'CLOCK_START'
   const Icon = isStart ? Play : Square
   const order = resolvedText(action, 'workOrderLabel')
@@ -27,6 +37,38 @@ export function ClockActionCard({
   const applied = action.status === 'APPLIED'
   const failed = action.status === 'FAILED'
   const notes = resolvedText(action, 'notes') ?? ''
+  const editable = isStart && isEditableAction(action)
+  const locked = disabled || !isEditableAction(action)
+  const pending = action.status === 'NEEDS_INPUT'
+  const workOrderId = resolvedText(action, 'workOrderId')
+
+  function send(patch: ResolvedPatch | null) {
+    if (patch) onPatch(action.key, patch)
+  }
+
+  const summary = [
+    { label: 'Orden', value: order ?? 'Sin elegir' },
+    ...(isStart
+      ? [
+          { label: 'Trabajo', value: service ?? 'Sin elegir' },
+          ...(labor ? [{ label: 'Labor', value: labor }] : []),
+          ...(notes ? [{ label: 'Notas', value: notes }] : []),
+        ]
+      : []),
+  ]
+
+  // Con los selectores de trabajo y labor a la vista, sus dudas no se repiten como lista aparte.
+  const shownDoubts = editable ? action.doubts.filter((doubt) => !TARGET_FIELDS.includes(doubt.field)) : action.doubts
+  const doubts = pending
+    ? shownDoubts.map((doubt) => (
+        <DoubtPicker
+          key={doubt.field}
+          doubt={doubt}
+          disabled={disabled}
+          onResolve={(field, optionId) => onResolve(action.key, field, optionId)}
+        />
+      ))
+    : null
 
   return (
     <div className={cn('space-y-3 rounded-surface border bg-card p-3 shadow-card', failed && 'border-destructive/40')}>
@@ -36,9 +78,6 @@ export function ClockActionCard({
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{actionTypeLabel(action.type)}</p>
-          {order ? <p className="truncate text-sm">{order}</p> : null}
-          {service ? <p className="truncate text-sm text-muted-foreground">{service}</p> : null}
-          {labor ? <p className="truncate text-sm text-muted-foreground">{labor}</p> : null}
         </div>
         {applied ? <span className="shrink-0 text-sm font-medium text-success">{actionStatusLabel(action.status)}</span> : null}
       </div>
@@ -57,38 +96,57 @@ export function ClockActionCard({
         </p>
       ))}
 
-      {isStart && isEditableAction(action) ? (
-        <CommitInput
-          id={`${action.key}-notes`}
-          label="Notas del fichaje (opcional)"
-          value={notes}
-          maxLength={300}
-          disabled={disabled}
-          validate={(text) => {
-            const result = validateClockNotes(text)
-            return result.ok ? null : result.error
-          }}
-          onCommit={(text) => {
-            const patch = clockNotesPatch(action, text)
-            if (patch) onPatch(action.key, patch)
-          }}
-        />
-      ) : notes ? (
-        <p className="text-sm text-muted-foreground">Notas: {notes}</p>
-      ) : null}
+      {editable ? (
+        <EditDetails summary={summary} forceOpen={pending || partial}>
+          {doubts}
+          {/* Sin duda de OT, se puede cambiar con el buscador (siempre se muestra el cambio de OT). */}
+          {shownDoubts.some((doubt) => doubt.field === 'workOrderId') ? null : (
+            <DoubtPicker
+              doubt={{ field: 'workOrderId', kind: 'MISSING', options: [] }}
+              label="Cambiar de orden de trabajo"
+              disabled={locked}
+              onResolve={(_field, optionId) => send(workOrderPatch(action, optionId))}
+            />
+          )}
+          <ClockTargetSelect
+            idPrefix={action.key}
+            workOrderId={workOrderId}
+            serviceId={resolvedText(action, 'workOrderServiceId')}
+            laborId={resolvedText(action, 'workOrderServiceLaborId')}
+            currentUserId={user?.userId ?? null}
+            mechanicOnly={user?.role === 'MECHANIC'}
+            disabled={locked}
+            onPickService={(id) => send(clockServicePatch(action, id))}
+            onPickLabor={(id) => send(clockLaborPatch(action, id))}
+          />
+          <CommitInput
+            id={`${action.key}-notes`}
+            label="Notas del fichaje (opcional)"
+            value={notes}
+            maxLength={300}
+            disabled={locked}
+            validate={(text) => {
+              const result = validateClockNotes(text)
+              return result.ok ? null : result.error
+            }}
+            onCommit={(text) => send(clockNotesPatch(action, text))}
+          />
+        </EditDetails>
+      ) : (
+        <>
+          <dl className="space-y-0.5 text-sm">
+            {summary.map((line) => (
+              <div key={line.label} className="flex gap-2">
+                <dt className="shrink-0 text-muted-foreground">{line.label}:</dt>
+                <dd className="min-w-0 break-words">{line.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {doubts}
+        </>
+      )}
 
       {failed && action.error ? <p className="text-sm text-destructive">{action.error}</p> : null}
-
-      {action.status === 'NEEDS_INPUT'
-        ? action.doubts.map((doubt) => (
-            <DoubtPicker
-              key={doubt.field}
-              doubt={doubt}
-              disabled={disabled}
-              onResolve={(field, optionId) => onResolve(action.key, field, optionId)}
-            />
-          ))
-        : null}
     </div>
   )
 }

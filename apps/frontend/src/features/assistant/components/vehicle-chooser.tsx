@@ -16,6 +16,7 @@ export function VehicleChooser({
   tempPlate,
   canSearch,
   disabled,
+  plateHint = 'Si el vehículo no está dado de alta, la OT se crea con esta matrícula.',
   onPickVehicle,
   onCommitPlate,
 }: {
@@ -24,6 +25,8 @@ export function VehicleChooser({
   tempPlate: string
   canSearch: boolean
   disabled?: boolean
+  /** Ayuda bajo la matrícula temporal. */
+  plateHint?: string
   onPickVehicle: (vehicleId: string) => void
   onCommitPlate: (plate: string) => void
 }) {
@@ -50,7 +53,9 @@ export function VehicleChooser({
             if (id) onPickVehicle(id)
           }}
         />
-      ) : null}
+      ) : (
+        <p className="text-xs text-muted-foreground">Con tu rol no puedes buscar vehículos del taller: escribe la matrícula.</p>
+      )}
       <CommitInput
         id={`${idPrefix}-plate`}
         label={canSearch ? 'O matrícula temporal' : 'Matrícula temporal'}
@@ -58,7 +63,7 @@ export function VehicleChooser({
         maxLength={LIMITS.maxPlate}
         autoCapitalize="characters"
         placeholder="Ej.: 1234 ABC"
-        hint="Si el vehículo no está dado de alta, la OT se crea con esta matrícula."
+        hint={plateHint}
         disabled={disabled}
         validate={(text) => {
           const result = validateTempPlate(text)

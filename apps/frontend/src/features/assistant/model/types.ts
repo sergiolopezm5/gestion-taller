@@ -45,7 +45,18 @@ export type DraftStatus = 'OPEN' | 'PENDING_APPROVAL' | 'APPLIED' | 'REJECTED' |
 export type DraftSource = 'VOICE_CLOUD' | 'VOICE_BROWSER' | 'TEXT'
 
 /** Se admite un `string` abierto: T-0019b añade tipos y estados sin romper esta pantalla. */
-export type ActionType = 'CLOCK_START' | 'CLOCK_STOP' | 'ADD_LABOR' | 'ADD_MATERIAL' | 'CREATE_WORK_ORDER' | (string & {})
+export type ActionType =
+  | 'CLOCK_START'
+  | 'CLOCK_STOP'
+  | 'ADD_LABOR'
+  | 'ADD_MATERIAL'
+  | 'CREATE_WORK_ORDER'
+  | 'CREATE_APPOINTMENT'
+  | 'RESCHEDULE_APPOINTMENT'
+  | 'SET_APPOINTMENT_STATUS'
+  | 'ADD_APPOINTMENT_JOBS'
+  | 'ASSIGN_APPOINTMENT_MECHANIC'
+  | (string & {})
 
 export type ActionStatus =
   | 'READY'
@@ -65,8 +76,33 @@ export interface DoubtOption {
 export interface ActionDoubt {
   /** Campo de `resolved` que se corrige (p. ej. `workOrderId`, `workOrderServiceId`). */
   field: string
-  kind: 'MULTIPLE' | 'MISSING' | (string & {})
+  /**
+   * `MULTIPLE` y `MISSING` dejan la acción en `NEEDS_INPUT`. `CHOICE` no: ya hay una opción por
+   * defecto (`defaultOptionId`) aplicada y el usuario solo puede cambiarla.
+   */
+  kind: 'MULTIPLE' | 'MISSING' | 'CHOICE' | (string & {})
   options?: DoubtOption[]
+  /** Solo en `CHOICE`: la opción que ya está elegida en `resolved`. */
+  defaultOptionId?: string
+  /** Explicación del backend (p. ej. «No hay ninguna cita de la 1234 BCD en ese momento…»). */
+  message?: string
+}
+
+export type AppointmentStatus = 'SCHEDULED' | 'CONFIRMED' | 'CANCELLED' | 'NO_SHOW'
+
+/** Cita identificada o candidata en las acciones sobre citas existentes (`resolved.appointment` y `resolved.candidates`). */
+export interface AppointmentRef {
+  id: string
+  /** ISO UTC. */
+  startAt: string
+  endAt: string
+  status: AppointmentStatus
+  title: string
+  /** Matrícula formateada (vehículo del taller o texto temporal). */
+  plate: string | null
+  workOrderId: string | null
+  /** «Viernes 4 de diciembre, 09:00 · 1234 BCD · Frenos» (+ « (anulada)» o « (no se presentó)»). */
+  label: string
 }
 
 export interface DraftAction {
@@ -147,7 +183,28 @@ export interface ResolvedPatch {
   customerContactName?: string
   customerContactPhone?: string
   jobs?: PatchJob[]
+  // CREATE_APPOINTMENT (admite además vehicleId, vehiclePlateText, contacto, jobs y notes) y RESCHEDULE_APPOINTMENT
+  /** Hueco propuesto (id sintético `startAtISO|mechanicId|bayId` de las opciones de la duda `slot`). No va con `startAt`. */
+  slotId?: string
+  /** «Otra hora»: ISO 8601 con zona, no pasada. No va con `slotId`. */
+  startAt?: string
+  /** Mecánico planificable. `null` = sin mecánico (crear y mover); en ASSIGN_APPOINTMENT_MECHANIC es obligatorio. */
+  mechanicId?: string | null
+  /** `true` vuelve a pedir huecos o a localizar la cita (tras un `FAILED`); vale en las cinco acciones de cita. */
+  refreshSlots?: true
+  // RESCHEDULE_APPOINTMENT, SET_APPOINTMENT_STATUS, ADD_APPOINTMENT_JOBS y ASSIGN_APPOINTMENT_MECHANIC
+  /** Cita elegida entre `resolved.candidates` (otro id da 400). Al cambiarla se pierden hueco, mecánico y minutos. */
+  appointmentId?: string
+  // SET_APPOINTMENT_STATUS
+  newStatus?: Exclude<AppointmentStatus, 'CONFIRMED'>
+  // ADD_APPOINTMENT_JOBS: `jobs` sustituye a los trabajos nuevos (los existentes de la cita no se tocan)
 }
+
+/**
+ * Corrige un campo de una acción. `onInlineError` recibe el motivo si el backend rechaza el dato
+ * (400), para pintarlo junto al control; sin él, el error va al aviso general del panel.
+ */
+export type PatchHandler = (actionKey: string, resolved: ResolvedPatch, onInlineError?: (message: string) => void) => void
 
 export interface PatchJob {
   name: string

@@ -1180,6 +1180,116 @@ describe('contacto dictado en CREATE_WORK_ORDER', () => {
   });
 });
 
+describe('marca y modelo del vehículo temporal (T-0029)', () => {
+  const VEH = { brand: 'Seat', model: 'Ibiza' };
+  const TEXT_TEMP = 'cita para la 9876 KLM el jueves a las 10, un Seat Ibiza, aceite';
+
+  it('cita con matrícula temporal: rellena marca y modelo y los aplica al confirmar', async () => {
+    const { h, created, action } = await draft(appt({ vehicle: VEH }), {
+      text: TEXT_TEMP,
+    });
+    expect(action.resolved).toMatchObject({
+      vehiclePlateText: '9876 KLM',
+      vehicleBrandText: 'Seat',
+      vehicleModelText: 'Ibiza',
+    });
+    await h.service.confirm(T, R, created.id);
+    expect(h.appointments!.create.mock.calls[0][2]).toMatchObject({
+      vehiclePlateText: '9876 KLM',
+      vehicleBrandText: 'Seat',
+      vehicleModelText: 'Ibiza',
+    });
+  });
+
+  it('solo marca o nada dicho', async () => {
+    const onlyBrand = await draft(appt({ vehicle: { brand: 'Seat', model: null } }), {
+      text: TEXT_TEMP,
+    });
+    expect(onlyBrand.action.resolved.vehicleBrandText).toBe('Seat');
+    expect(onlyBrand.action.resolved.vehicleModelText).toBeUndefined();
+    const none = await draft(appt({ vehicle: null }), { text: TEXT_TEMP });
+    expect(none.action.resolved.vehicleBrandText).toBeUndefined();
+    await none.h.service.confirm(T, R, none.created.id);
+    const dto = none.h.appointments!.create.mock.calls[0][2];
+    expect(dto.vehicleBrandText).toBeUndefined();
+    expect(dto.vehicleModelText).toBeUndefined();
+  });
+
+  it('matrícula de un vehículo registrado: se ignoran marca y modelo dictados', async () => {
+    const { h, created, action } = await draft(appt({ vehicle: VEH }));
+    expect(action.resolved.vehicleId).toBe('veh-1');
+    expect(action.resolved.vehicleBrandText).toBeUndefined();
+    await h.service.confirm(T, R, created.id);
+    const dto = h.appointments!.create.mock.calls[0][2];
+    expect(dto.vehicleBrandText).toBeUndefined();
+    expect(dto.vehicleModelText).toBeUndefined();
+  });
+
+  it('PATCH: corrige, vacío borra, no reaparece; vehicleId + marca → 400; elegir vehículo los borra', async () => {
+    const { h, created } = await draft(appt({ vehicle: VEH }), { text: TEXT_TEMP });
+    const edited = await patch(h, created.id, 0, {
+      vehicleBrandText: 'Renault',
+      vehicleModelText: '',
+    });
+    expect(edited.actions[0].resolved).toMatchObject({
+      vehicleBrandText: 'Renault',
+      vehicleEdited: true,
+    });
+    expect(edited.actions[0].resolved.vehicleModelText).toBeUndefined();
+    const again = await patch(h, created.id, 1, { customerContactName: 'Ana' });
+    expect(again.actions[0].resolved).toMatchObject({ vehicleBrandText: 'Renault' });
+    expect(again.actions[0].resolved.vehicleModelText).toBeUndefined();
+    await expect(
+      patch(h, created.id, 2, { vehicleId: 'veh-1', vehicleBrandText: 'Seat' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    const chosen = await patch(h, created.id, 2, { vehicleId: 'veh-1' });
+    expect(chosen.actions[0].resolved.vehicleId).toBe('veh-1');
+    expect(chosen.actions[0].resolved.vehicleBrandText).toBeUndefined();
+    expect(chosen.actions[0].resolved.vehicleModelText).toBeUndefined();
+  });
+
+  it('cita de seguimiento: hereda marca y modelo de la OT con matrícula temporal', async () => {
+    const h = buildHarness({ appointments: true, completion: appt({}, null as any) });
+    h.db.workOrders.push({
+      id: 'wo-temp',
+      tenantId: T,
+      internalNumber: 'OT-7',
+      title: null,
+      status: 'IN_PROGRESS',
+      createdAt: new Date(),
+      vehiclePlateText: '9876 KLM',
+      vehicleBrandText: 'Seat',
+      vehicleModelText: 'Ibiza',
+      invoicedAt: null,
+      vehicleId: null,
+      vehicle: null,
+    });
+    const created = await h.service.create(T, R, {
+      text: 'cita el jueves a las 10 para aceite',
+      contextWorkOrderId: 'wo-temp',
+    });
+    expect(created.actions[0].resolved).toMatchObject({
+      vehiclePlateText: '9876 KLM',
+      vehicleBrandText: 'Seat',
+      vehicleModelText: 'Ibiza',
+    });
+  });
+
+  it('«Volver a hablar»: si lo dictado cambia, no se arrastra la marca anterior', async () => {
+    const h = buildHarness({ appointments: true, completion: appt({ vehicle: VEH }) });
+    const created = await h.service.create(T, R, { text: TEXT_TEMP });
+    h.completeJson.mockResolvedValue(
+      appt({ vehicle: { brand: 'Ford', model: null } }),
+    );
+    const redone = await h.service.redictate(T, R, created.id, {
+      revision: created.revision,
+      text: TEXT_TEMP + ', mejor un Ford',
+    } as any);
+    expect(redone.actions[0].resolved.vehicleBrandText).toBe('Ford');
+    expect(redone.actions[0].resolved.vehicleModelText).toBeUndefined();
+  });
+});
+
 describe('capacidades', () => {
   it('el tipo nuevo figura con su política por rol', async () => {
     const { rolePolicyFor } = await import('./lib/action-policy');

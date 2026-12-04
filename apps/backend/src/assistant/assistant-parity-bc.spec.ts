@@ -734,6 +734,113 @@ describe('crear OT sin trabas (D-139)', () => {
     ]);
   });
 
+  describe('marca y modelo del vehículo temporal (T-0029)', () => {
+    it('matrícula temporal con marca y modelo dictados: los rellena', async () => {
+      const { resolver } = build();
+      const out = await resolver.resolveCreateWorkOrder(
+        T1,
+        A,
+        create({ vehicle: { brand: 'Seat', model: 'Ibiza' } }),
+      );
+      expect(out.resolved).toMatchObject({
+        vehiclePlateText: '1234 XYZ',
+        vehicleBrandText: 'Seat',
+        vehicleModelText: 'Ibiza',
+      });
+    });
+
+    it('solo marca: guarda lo dicho; sin nada: quedan sin informar', async () => {
+      const { resolver } = build();
+      const onlyBrand = await resolver.resolveCreateWorkOrder(
+        T1,
+        A,
+        create({ vehicle: { brand: 'Seat', model: null } }),
+      );
+      expect(onlyBrand.resolved.vehicleBrandText).toBe('Seat');
+      expect(onlyBrand.resolved.vehicleModelText).toBeUndefined();
+      const none = await resolver.resolveCreateWorkOrder(T1, A, create());
+      expect(none.resolved.vehicleBrandText).toBeUndefined();
+      expect(none.resolved.vehicleModelText).toBeUndefined();
+    });
+
+    it('matrícula de un vehículo registrado: se ignoran marca y modelo dictados', async () => {
+      const { db, resolver } = build();
+      db.vehicles.push(vehicle('v-1', T1, '1234 XYZ'));
+      const out = await resolver.resolveCreateWorkOrder(
+        T1,
+        A,
+        create({ vehicle: { brand: 'Seat', model: 'Ibiza' } }),
+      );
+      expect(out.resolved.vehicleId).toBe('v-1');
+      expect(out.resolved.vehicleBrandText).toBeUndefined();
+      expect(out.resolved.vehicleModelText).toBeUndefined();
+    });
+
+    it('un vehículo registrado de otro taller no cuenta: sigue siendo temporal con marca y modelo', async () => {
+      const { db, resolver } = build();
+      db.vehicles.push(vehicle('v-t2', T2, '1234 XYZ'));
+      const out = await resolver.resolveCreateWorkOrder(
+        T1,
+        A,
+        create({ vehicle: { brand: 'Seat', model: 'Ibiza' } }),
+      );
+      expect(out.resolved.vehicleId).toBeUndefined();
+      expect(out.resolved.vehicleBrandText).toBe('Seat');
+    });
+
+    it('PATCH: corrige marca y modelo, vacío los borra y se conservan en las siguientes correcciones', async () => {
+      const { resolver } = build();
+      const input = create({ vehicle: { brand: 'Seat', model: 'Ibiza' } });
+      const base = await resolver.resolveCreateWorkOrder(T1, A, input);
+      const edited = await resolver.applyCorrection(
+        T1,
+        A,
+        null,
+        action(base.resolved, input),
+        { vehicleBrandText: ' Renault ', vehicleModelText: '' } as any,
+      );
+      expect(edited.resolved).toMatchObject({
+        vehicleBrandText: 'Renault',
+        vehicleEdited: true,
+      });
+      expect(edited.resolved.vehicleModelText).toBeUndefined();
+      const next = await resolver.applyCorrection(
+        T1,
+        A,
+        null,
+        action(edited.resolved, input),
+        { customerContactName: 'Ana' } as any,
+      );
+      expect(next.resolved).toMatchObject({ vehicleBrandText: 'Renault' });
+      // El modelo borrado a mano no vuelve del dictado.
+      expect(next.resolved.vehicleModelText).toBeUndefined();
+    });
+
+    it('PATCH: vehicleId junto con marca o modelo → 400; elegir vehículo borra los tres', async () => {
+      const { db, resolver } = build();
+      db.vehicles.push(vehicle('v-9', T1, '9999 AAA'));
+      const input = create({ vehicle: { brand: 'Seat', model: 'Ibiza' } });
+      const base = await resolver.resolveCreateWorkOrder(T1, A, input);
+      await expect(
+        resolver.applyCorrection(T1, A, null, action(base.resolved, input), {
+          vehicleId: 'v-9',
+          vehicleModelText: 'Ibiza',
+        } as any),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      const out = await resolver.applyCorrection(
+        T1,
+        A,
+        null,
+        action(base.resolved, input),
+        { vehicleId: 'v-9' } as any,
+      );
+      expect(out.resolved.vehicleId).toBe('v-9');
+      expect(out.resolved.vehiclePlateText).toBeUndefined();
+      expect(out.resolved.vehicleBrandText).toBeUndefined();
+      expect(out.resolved.vehicleModelText).toBeUndefined();
+    });
+  });
+
   it('varias coincidencias: duda vehicleId MULTIPLE con opciones', async () => {
     const { db, resolver } = build();
     db.vehicles.push(

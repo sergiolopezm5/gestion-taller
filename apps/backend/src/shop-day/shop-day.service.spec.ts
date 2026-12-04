@@ -181,6 +181,8 @@ describe('ShopDayService.getDay · datos de la TV', () => {
     estimatedMinutes: 90,
     workedMinutes: 0,
     vehiclePlateText: '1234ABC',
+    vehicleBrandText: 'Seat',
+    vehicleModelText: 'Ibiza',
     customerContactName: null,
     customerContactPhone: null,
     customer: null,
@@ -313,6 +315,7 @@ describe('ShopDayService.getDay · datos de la TV', () => {
     ]);
     expect(vehicle.inspections).toEqual([{ id: 'i1', name: 'Pre-ITV', status: 'COMPLETED', urgent: 2, attention: 1 }]);
     expect(vehicle.urgentInspectionItems).toBe(2);
+    expect(vehicle).toMatchObject({ plate: '1234ABC', vehicleLabel: 'Seat Ibiza' });
     expect(day.arrivals).toEqual([expect.objectContaining({ appointmentId: 'apt', priority: WorkOrderPriority.URGENT })]);
   });
 });

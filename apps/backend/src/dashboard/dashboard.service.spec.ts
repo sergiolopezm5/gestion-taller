@@ -88,4 +88,37 @@ describe('DashboardService', () => {
       'today',
     );
   });
+
+  describe('vehicleLabel (vehículo temporal, T-0029)', () => {
+    const label = (entity: object) =>
+      (service as unknown as { vehicleLabel: (e: object) => string | null }).vehicleLabel(entity);
+
+    it('sin ficha muestra matrícula · marca modelo temporales', () => {
+      expect(
+        label({ vehiclePlateText: '9999ZZZ', vehicleBrandText: 'Seat', vehicleModelText: 'Ibiza', vehicle: null }),
+      ).toBe('9999ZZZ · Seat Ibiza');
+    });
+
+    it('con solo marca o solo modelo muestra lo que hay', () => {
+      expect(label({ vehiclePlateText: '9999ZZZ', vehicleBrandText: 'Seat', vehicle: null })).toBe('9999ZZZ · Seat');
+      expect(label({ vehiclePlateText: '9999ZZZ', vehicleModelText: 'Ibiza', vehicle: null })).toBe('9999ZZZ · Ibiza');
+    });
+
+    it('sin marca ni modelo temporales queda solo la matrícula', () => {
+      expect(label({ vehiclePlateText: '9999ZZZ', vehicleBrandText: ' ', vehicleModelText: null, vehicle: null })).toBe(
+        '9999ZZZ',
+      );
+    });
+
+    it('con ficha manda la ficha y se ignoran los textos temporales', () => {
+      expect(
+        label({
+          vehiclePlateText: null,
+          vehicleBrandText: 'Seat',
+          vehicleModelText: 'Ibiza',
+          vehicle: { plate: '1234BCD', brand: 'Ford', model: 'Focus' },
+        }),
+      ).toBe('1234BCD · Ford Focus');
+    });
+  });
 });

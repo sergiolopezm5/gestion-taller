@@ -42,11 +42,15 @@ export function hasStandardPlateFormat(plate: string): boolean {
 export interface OwnerInput extends OwnerHints {
   /** Contacto dictado: se usa si el cliente no lo ha corregido a mano. */
   contact?: { name?: string | null; phone?: string | null } | null;
+  /** Marca y modelo dictados: solo cuentan con vehículo temporal (con ficha se ignoran). */
+  vehicle?: { brand?: string | null; model?: string | null } | null;
 }
 
 export interface OwnerOverrides {
   vehicleId?: string;
   vehiclePlateText?: string;
+  vehicleBrandText?: string;
+  vehicleModelText?: string;
   customerContactName?: string;
   customerContactPhone?: string;
 }
@@ -65,6 +69,8 @@ const MAX_PLATE_CANDIDATES = 200;
 export const CONTACT_NAME_MAX = 120;
 export const CONTACT_PHONE_MAX = 30;
 const PLATE_TEXT_MAX = 20;
+/** Marca y modelo del vehículo temporal (mismo límite que los DTO). */
+export const VEHICLE_TEXT_MAX = 60;
 export const VEHICLE_SELECT = {
   id: true,
   plate: true,
@@ -241,6 +247,25 @@ export async function resolveOwner(
     }
   } else if (tempPlate) {
     resolved.vehiclePlateText = tempPlate;
+    // Marca y modelo del temporal: lo que corrigió el cliente (aunque sea vacío, que lo borra)
+    // manda sobre lo dictado y se recuerda para que un nuevo dictado no lo pise.
+    const brand = (
+      overrides.vehicleBrandText ??
+      input.vehicle?.brand ??
+      ''
+    ).trim();
+    const model = (
+      overrides.vehicleModelText ??
+      input.vehicle?.model ??
+      ''
+    ).trim();
+    if (brand) resolved.vehicleBrandText = brand.slice(0, VEHICLE_TEXT_MAX);
+    if (model) resolved.vehicleModelText = model.slice(0, VEHICLE_TEXT_MAX);
+    if (
+      overrides.vehicleBrandText !== undefined ||
+      overrides.vehicleModelText !== undefined
+    )
+      resolved.vehicleEdited = true;
     warnings.push(
       `La matrícula ${tempPlate} no está dada de alta: ${
         subject === 'OT' ? 'la OT' : 'la cita'

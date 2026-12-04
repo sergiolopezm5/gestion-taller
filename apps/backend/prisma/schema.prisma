@@ -263,6 +263,8 @@ model WorkOrder {
   customerContactName  String?
   customerContactPhone String?
   vehiclePlateText     String?
+  vehicleBrandText     String?
+  vehicleModelText     String?
   workOrderColumnId    String?
   /// Título visible en el kanban (opcional; si falta se muestra la matrícula).
   title                String?
@@ -656,6 +658,8 @@ model Appointment {
   customerContactName   String?
   customerContactPhone  String?
   vehiclePlateText      String?
+  vehicleBrandText      String?
+  vehicleModelText      String?
   title                 String
   notes                 String?
   status                AppointmentStatus @default(SCHEDULED)

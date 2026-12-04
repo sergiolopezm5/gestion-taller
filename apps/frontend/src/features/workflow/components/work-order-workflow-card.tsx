@@ -41,7 +41,7 @@ import {
   WORK_ORDER_TRANSITIONS,
 } from '@/features/workOrders/model/status'
 import { AddTagMenu, TagChip } from '@/features/workflow/components/tag-chip'
-import { cardCustomer, cardCustomerPhone, cardPlate } from '@/features/workflow/model/card-display'
+import { cardCustomer, cardCustomerPhone, cardPlate, cardVehicle } from '@/features/workflow/model/card-display'
 import { resolveVisibleFieldKeys } from '@/features/workflow/model/card-fields-catalog'
 import type { WorkflowCard, WorkflowCardPrefs, WorkflowTagColorKey } from '@/features/workflow/model/types'
 import {
@@ -212,7 +212,7 @@ export function WorkOrderWorkflowCard({
   const customerName = cardCustomer(card)
   const customerPhone = cardCustomerPhone(card)
   const title = card.title?.trim() || vehiclePlate || customerName || `OT ${card.internalNumber}`
-  const brandModel = [card.vehicle?.brand, card.vehicle?.model].filter(Boolean).join(' ')
+  const brandModel = cardVehicle(card) ?? ''
   const createdAtLabel = showCreatedAt ? formatWorkflowCardDate(card.createdAt) : null
   const canEditTagsHere = canEditTags && !isOverlay && Boolean(onAddTag && onRemoveTag)
 

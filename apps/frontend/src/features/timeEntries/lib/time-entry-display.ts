@@ -10,8 +10,8 @@ export function getTimeEntryVehicleLabel(entry: TimeEntry) {
     entry.workOrder.vehiclePlateText ??
     "Sin matrícula";
   const model = [
-    entry.workOrder.vehicle?.brand,
-    entry.workOrder.vehicle?.model,
+    entry.workOrder.vehicle ? entry.workOrder.vehicle.brand : entry.workOrder.vehicleBrandText,
+    entry.workOrder.vehicle ? entry.workOrder.vehicle.model : entry.workOrder.vehicleModelText,
   ]
     .filter(Boolean)
     .join(" ");

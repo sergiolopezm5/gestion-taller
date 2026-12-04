@@ -180,6 +180,9 @@ export interface ResolvedPatch {
   vehicleId?: string
   /** Matrícula temporal; no se manda junto a `vehicleId`. */
   vehiclePlateText?: string
+  /** Marca y modelo del vehículo temporal (opcionales; `''` los borra). Tampoco van con `vehicleId`. */
+  vehicleBrandText?: string
+  vehicleModelText?: string
   customerContactName?: string
   customerContactPhone?: string
   jobs?: PatchJob[]

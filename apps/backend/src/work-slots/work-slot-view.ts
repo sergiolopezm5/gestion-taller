@@ -1,3 +1,4 @@
+import { temporaryVehicleLabel } from '../common/utils/temporary-vehicle.util';
 import { Prisma, WorkOrderServiceStatus, WorkSlotStatus } from '@prisma/client';
 import { isServiceDone } from './job-coverage';
 
@@ -24,6 +25,8 @@ export const WORK_SLOT_INCLUDE = {
       customerContactName: true,
       customerContactPhone: true,
       vehiclePlateText: true,
+      vehicleBrandText: true,
+      vehicleModelText: true,
       workOrderId: true,
       customer: { select: { id: true, name: true, phone: true } },
       vehicle: { select: { id: true, plate: true, brand: true, model: true } },
@@ -55,6 +58,8 @@ export const WORK_SLOT_INCLUDE = {
       customerContactName: true,
       customerContactPhone: true,
       vehiclePlateText: true,
+      vehicleBrandText: true,
+      vehicleModelText: true,
       customer: { select: { id: true, name: true, phone: true } },
       vehicle: { select: { id: true, plate: true, brand: true, model: true } },
       // Servicios pendientes sin visita propia (los cubre la visita general de la OT).
@@ -125,7 +130,10 @@ export function toWorkSlotView(slot: WorkSlotWithRelations) {
     bay: slot.bay ? { id: slot.bay.id, name: slot.bay.name, type: slot.bay.type } : null,
     vehicle: {
       plate,
-      label: parentVehicle ? [parentVehicle.brand, parentVehicle.model].filter(Boolean).join(' ') || null : null,
+      label: parentVehicle
+        ? [parentVehicle.brand, parentVehicle.model].filter(Boolean).join(' ') || null
+        : (temporaryVehicleLabel(slot.workOrder?.vehicleBrandText, slot.workOrder?.vehicleModelText) ??
+          temporaryVehicleLabel(slot.appointment?.vehicleBrandText, slot.appointment?.vehicleModelText)),
     },
     customer: {
       name:

@@ -1,3 +1,4 @@
+import { temporaryVehicleLabel } from '../common/utils/temporary-vehicle.util';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   AgendaEventType,
@@ -315,6 +316,8 @@ export class ShopDayService {
         estimatedMinutes: true,
         workedMinutes: true,
         vehiclePlateText: true,
+        vehicleBrandText: true,
+        vehicleModelText: true,
         customerContactName: true,
         customerContactPhone: true,
         customer: { select: { name: true, phone: true } },
@@ -446,7 +449,9 @@ export class ShopDayService {
           promisedAt: deadline,
           isOverdue: Boolean(deadline && !finished && deadline.getTime() < now.getTime()),
           plate: order.vehicle?.plate ?? order.vehiclePlateText ?? null,
-          vehicleLabel: order.vehicle ? [order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ') || null : null,
+          vehicleLabel: order.vehicle
+            ? [order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ') || null
+            : temporaryVehicleLabel(order.vehicleBrandText, order.vehicleModelText),
           vehicleColor: order.vehicle?.color ?? null,
           customerName: options.showCustomerName === false ? null : (order.customer?.name ?? order.customerContactName ?? null),
           customerPhone: options.showCustomerName === false ? null : (order.customer?.phone ?? order.customerContactPhone ?? null),

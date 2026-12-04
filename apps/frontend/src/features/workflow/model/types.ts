@@ -51,6 +51,8 @@ export type WorkflowCard = {
   customerContactName?: string | null
   customerContactPhone?: string | null
   vehiclePlateText?: string | null
+  vehicleBrandText?: string | null
+  vehicleModelText?: string | null
   createdAt: string
   updatedAt: string
   statusChangedAt: string

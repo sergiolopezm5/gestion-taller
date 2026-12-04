@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
+import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
 import { Input } from '@/components/ui/input'
 import type { Customer } from '@/features/customers/model/types'
 import type { Vehicle } from '@/features/vehicles/model/types'
@@ -9,7 +10,6 @@ import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-s
 import { WorkOrderQuickCreateEntityDialog } from '@/features/workOrders/components/work-order-quick-create-entity-dialog'
 import {
   WorkOrderCustomerPicker,
-  WorkOrderVehiclePicker,
 } from '@/features/workOrders/components/work-order-entity-pickers'
 import { SignaturePadField } from '@/features/workOrders/components/signature-pad-field'
 import { buildConsentSignaturePayload } from '@/features/workOrders/lib/work-order-consent'
@@ -46,6 +46,8 @@ export function CreateWorkOrderForm({
   const [customerContactName, setCustomerContactName] = useState('')
   const [customerContactPhone, setCustomerContactPhone] = useState('')
   const [vehiclePlateText, setVehiclePlateText] = useState('')
+  const [vehicleBrandText, setVehicleBrandText] = useState('')
+  const [vehicleModelText, setVehicleModelText] = useState('')
   const [km, setKm] = useState('')
   const [fuelLevel, setFuelLevel] = useState<number | null>(null)
   const [title, setTitle] = useState('')
@@ -114,6 +116,8 @@ export function CreateWorkOrderForm({
       setCustomerContactName('')
       setCustomerContactPhone('')
       setVehiclePlateText('')
+      setVehicleBrandText('')
+      setVehicleModelText('')
       setKm('')
       setFuelLevel(null)
       setTitle('')
@@ -160,6 +164,8 @@ export function CreateWorkOrderForm({
             customerContactName: customerId ? undefined : customerContactName.trim() || undefined,
             customerContactPhone: customerId ? undefined : customerContactPhone.trim() || undefined,
             vehiclePlateText: vehicleId ? undefined : vehiclePlateText.trim() || undefined,
+            vehicleBrandText: vehicleId ? undefined : vehicleBrandText.trim() || undefined,
+            vehicleModelText: vehicleId ? undefined : vehicleModelText.trim() || undefined,
             km: km ? Number(km) : undefined,
             fuelLevel: fuelLevel ?? undefined,
             notes: notes.trim() || undefined,
@@ -191,10 +197,12 @@ export function CreateWorkOrderForm({
 
         <div className="space-y-2">
           <p className="text-[13px] font-medium">Vehículo</p>
-          <WorkOrderVehiclePicker
+          <VehiclePicker
             vehicles={filteredVehicles}
             vehicleId={vehicleId || null}
             temporaryPlate={vehiclePlateText}
+            temporaryBrand={vehicleBrandText}
+            temporaryModel={vehicleModelText}
             onSelectVehicle={(id) => {
               setVehicleId(id ?? '')
               if (!id) return
@@ -204,6 +212,8 @@ export function CreateWorkOrderForm({
                 (customer) => customer.id === selected.customerId,
               )
               setVehiclePlateText('')
+              setVehicleBrandText('')
+              setVehicleModelText('')
               setCustomerId(selected.customerId)
               setCustomerContactName('')
               setCustomerContactPhone('')
@@ -212,6 +222,8 @@ export function CreateWorkOrderForm({
               }
             }}
             onTemporaryPlateChange={setVehiclePlateText}
+            onTemporaryBrandChange={setVehicleBrandText}
+            onTemporaryModelChange={setVehicleModelText}
             onCreateNew={openCreateVehicleFlow}
           />
         </div>
@@ -365,6 +377,8 @@ export function CreateWorkOrderForm({
             setVehicleId(vehicle.id)
             setCustomerId(vehicle.customerId)
             setVehiclePlateText('')
+            setVehicleBrandText('')
+            setVehicleModelText('')
             setCustomerContactName('')
             setCustomerContactPhone('')
             if (!signerNameManuallyEdited) {

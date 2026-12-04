@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label'
 import { FormModal } from '@/shared/ui/form-modal'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { AppointmentCustomerPicker } from '@/features/appointments/components/appointment-customer-picker'
-import { AppointmentVehiclePicker } from '@/features/appointments/components/appointment-vehicle-picker'
+import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
 import { buildAppointmentTitle, sumAppointmentJobMinutes } from '@/features/appointments/lib/appointment-display'
 import { VisitsEditor } from '@/features/planning/components/visits-editor'
 import { useVisitConflicts } from '@/features/planning/hooks/use-visit-conflicts'
@@ -101,6 +101,8 @@ export function AppointmentForm({
   const [customerContactName, setCustomerContactName] = useState('')
   const [customerContactPhone, setCustomerContactPhone] = useState('')
   const [vehiclePlateText, setVehiclePlateText] = useState('')
+  const [vehicleBrandText, setVehicleBrandText] = useState('')
+  const [vehicleModelText, setVehicleModelText] = useState('')
   const [notes, setNotes] = useState('')
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false)
 
@@ -146,6 +148,8 @@ export function AppointmentForm({
       setCustomerContactName(initialAppointment.customerContactName ?? '')
       setCustomerContactPhone(initialAppointment.customerContactPhone ?? '')
       setVehiclePlateText(initialAppointment.vehiclePlateText ?? '')
+      setVehicleBrandText(initialAppointment.vehicleBrandText ?? '')
+      setVehicleModelText(initialAppointment.vehicleModelText ?? '')
       setNotes(initialAppointment.notes ?? '')
       setHasAttemptedSubmit(false)
       return
@@ -161,6 +165,8 @@ export function AppointmentForm({
       setCustomerContactName('')
       setCustomerContactPhone('')
       setVehiclePlateText('')
+      setVehicleBrandText('')
+      setVehicleModelText('')
       setNotes(defaultNotes ?? '')
       setHasAttemptedSubmit(false)
     }
@@ -253,7 +259,9 @@ export function AppointmentForm({
     if (!nextVehicleId) return
     const selected = allVehicles.find((vehicle) => vehicle.id === nextVehicleId)
     if (selected) {
-      setVehiclePlateText(selected.plate)
+      setVehiclePlateText('')
+      setVehicleBrandText('')
+      setVehicleModelText('')
       setCustomerId(selected.customerId)
       setCustomerContactName('')
       setCustomerContactPhone('')
@@ -320,7 +328,14 @@ export function AppointmentForm({
             vehicleId: vehicleId || null,
             customerContactName: customerContactName.trim() || null,
             customerContactPhone: customerContactPhone.trim() || null,
-            vehiclePlateText: vehiclePlateText.trim().toUpperCase() || null,
+            // Con vehículo definitivo no se envían los datos temporales (el servidor los limpia).
+            ...(vehicleId
+              ? {}
+              : {
+                  vehiclePlateText: vehiclePlateText.trim().toUpperCase() || null,
+                  vehicleBrandText: vehicleBrandText.trim() || null,
+                  vehicleModelText: vehicleModelText.trim() || null,
+                }),
             notes: notes.trim() || null,
             jobs: normalizedJobs,
           }
@@ -353,12 +368,18 @@ export function AppointmentForm({
                   {validationErrors.vehicle}
                 </p>
               ) : null}
-              <AppointmentVehiclePicker
+              <VehiclePicker
                 vehicles={filteredVehicles}
-                vehicleId={vehicleId}
+                vehicleId={vehicleId || null}
                 temporaryPlate={vehiclePlateText}
+                temporaryBrand={vehicleBrandText}
+                temporaryModel={vehicleModelText}
+                placeholder="Seleccionar vehículo"
+                clearOptionLabel="Vehículo temporal"
                 onSelectVehicle={handleVehicleSelect}
                 onTemporaryPlateChange={setVehiclePlateText}
+                onTemporaryBrandChange={setVehicleBrandText}
+                onTemporaryModelChange={setVehicleModelText}
                 onCreateNew={openCreateVehicleFlow}
                 invalid={Boolean(hasAttemptedSubmit && validationErrors.vehicle)}
                 ariaDescribedBy={
@@ -512,7 +533,9 @@ export function AppointmentForm({
               prev.some((item) => item.id === createdVehicle.id) ? prev : [...prev, createdVehicle],
             )
             setVehicleId(createdVehicle.id)
-            setVehiclePlateText(createdVehicle.plate)
+            setVehiclePlateText('')
+            setVehicleBrandText('')
+            setVehicleModelText('')
             if (!customerId) {
               setCustomerId(createdVehicle.customerId)
             }

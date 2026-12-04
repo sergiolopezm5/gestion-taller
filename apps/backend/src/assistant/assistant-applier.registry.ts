@@ -330,12 +330,19 @@ export class AssistantApplierRegistry {
             throw new BadRequestException(
               'Falta el vehículo o la matrícula de la OT',
             );
-          pendingNotice = optionalText(action, 'customerContactName') ||
+          pendingNotice =
+            optionalText(action, 'customerContactName') ||
             optionalText(action, 'customerContactPhone')
-            ? 'Creada por voz: matrícula y contacto por confirmar.'
-            : 'Creada por voz: matrícula por confirmar.';
+              ? 'Creada por voz: matrícula y contacto por confirmar.'
+              : 'Creada por voz: matrícula por confirmar.';
           owner = {
             vehiclePlateText: plateText,
+            ...(optionalText(action, 'vehicleBrandText')
+              ? { vehicleBrandText: optionalText(action, 'vehicleBrandText')! }
+              : {}),
+            ...(optionalText(action, 'vehicleModelText')
+              ? { vehicleModelText: optionalText(action, 'vehicleModelText')! }
+              : {}),
             ...(optionalText(action, 'customerContactName')
               ? {
                   customerContactName: optionalText(

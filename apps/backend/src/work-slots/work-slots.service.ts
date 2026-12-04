@@ -1,3 +1,4 @@
+import { temporaryVehicleLabel } from '../common/utils/temporary-vehicle.util';
 import {
   BadRequestException,
   ConflictException,
@@ -131,6 +132,8 @@ export class WorkSlotsService implements OnModuleInit {
           estimatedMinutes: true,
           workedMinutes: true,
           vehiclePlateText: true,
+          vehicleBrandText: true,
+          vehicleModelText: true,
           customerContactName: true,
           vehicle: { select: { plate: true, brand: true, model: true } },
           customer: { select: { name: true } },
@@ -150,7 +153,9 @@ export class WorkSlotsService implements OnModuleInit {
         priority: wo.priority,
         promisedAt: wo.promisedAt,
         plate: wo.vehicle?.plate ?? wo.vehiclePlateText ?? null,
-        vehicleLabel: wo.vehicle ? [wo.vehicle.brand, wo.vehicle.model].filter(Boolean).join(' ') || null : null,
+        vehicleLabel: wo.vehicle
+          ? [wo.vehicle.brand, wo.vehicle.model].filter(Boolean).join(' ') || null
+          : temporaryVehicleLabel(wo.vehicleBrandText, wo.vehicleModelText),
         customerName: wo.customer?.name ?? wo.customerContactName ?? null,
         remainingMinutes: Math.max(0, wo.estimatedMinutes - wo.workedMinutes),
       })),

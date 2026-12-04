@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getCustomersRequest } from '@/features/customers/api/customers-api'
 import type { Customer } from '@/features/customers/model/types'
+import type { TemporaryVehicleValue } from '@/features/vehicles/lib/temporary-vehicle'
 import { getVehiclesRequest } from '@/features/vehicles/api/vehicles-api'
 import type { Vehicle } from '@/features/vehicles/model/types'
 import { useOptimisticWorkOrderPatch } from '@/features/workOrders/hooks/use-optimistic-work-order-patches'
@@ -44,6 +45,8 @@ export function useWorkOrderAssignment(
     order.customerContactPhone ?? '',
   )
   const [temporaryVehiclePlate, setTemporaryVehiclePlate] = useState(order.vehiclePlateText ?? '')
+  const [temporaryVehicleBrand, setTemporaryVehicleBrand] = useState(order.vehicleBrandText ?? '')
+  const [temporaryVehicleModel, setTemporaryVehicleModel] = useState(order.vehicleModelText ?? '')
   const [pendingDefinitiveAssignment, setPendingDefinitiveAssignment] =
     useState<PendingDefinitiveAssignment | null>(null)
   const [quickCreate, setQuickCreate] = useState<WorkOrderQuickCreateState>(null)
@@ -62,6 +65,14 @@ export function useWorkOrderAssignment(
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setTemporaryVehiclePlate(order.vehiclePlateText ?? '')
   }, [order.vehiclePlateText])
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTemporaryVehicleBrand(order.vehicleBrandText ?? '')
+  }, [order.vehicleBrandText])
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTemporaryVehicleModel(order.vehicleModelText ?? '')
+  }, [order.vehicleModelText])
 
   const customersQuery = useQuery({
     queryKey: queryKeys.customers(),
@@ -140,9 +151,13 @@ export function useWorkOrderAssignment(
 
     if (
       order.vehiclePlateText ||
+      order.vehicleBrandText ||
+      order.vehicleModelText ||
       order.customerContactName ||
       order.customerContactPhone ||
       temporaryVehiclePlate ||
+      temporaryVehicleBrand ||
+      temporaryVehicleModel ||
       temporaryCustomerName ||
       temporaryCustomerPhone
     ) {
@@ -166,8 +181,12 @@ export function useWorkOrderAssignment(
     })
   }
 
-  async function saveTemporaryVehicle(plate: string) {
-    await savePatch({ vehiclePlateText: plate.trim().toUpperCase() || null })
+  async function saveTemporaryVehicle({ plate, brand, model }: TemporaryVehicleValue) {
+    await savePatch({
+      vehiclePlateText: plate.trim().toUpperCase() || null,
+      vehicleBrandText: brand.trim() || null,
+      vehicleModelText: model.trim() || null,
+    })
   }
 
   function appendCustomerToCache(customer: Customer) {
@@ -198,6 +217,10 @@ export function useWorkOrderAssignment(
     setTemporaryCustomerPhone,
     temporaryVehiclePlate,
     setTemporaryVehiclePlate,
+    temporaryVehicleBrand,
+    setTemporaryVehicleBrand,
+    temporaryVehicleModel,
+    setTemporaryVehicleModel,
     pendingDefinitiveAssignment,
     setPendingDefinitiveAssignment,
     quickCreate,

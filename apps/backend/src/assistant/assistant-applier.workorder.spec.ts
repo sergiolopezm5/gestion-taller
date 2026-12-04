@@ -455,6 +455,29 @@ describe('applier CREATE_WORK_ORDER', () => {
     expect(db.wheres).toEqual([]); // sin ids del cliente que verificar: no consulta nada
   });
 
+  it('matrícula temporal con marca y modelo: los manda; con vehículo registrado, no', async () => {
+    const { db, registry, workOrders } = build();
+    await apply(registry, {
+      vehiclePlateText: '1234 XYZ',
+      vehicleBrandText: ' Seat ',
+      vehicleModelText: 'Ibiza',
+    });
+    expect(workOrders.create.mock.calls[0][1]).toMatchObject({
+      vehiclePlateText: '1234 XYZ',
+      vehicleBrandText: 'Seat',
+      vehicleModelText: 'Ibiza',
+    });
+    db.vehicles.push({ id: 'veh-1', tenantId: T1, customerId: 'c' });
+    await apply(registry, {
+      vehicleId: 'veh-1',
+      vehicleBrandText: 'Seat',
+      vehicleModelText: 'Ibiza',
+    });
+    const dto = workOrders.create.mock.calls[1][1];
+    expect(dto.vehicleBrandText).toBeUndefined();
+    expect(dto.vehicleModelText).toBeUndefined();
+  });
+
   it('matrícula temporal sin contacto: el aviso solo habla de la matrícula y conserva las notas dictadas', async () => {
     const { registry, workOrders } = build();
     await apply(registry, { vehiclePlateText: '1234 XYZ', notes: 'ruido' });

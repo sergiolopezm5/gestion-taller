@@ -1,4 +1,8 @@
-import { AppointmentStatus, EstimateSource, WorkOrderPriority } from '@prisma/client';
+import {
+  AppointmentStatus,
+  EstimateSource,
+  WorkOrderPriority,
+} from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -104,6 +108,16 @@ export class CreateAppointmentDto {
   @IsString()
   @MaxLength(20)
   vehiclePlateText?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  vehicleBrandText?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  vehicleModelText?: string | null;
 
   @IsOptional()
   @IsString()

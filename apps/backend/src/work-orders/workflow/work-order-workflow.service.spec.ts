@@ -111,3 +111,52 @@ describe('WorkOrderWorkflowService', () => {
     ]);
   });
 });
+
+describe('WorkOrderWorkflowService.toCard · vehículo temporal (T-0029)', () => {
+  const service = new WorkOrderWorkflowService({} as never, {} as never);
+  const order = (extra: object) =>
+    ({
+      id: 'wo-1',
+      internalNumber: 'OT-1',
+      title: null,
+      status: WorkOrderStatus.RECEIVED,
+      priority: WorkOrderPriority.NORMAL,
+      tags: [],
+      tagColors: {},
+      consent: null,
+      workOrderServiceLabors: [],
+      timeEntries: [],
+      stagingAssignments: [],
+      workSlots: [],
+      _count: { purchaseRequestLines: 0 },
+      customer: null,
+      vehicle: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      statusChangedAt: new Date(),
+      ...extra,
+    }) as never;
+
+  it('devuelve matrícula, marca y modelo temporales', () => {
+    const card = service.toCard(
+      order({ vehiclePlateText: '9999ZZZ', vehicleBrandText: 'Seat', vehicleModelText: 'Ibiza' }),
+      new Map(),
+      new Date(),
+    );
+    expect(card).toMatchObject({
+      vehiclePlateText: '9999ZZZ',
+      vehicleBrandText: 'Seat',
+      vehicleModelText: 'Ibiza',
+    });
+  });
+
+  it('sin marca ni modelo los devuelve null', () => {
+    const card = service.toCard(
+      order({ vehiclePlateText: '9999ZZZ', vehicleBrandText: null, vehicleModelText: null }),
+      new Map(),
+      new Date(),
+    );
+    expect(card.vehicleBrandText).toBeNull();
+    expect(card.vehicleModelText).toBeNull();
+  });
+});

@@ -9,8 +9,12 @@ export function cardPlate(card: Pick<WorkflowCardData, 'vehicle' | 'vehiclePlate
   return card.vehicle?.plate ?? card.vehiclePlateText ?? null
 }
 
-export function cardVehicle(card: Pick<WorkflowCardData, 'vehicle'>) {
-  return [card.vehicle?.brand, card.vehicle?.model].filter(Boolean).join(' ') || null
+export function cardVehicle(
+  card: Pick<WorkflowCardData, 'vehicle' | 'vehicleBrandText' | 'vehicleModelText'>,
+) {
+  const brand = card.vehicle ? card.vehicle.brand : card.vehicleBrandText
+  const model = card.vehicle ? card.vehicle.model : card.vehicleModelText
+  return [brand, model].filter(Boolean).join(' ') || null
 }
 
 export function cardCustomer(card: Pick<WorkflowCardData, 'customer' | 'customerContactName'>) {

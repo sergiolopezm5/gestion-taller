@@ -776,6 +776,8 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       'refreshSlots',
       'vehicleId',
       'vehiclePlateText',
+      'vehicleBrandText',
+      'vehicleModelText',
       'customerContactName',
       'customerContactPhone',
       'jobs',
@@ -784,6 +786,13 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     if (patch.vehicleId !== undefined && patch.vehiclePlateText !== undefined)
       throw new BadRequestException(
         'Indica el vehículo o una matrícula temporal, no las dos cosas',
+      );
+    if (
+      patch.vehicleId !== undefined &&
+      (patch.vehicleBrandText?.trim() || patch.vehicleModelText?.trim())
+    )
+      throw new BadRequestException(
+        'Con un vehículo del taller no se pueden indicar marca o modelo temporales',
       );
     if (patch.slotId !== undefined && patch.startAt !== undefined)
       throw new BadRequestException(
@@ -854,6 +863,19 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
         patch.vehicleId !== undefined
           ? undefined
           : (patch.vehiclePlateText ?? str(prev.vehiclePlateText)),
+      // Marca y modelo borrados a mano (`vehicleEdited`) no vuelven a salir del dictado.
+      vehicleBrandText:
+        patch.vehicleId !== undefined
+          ? undefined
+          : (patch.vehicleBrandText ??
+            text(prev.vehicleBrandText) ??
+            (prev.vehicleEdited === true ? '' : undefined)),
+      vehicleModelText:
+        patch.vehicleId !== undefined
+          ? undefined
+          : (patch.vehicleModelText ??
+            text(prev.vehicleModelText) ??
+            (prev.vehicleEdited === true ? '' : undefined)),
       customerContactName:
         patch.customerContactName ??
         text(prev.customerContactName) ??
@@ -905,6 +927,8 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       id: string;
       vehicleId: string | null;
       vehiclePlateText: string | null;
+      vehicleBrandText: string | null;
+      vehicleModelText: string | null;
     } | null = null;
     if (opts.contextWorkOrderId) {
       const wo = await this.prisma.workOrder.findFirst({
@@ -915,6 +939,8 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
           invoicedAt: true,
           vehicleId: true,
           vehiclePlateText: true,
+          vehicleBrandText: true,
+          vehicleModelText: true,
         },
       });
       if (!wo) return this.blocked('La orden de trabajo ya no existe');
@@ -928,9 +954,12 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     }
 
     // Cita de continuación: sin matrícula dictada ni corregida, el vehículo es el de la OT.
+    let ownerInput: CreateAppointmentInput = input;
     const ownerOverrides: OwnerOverrides = {
       vehicleId: overrides.vehicleId,
       vehiclePlateText: overrides.vehiclePlateText,
+      vehicleBrandText: overrides.vehicleBrandText,
+      vehicleModelText: overrides.vehicleModelText,
       customerContactName: overrides.customerContactName,
       customerContactPhone: overrides.customerContactPhone,
     };
@@ -942,13 +971,26 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       !input.digitsHint
     ) {
       if (workOrder.vehicleId) ownerOverrides.vehicleId = workOrder.vehicleId;
-      else if (workOrder.vehiclePlateText)
+      else if (workOrder.vehiclePlateText) {
         ownerOverrides.vehiclePlateText = workOrder.vehiclePlateText;
+        // La cita de seguimiento hereda también marca y modelo del temporal de la OT.
+        if (
+          !input.vehicle &&
+          (workOrder.vehicleBrandText || workOrder.vehicleModelText)
+        )
+          ownerInput = {
+            ...input,
+            vehicle: {
+              brand: workOrder.vehicleBrandText,
+              model: workOrder.vehicleModelText,
+            },
+          };
+      }
     }
     const owner = await resolveOwner(
       this.prisma,
       tenantId,
-      input,
+      ownerInput,
       ownerOverrides,
       'cita',
     );

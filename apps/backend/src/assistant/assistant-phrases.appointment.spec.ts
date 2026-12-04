@@ -74,6 +74,8 @@ describe('Frases de citas (LLM simulado)', () => {
         expect(a.doubts.map((d) => `${d.field}:${d.kind}`)).toContain(
           p.expect.doubt,
         );
+      for (const k of p.expect.absent ?? [])
+        expect(a.resolved).not.toHaveProperty(k);
       if (p.expect.warning) expect(a.warnings.length).toBeGreaterThan(0);
       if (p.expect.blockedReason)
         expect(a.blockedReason).toBe(p.expect.blockedReason);

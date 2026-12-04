@@ -19,7 +19,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { WorkOrderStatusBadge } from '@/features/workOrders/components/work-order-status-badge'
-import { getWorkOrderCustomerName, getWorkOrderVehiclePlate } from '@/features/workOrders/lib/work-order-display'
+import {
+  getWorkOrderCustomerName,
+  getWorkOrderVehicleBrandModel,
+  getWorkOrderVehiclePlate,
+} from '@/features/workOrders/lib/work-order-display'
 import type { WorkOrderListItem, WorkOrderStatus } from '@/features/workOrders/model/types'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { EmptyState } from '@/shared/ui/states'
@@ -51,7 +55,7 @@ function formatDate(value?: string | null) {
 function vehicleLabel(order: WorkOrderListItem) {
   const plate = getWorkOrderVehiclePlate(order)
   if (!plate) return '—'
-  const extra = [order.vehicle?.brand, order.vehicle?.model].filter(Boolean).join(' ')
+  const extra = getWorkOrderVehicleBrandModel(order)
   return extra ? `${plate} · ${extra}` : plate
 }
 
@@ -191,8 +195,7 @@ export function DocumentsWorkOrdersList({
         item.invoiceNumber ?? '',
         getWorkOrderCustomerName(item) ?? '',
         getWorkOrderVehiclePlate(item) ?? '',
-        item.vehicle?.brand ?? '',
-        item.vehicle?.model ?? '',
+        getWorkOrderVehicleBrandModel(item),
       ]
         .join(' ')
         .toLowerCase()

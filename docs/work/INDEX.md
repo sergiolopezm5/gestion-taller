@@ -23,7 +23,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0023 | 2026-12-02 | F5 | E-02 | feature | P2 | Backend: crear cita por voz | hecho | `F5-features/E-02-asistente-voz/T-0023-backend-cita-voz/` |
 | T-0022 | 2026-12-02 | F5 | E-02 | feature | P1 | Paridad del asistente con el modo manual (back y front); bug de unidades primero | hecho | `F5-features/E-02-asistente-voz/T-0022-paridad-modo-manual/` |
 | T-0021 | 2026-12-01 | F4 | — | security | P1 | HTTPS en el taller, con cabeceras de seguridad y CORS estricto (SEC-06) | hecho | `F4-lanzamiento/T-0021-https-taller/` |
-| T-0020 | 2026-12-01 | F5 | E-02 | feature | P2 | Seguridad y regresión del asistente de voz | borrador | `F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/` |
+| T-0020 | 2026-12-01 | F5 | E-02 | feature | P2 | Seguridad y regresión del asistente de voz | preparado | `F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/` |
 | T-0019b | 2026-12-01 | F5 | E-02 | feature | P2 | Frontend: acciones con IA y bandeja | hecho | `F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/` |
 | T-0019a | 2026-12-01 | F5 | E-02 | feature | P2 | Frontend: grabadora, borrador y fichajes | hecho | `F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/` |
 | T-0018b | 2026-12-01 | F5 | E-02 | feature | P2 | Backend: IA, voz a texto y plan | hecho | `F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/` |

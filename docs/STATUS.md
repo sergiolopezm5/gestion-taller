@@ -12,7 +12,7 @@
 ## Siguiente (por orden)
 
 1. Urgente, P2 en producción: hotfix SEC-22 (`server.cjs` del taller se cae con URI malformada): T-0011 preparada (`/ejecutar T-0011`, rama desde `main`)
-2. **Prioridad (D-090): épica E-02** (F5, P2): **T-0020** (seguridad y regresión, borrador: `/nuevo-prompt T-0020` antes de `/ejecutar`). Requisito en producción: **T-0021 hecha** (HTTPS del taller, D-168 a D-176): **activar TLS en el VPS** (`deployment-vps.md` §10, con staging y redirect off primero) y probar el asistente en móvil; sin HTTPS, Chrome Android y Safari iOS quedan sin probar
+2. **Prioridad (D-090): épica E-02** (F5, P2): **T-0020** (seguridad y regresión, preparada: `/ejecutar T-0020`). Requisito en producción: **T-0021 hecha** (HTTPS del taller, D-168 a D-176): **activar TLS en el VPS** (`deployment-vps.md` §10, con staging y redirect off primero) y probar el asistente en móvil; sin HTTPS, Chrome Android y Safari iOS quedan sin probar
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 2c. Bug fuera de E-02 (P2, borrador): T-0026, RECEPTIONIST y ADMINISTRATION no leen clientes ni vehículos (`/nuevo-prompt T-0026`).

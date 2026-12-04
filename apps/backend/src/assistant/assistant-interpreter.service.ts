@@ -55,11 +55,15 @@ export interface InterpretOptions {
 }
 
 const FAILURE_NOTICE: Partial<Record<AiErrorKind, string>> = {
-  AUTH: 'La clave de la IA del taller no es válida',
-  QUOTA: 'Se agotó la cuota de la IA; inténtalo más tarde',
-  TIMEOUT: 'La IA tardó demasiado',
-  NETWORK: 'No se pudo contactar con la IA',
-  BAD_RESPONSE: 'La IA no devolvió una respuesta que se pueda usar',
+  AUTH: 'La clave de la IA que interpreta la frase no es válida',
+  QUOTA:
+    'Se agotó la cuota de la IA que interpreta la frase; inténtalo más tarde',
+  TIMEOUT: 'La IA que interpreta la frase tardó demasiado',
+  NETWORK: 'No se pudo contactar con la IA que interpreta la frase',
+  UNAVAILABLE:
+    'La IA que interpreta la frase no está disponible ahora mismo (servicio saturado). Inténtalo en un momento o cambia de proveedor en Ajustes',
+  BAD_RESPONSE:
+    'La IA que interpreta la frase no devolvió una respuesta que se pueda usar',
 };
 
 function failureNotice(error: unknown): string {

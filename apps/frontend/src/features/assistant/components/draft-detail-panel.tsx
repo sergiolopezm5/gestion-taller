@@ -7,12 +7,15 @@ import { RejectDraftModal } from '@/features/assistant/components/reject-draft-m
 import { useApproveDraft, useDiscardDraft, useRejectDraft } from '@/features/assistant/hooks/use-assistant'
 import { useDraftEditor } from '@/features/assistant/hooks/use-draft-editor'
 import { assistantErrorMessage } from '@/features/assistant/lib/assistant-errors'
+import { appliedToast } from '@/features/assistant/lib/applied-summary'
 import { authorRoleLabel, canApprove } from '@/features/assistant/lib/draft-summary'
 import type { AssistantDraft } from '@/features/assistant/model/types'
+import { useCapacityResources } from '@/features/planning/hooks/use-planning'
 import { formatRelativeDateTime } from '@/shared/lib/date-time'
 import { SidePanel } from '@/shared/ui/side-panel'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { useToast } from '@/shared/ui/use-toast'
 
 /**
  * Detalle de un borrador de la bandeja. En «Por aprobar» un administrador corrige las tarjetas
@@ -40,6 +43,8 @@ export function DraftDetailPanel({
   const reject = useRejectDraft()
   const discard = useDiscardDraft()
   const { confirm } = useAppAlert()
+  const toast = useToast()
+  const timeZone = useCapacityResources().data?.timeZone
 
   const editor = useDraftEditor({
     // Las respuestas de PATCH/aprobar no traen el nombre del autor (solo la lista y el detalle): se conserva.
@@ -50,7 +55,10 @@ export function DraftDetailPanel({
 
   async function handleApprove() {
     const result = await editor.run(() => approve.mutateAsync(draft.id), draft.id)
-    if (result?.status === 'APPLIED') onFinished('Aprobada y aplicada.')
+    if (result?.status === 'APPLIED') {
+      toast(appliedToast(result, timeZone) ?? { title: 'Aprobada y aplicada', tone: 'success' })
+      onClose()
+    }
   }
 
   async function handleReject(reason: string | undefined) {

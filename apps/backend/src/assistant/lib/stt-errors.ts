@@ -23,6 +23,8 @@ export const STT_ERROR_MESSAGES: Record<AiErrorKind, string> = {
   EMPTY: 'No se ha entendido nada; repite o escribe',
   CONFIG:
     'Falta o no es válida la configuración de voz a texto (clave o modelo). Revísala en Ajustes > Asistente',
+  UNAVAILABLE:
+    'El servicio de voz a texto no está disponible ahora mismo (saturado). Inténtalo en un momento, escribe la orden o cambia de proveedor en Ajustes',
   BAD_RESPONSE: 'El proveedor de voz a texto no devolvió una respuesta válida',
 };
 
@@ -37,6 +39,7 @@ export function sttHttpException(kind: AiErrorKind): HttpException {
       return new BadGatewayException(message);
     case 'QUOTA':
     case 'NETWORK':
+    case 'UNAVAILABLE':
       return new ServiceUnavailableException(message);
     case 'TIMEOUT':
       return new GatewayTimeoutException(message);

@@ -68,3 +68,27 @@ describe('AiSettingsService.providerFor', () => {
     expect(spy.mock.calls[0][0].temperature).toBe(0.2);
   });
 });
+
+describe('AiSettingsService.test («Probar»)', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('con un 503 hace un solo intento y devuelve el mensaje clasificado', async () => {
+    const service = new AiSettingsService({} as never, {} as never);
+    jest.spyOn(service, 'resolve').mockResolvedValue({
+      provider: 'GEMINI',
+      apiKey: 'K',
+      model: 'm',
+    });
+    const fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockImplementation(() =>
+        Promise.resolve(new Response('SECRETO', { status: 503 })),
+      );
+    const out = await service.test('tenant-1');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(out).toEqual({
+      ok: false,
+      message: 'La IA no está disponible ahora mismo (servicio saturado)',
+    });
+  });
+});

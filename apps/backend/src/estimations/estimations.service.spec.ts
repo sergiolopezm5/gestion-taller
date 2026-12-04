@@ -69,6 +69,29 @@ describe('EstimationsService', () => {
     expect(sent.references[0]).toMatchObject({ medianMinutes: 45, cases: 5 });
   });
 
+  it('passes aiBudgetMs to the provider config and keeps the default config otherwise', async () => {
+    provider.estimate.mockResolvedValue([
+      {
+        id: 'j1',
+        minutes: 300,
+        confidence: 'medium',
+        requiresBay: true,
+        assumptions: '',
+      },
+    ]);
+
+    await service.estimate('tenant-1', request, { aiBudgetMs: 12_000 });
+    expect(provider.estimate.mock.calls[0][1]).toMatchObject({
+      apiKey: 'k',
+      budgetMs: 12_000,
+    });
+
+    provider.estimate.mockClear();
+    await service.estimate('tenant-1', request);
+    expect(provider.estimate.mock.calls[0][1].budgetMs).toBeUndefined();
+  });
+
+
   it('reuses cached AI answers instead of calling the provider again', async () => {
     prismaMock.jobEstimate.findMany.mockImplementation(({ where }: any) =>
       Promise.resolve(

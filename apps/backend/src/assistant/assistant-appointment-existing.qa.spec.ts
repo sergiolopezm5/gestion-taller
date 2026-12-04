@@ -1361,7 +1361,7 @@ describe('ADD_APPOINTMENT_JOBS · payload a AppointmentsService.update', () => {
     ]);
   });
 
-  it('mezcla: unos con minutos y otros sin estimación → duda solo del que falta; PATCH la resuelve y conserva el dictado', async () => {
+  it('mezcla: unos con minutos y otros sin estimación → el que falta queda en 60 min por defecto; PATCH lo cambia y conserva el dictado', async () => {
     const h = buildHarness({
       appointments: true,
       completion: addJobs([
@@ -1375,8 +1375,14 @@ describe('ADD_APPOINTMENT_JOBS · payload a AppointmentsService.update', () => {
     });
     const created = await h.service.create(T, R, { text: TEXT });
     const a = created.actions[0];
-    expect(a.status).toBe('NEEDS_INPUT');
-    expect(a.doubts.map((d) => d.field)).toEqual(['jobs[1].estimatedMinutes']);
+    expect(a.status).toBe('READY');
+    expect(a.doubts).toEqual([]);
+    expect(
+      (a.resolved.jobs as any[]).map((j) => [j.minutes, j.source]),
+    ).toEqual([
+      [45, 'DICTATED'],
+      [60, 'DEFAULT'],
+    ]);
     h.estimations!.estimate.mockClear();
     const fixed = await patch(h, created.id, created.revision, {
       jobs: [
@@ -1395,7 +1401,7 @@ describe('ADD_APPOINTMENT_JOBS · payload a AppointmentsService.update', () => {
     ).toEqual([30, 45, 15]);
   });
 
-  it('confirmar con una duda de minutos sin resolver → 400 y no se escribe', async () => {
+  it('confirmar con el tiempo por defecto (estimador caído) escribe los 60 min como MANUAL', async () => {
     const h = buildHarness({
       appointments: true,
       completion: addJobs([{ name: 'cosa rara' }]),
@@ -1405,10 +1411,12 @@ describe('ADD_APPOINTMENT_JOBS · payload a AppointmentsService.update', () => {
       jobs: [{ key: 'j0', name: 'cosa rara', suggestion: null }],
     });
     const created = await h.service.create(T, R, { text: TEXT });
-    await expect(h.service.confirm(T, R, created.id)).rejects.toThrow(
-      'dudas por resolver',
-    );
-    expectNoWrites(h);
+    await h.service.confirm(T, R, created.id);
+    const jobs = h.appointments!.update.mock.calls[0][2].jobs;
+    expect(jobs[jobs.length - 1]).toMatchObject({
+      durationMinutes: 60,
+      estimateSource: 'MANUAL',
+    });
   });
 
   it('PATCH jobs inválidos (vacío, cero minutos) → 400 con el DTO real', async () => {

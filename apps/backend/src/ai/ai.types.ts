@@ -3,12 +3,17 @@ export type AiProviderConfig = {
   model: string;
   baseUrl?: string | null;
   timeoutMs?: number;
+  /** Intentos máximos por petición (por defecto 4). «Probar» usa 1. */
+  maxAttempts?: number;
+  /** Presupuesto total de tiempo, esperas incluidas (por defecto 30 s). */
+  budgetMs?: number;
 };
 
 export type AiErrorKind =
   | 'AUTH'
   | 'QUOTA'
   | 'TIMEOUT'
+  | 'UNAVAILABLE'
   | 'BAD_RESPONSE'
   | 'NETWORK'
   | 'CONFIG'
@@ -20,6 +25,12 @@ export class AiProviderError extends Error {
   constructor(
     message: string,
     readonly kind: AiErrorKind,
+    /** Estado HTTP, si el fallo vino de una respuesta. */
+    readonly status?: number,
+    /** Retry-After del proveedor, en ms. */
+    readonly retryAfterMs?: number,
+    /** Intentos realizados cuando se agotó el reintento. */
+    public attempts?: number,
   ) {
     super(message);
   }

@@ -271,10 +271,10 @@ describe('AssistantInterpreterService', () => {
 
   describe('fallo del LLM', () => {
     it.each([
-      ['TIMEOUT', /tardó demasiado/],
-      ['AUTH', /clave de la IA/],
-      ['QUOTA', /cuota/],
-      ['NETWORK', /No se pudo contactar/],
+      ['TIMEOUT', /La IA que interpreta la frase tardó demasiado/],
+      ['AUTH', /clave de la IA que interpreta la frase/],
+      ['QUOTA', /cuota de la IA que interpreta la frase/],
+      ['NETWORK', /No se pudo contactar con la IA que interpreta la frase/],
     ] as const)(
       '%s → borrador sin acciones, con la transcripción y un aviso en español',
       async (kind, expected) => {
@@ -292,6 +292,18 @@ describe('AssistantInterpreterService', () => {
         expect(out.notUnderstood).toEqual(['una hora de mano de obra']);
       },
     );
+
+    it('UNAVAILABLE (IA saturada) → aviso que nombra a la IA que interpreta la frase', async () => {
+      const { service } = build({
+        completion: new AiProviderError('503 interno', 'UNAVAILABLE'),
+      });
+      const out = await service.interpret(TENANT, 'una hora de mano de obra');
+      expect(out.actions).toEqual([]);
+      expect(out.notice).toBe(
+        'La IA que interpreta la frase no está disponible ahora mismo (servicio saturado). Inténtalo en un momento o cambia de proveedor en Ajustes. Puedes editar el texto y volver a intentarlo.',
+      );
+      expect(out.notice).not.toMatch(/503/);
+    });
 
     it('una respuesta que no es JSON nunca se devuelve cruda', async () => {
       const { service } = build({

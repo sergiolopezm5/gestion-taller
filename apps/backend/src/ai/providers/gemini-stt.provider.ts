@@ -6,7 +6,7 @@ import {
   SttOptions,
   STT_DEFAULT_MODELS,
 } from '../ai.types';
-import { errorForStatus, fetchWithTimeout } from '../lib/http';
+import { requestAi } from '../lib/http';
 import { geminiEndpoint, geminiText } from './gemini.provider';
 
 /** Voz a texto con Gemini: el audio va inline y se pide una transcripción literal. */
@@ -28,9 +28,10 @@ export class GeminiSttProvider implements SpeechToTextProvider {
     ]
       .filter(Boolean)
       .join(' ');
-    const response = await fetchWithTimeout(
-      geminiEndpoint(config.model || STT_DEFAULT_MODELS.GEMINI),
-      {
+    return requestAi({
+      url: geminiEndpoint(config.model || STT_DEFAULT_MODELS.GEMINI),
+      label: this.name,
+      init: {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -54,14 +55,16 @@ export class GeminiSttProvider implements SpeechToTextProvider {
           generationConfig: { temperature: 0 },
         }),
       },
-      config.timeoutMs ?? 20_000,
-    );
-    const body = await response.text();
-    if (!response.ok)
-      throw errorForStatus(response.status, body, { badRequestIsAudio: true });
-    const text = geminiText(body).trim();
-    if (!text)
-      throw new AiProviderError('No se ha entendido el audio', 'EMPTY');
-    return { text };
+      timeoutMs: config.timeoutMs,
+      maxAttempts: config.maxAttempts,
+      budgetMs: config.budgetMs,
+      errorOptions: { badRequestIsAudio: true },
+      read: (body) => {
+        const text = geminiText(body).trim();
+        if (!text)
+          throw new AiProviderError('No se ha entendido el audio', 'EMPTY');
+        return { text };
+      },
+    });
   }
 }

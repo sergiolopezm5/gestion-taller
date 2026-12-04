@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type UIEvent } from 'react'
+import { useEffect, useState, type ReactNode, type UIEvent } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,6 +15,9 @@ import { cn } from '@/lib/utils'
 
 const COMPACT_SNAP = 0.45
 const EXPANDED_SNAP = 1
+/** Hueco mínimo para el primer pintado (antes de medir el pie) y aire entre el contenido y el pie. */
+const FOOTER_FLOOR = '5.5rem'
+const FOOTER_GAP = '1rem'
 
 export function AdaptiveDrawer({
   open,
@@ -41,7 +44,9 @@ export function AdaptiveDrawer({
   const [activeSnapPoint, setActiveSnapPoint] = useState<number | string | null>(initialPoint)
   const [footerHeight, setFooterHeight] = useState(0)
   const [keyboardInset, setKeyboardInset] = useState(0)
-  const footerRef = useRef<HTMLDivElement>(null)
+  // Estado y no `useRef`: el pie vive en un portal que se monta después del primer render, y solo
+  // un callback ref nos avisa cuando el nodo existe para engancharle el ResizeObserver.
+  const [footerNode, setFooterNode] = useState<HTMLDivElement | null>(null)
   const hasFooter = footer != null
 
   useEffect(() => {
@@ -52,20 +57,17 @@ export function AdaptiveDrawer({
   }, [initialPoint, open])
 
   useEffect(() => {
-    const footerElement = footerRef.current
-    if (!open || !hasFooter || !footerElement || typeof ResizeObserver === 'undefined') {
-      return
-    }
+    if (!footerNode || typeof ResizeObserver === 'undefined') return
 
     const updateFooterHeight = () => {
-      setFooterHeight(Math.ceil(footerElement.getBoundingClientRect().height))
+      setFooterHeight(Math.ceil(footerNode.getBoundingClientRect().height))
     }
     const observer = new ResizeObserver(updateFooterHeight)
-    observer.observe(footerElement)
+    observer.observe(footerNode)
     updateFooterHeight()
 
     return () => observer.disconnect()
-  }, [hasFooter, open])
+  }, [footerNode])
 
   useEffect(() => {
     if (!open || typeof window === 'undefined' || !window.visualViewport) {
@@ -101,6 +103,8 @@ export function AdaptiveDrawer({
     }
   }
 
+  const bottomClearance = `calc(max(${footerHeight}px, ${FOOTER_FLOOR}) + ${keyboardInset}px + ${FOOTER_GAP})`
+
   async function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
       onOpenChange(true)
@@ -115,7 +119,7 @@ export function AdaptiveDrawer({
     // viewport bottom across snap points. Vaul/Radix would treat a tap on it as an
     // "interact outside" and dismiss the drawer, so we cancel that for footer taps.
     const target = event.target
-    if (target instanceof Node && footerRef.current?.contains(target)) {
+    if (target instanceof Node && footerNode?.contains(target)) {
       event.preventDefault()
     }
   }
@@ -159,10 +163,10 @@ export function AdaptiveDrawer({
           style={
             hasFooter
               ? {
-                  // A fixed-height floor guards against a racy/zero ResizeObserver measurement so the
-                  // last field always clears the fixed footer; the measured height takes over when larger.
-                  paddingBottom: `calc(max(${footerHeight}px, 5.5rem) + 0.75rem)`,
-                  scrollPaddingBottom: `calc(max(${footerHeight}px, 5.5rem) + 0.75rem)`,
+                  // La altura medida del pie ya incluye el área segura; se suma el teclado (el pie
+                  // sube con él) y un margen. El mínimo solo cubre el primer pintado, antes de medir.
+                  paddingBottom: bottomClearance,
+                  scrollPaddingBottom: bottomClearance,
                 }
               : undefined
           }
@@ -174,7 +178,7 @@ export function AdaptiveDrawer({
       {hasFooter ? (
         <DrawerPortal>
           <DrawerFooter
-            ref={footerRef}
+            ref={setFooterNode}
             // pointer-events-auto is required: a modal Radix dialog sets pointer-events:none
             // on everything outside Content, which would otherwise swallow taps on the footer.
             className="pointer-events-auto fixed inset-x-0 z-[60] w-full"

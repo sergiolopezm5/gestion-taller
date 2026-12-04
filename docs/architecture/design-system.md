@@ -28,6 +28,7 @@ Objetivo: **toda la app se ve y se comporta igual**. Esta es la norma; el códig
 | Formulario / alta / edición | `FormModal` (Drawer en móvil, Dialog en escritorio; footer Cancelar/Guardar; `errorMessage`) | 41 usos |
 | Panel lateral / detalle flotante | `AdaptiveDrawer`; panel sin formulario: `SidePanel` (`shared/ui/side-panel.tsx`; AdaptiveDrawer en móvil, Sheet en escritorio) | work-order detail; asistente |
 | Confirmación / aviso | `useAppAlert().confirm/alert` (tonos info/warning/danger/success) | — |
+| Aviso no invasivo (se va solo) | `useToast()` de `shared/ui/use-toast.ts`: `toast({ title, tone: 'success' \| 'info', action?: { label, to } })`. `ToastProvider` (`shared/ui/toast.tsx`, sobre `@radix-ui/react-toast`) está montado en `private-layout`; dura 4 s, `aria-live` polite, con botón de cerrar. Para confirmar un resultado sin cortar el flujo; los errores y las decisiones siguen en `useAppAlert` o en línea | `features/assistant/hooks/use-assistant-flow.ts` |
 | Carga / vacío / error | `LoadingState` / `EmptyState` / `ErrorState` de `shared/ui/states.tsx` | — |
 | Selector buscable con alta | `EntityPicker` | — |
 | Duración | `DurationInput` | — |
@@ -45,7 +46,7 @@ Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg
 
 ## Componentes que faltan (crear antes de migrar)
 
-`StatusBadge` (tonos neutral/info/success/warning/danger sobre tokens) · `DataList` (tarjetas móvil / tabla escritorio) · `FormField` (Label + control + error) · `SectionHeader` · escala tipográfica (`text-2xs`) · sistema de toast (decidir).
+`StatusBadge` (tonos neutral/info/success/warning/danger sobre tokens) · `DataList` (tarjetas móvil / tabla escritorio) · `FormField` (Label + control + error) · `SectionHeader` · escala tipográfica (`text-2xs`).
 
 ## Deuda medida (2026-11-23) — reducir, nunca aumentar
 

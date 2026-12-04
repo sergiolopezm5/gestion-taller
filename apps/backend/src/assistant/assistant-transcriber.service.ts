@@ -138,6 +138,7 @@ export class AssistantTranscriberService {
           apiKey: stt.apiKey,
           model: stt.model ?? '',
           timeoutMs: STT_TIMEOUT_MS,
+          maxAttempts: 1,
         },
       );
     } catch (error) {

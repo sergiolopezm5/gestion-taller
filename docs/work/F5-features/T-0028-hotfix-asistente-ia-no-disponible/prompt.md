@@ -5,7 +5,7 @@ fase: F5-features
 tipo: bug
 feature: F-VOICE
 prioridad: P1
-estado: preparado
+estado: hecho
 creado: 2026-12-04
 epica: —
 lanzar:

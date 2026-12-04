@@ -4,13 +4,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { MinutesField } from '@/features/assistant/components/minutes-field'
-import { LIMITS, validateJobs, type JobView } from '@/features/assistant/lib/draft-edits'
+import { LIMITS, isDefaultTime, validateJobs, type JobView } from '@/features/assistant/lib/draft-edits'
 import type { PatchJob } from '@/features/assistant/model/types'
+import { formatMinutes } from '@/shared/lib/format'
 
 interface Row {
   id: number
   name: string
   estimatedMinutes: number | null
+  source?: string | null
 }
 
 /**
@@ -114,8 +116,11 @@ export function JobsEditor({
             label={`Tiempo del trabajo ${index + 1}`}
             value={row.estimatedMinutes}
             disabled={disabled}
-            onCommit={(minutes) => update(row.id, { estimatedMinutes: minutes })}
+            onCommit={(minutes) => update(row.id, { estimatedMinutes: minutes, source: null })}
           />
+          {isDefaultTime(row) && row.estimatedMinutes !== null ? (
+            <p className="text-xs text-muted-foreground">{formatMinutes(row.estimatedMinutes)} · por defecto. Cámbialo si no es lo habitual.</p>
+          ) : null}
         </div>
       ))}
       {rows.length === 0 && minJobs === 0 ? (

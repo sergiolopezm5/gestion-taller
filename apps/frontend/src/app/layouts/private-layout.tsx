@@ -6,6 +6,7 @@ import { MobileBottomNav } from '@/shared/ui/app-shell/mobile-bottom-nav'
 import { MobileCreateActionsProvider } from '@/shared/ui/app-shell/mobile-create-actions'
 import { MobileDetailTopbarProvider } from '@/shared/ui/app-shell/mobile-detail-topbar'
 import { AssistantProvider } from '@/features/assistant/components/assistant-provider'
+import { ToastProvider } from '@/shared/ui/toast'
 import { Topbar } from '@/shared/ui/app-shell/topbar'
 import { useCreateIntentGuard } from '@/shared/hooks/use-create-intent'
 import { useMyActiveTimeEntry } from '@/features/timeEntries/hooks/use-my-active-time-entry'
@@ -24,48 +25,50 @@ export function PrivateLayout() {
   }, [location.pathname, location.search])
 
   return (
-    <AssistantProvider>
-      <MobileCreateActionsProvider>
-        <MobileDetailTopbarProvider>
-          <div className="flex h-dvh min-h-0 min-w-0 overflow-hidden bg-background text-foreground">
-            <DesktopSidebar
-              collapsed={collapsed}
-              onToggle={() => setCollapsed((prev) => !prev)}
-              userRole={user?.role}
-              hasActiveTimer={Boolean(activeEntry)}
-            />
-            <MobileSidebar
-              open={mobileOpen}
-              onOpenChange={setMobileOpen}
-              userRole={user?.role}
-              hasActiveTimer={Boolean(activeEntry)}
-            />
-
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-              <Topbar
-                pathname={location.pathname}
-                token={token}
-                user={user}
-                onOpenMobileMenu={() => setMobileOpen(true)}
-                onLogout={logout}
+    <ToastProvider>
+      <AssistantProvider>
+        <MobileCreateActionsProvider>
+          <MobileDetailTopbarProvider>
+            <div className="flex h-dvh min-h-0 min-w-0 overflow-hidden bg-background text-foreground">
+              <DesktopSidebar
+                collapsed={collapsed}
+                onToggle={() => setCollapsed((prev) => !prev)}
+                userRole={user?.role}
+                hasActiveTimer={Boolean(activeEntry)}
+              />
+              <MobileSidebar
+                open={mobileOpen}
+                onOpenChange={setMobileOpen}
+                userRole={user?.role}
+                hasActiveTimer={Boolean(activeEntry)}
               />
 
-              <main
-                ref={scrollContainerRef}
-                className="mobile-app-content min-h-0 min-w-0 flex-1 overflow-y-auto md:pb-0"
-              >
-                <Outlet />
-              </main>
-            </div>
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                <Topbar
+                  pathname={location.pathname}
+                  token={token}
+                  user={user}
+                  onOpenMobileMenu={() => setMobileOpen(true)}
+                  onLogout={logout}
+                />
 
-            <MobileBottomNav
-              userRole={user?.role}
-              onOpenMenu={() => setMobileOpen(true)}
-              hasActiveTimer={Boolean(activeEntry)}
-            />
-          </div>
-        </MobileDetailTopbarProvider>
-      </MobileCreateActionsProvider>
-    </AssistantProvider>
+                <main
+                  ref={scrollContainerRef}
+                  className="mobile-app-content min-h-0 min-w-0 flex-1 overflow-y-auto md:pb-0"
+                >
+                  <Outlet />
+                </main>
+              </div>
+
+              <MobileBottomNav
+                userRole={user?.role}
+                onOpenMenu={() => setMobileOpen(true)}
+                hasActiveTimer={Boolean(activeEntry)}
+              />
+            </div>
+          </MobileDetailTopbarProvider>
+        </MobileCreateActionsProvider>
+      </AssistantProvider>
+    </ToastProvider>
   )
 }

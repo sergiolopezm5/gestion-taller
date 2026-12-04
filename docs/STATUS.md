@@ -2,7 +2,7 @@
 
 > Estado vivo, máximo 60 líneas: lo antiguo pasa a `work/INDEX.md` o se borra. Lo actualiza el cierre de cada tarea. Las decisiones están en `decisions/LOG.md` y los cambios en `/CHANGELOG.md`.
 
-**Actualizado:** 2026-12-04 · **Último tag:** v0.3.3 (2026-12-04, hotfix SEC-22; v0.3.1 a v0.3.3 pendientes de desplegar) · **Producción:** v0.2.0 publicado el 2026-11-17 (falta confirmar si ya está v0.3.0) · **Fase actual:** F1-seguridad
+**Actualizado:** 2026-12-04 · **Último tag:** v0.4.0 · **Lista para tag:** v0.4.1 (hotfix T-0028, en su rama, sin merge) · **Producción:** v0.2.0 publicado el 2026-11-17 (confirmar si ya está v0.4.0) · **Fase actual:** F1-seguridad
 
 ## En curso
 
@@ -11,7 +11,8 @@
 
 ## Siguiente (por orden)
 
-1. Usuario: desplegar v0.3.3 (hotfix SEC-22, T-0011; incluye v0.3.1 y v0.3.2). Después, activar TLS en el VPS (`deployment-vps.md` §10, staging y redirect off primero) y probar el asistente en móvil y con IA real (guion F de T-0020). E-02 cerrada en código
+0. Usuario: aprobar el merge de T-0028 (`/cerrar-tarea` o a mano), tag v0.4.1, desplegar y probar en iPhone (Chrome) el aviso y el panel (pendiente de T-0028)
+1. Usuario: activar TLS en el VPS (`deployment-vps.md` §10, staging y redirect off primero) y probar el asistente en móvil y con IA real (guion F de T-0020). E-02 cerrada en código
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 2c. Bug fuera de E-02 (P2, borrador): T-0026, RECEPTIONIST y ADMINISTRATION no leen clientes ni vehículos (`/nuevo-prompt T-0026`).
@@ -19,7 +20,7 @@
 2e. Borrador T-0027 (asistente: extraer datos de la frase y control manual por dato, D-178): `/nuevo-prompt T-0027` cuando toque
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
 4. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
-5. Deuda de lint: `pnpm lint` del backend ya falla antes de T-0007 (17 errores) y su `--fix` reescribe ~125 ficheros (T-0023 los restauró; propuesta: `chore` aparte); `capacity.service.spec` depende de la fecha; arreglar también los errores preexistentes del frontend (16, react-hooks/set-state-in-effect)
+5. Deuda de lint: el script `lint` del backend lleva `--fix` y reescribe ~130 ficheros ajenos (T-0028 los revirtió; propuesta: `chore` que separe `lint` y `lint:fix`); `pnpm lint` ya falla antes de T-0007 (17 errores); `capacity.service.spec` depende de la fecha; suites customers, vehicles y tenant-isolation fallan en `main` (ajenas a E-02); arreglar también los errores preexistentes del frontend (16, react-hooks/set-state-in-effect)
 
 ## Bloqueos y decisiones pendientes del usuario
 
@@ -35,7 +36,7 @@
 | Área | Estado |
 |---|---|
 | Seguridad | 1 P0 (SEC-02), 5 P1 abiertos (SEC-06 parcial, T-0021); SEC-09 P2 abierta (previa a E-02, decidir en `/release-check`); SEC-15…21 de diseño sin implementar salvo SEC-20; E-02 cerrada con SEC-26 a SEC-35 cerradas o aceptadas (`architecture/security.md`) |
-| Tests back | `assistant`, `ai`, `settings`, `estimations`: 53 suites, 1756 tests ✅ (T-0020); suite completa: 21 fallos previos de `dev` (customers, vehicles, capacity, security) |
+| Tests back | `assistant`, `ai`, `settings`, `estimations`: 53 suites, 1779 tests ✅ (T-0028); suite completa: 21 fallos previos en `main` y `dev` (customers, vehicles, capacity por fecha, security/tenant-isolation) |
 | Tests front | platform-web: 113 (T-0006); apps/frontend: solo `server.cjs` (`pnpm test`, node:test, 3 tests, T-0011) |
 | CI | solo `release.yml` (T-0007, manual, runner self-hosted): sin probar contra GitHub real; no hay CI por push ni PR |
 | Deuda UI | 372 colores de paleta, 31 tablas nativas (`architecture/design-system.md`) |
@@ -43,6 +44,7 @@
 
 ## Últimas entregas
 
+- 2026-12-04 · T-0028 (bug, hotfix v0.4.1) · asistente con la IA saturada: `requestAi()` único, `UNAVAILABLE` y reintento con presupuesto de 30 s; 1 h por defecto si falla la estimación; panel cerrado con aviso (`@radix-ui/react-toast`); tarjeta entera en móvil. Verificado: 53 suites / 1779 tests en `ai`, `assistant`, `estimations`, `settings`; build back y front OK. D-185 a D-189; ADR 0006. Pendiente: iPhone (usuario) y lint del back (ver debt)
 - 2026-12-04 · T-0020 (feat, E-02) · cierre de E-02: revisión de `security` APTO sin P1/P2 (segunda pasada); limitador de `lookup/*` (60/min, 429 con `Retry-After`), `/settings` sin claves, la IA no sigue redirecciones (SEC-34), «un 234 BCD», OT por voz con aviso de temporal, disparadores de nombre; regresión de 54 frases y tests de aislamiento y audio. Sin frontend. D-177 a D-183. Pendientes y guion F en `work/F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/log.md`
 - 2026-12-03 · T-0021 (security, F4) · HTTPS del taller: proxy Caddy con TLS por entorno (`off` por defecto, `auto`, `internal`, `external`), redirección 302 y HSTS por fases, cabeceras, CORS estricto (403 sin traza), `TRUST_PROXY` por entorno y guía de paso en `deployment-vps.md` §10. Seguridad: NO APTO por un P1 en el comando de prueba del 443; corregido, APTO. Pendiente: activar TLS en el VPS (usuario), CSP completa en Report-Only y deuda SEC-06. D-168 a D-176. Pendientes en `work/F4-lanzamiento/T-0021-https-taller/log.md`
 - 2026-12-03 · T-0025 (feat, E-02) · frontend de citas: crear (hueco o «Otra hora» en la zona del taller, mecánico, contacto, trabajos), mover, anular, «no se presentó», reactivar, añadir trabajos y asignar mecánico; controles editables en las diez acciones (D-161). Build en verde; lint sin errores nuevos; sin tests de front. Prueba con IA real, a cargo del usuario. D-162 a D-167. Pendientes en `work/F5-features/E-02-asistente-voz/T-0025-frontend-tarjetas-cita/log.md`
@@ -55,4 +57,3 @@
 - 2026-12-01 · T-0018a (feat, E-02) · núcleo del asistente en backend: borradores por texto, fichajes, resolución de matrícula/OT/trabajo, matriz de roles, aprobación, caducidad, limitador y `tenant:features --voice-ai`. Sin interfaz. 349/349 en las suites tocadas; 21 fallos previos en `dev`, ajenos. D-104…D-114. Pendientes en `work/F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/log.md`
 - 2026-12-01 · T-0007 (chore, E-01) · cadena de releases: imágenes `taller-backend`/`frontend`/`migrate` firmadas con cosign en GHCR privado, `release.json` firmado (también OCI), compose de instancia por imágenes y `deploy.sh --image-tag`. Seguridad: APTO tras 3 vueltas; SEC-17 y SEC-19 abiertos hasta los pasos manuales. D-079…D-086
 - 2026-11-27 · T-0013 (feat, E-01) · panel del contrato v1: estado de cada instancia y "Sin contacto", alertas, rotar/revocar clave (token de un solo uso), talleres "Por asignar" y Inicio con alertas. Seguridad: APTO, P3 aplicado. D-068…D-070. `platform-api` sin cambios
-- 2026-11-26 · T-0012 (feat, E-01) · contrato v1: registro con token de un solo uso y adopción de talleres, latido con estado deseado firmado (EdDSA), rotación y revocación de clave, alertas y fixtures; host público separado. Seguridad: APTO CON CAMBIOS, corregido y re-revisado. D-058…D-067. Sin UI (T-0013)

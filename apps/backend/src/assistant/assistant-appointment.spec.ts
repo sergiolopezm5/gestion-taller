@@ -386,10 +386,14 @@ describe('minutos por trabajo', () => {
         ],
       }),
     );
-    expect(h.estimations!.estimate).toHaveBeenCalledWith(T, {
-      vehicleId: 'veh-1',
-      jobs: [{ key: 'j1', name: 'revisión de frenos' }],
-    });
+    expect(h.estimations!.estimate).toHaveBeenCalledWith(
+      T,
+      {
+        vehicleId: 'veh-1',
+        jobs: [{ key: 'j1', name: 'revisión de frenos' }],
+      },
+      { aiBudgetMs: 12_000 },
+    );
     expect(action.resolved.jobs).toEqual([
       expect.objectContaining({ minutes: 20, source: 'DICTATED' }),
       expect.objectContaining({
@@ -416,7 +420,10 @@ describe('minutos por trabajo', () => {
     expect(JSON.stringify(call)).not.toMatch(/9876|KLM/);
   });
 
-  it('el estimador no sabe: duda MISSING por trabajo y sin hueco', async () => {
+  const DEFAULT_WARNING =
+    'Tiempo por defecto (1 h): la estimación no estaba disponible. Puedes cambiarlo';
+
+  it('el estimador no sabe: 60 min por defecto, aviso, sin duda y con hueco', async () => {
     const h = buildHarness({
       appointments: true,
       completion: appt({ jobs: [{ name: 'algo raro' }] }),
@@ -426,26 +433,33 @@ describe('minutos por trabajo', () => {
     });
     const created = await h.service.create(T, R, { text: TEXT });
     const a = created.actions[0];
-    expect(a.status).toBe('NEEDS_INPUT');
-    expect(a.doubts).toEqual([
-      { field: 'jobs[0].estimatedMinutes', kind: 'MISSING' },
+    expect(a.status).toBe('READY');
+    expect(a.doubts).toEqual([]);
+    expect(a.resolved.jobs).toEqual([
+      expect.objectContaining({ minutes: 60, source: 'DEFAULT' }),
     ]);
-    expect(a.resolved.slot).toBeNull();
-    expect(h.capacity!.checkPlacements).not.toHaveBeenCalled();
+    expect(a.resolved.durationMinutes).toBe(60);
+    expect(a.warnings.filter((w) => w === DEFAULT_WARNING)).toHaveLength(1);
+    expect(h.capacity!.checkPlacements).toHaveBeenCalled();
   });
 
-  it('si el estimador falla no se rompe el borrador', async () => {
+  it('si el estimador falla no se rompe el borrador: 60 min por defecto y se puede confirmar', async () => {
     const h = buildHarness({
       appointments: true,
       completion: appt({ jobs: [{ name: 'algo raro' }] }),
     });
     h.estimations!.estimate.mockRejectedValue(new Error('IA caída'));
     const created = await h.service.create(T, R, { text: TEXT });
-    expect(created.actions[0].status).toBe('NEEDS_INPUT');
-    expect(created.actions[0].doubts[0]).toMatchObject({
-      field: 'jobs[0].estimatedMinutes',
-      kind: 'MISSING',
+    const a = created.actions[0];
+    expect(a.status).toBe('READY');
+    expect(a.doubts).toEqual([]);
+    expect(a.resolved.jobs[0]).toMatchObject({
+      minutes: 60,
+      source: 'DEFAULT',
     });
+    expect(a.warnings).toContain(DEFAULT_WARNING);
+    await expect(h.service.confirm(T, R, created.id)).resolves.toBeDefined();
+    expect(h.appointments!.create).toHaveBeenCalled();
   });
 
   it('sin trabajos: duda de trabajos', async () => {

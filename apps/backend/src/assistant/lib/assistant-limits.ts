@@ -27,5 +27,8 @@ export const ASSISTANT_LIMITS = {
   DEFAULT_PAGE_SIZE: 20,
 } as const;
 
+/** Minutos propuestos para un trabajo de cita si la estimación no está disponible. */
+export const DEFAULT_JOB_MINUTES = 60;
+
 /** Token para inyectar un reloj (ms desde epoch) en el limitador; solo se usa en tests. */
 export const ASSISTANT_NOW = Symbol('ASSISTANT_NOW');

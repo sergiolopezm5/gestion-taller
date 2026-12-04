@@ -6,7 +6,7 @@ import {
   SttOptions,
   STT_DEFAULT_MODELS,
 } from '../ai.types';
-import { errorForStatus, fetchWithTimeout } from '../lib/http';
+import { requestAi } from '../lib/http';
 
 export const GROQ_STT_URL =
   'https://api.groq.com/openai/v1/audio/transcriptions';
@@ -41,42 +41,51 @@ abstract class WhisperStyleProvider implements SpeechToTextProvider {
   ): Promise<{ text: string }> {
     if (!config.apiKey)
       throw new AiProviderError('Falta la clave de API', 'CONFIG');
-    const form = new FormData();
-    form.append(
-      'file',
-      new Blob([new Uint8Array(audio.data)], { type: audio.mimeType }),
-      `audio.${extensionFor(audio.mimeType)}`,
-    );
-    form.append('model', config.model || this.defaultModel);
-    form.append('language', options.language);
-    form.append('temperature', '0');
-    form.append('response_format', 'json');
-    if (options.vocabularyHint) form.append('prompt', options.vocabularyHint);
+    const buildForm = () => {
+      const form = new FormData();
+      form.append(
+        'file',
+        new Blob([new Uint8Array(audio.data)], { type: audio.mimeType }),
+        `audio.${extensionFor(audio.mimeType)}`,
+      );
+      form.append('model', config.model || this.defaultModel);
+      form.append('language', options.language);
+      form.append('temperature', '0');
+      form.append('response_format', 'json');
+      if (options.vocabularyHint) form.append('prompt', options.vocabularyHint);
+      return form;
+    };
 
-    const response = await fetchWithTimeout(
-      this.url,
-      {
+    return requestAi({
+      url: this.url,
+      label: this.name,
+      // El FormData se rehace en cada intento.
+      init: () => ({
         method: 'POST',
         headers: { Authorization: `Bearer ${config.apiKey}` },
-        body: form,
+        body: buildForm(),
+      }),
+      timeoutMs: config.timeoutMs,
+      maxAttempts: config.maxAttempts,
+      budgetMs: config.budgetMs,
+      errorOptions: { badRequestIsAudio: true },
+      read: (body) => {
+        let text = '';
+        try {
+          text = String(
+            (JSON.parse(body) as { text?: unknown }).text ?? '',
+          ).trim();
+        } catch {
+          throw new AiProviderError(
+            'Respuesta de voz a texto no válida',
+            'BAD_RESPONSE',
+          );
+        }
+        if (!text)
+          throw new AiProviderError('No se ha entendido el audio', 'EMPTY');
+        return { text };
       },
-      config.timeoutMs ?? 20_000,
-    );
-    const body = await response.text();
-    if (!response.ok)
-      throw errorForStatus(response.status, body, { badRequestIsAudio: true });
-    let text = '';
-    try {
-      text = String((JSON.parse(body) as { text?: unknown }).text ?? '').trim();
-    } catch {
-      throw new AiProviderError(
-        'Respuesta de voz a texto no válida',
-        'BAD_RESPONSE',
-      );
-    }
-    if (!text)
-      throw new AiProviderError('No se ha entendido el audio', 'EMPTY');
-    return { text };
+    });
   }
 }
 

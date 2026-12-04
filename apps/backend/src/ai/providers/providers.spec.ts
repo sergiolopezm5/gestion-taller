@@ -160,7 +160,7 @@ describe('proveedores de IA', () => {
 
     it('mapea errores y texto vacío', async () => {
       const p = new GroqWhisperProvider();
-      const cfg = { apiKey: 'K', model: 'm' };
+      const cfg = { apiKey: 'K', model: 'm', maxAttempts: 1 };
       const opts = { language: 'es' as const };
       for (const [status, kind] of [
         [401, 'AUTH'],
@@ -186,6 +186,41 @@ describe('proveedores de IA', () => {
       await expect(p.transcribe(audio, opts, cfg)).rejects.toMatchObject({
         kind: 'NETWORK',
       });
+    });
+
+    it('reintenta un 503 y rehace el FormData en cada intento (Whisper) y en Gemini', async () => {
+      jest.useFakeTimers();
+      try {
+        const cfg = { apiKey: 'K', model: 'm' };
+        const opts = { language: 'es' as const };
+        fetchMock
+          .mockReturnValueOnce(reply(503, 'saturado'))
+          .mockReturnValueOnce(reply(200, { text: 'hola' }));
+        const pending = new GroqWhisperProvider().transcribe(audio, opts, cfg);
+        await jest.advanceTimersByTimeAsync(2000);
+        await expect(pending).resolves.toEqual({ text: 'hola' });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        const bodies = fetchMock.mock.calls.map(
+          (c) => (c[1] as RequestInit).body,
+        );
+        expect(bodies[0]).not.toBe(bodies[1]);
+        expect((bodies[1] as FormData).get('model')).toBe('m');
+
+        fetchMock.mockClear();
+        fetchMock
+          .mockReturnValueOnce(reply(503, 'saturado'))
+          .mockReturnValueOnce(
+            reply(200, {
+              candidates: [{ content: { parts: [{ text: 'adiós' }] } }],
+            }),
+          );
+        const gemini = new GeminiSttProvider().transcribe(audio, opts, cfg);
+        await jest.advanceTimersByTimeAsync(2000);
+        await expect(gemini).resolves.toEqual({ text: 'adiós' });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
 });

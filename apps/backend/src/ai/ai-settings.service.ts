@@ -286,7 +286,8 @@ export class AiSettingsService {
           ],
           references: [],
         },
-        config,
+        // «Probar» hace un solo intento: el resultado debe reflejar el estado real.
+        { ...config, maxAttempts: 1 },
       );
       if (!result.length)
         return {

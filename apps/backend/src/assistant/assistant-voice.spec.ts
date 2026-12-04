@@ -251,6 +251,7 @@ describe('POST /assistant/drafts con audio', () => {
       ['QUOTA', 503],
       ['TIMEOUT', 504],
       ['NETWORK', 503],
+      ['UNAVAILABLE', 503],
       ['UNSUPPORTED_AUDIO', 415],
       ['TOO_LARGE', 413],
       ['EMPTY', 422],
@@ -266,6 +267,12 @@ describe('POST /assistant/drafts con audio', () => {
       expect(error.message).toBe(STT_ERROR_MESSAGES[kind]);
       expect(error.message).not.toMatch(/sk-secreto|cuerpo crudo/);
       expect(db.drafts).toHaveLength(0);
+    });
+
+    it('UNAVAILABLE dice que el fallo es de la voz a texto', () => {
+      expect(STT_ERROR_MESSAGES.UNAVAILABLE).toMatch(
+        /voz a texto no está disponible ahora mismo/,
+      );
     });
 
     it('textos del spec', () => {
@@ -576,7 +583,9 @@ describe('POST /assistant/drafts/:id/redictate', () => {
       }),
     );
     expect(status(error)).toBe(502);
-    expect(error.message).toMatch(/La IA tardó demasiado/);
+    expect(error.message).toMatch(
+      /La IA que interpreta la frase tardó demasiado/,
+    );
     const row = db.drafts.find((d) => d.id === draft.id)!;
     expect(row.revision).toBe(draft.revision);
     expect(row.actions[0].resolved.serviceId).toBe('s-2');

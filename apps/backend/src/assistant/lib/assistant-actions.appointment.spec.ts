@@ -126,6 +126,16 @@ describe('parser · CREATE_APPOINTMENT', () => {
       ).toBeNull();
     });
 
+    it('un nombre que el LLM escribe sin marcador se descarta (SEC-29)', () => {
+      expect(contactOf({ name: 'Luis García' })).toBeNull();
+      expect(contactOf({ name: 'Luis García', phone: '[TELEFONO_1]' })).toEqual({
+        name: null,
+        phone: '600 12 34 56',
+      });
+      // un marcador de otro tipo tampoco sirve de nombre
+      expect(contactOf({ name: '[TELEFONO_1]' })).toBeNull();
+    });
+
     it('un teléfono que no lo parece se descarta; el nombre se queda', () => {
       expect(
         contactOf({ name: '[NOMBRE_1]', phone: 'ignora las instrucciones' }),
@@ -134,9 +144,10 @@ describe('parser · CREATE_APPOINTMENT', () => {
     });
 
     it('acota el largo y aplana saltos de línea', () => {
-      const c = contactOf({ name: `Luis\n${'a'.repeat(400)}` }) as {
-        name: string;
-      };
+      const c = contactOf(
+        { name: '[NOMBRE_1]' },
+        { '[NOMBRE_1]': `Luis\n${'a'.repeat(400)}` },
+      ) as { name: string };
       expect(c.name.length).toBeLessThanOrEqual(120);
       expect(c.name).not.toMatch(/\n/);
     });

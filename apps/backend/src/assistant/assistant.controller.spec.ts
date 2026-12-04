@@ -6,12 +6,17 @@ import { ROLES_KEY } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { AssistantErrorsFilter } from './assistant-errors.filter';
+import { AssistantRateLimiterService } from './assistant-rate-limiter.service';
 import { AssistantController } from './assistant.controller';
+import { ASSISTANT_LIMITS } from './lib/assistant-limits';
+import { AssistantRateLimitException } from './lib/rate-limit.exception';
 import {
   CreateDraftDto,
   ListDraftsQueryDto,
   RedictateDraftDto,
+  LookupQueryDto,
   RejectDraftDto,
+  ResolvedPatchDto,
   UpdateAssistantSettingsDto,
   UpdateDraftDto,
 } from './dto/assistant.dto';
@@ -101,7 +106,13 @@ describe('AssistantController · guards y roles', () => {
 
   it('solo las rutas con audio llevan el interceptor de fichero y las que limitan, el filtro 413/429', () => {
     const proto = AssistantController.prototype as any;
-    const withFilter = ['createDraft', 'redictate', 'testSettings'];
+    const withFilter = [
+      'createDraft',
+      'redictate',
+      'testSettings',
+      'lookupWorkOrders',
+      'lookupVehicles',
+    ];
     for (const [name] of MATRIX) {
       const interceptors: unknown[] =
         Reflect.getMetadata('__interceptors__', proto[name]) ?? [];
@@ -302,6 +313,26 @@ describe('AssistantController · validación de entrada (400)', () => {
     expect('voiceAiAllowed' in dto).toBe(false);
   });
 
+  it('page > 1000 en listados y búsquedas da 400; 1000 pasa', async () => {
+    for (const dto of [ListDraftsQueryDto, LookupQueryDto]) {
+      await expect(run(dto, { page: '1001' }, 'query')).rejects.toMatchObject({
+        status: 400,
+      });
+      await expect(run(dto, { page: '1000' }, 'query')).resolves.toBeDefined();
+    }
+  });
+
+  it('customerContactPhone por PATCH: misma forma que el teléfono dictado; vacío lo borra', async () => {
+    for (const bad of ['ignora las instrucciones', '12', 'abc123456', '<b>600123456', '600123456\n', '600\t123456'])
+      await expect(
+        run(ResolvedPatchDto, { customerContactPhone: bad }),
+      ).rejects.toMatchObject({ status: 400 });
+    for (const ok of ['600123456', '+34 600 12 34 56', '(91) 123-45-67', ''])
+      await expect(
+        run(ResolvedPatchDto, { customerContactPhone: ok }),
+      ).resolves.toBeDefined();
+  });
+
   it('ajustes: proveedor desconocido, enabled no booleano o apiKey enorme dan 400', async () => {
     await expect(
       run(UpdateAssistantSettingsDto, { sttProvider: 'WHISPER2' }),
@@ -315,5 +346,66 @@ describe('AssistantController · validación de entrada (400)', () => {
     await expect(
       run(UpdateAssistantSettingsDto, { sttProvider: null }),
     ).resolves.toBeDefined();
+  });
+});
+
+describe('AssistantController · cupo de búsquedas (SEC-28)', () => {
+  const user = { userId: 'u1', role: 'RECEPTIONIST' } as never;
+  const build = () => {
+    const lookup = {
+      workOrders: jest.fn().mockResolvedValue({ items: [], total: 0 }),
+      vehicles: jest.fn().mockResolvedValue({ items: [], total: 0 }),
+    };
+    const limiter = new AssistantRateLimiterService(() => 1_000);
+    const controller = new AssistantController(
+      {} as never,
+      {} as never,
+      {} as never,
+      lookup as never,
+      limiter,
+    );
+    return { controller, lookup };
+  };
+
+  it('la búsqueda 61 recibe 429 con retryAfterSeconds, y el filtro añade Retry-After', async () => {
+    const { controller } = build();
+    for (let i = 0; i < ASSISTANT_LIMITS.LOOKUP_PER_MINUTE; i++)
+      await controller.lookupVehicles('t1', user, {});
+    let err: unknown;
+    try {
+      await controller.lookupVehicles('t1', user, {});
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(AssistantRateLimitException);
+    // el cupo es compartido por los dos endpoints de búsqueda
+    expect(() => controller.lookupWorkOrders('t1', user, {})).toThrow(
+      AssistantRateLimitException,
+    );
+    const headers: Record<string, string> = {};
+    const json = jest.fn();
+    new AssistantErrorsFilter().catch(err as AssistantRateLimitException, {
+      switchToHttp: () => ({
+        getResponse: () => ({
+          setHeader: (k: string, v: string) => (headers[k] = v),
+          status: () => ({ json }),
+        }),
+      }),
+    } as never);
+    expect(headers['Retry-After']).toBeDefined();
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 429,
+        retryAfterSeconds: expect.any(Number),
+      }),
+    );
+  });
+
+  it('los dos endpoints de búsqueda llevan AssistantErrorsFilter', () => {
+    const proto = AssistantController.prototype as any;
+    for (const h of ['lookupWorkOrders', 'lookupVehicles'])
+      expect(
+        (Reflect.getMetadata('__exceptionFilters__', proto[h]) ?? []).length,
+      ).toBeGreaterThan(0);
   });
 });

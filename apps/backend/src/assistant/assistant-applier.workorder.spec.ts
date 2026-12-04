@@ -450,8 +450,24 @@ describe('applier CREATE_WORK_ORDER', () => {
     });
     expect(dto.vehicleId).toBeUndefined();
     expect(dto.customerId).toBeUndefined();
+    expect(dto.notes).toBe('Creada por voz: matrícula y contacto por confirmar.');
     expect(result).toEqual({ workOrderId: 'wo-new' });
     expect(db.wheres).toEqual([]); // sin ids del cliente que verificar: no consulta nada
+  });
+
+  it('matrícula temporal sin contacto: el aviso solo habla de la matrícula y conserva las notas dictadas', async () => {
+    const { registry, workOrders } = build();
+    await apply(registry, { vehiclePlateText: '1234 XYZ', notes: 'ruido' });
+    expect(workOrders.create.mock.calls[0][1].notes).toBe(
+      'Creada por voz: matrícula por confirmar.\nruido',
+    );
+  });
+
+  it('con vehículo no añade aviso a las notas', async () => {
+    const { db, registry, workOrders } = build();
+    db.vehicles.push({ id: 'veh-1', tenantId: T1, customerId: 'c' });
+    await apply(registry, { vehicleId: 'veh-1', notes: 'ruido' });
+    expect(workOrders.create.mock.calls[0][1].notes).toBe('ruido');
   });
 
   it('con vehículo ignora la matrícula y el contacto temporales guardados', async () => {

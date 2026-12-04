@@ -449,10 +449,12 @@ describe('buscadores del asistente (lookup)', () => {
         }),
         vehicle('v-2', T1, 'AB-123-CD', { customer: { name: 'Ana' } }),
       );
-      const out = await lookup.vehicles(T1, {});
-      expect(out.total).toBe(2);
+      const out = await lookup.vehicles(T1, { q: '1234' });
+      expect(out.total).toBe(1);
       expect(out.items).toEqual([
         { id: 'v-1', label: '1234 BCD · Seat Ibiza · Pedro' },
+      ]);
+      expect((await lookup.vehicles(T1, { q: 'ab123' })).items).toEqual([
         { id: 'v-2', label: 'AB123CD · Ana' },
       ]);
     });
@@ -477,13 +479,24 @@ describe('buscadores del asistente (lookup)', () => {
       for (let i = 10; i < 35; i++)
         db.vehicles.push(vehicle(`v-${i}`, T1, `${i}00 BCD`));
       db.vehicles.push(vehicle('v-t2', T2, '9999 ZZZ'));
-      const p1 = await lookup.vehicles(T1, { pageSize: 20 });
+      const p1 = await lookup.vehicles(T1, { q: 'BCD', pageSize: 20 });
       expect(p1.items).toHaveLength(20);
       expect(p1.total).toBe(25);
-      const p2 = await lookup.vehicles(T1, { pageSize: 20, page: 2 });
+      const p2 = await lookup.vehicles(T1, { q: 'BCD', pageSize: 20, page: 2 });
       expect(p2.items).toHaveLength(5);
       expect((await lookup.vehicles(T1, { q: '9999' })).items).toEqual([]);
       db.expectAllScopedTo(T1);
+    });
+
+    it('q vacío o de 1 carácter → lista vacía sin consultar la BD (SEC-28)', async () => {
+      const { db, lookup } = buildLookup();
+      db.vehicles.push(vehicle('v-1', T1, '1234 BCD'));
+      for (const q of [undefined, '', ' ', ' a ', '1'])
+        expect(await lookup.vehicles(T1, { q })).toEqual({
+          items: [],
+          total: 0,
+        });
+      expect((await lookup.vehicles(T1, { q: '12' })).items).toHaveLength(1);
     });
   });
 });

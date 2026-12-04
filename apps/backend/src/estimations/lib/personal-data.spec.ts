@@ -158,6 +158,14 @@ describe('tokenizePersonalData · [NOMBRE_n]', () => {
       'a nombre de [NOMBRE_1]',
       "Pedro O'Neil-Ruiz",
     ],
+    ['de parte de', 'llama de parte de Marta Ruiz', 'llama de parte de [NOMBRE_1]', 'Marta Ruiz'],
+    ['de parte de, minúsculas', 'viene de parte de luis', 'viene de parte de [NOMBRE_1]', 'luis'],
+    ['señor', 'ha venido el señor Pérez por el coche', 'ha venido el señor [NOMBRE_1] por el coche', 'Pérez'],
+    ['señora', 'la señora López García quiere cita', 'la señora [NOMBRE_1] quiere cita', 'López García'],
+    ['don', 'don Antonio viene el lunes', 'don [NOMBRE_1] viene el lunes', 'Antonio'],
+    ['doña', 'cita para doña Carmen', 'cita para doña [NOMBRE_1]', 'Carmen'],
+    ['apunta a (mayúscula)', 'apunta a Luis García para el jueves', 'apunta a [NOMBRE_1] para el jueves', 'Luis García'],
+    ['llamar a (mayúscula)', 'hay que llamar a Pedro mañana', 'hay que llamar a [NOMBRE_1] mañana', 'Pedro'],
   ])('detecta: %s', (_n, input, expected, name) => {
     const { text, map } = tokenizeName(input);
     expect(text).toBe(expected);
@@ -185,6 +193,16 @@ describe('tokenizePersonalData · [NOMBRE_n]', () => {
     'a nombre de la empresa',
     'a nombre de [TELEFONO_1]',
     'para qué sirve esto',
+    'apunta a las diez',
+    'apunta a mañana',
+    'llamar a Seat Ibiza',
+    'llamar a mañana por la tarde',
+    'llamar a la tienda',
+    'don',
+    'el señor de la tienda',
+    'de parte de la empresa',
+    'golpe de parte de atrás',
+    'ruido de parte de delante',
     'cliente',
     'a nombre de',
     '',
@@ -238,8 +256,8 @@ describe('tokenizePersonalData · [NOMBRE_n]', () => {
   });
 
   it('un nombre dicho sin disparador no se detecta (riesgo residual conocido)', () => {
-    expect(tokenizeName('apunta a Luis García para el jueves').text).toBe(
-      'apunta a Luis García para el jueves',
+    expect(tokenizeName('pásale el coche a Luis García el jueves').text).toBe(
+      'pásale el coche a Luis García el jueves',
     );
   });
 });

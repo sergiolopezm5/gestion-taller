@@ -5,7 +5,7 @@ fase: F5-features
 tipo: security
 feature: F-VOICE
 prioridad: P2
-estado: preparado
+estado: hecho
 creado: 2026-12-01
 epica: E-02
 lanzar:
@@ -96,12 +96,12 @@ Ya hay tests de matriz de roles, aislamiento entre tenants, tokenización, subid
 
 ### G. Docs y estado
 
-- [ ] `docs/product/features.md`: F-VOICE pasa de «parcial» a su estado real (hecho, con la lista de límites conocidos).
-- [ ] `docs/architecture/security.md`: SEC-26 a SEC-33 actualizadas (cerradas, mitigadas o aceptadas) y las nuevas.
-- [ ] `docs/architecture/backend.md` y `frontend.md`: una sección corta del asistente (módulo, roles, flujo borrador → confirmar → aprobar), si no existe.
-- [ ] `node scripts/docs/generate.mjs` (y `--check` en verde).
-- [ ] Marcar E-02 como hecha en `docs/work/INDEX.md` y en el `README.md` de la épica; `docs/STATUS.md` al día.
-- [ ] Changelog: `Interno: revisión de seguridad y regresión del asistente de voz` (más una línea de usuario por cada corrección visible, por ejemplo matrículas con «un» o los avisos de OT temporal).
+- [x] `docs/product/features.md`: F-VOICE pasa de «parcial» a su estado real (hecho, con la lista de límites conocidos).
+- [x] `docs/architecture/security.md`: SEC-26 a SEC-33 actualizadas (cerradas, mitigadas o aceptadas) y las nuevas.
+- [x] `docs/architecture/backend.md` y `frontend.md`: una sección corta del asistente (módulo, roles, flujo borrador → confirmar → aprobar), si no existe.
+- [x] `node scripts/docs/generate.mjs` (y `--check` en verde).
+- [x] Marcar E-02 como hecha en `docs/work/INDEX.md` y en el `README.md` de la épica; `docs/STATUS.md` al día.
+- [x] Changelog: `Interno: revisión de seguridad y regresión del asistente de voz` (más una línea de usuario por cada corrección visible, por ejemplo matrículas con «un» o los avisos de OT temporal).
 
 ## Fuera de alcance
 

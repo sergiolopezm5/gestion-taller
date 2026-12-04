@@ -11,7 +11,13 @@ export async function fetchWithTimeout(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    return await fetch(url, {
+      ...init,
+      // Sin seguir redirecciones: un proveedor (o una base URL propia) no puede saltar a una
+      // IP interna tras pasar la comprobación de destino (SEC-09, SEC-34).
+      redirect: 'error',
+      signal: controller.signal,
+    });
   } catch (error) {
     if ((error as Error)?.name === 'AbortError') {
       throw new AiProviderError(

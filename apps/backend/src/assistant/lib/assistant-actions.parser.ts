@@ -114,8 +114,10 @@ type Json = Record<string, unknown>;
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001f\u007f\u2028\u2029]+/g;
 const PLATE_MARKER = /^\[MATRICULA_\d+\]$/;
+const NAME_MARKER = /^\[NOMBRE_\d+\]$/;
 const LEFTOVER_MARKER = /\[[A-ZÁÉÍÓÚ]+_\d+\]/;
-const PHONE_SHAPE = /^\+?[\d\s().-]{6,30}$/;
+/** Espacios literales, no `\s`: un teléfono no lleva saltos de línea ni tabuladores. */
+export const PHONE_SHAPE = /^\+?[\d ().-]{6,30}$/;
 const MECHANIC_HINT_MAX = 60;
 
 const isObject = (v: unknown): v is Json =>
@@ -203,7 +205,7 @@ function parseJobs(value: unknown): ParsedJob[] {
 
 /**
  * Contacto del esquema: solo `name` y `phone`, textos cortos. Un marcador que no emitió el
- * backend (`[NOMBRE_9]`) o un teléfono que no lo parece se descartan. Se reinyecta aquí mismo:
+ * backend (`[NOMBRE_9]`), un nombre que no es un marcador o un teléfono que no lo parece se descartan. Se reinyecta aquí mismo:
  * el valor ya validado es el que se guarda.
  */
 function parseContact(
@@ -213,9 +215,12 @@ function parseContact(
   if (!isObject(value)) return null;
   const rawName = cleanText(value.name, TEXT_MAX);
   const rawPhone = cleanText(value.phone, 40);
-  const name = rawName
-    ? reinjectPersonalData(rawName, map).slice(0, TEXT_MAX)
-    : null;
+  // El nombre solo vale si es un marcador `[NOMBRE_n]` que emitió el backend: un nombre que el
+  // LLM escribe por su cuenta (inventado o deducido) se descarta (SEC-29).
+  const name =
+    rawName && NAME_MARKER.test(rawName) && isPersonalDataMarker(rawName, map)
+      ? reinjectPersonalData(rawName, map).replace(/\s+/g, ' ').slice(0, TEXT_MAX)
+      : null;
   const phone = rawPhone ? reinjectPersonalData(rawPhone, map).trim() : null;
   const cleanName = name && !LEFTOVER_MARKER.test(name) ? name : null;
   const cleanPhone =

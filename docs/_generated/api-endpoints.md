@@ -64,21 +64,21 @@ POST   /appointments/:id/convert-to-work-order            A,R,AD     convertToWo
 
 ## /assistant  ·  src/assistant/assistant.controller.ts  ·  guards: Jwt+Tenant+Roles
 ```
-GET    /assistant/capabilities                            M,R,AD,A   capabilities  :81
-GET    /assistant/lookup/work-orders                      M,R,AD,A   lookupWorkOrders body:LookupQueryDto  :91
-GET    /assistant/lookup/vehicles                         R,A        lookupVehicles body:LookupQueryDto  :101
-GET    /assistant/settings                                A          getSettings  :110
-PATCH  /assistant/settings                                A          updateSettings body:UpdateAssistantSettingsDto  :116
-POST   /assistant/settings/test                           A          testSettings  :126
-POST   /assistant/drafts                                  M,R,AD,A   createDraft body:CreateDraftDto  :137
-POST   /assistant/drafts/:id/redictate                    M,R,AD,A   redictate body:RedictateDraftDto  :151
-GET    /assistant/drafts                                  M,R,AD,A   listDrafts body:ListDraftsQueryDto  :165
-GET    /assistant/drafts/:id                              M,R,AD,A   getDraft  :175
-PATCH  /assistant/drafts/:id                              M,R,AD,A   updateDraft body:UpdateDraftDto  :185
-POST   /assistant/drafts/:id/confirm                      M,R,AD,A   confirm  :196
-POST   /assistant/drafts/:id/approve                      A          approve  :206
-POST   /assistant/drafts/:id/reject                       A          reject body:RejectDraftDto  :216
-POST   /assistant/drafts/:id/discard                      M,R,AD,A   discard  :227
+GET    /assistant/capabilities                            M,R,AD,A   capabilities  :83
+GET    /assistant/lookup/work-orders                      M,R,AD,A   lookupWorkOrders body:LookupQueryDto  :93
+GET    /assistant/lookup/vehicles                         R,A        lookupVehicles body:LookupQueryDto  :106
+GET    /assistant/settings                                A          getSettings  :118
+PATCH  /assistant/settings                                A          updateSettings body:UpdateAssistantSettingsDto  :124
+POST   /assistant/settings/test                           A          testSettings  :134
+POST   /assistant/drafts                                  M,R,AD,A   createDraft body:CreateDraftDto  :145
+POST   /assistant/drafts/:id/redictate                    M,R,AD,A   redictate body:RedictateDraftDto  :159
+GET    /assistant/drafts                                  M,R,AD,A   listDrafts body:ListDraftsQueryDto  :173
+GET    /assistant/drafts/:id                              M,R,AD,A   getDraft  :183
+PATCH  /assistant/drafts/:id                              M,R,AD,A   updateDraft body:UpdateDraftDto  :193
+POST   /assistant/drafts/:id/confirm                      M,R,AD,A   confirm  :204
+POST   /assistant/drafts/:id/approve                      A          approve  :214
+POST   /assistant/drafts/:id/reject                       A          reject body:RejectDraftDto  :224
+POST   /assistant/drafts/:id/discard                      M,R,AD,A   discard  :235
 ```
 
 ## /auth  ·  src/auth/auth.controller.ts  ·  guards: —

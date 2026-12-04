@@ -8,6 +8,7 @@ import { AssistantDraftsService } from './assistant-drafts.service';
 import { AssistantSettingsService } from './assistant-settings.service';
 import { AssistantTranscriberService } from './assistant-transcriber.service';
 import { AssistantController } from './assistant.controller';
+import { AssistantRateLimiterService } from './assistant-rate-limiter.service';
 import { AssistantLookupService } from './assistant-lookup.service';
 import { AssistantRateLimitException } from './lib/rate-limit.exception';
 
@@ -45,6 +46,7 @@ describe('POST /assistant/drafts (multipart real)', () => {
         { provide: AssistantSettingsService, useValue: {} },
         { provide: AssistantTranscriberService, useValue: {} },
         { provide: AssistantLookupService, useValue: {} },
+        { provide: AssistantRateLimiterService, useValue: {} },
       ],
     })
       .overrideGuard(JwtAuthGuard)

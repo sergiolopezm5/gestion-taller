@@ -110,3 +110,33 @@ describe('replaceSpokenPlates', () => {
       expect(replaceSpokenPlates(text)).toBe(text);
   });
 });
+
+describe('«un» + dígitos (Safari transcribe 1234 como «un 234»)', () => {
+  it('reconoce «un 234 BCD» como 1234BCD', () => {
+    expect(extractPlate('un 234 BCD').plate).toBe('1234BCD');
+    expect(extractPlate('ficha en la matrícula Un 234 bcd por favor').plate).toBe(
+      '1234BCD',
+    );
+    expect(extractPlate('un 234 be ce de').plate).toBe('1234BCD');
+  });
+
+  it('replaceSpokenPlates la sustituye entera', () => {
+    expect(replaceSpokenPlates('ficha en un 234 BCD ahora')).toBe(
+      'ficha en 1234 BCD ahora',
+    );
+  });
+
+  it('no hay falsos positivos en frases de cantidad', () => {
+    for (const text of [
+      'un 2 de aceite',
+      'un 234 de tornillos',
+      'ponle un 234 euros',
+      'un 234 BCDE',
+      'un 234',
+    ])
+      expect(extractPlate(text).plate).toBeNull();
+    expect(replaceSpokenPlates('un 234 de tornillos')).toBe(
+      'un 234 de tornillos',
+    );
+  });
+});

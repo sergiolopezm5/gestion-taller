@@ -164,9 +164,9 @@ export function tokenizePersonalData(
 
 // ── Nombre del cliente ([NOMBRE_n]) ─────────────────────────────────────────────────────────────
 // Disparadores fuertes: aceptan el nombre en minúsculas (el transcriptor a veces no capitaliza).
-// "para" es débil: exige mayúscula inicial para no confundir "para cambio de aceite" con un nombre.
+// "para", "apunta a" y "llamar a" son débiles: exige mayúscula inicial para no confundir "para cambio de aceite" con un nombre.
 const NAME_TRIGGER =
-  /(?<![\p{L}\p{N}])(?:(a\s+nombre\s+de|del\s+cliente|cliente|se\s+llama|contacto)|(para))(?:\s*:\s*|\s+)/giu;
+  /(?<![\p{L}\p{N}])(?:(a\s+nombre\s+de|del\s+cliente|cliente|se\s+llama|contacto|de\s+parte\s+de|se[ñn]or[a]?|don|do[ñn]a)|(para|apunta\s+a|llamar\s+a))(?:\s*:\s*|\s+)/giu;
 const NAME_WORD = /^[\p{L}][\p{L}'’-]*/u;
 const NAME_MAX_WORDS = 4;
 
@@ -178,7 +178,7 @@ const NOT_NAME = new Set(
     'telefono tel tlf movil celular numero correo email mail matricula coche vehiculo moto furgoneta ' +
     'nombre apellido apellidos cliente contacto mecanico jefe taller ot orden trabajo cita fichaje hora horas minutos ' +
     'lunes martes miercoles jueves viernes sabado domingo hoy manana ayer pasado tarde mediodia noche semana ' +
-    'mes dia dias proxima proximo siguiente ' +
+    'mes dia dias proxima proximo siguiente atras delante abajo arriba ' +
     'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre ' +
     'uno dos tres cuatro cinco seis siete ocho nueve diez once doce ' +
     'cambio cambiar revision revisar reparar reparacion montar poner hacer arreglar diagnostico mantenimiento itv ' +

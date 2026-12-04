@@ -15,9 +15,9 @@ Poder crear una cita para un **día concreto sin hora** cuando el cliente no sab
 
 ## Decisiones de partida
 
-- Cita de día sin hora ≠ cita sin organizar: tiene día fijo (D-192 en `docs/decisions/LOG.md`).
-- Cuenta para el total de trabajo del día y se muestra encima de la hora de inicio del día, fuera de horario (D-192).
-- El asistente crea la cita sin hora cuando el usuario no dice hora (D-192).
+- Cita de día sin hora ≠ cita sin organizar: tiene día fijo (D-199 en `docs/decisions/LOG.md`).
+- Cuenta para el total de trabajo del día y se muestra encima de la hora de inicio del día, fuera de horario (D-199).
+- El asistente crea la cita sin hora cuando el usuario no dice hora (D-199).
 
 ## Tareas (en orden)
 

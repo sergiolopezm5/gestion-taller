@@ -26,13 +26,14 @@ Objetivo: **toda la app se ve y se comporta igual**. Esta es la norma; el códig
 | Lista | Móvil: tarjetas `rounded-surface border bg-card shadow-card`; escritorio: tabla en `overflow-x-auto rounded-surface border bg-card`, cabecera `bg-muted/40` | `features/customers/components/customer-list.tsx` |
 | Detalle | `PageContainer` + `useMobileDetailTopbar` | `features/customers/pages/customer-detail-page.tsx` |
 | Formulario / alta / edición | `FormModal` (Drawer en móvil, Dialog en escritorio; footer Cancelar/Guardar; `errorMessage`) | 41 usos |
-| Panel lateral / detalle flotante | `AdaptiveDrawer` | work-order detail |
+| Panel lateral / detalle flotante | `AdaptiveDrawer`; panel sin formulario: `SidePanel` (`shared/ui/side-panel.tsx`; AdaptiveDrawer en móvil, Sheet en escritorio) | work-order detail; asistente |
 | Confirmación / aviso | `useAppAlert().confirm/alert` (tonos info/warning/danger/success) | — |
 | Carga / vacío / error | `LoadingState` / `EmptyState` / `ErrorState` de `shared/ui/states.tsx` | — |
 | Selector buscable con alta | `EntityPicker` | — |
 | Duración | `DurationInput` | — |
 | Ajustes | `SectionWithSubnavLayout` | `/settings/*` |
-| Crear desde móvil | intent `?create=<x>` (`shared/hooks/use-create-intent.ts`, `shared/config/create-actions.ts`) | — |
+| Crear desde móvil | intent `?create=<x>` (`shared/hooks/use-create-intent.ts`, `shared/config/create-actions.ts`). Con el asistente activo, el «+» va en el topbar móvil (`shared/ui/app-shell/create-action-button.tsx`) y el centro de la barra inferior es el micrófono; con el asistente desactivado, el «+» vuelve al centro | — |
+| Asistente de voz | Móvil: micrófono en el centro de la barra inferior. Escritorio: botón cta «Asistente» encima de «Inicio» en el sidebar (≥lg), sidebar móvil (md–lg) y botón en la cabecera de la OT. Panel: `SidePanel` (AdaptiveDrawer en móvil, Sheet en escritorio) | `features/assistant/` | — |
 
 Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg`. En móvil los modales son drawers inferiores.
 
@@ -50,7 +51,7 @@ Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg
 
 | Métrica | Valor | Comando de recuento |
 |---|---|---|
-| Colores de paleta en features | 404 en 55 ficheros | `grep -rEo "(slate|gray|zinc|emerald|amber|red|blue|rose|green)-[0-9]{2,3}" apps/frontend/src/features \| wc -l` |
+| Colores de paleta en features | 372 en 53 ficheros (T-0022; antes 404 en 55) | `grep -rEo "(slate|gray|zinc|emerald|amber|red|blue|rose|green)-[0-9]{2,3}" apps/frontend/src/features \| wc -l` |
 | `<table>` nativas | 31 | `grep -rc "<table" apps/frontend/src/features` |
 | `<button>` nativos | 84 | `grep -rc "<button" apps/frontend/src/features` |
 | `text-[Npx]` | 86 | `grep -rEo "text-\[[0-9]+px\]" apps/frontend/src \| wc -l` |

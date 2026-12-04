@@ -9,6 +9,8 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 /                                            → /dashboard
 /                                            PrivateLayout
 /*                                           → /dashboard
+/asistente                                   AssistantInboxPage
+/asistente/por-aprobar                       AssistantInboxPage  [isAdminLike]
 /customers                                   CustomersPage  [isOperativeRole]
 /customers/:id                               CustomerDetailPage  [isOperativeRole]
 /dashboard                                   DashboardPage
@@ -32,6 +34,7 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 /settings                                    SettingsPage  [canAccessSettings]
 /settings/agenda                             SettingsAgendaPage
 /settings/apariencia                         SettingsAparienciaPage
+/settings/asistente                          SettingsAssistantPage
 /settings/empresa                            SettingsEmpresaPage
 /settings/estanterias                        SettingsShelvesPage
 /settings/ia                                 SettingsAiPage
@@ -72,7 +75,8 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 
 - **agenda** (4 ficheros, 344 líneas) · pages: — · api: 5 fns → /agenda · components: 1
 - **appointments** (8 ficheros, 1231 líneas) · pages: — · api: 7 fns → /appointments · components: 5
-- **auth** (6 ficheros, 296 líneas) · pages: login-page · api: 2 fns → /auth /me · components: 1
+- **assistant** (67 ficheros, 6725 líneas) · pages: assistant-inbox-page · api: 16 fns → /assistant · components: 42
+- **auth** (6 ficheros, 306 líneas) · pages: login-page · api: 2 fns → /auth /me · components: 1
 - **calendarIntegrations** (5 ficheros, 1131 líneas) · pages: — · api: 6 fns → /calendar-integrations · components: 2
 - **customers** (7 ficheros, 1143 líneas) · pages: customer-detail-page, customers-page · api: 5 fns → /customers · components: 3
 - **dashboard** (6 ficheros, 1352 líneas) · pages: dashboard-page · api: 4 fns → /dashboard · components: 3
@@ -88,7 +92,7 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **purchaseRequests** (5 ficheros, 1014 líneas) · pages: — · api: 6 fns → /purchase-requests · components: 2
 - **schedule** (10 ficheros, 2387 líneas) · pages: schedule-page · api: 0 fns → — · components: 7
 - **serviceTemplates** (13 ficheros, 1652 líneas) · pages: service-templates-settings-page · api: 14 fns → /service-templates · components: 9
-- **settings** (23 ficheros, 1925 líneas) · pages: settings-agenda-page, settings-ai-page, settings-apariencia-page, settings-cleanup-page, settings-empresa-page, settings-inspection-templates-page, settings-integraciones-page, settings-inventory-categories-page, settings-inventory-configuration-page, settings-page, settings-screens-page, settings-service-templates-page, settings-shelves-page, settings-users-page · api: 4 fns → /settings · components: 6
+- **settings** (25 ficheros, 1971 líneas) · pages: settings-agenda-page, settings-ai-page, settings-apariencia-page, settings-assistant-page, settings-cleanup-page, settings-empresa-page, settings-inspection-templates-page, settings-integraciones-page, settings-inventory-categories-page, settings-inventory-configuration-page, settings-page, settings-screens-page, settings-service-templates-page, settings-shelves-page, settings-users-page · api: 5 fns → /settings · components: 6
 - **shelves** (6 ficheros, 475 líneas) · pages: — · api: 7 fns → /shelves /work-orders · components: 3
 - **supplierInvoices** (6 ficheros, 1045 líneas) · pages: — · api: 7 fns → /supplier-invoices · components: 4
 - **supplierRectificationInvoices** (4 ficheros, 560 líneas) · pages: — · api: 4 fns → /supplier-rectification-invoices · components: 2
@@ -100,11 +104,11 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **vehicles** (7 ficheros, 1373 líneas) · pages: vehicle-detail-page, vehicles-page · api: 6 fns → /vehicles · components: 3
 - **workOrderInspections** (13 ficheros, 1415 líneas) · pages: — · api: 11 fns → /work-orders · components: 10
 - **workOrderParts** (8 ficheros, 1020 líneas) · pages: — · api: 5 fns → /work-orders · components: 6
-- **workOrderServices** (16 ficheros, 4857 líneas) · pages: — · api: 17 fns → /work-orders · components: 13
-- **workOrders** (38 ficheros, 5771 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 23
+- **workOrderServices** (16 ficheros, 4863 líneas) · pages: — · api: 17 fns → /work-orders · components: 13
+- **workOrders** (38 ficheros, 5773 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 23
 - **workflow** (33 ficheros, 5771 líneas) · pages: workflow-page · api: 19 fns → /shop-day /work-slots /appointments /work-orders /users · components: 20
 
 ## UI compartida
 
 - `src/components/ui/` (primitivas shadcn): alert-dialog.tsx, badge-number.tsx, badge.tsx, button.tsx, dialog.tsx, drawer.tsx, dropdown-menu.tsx, input.tsx, label.tsx, popover.tsx, select.tsx, sheet.tsx, skeleton.tsx, switch.tsx, table.tsx, tabs.tsx, textarea.tsx
-- `src/shared/ui/` (componentes de app): adaptive-drawer.tsx, app-alert-context.ts, app-alert-modal.tsx, app-alert-provider.tsx, app-shell/mobile-bottom-nav.tsx, app-shell/mobile-create-actions.tsx, app-shell/mobile-detail-topbar.tsx, app-shell/navigation.ts, app-shell/sidebar.tsx, app-shell/topbar.tsx, duration-input.tsx, entity-picker.tsx, form-modal.tsx, kanban/kanban-board.tsx, kanban/kanban-card.tsx, kanban/kanban-column.tsx, kanban/types.ts, list-page-header.tsx, page-container.tsx, page-surface.tsx, page-toolbar.tsx, responsive-modal.tsx, section-page-layout.tsx, section-with-subnav-layout.tsx, states.tsx, use-app-alert.ts
+- `src/shared/ui/` (componentes de app): adaptive-drawer.tsx, app-alert-context.ts, app-alert-modal.tsx, app-alert-provider.tsx, app-shell/create-action-button.tsx, app-shell/mobile-bottom-nav.tsx, app-shell/mobile-create-actions.tsx, app-shell/mobile-detail-topbar.tsx, app-shell/navigation.ts, app-shell/sidebar.tsx, app-shell/topbar.tsx, duration-input.tsx, entity-picker.tsx, form-modal.tsx, kanban/kanban-board.tsx, kanban/kanban-card.tsx, kanban/kanban-column.tsx, kanban/types.ts, list-page-header.tsx, page-container.tsx, page-surface.tsx, page-toolbar.tsx, responsive-modal.tsx, section-page-layout.tsx, section-with-subnav-layout.tsx, side-panel.tsx, states.tsx, use-app-alert.ts

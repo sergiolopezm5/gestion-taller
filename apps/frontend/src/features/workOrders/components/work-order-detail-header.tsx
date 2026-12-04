@@ -1,6 +1,7 @@
 import { CarFront, ChevronDown, ChevronLeft, ChevronUp, Info, KeyRound, Lock, MoreHorizontal, PackagePlus, Receipt, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { AssistantOrderButton } from '@/features/assistant/components/assistant-mic-button'
 import { useAuth } from '@/features/auth/model/auth-store'
 import { canChangeWorkOrderStatus, canManageShopFloor, isAdminLike, isSuperAdmin } from '@/features/auth/lib/permissions'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
@@ -172,6 +173,7 @@ export function WorkOrderDetailHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
+          <AssistantOrderButton workOrderId={order.id} />
           {lifecycleAction ? <span className="hidden md:contents">{lifecycleAction}</span> : null}
           {canInvoice ? (
             <Button size="sm" onClick={onInvoice} className="gap-1.5">

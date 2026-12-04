@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { UpdateTenantSettingsDto } from './dto/update-tenant-settings.dto';
@@ -9,6 +10,20 @@ import {
 } from '../capacity/weekly-schedule';
 import { minutesToHhmm } from '../common/time/zoned-time';
 
+/**
+ * Columnas de las claves de IA y voz a texto (cifrado, IV, etiqueta y vista previa). Nunca
+ * salen por `GET/PUT /settings` (SEC-27): sus servicios (`ai-settings`, `assistant-settings`)
+ * las leen por su cuenta.
+ */
+const SECRET_COLUMN = /^(aiApiKey|voiceSttApiKey)/;
+
+/** `select` público: todas las columnas de ajustes salvo las secretas (incluye las que se añadan). */
+const PUBLIC_SELECT = Object.fromEntries(
+  Object.values(Prisma.TenantSettingsScalarFieldEnum)
+    .filter((field) => !SECRET_COLUMN.test(field))
+    .map((field) => [field, true]),
+) as Prisma.TenantSettingsSelect;
+
 @Injectable()
 export class SettingsService {
   constructor(private prisma: PrismaService) {}
@@ -16,12 +31,14 @@ export class SettingsService {
   async getOrCreateByTenant(tenantId: string) {
     const existing = await this.prisma.tenantSettings.findUnique({
       where: { tenantId },
+      select: PUBLIC_SELECT,
     });
 
     if (existing) return existing;
 
     return this.prisma.tenantSettings.create({
       data: TenantPrisma.createData(tenantId),
+      select: PUBLIC_SELECT,
     });
   }
 
@@ -42,6 +59,19 @@ export class SettingsService {
     );
   }
 
+  /** Tarifa de MO por defecto como cadena decimal ("45.00"), o null si no hay. */
+  async getLaborDefaultsByTenant(tenantId: string) {
+    const settings = await this.prisma.tenantSettings.findUnique({
+      where: { tenantId },
+      select: { defaultLaborRate: true },
+    });
+    return {
+      defaultLaborRate: settings?.defaultLaborRate
+        ? settings.defaultLaborRate.toFixed(2)
+        : null,
+    };
+  }
+
   async upsertByTenant(tenantId: string, dto: UpdateTenantSettingsDto) {
     const normalizedDto = {
       ...dto,
@@ -57,10 +87,16 @@ export class SettingsService {
       const schedule = validateWeeklySchedule(normalizedDto.weeklySchedule);
       normalizedDto.weeklySchedule = schedule;
       // Jornada global (para el calendario): primer inicio y último fin de la semana.
-      const minutes = WEEKDAY_KEYS.flatMap((key) => spansToMinutes(schedule[key]));
+      const minutes = WEEKDAY_KEYS.flatMap((key) =>
+        spansToMinutes(schedule[key]),
+      );
       if (minutes.length > 0) {
-        normalizedDto.workdayStartTime = minutesToHhmm(Math.min(...minutes.map((m) => m.start)));
-        normalizedDto.workdayEndTime = minutesToHhmm(Math.max(...minutes.map((m) => m.end)));
+        normalizedDto.workdayStartTime = minutesToHhmm(
+          Math.min(...minutes.map((m) => m.start)),
+        );
+        normalizedDto.workdayEndTime = minutesToHhmm(
+          Math.max(...minutes.map((m) => m.end)),
+        );
       }
     }
 
@@ -68,7 +104,9 @@ export class SettingsService {
       try {
         new Intl.DateTimeFormat('es-ES', { timeZone: normalizedDto.timeZone });
       } catch {
-        throw new BadRequestException(`Zona horaria no válida: ${normalizedDto.timeZone}`);
+        throw new BadRequestException(
+          `Zona horaria no válida: ${normalizedDto.timeZone}`,
+        );
       }
     }
 
@@ -90,6 +128,7 @@ export class SettingsService {
       where: { tenantId },
       create: TenantPrisma.createData(tenantId, normalizedDto),
       update: normalizedDto,
+      select: PUBLIC_SELECT,
     });
   }
 

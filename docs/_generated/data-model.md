@@ -1,7 +1,7 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/prisma/schema.prisma. NO EDITAR A MANO. -->
 # Modelo de datos · resumen
 
-63 modelos, 39 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
+64 modelos, 42 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
 Leyenda: `[T]` tiene tenantId (+relación Tenant) · `a→B` relación a B con FK `aId` · `a(fk)→B` FK con otro nombre · `?` opcional · `!u` único · se omiten id, createdAt, updatedAt y relaciones inversas (listas).
 
 Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query): Tenant
@@ -19,7 +19,7 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **UserWorkOrderCardPrefs** [T]: mode:WorkOrderCardMode, visibleFields:Json, fieldOrder:Json?, workflowViewMode:WorkflowViewMode, workflowListVisibleColumns:Json?, user→User · @@unique([tenantId,userId])
 - **UserDashboardPrefs** [T]: layout:Json, user→User · @@unique([tenantId,userId])
 - **TimeEntry** [T]: startedAt:Date, finishedAt:Date?, notes:Str?, workOrder→WorkOrder, user→User, workOrderService→WorkOrderService?, workOrderServiceLabor→WorkOrderServiceLabor?, workSlot→WorkSlot?
-- **TenantSettings** [T]: workdayStartTime:Str, workdayEndTime:Str, slotMinutes:Int, agendaMode:AgendaMode, capacityMode:CapacityMode, defaultDailyCapacityMinutes:Int?, trackInventory:Bool, allowNegativeStock:Bool, timeZone:Str, weeklySchedule:Json?, parallelCapacity:Int, autoPlanEnabled:Bool, breakPolicy:BreakPolicy, boardHideClosedAfterDays:Int, tvShowCustomerName:Bool, tvRotationSeconds:Int, aiProvider:AiProvider, aiModel:Str?, aiBaseUrl:Str?, aiApiKeyEncrypted:Str?, aiApiKeyIv:Str?, aiApiKeyAuthTag:Str?, aiApiKeyPreview:Str?, brandColor:Str, ctaColor:Str, plateLookupAllowed:Bool, plateLookupEnabled:Bool, companyName:Str?, companyCif:Str?, companyAddress:Str?, companyCity:Str?, companyPostalCode:Str?, companyProvince:Str?, companyPhone:Str?, companyEmail:Str?, companyLogoUrl:Str?, defaultIvaPercent:Dec, invoiceFooterText:Str?
+- **TenantSettings** [T]: workdayStartTime:Str, workdayEndTime:Str, slotMinutes:Int, agendaMode:AgendaMode, capacityMode:CapacityMode, defaultDailyCapacityMinutes:Int?, trackInventory:Bool, allowNegativeStock:Bool, timeZone:Str, weeklySchedule:Json?, parallelCapacity:Int, autoPlanEnabled:Bool, breakPolicy:BreakPolicy, boardHideClosedAfterDays:Int, tvShowCustomerName:Bool, tvRotationSeconds:Int, aiProvider:AiProvider, aiModel:Str?, aiBaseUrl:Str?, aiApiKeyEncrypted:Str?, aiApiKeyIv:Str?, aiApiKeyAuthTag:Str?, aiApiKeyPreview:Str?, brandColor:Str, ctaColor:Str, plateLookupAllowed:Bool, plateLookupEnabled:Bool, voiceAssistantEnabled:Bool, voiceAiAllowed:Bool, voiceSttProvider:VoiceSttProvider?, voiceSttModel:Str?, voiceSttApiKeyEncrypted:Str?, voiceSttApiKeyIv:Str?, voiceSttApiKeyAuthTag:Str?, voiceSttApiKeyPreview:Str?, companyName:Str?, companyCif:Str?, companyAddress:Str?, companyCity:Str?, companyPostalCode:Str?, companyProvince:Str?, companyPhone:Str?, companyEmail:Str?, companyLogoUrl:Str?, defaultIvaPercent:Dec, defaultLaborRate:Dec?, invoiceFooterText:Str?
 - **ScheduleResource** [T]: type:ScheduleResourceType, refId:Str?, name:Str, isActive:Bool · @@unique([tenantId,type,refId])
 - **Appointment** [T]: startAt:Date, endAt:Date, customerContactName:Str?, customerContactPhone:Str?, vehiclePlateText:Str?, title:Str, notes:Str?, status:AppointmentStatus, importKey:Str?, resource→ScheduleResource?, customer→Customer?, vehicle→Vehicle?, createdByUser→User, workOrder→WorkOrder?, sourceCalendarEvent→AgendaEvent? · @@unique([tenantId,importKey])
 - **AppointmentJob** [T]: name:Str, description:Str?, durationMinutes:Int, position:Int, requiresBay:Bool, estimateSource:EstimateSource, estimateConfidence:Str?, appointment→Appointment, workSlot→WorkSlot?
@@ -71,6 +71,7 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **WorkOrderServiceInspectionLink** [T]: service→WorkOrderService, inspection→WorkOrderInspection · @@unique([tenantId,serviceId,inspectionId])
 - **ServiceTemplateLabor** [T]: name:Str, description:Str?, estimatedMinutes:Int?, billedMinutes:Int?, rateSnapshot:Dec?, discountPercent:Dec?, discountAmount:Dec?, template→ServiceTemplate
 - **ServiceTemplatePart** [T]: isPlaceholder:Bool, placeholderLabel:Str?, placeholderCategory:Str?, placeholderRequired:Bool, nameSnapshot:Str, referenceSnapshot:Str?, quantity:Dec, unit:Str?, unitPriceSnapshot:Dec?, discountAmount:Dec?, template→ServiceTemplate, inventoryItem→InventoryItem?
+- **AssistantDraft** [T]: authorRole:Role, source:AssistantDraftSource, sttProvider:VoiceSttProvider?, usedAi:Bool, transcript:Str, contextWorkOrderId:Str?, workOrderId:Str?, actions:Json, notUnderstood:Str[], notice:Str?, schemaVersion:Int, status:AssistantDraftStatus, revision:Int, applyingAt:Date?, confirmedAt:Date?, approvedByUserId:Str?, approvedAt:Date?, rejectedByUserId:Str?, rejectedAt:Date?, rejectReason:Str?, appliedAt:Date?, expiresAt:Date, author(authorUserId)→User
 
 ## Enums
 
@@ -113,3 +114,6 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **WorkOrderServiceLaborStatus**: PENDING | IN_PROGRESS | DONE | CANCELLED
 - **WorkOrderPartStockEffect**: NONE | CONSUME
 - **StagingKitStatus**: PENDING | PARTIAL | READY
+- **VoiceSttProvider**: BROWSER | GROQ_WHISPER | GEMINI | OPENAI
+- **AssistantDraftStatus**: OPEN | PENDING_APPROVAL | APPLIED | REJECTED | DISCARDED
+- **AssistantDraftSource**: VOICE_CLOUD | VOICE_BROWSER | TEXT

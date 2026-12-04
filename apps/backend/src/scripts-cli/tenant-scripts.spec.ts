@@ -8,14 +8,20 @@ import {
   validatePassword,
 } from '../../prisma/scripts/lib/args';
 import { main as createTenantMain } from '../../prisma/scripts/create-tenant';
+import { main as setFeaturesMain } from '../../prisma/scripts/set-tenant-features';
 
 const mockDisconnect = jest.fn();
 const mockCreateTenantWithOwner = jest.fn();
+const mockTenantFindUnique = jest.fn();
+const mockTenantFindMany = jest.fn();
+const mockSettingsUpsert = jest.fn();
 
 jest.mock('@prisma/client', () => ({
   ...jest.requireActual('@prisma/client'),
   PrismaClient: jest.fn().mockImplementation(() => ({
     $disconnect: mockDisconnect,
+    tenant: { findUnique: mockTenantFindUnique, findMany: mockTenantFindMany },
+    tenantSettings: { upsert: mockSettingsUpsert },
   })),
 }));
 jest.mock('../tenants/lib/create-tenant-with-owner', () => ({
@@ -112,10 +118,32 @@ describe('parseSetFeaturesArgs', () => {
       parseSetFeaturesArgs(['--tenant', 't1', '--plate-lookup', 'off']),
     ).toEqual({ mode: 'set', tenantId: 't1', plateLookup: false });
   });
+  it('--voice-ai solo, y combinado con --plate-lookup', () => {
+    expect(
+      parseSetFeaturesArgs(['--tenant', 't1', '--voice-ai', 'on']),
+    ).toEqual({ mode: 'set', tenantId: 't1', voiceAi: true });
+    expect(
+      parseSetFeaturesArgs([
+        '--tenant',
+        't1',
+        '--voice-ai',
+        'off',
+        '--plate-lookup',
+        'on',
+      ]),
+    ).toEqual({
+      mode: 'set',
+      tenantId: 't1',
+      plateLookup: true,
+      voiceAi: false,
+    });
+  });
   it.each([
     ['sin tenant', ['--plate-lookup', 'on']],
     ['valor no válido', ['--tenant', 't1', '--plate-lookup', 'yes']],
-    ['sin plate-lookup', ['--tenant', 't1']],
+    ['voice-ai no válido', ['--tenant', 't1', '--voice-ai', 'yes']],
+    ['--list con voice-ai', ['--list', '--voice-ai', 'on']],
+    ['sin ninguna feature', ['--tenant', 't1']],
     ['opción desconocida', ['--tenant', 't1', '--plate-lookup', 'on', '--x']],
   ])('error %s', (_n, argv) => {
     expect(() => parseSetFeaturesArgs(argv)).toThrow(ArgsError);
@@ -215,5 +243,84 @@ describe('create-tenant main', () => {
       ]),
     ).rejects.toThrow('Opción desconocida: --password');
     expect(mockCreateTenantWithOwner).not.toHaveBeenCalled();
+  });
+});
+
+describe('set-tenant-features main', () => {
+  let logSpy: jest.SpyInstance;
+  let tableSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    tableSpy = jest.spyOn(console, 'table').mockImplementation(() => undefined);
+    mockTenantFindUnique.mockResolvedValue({ id: 't1', name: 'Taller Norte' });
+  });
+  afterEach(() => {
+    logSpy.mockRestore();
+    tableSpy.mockRestore();
+  });
+
+  it('--voice-ai on solo toca voiceAiAllowed', async () => {
+    await setFeaturesMain(['--tenant', 't1', '--voice-ai', 'on']);
+    expect(mockSettingsUpsert).toHaveBeenCalledWith({
+      where: { tenantId: 't1' },
+      update: { voiceAiAllowed: true },
+      create: { tenantId: 't1', voiceAiAllowed: true },
+    });
+    expect(mockDisconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('--plate-lookup sigue funcionando y no toca la IA de voz', async () => {
+    await setFeaturesMain(['--tenant', 't1', '--plate-lookup', 'off']);
+    expect(mockSettingsUpsert).toHaveBeenCalledWith({
+      where: { tenantId: 't1' },
+      update: { plateLookupAllowed: false },
+      create: { tenantId: 't1', plateLookupAllowed: false },
+    });
+  });
+
+  it('las dos opciones a la vez', async () => {
+    await setFeaturesMain([
+      '--tenant',
+      't1',
+      '--plate-lookup',
+      'on',
+      '--voice-ai',
+      'off',
+    ]);
+    expect(mockSettingsUpsert.mock.calls[0][0].update).toEqual({
+      plateLookupAllowed: true,
+      voiceAiAllowed: false,
+    });
+  });
+
+  it('--list muestra la columna voiceAiAllowed', async () => {
+    mockTenantFindMany.mockResolvedValue([
+      {
+        id: 't1',
+        name: 'Taller Norte',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        settings: {
+          plateLookupAllowed: true,
+          plateLookupEnabled: true,
+          voiceAiAllowed: true,
+        },
+        _count: { users: 3 },
+      },
+    ]);
+    await setFeaturesMain(['--list']);
+    expect(tableSpy.mock.calls[0][0][0]).toMatchObject({
+      id: 't1',
+      voiceAiAllowed: true,
+    });
+  });
+
+  it('tenant inexistente: error sin escribir', async () => {
+    mockTenantFindUnique.mockResolvedValue(null);
+    await expect(
+      setFeaturesMain(['--tenant', 'x', '--voice-ai', 'on']),
+    ).rejects.toThrow('No existe el tenant x');
+    expect(mockSettingsUpsert).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 # 0003 · La plataforma de gestión de clientes es una aplicación separada de la app del taller
 
-**Fecha:** 2026-11-24 · **Estado:** aceptada (los mecanismos de comunicación y de actualización se decidirán en la épica de la plataforma, en otro ADR)
+**Fecha:** 2026-11-24 · **Estado:** aceptada. Los mecanismos de comunicación, licencias y actualización se decidieron en el [ADR 0004](0004-plataforma-contrato-licencias-actualizaciones.md) (T-0003).
 
 ## Contexto
 El proveedor necesita un panel privado, solo para él y el equipo de desarrollo, desde el que registrar, configurar, suspender (denegar) y actualizar a **todos** los clientes, tanto los talleres del SaaS como las instalaciones dedicadas. Hoy ese papel lo hace a medias el rol SUPERADMIN dentro de la propia app (`/admin/*`), y cualquier usuario que se registra lo obtiene (SEC-01).
@@ -31,6 +31,8 @@ El proveedor necesita un panel privado, solo para él y el equipo de desarrollo,
 - (−) Hasta que exista la plataforma, el alta de talleres y la activación de features se hacen con scripts (T-0001).
 
 ## A decidir en la épica de la plataforma (ADR propio)
+
+> **Decidido** en el [ADR 0004](0004-plataforma-contrato-licencias-actualizaciones.md): comunicación *pull* con estado deseado firmado (§1), solo lectura a los 30 días sin contacto (§6), contenedor `updater` en el host (§3) y seguridad y auditoría (§5). Se deja el texto original como contexto.
 - **Comunicación.** Propuesta inicial: la instancia inicia siempre la conexión (*pull*): se registra con una clave de instancia, envía su versión y estado, y recibe su "estado deseado" (tenants, features, suspensión, versión objetivo). Motivos: no abre puertos, funciona con instalaciones en LAN detrás de NAT y sirve igual para el SaaS y para las dedicadas.
 - **Sin conexión.** Si la plataforma no responde, la instancia sigue funcionando con el último estado conocido (¿periodo de gracia?). Hay que respetar los principios de `architecture/deployment-models.md`.
 - **Quién ejecuta la actualización.** Un contenedor no puede reemplazarse a sí mismo: hace falta un actualizador en el host, que haga copia de seguridad, descargue la imagen, aplique `migrate deploy` y pueda volver atrás.

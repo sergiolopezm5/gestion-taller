@@ -1,5 +1,6 @@
 import { httpRequest } from '@/shared/api/http-client'
 import type {
+  LaborDefaults,
   TenantAppearance,
   TenantSettings,
   UpdateAppearanceSettingsDto,
@@ -34,4 +35,8 @@ export function updateIntegrationSettingsRequest(payload: { plateLookupEnabled: 
     method: 'PUT',
     body: payload,
   })
+}
+
+export function getLaborDefaultsRequest() {
+  return httpRequest<LaborDefaults>('/settings/labor-defaults')
 }

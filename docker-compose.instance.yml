@@ -1,0 +1,321 @@
+# Compose de instancia (cliente o VPS propio): solo imágenes de release, sin build ni rutas del repo.
+# Uso: docker compose -f docker-compose.instance.yml --env-file .env up -d
+# Las imágenes se indican por digest (repo@sha256:...) en TALLER_*_IMAGE.
+
+x-backend-env: &backend-env
+  DATABASE_URL: ${DATABASE_URL:?Falta DATABASE_URL en el .env}
+  JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en el .env}
+  JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1d}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Falta CORS_ALLOWED_ORIGINS en el .env}
+  # Opcional: si queda vacío, las credenciales de calendario se cifran con JWT_SECRET.
+  CALENDAR_CREDENTIAL_ENCRYPTION_KEY: ${CALENDAR_CREDENTIAL_ENCRYPTION_KEY:-}
+  # Opcional: sin ellas, la búsqueda automática de matrícula queda desactivada.
+  PLATE_LOOKUP_PROVIDER: ${PLATE_LOOKUP_PROVIDER:-}
+  PLATE_LOOKUP_API_KEY: ${PLATE_LOOKUP_API_KEY:-}
+  # Saltos de proxy de confianza (T-0021): el proxy Caddy del compose es uno.
+  TRUST_PROXY: ${TRUST_PROXY:-1}
+  # Solo los orígenes de CORS_ALLOWED_ORIGINS (sin redes privadas) salvo que se active para una instalación en LAN.
+  CORS_ALLOW_PRIVATE_NETWORKS: ${CORS_ALLOW_PRIVATE_NETWORKS:-false}
+  PORT: "3000"
+  HOST: 0.0.0.0
+
+# Endurecimiento de los contenedores de la aplicación: sistema de ficheros de solo lectura (el código de la imagen
+# es de root y el usuario de ejecución no puede modificarlo), sin capacidades de Linux y sin escalada de privilegios.
+# El backend no escribe en disco (sin uploads ni ficheros temporales: los PDF se generan en memoria); /tmp es un tmpfs
+# por si una librería lo necesita y nginx guarda en él su pid y sus temporales. postgres no se endurece así (escribe en su datadir).
+x-hardening: &hardening
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  postgres:
+    image: postgres:15.5@sha256:15b7f8dd3b75bc8f86ba8e875e92e560c03fd6314fe0a4d1315e169421aace01
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Falta POSTGRES_DB en el .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Falta POSTGRES_USER en el .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en el .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  migrate:
+    <<: *hardening
+    image: "${TALLER_MIGRATE_IMAGE:?Falta TALLER_MIGRATE_IMAGE: indica la imagen taller-migrate (repo@sha256:...)}"
+    restart: "no"
+    environment: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    <<: *hardening
+    image: "${TALLER_BACKEND_IMAGE:?Falta TALLER_BACKEND_IMAGE: indica la imagen taller-backend (repo@sha256:...)}"
+    restart: unless-stopped
+    environment: *backend-env
+    # Sin `depends_on: migrate`: deploy.sh ejecuta `compose run --rm migrate` y después
+    # `up -d backend frontend`; con service_completed_successfully, `up` volvería a lanzar
+    # la migración y fallaría si el contenedor ya se retiró. El orden lo garantiza deploy.sh.
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:3000/health', (res) => process.exit(res.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  frontend:
+    <<: *hardening
+    image: "${TALLER_FRONTEND_IMAGE:?Falta TALLER_FRONTEND_IMAGE: indica la imagen taller-frontend (repo@sha256:...)}"
+    restart: unless-stopped
+    # Sin `ports`: publica el proxy (80/443), que reenvía aquí.
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Proxy único de la instancia (T-0021): Caddy, con TALLER_TLS_MODE (off | auto | internal | external).
+  # Sin `depends_on` (un fallo de ACME no arrastra a backend/frontend) y con healthcheck contra la API de administración
+  # de Caddy (no mira el certificado). Imagen fijada por digest. Recibe la configuración por `configs` (abajo, generada
+  # desde docker/proxy/caddy/). Los certificados viven en caddy_data: `docker compose down -v` los borra.
+  # Sin `read_only`: Compose rechaza `configs` con contenido en línea en un servicio de solo lectura («cannot create
+  # config ... in read-only service»; comprobado con Compose 5.1.4). El resto del endurecimiento se mantiene
+  # (cap_drop ALL salvo NET_BIND_SERVICE, no-new-privileges). El de producción (docker-compose.prod.yml) sí es read_only.
+  proxy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    command: ["caddy", "run", "--config", "/etc/caddy/${TALLER_TLS_MODE:-off}.Caddyfile", "--adapter", "caddyfile"]
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-}
+      TALLER_HSTS_MAX_AGE: ${TALLER_HSTS_MAX_AGE:-300}
+      TALLER_ACME_CA: ${TALLER_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+      TALLER_TRUSTED_PROXIES: ${TALLER_TRUSTED_PROXIES:-private_ranges}
+      TALLER_HTTPS_REDIRECT: ${TALLER_HTTPS_REDIRECT:-on}
+      TALLER_WEB_UPSTREAM: frontend:8080
+    ports:
+      - "${HTTP_PORT:?Falta HTTP_PORT en el .env}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    configs:
+      - source: caddy_common
+        target: /etc/caddy/common.caddy
+      - source: caddy_off
+        target: /etc/caddy/off.Caddyfile
+      - source: caddy_auto
+        target: /etc/caddy/auto.Caddyfile
+      - source: caddy_internal
+        target: /etc/caddy/internal.Caddyfile
+      - source: caddy_external
+        target: /etc/caddy/external.Caddyfile
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # T-0009a: aquí irán `updater` y `docker-socket-proxy` (sin implementar todavía).
+  # updater:
+  # docker-socket-proxy:
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
+
+# BEGIN generated: caddy-instance-configs.mjs
+# No editar a mano: la fuente es docker/proxy/caddy/. Regenerar con `node scripts/production/caddy-instance-configs.mjs`.
+configs:
+  caddy_common:
+    content: |
+      # Fragmentos comunes de los Caddyfile del proxy del taller (T-0021). Solo define snippets: no abre sitios.
+      # Los importa cada <modo>.Caddyfile con `import /etc/caddy/common.caddy`.
+      # Variables (todas con valor por defecto): APP_DOMAIN, TALLER_HSTS_MAX_AGE, TALLER_WEB_UPSTREAM, TALLER_HTTPS_REDIRECT.
+
+      # Cabeceras de seguridad. La CSP aplicada es mínima; la completa va en Report-Only hasta comprobar que no rompe la app (SEC-06).
+      (security_headers) {
+      	header {
+      		X-Content-Type-Options "nosniff"
+      		Referrer-Policy "strict-origin-when-cross-origin"
+      		X-Frame-Options "DENY"
+      		Permissions-Policy "camera=(), microphone=(self), geolocation=(), payment=(), usb=()"
+      		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+      		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+      		-Server
+      		-X-Powered-By
+      	}
+      }
+
+      # HSTS empieza corto (5 min) y se sube por entorno. Sin includeSubDomains ni preload a propósito.
+      (hsts) {
+      	header Strict-Transport-Security "max-age={$$TALLER_HSTS_MAX_AGE:300}"
+      }
+
+      # Rutas de la aplicación. `route` respeta el orden escrito. /api/health e /api/internal no se exponen (D-080/D-039).
+      # Sin compresión en /api. Límite de cuerpo: el backend acepta JSON de hasta 15 MB (importación de calendarios).
+      (app) {
+      	route {
+      		request_body {
+      			max_size 16MiB
+      		}
+
+      		@blocked path /api/health /api/health/* /api/internal /api/internal/*
+      		respond @blocked 404
+
+      		redir /api /api/ 301
+
+      		handle_path /api/* {
+      			reverse_proxy backend:3000
+      		}
+
+      		handle {
+      			encode zstd gzip
+      			reverse_proxy {$$TALLER_WEB_UPSTREAM:frontend:80}
+      		}
+      	}
+      }
+
+      # Lado HTTP con redirección a HTTPS. Se sirven sin redirigir solo GET/HEAD de la pantalla TV y sus estáticos y API
+      # (navegadores de TV antiguos); lo demás sube a https://APP_DOMAIN con 302 (reversible, a diferencia de un 301).
+      (http_side_on) {
+      	@tv {
+      		method GET HEAD
+      		path /tv/* /assets/* /vite.svg /favicon.ico /api/display/*
+      	}
+      	route {
+      		handle @tv {
+      			import app
+      		}
+      		handle {
+      			redir https://{$$APP_DOMAIN}{uri} 302
+      		}
+      	}
+      }
+
+      # Lado HTTP sin redirección (fase de prueba del HTTPS, o modos sin TLS).
+      (http_side_off) {
+      	import app
+      }
+  caddy_off:
+    content: |
+      # Modo off (por defecto): solo HTTP, sin TLS ni HSTS. LAN, desarrollo o despliegues anteriores a HTTPS.
+      {
+      	admin 127.0.0.1:2019
+      	auto_https off
+      	servers {
+      		protocols h1 h2
+      	}
+      }
+
+      import /etc/caddy/common.caddy
+
+      http:// {
+      	import security_headers
+      	import app
+      }
+  caddy_auto:
+    content: |
+      # Modo auto: certificado automático (Let's Encrypt) para APP_DOMAIN. Si ACME falla, el proxy sigue vivo y sirve HTTP.
+      # El 80 lo atiende el sitio http:// (redirige a HTTPS salvo la TV; HTTP-01 lo intercepta Caddy antes de las rutas).
+      {
+      	admin 127.0.0.1:2019
+      	# La redirección la gestiona http_side_on (con la excepción de la TV).
+      	auto_https disable_redirects
+      	acme_ca {$$TALLER_ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+      	servers {
+      		protocols h1 h2
+      	}
+      }
+
+      import /etc/caddy/common.caddy
+
+      {$$APP_DOMAIN} {
+      	import security_headers
+      	import hsts
+      	import app
+      }
+
+      http:// {
+      	import security_headers
+      	import http_side_{$$TALLER_HTTPS_REDIRECT:on}
+      }
+  caddy_internal:
+    content: |
+      # Modo internal: HTTPS con la CA interna de Caddy (LAN de una dedicada, sin dominio público).
+      # La raíz está en el volumen caddy_data: /data/caddy/pki/authorities/local/root.crt. Hay que instalarla en cada equipo.
+      {
+      	admin 127.0.0.1:2019
+      	auto_https disable_redirects
+      	local_certs
+      	skip_install_trust
+      	servers {
+      		protocols h1 h2
+      	}
+      }
+
+      import /etc/caddy/common.caddy
+
+      {$$APP_DOMAIN} {
+      	import security_headers
+      	import hsts
+      	import app
+      }
+
+      http:// {
+      	import security_headers
+      	import http_side_{$$TALLER_HTTPS_REDIRECT:on}
+      }
+  caddy_external:
+    content: |
+      # Modo external: detrás de un proxy o balanceador del cliente que termina el TLS. Aquí solo HTTP y sin redirección.
+      # Se confía en X-Forwarded-* únicamente de TALLER_TRUSTED_PROXIES (por defecto, rangos privados).
+      {
+      	admin 127.0.0.1:2019
+      	auto_https off
+      	servers {
+      		protocols h1 h2
+      		trusted_proxies static {$$TALLER_TRUSTED_PROXIES:private_ranges}
+      	}
+      }
+
+      import /etc/caddy/common.caddy
+
+      http:// {
+      	import security_headers
+      	import hsts
+      	import app
+      }
+# END generated

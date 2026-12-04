@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 
-const IMPLIED_ROLES: Record<Role, Role[]> = {
+export const IMPLIED_ROLES: Record<Role, Role[]> = {
   SUPERADMIN: ['SUPERADMIN', 'ADMIN'],
   ADMIN: ['ADMIN'],
   RECEPTIONIST: ['RECEPTIONIST'],

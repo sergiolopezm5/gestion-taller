@@ -1,0 +1,18 @@
+# Modo external: detrás de un proxy o balanceador del cliente que termina el TLS. Aquí solo HTTP y sin redirección.
+# Se confía en X-Forwarded-* únicamente de TALLER_TRUSTED_PROXIES (por defecto, rangos privados).
+{
+	admin 127.0.0.1:2019
+	auto_https off
+	servers {
+		protocols h1 h2
+		trusted_proxies static {$TALLER_TRUSTED_PROXIES:private_ranges}
+	}
+}
+
+import /etc/caddy/common.caddy
+
+http:// {
+	import security_headers
+	import hsts
+	import app
+}

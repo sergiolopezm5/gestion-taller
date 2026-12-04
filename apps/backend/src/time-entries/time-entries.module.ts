@@ -9,5 +9,6 @@ import { WorkSlotsModule } from '../work-slots/work-slots.module';
   imports: [WorkOrdersModule, WorkSlotsModule],
   controllers: [TimeEntriesController],
   providers: [TimeEntriesService, TimeEntryHistoryPdfService],
+  exports: [TimeEntriesService],
 })
 export class TimeEntriesModule {}

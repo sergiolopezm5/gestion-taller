@@ -20,6 +20,8 @@ import { WorkflowPage } from "@/features/workflow/pages/workflow-page";
 import { SettingsShelvesPage } from "@/features/settings/pages/settings-shelves-page";
 import { SettingsScreensPage } from "@/features/settings/pages/settings-screens-page";
 import { SettingsAiPage } from "@/features/settings/pages/settings-ai-page";
+import { AssistantInboxPage } from "@/features/assistant/pages/assistant-inbox-page";
+import { SettingsAssistantPage } from "@/features/settings/pages/settings-assistant-page";
 import { DocumentsPage } from "@/features/documents/pages/documents-page";
 import { DocumentsQuotesPage } from "@/features/documents/pages/documents-quotes-page";
 import { DocumentsRepairOrdersPage } from "@/features/documents/pages/documents-repair-orders-page";
@@ -60,6 +62,7 @@ import {
   canAccessSettings,
   canAccessWorkflow,
   canAccessUsersSettings,
+  isAdminLike,
   isOperativeRole,
   isSuperAdmin,
 } from "@/features/auth/lib/permissions";
@@ -295,6 +298,16 @@ const router = createBrowserRouter([
           },
         ],
       },
+      { path: "asistente", element: <AssistantInboxPage scope="mine" /> },
+      {
+        // Solo ADMIN y SUPERADMIN; el resto vuelve al dashboard (y el backend responde 403).
+        path: "asistente/por-aprobar",
+        element: (
+          <RequireRole allowed={isAdminLike}>
+            <AssistantInboxPage scope="approval" />
+          </RequireRole>
+        ),
+      },
       {
         path: "schedule",
         element: (
@@ -318,6 +331,7 @@ const router = createBrowserRouter([
           { path: "estanterias", element: <SettingsShelvesPage /> },
           { path: "pantallas", element: <SettingsScreensPage /> },
           { path: "ia", element: <SettingsAiPage /> },
+          { path: "asistente", element: <SettingsAssistantPage /> },
           {
             path: "inspection-templates",
             element: <SettingsInspectionTemplatesPage />,

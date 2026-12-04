@@ -48,7 +48,9 @@ async function performRequest(path: string, options: RequestOptions) {
   const { auth = true, body, headers, ...rest } = options
 
   const requestHeaders = new Headers(headers)
-  if (body !== undefined && !requestHeaders.has('Content-Type')) {
+  // FormData lo serializa el navegador (multipart con su boundary): ni Content-Type ni JSON.
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
+  if (body !== undefined && !isFormData && !requestHeaders.has('Content-Type')) {
     requestHeaders.set('Content-Type', 'application/json')
   }
 
@@ -62,9 +64,8 @@ async function performRequest(path: string, options: RequestOptions) {
   return fetch(`${env.apiBaseUrl}${path}`, {
     ...rest,
     headers: requestHeaders,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
   })
-
 }
 
 function safeJsonParse(value: string) {

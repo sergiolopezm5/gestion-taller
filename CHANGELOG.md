@@ -9,6 +9,44 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+## v0.4.0 · 2026-12-04
+
+### Novedades
+- 2026-12-03 · T-0025 · F-VOICE · El asistente de voz crea, mueve, anula y reactiva citas, añade trabajos y asigna mecánico; y todas sus tarjetas se pueden corregir sin volver a hablar.
+- 2026-12-02 · T-0022 · F-CFG · Tarifa de mano de obra por defecto del taller en Ajustes > Empresa; rellena la tarifa al añadir mano de obra.
+- 2026-12-02 · T-0022 · F-VOICE · El asistente de voz crea órdenes sin vehículo dado de alta (matrícula y contacto temporales) y sin trabajos, calcula el importe de la mano de obra, permite buscar la orden y el vehículo y pregunta a qué trabajo va el material.
+- 2026-12-02 · T-0019b · F-VOICE · El asistente de voz apunta mano de obra y material y crea órdenes de trabajo; lo que dicta quien no es administrador queda en la nueva sección «Asistente» para que un administrador lo corrija, apruebe o rechace.
+- 2026-12-02 · T-0019a · F-VOICE · El asistente de voz permite fichar y parar hablando o escribiendo, desde el micrófono de la barra inferior (móvil) o del menú lateral (escritorio); en producción necesita HTTPS.
+
+### Mejoras
+- 2026-12-04 · T-0020 · F-VOICE · Asistente: entiende matrículas dictadas como "un 234 BCD".
+- 2026-12-04 · T-0020 · F-VOICE · Asistente: las OT creadas por voz con matrícula o contacto temporales lo indican en sus notas.
+- 2026-12-03 · T-0024 · F-VOICE · El asistente de voz acepta matrículas sin el formato español habitual (extranjeras o antiguas) como matrícula temporal al crear una orden, igual que el formulario manual, y avisa para que se compruebe.
+
+### Correcciones
+- 2026-12-02 · T-0022 · F-VOICE · El asistente de voz guardaba el material en la unidad del catálogo en vez de la dictada («500 ml» salía como 500 L); ahora convierte la cantidad (0,5 L) o avisa si no se puede.
+
+### Seguridad
+- 2026-12-04 · T-0020 · F-VOICE · Las llamadas a la IA ya no siguen redirecciones, y los ajustes ya no devuelven las claves cifradas.
+- 2026-12-04 · T-0020 · F-VOICE · Límite de búsquedas en el asistente.
+- 2026-12-03 · T-0021 · F-CFG · La app del taller funciona con HTTPS (conexión cifrada); necesario para el asistente de voz.
+
+### Interno
+- 2026-12-04 · T-0020 · F-VOICE · Revisión de seguridad y regresión del asistente de voz.
+- 2026-12-03 · T-0021 · F-CFG · Proxy Caddy con modos de TLS por entorno, cabeceras de seguridad, CORS estricto en producción y guía de paso a HTTPS (`deployment-vps.md` §10).
+- 2026-12-03 · T-0024 · F-VOICE · El asistente de voz mueve, anula, reactiva y asigna mecánico o trabajos a citas en el backend (sin pantalla todavía).
+- 2026-12-03 · T-0023 · F-VOICE · El asistente de voz crea citas en el backend (sin pantalla todavía): fechas habladas calculadas por el backend, nombre y teléfono protegidos antes de la IA, minutos dictados o estimados y huecos de la capacidad; crear OT por voz admite el contacto dictado.
+- 2026-12-01 · T-0018b · F-VOICE · Asistente de voz: voz a texto en la nube (Groq, OpenAI, Gemini), interpretación con la IA del taller sin datos personales, y mano de obra, material y crear OT con aprobación del ADMIN (todavía sin interfaz). Nueva feature de plan `voiceAi` en la plataforma.
+- 2026-12-01 · T-0018a · F-VOICE · Núcleo del asistente de voz (fichajes por texto), sin interfaz todavía.
+- 2026-12-01 · T-0017 · F-VOICE · Diseño del asistente de voz: spec, ADR 0005 y decisiones D-092 a D-103.
+- 2026-12-01 · T-0007 · F-PLATFORM · Las releases se publican por tag con imágenes firmadas y un manifiesto de versión (cadena de releases).
+- 2026-11-28 · T-0006 · F-PLATFORM · La plataforma ya gestiona planes y features por taller o instancia y las firma en el estado deseado.
+- 2026-11-27 · T-0013 · F-PLATFORM · El panel muestra el estado de cada instancia, sus alertas y sus talleres por asignar, y permite rotar y revocar claves.
+- 2026-11-26 · T-0012 · F-PLATFORM · La plataforma ya acepta el registro y el latido de las instalaciones, con estado deseado firmado.
+- 2026-11-26 · T-0005 · F-PLATFORM · La plataforma ya gestiona clientes, instancias y talleres con sus estados y secretos de alta.
+- 2026-11-26 · T-0004 · F-PLATFORM · Esqueleto de la plataforma de gestión: acceso del equipo con verificación en dos pasos y auditoría.
+- 2026-11-26 · T-0003 · F-PLATFORM · Diseño de la plataforma de gestión y de las actualizaciones (ADR 0004).
+
 ## v0.3.3 · 2026-12-04
 
 ### Correcciones

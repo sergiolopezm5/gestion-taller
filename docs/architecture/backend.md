@@ -35,6 +35,7 @@ export class RecursoController {
 - **Transacciones**: `prisma.$transaction(async (tx) => …)` para todo flujo multi-tabla (stock, documentos, numeración). Toda la cadena recibe `tx`.
 - **Decimales**: `Decimal` de Prisma; conversión con `common/utils/decimal.util.ts` (no redefinir `toDecimal`). Importes viajan como `string` en JSON.
 - **Fechas/zona**: `common/time/zoned-time.ts` (zona del tenant en `TenantSettings.timeZone`).
+- **OT abierta** (destino de fichajes, mano de obra y material del asistente): `invoicedAt` nulo y `status` distinto de `CANCELLED`; `DONE` y `DELIVERED` se admiten con aviso. Definida una sola vez en `work-orders/lib/work-order-status.ts` (`OPEN_WORK_ORDER_WHERE`, `isOpenWorkOrder`, `openWorkOrderWarning`); el bloqueo real de edición sigue siendo `invoicedAt` (`assertWorkOrderEditable`). Tablero, jornada, organizador y dashboard usan sus propios filtros de vista, que no son este criterio.
 - **Numeración**: `DocumentSequence` vía el servicio de procurement, dentro de la transacción.
 - **DTOs** en `dto/`, no inline en el controlador (admin y display-screens incumplen: deuda).
 - **Código compartido entre dominios**: `ensureMaterial/ensureSupplier/ensureInventoryItem` están duplicados en inventory, goods-receipts, supplier-invoices y purchase-requests → extraer a `procurement/` al tocarlos.
@@ -45,6 +46,17 @@ export class RecursoController {
 - Modelo nuevo de negocio: `tenantId String` + relación `Tenant` + `@@index([tenantId])`; únicos compuestos con `tenantId` (`@@unique([tenantId, x])`).
 - Migraciones **aditivas**; borrar/renombrar columnas en dos pasos (deploy compatible). Producción aplica `migrate deploy` en el arranque (`scripts/production/deploy.sh`): probar sobre copia con datos.
 - Modelos legacy `WorkshopBoardDay`, `StagingSlot`, `WorkOrderStagingAssignment`: en uso por shelves/workflow/shop-day; no borrar sin plan.
+
+## Asistente de voz (`assistant/` + `ai/`)
+
+- `ai/`: cliente de IA del taller (LLM; voz a texto Groq, OpenAI o Gemini). `fetchWithTimeout` no sigue redirecciones (SEC-34).
+- El LLM no ve ids ni datos personales: se tokenizan (`[NOMBRE_n]`, `[MATRICULA_n]`…) y se reinyectan en local.
+- Roles por acción: `assistant/lib/action-policy.ts` (matriz de `assistant-role-matrix.spec.ts`).
+- Flujo: borrador (texto o audio transcrito; el audio no se guarda) → confirmar (aplica con los permisos del usuario) → aprobación de ADMIN para MO y material de quien no es ADMIN.
+- Ids del cliente verificados contra el tenant; ajeno o inexistente → 404 sin revelar existencia.
+- Limitadores: borradores 10/min y 200/día por usuario, 1.000/día por taller; `lookup/*` 60/min por usuario (429 con `Retry-After`).
+- Borradores caducan a los 30 días (`assistant-cleanup.service.ts`); autor y aprobador se conservan solo ese plazo.
+- Riesgos y aceptaciones: `security.md` SEC-26 a SEC-35.
 
 ## Deuda conocida
 

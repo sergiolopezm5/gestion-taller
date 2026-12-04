@@ -28,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/features/auth/model/auth-store";
+import { useDefaultLaborRate } from "@/features/settings/hooks/use-labor-defaults";
 import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
 import { SaveServiceAsTemplateDialog } from "@/features/serviceTemplates/components/save-service-as-template-dialog";
 import {
@@ -283,6 +284,7 @@ export function ServiceCard({
     return () => window.cancelAnimationFrame(frame);
   }, [pendingFocusLaborDraftId]);
 
+  const defaultLaborRate = useDefaultLaborRate();
   const laborsQuery = useQuery({
     queryKey: queryKeys.workOrderServiceLabors(workOrderId, service.id),
     queryFn: () => getWorkOrderServiceLaborsRequest(workOrderId, service.id),
@@ -697,7 +699,7 @@ export function ServiceCard({
         tagColors: {},
         status: "PENDING",
         billedMinutes: "",
-        rateSnapshot: "",
+        rateSnapshot: defaultLaborRate ?? "",
         discountPercent: "",
       },
     ]);

@@ -8,7 +8,13 @@ import {
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { hasRequiredRole } from "@/features/auth/lib/permissions";
+import BadgeNumber from "@/components/ui/badge-number";
+import { AssistantSidebarButton } from "@/features/assistant/components/assistant-mic-button";
+import {
+  useAssistantEnabled,
+  usePendingApprovalCount,
+} from "@/features/assistant/hooks/use-assistant";
+import { hasRequiredRole, isAdminLike } from "@/features/auth/lib/permissions";
 import {
   Sheet,
   SheetContent,
@@ -61,6 +67,10 @@ function NavItems({
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
     {},
   );
+  const assistantEnabled = useAssistantEnabled();
+  // Contador de órdenes por aprobar: solo ADMIN y SUPERADMIN, y con el asistente activo.
+  const pendingApprovals =
+    usePendingApprovalCount(assistantEnabled && isAdminLike(userRole)).data ?? 0;
 
   const toggleGroup = (item: SidebarNavItem) => {
     setExpandedGroups((prev) => ({
@@ -97,11 +107,13 @@ function NavItems({
     <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
       {APP_NAV_ITEMS.filter(
         (item) =>
-          !item.requiredRoles || hasRequiredRole(userRole, item.requiredRoles),
+          (!item.requiresAssistant || assistantEnabled) &&
+          (!item.requiredRoles || hasRequiredRole(userRole, item.requiredRoles)),
       ).map((item) => {
         const Icon = item.icon;
         const showRunningTimer =
           item.to === "/time-tracking" && hasActiveTimer;
+        const pendingCount = item.to === "/asistente" ? pendingApprovals : 0;
         const hasChildren = Boolean(item.children?.length);
         const isActive =
           pathname === item.to || pathname.startsWith(`${item.to}/`);
@@ -144,10 +156,26 @@ function NavItems({
                     monochrome={isActive}
                   />
                 ) : (
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="relative shrink-0">
+                    <Icon className="h-4 w-4" />
+                    {collapsed && pendingCount > 0 ? (
+                      <span
+                        className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-cta"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </span>
                 )}
                 {!collapsed ? (
                   <span className="truncate">{item.label}</span>
+                ) : null}
+                {!collapsed && pendingCount > 0 ? (
+                  <span
+                    className="ml-auto"
+                    aria-label={`${pendingCount} por aprobar`}
+                  >
+                    {BadgeNumber(pendingCount)}
+                  </span>
                 ) : null}
               </Link>
 
@@ -251,6 +279,9 @@ export function DesktopSidebar({
       )}
     >
       <Brand collapsed={collapsed} />
+      <div className="px-2 pt-2">
+        <AssistantSidebarButton collapsed={collapsed} className="mb-0" />
+      </div>
       <NavItems
         collapsed={collapsed}
         userRole={userRole}
@@ -308,6 +339,10 @@ export function MobileSidebar({
         </SheetHeader>
         <div className="flex h-full flex-col">
           <Brand collapsed={false} />
+          {/* Entre md y lg no hay barra inferior ni sidebar fijo: el micrófono vive aquí. En móvil lo da la barra. */}
+          <div className="hidden px-2 pt-2 md:block">
+            <AssistantSidebarButton collapsed={false} className="mb-0" onOpened={() => onOpenChange(false)} />
+          </div>
           <NavItems
             collapsed={false}
             onNavigate={() => onOpenChange(false)}

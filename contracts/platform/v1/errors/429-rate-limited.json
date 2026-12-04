@@ -1,0 +1,1 @@
+{ "statusCode": 429, "error": "RATE_LIMITED", "message": "Demasiadas peticiones. Inténtalo de nuevo más tarde.", "retryAfter": 600 }

@@ -8,7 +8,8 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
-| — | | | | | | |
+| E-02 | 2026-12-01 | F5 | Asistente de voz para el taller | T-0017 a T-0025 (T-0018a/b, T-0019a/b, T-0020) | hecho | `F5-features/E-02-asistente-voz/` |
+| E-01 | 2026-11-25 | F4 | Plataforma de gestión de clientes y actualizaciones | T-0003 a T-0010 | en-curso | `F4-lanzamiento/E-01-plataforma/` |
 
 ## Tareas
 
@@ -16,7 +17,33 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0027 | 2026-12-04 | F5 | — | feature | P2 | Asistente: extraer datos de la frase y control manual por dato | borrador | `F5-features/T-0027-asistente-datos-extraidos/` |
+| T-0026 | 2026-12-02 | F5 | — | bug | P2 | Los roles RECEPTIONIST y ADMINISTRATION no pueden leer clientes ni vehículos | borrador | `F5-features/T-0026-bug-lectura-clientes-vehiculos/` |
+| T-0025 | 2026-12-02 | F5 | E-02 | feature | P2 | Frontend: tarjetas de cita (crear, mover, estado, trabajos y mecánico) | hecho | `F5-features/E-02-asistente-voz/T-0025-frontend-tarjetas-cita/` |
+| T-0024 | 2026-12-02 | F5 | E-02 | feature | P2 | Backend: acciones sobre citas existentes (mover, estado, trabajos, mecánico) | hecho | `F5-features/E-02-asistente-voz/T-0024-backend-acciones-citas/` |
+| T-0023 | 2026-12-02 | F5 | E-02 | feature | P2 | Backend: crear cita por voz | hecho | `F5-features/E-02-asistente-voz/T-0023-backend-cita-voz/` |
+| T-0022 | 2026-12-02 | F5 | E-02 | feature | P1 | Paridad del asistente con el modo manual (back y front); bug de unidades primero | hecho | `F5-features/E-02-asistente-voz/T-0022-paridad-modo-manual/` |
+| T-0021 | 2026-12-01 | F4 | — | security | P1 | HTTPS en el taller, con cabeceras de seguridad y CORS estricto (SEC-06) | hecho | `F4-lanzamiento/T-0021-https-taller/` |
+| T-0020 | 2026-12-01 | F5 | E-02 | feature | P2 | Seguridad y regresión del asistente de voz | hecho | `F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/` |
+| T-0019b | 2026-12-01 | F5 | E-02 | feature | P2 | Frontend: acciones con IA y bandeja | hecho | `F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/` |
+| T-0019a | 2026-12-01 | F5 | E-02 | feature | P2 | Frontend: grabadora, borrador y fichajes | hecho | `F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/` |
+| T-0018b | 2026-12-01 | F5 | E-02 | feature | P2 | Backend: IA, voz a texto y plan | hecho | `F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/` |
+| T-0018a | 2026-12-01 | F5 | E-02 | feature | P2 | Backend: núcleo y fichajes | hecho | `F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/` |
+| T-0017 | 2026-12-01 | F5 | E-02 | docs | P2 | Diseñar el asistente de voz | hecho | `F5-features/E-02-asistente-voz/T-0017-diseno-asistente-voz/` |
+| T-0016 | 2026-12-01 | F4 | E-01 | chore | P1 | Altas de taller y scripts de tenant en modo imagen | borrador | `F4-lanzamiento/E-01-plataforma/T-0016-tenant-scripts-imagen/` |
+| T-0015 | 2026-11-28 | F4 | E-01 | feature | P1 | Catálogo de versiones en la plataforma | borrador | `F4-lanzamiento/E-01-plataforma/T-0015-catalogo-versiones/` |
+| T-0014 | 2026-11-27 | F4 | E-01 | feature | P1 | Licencias: límites, caducidad, renovación, gracia, suspensión y revocación | borrador | `F4-lanzamiento/E-01-plataforma/T-0014-licencias-limites-caducidad/` |
+| T-0013 | 2026-11-27 | F4 | E-01 | feature | P1 | Panel del contrato v1: ficha de instancia, alertas, claves y talleres por asignar | hecho | `F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/` |
+| T-0012 | 2026-11-26 | F4 | E-01 | feature | P1 | Contrato v1 con las instancias (registro, heartbeat y estado deseado firmado) | hecho | `F4-lanzamiento/E-01-plataforma/T-0012-contrato-v1-instancias/` |
 | T-0011 | 2026-11-26 | F1 | — | security | P2 | Que server.cjs no se caiga con una URI malformada (SEC-22) · hotfix | hecho | `F1-seguridad/T-0011-server-cjs-uri-malformada/` |
+| T-0010 | 2026-11-25 | F4 | E-01 | feature | P1 | Despliegues desde la plataforma y vista de actualizaciones | borrador | `F4-lanzamiento/E-01-plataforma/T-0010-despliegues-y-vista-actualizaciones/` |
+| T-0009 | 2026-11-25 | F4 | E-01 | feature | P1 | Actualizador en el host | borrador | `F4-lanzamiento/E-01-plataforma/T-0009-actualizador-host/` |
+| T-0008 | 2026-11-25 | F4 | E-01 | feature | P1 | Agente de instancia en la app del taller | borrador | `F4-lanzamiento/E-01-plataforma/T-0008-agente-instancia/` |
+| T-0007 | 2026-11-25 | F4 | E-01 | chore | P1 | Cadena de releases: imágenes firmadas, release.json y compose de instancia | hecho | `F4-lanzamiento/E-01-plataforma/T-0007-publicacion-releases/` |
+| T-0006 | 2026-11-25 | F4 | E-01 | feature | P1 | Planes y features de plan (licencia firmada con features) | hecho | `F4-lanzamiento/E-01-plataforma/T-0006-planes-licencias-limites/` |
+| T-0005 | 2026-11-25 | F4 | E-01 | feature | P1 | Clientes, instancias y talleres gestionados (modelo, estados y panel) | hecho | `F4-lanzamiento/E-01-plataforma/T-0005-gestion-instancias/` |
+| T-0004 | 2026-11-25 | F4 | E-01 | feature | P1 | Esqueleto de la plataforma | hecho | `F4-lanzamiento/E-01-plataforma/T-0004-esqueleto-plataforma/` |
+| T-0003 | 2026-11-25 | F4 | E-01 | docs | P1 | Diseñar la plataforma de gestión de clientes, licencias y actualizaciones | hecho | `F4-lanzamiento/E-01-plataforma/T-0003-diseno-plataforma/` |
 | T-0002 | 2026-11-25 | F1 | — | security | P1 | Sacar la clave de la API de matrículas del docker-compose (SEC-13) · hotfix | hecho | `F1-seguridad/T-0002-clave-matricula-fuera-del-compose/` |
 | T-0001 | 2026-11-23 | F1 | — | security | P0 | Desactivar el autorregistro y limitar SUPERADMIN a su taller (SEC-01) · hotfix | hecho | `F1-seguridad/T-0001-registro-superadmin/` |
 | T-0000 | 2026-11-23 | F0 | — | docs | — | Sistema multiagente: docs, agentes, skills y generadores | hecho | `../decisions/0001-sistema-multiagente.md` |

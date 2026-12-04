@@ -6,12 +6,13 @@
 |---|---|---|
 | Dónde | Dominio propio, servidor controlado por el proveedor | Servidor o dominio del cliente, o un PC local del taller (LAN) |
 | Tenants | Muchos | Normalmente 1 (o pocos: grupo de talleres) |
-| Alta de talleres | Hoy, por script; después, desde la plataforma; en el futuro, web pública + pagos → plataforma | Por script del instalador; después, desde la plataforma |
+| Alta de talleres | Hoy, por script (`tenant:*`). Ya se dan de alta en la plataforma (T-0005, taller `PENDING` + código de activación); la instancia los creará cuando exista el agente (T-0008a). En el futuro, web pública + pagos → plataforma | Por script del instalador; la plataforma ya registra la instancia dedicada y su token de registro (T-0005), que usará el agente (T-0008a) |
 | Pagos / suscripción | Futuro: vinculados al tenant | No aplica (licencia o contrato aparte) |
 | Plataforma (ADR 0003) | Gestiona la instancia SaaS y sus tenants | Gestiona la instancia (alta, features, suspensión, versión). La plataforma no se instala en el cliente |
-| Actualizaciones | El proveedor las lanza desde la plataforma | La plataforma ofrece la versión y el SUPERADMIN la aplica desde la vista de actualizaciones; puede ir varias versiones por detrás |
+| Actualizaciones | El proveedor las lanza desde la plataforma | La plataforma asigna la versión objetivo y el SUPERADMIN la aplica desde la vista de actualizaciones en un plazo (7 días); si vence, la aplica sola el `updater` en la ventana nocturna; el proveedor puede forzarla. Soporte N-2 (D-022, D-023, D-033, ADR 0004) |
+| Licencia | Por taller, firmada por la plataforma (`tenants[].license`: plan + features efectivas, T-0006) | Por instancia, firmada por la plataforma (`license` arriba, T-0006); sin contacto: aviso a los 7 días y solo lectura a los 30 (D-021, ADR 0004) |
 | Integraciones externas (IA, matrícula, iCloud) | Activas según el plan | Opcionales; con la instalación offline deben degradarse sin romper nada |
-| TLS / dominio | Dominio propio + certificado | Dominio del cliente, o LAN con HTTP o certificado propio |
+| TLS / dominio | Dominio propio + certificado automático (`TALLER_TLS_MODE=auto`) | Dominio del cliente (`auto`), LAN con CA interna de Caddy (`internal`), detrás del proxy TLS del cliente (`external`) o HTTP sin micrófono (`off`). Proxy Caddy único, mismo código (T-0021, `deployment-vps.md` §10) |
 | Backups | Los hace el proveedor | Instalador o cliente (`scripts/production/backup-db.sh`) |
 
 ## Principios (reglas de desarrollo)
@@ -28,16 +29,31 @@
 
 ## Estado actual (2026-11-24)
 
-- Despliegue: `docker-compose.prod.yml` construye las imágenes **en el servidor** a partir de un tag git (VPS Arsys, `deployment-vps.md`). Sirve para SaaS. Para instancias dedicadas conviene publicar **imágenes versionadas** en un registro, para que el cliente no necesite el código.
-- Configuración ya por entorno: BD, JWT, CORS y dominio. CORS admite IPs privadas por defecto: útil en una instalación LAN, pero en SaaS debería ser estricto según el modo.
+- Despliegue: `docker-compose.prod.yml` construye las imágenes **en el servidor** a partir de un tag git (VPS Arsys, `deployment-vps.md`). Sirve para SaaS.
+- **Imágenes en registro (T-0007)**: la cadena de releases ([`release-chain.md`](release-chain.md)) publica `taller-backend`, `taller-frontend` y `taller-migrate` firmadas (cosign) en GHCR privado, más un `release.json` firmado, para que una instancia no necesite el código. Existe el mecanismo; la primera publicación real depende de los pasos manuales de esa guía.
+- Configuración ya por entorno: BD, JWT, CORS, dominio y modo de TLS (`TALLER_TLS_MODE`, T-0021). CORS es estricto en los compose de producción e instancia (`CORS_ALLOW_PRIVATE_NETWORKS=false`): solo los orígenes de `CORS_ALLOWED_ORIGINS`. Una dedicada en LAN que entra por IP privada cambiante puede poner el flag a `true`; sin variable (desarrollo) se admiten `localhost` y las IP privadas.
 - No existen todavía `DEPLOYMENT_MODE`, la plataforma, la desactivación del autorregistro (T-0001) ni un instalador para instancias dedicadas.
+
+## Registro de instancias (T-0012)
+
+Una instancia (SaaS o dedicada) se enlaza con la plataforma por el contrato `/v1` ([`platform-contract.md`](platform-contract.md)): el equipo da de alta la instancia en el panel, entrega **una vez** el token de registro (72 h), y la instancia lo canjea en `POST /v1/register` por su `instanceId` y su clave. La instancia inicia siempre la conexión (pull); el host público de `/v1` no tiene lista blanca de IP. Los talleres que ya existen se **adoptan** en ese registro con un `adoptionId` aleatorio; la plataforma devuelve su `platformRef` y el equipo los asigna a un cliente desde el panel. La SaaS nace `ACTIVE` y sin clave: el OWNER emite su token de registro con "Revocar clave". La clave se rota o revoca desde el panel (OWNER, con TOTP reciente).
+
+## Compose de instancia (T-0007)
+
+`docker-compose.instance.yml` es el compose de una instancia (cliente o VPS propio): **solo imágenes de release, sin `build:` ni rutas del repo**. Servicios `postgres` (fijado por digest), `migrate` (`restart: "no"`), `backend` y `frontend` (nginx dentro de la imagen, con el único puerto publicado: `HTTP_PORT`), con healthchecks. Usa los mismos nombres de servicio y el volumen `postgres_data` que producción, para pasar el VPS a imágenes sin mover datos. Deja comentado el hueco del `updater` y su proxy de socket (T-0009).
+
+- Las imágenes llegan por `TALLER_BACKEND_IMAGE`, `TALLER_FRONTEND_IMAGE` y `TALLER_MIGRATE_IMAGE` (`repo@sha256:…`). Las rellena `deploy.sh --image-tag` en `.env.images` tras verificar la firma; vacías, `docker compose config` falla a propósito.
+- **`.env.instance.example`** es la plantilla del `.env` de la instancia: solo valores `CAMBIAR_*` (más `COMPOSE_PROJECT_NAME`, `HTTP_PORT` y las variables de `x-backend-env`). Las imágenes `backend` y `migrate` se niegan a arrancar con un `CAMBIAR*` (D-085), y `deploy.sh` también aborta.
+- El proxy (Caddy, T-0021) y el nginx de la imagen frontend no exponen `/api/health` ni `/api/internal/` (404): la versión solo se ve por la red interna (D-080). El backend informa `{ status, version }` en `GET /health`.
+- Uso en el VPS: `deployment-vps.md` §12. Cómo se verifican y publican: `release-chain.md`.
 
 ## Pendiente en el roadmap (F4)
 
-`DEPLOYMENT_MODE` y flags · épica de la plataforma y las actualizaciones (`product/roadmap.md` F4.1) · imágenes en un registro (p. ej. GHCR) · script de instalación para instancias dedicadas (genera secretos y `.env`, levanta compose, crea el tenant y su admin) · política de versiones soportadas (p. ej. N-2) · guía de instalación para el cliente · TLS en los dos modos.
+`DEPLOYMENT_MODE` y flags · épica de la plataforma y las actualizaciones (`product/roadmap.md` F4.1) · ~~imágenes en un registro (p. ej. GHCR)~~ (T-0007: mecanismo hecho) · script de instalación para instancias dedicadas (genera secretos y `.env`, levanta compose, crea el tenant y su admin) · política de versiones soportadas (p. ej. N-2) · guía de instalación para el cliente · ~~TLS en los dos modos~~ (T-0021).
 
-## Preguntas abiertas para el usuario
+## Preguntas resueltas (T-0003, [ADR 0004](../decisions/0004-plataforma-contrato-licencias-actualizaciones.md))
 
-- Dedicado en un PC local: ¿Docker Desktop basta o hará falta un instalador nativo?
-- ¿Las instancias dedicadas deben comprobar una licencia? (encaja con el registro de la instancia en la plataforma)
-- Actualizaciones de las dedicadas: decidido que se lanzan desde la vista de la app con la versión que ofrece la plataforma (ADR 0003). Falta decidir si el proveedor puede forzarlas y qué periodo de gracia hay sin conexión.
+- **Dedicado en un PC local:** Docker Desktop (Windows/macOS) está soportado, además de Linux con Docker Engine. Las limitaciones y su mitigación están en el ADR 0004 §3 (D-027). El instalador es F4.3.
+- **Licencia en dedicadas:** sí. Es una licencia por instancia firmada por la plataforma; en `dedicated`, sin licencia válida la app queda en solo lectura (D-018, D-042).
+- **Actualizaciones de las dedicadas:** el SUPERADMIN las aplica dentro de un plazo; si vence, se aplican solas en la ventana nocturna, y el proveedor puede forzarlas (D-022, D-033).
+- **Sin conexión:** aviso desde el día 7 y solo lectura a los 30. Licencia caducada: 15 días de gracia (D-021).

@@ -14,3 +14,10 @@ docker/postgres/
 
 # Ajustes personales de Claude Code
 .claude/settings.local.json
+
+# Claves privadas (cosign, firma): nunca al repo. Solo la de pruebas TEST ONLY.
+*.key
+*.pem
+*.password
+!contracts/platform/release/test-keys/cosign-test.key
+!contracts/platform/v1/test-keys/*.pem

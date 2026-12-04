@@ -1,0 +1,24 @@
+# Modo auto: certificado automático (Let's Encrypt) para APP_DOMAIN. Si ACME falla, el proxy sigue vivo y sirve HTTP.
+# El 80 lo atiende el sitio http:// (redirige a HTTPS salvo la TV; HTTP-01 lo intercepta Caddy antes de las rutas).
+{
+	admin 127.0.0.1:2019
+	# La redirección la gestiona http_side_on (con la excepción de la TV).
+	auto_https disable_redirects
+	acme_ca {$TALLER_ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+	servers {
+		protocols h1 h2
+	}
+}
+
+import /etc/caddy/common.caddy
+
+{$APP_DOMAIN} {
+	import security_headers
+	import hsts
+	import app
+}
+
+http:// {
+	import security_headers
+	import http_side_{$TALLER_HTTPS_REDIRECT:on}
+}

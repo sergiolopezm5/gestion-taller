@@ -2,7 +2,7 @@
  * Features por taller (hasta que exista la plataforma).
  *
  *   pnpm tenant:features --list
- *   pnpm tenant:features --tenant <id> --plate-lookup <on|off>
+ *   pnpm tenant:features --tenant <id> [--plate-lookup <on|off>] [--voice-ai <on|off>]
  */
 import { PrismaClient } from '@prisma/client';
 import { ArgsError, parseSetFeaturesArgs } from './lib/args';
@@ -18,7 +18,11 @@ export async function main(argv: string[]) {
           name: true,
           createdAt: true,
           settings: {
-            select: { plateLookupAllowed: true, plateLookupEnabled: true },
+            select: {
+              plateLookupAllowed: true,
+              plateLookupEnabled: true,
+              voiceAiAllowed: true,
+            },
           },
           _count: { select: { users: true } },
         },
@@ -31,6 +35,7 @@ export async function main(argv: string[]) {
           creado: t.createdAt.toISOString(),
           plateLookupAllowed: t.settings?.plateLookupAllowed ?? false,
           plateLookupEnabled: t.settings?.plateLookupEnabled ?? false,
+          voiceAiAllowed: t.settings?.voiceAiAllowed ?? false,
           usuarios: t._count.users,
         })),
       );
@@ -43,14 +48,27 @@ export async function main(argv: string[]) {
     });
     if (!tenant) throw new ArgsError(`No existe el tenant ${args.tenantId}.`);
 
+    const features: { plateLookupAllowed?: boolean; voiceAiAllowed?: boolean } =
+      {};
+    if (args.plateLookup !== undefined)
+      features.plateLookupAllowed = args.plateLookup;
+    if (args.voiceAi !== undefined) features.voiceAiAllowed = args.voiceAi;
     await prisma.tenantSettings.upsert({
       where: { tenantId: tenant.id },
-      update: { plateLookupAllowed: args.plateLookup },
-      create: { tenantId: tenant.id, plateLookupAllowed: args.plateLookup },
+      update: features,
+      create: { tenantId: tenant.id, ...features },
     });
-    console.log(
-      `Consulta de matrícula ${args.plateLookup ? 'activada' : 'desactivada'} para ${tenant.name} (${tenant.id}).`,
-    );
+    const label = (on: boolean) => (on ? 'activada' : 'desactivada');
+    if (args.plateLookup !== undefined) {
+      console.log(
+        `Consulta de matrícula ${label(args.plateLookup)} para ${tenant.name} (${tenant.id}).`,
+      );
+    }
+    if (args.voiceAi !== undefined) {
+      console.log(
+        `IA del asistente de voz ${label(args.voiceAi)} para ${tenant.name} (${tenant.id}).`,
+      );
+    }
   } finally {
     await prisma.$disconnect();
   }

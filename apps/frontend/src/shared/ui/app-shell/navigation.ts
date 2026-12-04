@@ -6,6 +6,7 @@ import {
   ClipboardList,
   FileText,
   LayoutDashboard,
+  Mic,
   Settings,
   Timer,
   Users,
@@ -24,6 +25,8 @@ export type SidebarNavItem = {
   label: string;
   icon: LucideIcon;
   requiredRoles?: UserRole[];
+  /** Solo se muestra si el asistente de voz está activo en el taller. */
+  requiresAssistant?: boolean;
   children?: SidebarNavChild[];
 };
 
@@ -70,6 +73,7 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
       { to: "/settings/estanterias", label: "Estanterías" },
       { to: "/settings/pantallas", label: "Pantallas TV" },
       { to: "/settings/ia", label: "Estimación con IA" },
+      { to: "/settings/asistente", label: "Asistente de voz" },
       { to: "/settings/inspection-templates", label: "Inspecciones" },
       { to: "/settings/service-templates", label: "Servicios predeterminados" },
     ],
@@ -125,6 +129,13 @@ export const APP_NAV_ITEMS: SidebarNavItem[] = [
     to: "/time-tracking",
     label: "Ticajes",
     icon: Timer,
+    requiredRoles: ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION", "MECHANIC"],
+  },
+  {
+    to: "/asistente",
+    label: "Asistente",
+    icon: Mic,
+    requiresAssistant: true,
     requiredRoles: ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION", "MECHANIC"],
   },
   {

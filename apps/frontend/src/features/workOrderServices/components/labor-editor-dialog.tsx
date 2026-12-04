@@ -5,7 +5,9 @@ import { EntityPicker } from '@/shared/ui/entity-picker'
 import { DurationInput } from '@/shared/ui/duration-input'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { useDefaultLaborRate } from '@/features/settings/hooks/use-labor-defaults'
 import { getAssignableUsersRequest } from '@/features/users/api/users-api'
 import {
   createWorkOrderLaborRequest,
@@ -53,7 +55,7 @@ export function LaborEditorDialog({
     status: 'PENDING' as WorkOrderServiceLabor['status'],
     mechanicId: '',
     billedMinutes: '',
-    rateSnapshot: '',
+    rateSnapshot: null as string | null,
     discountPercent: '',
     tagsText: '',
   })
@@ -69,12 +71,16 @@ export function LaborEditorDialog({
       status: (labor?.status ?? 'PENDING') as WorkOrderServiceLabor['status'],
       mechanicId: labor?.mechanicId ?? '',
       billedMinutes: labor?.billedMinutes != null ? String(labor.billedMinutes) : '',
-      rateSnapshot: labor?.rateSnapshot != null ? String(labor.rateSnapshot) : '',
+      rateSnapshot: labor ? (labor.rateSnapshot != null ? String(labor.rateSnapshot) : '') : null,
       discountPercent: labor?.discountPercent != null ? String(labor.discountPercent) : '',
       tagsText: (labor?.tags ?? []).join(', '),
     })
     setErrorMessage('')
   }, [labor, presetServiceId, open])
+
+  const defaultLaborRate = useDefaultLaborRate(open && !labor)
+  // Alta nueva: mientras no se escriba nada, la tarifa es la del taller.
+  const rateValue = form.rateSnapshot ?? (isEditing ? '' : (defaultLaborRate ?? ''))
 
   const assignableUsersQuery = useQuery({
     queryKey: queryKeys.usersAssignable,
@@ -91,7 +97,7 @@ export function LaborEditorDialog({
         status: form.status,
         mechanicId: form.mechanicId || null,
         billedMinutes: form.billedMinutes ? Number(form.billedMinutes) : null,
-        rateSnapshot: form.rateSnapshot || null,
+        rateSnapshot: rateValue || null,
         discountPercent: form.discountPercent || null,
         tags: parseTagsInput(form.tagsText),
       }
@@ -116,7 +122,7 @@ export function LaborEditorDialog({
                 status: form.status,
                 mechanicId: form.mechanicId || null,
                 billedMinutes: form.billedMinutes ? Number(form.billedMinutes) : null,
-                rateSnapshot: form.rateSnapshot || null,
+                rateSnapshot: rateValue || null,
                 discountPercent: form.discountPercent || null,
                 tags: parseTagsInput(form.tagsText),
               }
@@ -201,9 +207,8 @@ export function LaborEditorDialog({
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="labor-status">Estado</Label>
-            <select
+            <Select
               id="labor-status"
-              className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
               value={form.status}
               onChange={(event) =>
                 setForm((prev) => ({
@@ -217,13 +222,12 @@ export function LaborEditorDialog({
                   {option.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="labor-mechanic">Técnico</Label>
-            <select
+            <Select
               id="labor-mechanic"
-              className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
               value={form.mechanicId}
               onChange={(event) => setForm((prev) => ({ ...prev, mechanicId: event.target.value }))}
             >
@@ -233,7 +237,7 @@ export function LaborEditorDialog({
                   {user.displayName?.trim() || user.email}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
 
@@ -256,7 +260,7 @@ export function LaborEditorDialog({
               inputMode="decimal"
               min={0}
               step="any"
-              value={form.rateSnapshot}
+              value={rateValue}
               onChange={(event) => setForm((prev) => ({ ...prev, rateSnapshot: event.target.value }))}
             />
           </div>

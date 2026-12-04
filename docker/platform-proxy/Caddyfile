@@ -1,0 +1,70 @@
+# Proxy de la plataforma (Caddy). Dos sitios, cada uno con su dominio:
+#  - {$PLATFORM_ADMIN_URL}: panel de administración, con lista blanca de IP/VPN.
+#  - {$PLATFORM_PUBLIC_URL}: API de instancias (/v1), SIN lista blanca (T-0012). Solo
+#    enruta /v1/* al listener público de platform-api; el panel no es alcanzable por aquí.
+{
+	# El 80 es del taller y no se publica: sin redirección ni HTTP-01.
+	auto_https disable_redirects
+	admin 127.0.0.1:2019
+	# Vacío en producción (ACME público, TLS-ALPN-01). En local: local_certs (CA interna).
+	{$PLATFORM_TLS_MODE:}
+}
+
+{$PLATFORM_ADMIN_URL} {
+	# `route` ejecuta las directivas EN EL ORDEN EN QUE ESTÁN ESCRITAS (sin el orden
+	# predefinido de Caddy): la lista blanca es lo primero que se evalúa.
+	route {
+		# Lista blanca de IP/VPN (CIDR separados por espacios). Cualquier otra IP: 403.
+		@denied not remote_ip {$ADMIN_ALLOWED_CIDRS}
+		respond @denied "Acceso denegado" 403
+
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+			X-Frame-Options "DENY"
+			Referrer-Policy "no-referrer"
+			X-Content-Type-Options "nosniff"
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+			-Server
+		}
+
+		# /api/* llega a la API SIN el prefijo. Caddy fija X-Forwarded-For con la IP
+		# real del cliente (la API usa `trust proxy` = 1 salto).
+		handle_path /api/* {
+			reverse_proxy platform-api:3000
+		}
+
+		handle {
+			reverse_proxy platform-web:8080
+		}
+	}
+}
+
+# API pública de las instancias (contrato v1). Cualquier IP puede llegar: la defensa es la
+# autenticación de instancia, los límites de la API y que aquí solo existe /v1/*.
+{$PLATFORM_PUBLIC_URL} {
+	route {
+		request_body {
+			max_size 64KB
+		}
+
+		header {
+			Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+			X-Frame-Options "DENY"
+			Referrer-Policy "no-referrer"
+			X-Content-Type-Options "nosniff"
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			Cache-Control "no-store"
+			-Server
+		}
+
+		# Caddy fija X-Forwarded-For con la IP real (la API usa `trust proxy` = 1 salto).
+		handle /v1/* {
+			reverse_proxy platform-api:{$PLATFORM_PUBLIC_PORT}
+		}
+
+		handle {
+			respond "Not found" 404
+		}
+	}
+}

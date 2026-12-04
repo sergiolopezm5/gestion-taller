@@ -147,4 +147,32 @@ export const queryKeys = {
     ["time-entries", { workOrderServiceId }] as const,
   myActiveTimeEntry: (userId?: string) =>
     ["time-entries", { active: "true", userId: userId ?? null }] as const,
+  // Prefijos para invalidar tras aplicar un fichaje por voz.
+  timeEntriesAll: ["time-entries"] as const,
+  workOrderServicesAll: ["work-order-services"] as const,
+  workOrderDetailAll: ["work-order-detail"] as const,
+  shopDayAll: ["shop-day"] as const,
+  assistantCapabilities: ["assistant", "capabilities"] as const,
+  assistantSettings: ["assistant", "settings"] as const,
+  assistantDraft: (id: string) => ["assistant", "draft", id] as const,
+  // Bandeja: el prefijo invalida todas las listas; el contador es una consulta aparte.
+  assistantDraftsAll: ["assistant", "drafts"] as const,
+  assistantDrafts: (params: {
+    scope: string;
+    status?: string;
+    page?: number;
+    pageSize?: number;
+  }) => ["assistant", "drafts", params] as const,
+  assistantPendingCount: ["assistant", "pending-count"] as const,
+  // Búsqueda en servidor de las dudas del asistente (`work-orders` | `vehicles`).
+  assistantLookup: (kind: string, q: string, pageSize: number) =>
+    ["assistant", "lookup", kind, q, pageSize] as const,
+  // Tarifa de mano de obra por defecto del taller (precarga el alta a mano).
+  laborDefaults: ["settings", "labor-defaults"] as const,
+  // Prefijos que cambia aplicar mano de obra, material u OT nuevas.
+  workOrderLaborsAll: ["work-order-labors"] as const,
+  workOrderPartsAll: ["work-order-parts"] as const,
+  workOrderServiceLaborsAll: ["work-order-service-labors"] as const,
+  workOrdersAll: ["work-orders"] as const,
+  workflowBoardAll: ["workflow-board"] as const,
 };

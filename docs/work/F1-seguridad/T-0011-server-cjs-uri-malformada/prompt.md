@@ -5,7 +5,7 @@ fase: F1-seguridad
 tipo: security
 feature: nueva
 prioridad: P2
-estado: preparado
+estado: hecho
 creado: 2026-11-26
 epica: —
 lanzar:

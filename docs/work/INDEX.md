@@ -35,7 +35,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0014 | 2026-11-27 | F4 | E-01 | feature | P1 | Licencias: límites, caducidad, renovación, gracia, suspensión y revocación | borrador | `F4-lanzamiento/E-01-plataforma/T-0014-licencias-limites-caducidad/` |
 | T-0013 | 2026-11-27 | F4 | E-01 | feature | P1 | Panel del contrato v1: ficha de instancia, alertas, claves y talleres por asignar | hecho | `F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/` |
 | T-0012 | 2026-11-26 | F4 | E-01 | feature | P1 | Contrato v1 con las instancias (registro, heartbeat y estado deseado firmado) | hecho | `F4-lanzamiento/E-01-plataforma/T-0012-contrato-v1-instancias/` |
-| T-0011 | 2026-11-26 | F1 | — | security | P2 | Que server.cjs no se caiga con una URI malformada (SEC-22) · hotfix | preparado | `F1-seguridad/T-0011-server-cjs-uri-malformada/` |
+| T-0011 | 2026-11-26 | F1 | — | security | P2 | Que server.cjs no se caiga con una URI malformada (SEC-22) · hotfix | hecho | `F1-seguridad/T-0011-server-cjs-uri-malformada/` |
 | T-0010 | 2026-11-25 | F4 | E-01 | feature | P1 | Despliegues desde la plataforma y vista de actualizaciones | borrador | `F4-lanzamiento/E-01-plataforma/T-0010-despliegues-y-vista-actualizaciones/` |
 | T-0009 | 2026-11-25 | F4 | E-01 | feature | P1 | Actualizador en el host | borrador | `F4-lanzamiento/E-01-plataforma/T-0009-actualizador-host/` |
 | T-0008 | 2026-11-25 | F4 | E-01 | feature | P1 | Agente de instancia en la app del taller | borrador | `F4-lanzamiento/E-01-plataforma/T-0008-agente-instancia/` |

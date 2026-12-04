@@ -8,6 +8,7 @@ Toda decisión que condiciona trabajo futuro (producto, diseño, arquitectura, s
 
 | ID | Fecha | Área | Decisión | Por qué | Origen | ADR |
 |---|---|---|---|---|---|---|
+| D-184 | 2026-12-04 | arquitectura | El front del taller prueba su servidor estático (`server.cjs`) con **`node:test`** (`pnpm test` = `node --test server.test.cjs`), sin añadir Vitest | Hotfix sobre `main`: sin dependencias nuevas ni cambios en `pnpm-lock.yaml`. Si llegan tests de UI al front del taller, su runner se decide aparte | T-0011 | — |
 | D-183 | 2026-12-04 | seguridad | El cliente HTTP de la IA no sigue redirecciones (`redirect: 'error'`, no sobrescribible) | Un `aiBaseUrl` público podía redirigir a una IP interna saltando `isPrivateHost` (SEC-34, amplía SEC-09) | T-0020 | — |
 | D-182 | 2026-12-04 | seguridad | ADMIN y SUPERADMIN listan y leen borradores abiertos de otros usuarios de su taller; solo lectura (corregir, confirmar y redictar siguen siendo del autor). Aceptado P3 (SEC-35) | Spec «autor y A/SA» para aprobar; endurecimiento opcional futuro | T-0020 | — |
 | D-181 | 2026-12-04 | seguridad | SEC-32: disparadores de nombre nuevos. Fuertes: «de parte de», «señor/señora», «don/doña». Débiles, solo con mayúscula: «apunta a», «llamar a» (evita tokenizar «llamar a proveedor» o «apunta a las diez»). El resto, aceptado P3 | Menos nombres en claro al LLM sin falsos positivos masivos | T-0020 | — |

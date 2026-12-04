@@ -3,7 +3,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const port = Number(process.env.PORT || 80);
-const distDir = path.join(__dirname, "dist");
+const distDir = process.env.DIST_DIR
+  ? path.resolve(process.env.DIST_DIR)
+  : path.join(__dirname, "dist");
 
 const contentTypes = {
   ".css": "text/css; charset=utf-8",
@@ -32,12 +34,37 @@ function sendFile(filePath, res) {
   fs.createReadStream(filePath).pipe(res);
 }
 
+function badRequest(res) {
+  res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end("Bad request");
+}
+
 const server = http.createServer((req, res) => {
   const method = (req.method || "GET").toUpperCase();
-  const requestPath = decodeURIComponent((req.url || "/").split("?")[0]);
+
+  // Una URI malformada (p. ej. /%E0%A4%A) hace lanzar a decodeURIComponent:
+  // sin este try/catch el proceso se cae y el taller se queda sin interfaz (SEC-22).
+  let requestPath;
+  try {
+    requestPath = decodeURIComponent((req.url || "/").split("?")[0]);
+  } catch {
+    badRequest(res);
+    return;
+  }
+  if (requestPath.includes("\0")) {
+    badRequest(res);
+    return;
+  }
+
   const safePath = path.normalize(requestPath).replace(/^(\.\.[/\\])+/, "");
   const targetPath =
     safePath === "/" ? path.join(distDir, "index.html") : path.join(distDir, safePath);
+
+  // Defensa en profundidad: nada fuera de dist, ni con ".." codificado.
+  if (targetPath !== distDir && !targetPath.startsWith(distDir + path.sep)) {
+    badRequest(res);
+    return;
+  }
 
   fs.stat(targetPath, (error, stats) => {
     if (!error && stats.isFile()) {
@@ -64,6 +91,10 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(port, "0.0.0.0", () => {
-  console.log(`Frontend server listening on port ${port}`);
-});
+if (require.main === module) {
+  server.listen(port, "0.0.0.0", () => {
+    console.log(`Frontend server listening on port ${port}`);
+  });
+}
+
+module.exports = { server };

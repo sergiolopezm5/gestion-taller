@@ -36,6 +36,7 @@ JWT `{sub, tenantId, role}` HS, expira `JWT_EXPIRES_IN` (def. 1d), sin refresh n
 | SEC-12 | P2 | Sin tests de aislamiento entre tenants, guards ni e2e | `test/` | abierto |
 | SEC-13 | P2 | Clave real de `PLATE_LOOKUP_API_KEY` en claro en `docker-compose.yml` (y en el historial de git). **T-0002**: la clave sale del compose y se lee del entorno (`.env` / `.env.prod`); no se reescribe el historial (D-015), se rota la clave | `docker-compose.yml` | cerrado (T-0002) · pendiente: el usuario rota la clave en RapidAPI |
 | SEC-14 | P3 | Login: enumeración de emails por tiempo de respuesta (sin bcrypt si el email no existe); el email es único global, así que un SUPERADMIN detecta por 409 emails de otros tenants | `auth/auth.service.ts`, `users/users.service.ts:508` | abierto (detectado en T-0001) |
+| SEC-22 | P2 | `server.cjs` (servidor estático del front) muere con una URI malformada (`decodeURIComponent` sin try/catch, p. ej. `/%E0%A4%A`): una petición sin autenticar deja caído el front del taller en producción | `apps/frontend/server.cjs` | cerrado (T-0011, v0.3.3): 400 a URI malformada o con `\0`, ruta acotada a `dist`, test `pnpm test` en `apps/frontend` |
 
 Lo que está bien: sin SQL crudo; `updateMany/deleteMany` con tenant; FK de cabeceras validadas en compras, OT, slots, agenda; credenciales externas cifradas AES-256-GCM; sin secretos en git.
 

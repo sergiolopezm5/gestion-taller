@@ -9,6 +9,14 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+## v0.3.3 · 2026-12-04
+
+### Correcciones
+- 2026-12-04 · T-0011 · — · El taller ya no se queda sin pantalla si alguien abre una dirección mal formada.
+
+### Interno
+- 2026-12-04 · T-0011 · — · Test de regresión del servidor del front del taller (`pnpm test`, SEC-22).
+
 ## v0.3.2 · 2026-11-25
 
 ### Correcciones

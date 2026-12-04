@@ -19,6 +19,7 @@ export const LIMITS = {
   maxPlate: 20,
   maxContactName: 120,
   maxContactPhone: 30,
+  maxVehicleText: 60,
   /** Una OT nueva puede ir sin trabajos: el backend crea un «Servicio» de 0 minutos. */
   minJobs: 0,
   maxJobs: 10,
@@ -267,6 +268,24 @@ export function clockNotesPatch(action: Pick<DraftAction, 'resolved'>, notes: st
 /** Matrícula temporal: fijarla quita el vehículo elegido. */
 export function tempPlatePatch(action: Pick<DraftAction, 'resolved'>, plate: string): ResolvedPatch | null {
   return resolvedString(action, 'vehiclePlateText') === plate ? null : { vehiclePlateText: plate }
+}
+
+/** Marca del vehículo temporal (opcional, hasta 60; vacío la borra). */
+export function validateTempBrand(text: string): Validated<string> {
+  return validateOptionalLine(text, LIMITS.maxVehicleText, 'La marca')
+}
+
+/** Modelo del vehículo temporal (opcional, hasta 60; vacío lo borra). */
+export function validateTempModel(text: string): Validated<string> {
+  return validateOptionalLine(text, LIMITS.maxVehicleText, 'El modelo')
+}
+
+export function tempBrandPatch(action: Pick<DraftAction, 'resolved'>, brand: string): ResolvedPatch | null {
+  return resolvedString(action, 'vehicleBrandText') === brand ? null : { vehicleBrandText: brand }
+}
+
+export function tempModelPatch(action: Pick<DraftAction, 'resolved'>, model: string): ResolvedPatch | null {
+  return resolvedString(action, 'vehicleModelText') === model ? null : { vehicleModelText: model }
 }
 
 /** Vehículo del taller elegido en el buscador: fijarlo quita la matrícula temporal. */

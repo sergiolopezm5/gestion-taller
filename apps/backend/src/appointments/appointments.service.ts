@@ -13,6 +13,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
+import { normalizeTempText } from '../common/utils/temporary-vehicle.util';
 import { CapacityService } from '../capacity/capacity.service';
 import { todayInZone, utcRangeForLocalDate } from '../common/time/zoned-time';
 import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
@@ -43,6 +44,9 @@ type NormalizedAppointmentJob = {
   estimateConfidence: string | null;
   estimateId: string | null;
 };
+
+const TEMP_WITH_VEHICLE_MESSAGE =
+  'No se pueden indicar marca o modelo temporales con un vehículo registrado';
 
 const appointmentInclude = {
   customer: { select: { id: true, name: true, phone: true } },
@@ -112,6 +116,10 @@ export class AppointmentsService {
       const jobs = this.normalizeJobs(dto.jobs);
       const title = normalized.title || this.buildAppointmentTitle(jobs);
 
+      if (normalized.vehicleId && (normalized.vehicleBrandText || normalized.vehicleModelText)) {
+        throw new BadRequestException(TEMP_WITH_VEHICLE_MESSAGE);
+      }
+
       // Cita de continuación: hereda cliente y vehículo de la OT.
       let customerId = normalized.customerId;
       let vehicleId = normalized.vehicleId;
@@ -125,6 +133,8 @@ export class AppointmentsService {
             customerId: true,
             vehicleId: true,
             vehiclePlateText: true,
+            vehicleBrandText: true,
+            vehicleModelText: true,
           },
         });
         if (!workOrder) throw new NotFoundException('Orden de trabajo no encontrada');
@@ -138,6 +148,8 @@ export class AppointmentsService {
         customerId = customerId ?? workOrder.customerId;
         vehicleId = vehicleId ?? workOrder.vehicleId;
         normalized.vehiclePlateText = normalized.vehiclePlateText ?? workOrder.vehiclePlateText;
+        normalized.vehicleBrandText = normalized.vehicleBrandText ?? workOrder.vehicleBrandText;
+        normalized.vehicleModelText = normalized.vehicleModelText ?? workOrder.vehicleModelText;
       }
 
       await this.validateOptionalRelations(tenantId, customerId, vehicleId, tx);
@@ -170,6 +182,8 @@ export class AppointmentsService {
           customerContactName: customerId ? null : normalized.customerContactName,
           customerContactPhone: customerId ? null : normalized.customerContactPhone,
           vehiclePlateText: vehicleId ? null : normalized.vehiclePlateText,
+          vehicleBrandText: vehicleId ? null : normalized.vehicleBrandText,
+          vehicleModelText: vehicleId ? null : normalized.vehicleModelText,
           title,
           notes: normalized.notes,
           // "Confirmada" ya no se usa: toda cita por llegar está pendiente.
@@ -277,6 +291,14 @@ export class AppointmentsService {
       const nextPlate = has('vehiclePlateText')
         ? dto.vehiclePlateText?.trim().toUpperCase() || null
         : existing.vehiclePlateText;
+      const nextBrand = has('vehicleBrandText') ? normalizeTempText(dto.vehicleBrandText) : existing.vehicleBrandText;
+      const nextModel = has('vehicleModelText') ? normalizeTempText(dto.vehicleModelText) : existing.vehicleModelText;
+      if (
+        nextVehicleId &&
+        (normalizeTempText(dto.vehicleBrandText) || normalizeTempText(dto.vehicleModelText))
+      ) {
+        throw new BadRequestException(TEMP_WITH_VEHICLE_MESSAGE);
+      }
       const nextTitle =
         dto.title !== undefined
           ? dto.title.trim()
@@ -296,6 +318,8 @@ export class AppointmentsService {
           customerContactName: nextCustomerId ? null : nextContactName,
           customerContactPhone: nextCustomerId ? null : nextContactPhone,
           vehiclePlateText: nextVehicleId ? null : nextPlate,
+          vehicleBrandText: nextVehicleId ? null : nextBrand,
+          vehicleModelText: nextVehicleId ? null : nextModel,
           title: nextTitle,
           notes: dto.notes !== undefined ? dto.notes?.trim() || null : undefined,
         },
@@ -477,6 +501,9 @@ export class AppointmentsService {
             customerContactName: appointment.customerId ? null : appointment.customerContactName,
             customerContactPhone: appointment.customerId ? null : appointment.customerContactPhone,
             vehiclePlateText: appointment.vehicleId ? null : appointment.vehiclePlateText,
+            // Con vehículo definitivo (de la cita o elegido al recibir) no hay datos temporales.
+            vehicleBrandText: appointment.vehicleId || dto.vehicleId ? null : appointment.vehicleBrandText,
+            vehicleModelText: appointment.vehicleId || dto.vehicleId ? null : appointment.vehicleModelText,
             km: dto.km ?? null,
             fuelLevel: dto.fuelLevel ?? null,
             notes: this.buildWorkOrderNotesFromAppointment(appointment, dto.notes),
@@ -587,6 +614,8 @@ export class AppointmentsService {
             customerContactName: appointment.customerContactName,
             customerContactPhone: appointment.customerContactPhone,
             vehiclePlateText: appointment.vehiclePlateText,
+            vehicleBrandText: appointment.vehicleBrandText,
+            vehicleModelText: appointment.vehicleModelText,
             title: this.buildAppointmentTitle(moving),
             notes: null,
             status: AppointmentStatus.SCHEDULED,
@@ -686,6 +715,8 @@ export class AppointmentsService {
       customerContactName: dto.customerContactName?.trim() || null,
       customerContactPhone: dto.customerContactPhone?.trim() || null,
       vehiclePlateText: dto.vehiclePlateText?.trim().toUpperCase() || null,
+      vehicleBrandText: normalizeTempText(dto.vehicleBrandText),
+      vehicleModelText: normalizeTempText(dto.vehicleModelText),
       title: dto.title?.trim() || null,
       notes: dto.notes?.trim() || null,
     };

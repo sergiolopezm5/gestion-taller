@@ -11,7 +11,9 @@ export type Shelf = {
       id: string
       internalNumber: string
       vehiclePlateText?: string | null
-      vehicle?: { plate: string } | null
+      vehicleBrandText?: string | null
+      vehicleModelText?: string | null
+      vehicle?: { plate: string; brand?: string | null; model?: string | null } | null
     }
   }>
 }

@@ -45,6 +45,18 @@ export class UpdateAppointmentDto {
   vehiclePlateText?: string | null;
 
   @IsOptional()
+  @ValidateIf((_obj, value) => value !== undefined && value !== null)
+  @IsString()
+  @MaxLength(60)
+  vehicleBrandText?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_obj, value) => value !== undefined && value !== null)
+  @IsString()
+  @MaxLength(60)
+  vehicleModelText?: string | null;
+
+  @IsOptional()
   @IsString()
   @MaxLength(200)
   title?: string;

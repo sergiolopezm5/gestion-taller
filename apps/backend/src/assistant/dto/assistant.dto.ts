@@ -208,6 +208,19 @@ export class ResolvedPatchDto {
   @Matches(SINGLE_LINE)
   vehiclePlateText?: string;
 
+  /** Marca y modelo del vehículo temporal (solo sin vehículo); vacío los borra. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  @Matches(/^[^\r\n]*$/)
+  vehicleBrandText?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  @Matches(/^[^\r\n]*$/)
+  vehicleModelText?: string;
+
   /** Contacto temporal (solo sin vehículo); vacío lo borra. */
   @IsOptional()
   @IsString()

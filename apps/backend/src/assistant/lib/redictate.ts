@@ -145,6 +145,16 @@ export function carryChoices(
       delete resolved.customerContactPhone;
       delete resolved.contactEdited;
     }
+    const was3 = (was.vehicle ?? {}) as Json;
+    const now3 = (now.vehicle ?? {}) as Json;
+    if (
+      text(was3.brand) !== text(now3.brand) ||
+      text(was3.model) !== text(now3.model)
+    ) {
+      delete resolved.vehicleBrandText;
+      delete resolved.vehicleModelText;
+      delete resolved.vehicleEdited;
+    }
     if (action.type === 'CREATE_APPOINTMENT') {
       // El hueco y el mecánico elegidos solo valen si la pista (cuándo y quién) es la misma.
       const sameWhen =

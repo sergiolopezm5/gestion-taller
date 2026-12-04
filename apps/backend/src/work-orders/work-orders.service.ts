@@ -30,6 +30,7 @@ import {
 import { deleteWorkOrderTx } from './lib/delete-work-order';
 import { WorkOrderStatusService } from './work-order-status.service';
 import { ShelvesService } from '../shelves/shelves.service';
+import { normalizeTempText } from '../common/utils/temporary-vehicle.util';
 
 const DEFAULT_CONSENT_TEXT =
   'El cliente autoriza al taller a realizar los trabajos de diagnosis, mantenimiento o reparación indicados en la orden de trabajo.';
@@ -92,6 +93,8 @@ export class WorkOrdersService {
                   },
                 },
                 { vehiclePlateText: { contains: search, mode: 'insensitive' } },
+                { vehicleBrandText: { contains: search, mode: 'insensitive' } },
+                { vehicleModelText: { contains: search, mode: 'insensitive' } },
                 {
                   customer: {
                     is: { name: { contains: search, mode: 'insensitive' } },
@@ -462,6 +465,8 @@ export class WorkOrdersService {
       customerContactName?: string | null;
       customerContactPhone?: string | null;
       vehiclePlateText?: string | null;
+      vehicleBrandText?: string | null;
+      vehicleModelText?: string | null;
       notes?: string | null;
       km?: number | null;
       fuelLevel?: number | null;
@@ -486,6 +491,16 @@ export class WorkOrdersService {
         select: { id: true },
       });
       if (!customer) throw new NotFoundException('Customer not found');
+    }
+
+    if (
+      vehicleId &&
+      (normalizeTempText(payload.vehicleBrandText) ||
+        normalizeTempText(payload.vehicleModelText))
+    ) {
+      throw new BadRequestException(
+        'No se pueden indicar marca o modelo temporales con un vehículo registrado',
+      );
     }
 
     if (vehicleId) {
@@ -527,6 +542,12 @@ export class WorkOrdersService {
         vehiclePlateText: vehicleId
           ? null
           : payload.vehiclePlateText?.trim().toUpperCase() || null,
+        vehicleBrandText: vehicleId
+          ? null
+          : normalizeTempText(payload.vehicleBrandText),
+        vehicleModelText: vehicleId
+          ? null
+          : normalizeTempText(payload.vehicleModelText),
         km: payload.km ?? null,
         fuelLevel: payload.fuelLevel ?? null,
         notes: payload.notes?.trim() || null,
@@ -586,6 +607,8 @@ export class WorkOrdersService {
       customerContactName?: string | null;
       customerContactPhone?: string | null;
       vehiclePlateText?: string | null;
+      vehicleBrandText?: string | null;
+      vehicleModelText?: string | null;
       notes?: string | null;
       km?: number | null;
       fuelLevel?: number | null;
@@ -653,6 +676,8 @@ export class WorkOrdersService {
         customerContactName: true,
         customerContactPhone: true,
         vehiclePlateText: true,
+        vehicleBrandText: true,
+        vehicleModelText: true,
         invoicedAt: true,
       },
     });
@@ -699,8 +724,18 @@ export class WorkOrdersService {
     ) {
       throw new ConflictException('La orden ya tiene un cliente definitivo');
     }
-    if (existing.vehicleId && (dto.vehiclePlateText?.trim() ?? '')) {
+    const dtoBrand = normalizeTempText(dto.vehicleBrandText);
+    const dtoModel = normalizeTempText(dto.vehicleModelText);
+    if (
+      existing.vehicleId &&
+      ((dto.vehiclePlateText?.trim() ?? '') || dtoBrand || dtoModel)
+    ) {
       throw new ConflictException('La orden ya tiene un vehículo definitivo');
+    }
+    if (hasVehicleId && dto.vehicleId && (dtoBrand || dtoModel)) {
+      throw new BadRequestException(
+        'No se pueden indicar marca o modelo temporales con un vehículo registrado',
+      );
     }
 
     if (nextCustomerId) {
@@ -742,6 +777,8 @@ export class WorkOrdersService {
         data.customerContactName = null;
         data.customerContactPhone = null;
         data.vehiclePlateText = null;
+        data.vehicleBrandText = null;
+        data.vehicleModelText = null;
       }
     }
     if (Object.prototype.hasOwnProperty.call(dto, 'customerContactName')) {
@@ -758,6 +795,12 @@ export class WorkOrdersService {
       data.vehiclePlateText = nextVehicleId
         ? null
         : dto.vehiclePlateText?.trim().toUpperCase() || null;
+    }
+    if (Object.prototype.hasOwnProperty.call(dto, 'vehicleBrandText')) {
+      data.vehicleBrandText = nextVehicleId ? null : dtoBrand;
+    }
+    if (Object.prototype.hasOwnProperty.call(dto, 'vehicleModelText')) {
+      data.vehicleModelText = nextVehicleId ? null : dtoModel;
     }
     if (Object.prototype.hasOwnProperty.call(dto, 'km')) {
       data.km = dto.km ?? null;

@@ -8,6 +8,8 @@ export interface PhraseExpectation {
   doubt?: string;
   warning?: boolean;
   blocked?: boolean;
+  /** Claves que NO deben aparecer en `resolved`. */
+  absent?: string[];
 }
 
 export interface AiPhrase {
@@ -317,6 +319,102 @@ export const PHRASES: {
       ],
     },
     {
+      text: 'abre una OT para el Seat Ibiza 9999 ZZZ, cambio de aceite',
+      llm: {
+        plate: P1,
+        actions: [
+          {
+            type: 'CREATE_WORK_ORDER',
+            jobs: [{ name: 'cambio de aceite', minutes: 30 }],
+            vehicle: { brand: 'Seat', model: 'Ibiza' },
+            note: null,
+          },
+        ],
+      },
+      // T-0029: matrícula sin ficha + marca y modelo dictados.
+      expect: [
+        {
+          type: 'CREATE_WORK_ORDER',
+          status: 'READY',
+          warning: true,
+          resolved: {
+            vehiclePlateText: '9999 ZZZ',
+            vehicleBrandText: 'Seat',
+            vehicleModelText: 'Ibiza',
+          },
+        },
+      ],
+    },
+    {
+      text: 'abre una OT a la 9999 ZZZ, es un Renault, cambio de aceite',
+      llm: {
+        plate: P1,
+        actions: [
+          {
+            type: 'CREATE_WORK_ORDER',
+            jobs: [{ name: 'cambio de aceite', minutes: 30 }],
+            vehicle: { brand: 'Renault', model: null },
+            note: null,
+          },
+        ],
+      },
+      expect: [
+        {
+          type: 'CREATE_WORK_ORDER',
+          status: 'READY',
+          warning: true,
+          resolved: { vehiclePlateText: '9999 ZZZ', vehicleBrandText: 'Renault' },
+          absent: ['vehicleModelText'],
+        },
+      ],
+    },
+    {
+      text: 'abre una OT a la 9999 ZZZ, cambio de aceite',
+      llm: {
+        plate: P1,
+        actions: [
+          {
+            type: 'CREATE_WORK_ORDER',
+            jobs: [{ name: 'cambio de aceite', minutes: 30 }],
+            vehicle: null,
+            note: null,
+          },
+        ],
+      },
+      expect: [
+        {
+          type: 'CREATE_WORK_ORDER',
+          status: 'READY',
+          warning: true,
+          resolved: { vehiclePlateText: '9999 ZZZ' },
+          absent: ['vehicleBrandText', 'vehicleModelText'],
+        },
+      ],
+    },
+    {
+      text: 'abre una OT a la 1234 BCD, es un Ford Focus, cambio de aceite',
+      llm: {
+        plate: P1,
+        actions: [
+          {
+            type: 'CREATE_WORK_ORDER',
+            jobs: [{ name: 'cambio de aceite', minutes: 30 }],
+            vehicle: { brand: 'Ford', model: 'Focus' },
+            note: null,
+          },
+        ],
+      },
+      // Matrícula de un vehículo registrado: se usa la ficha y se ignora lo dictado.
+      expect: [
+        {
+          type: 'CREATE_WORK_ORDER',
+          status: 'READY',
+          resolved: { vehicleId: 'veh-1' },
+          absent: ['vehicleBrandText', 'vehicleModelText', 'vehiclePlateText'],
+        },
+      ],
+    },
+    {
       text: 'abre una OT a la 1234 XYZ',
       llm: {
         plate: P1,
@@ -417,6 +515,8 @@ export interface AppointmentPhrase {
     doubt?: string;
     warning?: boolean;
     blockedReason?: string;
+    /** Claves que NO deben aparecer en `resolved`. */
+    absent?: string[];
   };
 }
 
@@ -546,6 +646,82 @@ export const APPOINTMENT_PHRASES: AppointmentPhrase[] = [
         customerContactName: 'Luis García',
         customerContactPhone: '600123456',
       },
+    },
+  },
+  {
+    text: 'cita el jueves a las 10 para el Seat Ibiza 9999 ZZZ, frenos',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'frenos', minutes: 45 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+          { vehicle: { brand: 'Seat', model: 'Ibiza' } },
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      warning: true,
+      resolved: { vehiclePlateText: '9999 ZZZ', vehicleBrandText: 'Seat', vehicleModelText: 'Ibiza' },
+      absent: [],
+    },
+  },
+  {
+    text: 'cita el jueves a las 10 para la 9999 ZZZ, es un Seat, frenos',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'frenos', minutes: 45 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+          { vehicle: { brand: 'Seat', model: null } },
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      warning: true,
+      resolved: { vehiclePlateText: '9999 ZZZ', vehicleBrandText: 'Seat' },
+      absent: ['vehicleModelText'],
+    },
+  },
+  {
+    text: 'cita el jueves a las 10 para la 9999 ZZZ, frenos',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'frenos', minutes: 45 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+          { vehicle: null },
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      warning: true,
+      resolved: { vehiclePlateText: '9999 ZZZ' },
+      absent: ['vehicleBrandText', 'vehicleModelText'],
+    },
+  },
+  {
+    text: 'cita el jueves a las 10 para la 1234 BCD, es un Ford Focus, frenos',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'frenos', minutes: 45 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+          { vehicle: { brand: 'Ford', model: 'Focus' } },
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      warning: false,
+      resolved: { vehicleId: 'veh-1' },
+      absent: ['vehicleBrandText', 'vehicleModelText', 'vehiclePlateText'],
     },
   },
   {

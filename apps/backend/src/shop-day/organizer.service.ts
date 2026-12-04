@@ -1,3 +1,4 @@
+import { temporaryVehicleLabel } from '../common/utils/temporary-vehicle.util';
 import { Injectable } from '@nestjs/common';
 import {
   AppointmentStatus,
@@ -124,6 +125,8 @@ export class ShopDayOrganizerService {
       workedMinutes: true,
       createdAt: true,
       vehiclePlateText: true,
+      vehicleBrandText: true,
+      vehicleModelText: true,
       customerContactName: true,
       customer: { select: { name: true } },
       vehicle: { select: { plate: true, brand: true, model: true } },
@@ -179,6 +182,8 @@ export class ShopDayOrganizerService {
           status: true,
           createdAt: true,
           vehiclePlateText: true,
+          vehicleBrandText: true,
+          vehicleModelText: true,
           customerContactName: true,
           customer: { select: { name: true } },
           vehicle: { select: { plate: true, brand: true, model: true } },
@@ -226,7 +231,9 @@ export class ShopDayOrganizerService {
           priority: order.priority,
           promisedAt: order.promisedAt,
           plate: order.vehicle?.plate ?? order.vehiclePlateText ?? null,
-          vehicleLabel: order.vehicle ? [order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ') || null : null,
+          vehicleLabel: order.vehicle
+            ? [order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ') || null
+            : temporaryVehicleLabel(order.vehicleBrandText, order.vehicleModelText),
           customerName: order.customer?.name ?? order.customerContactName ?? null,
           isOnSite,
           blockedStatus: blocked ? order.status : null,
@@ -272,7 +279,7 @@ export class ShopDayOrganizerService {
             plate: appointment.vehicle?.plate ?? appointment.vehiclePlateText ?? null,
             vehicleLabel: appointment.vehicle
               ? [appointment.vehicle.brand, appointment.vehicle.model].filter(Boolean).join(' ') || null
-              : null,
+              : temporaryVehicleLabel(appointment.vehicleBrandText, appointment.vehicleModelText),
             customerName: appointment.customer?.name ?? appointment.customerContactName ?? null,
             isOnSite: false,
             blockedStatus: null,

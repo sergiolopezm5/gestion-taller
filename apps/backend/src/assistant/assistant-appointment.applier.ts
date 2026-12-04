@@ -133,6 +133,12 @@ export class AssistantAppointmentApplier implements ActionApplier {
         );
       owner = {
         ...(plate ? { vehiclePlateText: plate } : {}),
+        ...(text(r.vehicleBrandText)
+          ? { vehicleBrandText: text(r.vehicleBrandText)! }
+          : {}),
+        ...(text(r.vehicleModelText)
+          ? { vehicleModelText: text(r.vehicleModelText)! }
+          : {}),
         ...(text(r.customerContactName)
           ? { customerContactName: text(r.customerContactName)! }
           : {}),

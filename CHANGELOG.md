@@ -9,6 +9,9 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+### Novedades
+- 2026-12-04 · T-0029 · F-VEH · El vehículo temporal admite marca y modelo opcionales además de la matrícula, en órdenes y citas; el asistente de voz los rellena si los dices.
+
 ## v0.4.1 · 2026-12-04
 
 ### Mejoras

@@ -30,6 +30,8 @@ const MAX_ACTIONS = 10;
 const MAX_JOBS = 10;
 const MAX_NOT_UNDERSTOOD = 10;
 const TEXT_MAX = 120;
+/** Límite de marca y modelo del vehículo temporal (el mismo del DTO). */
+const VEHICLE_TEXT_MAX = 60;
 const NOTE_MAX = 300;
 const MINUTES_MAX = 2400;
 const QUANTITY_MAX = 9999;
@@ -43,6 +45,12 @@ export interface ParsedJob {
 export interface ParsedContact {
   name: string | null;
   phone: string | null;
+}
+
+/** Marca y modelo dictados del vehículo sin ficha: texto plano, una línea y acotado. */
+export interface ParsedVehicle {
+  brand: string | null;
+  model: string | null;
 }
 
 /** Acción validada del esquema v1, con los textos ya reinyectados. Nunca lleva ids. */
@@ -68,6 +76,8 @@ export type ParsedAssistantAction =
       note: string | null;
       /** Solo si se dictó (nombre o teléfono). */
       contact?: ParsedContact;
+      /** Solo si se dictó marca o modelo del vehículo. */
+      vehicle?: ParsedVehicle;
     }
   | {
       type: 'CREATE_APPOINTMENT';
@@ -75,6 +85,7 @@ export type ParsedAssistantAction =
       /** `null` si el LLM no dio un `when` coherente: el resolutor pregunta cuándo. */
       when: SpokenWhen | null;
       contact: ParsedContact | null;
+      vehicle: ParsedVehicle | null;
       mechanicHint: string | null;
       note: string | null;
     }
@@ -219,7 +230,9 @@ function parseContact(
   // LLM escribe por su cuenta (inventado o deducido) se descarta (SEC-29).
   const name =
     rawName && NAME_MARKER.test(rawName) && isPersonalDataMarker(rawName, map)
-      ? reinjectPersonalData(rawName, map).replace(/\s+/g, ' ').slice(0, TEXT_MAX)
+      ? reinjectPersonalData(rawName, map)
+          .replace(/\s+/g, ' ')
+          .slice(0, TEXT_MAX)
       : null;
   const phone = rawPhone ? reinjectPersonalData(rawPhone, map).trim() : null;
   const cleanName = name && !LEFTOVER_MARKER.test(name) ? name : null;
@@ -230,6 +243,21 @@ function parseContact(
   return cleanName || cleanPhone
     ? { name: cleanName, phone: cleanPhone }
     : null;
+}
+
+/**
+ * Marca y modelo del vehículo: texto libre corto (no son datos personales). Un valor con un marcador
+ * sin reinyectar (`[NOMBRE_1]`) se descarta.
+ */
+function parseVehicle(value: unknown): ParsedVehicle | null {
+  if (!isObject(value)) return null;
+  const pick = (raw: unknown) => {
+    const text = cleanText(raw, VEHICLE_TEXT_MAX);
+    return text && !LEFTOVER_MARKER.test(text) ? text : null;
+  };
+  const brand = pick(value.brand);
+  const model = pick(value.model);
+  return brand || model ? { brand, model } : null;
 }
 
 function parseAction(
@@ -271,11 +299,13 @@ function parseAction(
     }
     case 'CREATE_WORK_ORDER': {
       const contact = parseContact(entry.contact, map);
+      const vehicle = parseVehicle(entry.vehicle);
       return {
         type: 'CREATE_WORK_ORDER',
         jobs: parseJobs(entry.jobs),
         note: cleanText(entry.note, NOTE_MAX),
         ...(contact ? { contact } : {}),
+        ...(vehicle ? { vehicle } : {}),
       };
     }
     case 'CREATE_APPOINTMENT':
@@ -285,6 +315,7 @@ function parseAction(
         // Solo `mode`, `day`, `time` y `partOfDay`; nada de fechas absolutas ni ISO.
         when: parseSpokenWhen(entry.when),
         contact: parseContact(entry.contact, map),
+        vehicle: parseVehicle(entry.vehicle),
         mechanicHint: cleanText(entry.mechanicHint, MECHANIC_HINT_MAX),
         note: cleanText(entry.note, NOTE_MAX),
       };

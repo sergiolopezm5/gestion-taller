@@ -14,6 +14,8 @@ import {
   doubtPatch,
   jobsPatch,
   readJobs,
+  tempBrandPatch,
+  tempModelPatch,
   tempPlatePatch,
   vehiclePatch,
 } from '@/features/assistant/lib/draft-edits'
@@ -47,6 +49,9 @@ export function CreateWorkOrderActionCard({
   const pickVehicle = vehicleDoubt && (vehicleDoubt.options?.length ?? 0) > 0 ? vehicleDoubt : null
   const jobs = readJobs(action)
   const tempPlate = resolvedText(action, 'vehiclePlateText') ?? ''
+  const tempBrand = resolvedText(action, 'vehicleBrandText') ?? ''
+  const tempModel = resolvedText(action, 'vehicleModelText') ?? ''
+  const tempBrandModel = [tempBrand, tempModel].filter(Boolean).join(' ')
   const hasVehicle = Boolean(vehicle)
   const contactName = resolvedText(action, 'customerContactName') ?? ''
   const contactPhone = resolvedText(action, 'customerContactPhone') ?? ''
@@ -58,7 +63,7 @@ export function CreateWorkOrderActionCard({
   const pending = action.status === 'NEEDS_INPUT'
   const needsVehicle = !hasVehicle && !pickVehicle
   const summary = [
-    { label: 'Vehículo', value: vehicle ?? (tempPlate ? `${tempPlate} (sin dar de alta)` : 'Sin indicar') },
+    { label: 'Vehículo', value: vehicle ?? (tempPlate ? `${[tempPlate, tempBrandModel].filter(Boolean).join(' · ')} (sin dar de alta)` : 'Sin indicar') },
     ...(hasVehicle ? [] : [{ label: 'Contacto', value: [contactName, contactPhone].filter(Boolean).join(' · ') || 'Sin contacto' }]),
     { label: 'Trabajos', value: jobsSummary(jobs.map((job) => ({ name: job.name, estimatedMinutes: job.estimatedMinutes })), formatMinutes) },
     ...(notes ? [{ label: 'Notas', value: notes }] : []),
@@ -93,6 +98,9 @@ export function CreateWorkOrderActionCard({
           <VehicleChooser
             idPrefix={action.key}
             tempPlate={tempPlate}
+            tempBrand={tempBrand}
+            tempModel={tempModel}
+            showBrandModel={!hasVehicle}
             canSearch={canCreateWorkOrder(user?.role)}
             disabled={locked}
             onPickVehicle={(vehicleId) => {
@@ -103,6 +111,8 @@ export function CreateWorkOrderActionCard({
               setChangingVehicle(false)
               send(tempPlatePatch(action, plate))
             }}
+            onCommitBrand={(brand) => send(tempBrandPatch(action, brand))}
+            onCommitModel={(model) => send(tempModelPatch(action, model))}
           />
         ) : null}
 

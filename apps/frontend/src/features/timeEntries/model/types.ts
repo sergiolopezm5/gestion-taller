@@ -22,6 +22,8 @@ export type TimeEntry = {
     internalNumber: string;
     vehicleId: string | null;
     vehiclePlateText: string | null;
+    vehicleBrandText: string | null;
+    vehicleModelText: string | null;
     vehicle: {
       plate: string;
       brand: string | null;

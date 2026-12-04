@@ -409,6 +409,47 @@ describe('WorkOrdersService', () => {
     });
   });
 
+  it('normalizes brand and model of the temporary vehicle without uppercasing and nulls them with a vehicle', async () => {
+    sequence.next.mockResolvedValue('RO26-000005');
+    prisma.workOrder.create.mockResolvedValue({ id: 'wo-5' });
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-5',
+      consentGiven: false,
+      consent: null,
+    });
+
+    await service.create('tenant-1', {
+      vehiclePlateText: '1234 abc',
+      vehicleBrandText: '  Seat ',
+      vehicleModelText: '   ',
+    });
+    expect(prisma.workOrder.create).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({
+        vehiclePlateText: '1234 ABC',
+        vehicleBrandText: 'Seat',
+        vehicleModelText: null,
+      }),
+    });
+
+    prisma.vehicle.findFirst.mockResolvedValue({ id: 'veh-1', customerId: 'c-1' });
+    await service.create('tenant-1', { vehicleId: 'veh-1', vehicleBrandText: ' ' });
+    expect(prisma.workOrder.create).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({
+        vehicleBrandText: null,
+        vehicleModelText: null,
+      }),
+    });
+  });
+
+  it('rejects brand or model together with a registered vehicle on create', async () => {
+    await expect(
+      service.create('tenant-1', { vehicleId: 'veh-1', vehicleModelText: 'Ibiza' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.workOrder.create).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ vehicleId: 'veh-1' }) }),
+    );
+  });
+
   it('fails the work-order transaction when the default service cannot be created', async () => {
     sequence.next.mockResolvedValue('RO26-000005');
     prisma.workOrder.create.mockResolvedValue({ id: 'wo-5' });
@@ -584,6 +625,78 @@ describe('WorkOrdersService', () => {
         vehiclePlateText: null,
       }),
     });
+  });
+
+  it('clears brand and model when a registered vehicle is assigned', async () => {
+    prisma.workOrder.findFirst
+      .mockResolvedValueOnce({
+        id: 'wo-1',
+        customerId: null,
+        vehicleId: null,
+        vehiclePlateText: 'TEMP',
+        vehicleBrandText: 'Seat',
+        vehicleModelText: 'Ibiza',
+        invoicedAt: null,
+      })
+      .mockResolvedValueOnce({ id: 'wo-1', consentGiven: false, consent: null });
+    prisma.vehicle.findFirst.mockResolvedValue({ id: 'veh-1', customerId: 'cust-1' });
+    prisma.workOrder.updateMany.mockResolvedValue({ count: 1 });
+
+    await service.update('tenant-1', 'wo-1', { vehicleId: 'veh-1' });
+
+    expect(prisma.workOrder.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ tenantId: 'tenant-1', id: 'wo-1' }),
+      data: expect.objectContaining({
+        vehiclePlateText: null,
+        vehicleBrandText: null,
+        vehicleModelText: null,
+      }),
+    });
+  });
+
+  it('updates brand and model of a temporary vehicle (empty clears)', async () => {
+    prisma.workOrder.findFirst
+      .mockResolvedValueOnce({
+        id: 'wo-1',
+        customerId: null,
+        vehicleId: null,
+        invoicedAt: null,
+      })
+      .mockResolvedValueOnce({ id: 'wo-1', consentGiven: false, consent: null });
+    prisma.workOrder.updateMany.mockResolvedValue({ count: 1 });
+
+    await service.update('tenant-1', 'wo-1', {
+      vehicleBrandText: ' Seat ',
+      vehicleModelText: '',
+    });
+
+    expect(prisma.workOrder.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ tenantId: 'tenant-1', id: 'wo-1' }),
+      data: expect.objectContaining({ vehicleBrandText: 'Seat', vehicleModelText: null }),
+    });
+  });
+
+  it('rejects brand/model together with vehicleId (400) and on a definitive vehicle (409)', async () => {
+    prisma.workOrder.findFirst.mockResolvedValueOnce({
+      id: 'wo-1',
+      customerId: null,
+      vehicleId: null,
+      invoicedAt: null,
+    });
+    await expect(
+      service.update('tenant-1', 'wo-1', { vehicleId: 'veh-1', vehicleBrandText: 'Seat' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    prisma.workOrder.findFirst.mockResolvedValueOnce({
+      id: 'wo-1',
+      customerId: 'cust-1',
+      vehicleId: 'veh-1',
+      invoicedAt: null,
+    });
+    await expect(
+      service.update('tenant-1', 'wo-1', { vehicleModelText: 'Ibiza' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.workOrder.updateMany).not.toHaveBeenCalled();
   });
 
   it('blocks deleting a work order with procurement links', async () => {

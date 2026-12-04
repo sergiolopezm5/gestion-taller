@@ -89,6 +89,9 @@ export interface AssistantResolvedPatch {
   vehicleId?: string;
   /** Matrícula temporal (sin vehículo dado de alta); excluye a `vehicleId`. */
   vehiclePlateText?: string;
+  /** Marca y modelo del vehículo temporal; solo cuentan sin `vehicleId`. Vacío los borra. */
+  vehicleBrandText?: string;
+  vehicleModelText?: string;
   /** Contacto temporal; solo cuenta cuando no hay vehículo. Vacío lo borra. */
   customerContactName?: string;
   customerContactPhone?: string;

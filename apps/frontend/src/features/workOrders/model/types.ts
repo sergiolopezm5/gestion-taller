@@ -31,6 +31,8 @@ export type WorkOrderListItem = {
   customerContactName?: string | null
   customerContactPhone?: string | null
   vehiclePlateText?: string | null
+  vehicleBrandText?: string | null
+  vehicleModelText?: string | null
   status: WorkOrderStatus
   priority: WorkOrderPriority
   tags: string[]
@@ -73,6 +75,8 @@ export type WorkOrderDetail = {
   customerContactName?: string | null
   customerContactPhone?: string | null
   vehiclePlateText?: string | null
+  vehicleBrandText?: string | null
+  vehicleModelText?: string | null
   status: WorkOrderStatus
   priority?: WorkOrderPriority
   tags: string[]
@@ -143,6 +147,8 @@ export type CreateWorkOrderDto = {
   customerContactName?: string | null
   customerContactPhone?: string | null
   vehiclePlateText?: string | null
+  vehicleBrandText?: string | null
+  vehicleModelText?: string | null
   km?: number | null
   fuelLevel?: number | null
   notes?: string | null
@@ -162,6 +168,8 @@ export type UpdateWorkOrderDto = {
   customerContactName?: string | null
   customerContactPhone?: string | null
   vehiclePlateText?: string | null
+  vehicleBrandText?: string | null
+  vehicleModelText?: string | null
   km?: number | null
   fuelLevel?: number | null
   notes?: string | null

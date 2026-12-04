@@ -2,12 +2,10 @@ import { useEffect, useState } from 'react'
 import type { FocusEventHandler, ReactNode } from 'react'
 import { Car, CheckCircle2, ClipboardPen, User, UserPen } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { WorkOrderAssignmentDialogs } from '@/features/workOrders/components/work-order-assignment-dialogs'
-import {
-  WorkOrderCustomerPicker,
-  WorkOrderVehiclePicker,
-} from '@/features/workOrders/components/work-order-entity-pickers'
+import { WorkOrderCustomerPicker } from '@/features/workOrders/components/work-order-entity-pickers'
 import { useWorkOrderAssignment } from '@/features/workOrders/hooks/use-work-order-assignment'
 import { parseOptionalInteger } from '@/features/workOrders/lib/parse-optional-integer'
 import type { UpdateWorkOrderDto, WorkOrderDetail } from '@/features/workOrders/model/types'
@@ -175,6 +173,10 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
     setTemporaryCustomerPhone,
     temporaryVehiclePlate,
     setTemporaryVehiclePlate,
+    temporaryVehicleBrand,
+    setTemporaryVehicleBrand,
+    temporaryVehicleModel,
+    setTemporaryVehicleModel,
     setQuickCreate,
     isSaving,
     savePatch,
@@ -290,7 +292,8 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
           lines={[
             order.vehicle
               ? [order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ') || 'Sin marca/modelo'
-              : order.vehiclePlateText ? 'Vehículo temporal' : 'Sin marca/modelo',
+              : [order.vehicleBrandText, order.vehicleModelText].filter(Boolean).join(' ') ||
+                (order.vehiclePlateText ? 'Vehículo temporal' : 'Sin marca/modelo'),
             order.vehicle?.vin ? `VIN: ${order.vehicle.vin}` : 'VIN no disponible',
           ]}
           interactive={!vehicleLocked}
@@ -307,15 +310,19 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
               onMouseDownCapture={() => setActiveCard('vehicle')}
               onFocusCapture={() => setActiveCard('vehicle')}
             >
-              <WorkOrderVehiclePicker
+              <VehiclePicker
                 vehicles={visibleVehicles}
                 vehicleId={order.vehicleId}
                 temporaryPlate={temporaryVehiclePlate}
+                temporaryBrand={temporaryVehicleBrand}
+                temporaryModel={temporaryVehicleModel}
                 disabled={isSaving || vehiclesLoading}
                 createDisabled={!order.customerId}
                 onSelectVehicle={requestVehicleSelection}
                 onTemporaryPlateChange={setTemporaryVehiclePlate}
-                onTemporaryCommit={(plate) => { void saveTemporaryVehicle(plate) }}
+                onTemporaryBrandChange={setTemporaryVehicleBrand}
+                onTemporaryModelChange={setTemporaryVehicleModel}
+                onTemporaryCommit={(value) => { void saveTemporaryVehicle(value) }}
                 onCreateNew={(search) => {
                   if (!order.customerId) return
                   setQuickCreate({ mode: 'vehicle', initialValue: search })

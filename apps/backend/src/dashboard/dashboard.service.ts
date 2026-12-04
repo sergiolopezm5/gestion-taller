@@ -14,6 +14,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CapacityService } from '../capacity/capacity.service';
 import { todayInZone } from '../common/time/zoned-time';
+import { temporaryVehicleLabel } from '../common/utils/temporary-vehicle.util';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { InventoryService } from '../inventory/inventory.service';
 import {
@@ -409,6 +410,8 @@ export class DashboardService {
           updatedAt: true,
           customerContactName: true,
           vehiclePlateText: true,
+          vehicleBrandText: true,
+          vehicleModelText: true,
           customer: { select: { name: true } },
           vehicle: { select: { plate: true, brand: true, model: true } },
         },
@@ -468,6 +471,8 @@ export class DashboardService {
           status: true,
           customerContactName: true,
           vehiclePlateText: true,
+          vehicleBrandText: true,
+          vehicleModelText: true,
           customer: { select: { name: true } },
           vehicle: { select: { plate: true, brand: true, model: true } },
         },
@@ -634,6 +639,8 @@ export class DashboardService {
               internalNumber: true,
               customerContactName: true,
               vehiclePlateText: true,
+              vehicleBrandText: true,
+              vehicleModelText: true,
               customer: { select: { name: true } },
               vehicle: { select: { plate: true, brand: true, model: true } },
             },
@@ -688,6 +695,8 @@ export class DashboardService {
             id: true,
             internalNumber: true,
             vehiclePlateText: true,
+            vehicleBrandText: true,
+            vehicleModelText: true,
             vehicle: { select: { plate: true, brand: true, model: true } },
           },
         },
@@ -908,6 +917,8 @@ export class DashboardService {
             id: true,
             internalNumber: true,
             vehiclePlateText: true,
+            vehicleBrandText: true,
+            vehicleModelText: true,
             vehicle: { select: { plate: true, brand: true, model: true } },
           },
         },
@@ -1150,6 +1161,8 @@ export class DashboardService {
 
   private vehicleLabel(entity: {
     vehiclePlateText?: string | null;
+    vehicleBrandText?: string | null;
+    vehicleModelText?: string | null;
     vehicle?: {
       plate: string;
       brand?: string | null;
@@ -1157,9 +1170,9 @@ export class DashboardService {
     } | null;
   }) {
     const plate = entity.vehicle?.plate ?? entity.vehiclePlateText ?? null;
-    const model = [entity.vehicle?.brand, entity.vehicle?.model]
-      .filter(Boolean)
-      .join(' ');
+    const model = entity.vehicle
+      ? [entity.vehicle.brand, entity.vehicle.model].filter(Boolean).join(' ')
+      : (temporaryVehicleLabel(entity.vehicleBrandText, entity.vehicleModelText) ?? '');
     if (!plate) return model || null;
     return model ? `${plate} · ${model}` : plate;
   }
@@ -1172,6 +1185,8 @@ export class DashboardService {
           id: true,
           internalNumber: true,
           vehiclePlateText: true,
+          vehicleBrandText: true,
+          vehicleModelText: true,
           customer: { select: { name: true } },
           vehicle: { select: { plate: true, brand: true, model: true } },
         },

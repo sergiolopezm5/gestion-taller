@@ -333,6 +333,18 @@ describe('AssistantController · validación de entrada (400)', () => {
       ).resolves.toBeDefined();
   });
 
+  it('vehicleBrandText/vehicleModelText por PATCH: una línea, hasta 60; vacío los borra', async () => {
+    for (const bad of ['Seat\nIbiza', 'a'.repeat(61)])
+      for (const field of ['vehicleBrandText', 'vehicleModelText'])
+        await expect(
+          run(ResolvedPatchDto, { [field]: bad }),
+        ).rejects.toMatchObject({ status: 400 });
+    for (const ok of ['Seat', 'a'.repeat(60), ''])
+      await expect(
+        run(ResolvedPatchDto, { vehicleBrandText: ok, vehicleModelText: ok }),
+      ).resolves.toBeDefined();
+  });
+
   it('ajustes: proveedor desconocido, enabled no booleano o apiKey enorme dan 400', async () => {
     await expect(
       run(UpdateAssistantSettingsDto, { sttProvider: 'WHISPER2' }),

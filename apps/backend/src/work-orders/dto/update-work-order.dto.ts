@@ -39,6 +39,16 @@ export class UpdateWorkOrderDto {
   vehiclePlateText?: string | null;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  vehicleBrandText?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  vehicleModelText?: string | null;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)

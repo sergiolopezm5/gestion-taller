@@ -2,8 +2,10 @@ type WorkOrderDisplaySource = {
   customerContactName?: string | null
   customerContactPhone?: string | null
   vehiclePlateText?: string | null
+  vehicleBrandText?: string | null
+  vehicleModelText?: string | null
   customer?: { name?: string | null; phone?: string | null } | null
-  vehicle?: { plate?: string | null } | null
+  vehicle?: { plate?: string | null; brand?: string | null; model?: string | null } | null
 }
 
 export function getWorkOrderCustomerName(order: WorkOrderDisplaySource) {
@@ -16,6 +18,13 @@ export function getWorkOrderCustomerPhone(order: WorkOrderDisplaySource) {
 
 export function getWorkOrderVehiclePlate(order: WorkOrderDisplaySource) {
   return order.vehicle?.plate ?? order.vehiclePlateText ?? null
+}
+
+/** «Seat Ibiza»: de la ficha del vehículo o, si es temporal, de la marca/modelo apuntados. */
+export function getWorkOrderVehicleBrandModel(order: WorkOrderDisplaySource) {
+  const brand = order.vehicle ? order.vehicle.brand : order.vehicleBrandText
+  const model = order.vehicle ? order.vehicle.model : order.vehicleModelText
+  return [brand, model].filter(Boolean).join(' ')
 }
 
 /**

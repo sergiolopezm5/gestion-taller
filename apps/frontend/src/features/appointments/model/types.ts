@@ -47,6 +47,8 @@ export type Appointment = {
   customerContactName?: string | null
   customerContactPhone?: string | null
   vehiclePlateText?: string | null
+  vehicleBrandText?: string | null
+  vehicleModelText?: string | null
   title: string
   notes: string | null
   status: AppointmentStatus
@@ -70,6 +72,8 @@ export type CreateAppointmentDto = {
   customerContactName?: string | null
   customerContactPhone?: string | null
   vehiclePlateText?: string | null
+  vehicleBrandText?: string | null
+  vehicleModelText?: string | null
   title?: string
   notes?: string | null
   status?: AppointmentStatus
@@ -85,6 +89,8 @@ export type UpdateAppointmentDto = {
   customerContactName?: string | null
   customerContactPhone?: string | null
   vehiclePlateText?: string | null
+  vehicleBrandText?: string | null
+  vehicleModelText?: string | null
   title?: string
   notes?: string | null
   jobs?: AppointmentJobInput[]

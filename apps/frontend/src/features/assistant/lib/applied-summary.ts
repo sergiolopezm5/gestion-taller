@@ -9,7 +9,12 @@ const PENDING_APPROVAL_TEXT = 'Enviado al administrador para aprobar'
 function plateOf(action: DraftAction): string | null {
   const label = resolvedText(action, 'vehicleLabel')
   if (label) return label.split(' · ')[0] ?? label
-  return resolvedText(action, 'vehiclePlateText')
+  const plate = resolvedText(action, 'vehiclePlateText')
+  if (!plate) return null
+  const brandModel = [resolvedText(action, 'vehicleBrandText'), resolvedText(action, 'vehicleModelText')]
+    .filter(Boolean)
+    .join(' ')
+  return brandModel ? `${plate} · ${brandModel}` : plate
 }
 
 function oneActionSummary(action: DraftAction, timeZone: string | null | undefined): Pick<ToastOptions, 'title' | 'action'> {

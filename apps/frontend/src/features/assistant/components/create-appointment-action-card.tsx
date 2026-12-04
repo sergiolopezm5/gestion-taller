@@ -30,6 +30,8 @@ import {
   contactPhonePatch,
   doubtOn,
   doubtPatch,
+  tempBrandPatch,
+  tempModelPatch,
   tempPlatePatch,
   vehiclePatch,
 } from '@/features/assistant/lib/draft-edits'
@@ -61,6 +63,9 @@ export function CreateAppointmentActionCard({
   const locked = disabled || !isEditableAction(action)
   const vehicle = resolvedText(action, 'vehicleLabel')
   const tempPlate = resolvedText(action, 'vehiclePlateText') ?? ''
+  const tempBrand = resolvedText(action, 'vehicleBrandText') ?? ''
+  const tempModel = resolvedText(action, 'vehicleModelText') ?? ''
+  const tempBrandModel = [tempBrand, tempModel].filter(Boolean).join(' ')
   const hasVehicle = Boolean(vehicle)
   const contactName = resolvedText(action, 'customerContactName') ?? ''
   const contactPhone = resolvedText(action, 'customerContactPhone') ?? ''
@@ -81,7 +86,7 @@ export function CreateAppointmentActionCard({
   }
 
   const summary = [
-    { label: 'Vehículo', value: vehicle ?? (tempPlate ? `${tempPlate} (sin dar de alta)` : 'Sin indicar') },
+    { label: 'Vehículo', value: vehicle ?? (tempPlate ? `${[tempPlate, tempBrandModel].filter(Boolean).join(' · ')} (sin dar de alta)` : 'Sin indicar') },
     ...(hasVehicle ? [] : [{ label: 'Contacto', value: [contactName, contactPhone].filter(Boolean).join(' · ') || 'Sin contacto' }]),
     { label: 'Trabajos', value: jobsSummary(jobs, formatMinutes) },
     { label: 'Mecánico', value: readMechanicLabel(action) ?? (mechanicId ? 'Asignado por la agenda' : 'Sin asignar') },
@@ -112,6 +117,9 @@ export function CreateAppointmentActionCard({
           <VehicleChooser
             idPrefix={action.key}
             tempPlate={tempPlate}
+            tempBrand={tempBrand}
+            tempModel={tempModel}
+            showBrandModel={!hasVehicle}
             canSearch={canCreateWorkOrder(user?.role)}
             disabled={locked}
             plateHint="Si el vehículo no está dado de alta, la cita se guarda con esta matrícula."
@@ -123,6 +131,8 @@ export function CreateAppointmentActionCard({
               setChangingVehicle(false)
               send(tempPlatePatch(action, plate))
             }}
+            onCommitBrand={(brand) => send(tempBrandPatch(action, brand))}
+            onCommitModel={(model) => send(tempModelPatch(action, model))}
           />
         ) : null}
 

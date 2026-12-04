@@ -11,6 +11,7 @@
 
 ## Siguiente (por orden)
 
+0. **Hotfix T-0028** (P1, producción v0.4.0): asistente con la IA saturada (reintento y aviso claro), 1 h por defecto si falla la estimación, tarjeta tapada en móvil y cierre con aviso. Preparada: `/ejecutar T-0028` (rama desde `main`, D-188)
 1. Usuario: desplegar v0.3.3 (hotfix SEC-22, T-0011; incluye v0.3.1 y v0.3.2). Después, activar TLS en el VPS (`deployment-vps.md` §10, staging y redirect off primero) y probar el asistente en móvil y con IA real (guion F de T-0020). E-02 cerrada en código
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver

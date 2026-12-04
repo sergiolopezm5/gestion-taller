@@ -65,6 +65,7 @@ describe('AssistantTranscriberService.testConnection (POST /assistant/settings/t
     ['QUOTA', /cuota del proveedor/],
     ['TIMEOUT', 'El proveedor tardó demasiado'],
     ['NETWORK', 'No se pudo contactar con el proveedor'],
+    ['UNAVAILABLE', /voz a texto no está disponible ahora mismo/],
     ['CONFIG', /configuración de voz a texto/],
   ] as const)(
     '%s -> ok:false con mensaje en español y sin cuerpo del proveedor',
@@ -79,6 +80,14 @@ describe('AssistantTranscriberService.testConnection (POST /assistant/settings/t
       expect(out.message).not.toMatch(/sk-secreto|crudo/);
     },
   );
+
+  it('Probar hace un solo intento (maxAttempts: 1) y no reintenta un 503', async () => {
+    const { service, transcribe } = build();
+    transcribe.mockRejectedValue(new AiProviderError('503', 'UNAVAILABLE'));
+    await service.testConnection(T, 'u');
+    expect(transcribe).toHaveBeenCalledTimes(1);
+    expect(transcribe.mock.calls[0][2]).toMatchObject({ maxAttempts: 1 });
+  });
 
   it('un error inesperado también es ok:false sin su mensaje', async () => {
     const { service, transcribe } = build();

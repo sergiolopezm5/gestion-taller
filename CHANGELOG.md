@@ -9,6 +9,16 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+## v0.4.1 · 2026-12-04
+
+### Mejoras
+- 2026-12-04 · T-0028 · F-VOICE · Si la IA no puede estimar el tiempo de un trabajo, el asistente pone 1 h y deja crear la cita.
+- 2026-12-04 · T-0028 · F-VOICE · Al confirmar, el panel del asistente se cierra y un aviso en verde confirma lo que se ha hecho.
+
+### Correcciones
+- 2026-12-04 · T-0028 · F-VOICE · El asistente reintenta cuando la IA está saturada y, si sigue sin responder, lo dice claramente.
+- 2026-12-04 · T-0028 · F-VOICE · En el móvil ya se ve la tarjeta entera del asistente; los botones no tapan «Editar datos».
+
 ## v0.4.0 · 2026-12-04
 
 ### Novedades

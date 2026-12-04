@@ -50,6 +50,12 @@ export class RecursoController {
 ## Asistente de voz (`assistant/` + `ai/`)
 
 - `ai/`: cliente de IA del taller (LLM; voz a texto Groq, OpenAI o Gemini). `fetchWithTimeout` no sigue redirecciones (SEC-34).
+- `ai/lib/http.ts` · `requestAi()`: único punto HTTP de los 4 proveedores (gemini, openai-compatible, openai-whisper, gemini-stt). Sin redirecciones (SEC-34).
+- Errores (`AiErrorKind`): 5xx y estado no clasificado → `UNAVAILABLE`; `BAD_RESPONSE` solo para 2xx ilegible. Resto: AUTH, QUOTA, TIMEOUT, NETWORK, CONFIG, UNSUPPORTED_AUDIO, TOO_LARGE, EMPTY.
+- Reintento: máx. 4 intentos (`AI_RETRY_MAX_ATTEMPTS`), esperas 500/1000/2000 ms ±20%, presupuesto total 30 s (`AI_RETRY_BUDGET_MS`); cada intento usa min(timeout, restante) y no arranca con <3 s (`MIN_ATTEMPT_MS`). Reintenta UNAVAILABLE, NETWORK, BAD_RESPONSE y TIMEOUT si queda presupuesto; QUOTA una vez y solo con Retry-After ≤2 s (`MAX_QUOTA_RETRY_AFTER_MS`). Nunca AUTH, CONFIG, UNSUPPORTED_AUDIO, TOO_LARGE ni EMPTY.
+- «Probar» (Ajustes IA y voz a texto): 1 intento. Estimación del asistente: presupuesto 12 s (`ESTIMATE_AI_BUDGET_MS`) vía `EstimationsService.estimate(…, { aiBudgetMs })`.
+- Log de fallo final: un `warn` con etiqueta, tipo, estado HTTP e intentos; nunca texto, audio ni claves (D-126).
+- Trabajo sin estimación: `DEFAULT_JOB_MINUTES` = 60 (`assistant/lib/assistant-limits.ts`), origen `DEFAULT`, guardado como `MANUAL`.
 - El LLM no ve ids ni datos personales: se tokenizan (`[NOMBRE_n]`, `[MATRICULA_n]`…) y se reinyectan en local.
 - Roles por acción: `assistant/lib/action-policy.ts` (matriz de `assistant-role-matrix.spec.ts`).
 - Flujo: borrador (texto o audio transcrito; el audio no se guarda) → confirmar (aplica con los permisos del usuario) → aprobación de ADMIN para MO y material de quien no es ADMIN.

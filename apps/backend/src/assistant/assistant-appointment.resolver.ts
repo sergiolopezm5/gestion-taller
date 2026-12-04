@@ -50,6 +50,7 @@ import {
   AssistantDoubtOption,
   AssistantResolvedPatch,
 } from './lib/assistant.types';
+import { DEFAULT_JOB_MINUTES } from './lib/assistant-limits';
 import {
   FIRST_FREE_DAYS,
   PartOfDay,
@@ -58,7 +59,17 @@ import {
   resolveSpokenWhen,
 } from './lib/spoken-date';
 
-export type AppointmentJobSource = 'DICTATED' | 'HISTORY' | 'AI' | 'TEMPLATE';
+export type AppointmentJobSource =
+  | 'DICTATED'
+  | 'HISTORY'
+  | 'AI'
+  | 'TEMPLATE'
+  | 'DEFAULT';
+
+/** Presupuesto de la estimación con IA dentro del asistente: tiene el respaldo de 60 min. */
+const ESTIMATE_AI_BUDGET_MS = 12_000;
+export const DEFAULT_JOB_WARNING =
+  'Tiempo por defecto (1 h): la estimación no estaba disponible. Puedes cambiarlo';
 export type SlotSource = 'EXACT' | 'SUGGESTED' | 'CUSTOM';
 
 /** Trabajo de la cita en `resolved.jobs`. */
@@ -609,6 +620,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       { jobs: ov.jobs, prevJobs: ov.prevJobs },
       detail.vehicleId,
       doubts,
+      warnings,
     );
     resolved.jobs = jobs;
     if (ov.jobs) resolved.jobsEdited = true;
@@ -992,6 +1004,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       overrides,
       owner.vehicle?.id ?? null,
       doubts,
+      warnings,
     );
     resolved.jobs = jobs;
     if (overrides.jobs) resolved.jobsEdited = true;
@@ -1105,7 +1118,9 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
   /**
    * Minutos por trabajo: los dictados o corregidos mandan; lo ya resuelto se conserva; el resto
    * se pide al estimador de la agenda manual (histórico, IA con marca/modelo/año del vehículo
-   * del taller —nunca la matrícula—, plantilla). Si no da nada o falla, duda `MISSING`.
+   * del taller —nunca la matrícula—, plantilla). Si no da nada o falla, se propone
+   * `DEFAULT_JOB_MINUTES` (editable) con un aviso: la cita no se bloquea por la IA.
+   * La duda `MISSING` queda para nombres demasiado cortos y para «sin trabajos».
    */
   private async resolveJobs(
     tenantId: string,
@@ -1113,6 +1128,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     overrides: AppointmentOverrides,
     vehicleId: string | null,
     doubts: AssistantDoubt[],
+    warnings: string[],
   ): Promise<AppointmentResolvedJob[]> {
     const dictated = overrides.jobs
       ? overrides.jobs.map((j) => ({
@@ -1152,13 +1168,17 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       .filter(({ job }) => job.minutes === null && job.name.length >= 2);
     if (pending.length > 0) {
       try {
-        const estimate = await this.estimations.estimate(tenantId, {
-          ...(vehicleId ? { vehicleId } : { vehicle: {} }),
-          jobs: pending.map(({ job, index }) => ({
-            key: `j${index}`,
-            name: job.name,
-          })),
-        });
+        const estimate = await this.estimations.estimate(
+          tenantId,
+          {
+            ...(vehicleId ? { vehicleId } : { vehicle: {} }),
+            jobs: pending.map(({ job, index }) => ({
+              key: `j${index}`,
+              name: job.name,
+            })),
+          },
+          { aiBudgetMs: ESTIMATE_AI_BUDGET_MS },
+        );
         for (const out of estimate.jobs) {
           const target = jobs[Number(out.key.slice(1))];
           if (!target || !out.suggestion) continue;
@@ -1169,10 +1189,20 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
           target.requiresBay = out.suggestion.requiresBay;
         }
       } catch {
-        // Un fallo del estimador no rompe el borrador: esos trabajos quedan con duda.
+        // Un fallo del estimador no rompe el borrador: esos trabajos usan el tiempo por defecto.
         this.logger.warn(`Estimación de la cita no disponible (${tenantId})`);
       }
+      for (const { job } of pending) {
+        if (job.minutes !== null) continue;
+        job.minutes = DEFAULT_JOB_MINUTES;
+        job.source = 'DEFAULT';
+      }
     }
+    if (
+      jobs.some((job) => job.source === 'DEFAULT') &&
+      !warnings.includes(DEFAULT_JOB_WARNING)
+    )
+      warnings.push(DEFAULT_JOB_WARNING);
     jobs.forEach((job, index) => {
       if (job.minutes === null)
         doubts.push({

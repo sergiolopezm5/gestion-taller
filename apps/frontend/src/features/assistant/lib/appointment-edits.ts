@@ -1,4 +1,4 @@
-import { validateClockNotes, validateJobs, type JobView, type Validated } from '@/features/assistant/lib/draft-edits'
+import { isDefaultTime, validateClockNotes, validateJobs, type JobView, type Validated } from '@/features/assistant/lib/draft-edits'
 import type { ActionDoubt, AppointmentRef, AppointmentStatus, DraftAction, PatchJob, ResolvedPatch } from '@/features/assistant/model/types'
 
 /**
@@ -123,7 +123,7 @@ export function readAppointmentJobs(action: WithResolved): JobView[] {
     const job = record(item)
     const name = text(job?.name)
     if (!job || !name) return []
-    return [{ name, estimatedMinutes: typeof job.minutes === 'number' ? job.minutes : null }]
+    return [{ name, estimatedMinutes: typeof job.minutes === 'number' ? job.minutes : null, source: text(job.source) }]
   })
 }
 
@@ -329,7 +329,10 @@ export function jobsSummary(jobs: ReadonlyArray<JobView>, formatMinutes: (minute
   if (jobs.length === 0) return 'Sin trabajos'
   const names = jobs.map((job) => job.name).join(', ')
   const total = jobs.reduce<number | null>((sum, job) => (sum === null || job.estimatedMinutes === null ? null : sum + job.estimatedMinutes), 0)
-  return total === null ? names : `${names} · ${formatMinutes(total)}`
+  if (total === null) return names
+  const defaults = jobs.filter(isDefaultTime).length
+  const note = defaults === 0 ? '' : defaults === jobs.length ? ' · por defecto' : ' · con tiempo por defecto'
+  return `${names} · ${formatMinutes(total)}${note}`
 }
 
 // ---------------------------------------------------------------- cambio de estado

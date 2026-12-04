@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { discardDraftRequest, getDraftRequest } from '@/features/assistant/api/assistant-api'
+import { appliedToast } from '@/features/assistant/lib/applied-summary'
 import { assistantErrorMessage } from '@/features/assistant/lib/assistant-errors'
 import { audioFileName } from '@/features/assistant/lib/audio-format'
 import { doubtPatch } from '@/features/assistant/lib/draft-edits'
@@ -16,6 +17,8 @@ import {
 import { useAudioRecorder, type RecordedAudio } from '@/features/assistant/hooks/use-audio-recorder'
 import { useBrowserDictation } from '@/features/assistant/hooks/use-browser-dictation'
 import { useDraftEditor } from '@/features/assistant/hooks/use-draft-editor'
+import { useCapacityResources } from '@/features/planning/hooks/use-planning'
+import { useToast } from '@/shared/ui/use-toast'
 
 export type FlowPhase = 'loading' | 'capture' | 'redictate' | 'review' | 'done'
 
@@ -51,6 +54,8 @@ export function useAssistantFlow({
   const redictateAudio = useRedictateAudio()
   const confirmDraft = useConfirmDraft()
   const discardDraft = useDiscardDraft()
+  const toast = useToast()
+  const timeZone = useCapacityResources().data?.timeZone
 
   const context = contextWorkOrderId ? { contextWorkOrderId } : {}
 
@@ -193,7 +198,23 @@ export function useAssistantFlow({
 
   function confirm() {
     if (!draft || busy) return
-    void editor.run(() => confirmDraft.mutateAsync(draft.id), draft.id)
+    // Aplicado (o enviado a aprobar): el panel se cierra y un aviso dice qué pasó. Si alguna acción
+    // falló, el borrador sigue `OPEN` y se queda en la revisión con el error en su tarjeta.
+    void editor.run(
+      () =>
+        confirmDraft.mutateAsync(draft.id).then((result) => {
+          const notice = appliedToast(result, timeZone)
+          if (notice) {
+            toast(notice)
+            disposedRef.current = true
+            recorder.cancel()
+            dictation.cancel()
+            onClose()
+          }
+          return result
+        }),
+      draft.id,
+    )
   }
 
   async function discard() {

@@ -4,7 +4,7 @@ import {
   LlmProvider,
   LlmRequest,
 } from '../ai.types';
-import { errorForStatus, fetchWithTimeout } from '../lib/http';
+import { requestAi } from '../lib/http';
 
 export const GEMINI_URL =
   'https://generativelanguage.googleapis.com/v1beta/models';
@@ -46,9 +46,10 @@ export class GeminiProvider implements LlmProvider {
     };
     if (request.maxOutputTokens)
       generationConfig.maxOutputTokens = request.maxOutputTokens;
-    const response = await fetchWithTimeout(
-      geminiEndpoint(config.model),
-      {
+    return requestAi({
+      url: geminiEndpoint(config.model),
+      label: this.name,
+      init: {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -60,10 +61,10 @@ export class GeminiProvider implements LlmProvider {
           generationConfig,
         }),
       },
-      config.timeoutMs ?? 20_000,
-    );
-    const body = await response.text();
-    if (!response.ok) throw errorForStatus(response.status, body);
-    return geminiText(body);
+      timeoutMs: config.timeoutMs,
+      maxAttempts: config.maxAttempts,
+      budgetMs: config.budgetMs,
+      read: geminiText,
+    });
   }
 }

@@ -4,7 +4,7 @@ import {
   LlmProvider,
   LlmRequest,
 } from '../ai.types';
-import { errorForStatus, fetchWithTimeout } from '../lib/http';
+import { requestAi } from '../lib/http';
 
 /** Cualquier API compatible con OpenAI (Groq, OpenRouter…), muchas con plan gratuito. */
 export class OpenAiCompatibleProvider implements LlmProvider {
@@ -28,9 +28,10 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       ],
     };
     if (request.maxOutputTokens) payload.max_tokens = request.maxOutputTokens;
-    const response = await fetchWithTimeout(
-      `${config.baseUrl.replace(/\/+$/, '')}/chat/completions`,
-      {
+    return requestAi({
+      url: `${config.baseUrl.replace(/\/+$/, '')}/chat/completions`,
+      label: this.name,
+      init: {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -38,20 +39,22 @@ export class OpenAiCompatibleProvider implements LlmProvider {
         },
         body: JSON.stringify(payload),
       },
-      config.timeoutMs ?? 20_000,
-    );
-    const body = await response.text();
-    if (!response.ok) throw errorForStatus(response.status, body);
-    try {
-      const data = JSON.parse(body) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      return data.choices?.[0]?.message?.content ?? '';
-    } catch {
-      throw new AiProviderError(
-        'Respuesta del proveedor no válida',
-        'BAD_RESPONSE',
-      );
-    }
+      timeoutMs: config.timeoutMs,
+      maxAttempts: config.maxAttempts,
+      budgetMs: config.budgetMs,
+      read: (body) => {
+        try {
+          const data = JSON.parse(body) as {
+            choices?: Array<{ message?: { content?: string } }>;
+          };
+          return data.choices?.[0]?.message?.content ?? '';
+        } catch {
+          throw new AiProviderError(
+            'Respuesta del proveedor no válida',
+            'BAD_RESPONSE',
+          );
+        }
+      },
+    });
   }
 }

@@ -167,6 +167,13 @@ export function resolvedNumber(action: Pick<DraftAction, 'resolved'>, key: strin
 export interface JobView {
   name: string
   estimatedMinutes: number | null
+  /** De dónde sale el tiempo; `DEFAULT` = 1 h puesta porque la estimación no estaba disponible. */
+  source?: string | null
+}
+
+/** ¿El tiempo del trabajo es el de por defecto (no dictado ni estimado)? */
+export function isDefaultTime(job: Pick<JobView, 'source'>): boolean {
+  return job.source === 'DEFAULT'
 }
 
 /** Trabajos de una OT nueva (`resolved.services`); minutos `null` si falta el dato. */

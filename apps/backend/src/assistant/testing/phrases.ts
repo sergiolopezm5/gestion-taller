@@ -573,9 +573,11 @@ export const APPOINTMENT_PHRASES: AppointmentPhrase[] = [
       ],
     },
     scenario: 'NO_ESTIMATE',
+    // Sin estimación: 60 min por defecto, editables y con aviso; no bloquea la cita.
     expect: {
-      status: 'NEEDS_INPUT',
-      doubt: 'jobs[0].estimatedMinutes:MISSING',
+      status: 'READY',
+      resolved: { durationMinutes: 60 },
+      warning: true,
     },
   },
   {
@@ -843,8 +845,9 @@ export const EXISTING_APPOINTMENT_PHRASES: ExistingAppointmentPhrase[] = [
     scenario: 'ONE_FRI9',
     noEstimate: true,
     expect: {
-      status: 'NEEDS_INPUT',
-      doubt: 'jobs[0].estimatedMinutes:MISSING',
+      status: 'READY',
+      resolved: { jobs: [{ minutes: 60, source: 'DEFAULT' }] },
+      warning: true,
     },
   },
   {

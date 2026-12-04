@@ -641,7 +641,7 @@ describe('ADD_APPOINTMENT_JOBS', () => {
     });
   });
 
-  it('sin minutos y sin estimación: duda por trabajo; el PATCH con jobs la resuelve', async () => {
+  it('sin minutos y sin estimación: 60 min por defecto con aviso; el PATCH con jobs lo cambia', async () => {
     const h = buildHarness({
       appointments: true,
       completion: addJobs([{ name: 'revisar frenos' }]),
@@ -651,11 +651,15 @@ describe('ADD_APPOINTMENT_JOBS', () => {
       jobs: [{ key: 'j0', name: 'x', suggestion: null }],
     });
     const created = await h.service.create(T, R, { text: TEXT });
-    expect(created.actions[0].status).toBe('NEEDS_INPUT');
-    expect(created.actions[0].doubts[0]).toMatchObject({
-      field: 'jobs[0].estimatedMinutes',
-      kind: 'MISSING',
+    expect(created.actions[0].status).toBe('READY');
+    expect(created.actions[0].doubts).toEqual([]);
+    expect(created.actions[0].resolved.jobs[0]).toMatchObject({
+      minutes: 60,
+      source: 'DEFAULT',
     });
+    expect(created.actions[0].warnings).toContain(
+      'Tiempo por defecto (1 h): la estimación no estaba disponible. Puedes cambiarlo',
+    );
     const fixed = await patch(h, created.id, created.revision, {
       jobs: [{ name: 'revisar frenos', estimatedMinutes: 20 }],
     });

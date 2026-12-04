@@ -50,7 +50,11 @@ export class EstimationsService {
     private readonly aiSettings: AiSettingsService,
   ) {}
 
-  async estimate(tenantId: string, dto: EstimateRequestDto) {
+  /**
+   * `aiBudgetMs` acota el tiempo total (reintentos incluidos) de la llamada a la IA; quien
+   * tiene un respaldo si falla (el asistente) lo reduce para no dejar al usuario esperando.
+   */
+  async estimate(tenantId: string, dto: EstimateRequestDto, options: { aiBudgetMs?: number } = {}) {
     const vehicle = await this.resolveVehicle(tenantId, dto);
     const [templates, cases] = await Promise.all([this.loadTemplates(tenantId), this.loadHistory(tenantId)]);
 
@@ -116,7 +120,7 @@ export class EstimationsService {
                 .filter((job) => job.history)
                 .map((job) => ({ job: sanitizeForAi(job.name, 120), medianMinutes: job.history!.medianMinutes, cases: job.history!.cases })),
             },
-            config,
+            options.aiBudgetMs ? { ...config, budgetMs: options.aiBudgetMs } : config,
           );
           for (const result of results) {
             const job = ids.get(result.id);

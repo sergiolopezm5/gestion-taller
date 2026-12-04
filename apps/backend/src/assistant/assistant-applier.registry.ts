@@ -315,6 +315,8 @@ export class AssistantApplierRegistry {
         // Con vehículo, el cliente sale del vehículo del taller en este momento, no de lo
         // guardado. Sin vehículo, matrícula y contacto temporales, como el formulario manual.
         let owner: Partial<CreateWorkOrderDto>;
+        // Aviso en las notas de la OT para que alguien confirme lo que quedó como temporal (SEC-29).
+        let pendingNotice: string | null = null;
         if (vehicleId) {
           const vehicle = await this.prisma.vehicle.findFirst({
             where: TenantPrisma.where(ctx.tenantId, { id: vehicleId }),
@@ -328,6 +330,10 @@ export class AssistantApplierRegistry {
             throw new BadRequestException(
               'Falta el vehículo o la matrícula de la OT',
             );
+          pendingNotice = optionalText(action, 'customerContactName') ||
+            optionalText(action, 'customerContactPhone')
+            ? 'Creada por voz: matrícula y contacto por confirmar.'
+            : 'Creada por voz: matrícula por confirmar.';
           owner = {
             vehiclePlateText: plateText,
             ...(optionalText(action, 'customerContactName')
@@ -379,10 +385,13 @@ export class AssistantApplierRegistry {
             this.activeTemplateId(ctx.tenantId, j.serviceTemplateId),
           ),
         );
-        const notes =
+        const dictatedNotes =
           typeof action.resolved.notes === 'string' && action.resolved.notes
             ? action.resolved.notes
             : undefined;
+        const notes = pendingNotice
+          ? [pendingNotice, dictatedNotes].filter(Boolean).join('\n')
+          : dictatedNotes;
         const created = await this.workOrders.create(
           ctx.tenantId,
           Object.assign(new CreateWorkOrderDto(), {

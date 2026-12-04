@@ -21,6 +21,7 @@ export class AssistantRateLimiterService {
   private readonly userMinute = new Map<string, number[]>();
   private readonly userDay = new Map<string, number[]>();
   private readonly tenantDay = new Map<string, number[]>();
+  private readonly lookupMinute = new Map<string, number[]>();
   private readonly inFlight = new Set<string>();
   private calls = 0;
 
@@ -43,6 +44,33 @@ export class AssistantRateLimiterService {
         result.retryAfterSeconds,
       );
     return result.release;
+  }
+
+  /**
+   * Cupo de búsquedas (`lookup`): por usuario y minuto, sin bloqueo de petición en curso y sin
+   * tocar el cupo de borradores. Lanza 429 (con `Retry-After` vía `AssistantErrorsFilter`).
+   */
+  acquireLookup(tenantId: string, userId: string): void {
+    const now = this.now();
+    const key = `${tenantId}:${userId}`;
+    if (++this.calls % 500 === 0) this.sweep(now);
+    const list = this.prune(
+      this.lookupMinute,
+      key,
+      now - ASSISTANT_LIMITS.MINUTE_MS,
+    );
+    if (list.length >= ASSISTANT_LIMITS.LOOKUP_PER_MINUTE) {
+      const denied = this.deny(
+        'LOOKUP_MINUTE',
+        list[0] + ASSISTANT_LIMITS.MINUTE_MS - now,
+      );
+      if ('reason' in denied)
+        throw new AssistantRateLimitException(
+          denied.reason,
+          denied.retryAfterSeconds,
+        );
+    }
+    list.push(now);
   }
 
   tryAcquire(tenantId: string, userId: string): RateLimitResult {
@@ -122,6 +150,7 @@ export class AssistantRateLimiterService {
   private sweep(now: number) {
     for (const [store, window] of [
       [this.userMinute, ASSISTANT_LIMITS.MINUTE_MS],
+      [this.lookupMinute, ASSISTANT_LIMITS.MINUTE_MS],
       [this.userDay, ASSISTANT_LIMITS.DAY_MS],
       [this.tenantDay, ASSISTANT_LIMITS.DAY_MS],
     ] as const) {

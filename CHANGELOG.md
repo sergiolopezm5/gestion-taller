@@ -17,15 +17,20 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-02 · T-0019a · F-VOICE · El asistente de voz permite fichar y parar hablando o escribiendo, desde el micrófono de la barra inferior (móvil) o del menú lateral (escritorio); en producción necesita HTTPS.
 
 ### Mejoras
+- 2026-12-04 · T-0020 · F-VOICE · Asistente: entiende matrículas dictadas como "un 234 BCD".
+- 2026-12-04 · T-0020 · F-VOICE · Asistente: las OT creadas por voz con matrícula o contacto temporales lo indican en sus notas.
 - 2026-12-03 · T-0024 · F-VOICE · El asistente de voz acepta matrículas sin el formato español habitual (extranjeras o antiguas) como matrícula temporal al crear una orden, igual que el formulario manual, y avisa para que se compruebe.
 
 ### Correcciones
 - 2026-12-02 · T-0022 · F-VOICE · El asistente de voz guardaba el material en la unidad del catálogo en vez de la dictada («500 ml» salía como 500 L); ahora convierte la cantidad (0,5 L) o avisa si no se puede.
 
 ### Seguridad
+- 2026-12-04 · T-0020 · F-VOICE · Las llamadas a la IA ya no siguen redirecciones, y los ajustes ya no devuelven las claves cifradas.
+- 2026-12-04 · T-0020 · F-VOICE · Límite de búsquedas en el asistente.
 - 2026-12-03 · T-0021 · F-CFG · La app del taller funciona con HTTPS (conexión cifrada); necesario para el asistente de voz.
 
 ### Interno
+- 2026-12-04 · T-0020 · F-VOICE · Revisión de seguridad y regresión del asistente de voz.
 - 2026-12-03 · T-0021 · F-CFG · Proxy Caddy con modos de TLS por entorno, cabeceras de seguridad, CORS estricto en producción y guía de paso a HTTPS (`deployment-vps.md` §10).
 - 2026-12-03 · T-0024 · F-VOICE · El asistente de voz mueve, anula, reactiva y asigna mecánico o trabajos a citas en el backend (sin pantalla todavía).
 - 2026-12-03 · T-0023 · F-VOICE · El asistente de voz crea citas en el backend (sin pantalla todavía): fechas habladas calculadas por el backend, nombre y teléfono protegidos antes de la IA, minutos dictados o estimados y huecos de la capacidad; crear OT por voz admite el contacto dictado.

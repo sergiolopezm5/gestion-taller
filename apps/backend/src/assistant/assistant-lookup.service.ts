@@ -13,6 +13,7 @@ import {
 } from './lib/work-order-labels';
 
 const DEFAULT_PAGE_SIZE = 10;
+const MIN_VEHICLE_QUERY = 2;
 const insensitive = 'insensitive' as const;
 
 export interface LookupResult {
@@ -112,6 +113,8 @@ export class AssistantLookupService {
   ): Promise<LookupResult> {
     await this.assertEnabled(tenantId);
     const q = query.q?.trim() ?? '';
+    // Sin texto suficiente no se lista el parque de vehículos del taller (SEC-28).
+    if (q.length < MIN_VEHICLE_QUERY) return { items: [], total: 0 };
     const search: Prisma.VehicleWhereInput[] = q
       ? [
           ...plateConditions(q, (plate) => ({ plate })),

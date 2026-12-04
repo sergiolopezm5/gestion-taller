@@ -27,6 +27,7 @@ import { TenantGuard } from '../common/guards/tenant.guard';
 import { AssistantDraftsService } from './assistant-drafts.service';
 import { AssistantErrorsFilter } from './assistant-errors.filter';
 import { AssistantLookupService } from './assistant-lookup.service';
+import { AssistantRateLimiterService } from './assistant-rate-limiter.service';
 import { AssistantSettingsService } from './assistant-settings.service';
 import { AssistantTranscriberService } from './assistant-transcriber.service';
 import {
@@ -76,6 +77,7 @@ export class AssistantController {
     private readonly settings: AssistantSettingsService,
     private readonly transcriber: AssistantTranscriberService,
     private readonly lookup: AssistantLookupService,
+    private readonly limiter: AssistantRateLimiterService,
   ) {}
 
   @Get('capabilities')
@@ -90,20 +92,26 @@ export class AssistantController {
   /** Busca OT abiertas para la duda de OT (todos los roles del asistente). */
   @Get('lookup/work-orders')
   @Roles(...ASSISTANT_ROLES)
+  @UseFilters(AssistantErrorsFilter)
   lookupWorkOrders(
     @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
     @Query(pipe()) query: LookupQueryDto,
   ) {
+    this.limiter.acquireLookup(tenantId, user.userId);
     return this.lookup.workOrders(tenantId, query);
   }
 
   /** Busca vehículos para «crear OT»; solo quien puede crear OT (D-093). */
   @Get('lookup/vehicles')
   @Roles('RECEPTIONIST', 'ADMIN')
+  @UseFilters(AssistantErrorsFilter)
   lookupVehicles(
     @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
     @Query(pipe()) query: LookupQueryDto,
   ) {
+    this.limiter.acquireLookup(tenantId, user.userId);
     return this.lookup.vehicles(tenantId, query);
   }
 

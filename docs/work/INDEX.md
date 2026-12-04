@@ -8,7 +8,7 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
-| E-02 | 2026-12-01 | F5 | Asistente de voz para el taller | T-0017 a T-0025 (T-0018a/b, T-0019a/b; T-0020 al final) | en-curso | `F5-features/E-02-asistente-voz/` |
+| E-02 | 2026-12-01 | F5 | Asistente de voz para el taller | T-0017 a T-0025 (T-0018a/b, T-0019a/b, T-0020) | hecho | `F5-features/E-02-asistente-voz/` |
 | E-01 | 2026-11-25 | F4 | Plataforma de gestión de clientes y actualizaciones | T-0003 a T-0010 | en-curso | `F4-lanzamiento/E-01-plataforma/` |
 
 ## Tareas
@@ -17,13 +17,14 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0027 | 2026-12-04 | F5 | — | feature | P2 | Asistente: extraer datos de la frase y control manual por dato | borrador | `F5-features/T-0027-asistente-datos-extraidos/` |
 | T-0026 | 2026-12-02 | F5 | — | bug | P2 | Los roles RECEPTIONIST y ADMINISTRATION no pueden leer clientes ni vehículos | borrador | `F5-features/T-0026-bug-lectura-clientes-vehiculos/` |
 | T-0025 | 2026-12-02 | F5 | E-02 | feature | P2 | Frontend: tarjetas de cita (crear, mover, estado, trabajos y mecánico) | hecho | `F5-features/E-02-asistente-voz/T-0025-frontend-tarjetas-cita/` |
 | T-0024 | 2026-12-02 | F5 | E-02 | feature | P2 | Backend: acciones sobre citas existentes (mover, estado, trabajos, mecánico) | hecho | `F5-features/E-02-asistente-voz/T-0024-backend-acciones-citas/` |
 | T-0023 | 2026-12-02 | F5 | E-02 | feature | P2 | Backend: crear cita por voz | hecho | `F5-features/E-02-asistente-voz/T-0023-backend-cita-voz/` |
 | T-0022 | 2026-12-02 | F5 | E-02 | feature | P1 | Paridad del asistente con el modo manual (back y front); bug de unidades primero | hecho | `F5-features/E-02-asistente-voz/T-0022-paridad-modo-manual/` |
 | T-0021 | 2026-12-01 | F4 | — | security | P1 | HTTPS en el taller, con cabeceras de seguridad y CORS estricto (SEC-06) | hecho | `F4-lanzamiento/T-0021-https-taller/` |
-| T-0020 | 2026-12-01 | F5 | E-02 | feature | P2 | Seguridad y regresión del asistente de voz | preparado | `F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/` |
+| T-0020 | 2026-12-01 | F5 | E-02 | feature | P2 | Seguridad y regresión del asistente de voz | hecho | `F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/` |
 | T-0019b | 2026-12-01 | F5 | E-02 | feature | P2 | Frontend: acciones con IA y bandeja | hecho | `F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/` |
 | T-0019a | 2026-12-01 | F5 | E-02 | feature | P2 | Frontend: grabadora, borrador y fichajes | hecho | `F5-features/E-02-asistente-voz/T-0019-frontend-asistente-voz/` |
 | T-0018b | 2026-12-01 | F5 | E-02 | feature | P2 | Backend: IA, voz a texto y plan | hecho | `F5-features/E-02-asistente-voz/T-0018-backend-asistente-voz/` |

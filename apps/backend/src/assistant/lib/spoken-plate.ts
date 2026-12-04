@@ -361,7 +361,27 @@ interface PlateScan extends ExtractedPlate {
   span: { from: number; to: number } | null;
 }
 
+/**
+ * Safari transcribe «1234 BCD» como «un 234 BCD». Si un «un» delante de un grupo de 3 cifras
+ * hace que aparezca una matrícula completa que lo incluye, se lee como «1». Mantiene el número
+ * de tokens para no descuadrar los rangos de `replaceSpokenPlates`; sin esa matrícula, «un 2…»
+ * es una frase corriente y no se toca.
+ */
 function scanTokens(tk: string[]): PlateScan {
+  const plain = scanTokensPlain(tk);
+  if (plain.plate) return plain;
+  for (let i = 0; i < tk.length - 1; i++) {
+    if (tk[i] !== 'un' || !/^\d{3}$/.test(tk[i + 1])) continue;
+    const fixed = [...tk];
+    fixed[i] = '1';
+    const scan = scanTokensPlain(fixed);
+    if (scan.plate && scan.span && scan.span.from <= i && scan.span.to > i + 1)
+      return scan;
+  }
+  return plain;
+}
+
+function scanTokensPlain(tk: string[]): PlateScan {
   const syms = mergeDigits(toSymbols(tk));
   let firstDigits: string | null = null;
 

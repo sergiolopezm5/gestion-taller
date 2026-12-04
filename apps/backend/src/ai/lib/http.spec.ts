@@ -33,6 +33,21 @@ describe('errorForStatus', () => {
 describe('fetchWithTimeout', () => {
   afterEach(() => jest.restoreAllMocks());
 
+  it('no sigue redirecciones (redirect: error) aunque el llamante pida otra cosa (SEC-34)', async () => {
+    const spy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response('{}'));
+    await fetchWithTimeout('https://x.test', { redirect: 'follow' }, 100);
+    expect(spy.mock.calls[0][1]).toMatchObject({ redirect: 'error' });
+  });
+
+  it('una redirección rechazada por fetch -> NETWORK', async () => {
+    jest.spyOn(global, 'fetch').mockRejectedValue(new TypeError('redirect'));
+    await expect(
+      fetchWithTimeout('https://x.test', {}, 100),
+    ).rejects.toMatchObject({ kind: 'NETWORK' });
+  });
+
   it('red -> NETWORK', async () => {
     jest.spyOn(global, 'fetch').mockRejectedValue(new Error('boom'));
     await expect(

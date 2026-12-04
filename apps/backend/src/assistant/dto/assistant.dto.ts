@@ -19,8 +19,15 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { AssistantDraftStatus, VoiceSttProvider } from '@prisma/client';
-import { ASSISTANT_UNITS } from '../lib/assistant-actions.parser';
+import { ASSISTANT_UNITS, PHONE_SHAPE } from '../lib/assistant-actions.parser';
 import { ASSISTANT_LIMITS } from '../lib/assistant-limits';
+
+/** Tope de `page` (con `pageSize` ≤ 50 acota el `skip` de la consulta). */
+const MAX_PAGE = 1000;
+/** Mismo criterio que el teléfono dictado (`PHONE_SHAPE`, 6 cifras o más); vacío lo borra. */
+const PATCH_PHONE = new RegExp(
+  `^(?:|(?=(?:\\D*\\d){6})${PHONE_SHAPE.source.slice(1, -1)})$`,
+);
 
 /**
  * JSON `{ text, contextWorkOrderId? }` o `multipart/form-data` con el campo de fichero `audio`
@@ -74,6 +81,7 @@ export class ListDraftsQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(MAX_PAGE)
   page?: number;
 
   @IsOptional()
@@ -210,7 +218,7 @@ export class ResolvedPatchDto {
   @IsOptional()
   @IsString()
   @MaxLength(30)
-  @Matches(/^[^\r\n]*$/)
+  @Matches(PATCH_PHONE, { message: 'El teléfono de contacto no es válido' })
   customerContactPhone?: string;
 
   /** Sin trabajos (`[]`) es válido: el backend crea el «Servicio» de 0 minutos. */
@@ -323,6 +331,7 @@ export class LookupQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(MAX_PAGE)
   page?: number;
 
   @IsOptional()

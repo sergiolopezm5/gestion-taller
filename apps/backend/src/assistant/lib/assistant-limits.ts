@@ -9,6 +9,8 @@ export const ASSISTANT_LIMITS = {
   CLAIM_TTL_MS: 2 * 60 * 1000,
   /** Peticiones por usuario en una ventana deslizante de 60 s. */
   USER_PER_MINUTE: 10,
+  /** Búsquedas (`/assistant/lookup/*`) por usuario en 60 s; cupo aparte del de borradores. */
+  LOOKUP_PER_MINUTE: 60,
   /** Peticiones por usuario en una ventana deslizante de 24 h. */
   USER_PER_DAY: 200,
   /** Peticiones simultáneas por usuario. */

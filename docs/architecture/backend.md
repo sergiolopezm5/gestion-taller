@@ -47,6 +47,17 @@ export class RecursoController {
 - Migraciones **aditivas**; borrar/renombrar columnas en dos pasos (deploy compatible). Producción aplica `migrate deploy` en el arranque (`scripts/production/deploy.sh`): probar sobre copia con datos.
 - Modelos legacy `WorkshopBoardDay`, `StagingSlot`, `WorkOrderStagingAssignment`: en uso por shelves/workflow/shop-day; no borrar sin plan.
 
+## Asistente de voz (`assistant/` + `ai/`)
+
+- `ai/`: cliente de IA del taller (LLM; voz a texto Groq, OpenAI o Gemini). `fetchWithTimeout` no sigue redirecciones (SEC-34).
+- El LLM no ve ids ni datos personales: se tokenizan (`[NOMBRE_n]`, `[MATRICULA_n]`…) y se reinyectan en local.
+- Roles por acción: `assistant/lib/action-policy.ts` (matriz de `assistant-role-matrix.spec.ts`).
+- Flujo: borrador (texto o audio transcrito; el audio no se guarda) → confirmar (aplica con los permisos del usuario) → aprobación de ADMIN para MO y material de quien no es ADMIN.
+- Ids del cliente verificados contra el tenant; ajeno o inexistente → 404 sin revelar existencia.
+- Limitadores: borradores 10/min y 200/día por usuario, 1.000/día por taller; `lookup/*` 60/min por usuario (429 con `Retry-After`).
+- Borradores caducan a los 30 días (`assistant-cleanup.service.ts`); autor y aprobador se conservan solo ese plazo.
+- Riesgos y aceptaciones: `security.md` SEC-26 a SEC-35.
+
 ## Deuda conocida
 
 Servicios >1000 líneas: capacity 1320, dashboard 1227, work-slots 1167, supplier-invoices 1088, work-orders 1047, work-order-parts 1025, goods-receipts 1014 → extraer `lib/` puro al tocarlos. Muertos: `src/schedule/` (deprecated), `src/me.controller.ts` (duplicado, no registrado), `auth/tenant.guard.ts` (no usado), `customers/Untitled`. Dependencia `tsdav` sin uso.

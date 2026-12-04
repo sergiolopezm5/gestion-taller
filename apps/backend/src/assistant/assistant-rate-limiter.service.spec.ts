@@ -1,5 +1,6 @@
 import { AssistantRateLimiterService } from './assistant-rate-limiter.service';
 import { ASSISTANT_LIMITS } from './lib/assistant-limits';
+import { AssistantRateLimitException } from './lib/rate-limit.exception';
 
 describe('AssistantRateLimiterService', () => {
   let t: number;
@@ -84,5 +85,49 @@ describe('AssistantRateLimiterService', () => {
       first.release();
     }
     expect(limiter.tryAcquire('t1', 'u1').ok).toBe(true);
+  });
+
+  describe('cupo de búsquedas (lookup)', () => {
+    it('la petición 61 del minuto lanza 429 con Retry-After y se libera pasado el minuto', () => {
+      for (let i = 0; i < ASSISTANT_LIMITS.LOOKUP_PER_MINUTE; i++) {
+        limiter.acquireLookup('t1', 'u1');
+        t += 10;
+      }
+      let err: AssistantRateLimitException | undefined;
+      try {
+        limiter.acquireLookup('t1', 'u1');
+      } catch (e) {
+        err = e as AssistantRateLimitException;
+      }
+      expect(err).toBeInstanceOf(AssistantRateLimitException);
+      expect(err?.reason).toBe('LOOKUP_MINUTE');
+      expect(err?.getStatus()).toBe(429);
+      expect(err?.getResponse()).toMatchObject({
+        statusCode: 429,
+        message: expect.any(String),
+        retryAfterSeconds: expect.any(Number),
+      });
+      expect(err?.retryAfterSeconds).toBeGreaterThan(0);
+      expect(err?.retryAfterSeconds).toBeLessThanOrEqual(60);
+      // otro usuario no se ve afectado
+      expect(() => limiter.acquireLookup('t1', 'u2')).not.toThrow();
+      t += ASSISTANT_LIMITS.MINUTE_MS;
+      expect(() => limiter.acquireLookup('t1', 'u1')).not.toThrow();
+    });
+
+    it('es independiente del cupo de borradores y no bloquea por petición en curso', () => {
+      const draft = limiter.tryAcquire('t1', 'u1');
+      expect(draft.ok).toBe(true);
+      expect(() => limiter.acquireLookup('t1', 'u1')).not.toThrow();
+      expect(() => limiter.acquireLookup('t1', 'u1')).not.toThrow();
+      if ('release' in draft) draft.release();
+      for (let i = 0; i < ASSISTANT_LIMITS.LOOKUP_PER_MINUTE; i++)
+        try {
+          limiter.acquireLookup('t1', 'u1');
+        } catch {
+          /* agotado */
+        }
+      expect(hit('t1', 'u1').ok).toBe(true);
+    });
   });
 });

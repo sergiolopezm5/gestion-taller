@@ -37,6 +37,9 @@ describe('SettingsService', () => {
     const result = await service.getOrCreateByTenant('tenant-1');
 
     expect(result).toBe(existing);
+    expect(prismaMock.tenantSettings.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { tenantId: 'tenant-1' } }),
+    );
     expect(prismaMock.tenantSettings.create).not.toHaveBeenCalled();
   });
 
@@ -48,6 +51,7 @@ describe('SettingsService', () => {
     const result = await service.getOrCreateByTenant('tenant-1');
 
     expect(prismaMock.tenantSettings.create).toHaveBeenCalledWith({
+      select: expect.any(Object),
       data: { tenantId: 'tenant-1' },
     });
     expect(result).toBe(created);
@@ -163,9 +167,43 @@ describe('SettingsService', () => {
     await service.upsertByTenant('tenant-1', payload);
 
     expect(prismaMock.tenantSettings.upsert).toHaveBeenCalledWith({
+      select: expect.any(Object),
       where: { tenantId: 'tenant-1' },
       create: { tenantId: 'tenant-1', ...payload },
       update: payload,
+    });
+  });
+
+  describe('claves cifradas fuera de la respuesta (SEC-27)', () => {
+    const SECRET_FIELDS = [
+      'aiApiKeyEncrypted',
+      'aiApiKeyIv',
+      'aiApiKeyAuthTag',
+      'aiApiKeyPreview',
+      'voiceSttApiKeyEncrypted',
+      'voiceSttApiKeyIv',
+      'voiceSttApiKeyAuthTag',
+      'voiceSttApiKeyPreview',
+    ];
+    const expectPublicSelect = (arg: { select: Record<string, boolean> }) => {
+      for (const f of SECRET_FIELDS) expect(arg.select[f]).toBeUndefined();
+      expect(arg.select.tenantId).toBe(true);
+      expect(arg.select.slotMinutes).toBe(true);
+      expect(arg.select.aiProvider).toBe(true);
+    };
+
+    it('GET: findUnique y create piden un select sin las columnas secretas', async () => {
+      prismaMock.tenantSettings.findUnique.mockResolvedValue(null);
+      prismaMock.tenantSettings.create.mockResolvedValue({});
+      await service.getOrCreateByTenant('tenant-1');
+      expectPublicSelect(prismaMock.tenantSettings.findUnique.mock.calls[0][0]);
+      expectPublicSelect(prismaMock.tenantSettings.create.mock.calls[0][0]);
+    });
+
+    it('PUT: upsert pide un select sin las columnas secretas', async () => {
+      prismaMock.tenantSettings.upsert.mockResolvedValue({});
+      await service.upsertByTenant('tenant-1', { slotMinutes: 30 });
+      expectPublicSelect(prismaMock.tenantSettings.upsert.mock.calls[0][0]);
     });
   });
 
@@ -183,6 +221,7 @@ describe('SettingsService', () => {
     await service.upsertByTenant('tenant-1', payload);
 
     expect(prismaMock.tenantSettings.upsert).toHaveBeenCalledWith({
+      select: expect.any(Object),
       where: { tenantId: 'tenant-1' },
       create: {
         tenantId: 'tenant-1',

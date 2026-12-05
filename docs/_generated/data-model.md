@@ -1,14 +1,14 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/prisma/schema.prisma. NO EDITAR A MANO. -->
 # Modelo de datos · resumen
 
-64 modelos, 42 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
+65 modelos, 42 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
 Leyenda: `[T]` tiene tenantId (+relación Tenant) · `a→B` relación a B con FK `aId` · `a(fk)→B` FK con otro nombre · `?` opcional · `!u` único · se omiten id, createdAt, updatedAt y relaciones inversas (listas).
 
 Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query): Tenant
 
 ## Modelos
 
-- **Tenant** [sin tenantId]: name:Str, settings→TenantSettings?, tenantInventorySettings→TenantInventorySettings?
+- **Tenant** [sin tenantId]: name:Str, settings→TenantSettings?, branding→TenantBranding?, tenantInventorySettings→TenantInventorySettings?
 - **User** [T]: email:Str!u, displayName:Str?, password:Str, role:Role, isSchedulable:Bool, calendarColor:Str?, productivityPercent:Int, weeklySchedule:Json?
 - **Customer** [T]: name:Str, customerType:CustomerType, companyName:Str?, nif:Str?, phone:Str?, phone2:Str?, email:Str?, address:Str?, city:Str?, province:Str?, postalCode:Str?, country:Str?, notes:Str?, isActive:Bool
 - **Vehicle** [T]: plate:Str, brand:Str?, model:Str?, vin:Str?, year:Int?, color:Str?, fuelType:FuelType?, engineCc:Int?, engineType:Str?, notes:Str?, itvExpiryDate:Date?, insuranceExpiryDate:Date?, currentKm:Int?, customer→Customer · @@unique([tenantId,plate])
@@ -19,6 +19,7 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **UserWorkOrderCardPrefs** [T]: mode:WorkOrderCardMode, visibleFields:Json, fieldOrder:Json?, workflowViewMode:WorkflowViewMode, workflowListVisibleColumns:Json?, user→User · @@unique([tenantId,userId])
 - **UserDashboardPrefs** [T]: layout:Json, user→User · @@unique([tenantId,userId])
 - **TimeEntry** [T]: startedAt:Date, finishedAt:Date?, notes:Str?, workOrder→WorkOrder, user→User, workOrderService→WorkOrderService?, workOrderServiceLabor→WorkOrderServiceLabor?, workSlot→WorkSlot?
+- **TenantBranding** [T]: appKey:Str!u, appShortName:Str?, logoVersion:Int, logoPng:Bytes?, icon192Png:Bytes?, icon512Png:Bytes?, maskable512Png:Bytes?, appleTouch180Png:Bytes?, favicon32Png:Bytes?, logoUpdatedAt:Date?, logoUpdatedByUserId:Str?
 - **TenantSettings** [T]: workdayStartTime:Str, workdayEndTime:Str, slotMinutes:Int, agendaMode:AgendaMode, capacityMode:CapacityMode, defaultDailyCapacityMinutes:Int?, trackInventory:Bool, allowNegativeStock:Bool, timeZone:Str, weeklySchedule:Json?, parallelCapacity:Int, autoPlanEnabled:Bool, breakPolicy:BreakPolicy, boardHideClosedAfterDays:Int, tvShowCustomerName:Bool, tvRotationSeconds:Int, aiProvider:AiProvider, aiModel:Str?, aiBaseUrl:Str?, aiApiKeyEncrypted:Str?, aiApiKeyIv:Str?, aiApiKeyAuthTag:Str?, aiApiKeyPreview:Str?, brandColor:Str, ctaColor:Str, plateLookupAllowed:Bool, plateLookupEnabled:Bool, voiceAssistantEnabled:Bool, voiceAiAllowed:Bool, voiceSttProvider:VoiceSttProvider?, voiceSttModel:Str?, voiceSttApiKeyEncrypted:Str?, voiceSttApiKeyIv:Str?, voiceSttApiKeyAuthTag:Str?, voiceSttApiKeyPreview:Str?, companyName:Str?, companyCif:Str?, companyAddress:Str?, companyCity:Str?, companyPostalCode:Str?, companyProvince:Str?, companyPhone:Str?, companyEmail:Str?, companyLogoUrl:Str?, defaultIvaPercent:Dec, defaultLaborRate:Dec?, invoiceFooterText:Str?
 - **ScheduleResource** [T]: type:ScheduleResourceType, refId:Str?, name:Str, isActive:Bool · @@unique([tenantId,type,refId])
 - **Appointment** [T]: startAt:Date, endAt:Date, scheduledDate:Date?, customerContactName:Str?, customerContactPhone:Str?, vehiclePlateText:Str?, vehicleBrandText:Str?, vehicleModelText:Str?, title:Str, notes:Str?, status:AppointmentStatus, importKey:Str?, resource→ScheduleResource?, customer→Customer?, vehicle→Vehicle?, createdByUser→User, workOrder→WorkOrder?, sourceCalendarEvent→AgendaEvent? · @@unique([tenantId,importKey])

@@ -33,6 +33,7 @@ model Tenant {
   userWorkOrderCardPrefs            UserWorkOrderCardPrefs[]
   timeEntries                       TimeEntry[]
   settings                          TenantSettings?
+  branding                          TenantBranding?
   assistantDrafts                   AssistantDraft[]
   suppliers                         Supplier[]
   materials                         Material[]
@@ -556,6 +557,27 @@ enum InspectionRating {
 enum WorkOrderInspectionStatus {
   IN_PROGRESS
   COMPLETED
+}
+
+/// Marca del taller para la app: clave pública, nombre corto y logo con sus derivados (T-0035, spec E-04 §5.1).
+/// Siempre con `select` explícito: los `Bytes` solo se leen en el endpoint del fichero que se pide.
+model TenantBranding {
+  id                  String    @id @default(uuid())
+  tenantId            String    @unique
+  appKey              String    @unique @db.VarChar(32)
+  appShortName        String?   @db.VarChar(12)
+  logoVersion         Int       @default(0)
+  logoPng             Bytes?
+  icon192Png          Bytes?
+  icon512Png          Bytes?
+  maskable512Png      Bytes?
+  appleTouch180Png    Bytes?
+  favicon32Png        Bytes?
+  logoUpdatedAt       DateTime?
+  logoUpdatedByUserId String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  tenant              Tenant    @relation(fields: [tenantId], references: [id])
 }
 
 model TenantSettings {

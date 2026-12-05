@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards, ValidationPipe } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Res, UseGuards, ValidationPipe } from '@nestjs/common';
+import type { Response } from 'express';
 import { DisplayScreenTheme } from '@prisma/client';
 import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -77,5 +78,18 @@ export class PublicDisplayController {
   @Get(':token/today')
   today(@Param('token') token: string) {
     return this.service.getTodayForToken(token);
+  }
+
+  /** Logo de la cabecera de la TV. Privado y de un día: nunca `public` ni `immutable`. */
+  @Get(':token/logo.png')
+  async logo(@Param('token') token: string, @Res() res: Response) {
+    const png = await this.service.getLogoForToken(token);
+    res.set({
+      'Content-Type': 'image/png',
+      'Cache-Control': 'private, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+      'Cross-Origin-Resource-Policy': 'same-origin',
+    });
+    res.status(200).send(png);
   }
 }

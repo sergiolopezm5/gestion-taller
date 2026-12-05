@@ -92,14 +92,14 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **purchaseRequests** (5 ficheros, 1014 líneas) · pages: — · api: 6 fns → /purchase-requests · components: 2
 - **schedule** (13 ficheros, 2803 líneas) · pages: schedule-page · api: 0 fns → — · components: 9
 - **serviceTemplates** (13 ficheros, 1652 líneas) · pages: service-templates-settings-page · api: 14 fns → /service-templates · components: 9
-- **settings** (25 ficheros, 1971 líneas) · pages: settings-agenda-page, settings-ai-page, settings-apariencia-page, settings-assistant-page, settings-cleanup-page, settings-empresa-page, settings-inspection-templates-page, settings-integraciones-page, settings-inventory-categories-page, settings-inventory-configuration-page, settings-page, settings-screens-page, settings-service-templates-page, settings-shelves-page, settings-users-page · api: 5 fns → /settings · components: 6
+- **settings** (27 ficheros, 2229 líneas) · pages: settings-agenda-page, settings-ai-page, settings-apariencia-page, settings-assistant-page, settings-cleanup-page, settings-empresa-page, settings-inspection-templates-page, settings-integraciones-page, settings-inventory-categories-page, settings-inventory-configuration-page, settings-page, settings-screens-page, settings-service-templates-page, settings-shelves-page, settings-users-page · api: 8 fns → /settings · components: 7
 - **shelves** (6 ficheros, 481 líneas) · pages: — · api: 7 fns → /shelves /work-orders · components: 3
 - **supplierInvoices** (6 ficheros, 1045 líneas) · pages: — · api: 7 fns → /supplier-invoices · components: 4
 - **supplierRectificationInvoices** (4 ficheros, 560 líneas) · pages: — · api: 4 fns → /supplier-rectification-invoices · components: 2
 - **supplierReturns** (4 ficheros, 567 líneas) · pages: — · api: 6 fns → /supplier-returns · components: 2
 - **suppliers** (18 ficheros, 1887 líneas) · pages: supplier-goods-receipt-detail-page, supplier-goods-receipts-page, supplier-invoice-detail-page, supplier-invoices-page, supplier-purchase-order-detail-page, supplier-purchase-orders-page, supplier-purchase-request-detail-page, supplier-purchase-requests-page, supplier-rectification-invoices-page, supplier-returns-page, suppliers-create-page, suppliers-list-page, suppliers-page · api: 2 fns → /suppliers · components: 3
 - **timeEntries** (17 ficheros, 2688 líneas) · pages: time-tracking-page · api: 8 fns → /time-entries · components: 11
-- **tv** (12 ficheros, 2201 líneas) · pages: tv-page · api: 7 fns → /display-screens /display · components: 4
+- **tv** (12 ficheros, 2202 líneas) · pages: tv-page · api: 7 fns → /display-screens /display · components: 4
 - **users** (3 ficheros, 839 líneas) · pages: — · api: 5 fns → /users · components: 1
 - **vehicles** (9 ficheros, 1530 líneas) · pages: vehicle-detail-page, vehicles-page · api: 6 fns → /vehicles · components: 4
 - **workOrderInspections** (13 ficheros, 1415 líneas) · pages: — · api: 11 fns → /work-orders · components: 10

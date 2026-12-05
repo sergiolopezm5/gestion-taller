@@ -5,7 +5,7 @@ fase: F5-features
 tipo: feature
 feature: F-PWA
 prioridad: P2
-estado: preparado
+estado: hecho
 creado: 2026-12-05
 epica: E-04
 lanzar:

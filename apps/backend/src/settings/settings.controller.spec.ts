@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ROLES_KEY } from '../common/decorators/roles.decorator';
+import { BrandingService } from './branding.service';
 import { SettingsController } from './settings.controller';
 import { SettingsService } from './settings.service';
 
@@ -12,6 +13,13 @@ describe('SettingsController', () => {
     upsertByTenant: jest.fn(),
   };
 
+  const brandingMock = {
+    getSummary: jest.fn(),
+    uploadLogo: jest.fn(),
+    deleteLogo: jest.fn(),
+    updateShortName: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
 
@@ -22,6 +30,7 @@ describe('SettingsController', () => {
           provide: SettingsService,
           useValue: serviceMock,
         },
+        { provide: BrandingService, useValue: brandingMock },
       ],
     }).compile();
 
@@ -43,12 +52,21 @@ describe('SettingsController', () => {
       brandColor: '#2575FF',
       ctaColor: '#2575FF',
     };
+    const branding = {
+      appKey: 'a'.repeat(24),
+      appName: 'Taller',
+      appShortName: null,
+      logoVersion: 0,
+      hasLogo: false,
+    };
     serviceMock.getAppearanceByTenant.mockResolvedValue(appearance);
+    brandingMock.getSummary.mockResolvedValue(branding);
 
     const result = await controller.getAppearance('tenant-1');
 
     expect(serviceMock.getAppearanceByTenant).toHaveBeenCalledWith('tenant-1');
-    expect(result).toBe(appearance);
+    expect(brandingMock.getSummary).toHaveBeenCalledWith('tenant-1');
+    expect(result).toEqual({ ...appearance, branding });
   });
 
   it('allows every authenticated tenant role to read appearance only', () => {

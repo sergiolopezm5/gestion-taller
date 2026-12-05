@@ -1,13 +1,13 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/src/**/*.controller.ts. NO EDITAR A MANO. -->
 # API · índice de endpoints
 
-Total: 277 endpoints en 44 controladores. Sin prefijo global (en producción el proxy añade `/api`).
+Total: 282 endpoints en 45 controladores. Sin prefijo global (en producción el proxy añade `/api`).
 
 Formato: `MÉTODO ruta roles handler body:Dto ⚠flags :línea`. Roles: SA=SUPERADMIN (implica A), A=ADMIN, AD=ADMINISTRATION, R=RECEPTIONIST, M=MECHANIC, *=cualquier usuario autenticado.
 Flags: `PÚBLICO` sin JwtAuthGuard · `sin-Tenant` sin TenantGuard · `cualquier-rol` sin @Roles efectivo · `body-sin-validar` @Body sin ValidationPipe (no hay pipe global).
 Detalle de contratos (payloads/respuestas): `apps/backend/API_REFERENCE.md` (manual, puede ir por detrás) y los DTO en `src/<módulo>/dto/`.
 
-### Resumen de flags (25)
+### Resumen de flags (27)
 
 - GET / → PÚBLICO
 - POST /auth/register → PÚBLICO
@@ -17,7 +17,9 @@ Detalle de contratos (payloads/respuestas): `apps/backend/API_REFERENCE.md` (man
 - POST /dashboard/config/reset → cualquier-rol
 - GET /dashboard/data → cualquier-rol
 - GET /display/:token/today → PÚBLICO
+- GET /display/:token/logo.png → PÚBLICO
 - GET /me → sin-Tenant
+- GET /public/pwa/:key/logo.png → PÚBLICO
 - GET /settings/appearance → cualquier-rol
 - GET /time-entries/history/report → cualquier-rol
 - GET /time-entries/history → cualquier-rol
@@ -128,16 +130,17 @@ GET    /dashboard/data                                    *          getData bod
 
 ## /display-screens  ·  src/display-screens/display-screens.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A
 ```
-GET    /display-screens                                   A          list  :45
-POST   /display-screens                                   A          create body:CreateDisplayScreenDto  :50
-PATCH  /display-screens/:id                               A          update body:UpdateDisplayScreenDto  :56
-POST   /display-screens/:id/regenerate                    A          regenerate  :61
-DELETE /display-screens/:id                               A          revoke  :66
+GET    /display-screens                                   A          list  :46
+POST   /display-screens                                   A          create body:CreateDisplayScreenDto  :51
+PATCH  /display-screens/:id                               A          update body:UpdateDisplayScreenDto  :57
+POST   /display-screens/:id/regenerate                    A          regenerate  :62
+DELETE /display-screens/:id                               A          revoke  :67
 ```
 
 ## /display  ·  src/display-screens/display-screens.controller.ts  ·  guards: —
 ```
-GET    /display/:token/today                              *          today  ⚠ PÚBLICO  :77
+GET    /display/:token/today                              *          today  ⚠ PÚBLICO  :78
+GET    /display/:token/logo.png                           *          logo  ⚠ PÚBLICO  :84
 ```
 
 ## /  ·  src/estimations/estimations.controller.ts  ·  guards: Jwt+Tenant+Roles
@@ -300,12 +303,20 @@ PATCH  /service-templates/:id/parts/:partId               A          updatePart 
 DELETE /service-templates/:id/parts/:partId               A          removePart  :137
 ```
 
+## /public/pwa  ·  src/settings/public-pwa.controller.ts  ·  guards: —
+```
+GET    /public/pwa/:key/logo.png                          *          logo  ⚠ PÚBLICO  :26
+```
+
 ## /settings  ·  src/settings/settings.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A
 ```
-GET    /settings                                          A          get  :23
-GET    /settings/appearance                               *          getAppearance  ⚠ cualquier-rol  :28
-GET    /settings/labor-defaults                           A,M,R,AD   getLaborDefaults  :35
-PUT    /settings                                          A          update body:UpdateTenantSettingsDto  :41
+GET    /settings                                          A          get  :51
+GET    /settings/appearance                               *          getAppearance  ⚠ cualquier-rol  :56
+GET    /settings/labor-defaults                           A,M,R,AD   getLaborDefaults  :67
+PUT    /settings                                          A          update body:UpdateTenantSettingsDto  :73
+PUT    /settings/logo                                     A          uploadLogo  :83
+DELETE /settings/logo                                     A          deleteLogo  :94
+PATCH  /settings/branding                                 A          updateBranding body:UpdateBrandingDto  :103
 ```
 
 ## /  ·  src/shelves/shelves.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A,R,AD,M

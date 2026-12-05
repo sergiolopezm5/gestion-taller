@@ -24,7 +24,7 @@ Poder crear una cita para un **día concreto sin hora** cuando el cliente no sab
 | Orden | Tarea | Qué entrega | Depende de | Estado |
 |---|---|---|---|---|
 | 1 | T-0030 · Diseño y backend de la cita de día sin hora | Spec + ADR, schema, API de citas y capacidad (carga del día) | — | hecho |
-| 2 | T-0031 · Frontend de la cita de día sin hora | Casilla «Sin hora» en el formulario, banda del día en el calendario y agenda móvil, fijar hora | T-0030 | borrador |
+| 2 | T-0031 · Frontend de la cita de día sin hora | Casilla «Sin hora» en el formulario, banda del día en el calendario y agenda móvil, fijar hora | T-0030 | preparado |
 | 3 | T-0032 · Asistente: cita de día sin hora | Crear por voz sin hora, tarjeta editable, pasar a hora concreta | T-0030, T-0031 | borrador |
 
 - `borrador` = la tarea depende del diseño de otra anterior. Antes de lanzarla, se afina con `/nuevo-prompt T-NNNN`.

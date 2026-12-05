@@ -20,6 +20,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-05 · T-0027b · F-VOICE · Al parar el dictado del navegador, el asistente interpreta la orden sin pulsar nada más.
 
 ### Interno
+- 2026-12-05 · T-0034 · F-PWA · Diseño de la app instalable (PWA) por taller, con logo y avisos push (spec de E-04 y ADR 0008).
 - 2026-12-05 · T-0027 · F-VOICE · El asistente de voz devuelve los datos extraídos de la frase con su posición (base de los badges editables).
 - 2026-12-05 · T-0031 · F-APPT · Tests unitarios del frontend con Vitest.
 - 2026-12-05 · T-0030 · F-APPT · Las citas pueden guardarse para un día sin hora (API y capacidad).

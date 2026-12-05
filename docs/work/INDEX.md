@@ -8,6 +8,7 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
+| E-04 | 2026-12-05 | F5 | App instalable (PWA) por taller | T-0034 a T-0039 | preparado | `F5-features/E-04-pwa-por-taller/` |
 | E-03 | 2026-12-04 | F5 | Citas de día sin hora | T-0030 a T-0032 | hecho | `F5-features/E-03-citas-dia-sin-hora/` |
 | E-02 | 2026-12-01 | F5 | Asistente de voz para el taller | T-0017 a T-0025 (T-0018a/b, T-0019a/b, T-0020) | hecho | `F5-features/E-02-asistente-voz/` |
 | E-01 | 2026-11-25 | F4 | Plataforma de gestión de clientes y actualizaciones | T-0003 a T-0010 | en-curso | `F4-lanzamiento/E-01-plataforma/` |
@@ -18,6 +19,12 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0039 | 2026-12-05 | F5 | E-04 | security | P2 | Seguridad, regresión y prueba de la PWA en Android, iPhone y dedicada en LAN | borrador | `F5-features/E-04-pwa-por-taller/T-0039-seguridad-dispositivos-pwa/` |
+| T-0038 | 2026-12-05 | F5 | E-04 | feature | P2 | Push: frontend (activar, preferencias, clic → pantalla) | borrador | `F5-features/E-04-pwa-por-taller/T-0038-push-frontend/` |
+| T-0037 | 2026-12-05 | F5 | E-04 | feature | P2 | Push: backend (VAPID por entorno, suscripciones, preferencias y tres avisos) | borrador | `F5-features/E-04-pwa-por-taller/T-0037-push-backend/` |
+| T-0036 | 2026-12-05 | F5 | E-04 | feature | P2 | PWA instalable por taller (manifiesto por clave, service worker, «Instalar app», cámara) | borrador | `F5-features/E-04-pwa-por-taller/T-0036-pwa-instalable/` |
+| T-0035 | 2026-12-05 | F5 | E-04 | feature | P2 | Logo del taller (subida, iconos derivados y logo en la app) | borrador | `F5-features/E-04-pwa-por-taller/T-0035-logo-taller/` |
+| T-0034 | 2026-12-05 | F5 | E-04 | docs | P2 | Diseñar la PWA por taller (spec, ADR 0008 y riesgos SEC) | preparado | `F5-features/E-04-pwa-por-taller/T-0034-diseno-pwa-por-taller/` |
 | T-0033 | 2026-12-05 | F5 | — | feature | P2 | Alerta por tiempo en estado de la OT (límite configurable por estado, primera en la columna y panel de Inicio) | hecho | `F5-features/T-0033-alerta-tiempo-en-estado/` |
 | T-0032 | 2026-12-04 | F5 | E-03 | feature | P2 | Asistente: cita de día sin hora | hecho | `F5-features/E-03-citas-dia-sin-hora/T-0032-asistente-cita-sin-hora/` |
 | T-0031 | 2026-12-04 | F5 | E-03 | feature | P2 | Frontend de la cita de día sin hora | hecho | `F5-features/E-03-citas-dia-sin-hora/T-0031-frontend-cita-sin-hora/` |

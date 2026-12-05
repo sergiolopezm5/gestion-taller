@@ -54,6 +54,7 @@ Documentación, agentes, skills, generadores, flujo de ramas, registro de decisi
 ## F5-features · Backlog funcional (evaluar con `feature-analyst` antes de planificar)
 
 - **Asistente de voz (E-02)**, prioridad sobre el resto de la plataforma (D-090); depende de HTTPS (T-0021); citas por voz en la v1 (D-140)
+- **E-04 · App instalable por taller (PWA, logo y avisos push)**, diseñada en T-0034 (D-237 a D-270); sin código aún
 - **Web pública + pagos + autorregistro de talleres** (SaaS), con la suscripción vinculada al tenant. El alta pasa por la plataforma, que provisiona el tenant. Depende de F-PLATFORM
 - Presupuestos con aprobación del cliente (hay pantalla "Próximamente" y estado `PENDING_APPROVAL`)
 - Facturas rectificativas de cliente

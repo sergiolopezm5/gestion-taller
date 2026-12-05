@@ -14,7 +14,12 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { CapacityService } from '../capacity/capacity.service';
-import { assertDateOnly, todayInZone, utcRangeForLocalDate } from '../common/time/zoned-time';
+import {
+  assertDateOnly,
+  dateOnlyToDb,
+  todayInZone,
+  utcRangeForLocalDate,
+} from '../common/time/zoned-time';
 import {
   BLOCKED_WORK_ORDER_STATUSES,
   CLOSED_WORK_ORDER_STATUSES,
@@ -118,7 +123,7 @@ export class ShopDayService {
     const isToday = date === today;
     const isWorkDay = date === workDate;
 
-    const [slotRows, events, onSiteOrders] = await Promise.all([
+    const [slotRows, dayOnlyRows, events, onSiteOrders] = await Promise.all([
       this.prisma.workSlot.findMany({
         where: TenantPrisma.where(tenantId, {
           status: { in: DAY_SLOT_STATUSES },
@@ -127,6 +132,16 @@ export class ShopDayService {
         }),
         include: WORK_SLOT_INCLUDE,
         orderBy: [{ startAt: 'asc' }],
+      }),
+      // Visitas de este día sin hora: no están en la línea de tiempo, solo en las llegadas.
+      this.prisma.workSlot.findMany({
+        where: TenantPrisma.where(tenantId, {
+          status: WorkSlotStatus.PLANNED,
+          startAt: null,
+          scheduledDate: dateOnlyToDb(date),
+        }),
+        include: WORK_SLOT_INCLUDE,
+        orderBy: [{ createdAt: 'asc' }],
       }),
       this.prisma.agendaEvent.findMany({
         where: TenantPrisma.where(tenantId, {
@@ -203,54 +218,89 @@ export class ShopDayService {
       : { start: new Date(range.start.getTime() + 8 * 3600_000), end: new Date(range.start.getTime() + 19 * 3600_000) };
 
     // Llegadas: citas de hoy cuyo vehículo aún no se ha recibido.
-    const arrivalsByAppointment = new Map<string, WorkSlotView[]>();
-    for (const slot of slots) {
-      const appointment = slot.appointment;
-      if (!appointment) continue;
-      if (appointment.status !== AppointmentStatus.SCHEDULED && appointment.status !== AppointmentStatus.CONFIRMED) continue;
-      const list = arrivalsByAppointment.get(appointment.id) ?? [];
-      list.push(slot);
-      arrivalsByAppointment.set(appointment.id, list);
-    }
-    const arrivals = [...arrivalsByAppointment.values()]
-      .map((list) => {
-        const first = list[0];
-        return {
-          appointmentId: first.appointment!.id,
-          status: first.appointment!.status,
-          title: first.appointment!.title,
-          jobs: first.appointment!.jobs,
-          notes: first.appointment!.notes,
-          startAt: first.startAt,
-          plate: first.vehicle.plate,
-          vehicleLabel: first.vehicle.label,
-          customerName: options.showCustomerName === false ? null : first.customer.name,
-          customerPhone: options.showCustomerName === false ? null : first.customer.phone,
-          workOrderId: first.workOrderId,
-          /** Urgencia de la OT de la que es continuación (las citas no tienen prioridad propia). */
-          priority: first.workOrder?.priority ?? null,
-          isLate: Boolean(first.startAt && first.startAt.getTime() < now.getTime() && isToday),
-          slotIds: list.map((s) => s.id),
-        };
-      })
-      .sort((a, b) => (a.startAt?.getTime() ?? 0) - (b.startAt?.getTime() ?? 0));
+    const groupArrivals = (list: WorkSlotView[]) => {
+      const byAppointment = new Map<string, WorkSlotView[]>();
+      for (const slot of list) {
+        const appointment = slot.appointment;
+        if (!appointment) continue;
+        if (
+          appointment.status !== AppointmentStatus.SCHEDULED &&
+          appointment.status !== AppointmentStatus.CONFIRMED
+        )
+          continue;
+        byAppointment.set(appointment.id, [
+          ...(byAppointment.get(appointment.id) ?? []),
+          slot,
+        ]);
+      }
+      return [...byAppointment.values()];
+    };
+    const toArrival = (list: WorkSlotView[]) => {
+      const first = list[0];
+      return {
+        appointmentId: first.appointment!.id,
+        status: first.appointment!.status,
+        title: first.appointment!.title,
+        jobs: first.appointment!.jobs,
+        notes: first.appointment!.notes,
+        startAt: first.startAt,
+        plate: first.vehicle.plate,
+        vehicleLabel: first.vehicle.label,
+        customerName:
+          options.showCustomerName === false ? null : first.customer.name,
+        customerPhone:
+          options.showCustomerName === false ? null : first.customer.phone,
+        workOrderId: first.workOrderId,
+        /** Urgencia de la OT de la que es continuación (las citas no tienen prioridad propia). */
+        priority: first.workOrder?.priority ?? null,
+        isLate: Boolean(
+          first.startAt && first.startAt.getTime() < now.getTime() && isToday,
+        ),
+        slotIds: list.map((s) => s.id),
+      };
+    };
+    const arrivals = groupArrivals(slots)
+      .map(toArrival)
+      .sort(
+        (a, b) => (a.startAt?.getTime() ?? 0) - (b.startAt?.getTime() ?? 0),
+      );
+    // Llegadas de ese día sin hora (se esperan en algún momento del día).
+    const arrivalsWithoutTime = groupArrivals(
+      dayOnlyRows.filter((row) => row.scheduledDate).map(toWorkSlotView),
+    ).map((list) => ({
+      ...toArrival(list),
+      scheduledDate: date,
+      timing: 'DAY_ONLY' as const,
+      durationMinutes: list.reduce((sum, s) => sum + s.durationMinutes, 0),
+      mechanicName: list.find((s) => s.mechanic)?.mechanic?.name ?? null,
+    }));
 
     const vehicleIds = new Set<string>([
       ...onSiteOrders.map((o) => o.id),
       ...slots.filter((s) => s.workOrderId).map((s) => s.workOrderId!),
     ]);
     const dayStart = utcRangeForLocalDate(today, timeZone).start;
-    const vehicles = await this.loadVehicles(tenantId, [...vehicleIds], slots, now, dayStart, options);
+    const vehicles = await this.loadVehicles(
+      tenantId,
+      [...vehicleIds],
+      slots,
+      now,
+      dayStart,
+      today,
+      options,
+    );
 
     const kpis = {
-      arrivalsPending: arrivals.length,
+      arrivalsPending: arrivals.length + arrivalsWithoutTime.length,
       onSite: vehicles.filter((v) => v.isOnSite).length,
       inProgress: vehicles.filter((v) => v.status === WorkOrderStatus.IN_PROGRESS).length,
       blocked: vehicles.filter((v) => BLOCKED_WORK_ORDER_STATUSES.includes(v.status)).length,
       readyToDeliver: vehicles.filter((v) => v.status === WorkOrderStatus.DONE).length,
       overdue: vehicles.filter((v) => v.isOverdue).length,
       availableMinutes: summary.availableMinutes,
-      bookedMinutes: summary.bookedMinutes,
+      /** Con hora + sin hora (el porcentaje de carga se calcula sobre este total). */
+      bookedMinutes: summary.totalMinutes,
+      dayOnlyMinutes: summary.dayOnlyMinutes,
       loadPercent: summary.loadPercent,
     };
 
@@ -283,6 +333,8 @@ export class ShopDayService {
         isClosure: event.eventType === AgendaEventType.CLOSURE,
       })),
       arrivals,
+      /** Llegadas del día que no tienen hora (cita de solo día), aparte de `arrivals`. */
+      arrivalsWithoutTime,
       vehicles,
     };
   }
@@ -297,6 +349,7 @@ export class ShopDayService {
     slots: WorkSlotView[],
     now: Date,
     dayStart: Date,
+    today: string,
     options: { showCustomerName?: boolean },
   ) {
     if (workOrderIds.length === 0) return [];
@@ -368,6 +421,7 @@ export class ShopDayService {
             label: true,
             startAt: true,
             endAt: true,
+            scheduledDate: true,
             durationMinutes: true,
             waitingReason: true,
             completedAt: true,
@@ -388,7 +442,12 @@ export class ShopDayService {
       .map((order) => {
         // Qué visita cubre cada trabajo (su mecánico y su hora) y lo que falta por organizar.
         const coverage = order.workOrderServices.length
-          ? coverJobs(order.workOrderServices.map(serviceAsJob), order.workSlots, dayStart)
+          ? coverJobs(
+              order.workOrderServices.map(serviceAsJob),
+              order.workSlots,
+              dayStart,
+              { todayDate: today },
+            )
           : [];
         const coverageById = new Map(coverage.map((job) => [job.id, job]));
         const jobs = order.workOrderServices.map((service) => {
@@ -491,7 +550,12 @@ export class ShopDayService {
                 mechanicName: planned.mechanic ? personName(planned.mechanic) : null,
               }
             : null,
-          unscheduledSlots: openSlots.filter((s) => !s.startAt || s.status === WorkSlotStatus.UNSCHEDULED).length,
+          // Las visitas de solo día no son "sin organizar": tienen su día.
+          unscheduledSlots: openSlots.filter(
+            (s) =>
+              (!s.startAt && !s.scheduledDate) ||
+              s.status === WorkSlotStatus.UNSCHEDULED,
+          ).length,
           unplannedJobs,
           shelf: shelf ? { code: shelf.stagingSlot.code, kitStatus: shelf.kitStatus, needsReview: shelf.needsReview } : null,
           pendingPurchaseLines: order._count.purchaseRequestLines,

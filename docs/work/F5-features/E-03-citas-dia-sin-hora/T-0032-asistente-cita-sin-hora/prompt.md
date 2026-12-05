@@ -33,6 +33,19 @@ Si al dictar una cita el usuario da el día pero **no la hora**, el asistente la
 
 `CREATE_APPOINTMENT` y `RESCHEDULE_APPOINTMENT` (`assistant-appointment.resolver.ts` y `.applier.ts`), esquema y prompt del LLM, tarjeta `create-appointment-action-card.tsx` y resumen de lo aplicado; tests de regresión del asistente y paridad con el modo manual.
 
+## Diseño de T-0030 (ya en el backend)
+
+Contrato en `../T-0030-diseno-backend-cita-sin-hora/spec.md` y ADR `docs/decisions/0007-cita-dia-sin-hora.md`. Crear sin hora = `slots: [{ label, durationMinutes, scheduledDate: 'AAAA-MM-DD', mechanicId? }]`, sin `startAt`, sin `autoPlace` y sin `bayId`. Dar hora a una cita existente = `startAt` en su visita.
+
+## Puntos del asistente que hoy suponen hora (hallados en T-0030)
+
+- `assistant/lib/appointment-target.ts` · `appointmentLabel` imprime `HH:mm` (saldría «00:00») y `matchesTargetTime` compara minutos locales.
+- `assistant-appointment.applier.ts:62-68` exige `startAt` futuro, y `:166-187` llama a `checkPlacements` (para sin hora existe `CapacityService.checkDayOnly`).
+- `assistant-appointment.resolver.ts` · `placeFromWhen` (`:1570-1598`): con día sin hora hoy propone 3 huecos. `capacity.suggest` ya salta los días llenos de citas sin hora.
+- `lib/appointment-visits.ts` · `mainVisit` trata la visita sin hora como backlog. Usa `timing`/`scheduledDate`.
+- `assistant-existing-appointment.applier.ts:154-180` y `:236-260` (mover exige `startAt` futuro).
+- Mecánico: se admite en la visita sin hora; el elevador no.
+
 ## Depende de
 
-T-0030 y T-0031. Sin detalle técnico hasta afinarla.
+T-0030 (hecha) y T-0031.

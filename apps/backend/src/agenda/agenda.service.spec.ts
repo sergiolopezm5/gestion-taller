@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { AgendaService } from './agenda.service';
 
 describe('AgendaService', () => {
-  const workSlotsMock = { listRange: jest.fn() };
+  const workSlotsMock = { listRange: jest.fn(), listDayOnlyRange: jest.fn().mockResolvedValue([]) };
   const capacityMock = {
     getTimeZone: jest.fn().mockResolvedValue('Europe/Madrid'),
     segmentsFor: jest.fn().mockResolvedValue(new Map()),
@@ -47,6 +47,23 @@ describe('AgendaService', () => {
         where: expect.objectContaining({ tenantId: 'tenant-1' }),
       }),
     );
+  });
+
+  it('lists day-only visits as all-day SLOT items', async () => {
+    workSlotsMock.listRange.mockResolvedValue([]);
+    workSlotsMock.listDayOnlyRange.mockResolvedValue([
+      { id: 'd1', label: 'Revisión', scheduledDate: '2026-08-05', timing: 'DAY_ONLY' },
+    ]);
+    prismaMock.agendaEvent.findMany.mockResolvedValue([]);
+
+    const items = await service.list('tenant-1', { from: '2026-08-01', to: '2026-08-31' });
+
+    expect(workSlotsMock.listDayOnlyRange).toHaveBeenCalledWith('tenant-1', '2026-08-01', '2026-08-31');
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ kind: 'SLOT', slotId: 'd1', allDay: true, scheduledDate: '2026-08-05' });
+    // El 5-ago en Madrid va de las 22:00Z del 4 a las 22:00Z del 5.
+    expect((items[0] as any).startAt.toISOString()).toBe('2026-08-04T22:00:00.000Z');
+    expect((items[0] as any).endAt.toISOString()).toBe('2026-08-05T22:00:00.000Z');
   });
 
   it('does not allow editing remote event date or title through normal update', async () => {

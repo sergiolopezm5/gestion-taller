@@ -12,6 +12,9 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 ### Novedades
 - 2026-12-04 · T-0029 · F-VEH · El vehículo temporal admite marca y modelo opcionales además de la matrícula, en órdenes y citas; el asistente de voz los rellena si los dices.
 
+### Interno
+- 2026-12-05 · T-0030 · F-APPT · Las citas pueden guardarse para un día sin hora (API y capacidad); las pantallas llegan en la siguiente versión.
+
 ## v0.4.1 · 2026-12-04
 
 ### Mejoras

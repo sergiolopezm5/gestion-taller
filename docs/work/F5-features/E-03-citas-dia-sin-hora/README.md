@@ -3,7 +3,7 @@ id: E-03
 titulo: Citas de día sin hora
 fase: F5-features
 features: [F-APPT, F-AGENDA, F-CAP, F-VOICE]
-estado: preparado
+estado: en-curso
 creado: 2026-12-04
 ---
 
@@ -23,7 +23,7 @@ Poder crear una cita para un **día concreto sin hora** cuando el cliente no sab
 
 | Orden | Tarea | Qué entrega | Depende de | Estado |
 |---|---|---|---|---|
-| 1 | T-0030 · Diseño y backend de la cita de día sin hora | Spec + ADR, schema, API de citas y capacidad (carga del día) | — | preparado |
+| 1 | T-0030 · Diseño y backend de la cita de día sin hora | Spec + ADR, schema, API de citas y capacidad (carga del día) | — | hecho |
 | 2 | T-0031 · Frontend de la cita de día sin hora | Casilla «Sin hora» en el formulario, banda del día en el calendario y agenda móvil, fijar hora | T-0030 | borrador |
 | 3 | T-0032 · Asistente: cita de día sin hora | Crear por voz sin hora, tarjeta editable, pasar a hora concreta | T-0030, T-0031 | borrador |
 
@@ -31,6 +31,8 @@ Poder crear una cita para un **día concreto sin hora** cuando el cliente no sab
 - Cada tarea tiene su carpeta aquí dentro (`T-NNNN-slug/`) y se lanza sola, en su propia conversación.
 
 ## Preguntas abiertas de la épica
+
+Resueltas en el [ADR 0007](../../../decisions/0007-cita-dia-sin-hora.md) (T-0030, D-200 a D-206).
 
 - Modelado: `Appointment.startAt/endAt` son obligatorios y las visitas (`WorkSlot`) pueden tener `startAt` nulo (backlog). ¿Indicador + día en la cita y en la visita, o reutilizar `startAt = inicio del día` con un flag? Lo decide T-0030 (ADR).
 - Organizador automático (`shop-day/auto-plan`) y «sugerir hueco»: ¿colocan estas citas o las respetan sin tocar? Propuesta: no las tocan.

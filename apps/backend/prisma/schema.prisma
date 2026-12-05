@@ -653,6 +653,8 @@ model Appointment {
   resourceId            String?
   startAt               DateTime
   endAt                 DateTime
+  /// Día de una cita "de día sin hora" (no nula solo en ese caso; startAt es entonces las 00:00 locales).
+  scheduledDate         DateTime?         @db.Date
   customerId            String?
   vehicleId             String?
   customerContactName   String?
@@ -683,6 +685,7 @@ model Appointment {
 
   @@unique([tenantId, importKey])
   @@index([tenantId, startAt])
+  @@index([tenantId, scheduledDate])
   @@index([tenantId, resourceId, startAt])
   @@index([tenantId, status])
   @@index([tenantId, workOrderId])
@@ -830,6 +833,8 @@ model WorkSlot {
   label           String
   startAt         DateTime?
   endAt           DateTime?
+  /// Visita de día sin hora: status PLANNED, startAt/endAt nulos y el día aquí. Si hay startAt, esto es null.
+  scheduledDate   DateTime?              @db.Date
   durationMinutes Int
   mechanicId      String?
   bayId           String?
@@ -857,6 +862,7 @@ model WorkSlot {
   workOrderServices WorkOrderService[]
 
   @@index([tenantId, startAt])
+  @@index([tenantId, scheduledDate])
   @@index([tenantId, mechanicId, startAt])
   @@index([tenantId, bayId, startAt])
   @@index([tenantId, workOrderId])

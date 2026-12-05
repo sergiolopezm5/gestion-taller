@@ -63,15 +63,21 @@ const BOARD_INCLUDE = {
   workSlots: {
     where: {
       status: { in: [WorkSlotStatus.PLANNED, WorkSlotStatus.IN_PROGRESS] },
-      startAt: { not: null },
+      // Con hora o de solo día (las sin fecha no son "próxima visita").
+      OR: [{ startAt: { not: null } }, { scheduledDate: { not: null } }],
     },
-    orderBy: { startAt: 'asc' },
-    take: 1,
+    orderBy: [
+      { startAt: { sort: 'asc' as const, nulls: 'last' as const } },
+      { scheduledDate: 'asc' as const },
+    ],
+    // Se leen unas pocas y se elige la más próxima (las de solo día no tienen hora para ordenar en SQL).
+    take: 10,
     select: {
       id: true,
       label: true,
       startAt: true,
       endAt: true,
+      scheduledDate: true,
       mechanic: { select: { displayName: true, email: true } },
     },
   },
@@ -361,7 +367,12 @@ export class WorkOrderWorkflowService {
       userName: userLabel(entry.user),
     }));
     const staging = order.stagingAssignments[0] ?? null;
-    const nextSlot = order.workSlots[0] ?? null;
+    const slotWhen = (slot: (typeof order.workSlots)[number]) =>
+      slot.startAt?.getTime() ??
+      slot.scheduledDate?.getTime() ??
+      Number.POSITIVE_INFINITY;
+    const nextSlot =
+      [...order.workSlots].sort((a, b) => slotWhen(a) - slotWhen(b))[0] ?? null;
     const isFinished = FINISHED_WORK_ORDER_STATUSES.includes(order.status);
 
     return {
@@ -407,7 +418,13 @@ export class WorkOrderWorkflowService {
             label: nextSlot.label,
             startAt: nextSlot.startAt,
             endAt: nextSlot.endAt,
-            mechanicName: nextSlot.mechanic ? userLabel(nextSlot.mechanic) : null,
+            /** Solo día ('AAAA-MM-DD') cuando la visita no tiene hora. */
+            scheduledDate: nextSlot.scheduledDate
+              ? nextSlot.scheduledDate.toISOString().slice(0, 10)
+              : null,
+            mechanicName: nextSlot.mechanic
+              ? userLabel(nextSlot.mechanic)
+              : null,
           }
         : null,
       shelf: staging

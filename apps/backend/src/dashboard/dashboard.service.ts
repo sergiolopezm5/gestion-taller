@@ -23,6 +23,10 @@ import {
   scheduledDateString,
 } from '../work-slots/slot-timing';
 import { temporaryVehicleLabel } from '../common/utils/temporary-vehicle.util';
+import {
+  canHaveStatusAlert,
+  computeStatusAlert,
+} from '../work-orders/lib/status-alert';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { InventoryService } from '../inventory/inventory.service';
 import {
@@ -160,6 +164,7 @@ export class DashboardService {
       allowedWidgets.map((widget, index) => [widget.id, index]),
     );
 
+    const hasSavedLayout = savedItems.length > 0;
     const items = allowedWidgets.map((widget, index) => {
       const saved = savedById.get(widget.id);
       const requestedSize = saved?.size ?? widget.defaultSize;
@@ -169,7 +174,11 @@ export class DashboardService {
 
       return {
         widgetId: widget.id,
-        visible: saved?.visible ?? Boolean(widget.defaultVisibleByRole[role]),
+        visible:
+          saved?.visible ??
+          (hasSavedLayout && widget.hideWhenMissingFromSavedLayout
+            ? false
+            : Boolean(widget.defaultVisibleByRole[role])),
         order: saved?.order ?? index,
         size,
       };
@@ -242,6 +251,8 @@ export class DashboardService {
         return this.getWorkOrdersSummary(tenantId);
       case 'workflow-status':
         return this.getWorkflowStatus(tenantId);
+      case 'workflow-alerts':
+        return this.getWorkflowAlerts(tenantId);
       case 'priority-open-orders':
         return this.getPriorityOpenOrders(tenantId);
       case 'stale-work-orders':
@@ -357,6 +368,66 @@ export class DashboardService {
       statuses: OPEN_WORK_ORDER_STATUSES.map((status) => ({
         status,
         count: counts[status] ?? 0,
+      })),
+    };
+  }
+
+  async getWorkflowAlerts(tenantId: string) {
+    const columns = (
+      await this.prisma.workOrderColumn.findMany({
+        where: TenantPrisma.where(tenantId, { alertAfterMinutes: { not: null } }),
+        select: { name: true, mappedStatus: true, alertAfterMinutes: true },
+      })
+    ).filter((column) => canHaveStatusAlert(column.mappedStatus));
+    if (columns.length === 0) return { total: 0, items: [] };
+
+    const now = new Date();
+    const limits = new Map(
+      columns.map((c) => [c.mappedStatus, c.alertAfterMinutes as number]),
+    );
+    const names = new Map(columns.map((c) => [c.mappedStatus, c.name]));
+    const orders = await this.prisma.workOrder.findMany({
+      where: TenantPrisma.where(tenantId, {
+        invoicedAt: null,
+        OR: columns.map((c) => ({
+          status: c.mappedStatus,
+          statusChangedAt: {
+            lt: new Date(now.getTime() - (c.alertAfterMinutes as number) * 60_000),
+          },
+        })),
+      }),
+      select: {
+        id: true,
+        internalNumber: true,
+        status: true,
+        statusChangedAt: true,
+        invoicedAt: true,
+        vehiclePlateText: true,
+        title: true,
+        vehicle: { select: { plate: true } },
+      },
+    });
+
+    const alerts = orders
+      .map((order) => ({
+        order,
+        alert: computeStatusAlert(order, limits.get(order.status), now),
+      }))
+      .filter(({ alert }) => alert.overdue)
+      .sort((a, b) => b.alert.overdueMinutes - a.alert.overdueMinutes);
+
+    return {
+      total: alerts.length,
+      items: alerts.slice(0, 8).map(({ order, alert }) => ({
+        id: order.id,
+        internalNumber: order.internalNumber,
+        plate: order.vehicle?.plate ?? order.vehiclePlateText ?? null,
+        title: order.title,
+        status: order.status,
+        columnName: names.get(order.status) ?? null,
+        minutesInStatus: alert.minutesInStatus,
+        limitMinutes: alert.limitMinutes,
+        overdueMinutes: alert.overdueMinutes,
       })),
     };
   }

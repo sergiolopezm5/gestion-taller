@@ -79,7 +79,7 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **auth** (6 ficheros, 306 líneas) · pages: login-page · api: 2 fns → /auth /me · components: 1
 - **calendarIntegrations** (5 ficheros, 1131 líneas) · pages: — · api: 6 fns → /calendar-integrations · components: 2
 - **customers** (7 ficheros, 1143 líneas) · pages: customer-detail-page, customers-page · api: 5 fns → /customers · components: 3
-- **dashboard** (6 ficheros, 1367 líneas) · pages: dashboard-page · api: 4 fns → /dashboard · components: 3
+- **dashboard** (7 ficheros, 1451 líneas) · pages: dashboard-page · api: 4 fns → /dashboard · components: 4
 - **documents** (8 ficheros, 564 líneas) · pages: documents-invoices-page, documents-page, documents-quotes-page, documents-rectifications-page, documents-repair-orders-page · api: 0 fns → — · components: 3
 - **estimations** (5 ficheros, 385 líneas) · pages: — · api: 4 fns → /estimations /ai-settings · components: 2
 - **goodsReceipts** (5 ficheros, 764 líneas) · pages: — · api: 6 fns → /goods-receipts · components: 3
@@ -106,9 +106,9 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **workOrderParts** (8 ficheros, 1020 líneas) · pages: — · api: 5 fns → /work-orders · components: 6
 - **workOrderServices** (16 ficheros, 4863 líneas) · pages: — · api: 17 fns → /work-orders · components: 13
 - **workOrders** (38 ficheros, 5772 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 23
-- **workflow** (34 ficheros, 5935 líneas) · pages: workflow-page · api: 19 fns → /shop-day /work-slots /appointments /work-orders /users · components: 20
+- **workflow** (35 ficheros, 6032 líneas) · pages: workflow-page · api: 19 fns → /shop-day /work-slots /appointments /work-orders /users · components: 20
 
 ## UI compartida
 
 - `src/components/ui/` (primitivas shadcn): alert-dialog.tsx, badge-number.tsx, badge.tsx, button.tsx, dialog.tsx, drawer.tsx, dropdown-menu.tsx, input.tsx, label.tsx, popover.tsx, select.tsx, sheet.tsx, skeleton.tsx, switch.tsx, table.tsx, tabs.tsx, textarea.tsx
-- `src/shared/ui/` (componentes de app): adaptive-drawer.tsx, app-alert-context.ts, app-alert-modal.tsx, app-alert-provider.tsx, app-shell/create-action-button.tsx, app-shell/mobile-bottom-nav.tsx, app-shell/mobile-create-actions.tsx, app-shell/mobile-detail-topbar.tsx, app-shell/navigation.ts, app-shell/sidebar.tsx, app-shell/topbar.tsx, duration-input.tsx, entity-picker.tsx, form-modal.tsx, kanban/kanban-board.tsx, kanban/kanban-card.tsx, kanban/kanban-column.tsx, kanban/types.ts, list-page-header.tsx, page-container.tsx, page-surface.tsx, page-toolbar.tsx, responsive-modal.tsx, section-page-layout.tsx, section-with-subnav-layout.tsx, side-panel.tsx, states.tsx, toast-context.ts, toast.tsx, use-app-alert.ts, use-toast.ts
+- `src/shared/ui/` (componentes de app): adaptive-drawer.tsx, app-alert-context.ts, app-alert-modal.tsx, app-alert-provider.tsx, app-shell/create-action-button.tsx, app-shell/mobile-bottom-nav.tsx, app-shell/mobile-create-actions.tsx, app-shell/mobile-detail-topbar.tsx, app-shell/navigation.ts, app-shell/sidebar.tsx, app-shell/topbar.tsx, duration-input.tsx, entity-picker.tsx, form-modal.tsx, kanban/kanban-board.tsx, kanban/kanban-card.tsx, kanban/kanban-column.tsx, kanban/types.ts, list-page-header.tsx, page-container.tsx, page-surface.tsx, page-toolbar.tsx, responsive-modal.tsx, section-page-layout.tsx, section-with-subnav-layout.tsx, side-panel.tsx, states.tsx, status-badge.tsx, toast-context.ts, toast.tsx, use-app-alert.ts, use-toast.ts

@@ -28,6 +28,7 @@
 | Vista Hoy / organizador | módulo `shop-day` | Reemplaza "Taller hoy" (legacy) |
 | Numeración de documentos | `DocumentSequence` | Por tenant y tipo |
 | Columna del workflow | `WorkOrderColumn` | Mapea a `WorkOrderStatus` |
+| Alerta por tiempo en estado | `WorkOrderColumn.alertAfterMinutes` + `statusAlert` de la tarjeta (`work-orders/lib/status-alert.ts`) | Salta al **superar** el límite contando desde `statusChangedAt` (se reinicia en cada entrada al estado, no se pausa). Nunca en estados finales ni facturadas. D-218..D-220 |
 | Usuario principal del taller | `User` con `Role.SUPERADMIN` | Se crea con el tenant; limitado a él |
 | Plataforma | `apps/platform-*` (planificado) | Panel del proveedor, aparte de la app (ADR 0003) |
 | Instancia | — | Una instalación de la app: el SaaS (muchos tenants) o una dedicada |

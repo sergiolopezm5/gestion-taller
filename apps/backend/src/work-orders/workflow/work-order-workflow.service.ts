@@ -20,6 +20,7 @@ import {
   WORK_ORDER_PRIORITY_RANK,
   WORK_ORDER_STATUS_ORDER,
 } from '../lib/work-order-status';
+import { canHaveStatusAlert, computeStatusAlert } from '../lib/status-alert';
 import { WorkOrderStatusService } from '../work-order-status.service';
 import { ListWorkflowBoardQueryDto } from './dto/list-workflow-board-query.dto';
 import { MoveWorkOrderWorkflowDto } from './dto/move-work-order-workflow.dto';
@@ -138,6 +139,7 @@ export class WorkOrderWorkflowService {
       position: column.position,
       isArchived: column.isArchived,
       mappedStatus: column.mappedStatus,
+      alertAfterMinutes: column.alertAfterMinutes,
       count: countByStatus.get(column.mappedStatus) ?? 0,
     }));
   }
@@ -149,7 +151,7 @@ export class WorkOrderWorkflowService {
   ) {
     const current = await this.prisma.workOrderColumn.findFirst({
       where: TenantPrisma.where(tenantId, { id }),
-      select: { id: true },
+      select: { id: true, mappedStatus: true },
     });
     if (!current) throw new NotFoundException('Columna no encontrada');
 
@@ -160,6 +162,17 @@ export class WorkOrderWorkflowService {
       data.name = name;
     }
     if (dto.isArchived !== undefined) data.isArchived = dto.isArchived;
+    if (dto.alertAfterMinutes !== undefined) {
+      if (
+        dto.alertAfterMinutes !== null &&
+        !canHaveStatusAlert(current.mappedStatus)
+      ) {
+        throw new BadRequestException(
+          'Los estados finales no admiten aviso por tiempo',
+        );
+      }
+      data.alertAfterMinutes = dto.alertAfterMinutes;
+    }
 
     return this.prisma.workOrderColumn.update({ where: { id }, data });
   }
@@ -203,8 +216,12 @@ export class WorkOrderWorkflowService {
         position: true,
         isArchived: true,
         mappedStatus: true,
+        alertAfterMinutes: true,
       },
     });
+    const limitsByStatus = new Map<WorkOrderStatus, number | null>(
+      columns.map((c) => [c.mappedStatus, c.alertAfterMinutes]),
+    );
 
     const now = new Date();
     const settings = await this.prisma.tenantSettings.findUnique({
@@ -286,7 +303,7 @@ export class WorkOrderWorkflowService {
     });
 
     const cards = workOrders
-      .map((order) => this.toCard(order, statusColumns, now))
+      .map((order) => this.toCard(order, statusColumns, now, limitsByStatus))
       .sort(compareCards);
 
     const cardsByColumn: Record<string, WorkflowCard[]> = {};
@@ -344,6 +361,7 @@ export class WorkOrderWorkflowService {
     order: BoardWorkOrder,
     statusColumns: Map<WorkOrderStatus, string>,
     now: Date,
+    limitsByStatus?: Map<WorkOrderStatus, number | null>,
   ) {
     const labors = order.workOrderServiceLabors.filter(
       (labor) => labor.status !== WorkOrderServiceLaborStatus.CANCELLED,
@@ -395,6 +413,11 @@ export class WorkOrderWorkflowService {
       createdAt: order.createdAt,
       updatedAt: order.updatedAt,
       statusChangedAt: order.statusChangedAt,
+      statusAlert: computeStatusAlert(
+        order,
+        limitsByStatus?.get(order.status),
+        now,
+      ),
       promisedAt: order.promisedAt,
       checkedInAt: order.checkedInAt,
       checkedOutAt: order.checkedOutAt,
@@ -459,14 +482,23 @@ type CardSortable = {
   promisedAt: Date | null;
   statusChangedAt: Date;
   status: WorkOrderStatus;
+  statusAlert?: { overdue: boolean; overdueMinutes: number };
 };
 
-/** Prioridad → fecha prometida más cercana → más tiempo en el estado. */
+/** Estado → alerta por tiempo (la más pasada primero) → prioridad → fecha prometida más cercana → más tiempo en el estado. */
 export function compareCards(a: CardSortable, b: CardSortable) {
   const byStatus =
     WORK_ORDER_STATUS_ORDER.indexOf(a.status) -
     WORK_ORDER_STATUS_ORDER.indexOf(b.status);
   if (byStatus !== 0) return byStatus;
+  const aOver = a.statusAlert?.overdue ? 1 : 0;
+  const bOver = b.statusAlert?.overdue ? 1 : 0;
+  if (aOver !== bOver) return bOver - aOver;
+  if (aOver && bOver) {
+    const byOverdue =
+      (b.statusAlert?.overdueMinutes ?? 0) - (a.statusAlert?.overdueMinutes ?? 0);
+    if (byOverdue !== 0) return byOverdue;
+  }
   const byPriority =
     WORK_ORDER_PRIORITY_RANK[b.priority] - WORK_ORDER_PRIORITY_RANK[a.priority];
   if (byPriority !== 0) return byPriority;

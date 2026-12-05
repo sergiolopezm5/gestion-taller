@@ -366,6 +366,8 @@ model WorkOrderColumn {
   position     Int
   isArchived   Boolean         @default(false)
   mappedStatus WorkOrderStatus
+  /// Minutos en este estado a partir de los cuales la OT se marca con alerta. null = sin aviso.
+  alertAfterMinutes Int?
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 

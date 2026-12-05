@@ -26,12 +26,24 @@ export type WorkflowColumn = {
   /** Columna oculta en el tablero. */
   isArchived: boolean
   mappedStatus: WorkOrderStatus
+  /** Minutos en el estado tras los que la OT se marca con alerta; null = sin aviso. */
+  alertAfterMinutes?: number | null
   count?: number
 }
 
 export type UpdateWorkflowColumnDto = {
   name?: string
   isArchived?: boolean
+  /** Null quita el aviso. Entre 5 y 86400. */
+  alertAfterMinutes?: number | null
+}
+
+export type WorkflowStatusAlert = {
+  overdue: boolean
+  minutesInStatus: number
+  /** Null si no hay límite, el estado es final o la OT está facturada. */
+  limitMinutes: number | null
+  overdueMinutes: number
 }
 
 export type WorkflowStaffRef = { id: string; name: string }
@@ -56,6 +68,7 @@ export type WorkflowCard = {
   createdAt: string
   updatedAt: string
   statusChangedAt: string
+  statusAlert?: WorkflowStatusAlert
   promisedAt: string | null
   checkedInAt: string | null
   checkedOutAt: string | null

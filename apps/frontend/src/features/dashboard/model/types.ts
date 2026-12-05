@@ -29,6 +29,8 @@ export type DashboardWidgetDefinition = {
   dataKey: string;
   refreshIntervalMs?: number;
   actions: DashboardWidgetAction[];
+  /** Si el widget no está en el diseño guardado, no se añade solo. */
+  hideWhenMissingFromSavedLayout?: boolean;
 };
 
 export type DashboardLayoutItem = {

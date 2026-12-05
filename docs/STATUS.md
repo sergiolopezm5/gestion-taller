@@ -7,14 +7,14 @@
 ## En curso
 
 - Épica E-02 (asistente de voz) **hecha** (D-090; T-0017 a T-0025 y T-0020, D-092 a D-183). Pendiente del usuario: prueba con IA real y en móvil (guion F en `work/F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/log.md`), que exige HTTPS en el VPS (`deployment-vps.md` §10).
-- Épica E-03 (citas de día sin hora) **en curso**: T-0030 hecha (backend, D-199 a D-206, ADR 0007); T-0031 hecha (frontend, D-207 a D-210; recorrido manual pendiente del usuario); T-0032 en borrador.
+- Épica E-03 (citas de día sin hora) **en curso**: T-0030 hecha (backend, D-199 a D-206, ADR 0007); T-0031 hecha (frontend, D-207 a D-210; recorrido manual pendiente del usuario); T-0032 preparada.
 - Épica E-01 (F-PLATFORM) en pausa tras T-0007: T-0003 a T-0007, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel, planes y licencia firmada, cadena de releases). Siguiente: T-0014 (límites y caducidad, borrador). T-0015 (catálogo de versiones) ya tiene sus dependencias; T-0016 (scripts de tenant en imagen), nueva, borrador
 
 ## Siguiente (por orden)
 
 0. Usuario: aprobar el merge de T-0028 (`/cerrar-tarea` o a mano), tag v0.4.1, desplegar y probar en iPhone (Chrome) el aviso y el panel (pendiente de T-0028)
 0b. T-0029 en `dev` (publicar con la próxima versión). Riesgo: marca fuera de `CAR_BRANDS` (p. ej. Lancia) se pierde sin aviso (`estimations/lib/job-text.ts`)
-0c. E-03: afinar T-0032 con `/nuevo-prompt T-0032` y luego `/ejecutar T-0032`, en conversación nueva. Antes, recorrido manual de T-0031 en Docker local (calendario, jornada, TV)
+0c. E-03: `/ejecutar T-0032` (preparada), en conversación nueva. Antes, recorrido manual de T-0031 en Docker local (calendario, jornada, TV)
 1. Usuario: activar TLS en el VPS (`deployment-vps.md` §10, staging y redirect off primero) y probar el asistente en móvil y con IA real (guion F de T-0020). E-02 cerrada en código
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver

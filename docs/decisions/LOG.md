@@ -8,6 +8,7 @@ Toda decisión que condiciona trabajo futuro (producto, diseño, arquitectura, s
 
 | ID | Fecha | Área | Decisión | Por qué | Origen | ADR |
 |---|---|---|---|---|---|---|
+| D-211 | 2026-12-05 | producto | El asistente crea la cita **de día sin hora** solo cuando se dice **un día concreto y nada más** («el viernes», «el 15»). Con parte del día («el viernes por la mañana»), «la semana que viene» o «primer hueco» siguen proponiéndose 3 huecos. La tarjeta permite pasar de sin hora a hueco y al revés | Evitar perder la parte del día dicha y no inventar un día cuando no lo hay | T-0032 | — |
 | D-210 | 2026-12-05 | producto | Soltar una visita de «Por organizar» en la franja «Día» le pone ese día sin hora (antes, las 09:00) | Coherente con la franja como «día sin hora» | T-0031 | — |
 | D-209 | 2026-12-05 | arquitectura | Vitest en el front del taller, solo lógica pura (entorno node, TZ fija); jsdom y Testing Library cuando se testeen componentes | El doc de testing ya lo preveía; sin componentes aún no hace falta DOM | T-0031 | — |
 | D-208 | 2026-12-05 | diseño | Cita sin hora en la franja «Día» con clase `fc-agenda--day-only` y tokens `primary` (fondo suave, borde discontinuo), sin token nuevo | Se distingue de importados (muted), ausencias (rayado) y cierres (destructive) sin ampliar el design system | T-0031 | — |

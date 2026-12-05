@@ -21,7 +21,7 @@
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 2c. Bug fuera de E-02 (P2, borrador): T-0026, RECEPTIONIST y ADMINISTRATION no leen clientes ni vehículos (`/nuevo-prompt T-0026`).
 2d. Propuestas de backend para E-02 (sin carpeta; `/nuevo-prompt` cuando toque): buscador de citas para el asistente (`appointmentId` sin candidatas) y `lookup` de artículos del inventario para el asistente (R y AD, hoy «pendiente de pedir»).
-2e. T-0027 hecha: commit y merge de a y b (usuario). Riesgos: sin prueba en iPhone del dictado sin `onend` (tope de 2,5 s); tras «Listo», una duda nueva no se abre sola (`work/F5-features/T-0027-asistente-datos-extraidos/log.md`)
+2e. T-0027 hecha y mergeada en `dev` (a y b; publicar con la próxima versión). Riesgos: sin prueba en iPhone del dictado sin `onend` (tope de 2,5 s); tras «Listo», una duda nueva no se abre sola (`work/F5-features/T-0027-asistente-datos-extraidos/log.md`)
 2f. Bug previo a T-0027 (P2, sin carpeta; `/nuevo-prompt` cuando toque): un número suelto de 4 cifras («Peugeot 308 de 2015») se toma como `digitsHint` y bloquea ADD_MATERIAL aunque haya OT de contexto
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
 4. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración

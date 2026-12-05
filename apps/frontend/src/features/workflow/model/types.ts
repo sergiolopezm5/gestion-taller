@@ -70,8 +70,11 @@ export type WorkflowCard = {
   shelf: { code: string; kitStatus: 'PENDING' | 'PARTIAL' | 'READY'; needsReview: boolean } | null
   nextSlot?: {
     id: string
-    startAt: string
-    endAt: string
+    /** Null en una visita de solo día (usa `scheduledDate`). */
+    startAt: string | null
+    endAt: string | null
+    scheduledDate?: string | null
+    timing?: 'TIMED' | 'DAY_ONLY' | 'UNSCHEDULED'
     label: string
     mechanicName?: string | null
   } | null

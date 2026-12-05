@@ -45,6 +45,14 @@ export function readSlot(action: WithResolved): SlotView | null {
   }
 }
 
+/** Día (`AAAA-MM-DD`) de una cita sin hora: el hueco trae `scheduledDate` y ningún `startAt`. */
+export function readSlotDayOnly(action: WithResolved): string | null {
+  const slot = record(action.resolved?.slot)
+  const day = text(slot?.scheduledDate)
+  if (!slot || !day || text(slot.startAt)) return null
+  return day.slice(0, 10)
+}
+
 /** `EXACT` (dictado), `SUGGESTED` (propuesto) o `CUSTOM` («Otra hora»). */
 export function readSlotSource(action: WithResolved): string | null {
   return text(action.resolved?.slotSource)

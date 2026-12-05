@@ -1,6 +1,7 @@
-import { formatZonedWhen, readAppointment, readSlot } from '@/features/assistant/lib/appointment-edits'
+import { formatZonedWhen, readAppointment, readSlot, readSlotDayOnly } from '@/features/assistant/lib/appointment-edits'
 import { appliedWorkOrderId, resolvedText } from '@/features/assistant/lib/draft-rules'
 import type { AssistantDraft, DraftAction } from '@/features/assistant/model/types'
+import { formatDayOnly } from '@/shared/lib/date-time'
 import type { ToastOptions } from '@/shared/ui/toast-context'
 
 const PENDING_APPROVAL_TEXT = 'Enviado al administrador para aprobar'
@@ -22,7 +23,8 @@ function oneActionSummary(action: DraftAction, timeZone: string | null | undefin
     case 'CREATE_APPOINTMENT': {
       const slot = readSlot(action)
       const plate = plateOf(action)
-      const when = slot ? formatZonedWhen(slot.startAt, timeZone, true) : null
+      const day = readSlotDayOnly(action)
+      const when = slot ? formatZonedWhen(slot.startAt, timeZone, true) : day ? formatDayOnly(day) : null
       const detail = [when, plate].filter(Boolean).join(' · ')
       return { title: detail ? `Cita creada: ${detail}` : 'Cita creada', action: { label: 'Ver', to: '/schedule' } }
     }
@@ -44,7 +46,9 @@ function oneActionSummary(action: DraftAction, timeZone: string | null | undefin
       return { title: 'Material añadido' }
     case 'RESCHEDULE_APPOINTMENT': {
       const slot = readSlot(action)
-      return { title: slot ? `Cita movida a ${formatZonedWhen(slot.startAt, timeZone, true)}` : 'Cita movida', action: { label: 'Ver', to: '/schedule' } }
+      const day = readSlotDayOnly(action)
+      const moved = slot ? `Cita movida a ${formatZonedWhen(slot.startAt, timeZone, true)}` : day ? `Cita movida a ${formatDayOnly(day)}` : 'Cita movida'
+      return { title: moved, action: { label: 'Ver', to: '/schedule' } }
     }
     case 'SET_APPOINTMENT_STATUS': {
       const status = action.resolved?.newStatus

@@ -39,6 +39,34 @@ export function formatRelativeDay(value: string | Date, now = new Date()) {
   return date.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })
 }
 
+/** Fecha local de una cadena `AAAA-MM-DD` (nunca UTC: `new Date('AAAA-MM-DD')` sería UTC). */
+export function parseLocalDate(day: string) {
+  return new Date(`${day.slice(0, 10)}T00:00`)
+}
+
+/** Cita o visita de solo día (sin hora). Nunca se deduce de `startAt`. */
+export function isDayOnly(value: { timing?: string | null } | null | undefined) {
+  return value?.timing === 'DAY_ONLY'
+}
+
+/** "Hoy · sin hora", "jue 13 nov · sin hora". */
+export function formatDayOnly(day: string, now = new Date()) {
+  return `${formatRelativeDay(parseLocalDate(day), now)} · sin hora`
+}
+
+/** Cuándo es una visita: "jue 13 nov · 10:00–12:00", "jue 13 nov · sin hora" o "Sin fecha". */
+export function formatSlotWhen(slot: {
+  startAt?: string | null
+  endAt?: string | null
+  scheduledDate?: string | null
+  timing?: string | null
+}) {
+  if (isDayOnly(slot) && slot.scheduledDate) return formatDayOnly(slot.scheduledDate)
+  if (!slot.startAt) return 'Sin fecha'
+  const range = slot.endAt ? `${formatClock(slot.startAt)}–${formatClock(slot.endAt)}` : formatClock(slot.startAt)
+  return `${formatRelativeDay(slot.startAt)} · ${range}`
+}
+
 /** "30 min", "1 h", "1 h 40". */
 export function formatDurationShort(minutes: number | null | undefined) {
   const total = Math.max(0, Math.round(minutes ?? 0))

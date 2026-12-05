@@ -19,7 +19,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
 | T-0032 | 2026-12-04 | F5 | E-03 | feature | P2 | Asistente: cita de día sin hora | borrador | `F5-features/E-03-citas-dia-sin-hora/T-0032-asistente-cita-sin-hora/` |
-| T-0031 | 2026-12-04 | F5 | E-03 | feature | P2 | Frontend de la cita de día sin hora | preparado | `F5-features/E-03-citas-dia-sin-hora/T-0031-frontend-cita-sin-hora/` |
+| T-0031 | 2026-12-04 | F5 | E-03 | feature | P2 | Frontend de la cita de día sin hora | hecho | `F5-features/E-03-citas-dia-sin-hora/T-0031-frontend-cita-sin-hora/` |
 | T-0030 | 2026-12-04 | F5 | E-03 | feature | P2 | Diseño y backend de la cita de día sin hora | hecho | `F5-features/E-03-citas-dia-sin-hora/T-0030-diseno-backend-cita-sin-hora/` |
 | T-0029 | 2026-12-04 | F5 | — | feature | P2 | Vehículo temporal con marca y modelo opcionales (selector, citas, órdenes y asistente) | hecho | `F5-features/T-0029-vehiculo-temporal-marca-modelo/` |
 | T-0028 | 2026-12-04 | F5 | — | bug | P1 | Hotfix: asistente con la IA caída o saturada (reintento y aviso), 1 h por defecto si falla la estimación, tarjeta tapada en móvil y cierre con aviso | hecho | `F5-features/T-0028-hotfix-asistente-ia-no-disponible/` |

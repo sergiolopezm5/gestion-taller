@@ -1,4 +1,4 @@
-import type { SlotSyncItem, WorkSlot, WorkSlotInput } from '@/features/planning/model/types'
+import type { SlotSyncItem, WorkSlot, WorkSlotInput, WorkTiming } from '@/features/planning/model/types'
 import type {
   WorkOrderConsentSignatureDto,
   WorkOrderPriority,
@@ -42,6 +42,9 @@ export type Appointment = {
   tenantId: string
   startAt: string
   endAt: string
+  /** Día de una cita sin hora ('AAAA-MM-DD'); su `startAt` (00:00) no se pinta nunca. */
+  scheduledDate?: string | null
+  timing?: WorkTiming
   customerId: string | null
   vehicleId: string | null
   customerContactName?: string | null

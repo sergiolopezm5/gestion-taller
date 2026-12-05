@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import FullCalendar from '@fullcalendar/react'
 import type { EventApi } from '@fullcalendar/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -37,9 +37,10 @@ import {
   useUpdateWorkSlot,
   useWorkSlotBacklog,
 } from '@/features/planning/hooks/use-planning'
-import type { CapacityDay, WorkSlot } from '@/features/planning/model/types'
+import type { CapacityDay, UpdateWorkSlotDto, WorkSlot } from '@/features/planning/model/types'
 import { AgendaItemSheet } from '@/features/schedule/components/agenda-item-sheet'
 import { BacklogPanel, type BacklogWorkOrder } from '@/features/schedule/components/backlog-panel'
+import { DayStripMenu, type DayStripTarget } from '@/features/schedule/components/day-strip-menu'
 import { FullCalendarShell } from '@/features/schedule/components/full-calendar-shell'
 import { MobileAgendaHeader } from '@/features/schedule/components/mobile-agenda-header'
 import { MobileAgendaView } from '@/features/schedule/components/mobile-agenda-view'
@@ -50,7 +51,7 @@ import { queryKeys } from '@/shared/api/query-keys'
 import { useCreateIntent } from '@/shared/hooks/use-create-intent'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { useMediaQuery } from '@/shared/hooks/use-media-query'
-import { addDays, toDateOnly, toDateTimeLocalValue } from '@/shared/lib/date-time'
+import { addDays, parseLocalDate, toDateOnly, toDateTimeLocalValue } from '@/shared/lib/date-time'
 import { readStorage, writeStorage } from '@/shared/lib/storage'
 import { FormModal } from '@/shared/ui/form-modal'
 import { PageContainer } from '@/shared/ui/page-container'
@@ -76,6 +77,8 @@ type AppointmentDraft = {
   title?: string
   notes?: string
   sourceCalendarEventId?: string
+  /** Cita sin hora: `start` trae solo el día. */
+  dayOnly?: boolean
 }
 
 type EventDraft = { mode: 'create'; start?: string; end?: string } | { mode: 'edit'; event: AgendaEvent }
@@ -91,15 +94,28 @@ export function SchedulePage() {
   const calendarRef = useRef<FullCalendar | null>(null)
   const createIntent = useCreateIntent('appointment')
 
+  // Enlace desde la jornada o el dashboard: `?date=AAAA-MM-DD&appointmentId=…` abre ese día y la ficha de la cita.
+  const [searchParams] = useSearchParams()
+  const linkDate = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.get('date') ?? '') ? searchParams.get('date') : null
+  const linkAppointmentId = searchParams.get('appointmentId')
   const [view, setView] = useState<CalendarView>(() => (readStorage(VIEW_STORAGE_KEY) as CalendarView) || 'timeGridWeek')
-  const [range, setRange] = useState(() => ({ from: toDateOnly(addDays(new Date(), -7)), to: toDateOnly(addDays(new Date(), 14)) }))
+  const [range, setRange] = useState(() => {
+    const base = linkDate ? parseLocalDate(linkDate) : new Date()
+    return { from: toDateOnly(addDays(base, -7)), to: toDateOnly(addDays(base, 14)) }
+  })
   const [title, setTitle] = useState('')
-  const [mobileDate, setMobileDate] = useState(() => new Date())
+  const [mobileDate, setMobileDate] = useState(() => (linkDate ? parseLocalDate(linkDate) : new Date()))
   const [backlogOpen, setBacklogOpen] = useState(() => readStorage(BACKLOG_STORAGE_KEY) !== 'false')
   const [backlogSheetOpen, setBacklogSheetOpen] = useState(false)
 
   // Se guarda el id y el panel se reconstruye con los datos frescos del feed.
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [pickedId, setPickedId] = useState<string | null>(null)
+  // La cita del enlace se abre una vez; cualquier selección posterior del usuario manda.
+  const [linkConsumed, setLinkConsumed] = useState(false)
+  const setSelectedId = (id: string | null) => {
+    setLinkConsumed(true)
+    setPickedId(id)
+  }
   const [visitsWorkOrderId, setVisitsWorkOrderId] = useState<string | null>(null)
   // Visita desde la que se abre un formulario completo: queda activa y visible.
   const [focusSlotId, setFocusSlotId] = useState<string | null>(null)
@@ -109,6 +125,8 @@ export function SchedulePage() {
   const [eventDraft, setEventDraft] = useState<EventDraft | null>(null)
   const [slotTarget, setSlotTarget] = useState<SlotPlannerTarget | null>(null)
   const [formError, setFormError] = useState<string>()
+  // Menú al pulsar la franja «Día» (cita sin hora o ausencia / cierre).
+  const [dayMenu, setDayMenu] = useState<DayStripTarget | null>(null)
 
   // En móvil se carga la semana del día elegido.
   const queryRange = useMemo(() => {
@@ -154,6 +172,11 @@ export function SchedulePage() {
   const createSlot = useCreateWorkSlot()
 
   const items = useMemo(() => itemsQuery.data ?? [], [itemsQuery.data])
+  const linkedItemId = useMemo(() => {
+    if (!linkAppointmentId || linkConsumed) return null
+    return items.find((item) => item.kind === 'SLOT' && item.slot.appointmentId === linkAppointmentId)?.id ?? null
+  }, [items, linkAppointmentId, linkConsumed])
+  const selectedId = pickedId ?? linkedItemId
   const backlogQuery = useWorkSlotBacklog(canPlan)
   // Las visitas sin fecha no salen en el calendario: su ficha se construye desde "Por organizar".
   const selectedItem = useMemo(() => {
@@ -244,23 +267,54 @@ export function SchedulePage() {
   async function moveItem(event: EventApi, revert: () => void, resized: boolean, oldEvent?: EventApi) {
     const item = event.extendedProps.item as UnifiedAgendaItem
     if (!event.start) return revert()
+    // Franja «Día» ↔ rejilla: cambia entre «sin hora» y «con hora».
+    const toStrip = event.allDay
+    const fromStrip = oldEvent ? oldEvent.allDay : event.allDay
     try {
       if (item.kind === 'SLOT') {
-        // Una visita partida se mueve entera: se desplaza su inicio lo mismo que el tramo arrastrado.
-        const delta = oldEvent?.start ? event.start.getTime() - oldEvent.start.getTime() : 0
-        const startAt =
-          (event.extendedProps.segmentIndex ?? 0) > 0
-            ? new Date(new Date(item.startAt).getTime() + delta)
-            : event.start
-        const result = await updateSlot.mutateAsync({
-          id: item.slotId,
-          payload: {
+        const segmented = (item.segments?.length ?? 0) > 1
+        if (toStrip && segmented) {
+          // Una visita partida por el descanso no cabe en la franja: se trata como un todo desde su ficha.
+          revert()
+          await alert({
+            tone: 'warning',
+            title: 'Visita partida por el descanso',
+            description: 'Esta visita continúa tras el descanso y no se puede dejar sin hora arrastrándola. Ábrela y pulsa «Quitar hora».',
+          })
+          return
+        }
+        let payload: UpdateWorkSlotDto
+        if (toStrip) {
+          // Día → Día (cambia de día) o rejilla → Día (quita la hora).
+          const day = toDateOnly(event.start)
+          if (fromStrip && item.scheduledDate === day) return
+          payload = { scheduledDate: day }
+        } else {
+          // Una visita partida se mueve entera: se desplaza su inicio lo mismo que el tramo arrastrado.
+          const delta = oldEvent?.start ? event.start.getTime() - oldEvent.start.getTime() : 0
+          const startAt =
+            !fromStrip && (event.extendedProps.segmentIndex ?? 0) > 0
+              ? new Date(new Date(item.startAt).getTime() + delta)
+              : event.start
+          // Día → rejilla: le da hora (`startAt`); si ya tenía hora, se mueve.
+          payload = {
             startAt: startAt.toISOString(),
             ...(resized && event.end ? { endAt: event.end.toISOString() } : {}),
-          },
-        })
+          }
+        }
+        const result = await updateSlot.mutateAsync({ id: item.slotId, payload })
         if (result.warnings?.length) await alert({ tone: 'warning', title: 'Movido con avisos', description: result.warnings.join('. ') })
       } else {
+        if (toStrip !== fromStrip) {
+          // Un evento interno no cambia entre «todo el día» y con hora arrastrándolo.
+          revert()
+          await alert({
+            tone: 'info',
+            title: 'No se puede mover ahí',
+            description: 'Un evento de todo el día se queda en la franja «Día»; uno con hora, en la rejilla. Edítalo para cambiarlo.',
+          })
+          return
+        }
         await updateAgendaEventRequest(item.agendaEventId, {
           startAt: event.start.toISOString(),
           endAt: (event.end ?? event.start).toISOString(),
@@ -379,6 +433,7 @@ export function SchedulePage() {
               calendarRef={calendarRef}
               events={events}
               initialView={view}
+              initialDate={linkDate ?? undefined}
               slotMinTime={bounds.min}
               slotMaxTime={bounds.max}
               slotMinutes={resources.data?.slotMinutes}
@@ -392,9 +447,10 @@ export function SchedulePage() {
               }}
               onSelectRange={
                 canPlan
-                  ? (start, end, allDay) => {
+                  ? (start, end, allDay, anchor) => {
                       if (allDay) {
-                        setEventDraft({ mode: 'create', start: toDateTimeLocalValue(start), end: toDateTimeLocalValue(end) })
+                        // Franja «Día»: cita sin hora o ausencia / cierre (D-207).
+                        setDayMenu({ date: toDateOnly(start), anchor: anchor ?? { x: window.innerWidth / 2, y: window.innerHeight / 3 } })
                         return
                       }
                       setAppointmentDraft({ start: toDateTimeLocalValue(start), end: toDateTimeLocalValue(end) })
@@ -423,17 +479,17 @@ export function SchedulePage() {
                       const el = info.draggedEl
                       const slotId = el.getAttribute('data-slot-id')
                       const workOrderId = el.getAttribute('data-work-order-id')
-                      const start = info.date
-                      if (info.allDay) start.setHours(9, 0, 0, 0)
+                      // Soltar en la franja «Día» le pone ese día sin hora (D-210).
+                      const when = info.allDay ? { scheduledDate: toDateOnly(info.date) } : { startAt: info.date.toISOString() }
                       try {
                         const result = slotId
-                          ? await updateSlot.mutateAsync({ id: slotId, payload: { startAt: start.toISOString() } })
+                          ? await updateSlot.mutateAsync({ id: slotId, payload: when })
                           : workOrderId
                             ? await createSlot.mutateAsync({
                                 workOrderId,
                                 label: 'Reparación',
                                 durationMinutes: Math.max(30, Number(el.getAttribute('data-duration') ?? 60)),
-                                startAt: start.toISOString(),
+                                ...when,
                               })
                             : null
                         if (result?.warnings?.length) {
@@ -458,6 +514,20 @@ export function SchedulePage() {
           ) : null}
         </div>
       )}
+
+      <DayStripMenu
+        target={dayMenu}
+        onClose={() => setDayMenu(null)}
+        onAppointment={(date) => {
+          setDayMenu(null)
+          setAppointmentDraft({ start: `${date}T00:00`, dayOnly: true })
+        }}
+        onEvent={(date) => {
+          setDayMenu(null)
+          const start = parseLocalDate(date)
+          setEventDraft({ mode: 'create', start: toDateTimeLocalValue(start), end: toDateTimeLocalValue(addDays(start, 1)) })
+        }}
+      />
 
       <AgendaItemSheet
         item={selectedItem}
@@ -521,12 +591,13 @@ export function SchedulePage() {
       >
         {isEditingAppointment && !editingAppointment.data ? null : (
           <AppointmentForm
-            key={editingAppointmentId ?? `new-${appointmentDraft?.start ?? ''}-${appointmentDraft?.sourceCalendarEventId ?? ''}`}
+            key={editingAppointmentId ?? `new-${appointmentDraft?.start ?? ''}-${appointmentDraft?.dayOnly ? 'day' : ''}-${appointmentDraft?.sourceCalendarEventId ?? ''}`}
             formId="agenda-appointment-form"
             mode={isEditingAppointment ? 'edit' : 'create'}
             initialAppointment={isEditingAppointment ? editingAppointment.data : undefined}
             defaultStartLocal={appointmentDraft?.start}
             defaultEndLocal={appointmentDraft?.end}
+            defaultDayOnly={appointmentDraft?.dayOnly}
             defaultTitle={appointmentDraft?.title}
             defaultNotes={appointmentDraft?.notes}
             customers={customersQuery.data ?? []}
@@ -537,18 +608,23 @@ export function SchedulePage() {
             onSubmit={async (payload) => {
               setFormError(undefined)
               try {
+                // Avisos de la agenda al guardar (taller cerrado, día completo, mecánico ausente…).
+                let warnings: string[] | undefined
                 if (editingAppointmentId) {
-                  await updateAppointment.mutateAsync({ id: editingAppointmentId, payload: payload as UpdateAppointmentDto })
+                  const saved = await updateAppointment.mutateAsync({ id: editingAppointmentId, payload: payload as UpdateAppointmentDto })
+                  warnings = saved.warnings
                   setEditingAppointmentId(null)
                   setFocusSlotId(null)
                 } else {
-                  await createAppointment.mutateAsync({
+                  const saved = await createAppointment.mutateAsync({
                     ...(payload as CreateAppointmentDto),
                     sourceCalendarEventId: appointmentDraft?.sourceCalendarEventId,
                   })
+                  warnings = saved.warnings
                   setAppointmentDraft(null)
                   createIntent.clear()
                 }
+                if (warnings?.length) await alert({ tone: 'warning', title: 'Guardada con avisos', description: warnings.join('\n') })
               } catch (error) {
                 setFormError(getErrorMessage(error))
               }

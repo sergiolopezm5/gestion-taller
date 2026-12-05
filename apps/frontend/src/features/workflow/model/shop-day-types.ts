@@ -1,4 +1,4 @@
-import type { AgendaMode, AppointmentStatus, WorkSlot } from '@/features/planning/model/types'
+import type { AgendaMode, AppointmentStatus, WorkSlot, WorkTiming } from '@/features/planning/model/types'
 import type { WorkOrderPriority, WorkOrderStatus } from '@/features/workOrders/model/types'
 
 export type ShopDayLane = {
@@ -37,6 +37,12 @@ export type ShopDayArrival = {
   jobs: Array<{ id: string; name: string; durationMinutes: number }>
   notes: string | null
   startAt: string | null
+  /** Día de una llegada sin hora ('AAAA-MM-DD'); solo en `arrivalsWithoutTime`. */
+  scheduledDate?: string | null
+  timing?: WorkTiming
+  /** Suma de la duración de sus visitas (solo en `arrivalsWithoutTime`). */
+  durationMinutes?: number
+  mechanicName?: string | null
   plate: string | null
   vehicleLabel: string | null
   customerName: string | null
@@ -86,7 +92,16 @@ export type ShopDayVehicle = {
   runningTimer: { since: string; userId: string; userName: string | null } | null
   mechanics: string[]
   bays: string[]
-  nextSlot: { id: string; label: string; startAt: string | null; endAt: string | null; status: string; mechanicName: string | null } | null
+  nextSlot: {
+    id: string
+    label: string
+    startAt: string | null
+    endAt: string | null
+    scheduledDate?: string | null
+    timing?: WorkTiming
+    status: string
+    mechanicName: string | null
+  } | null
   /** Primera visita abierta con fecha, de cualquier día (en curso primero). */
   plannedSlot: { id: string; label: string; startAt: string; status: string; mechanicName: string | null } | null
   /** Visitas abiertas que aún no tienen fecha. */
@@ -126,12 +141,16 @@ export type ShopDay = {
     overdue: number
     availableMinutes: number
     bookedMinutes: number
+    /** Minutos de citas sin hora (ya incluidos en `bookedMinutes`). */
+    dayOnlyMinutes?: number
     loadPercent: number
   }
   lanes: ShopDayLane[]
   slots: ShopDaySlot[]
   absences: ShopDayAbsence[]
   arrivals: ShopDayArrival[]
+  /** Llegadas del día sin hora, aparte de `arrivals`. */
+  arrivalsWithoutTime?: ShopDayArrival[]
   vehicles: ShopDayVehicle[]
 }
 

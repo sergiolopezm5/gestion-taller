@@ -6,7 +6,7 @@ Dueño: agente `qa`. Baseline 2026-11-23.
 
 - Backend: 48 `*.spec.ts`, ~254 casos, unitarios con Prisma mockeado. Cubren lógica de negocio (estados de OT, work-slots, fichajes, citas, shop-day, motor de capacidad, inspecciones, piezas, import ICS, settings, `RolesGuard`). 9 son el scaffold "should be defined".
 - e2e (`test/app.e2e-spec.ts`): scaffold de Nest que espera "Hello World!" → **roto/no útil**.
-- Frontend del taller (`apps/frontend`): **sin tests ni runner**.
+- Frontend del taller (`apps/frontend`): **Vitest** desde T-0031 (D-209), solo lógica pura (`environment: 'node'`, TZ fija `Europe/Madrid` en `vite.config.ts`): `shared/lib/date-time`, `planning/lib/visits`, `schedule/lib/agenda-items`, `workflow/lib/today-board`. `pnpm test` = `vitest run` + `node --test server.test.cjs`. Sin jsdom ni Testing Library todavía (componentes y hooks sin cubrir).
 - Plataforma (`apps/platform-*`, T-0004): `platform-api` con ~31 unitarios, un smoke e2e con Prisma simulado, un test de arranque y una suite de integración con Postgres real (9 ficheros, ~133 casos); `platform-web` con Vitest + Testing Library (primer front con tests). Receta abajo.
 - CI: solo el workflow de publicación `.github/workflows/release.yml` (manual, runner self-hosted; `release-chain.md`). No hay CI en cada push ni PR.
 
@@ -16,7 +16,7 @@ Dueño: agente `qa`. Baseline 2026-11-23.
 |---|---|---|---|
 | Unit back | Jest (existente) | `lib/` puro, reglas de servicio con Prisma mock | `src/**/*.spec.ts` |
 | Integración back | Jest + supertest + Postgres de test | Endpoint real con guards, DTO y BD: **aislamiento tenant A/B**, roles, validación | `apps/backend/test/*.e2e-spec.ts` |
-| Unit front | Vitest + Testing Library (en `platform-web`; a instalar en el front del taller) | `shared/lib` (formatters), `shared/ui`, hooks, mapas de estado | `src/**/*.test.ts(x)` |
+| Unit front | Vitest (+ Testing Library en `platform-web`; en el front del taller solo Vitest para lógica pura) | `shared/lib` (formatters), `shared/ui`, hooks, mapas de estado | `src/**/*.test.ts(x)` |
 | E2E | Playwright (a instalar) | Flujos críticos en navegador | `e2e/` raíz |
 
 Flujos críticos E2E (smoke de release): login · crear cita → recepcionar → OT · añadir servicio + pieza · fichar inicio/fin · mover OT en workflow · pedido → albarán → stock · facturar OT · TV por token.
@@ -32,7 +32,7 @@ Flujos críticos E2E (smoke de release): login · crear cita → recepcionar →
 ## Gate de release (`/release-check`)
 
 1. `apps/backend`: `pnpm lint && pnpm build && pnpm test` (+ `pnpm test:e2e` cuando exista suite real).
-2. `apps/frontend`: `pnpm lint && pnpm build` (+ `pnpm test` cuando exista).
+2. `apps/frontend`: `pnpm lint && pnpm build && pnpm test`.
 2b. Plataforma: `apps/platform-api`: `pnpm lint && pnpm build && pnpm test && pnpm test:e2e && pnpm test:e2e:db` (necesita Docker); `apps/platform-web`: `pnpm lint && pnpm build && pnpm test`.
 3. `node scripts/docs/generate.mjs --check` y revisar flags nuevos en `_generated/api-endpoints.md`.
 4. Migraciones nuevas revisadas (aditivas, probadas sobre copia de producción).

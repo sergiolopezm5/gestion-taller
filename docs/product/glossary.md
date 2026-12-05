@@ -10,6 +10,8 @@
 | Visita / hueco planificado | `WorkSlot` | Tiempo de un trabajo en el calendario |
 | Elevador / foso | `Bay` (`BayType`) | Recurso de capacidad |
 | Cita | `Appointment` + `AppointmentJob` | La recepción la convierte en OT |
+| Cita de día sin hora | `Appointment`/`WorkSlot` con `scheduledDate` y `timing = DAY_ONLY` | Día fijo, sin hora: cuenta en la carga del día y sale en la franja «Día» del calendario. No es «sin organizar» (backlog, sin día). ADR 0007 |
+| Visita sin organizar (backlog) | `WorkSlot` `UNSCHEDULED`, `timing = UNSCHEDULED` | Sin día ni hora; panel «Por organizar» |
 | Evento de agenda | `AgendaEvent` | Ausencias, cursos, cierres… |
 | Fichaje | `TimeEntry` | Sobre OT/servicio/MO/slot |
 | Pieza de la OT | `WorkOrderPart` | Puede ser placeholder (sin material) |

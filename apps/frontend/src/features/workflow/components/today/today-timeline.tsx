@@ -241,12 +241,13 @@ export function TimelineLegend({ showAssigned = false, className }: { showAssign
   )
 }
 
-function LoadLine({ booked, available }: { booked: number; available: number }) {
+function LoadLine({ booked, available, dayOnly = 0 }: { booked: number; available: number; dayOnly?: number }) {
   const load = available > 0 ? Math.round((booked / available) * 100) : booked > 0 ? 100 : 0
   return (
     <>
       <p className={cn('text-[11px] tabular-nums', load > 100 ? 'text-destructive' : 'text-muted-foreground')}>
         {formatDurationShort(booked)} / {formatDurationShort(available)}
+        {dayOnly > 0 ? ` · ${formatDurationShort(dayOnly)} sin hora` : ''}
       </p>
       <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted">
         <div
@@ -559,7 +560,7 @@ export function TodayTimeline({
                     : `${totalJobs} trabajo${totalJobs === 1 ? '' : 's'} · ${unassigned.length} sin asignar`}
             </p>
             <div className="mt-1">
-              <LoadLine booked={day.kpis.bookedMinutes} available={day.kpis.availableMinutes} />
+              <LoadLine booked={day.kpis.bookedMinutes} available={day.kpis.availableMinutes} dayOnly={day.kpis.dayOnlyMinutes} />
             </div>
             {canPlan && hasResources && unassigned.some((slot) => slot.status === 'PLANNED') ? (
               <p className="mt-1 text-[11px] leading-tight text-primary">Arrástralos a un {resourceWord}</p>

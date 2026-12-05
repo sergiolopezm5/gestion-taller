@@ -8,6 +8,10 @@ Toda decisión que condiciona trabajo futuro (producto, diseño, arquitectura, s
 
 | ID | Fecha | Área | Decisión | Por qué | Origen | ADR |
 |---|---|---|---|---|---|---|
+| D-210 | 2026-12-05 | producto | Soltar una visita de «Por organizar» en la franja «Día» le pone ese día sin hora (antes, las 09:00) | Coherente con la franja como «día sin hora» | T-0031 | — |
+| D-209 | 2026-12-05 | arquitectura | Vitest en el front del taller, solo lógica pura (entorno node, TZ fija); jsdom y Testing Library cuando se testeen componentes | El doc de testing ya lo preveía; sin componentes aún no hace falta DOM | T-0031 | — |
+| D-208 | 2026-12-05 | diseño | Cita sin hora en la franja «Día» con clase `fc-agenda--day-only` y tokens `primary` (fondo suave, borde discontinuo), sin token nuevo | Se distingue de importados (muted), ausencias (rayado) y cierres (destructive) sin ampliar el design system | T-0031 | — |
+| D-207 | 2026-12-05 | producto | Pulsar la franja «Día» abre un menú «Cita sin hora» / «Ausencia / cierre» en lugar de crear directamente un evento | Elección del usuario; no se quita el flujo existente de eventos de todo el día | T-0031 | — |
 | D-206 | 2026-12-05 | producto | La importación de calendario externo no cambia (el «todo el día» sigue a la hora de apertura); no hay exportación ni recordatorios para citas sin hora | Fuera de alcance de E-03; elección del usuario | T-0030 | [0007](0007-cita-dia-sin-hora.md) |
 | D-205 | 2026-12-05 | producto | Jornada y TV devuelven `arrivalsWithoutTime` aparte y la TV también las muestra; organizador y auto-plan no las tocan; día pasado ⇒ MISSED | Elección del usuario y propuesta de la épica: la llegada sin hora se ve sin fingir un hueco | T-0030 | [0007](0007-cita-dia-sin-hora.md) |
 | D-204 | 2026-12-05 | producto | Una visita sin hora puede llevar mecánico (no cuenta en su carga; aviso si falta ese día) pero no elevador (400) | Elección del usuario | T-0030 | [0007](0007-cita-dia-sin-hora.md) |

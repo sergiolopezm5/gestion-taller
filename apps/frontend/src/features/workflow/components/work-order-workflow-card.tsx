@@ -48,8 +48,10 @@ import {
   daysSince,
   deadlineTone,
   formatCountdown,
+  formatDayOnly,
   formatDurationShort,
   formatRelativeDateTime,
+  isDayOnly,
 } from '@/shared/lib/date-time'
 import { cn } from '@/lib/utils'
 import { ShelfLetter } from '@/features/shelves/components/shelf-letter'
@@ -243,7 +245,11 @@ export function WorkOrderWorkflowCard({
           icon: <Clock className="h-4 w-4" />,
           content: [
             card.nextSlot.label,
-            formatRelativeDateTime(card.nextSlot.startAt, now),
+            isDayOnly(card.nextSlot) && card.nextSlot.scheduledDate
+              ? formatDayOnly(card.nextSlot.scheduledDate, now)
+              : card.nextSlot.startAt
+                ? formatRelativeDateTime(card.nextSlot.startAt, now)
+                : null,
             card.nextSlot.mechanicName,
           ]
             .filter(Boolean)

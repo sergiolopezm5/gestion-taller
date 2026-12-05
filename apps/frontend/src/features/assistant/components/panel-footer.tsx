@@ -3,12 +3,10 @@ import type { AssistantFlow } from '@/features/assistant/hooks/use-assistant-flo
 import {
   allBlocked,
   canConfirm,
-  hasAppliedActions,
   hasPendingDoubts,
   isDestructiveOnly,
   primaryActionBusyLabel,
   primaryActionLabel,
-  redictateMissingReason,
 } from '@/features/assistant/lib/draft-rules'
 import type { AssistantCapabilities } from '@/features/assistant/model/types'
 
@@ -36,7 +34,7 @@ export function PanelFooter({
           size="lg"
           className="h-12 w-full lg:h-11"
           disabled={!flow.text.trim() || recording || flow.submitting || flow.dictation.listening}
-          onClick={flow.sendText}
+          onClick={() => flow.sendText()}
         >
           {flow.submitting ? (correcting ? 'Corrigiendo…' : 'Interpretando…') : correcting ? 'Corregir la orden' : 'Interpretar orden'}
         </Button>
@@ -71,10 +69,9 @@ export function PanelFooter({
 
   const actions = draft?.actions ?? []
   const confirmable = canConfirm(actions)
-  const hasApplied = hasAppliedActions(actions)
   const label = primaryActionLabel(actions, capabilities)
-  const missingReason = hasApplied ? null : redictateMissingReason(capabilities)
 
+  // «Volver a hablar» y «Corregir texto» van como iconos junto a «Has dicho» (ReviewStep).
   return (
     <div className="space-y-2">
       {hasPendingDoubts(actions) ? (
@@ -82,39 +79,30 @@ export function PanelFooter({
       ) : allBlocked(actions) || (!confirmable && actions.length > 0) ? (
         <p className="text-center text-sm text-muted-foreground">No hay nada que se pueda aplicar.</p>
       ) : null}
-      {confirmable ? (
+      <div className={confirmable ? 'grid grid-cols-2 gap-2' : undefined}>
         <Button
           type="button"
+          variant="outline"
           size="lg"
-          variant={isDestructiveOnly(actions) ? 'destructive' : 'default'}
           className="h-12 w-full lg:h-11"
           disabled={flow.busy}
-          onClick={flow.confirm}
+          onClick={() => void flow.discard()}
         >
-          {flow.confirming ? primaryActionBusyLabel(label) : label}
+          Descartar
         </Button>
-      ) : null}
-      {hasApplied ? null : (
-        <div className="grid grid-cols-2 gap-2">
+        {confirmable ? (
           <Button
             type="button"
-            variant="outline"
             size="lg"
-            className="h-12 lg:h-11"
-            disabled={flow.busy || Boolean(missingReason)}
-            onClick={flow.startCorrecting}
+            variant={isDestructiveOnly(actions) ? 'destructive' : 'default'}
+            className="h-auto min-h-12 w-full whitespace-normal px-3 leading-tight lg:min-h-11"
+            disabled={flow.busy}
+            onClick={flow.confirm}
           >
-            Volver a hablar
+            {flow.confirming ? primaryActionBusyLabel(label) : label}
           </Button>
-          <Button type="button" variant="outline" size="lg" className="h-12 lg:h-11" disabled={flow.busy} onClick={flow.editAndRetry}>
-            Corregir texto
-          </Button>
-        </div>
-      )}
-      {missingReason ? <p className="text-center text-xs text-muted-foreground">{missingReason}</p> : null}
-      <Button type="button" variant="outline" size="lg" className="h-12 w-full lg:h-11" disabled={flow.busy} onClick={() => void flow.discard()}>
-        Descartar
-      </Button>
+        ) : null}
+      </div>
     </div>
   )
 }

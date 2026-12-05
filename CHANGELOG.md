@@ -15,6 +15,10 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-05 · T-0031 · F-APPT · Citas de día sin hora: si el cliente no sabe la hora, crea la cita solo para el día. Sale en la franja «Día» del calendario, cuenta en la carga del día y se le puede poner hora arrastrándola o desde su ficha.
 - 2026-12-04 · T-0029 · F-VEH · El vehículo temporal admite marca y modelo opcionales además de la matrícula, en órdenes y citas; el asistente de voz los rellena si los dices.
 
+### Mejoras
+- 2026-12-05 · T-0027b · F-VOICE · El asistente de voz marca en tu frase los datos que ha entendido (matrícula, día, trabajo, cantidad…) y puedes cambiar cada uno con un toque.
+- 2026-12-05 · T-0027b · F-VOICE · Al parar el dictado del navegador, el asistente interpreta la orden sin pulsar nada más.
+
 ### Interno
 - 2026-12-05 · T-0027 · F-VOICE · El asistente de voz devuelve los datos extraídos de la frase con su posición (base de los badges editables).
 - 2026-12-05 · T-0031 · F-APPT · Tests unitarios del frontend con Vitest.

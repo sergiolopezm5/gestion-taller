@@ -85,3 +85,13 @@ export function joinSpoken(...parts: string[]): string {
     .filter(Boolean)
     .join(' ')
 }
+
+/**
+ * Qué hacer al parar el dictado (D-224): enviar el texto final, o avisar de que no se oyó nada
+ * (no se reconoció nada nuevo sobre lo que ya había escrito, o queda vacío).
+ */
+export function dictationOutcome(base: string, latest: string): { send: true; text: string } | { send: false } {
+  const text = latest.trim()
+  if (!text || text === base.trim()) return { send: false }
+  return { send: true, text }
+}

@@ -9,11 +9,13 @@ import { GenericActionCard } from '@/features/assistant/components/generic-actio
 import { LaborActionCard } from '@/features/assistant/components/labor-action-card'
 import { MaterialActionCard } from '@/features/assistant/components/material-action-card'
 import { RescheduleAppointmentActionCard } from '@/features/assistant/components/reschedule-appointment-action-card'
-import { doubtPatch } from '@/features/assistant/lib/draft-edits'
 import { ACTION_TYPES, isClockAction } from '@/features/assistant/lib/draft-rules'
 import type { DraftAction, PatchHandler } from '@/features/assistant/model/types'
 
-/** Una tarjeta por acción (fichajes, mano de obra, material, crear OT y las cinco de cita); un tipo desconocido, genérica. */
+/**
+ * Una tarjeta por acción (fichajes, mano de obra, material, crear OT y las cinco de cita); un tipo
+ * desconocido, genérica. Las tarjetas llevan título, estado, avisos y errores; los datos se corrigen en la lista de datos.
+ */
 export function ActionList({
   actions,
   disabled,
@@ -34,26 +36,15 @@ export function ActionList({
       {actions.map((action) => {
         if (action.status === 'BLOCKED') return <BlockedNotice key={action.key} action={action} />
         if (isClockAction(action))
-          return (
-            <ClockActionCard
-              key={action.key}
-              action={action}
-              disabled={disabled}
-              onPatch={onPatch}
-              onResolve={(actionKey, field, optionId) => {
-                const resolved = doubtPatch(field, optionId)
-                if (resolved) onPatch(actionKey, resolved)
-              }}
-            />
-          )
+          return <ClockActionCard key={action.key} action={action} />
         const common = { action, disabled, rejectReason, onPatch, onNavigate }
         switch (action.type) {
           case ACTION_TYPES.addLabor:
-            return <LaborActionCard key={action.key} {...common} />
+            return <LaborActionCard key={action.key} action={action} rejectReason={rejectReason} onNavigate={onNavigate} />
           case ACTION_TYPES.addMaterial:
-            return <MaterialActionCard key={action.key} {...common} />
+            return <MaterialActionCard key={action.key} action={action} rejectReason={rejectReason} onNavigate={onNavigate} />
           case ACTION_TYPES.createWorkOrder:
-            return <CreateWorkOrderActionCard key={action.key} {...common} />
+            return <CreateWorkOrderActionCard key={action.key} action={action} rejectReason={rejectReason} onNavigate={onNavigate} />
           case ACTION_TYPES.createAppointment:
             return <CreateAppointmentActionCard key={action.key} {...common} />
           case ACTION_TYPES.rescheduleAppointment:

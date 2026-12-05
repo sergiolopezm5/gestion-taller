@@ -107,6 +107,42 @@ export interface AppointmentRef {
   label: string
 }
 
+/** Tipo de dato extraído de la frase (T-0027a). Cerrado: el mapa a color e icono vive en `entity-kinds.ts`. */
+export type EntityKind =
+  | 'PLATE'
+  | 'WORK_ORDER'
+  | 'JOB'
+  | 'DURATION'
+  | 'RATE'
+  | 'NOTE'
+  | 'MATERIAL'
+  | 'QUANTITY'
+  | 'PERSON'
+  | 'PHONE'
+  | 'DAY'
+  | 'TIME'
+  | 'MECHANIC'
+  | 'APPOINTMENT'
+  | 'STATUS'
+
+/** Dato de una acción con su posición en la frase (`start`/`end`, solo si `source` es `SAID`). */
+export interface DraftEntity {
+  /** `<actionKey>.<slot>`: `plate`, `workOrder`, `person`, `phone`, `mechanic`, `appointment`, `day`, `time`, `jobs.N`, `jobs.N.minutes`, `job`, `minutes`, `rate`, `note`, `material`, `quantity`, `status`. */
+  id: string
+  kind: EntityKind
+  field: string | null
+  start: number | null
+  end: number | null
+  source: 'SAID' | 'INFERRED'
+  /** Valor actual (refleja las ediciones); `null` si falta y hay una duda abierta. */
+  label: string | null
+  status: 'OK' | 'DOUBT' | 'WARNING'
+  /** El usuario lo corrigió. */
+  edited: boolean
+  /** Solo del front (D-235): fila vacía para poner un dato que no se dictó («Sin tarifa», «Añadir nota»). */
+  empty?: boolean
+}
+
 export interface DraftAction {
   key: string
   type: ActionType
@@ -116,6 +152,8 @@ export interface DraftAction {
   resolved: Record<string, unknown>
   doubts: ActionDoubt[]
   warnings: string[]
+  /** Datos de la acción con su posición en la frase. Ausente o vacío en borradores anteriores a T-0027a. */
+  entities?: DraftEntity[]
   /** Lo que dejó la acción al aplicarse (`workOrderId` al crear una OT). */
   result: Record<string, unknown> | null
   error: string | null

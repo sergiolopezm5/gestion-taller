@@ -1,4 +1,9 @@
-import { minutesToHhmm, utcToZoned } from '../../common/time/zoned-time';
+import {
+  DATE_ONLY_RE,
+  minutesToHhmm,
+  utcToZoned,
+  zonedToUtc,
+} from '../../common/time/zoned-time';
 import { stripAccents } from '../../estimations/lib/job-text';
 
 /**
@@ -41,27 +46,68 @@ export function buildSlotId(
   return `${startAt.toISOString()}|${mechanicId ?? ''}|${bayId ?? ''}`;
 }
 
-export interface ParsedSlotId {
+/** Id sintético de un hueco de día sin hora (D-215): `AAAA-MM-DD|mechanicId|` (sin elevador). */
+export function buildDaySlotId(
+  date: string,
+  mechanicId: string | null,
+): string {
+  return `${date}|${mechanicId ?? ''}|`;
+}
+
+export interface ParsedTimedSlotId {
+  kind: 'TIMED';
   startAt: Date;
   mechanicId: string | null;
   bayId: string | null;
 }
 
+export interface ParsedDaySlotId {
+  kind: 'DAY';
+  /** Día local `AAAA-MM-DD`. */
+  scheduledDate: string;
+  mechanicId: string | null;
+}
+
+export type ParsedSlotId = ParsedTimedSlotId | ParsedDaySlotId;
+
+/** `AAAA-MM-DD` que existe en el calendario. */
+export function isValidDateOnly(value: unknown): value is string {
+  if (typeof value !== 'string' || !DATE_ONLY_RE.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return (
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+  );
+}
+
 /**
- * Lee un id de hueco con rigor: ISO UTC válido y ids con forma de UUID. No dice nada sobre el
- * tenant: quien lo usa debe comprobar que el mecánico y el elevador existen en el taller.
+ * Lee un id de hueco con rigor: ISO UTC válido (con hora) o `AAAA-MM-DD` válido (día sin hora, con
+ * el elevador siempre vacío) y ids con forma de UUID. No dice nada sobre el tenant: quien lo usa
+ * debe comprobar que el mecánico y el elevador existen en el taller.
  */
 export function parseSlotId(id: unknown): ParsedSlotId | null {
   if (typeof id !== 'string' || id.length > 120) return null;
   const parts = id.split('|');
   if (parts.length !== 3) return null;
-  const [iso, mechanicId, bayId] = parts;
-  if (!ISO_UTC.test(iso)) return null;
-  const startAt = new Date(iso);
-  if (Number.isNaN(startAt.getTime())) return null;
+  const [head, mechanicId, bayId] = parts;
   if (mechanicId && !UUID.test(mechanicId)) return null;
   if (bayId && !UUID.test(bayId)) return null;
-  return { startAt, mechanicId: mechanicId || null, bayId: bayId || null };
+  if (DATE_ONLY_RE.test(head)) {
+    if (!isValidDateOnly(head) || bayId) return null;
+    return {
+      kind: 'DAY',
+      scheduledDate: head,
+      mechanicId: mechanicId || null,
+    };
+  }
+  if (!ISO_UTC.test(head)) return null;
+  const startAt = new Date(head);
+  if (Number.isNaN(startAt.getTime())) return null;
+  return {
+    kind: 'TIMED',
+    startAt,
+    mechanicId: mechanicId || null,
+    bayId: bayId || null,
+  };
 }
 
 const norm = (value: string) =>
@@ -110,6 +156,29 @@ export function slotLabel(
   const from = minutesToHhmm(utcToZoned(startAt, timeZone).minutes);
   const to = minutesToHhmm(utcToZoned(endAt, timeZone).minutes);
   return [`${day}, ${from}–${to}`, mechanicName, bayName]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Día largo en la zona del taller: "viernes 11 de diciembre" (el día `AAAA-MM-DD`, no un instante). */
+export function longDayLabel(date: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone,
+  })
+    .format(zonedToUtc(date, 12 * 60, timeZone))
+    .replace(',', '');
+}
+
+/** "viernes 11 de diciembre · sin hora · Juan". */
+export function dayOnlyLabel(
+  date: string,
+  timeZone: string,
+  mechanicName: string | null,
+): string {
+  return [longDayLabel(date, timeZone), 'sin hora', mechanicName]
     .filter(Boolean)
     .join(' · ');
 }

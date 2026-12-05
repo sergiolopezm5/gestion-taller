@@ -93,9 +93,11 @@ export type AppointmentStatus = 'SCHEDULED' | 'CONFIRMED' | 'CANCELLED' | 'NO_SH
 /** Cita identificada o candidata en las acciones sobre citas existentes (`resolved.appointment` y `resolved.candidates`). */
 export interface AppointmentRef {
   id: string
-  /** ISO UTC. */
-  startAt: string
-  endAt: string
+  /** ISO UTC; `null` en una cita de solo día (sin hora). */
+  startAt: string | null
+  endAt: string | null
+  /** `AAAA-MM-DD` si la cita es de solo día (sin hora). */
+  scheduledDate: string | null
   status: AppointmentStatus
   title: string
   /** Matrícula formateada (vehículo del taller o texto temporal). */
@@ -191,6 +193,8 @@ export interface ResolvedPatch {
   slotId?: string
   /** «Otra hora»: ISO 8601 con zona, no pasada. No va con `slotId`. */
   startAt?: string
+  /** «Otra hora» con «Sin hora»: día `AAAA-MM-DD` no pasado (crear y mover). No va con `slotId` ni `startAt`. */
+  scheduledDate?: string
   /** Mecánico planificable. `null` = sin mecánico (crear y mover); en ASSIGN_APPOINTMENT_MECHANIC es obligatorio. */
   mechanicId?: string | null
   /** `true` vuelve a pedir huecos o a localizar la cita (tras un `FAILED`); vale en las cinco acciones de cita. */

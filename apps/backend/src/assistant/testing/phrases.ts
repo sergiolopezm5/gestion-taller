@@ -363,7 +363,10 @@ export const PHRASES: {
           type: 'CREATE_WORK_ORDER',
           status: 'READY',
           warning: true,
-          resolved: { vehiclePlateText: '9999 ZZZ', vehicleBrandText: 'Renault' },
+          resolved: {
+            vehiclePlateText: '9999 ZZZ',
+            vehicleBrandText: 'Renault',
+          },
           absent: ['vehicleModelText'],
         },
       ],
@@ -663,7 +666,11 @@ export const APPOINTMENT_PHRASES: AppointmentPhrase[] = [
     expect: {
       status: 'READY',
       warning: true,
-      resolved: { vehiclePlateText: '9999 ZZZ', vehicleBrandText: 'Seat', vehicleModelText: 'Ibiza' },
+      resolved: {
+        vehiclePlateText: '9999 ZZZ',
+        vehicleBrandText: 'Seat',
+        vehicleModelText: 'Ibiza',
+      },
       absent: [],
     },
   },
@@ -774,6 +781,68 @@ export const APPOINTMENT_PHRASES: AppointmentPhrase[] = [
     },
   },
   {
+    // D-211: solo un día = cita de día sin hora (con los huecos de ese día como alternativa).
+    text: 'cita el viernes para la 1234 BCD, cambio de aceite',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('ON_DAY', { kind: 'WEEKDAY', weekday: 5 }, null),
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      doubt: 'slot:CHOICE',
+      resolved: {
+        slotSource: 'SUGGESTED',
+        slot: {
+          id: '2026-12-04||',
+          startAt: null,
+          endAt: null,
+          scheduledDate: '2026-12-04',
+          bayId: null,
+        },
+      },
+    },
+  },
+  {
+    text: 'apúntalo el viernes para la 1234 BCD, cambio de aceite, sin hora',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('ON_DAY', { kind: 'WEEKDAY', weekday: 5 }, null),
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      doubt: 'slot:CHOICE',
+      resolved: { slot: { startAt: null, scheduledDate: '2026-12-04' } },
+    },
+  },
+  {
+    text: 'cita el 15 por la mañana para la 1234 BCD, cambio de aceite',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('ON_DAY', { kind: 'DATE', date: '15-12' }, null, 'AM'),
+        ),
+      ],
+    },
+    // Día y parte del día: huecos, no cita sin hora.
+    expect: {
+      status: 'READY',
+      doubt: 'slot:CHOICE',
+      resolved: { slot: { startAt: '2026-12-15T08:00:00.000Z' } },
+    },
+  },
+  {
     text: 'otra cita para esta orden el jueves a las 10, cambio de aceite',
     llm: {
       plate: null,
@@ -844,7 +913,8 @@ export type ExistingScenario =
   | 'CANCELLED_TODAY_PAST'
   | 'FROM_WORK_ORDER'
   | 'NONE'
-  | 'RECEIVED';
+  | 'RECEIVED'
+  | 'DAY_ONLY_FRI';
 
 export interface ExistingAppointmentPhrase {
   text: string;
@@ -881,6 +951,72 @@ export const EXISTING_APPOINTMENT_PHRASES: ExistingAppointmentPhrase[] = [
       status: 'READY',
       resolved: {
         appointmentId: 'apt-1',
+        slotSource: 'EXACT',
+        slot: { startAt: '2026-12-07T08:00:00.000Z' },
+      },
+    },
+  },
+  {
+    // D-213: «a las 10» sin día, en una cita sin hora, es a las 10 de su día.
+    text: 'la cita de la 1234 BCD, pásala a las 10',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('RESCHEDULE_APPOINTMENT', {
+          when: when('EXACT', null, '10:00'),
+          mechanicHint: null,
+        }),
+      ],
+    },
+    type: 'RESCHEDULE_APPOINTMENT',
+    scenario: 'DAY_ONLY_FRI',
+    expect: {
+      status: 'READY',
+      resolved: {
+        appointmentId: 'apt-1',
+        slotSource: 'EXACT',
+        appointment: { scheduledDate: '2026-12-04' },
+        visit: { startAt: null, scheduledDate: '2026-12-04' },
+        slot: { startAt: '2026-12-04T09:00:00.000Z' },
+      },
+    },
+  },
+  {
+    // D-211: una cita sin hora movida a «el lunes» sigue sin hora ese día.
+    text: 'la cita de la 1234 BCD, pásala al lunes',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('RESCHEDULE_APPOINTMENT', {
+          when: when('ON_DAY', { kind: 'WEEKDAY', weekday: 1 }, null),
+          mechanicHint: null,
+        }),
+      ],
+    },
+    type: 'RESCHEDULE_APPOINTMENT',
+    scenario: 'DAY_ONLY_FRI',
+    expect: {
+      status: 'READY',
+      resolved: { slot: { startAt: null, scheduledDate: '2026-12-07' } },
+    },
+  },
+  {
+    // D-212: una cita con hora movida a «el lunes» mantiene su hora (viernes 09:00 → lunes 09:00).
+    text: 'la cita de la 1234 BCD, pásala al lunes (con hora)',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('RESCHEDULE_APPOINTMENT', {
+          when: when('ON_DAY', { kind: 'WEEKDAY', weekday: 1 }, null),
+          mechanicHint: null,
+        }),
+      ],
+    },
+    type: 'RESCHEDULE_APPOINTMENT',
+    scenario: 'ONE_FRI9',
+    expect: {
+      status: 'READY',
+      resolved: {
         slotSource: 'EXACT',
         slot: { startAt: '2026-12-07T08:00:00.000Z' },
       },

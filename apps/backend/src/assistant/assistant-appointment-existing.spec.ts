@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import {
+  BAY_1,
   MECH_JUAN,
   MECH_LUIS,
   T,
@@ -860,5 +861,517 @@ describe('PATCH newStatus (SET_APPOINTMENT_STATUS)', () => {
       status: 'BLOCKED',
       blockedReason: 'La cita ya está activa',
     });
+  });
+});
+
+// ------------------------------------------------------------------ T-0032: citas sin hora
+
+const DAY_START = new Date('2026-12-03T23:00:00Z'); // 00:00 locales del viernes 4-dic
+const DAY_SLOT = {
+  ...SLOT,
+  startAt: null,
+  endAt: null,
+  scheduledDate: new Date('2026-12-04T00:00:00Z'),
+};
+const dayOnlyAppointment = (extra: Record<string, unknown> = {}) =>
+  appointment({
+    startAt: DAY_START,
+    endAt: new Date(DAY_START.getTime() + 30 * 60_000),
+    scheduledDate: new Date('2026-12-04T00:00:00Z'),
+    slots: [{ ...DAY_SLOT }],
+    ...extra,
+  });
+const FRIDAY = {
+  mode: 'ON_DAY',
+  day: { kind: 'WEEKDAY', weekday: 5 },
+  time: null,
+  partOfDay: 'ANY',
+};
+const MONDAY = {
+  mode: 'ON_DAY',
+  day: { kind: 'WEEKDAY', weekday: 1 },
+  time: null,
+  partOfDay: 'ANY',
+};
+const AT_10 = { mode: 'EXACT', day: null, time: '10:00', partOfDay: 'ANY' };
+const CLOSED = {
+  code: 'SHOP_CLOSED',
+  message: 'El taller está cerrado ese día.',
+};
+const OVERLOADED = {
+  code: 'DAY_OVERLOADED',
+  message: 'Ese día está completo.',
+};
+const ABSENT = { code: 'MECHANIC_ABSENT', message: 'Juan no trabaja ese día.' };
+const dayPlacement =
+  (conflicts: { code: string; message: string }[]) =>
+  async (_t: string, items: any[]) => ({
+    items: items.map((i) => ({ key: i.key, conflicts })),
+  });
+const day = (rows: Record<string, unknown>[] = [dayOnlyAppointment()]) => ({
+  rows,
+});
+
+describe('RESCHEDULE_APPOINTMENT con citas de día sin hora', () => {
+  it('«pásala a las 10» a una cita sin hora: a las 10 de su día (D-213), con la visita excluida', async () => {
+    const { h, created, action } = await setup(
+      reschedule({ when: AT_10 }),
+      day(),
+    );
+    expect(action.status).toBe('READY');
+    expect(action.resolved).toMatchObject({
+      slotSource: 'EXACT',
+      slot: { startAt: '2026-12-04T09:00:00.000Z', mechanicId: MECH_JUAN },
+      visit: { id: 'slot-1', startAt: null, scheduledDate: '2026-12-04' },
+      appointment: { scheduledDate: '2026-12-04' },
+    });
+    expect(action.resolved.appointment).toMatchObject({
+      label: 'Viernes 4 de diciembre · sin hora · 1234 BCD · Cambio de aceite',
+    });
+    expect(h.capacity!.checkPlacements).toHaveBeenCalledWith(
+      T,
+      [expect.objectContaining({ startAt: new Date('2026-12-04T09:00:00Z') })],
+      { excludeSlotIds: ['slot-1'] },
+    );
+    const done = await h.service.confirm(T, R, created.id);
+    expect(done.status).toBe('APPLIED');
+    // Dar hora = startAt; el servicio de visitas borra `scheduledDate`.
+    expect({ ...h.workSlots!.update.mock.calls[0][2] }).toEqual({
+      startAt: '2026-12-04T09:00:00.000Z',
+    });
+    expect(done.actions[0].result).toEqual({
+      appointmentId: 'apt-x',
+      workSlotId: 'slot-1',
+      startAt: '2026-12-04T09:00:00.000Z',
+    });
+  });
+
+  it('con una cita con hora, «a las 10» sin día sigue siendo hoy (sin cambios)', async () => {
+    const { action } = await setup(
+      reschedule({ when: { ...AT_10, time: '15:00' } }),
+    );
+    expect(action.resolved.slot).toMatchObject({
+      startAt: '2026-12-03T14:00:00.000Z',
+    });
+  });
+
+  it('«pásala al lunes» a una cita sin hora: sin hora ese día, con la lista de huecos', async () => {
+    const { h, created, action } = await setup(
+      reschedule({ when: MONDAY }),
+      day(),
+    );
+    expect(action.status).toBe('READY');
+    expect(action.resolved).toMatchObject({
+      slotSource: 'SUGGESTED',
+      slot: {
+        id: `2026-12-07|${MECH_JUAN}|`,
+        startAt: null,
+        scheduledDate: '2026-12-07',
+        mechanicId: MECH_JUAN,
+        label: 'lunes 7 de diciembre · sin hora · Juan Pérez',
+      },
+    });
+    expect(action.doubts[0]).toMatchObject({
+      kind: 'CHOICE',
+      defaultOptionId: `2026-12-07|${MECH_JUAN}|`,
+    });
+    expect(action.doubts[0].options).toHaveLength(4);
+    expect(h.capacity!.checkDayOnly).toHaveBeenCalledWith(T, [
+      expect.objectContaining({ slotId: 'slot-1', date: '2026-12-07' }),
+    ]);
+    const done = await h.service.confirm(T, R, created.id);
+    expect({ ...h.workSlots!.update.mock.calls[0][2] }).toEqual({
+      scheduledDate: '2026-12-07',
+    });
+    expect(done.actions[0].result).toEqual({
+      appointmentId: 'apt-x',
+      workSlotId: 'slot-1',
+      startAt: null,
+      scheduledDate: '2026-12-07',
+    });
+  });
+
+  it('«pásala al viernes» cuando ya está ese día sin hora: aviso y es idempotente', async () => {
+    const { h, created, action } = await setup(
+      reschedule({ when: FRIDAY }),
+      day(),
+    );
+    expect(action.warnings).toContain('La cita ya está ese día sin hora');
+    await h.service.confirm(T, R, created.id);
+    expect(h.workSlots!.update).not.toHaveBeenCalled();
+  });
+
+  it('día cerrado: aviso y huecos desde ese día, sin elegir ninguno', async () => {
+    const h = buildHarness({
+      appointments: true,
+      completion: reschedule({ when: MONDAY }),
+    });
+    h.db.appointments.push(dayOnlyAppointment());
+    h.capacity!.checkDayOnly.mockImplementation(dayPlacement([CLOSED]));
+    const created = await h.service.create(T, R, { text: TEXT });
+    const a = created.actions[0];
+    expect(a.status).toBe('NEEDS_INPUT');
+    expect(a.warnings).toContain(CLOSED.message);
+    expect(a.resolved.slot).toBeNull();
+    expect(a.doubts[0]).toMatchObject({ kind: 'MULTIPLE' });
+  });
+
+  it('día completo o mecánico ausente: avisos aceptados', async () => {
+    const h = buildHarness({
+      appointments: true,
+      completion: reschedule({ when: MONDAY }),
+    });
+    h.db.appointments.push(dayOnlyAppointment());
+    h.capacity!.checkDayOnly.mockImplementation(
+      dayPlacement([OVERLOADED, ABSENT]),
+    );
+    const created = await h.service.create(T, R, { text: TEXT });
+    expect(created.actions[0].status).toBe('READY');
+    expect(created.actions[0].resolved.acceptedConflicts).toEqual([
+      'DAY_OVERLOADED',
+      'MECHANIC_ABSENT',
+    ]);
+    expect((await h.service.confirm(T, R, created.id)).status).toBe('APPLIED');
+  });
+
+  it('«pásala al lunes» a una cita con hora: mantiene su hora local (D-212), también la 1-11 y la de tarde', async () => {
+    // 09:00 local (08:00Z) del viernes → lunes 09:00
+    const morning = await setup(reschedule({ when: MONDAY }));
+    expect(morning.action.status).toBe('READY');
+    expect(morning.action.doubts).toEqual([]);
+    expect(morning.action.resolved).toMatchObject({
+      slotSource: 'EXACT',
+      slot: { startAt: '2026-12-07T08:00:00.000Z' },
+    });
+    expect(morning.h.capacity!.checkDayOnly).not.toHaveBeenCalled();
+    // 16:00 local (15:00Z) → lunes 16:00, sin preguntar mañana o tarde
+    const late = new Date('2026-12-04T15:00:00Z');
+    const afternoon = await setup(reschedule({ when: MONDAY }), {
+      rows: [
+        appointment({
+          startAt: late,
+          slots: [{ ...SLOT, startAt: late, endAt: late }],
+        }),
+      ],
+    });
+    expect(afternoon.action.doubts).toEqual([]);
+    expect(afternoon.action.resolved.slot).toMatchObject({
+      startAt: '2026-12-07T15:00:00.000Z',
+    });
+    // 03:00 local: la hora 1-11 no cae en la ambigüedad mañana/tarde
+    const early = new Date('2026-12-04T02:00:00Z');
+    const night = await setup(reschedule({ when: MONDAY }), {
+      rows: [
+        appointment({
+          startAt: early,
+          slots: [{ ...SLOT, startAt: early, endAt: early }],
+        }),
+      ],
+    });
+    expect(night.action.resolved.slot).toMatchObject({
+      startAt: '2026-12-07T02:00:00.000Z',
+    });
+  });
+
+  it('D-212 con el día cerrado a esa hora: bloquea como una hora dictada y ofrece huecos', async () => {
+    const h = buildHarness({
+      appointments: true,
+      completion: reschedule({ when: MONDAY }),
+    });
+    h.db.appointments.push(appointment());
+    h.capacity!.checkPlacements.mockImplementation(placement([OUTSIDE]));
+    const created = await h.service.create(T, R, { text: TEXT });
+    expect(created.actions[0].status).toBe('NEEDS_INPUT');
+    expect(created.actions[0].doubts[0].options).toHaveLength(3);
+  });
+
+  it('con hora + «el lunes por la mañana», «la semana que viene» o «primer hueco»: huecos como siempre', async () => {
+    for (const when of [
+      { ...MONDAY, partOfDay: 'AM' },
+      { ...MONDAY, day: { kind: 'NEXT_WEEK' } },
+      FIRST_FREE,
+    ]) {
+      const { h, action } = await setup(reschedule({ when }));
+      expect(action.doubts[0]).toMatchObject({ kind: 'CHOICE' });
+      expect(h.capacity!.checkDayOnly).not.toHaveBeenCalled();
+    }
+  });
+
+  it('PATCH scheduledDate: una cita con hora pasa a sin hora ese día; el elevador no viaja', async () => {
+    const withBay = new Date('2026-12-04T08:00:00Z');
+    const { h, created } = await setup(reschedule(), {
+      rows: [
+        appointment({
+          slots: [{ ...SLOT, bayId: BAY_1, startAt: withBay }],
+        }),
+      ],
+    });
+    const out = await patch(h, created.id, created.revision, {
+      scheduledDate: '2026-12-09',
+    });
+    expect(out.actions[0].resolved).toMatchObject({
+      slotSource: 'CUSTOM',
+      slot: { startAt: null, scheduledDate: '2026-12-09', bayId: null },
+    });
+    await h.service.confirm(T, R, created.id);
+    expect({ ...h.workSlots!.update.mock.calls[0][2] }).toEqual({
+      scheduledDate: '2026-12-09',
+    });
+  });
+
+  it('PATCH slotId: de sin hora a un hueco del día y de vuelta', async () => {
+    const { h, created } = await setup(reschedule({ when: MONDAY }), day());
+    const options = created.actions[0].doubts[0].options!;
+    const timed = await patch(h, created.id, created.revision, {
+      slotId: options[1].id,
+    });
+    expect(timed.actions[0].resolved.slot).toMatchObject({ id: options[1].id });
+    const back = await patch(h, created.id, timed.revision, {
+      slotId: options[0].id,
+    });
+    expect(back.actions[0].resolved.slot).toMatchObject({
+      id: options[0].id,
+      startAt: null,
+    });
+    await patch(h, created.id, back.revision, { slotId: options[1].id });
+    await h.service.confirm(T, R, created.id);
+    expect({ ...h.workSlots!.update.mock.calls[0][2] }).toEqual({
+      startAt: expect.any(String),
+    });
+  });
+
+  it('PATCH: scheduledDate con slotId o startAt, o con el id de un mecánico de otro taller → 400', async () => {
+    const { h, created } = await setup(reschedule({ when: MONDAY }), day());
+    for (const body of [
+      { scheduledDate: '2026-12-09', slotId: '2026-12-09||' },
+      { scheduledDate: '2026-12-09', startAt: '2026-12-09T09:00:00.000Z' },
+      { slotId: `2026-12-09|${OTHER_TENANT_MECH}|` },
+      { slotId: `2026-12-09|${MECH_JUAN}|${BAY_1}` },
+      { scheduledDate: '2026-12-01' },
+    ])
+      await expect(
+        patch(h, created.id, created.revision, body),
+      ).rejects.toThrow(BadRequestException);
+  });
+
+  it('confirmar: día cerrado o aviso nuevo → FAILED sin tocar la visita', async () => {
+    const closed = await setup(reschedule({ when: MONDAY }), day());
+    closed.h.capacity!.checkDayOnly.mockImplementation(dayPlacement([CLOSED]));
+    const f1 = await closed.h.service.confirm(T, R, closed.created.id);
+    expect(f1.actions[0].error).toContain('El día ya no es posible');
+    const busy = await setup(reschedule({ when: MONDAY }), day());
+    busy.h.capacity!.checkDayOnly.mockImplementation(
+      dayPlacement([OVERLOADED]),
+    );
+    const f2 = await busy.h.service.confirm(T, R, busy.created.id);
+    expect(f2.actions[0].error).toContain('El día se ha ocupado');
+    expect(closed.h.workSlots!.update).not.toHaveBeenCalled();
+    expect(busy.h.workSlots!.update).not.toHaveBeenCalled();
+  });
+
+  it('otro usuario movió la visita sin hora de día: FAILED («se ha movido»)', async () => {
+    const { h, created } = await setup(reschedule({ when: MONDAY }), day());
+    row(h).slots[0].scheduledDate = new Date('2026-12-08T00:00:00Z');
+    const failed = await h.service.confirm(T, R, created.id);
+    expect(failed.actions[0].error).toContain('se ha movido');
+    expect(h.workSlots!.update).not.toHaveBeenCalled();
+  });
+
+  it('otro usuario le dio hora a la visita: FAILED («se ha movido»)', async () => {
+    const { h, created } = await setup(reschedule({ when: MONDAY }), day());
+    row(h).slots[0].scheduledDate = null;
+    row(h).slots[0].startAt = new Date('2026-12-04T08:00:00Z');
+    const failed = await h.service.confirm(T, R, created.id);
+    expect(failed.actions[0].error).toContain('se ha movido');
+  });
+
+  it('día pasado al confirmar → FAILED', async () => {
+    const { h, created } = await setup(reschedule({ when: MONDAY }), day());
+    const applier = h.registry.get('RESCHEDULE_APPOINTMENT')!;
+    await expect(
+      applier.apply(
+        { tenantId: T, userId: R.userId, role: R.role, draftId: 'd' },
+        {
+          ...created.actions[0],
+          resolved: {
+            ...created.actions[0].resolved,
+            slot: {
+              ...(created.actions[0].resolved.slot as object),
+              scheduledDate: '2026-12-02',
+            },
+          },
+        } as any,
+      ),
+    ).rejects.toThrow('El día de la cita ya ha pasado');
+  });
+
+  it('el backlog (UNSCHEDULED sin fecha) no se confunde con «sin hora»', async () => {
+    const backlogSlot = {
+      ...SLOT,
+      startAt: null,
+      endAt: null,
+      scheduledDate: null,
+      status: 'UNSCHEDULED',
+    };
+    const { action } = await setup(reschedule(), {
+      rows: [appointment({ slots: [backlogSlot] })],
+    });
+    expect(action.resolved.visit).toMatchObject({
+      startAt: null,
+      scheduledDate: null,
+    });
+    expect(action.resolved.slot).toMatchObject({
+      startAt: '2026-12-07T08:00:00.000Z',
+    });
+  });
+});
+
+describe('ASSIGN_APPOINTMENT_MECHANIC y reactivar con citas de día sin hora', () => {
+  it('asignar: avisos del día con checkDayOnly (sin checkPlacements) y se aplica con update', async () => {
+    const h = buildHarness({ appointments: true, completion: assign('Luis') });
+    h.db.appointments.push(dayOnlyAppointment());
+    h.capacity!.checkDayOnly.mockImplementation(dayPlacement([ABSENT]));
+    const created = await h.service.create(T, R, { text: TEXT });
+    const a = created.actions[0];
+    expect(a.status).toBe('READY');
+    expect(a.warnings).toContain(ABSENT.message);
+    expect(a.resolved.acceptedConflicts).toEqual(['MECHANIC_ABSENT']);
+    expect(a.resolved.visit).toMatchObject({ scheduledDate: '2026-12-04' });
+    expect(h.capacity!.checkDayOnly).toHaveBeenCalledWith(T, [
+      expect.objectContaining({
+        slotId: 'slot-1',
+        date: '2026-12-04',
+        mechanicId: MECH_LUIS,
+      }),
+    ]);
+    expect(h.capacity!.checkPlacements).not.toHaveBeenCalled();
+    await h.service.confirm(T, R, created.id);
+    expect({ ...h.workSlots!.update.mock.calls[0][2] }).toEqual({
+      mechanicId: MECH_LUIS,
+    });
+  });
+
+  it('asignar: si el día se complica entre medias → FAILED', async () => {
+    const { h, created } = await setup(assign('Luis'), day());
+    h.capacity!.checkDayOnly.mockImplementation(dayPlacement([OVERLOADED]));
+    const failed = await h.service.confirm(T, R, created.id);
+    expect(failed.actions[0].error).toContain('ya no está libre ese día');
+    expect(h.workSlots!.update).not.toHaveBeenCalled();
+  });
+
+  it('reactivar una cita sin hora: avisos del día (taller cerrado) y se reactiva igualmente', async () => {
+    const h = buildHarness({
+      appointments: true,
+      completion: setStatus('SCHEDULED'),
+    });
+    h.db.appointments.push(
+      dayOnlyAppointment({
+        status: 'CANCELLED',
+        slots: [{ ...DAY_SLOT, status: 'CANCELLED' }],
+      }),
+    );
+    h.capacity!.checkDayOnly.mockImplementation(dayPlacement([CLOSED]));
+    const created = await h.service.create(T, R, { text: TEXT });
+    const a = created.actions[0];
+    expect(a.status).toBe('READY');
+    expect(a.warnings).toContain(CLOSED.message);
+    expect(h.capacity!.checkPlacements).not.toHaveBeenCalled();
+  });
+
+  it('añadir trabajos a una cita sin hora funciona y avisa de la duración de la visita', async () => {
+    const { action } = await setup(
+      addJobs([{ name: 'frenos', minutes: 30 }]),
+      day(),
+    );
+    expect(action.status).toBe('READY');
+    expect(action.warnings.join(' ')).toContain('La visita sigue durando');
+  });
+});
+
+describe('localizar citas sin hora', () => {
+  const targeted = (time: string | null, extra = {}) =>
+    llm({
+      type: 'RESCHEDULE_APPOINTMENT',
+      target: { day: { kind: 'TOMORROW' }, time },
+      when: MONDAY,
+      mechanicHint: null,
+      ...extra,
+    });
+
+  it('por día se encuentra; la etiqueta dice «sin hora» y nunca 00:00', async () => {
+    const { action } = await setup(targeted(null), day());
+    expect(action.resolved.appointmentId).toBe('apt-x');
+    const resolved = action.resolved as any;
+    expect(resolved.appointment.label).toBe(
+      'Viernes 4 de diciembre · sin hora · 1234 BCD · Cambio de aceite',
+    );
+    expect(resolved.appointment.label).not.toContain('00:00');
+  });
+
+  it('una hora dictada no casa sola con una cita sin hora: se ofrece con duda, nunca elegida', async () => {
+    const { action } = await setup(targeted('09:00'), day());
+    expect(action.status).toBe('NEEDS_INPUT');
+    expect(action.resolved.appointmentId).toBeNull();
+    expect(action.doubts[0]).toMatchObject({
+      field: 'appointmentId',
+      kind: 'MULTIPLE',
+    });
+    expect(action.doubts[0].options).toEqual([
+      {
+        id: 'apt-x',
+        label:
+          'Viernes 4 de diciembre · sin hora · 1234 BCD · Cambio de aceite',
+      },
+    ]);
+  });
+
+  it('si hay otra cita con esa hora, gana esa y la sin hora no entra', async () => {
+    const { action } = await setup(targeted('09:00'), {
+      rows: [
+        dayOnlyAppointment({ id: 'apt-day' }),
+        appointment({ id: 'apt-timed' }),
+      ],
+    });
+    expect(action.resolved.appointmentId).toBe('apt-timed');
+    expect(action.resolved.candidates).toEqual([]);
+  });
+
+  it('una sin hora y una con hora el mismo día: dos candidatas, cada una con su etiqueta', async () => {
+    const { action } = await setup(targeted(null), {
+      rows: [
+        dayOnlyAppointment({ id: 'apt-day' }),
+        appointment({ id: 'apt-timed' }),
+      ],
+    });
+    expect(action.doubts[0]).toMatchObject({ kind: 'MULTIPLE' });
+    const labels = action.doubts[0].options!.map((o) => o.label);
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('sin hora'),
+        expect.stringContaining('09:00'),
+      ]),
+    );
+    expect(labels.join()).not.toContain('00:00');
+  });
+});
+
+describe('PATCH scheduledDate (DTO)', () => {
+  it('acepta AAAA-MM-DD y rechaza otros formatos', async () => {
+    const { plainToInstance } = await import('class-transformer');
+    const { validate } = await import('class-validator');
+    const { ResolvedPatchDto } = await import('./dto/assistant.dto');
+    for (const [value, errors] of [
+      ['2026-12-09', 0],
+      ['2026-12-09T10:00:00Z', 1],
+      ['09/12/2026', 1],
+      ['mañana', 1],
+    ] as const)
+      expect(
+        (
+          await validate(
+            plainToInstance(ResolvedPatchDto, { scheduledDate: value }),
+          )
+        ).length,
+      ).toBe(errors);
   });
 });

@@ -17,7 +17,8 @@ import {
   AssistantApplierRegistry,
 } from './assistant-applier.registry';
 import { UpdateAppointmentDto } from '../appointments/dto/update-appointment.dto';
-import { splitConflicts } from './lib/appointment-slots';
+import { dbToDateOnly, todayInZone } from '../common/time/zoned-time';
+import { isValidDateOnly, splitConflicts } from './lib/appointment-slots';
 import {
   RECEIVED_REASON,
   SettableStatus,
@@ -41,6 +42,9 @@ const record = (v: unknown): Record<string, unknown> | null =>
     ? (v as Record<string, unknown>)
     : null;
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+/** Día `AAAA-MM-DD` de una visita sin hora, o null. */
+const dateOf = (v: { scheduledDate: Date | null }) =>
+  v.scheduledDate ? dbToDateOnly(v.scheduledDate) : null;
 
 interface CurrentAppointment {
   id: string;
@@ -117,6 +121,7 @@ export class AssistantExistingAppointmentApplier implements ActionApplier {
             label: true,
             startAt: true,
             endAt: true,
+            scheduledDate: true,
             durationMinutes: true,
             mechanicId: true,
             bayId: true,
@@ -159,6 +164,11 @@ export class AssistantExistingAppointmentApplier implements ActionApplier {
     }
   }
 
+  /** Zona del taller para ordenar las visitas y saber qué día es hoy. */
+  private timeZone(tenantId: string) {
+    return this.capacity.getTimeZone(tenantId);
+  }
+
   private assertOpen(current: CurrentAppointment) {
     if (current.status === 'CANCELLED' || current.status === 'NO_SHOW')
       throw new ConflictException(
@@ -177,7 +187,10 @@ export class AssistantExistingAppointmentApplier implements ActionApplier {
         'La visita de la cita ha cambiado: vuelve a resolverla',
       );
     if (isStarted(visit)) throw new ConflictException(VISIT_STARTED_REASON);
-    if ((was.startAt ?? null) !== iso(visit.startAt))
+    if (
+      (was.startAt ?? null) !== iso(visit.startAt) ||
+      (was.scheduledDate ?? null) !== dateOf(visit)
+    )
       throw new ConflictException(
         'La visita de la cita se ha movido desde que se dictó: vuelve a resolverla',
       );
@@ -233,21 +246,34 @@ export class AssistantExistingAppointmentApplier implements ActionApplier {
     current: CurrentAppointment,
   ) {
     const slot = record(r.slot);
+    // Sin hora: `startAt` nulo y `scheduledDate` con el día (D-215).
+    const scheduledDate =
+      slot && !slot.startAt ? text(slot.scheduledDate) : null;
     const startAt = new Date(String(slot?.startAt ?? ''));
-    if (!slot || Number.isNaN(startAt.getTime()))
+    if (!slot || (!scheduledDate && Number.isNaN(startAt.getTime())))
       throw new BadRequestException('Falta elegir el hueco de la cita');
+    if (scheduledDate && !isValidDateOnly(scheduledDate))
+      throw new BadRequestException('El día de la cita no es válido');
+    if (scheduledDate && text(slot.bayId))
+      throw new BadRequestException(
+        'Una cita de día sin hora no lleva elevador',
+      );
     const mechanicId = text(slot.mechanicId);
     const bayId = text(slot.bayId);
-    const visit = mainVisit(current.slots);
+    const timeZone = await this.timeZone(ctx.tenantId);
+    const visit = mainVisit(current.slots, timeZone);
     const result = (v: VisitSlot) => ({
       appointmentId: current.id,
       workSlotId: v.id,
-      startAt: startAt.toISOString(),
+      startAt: scheduledDate ? null : startAt.toISOString(),
+      ...(scheduledDate ? { scheduledDate } : {}),
     });
-    // Ya está ahí (respuesta perdida o la movió otro usuario a esa misma hora).
+    // Ya está ahí (respuesta perdida o la movió otro usuario a esa misma hora o ese día).
     if (
-      visit?.startAt &&
-      visit.startAt.getTime() === startAt.getTime() &&
+      visit &&
+      (scheduledDate
+        ? !visit.startAt && dateOf(visit) === scheduledDate
+        : visit.startAt?.getTime() === startAt.getTime()) &&
       (visit.mechanicId ?? null) === mechanicId &&
       (current.status === 'SCHEDULED' || current.status === 'CONFIRMED')
     )
@@ -256,47 +282,77 @@ export class AssistantExistingAppointmentApplier implements ActionApplier {
     this.assertUnchanged(r, current);
     this.assertOpen(current);
     const main = this.assertSameVisit(r, visit);
-    if (startAt.getTime() <= Date.now())
+    if (
+      scheduledDate
+        ? scheduledDate < todayInZone(timeZone)
+        : startAt.getTime() <= Date.now()
+    )
       throw new ConflictException(
-        'La hora de la cita ya ha pasado: busca otro hueco',
+        scheduledDate
+          ? 'El día de la cita ya ha pasado: elige otro día'
+          : 'La hora de la cita ya ha pasado: busca otro hueco',
       );
     await this.verifyResources(ctx.tenantId, mechanicId, bayId);
 
-    const { items } = await this.capacity.checkPlacements(
-      ctx.tenantId,
-      [
-        {
-          key: 'cita',
-          slotId: main.id,
-          startAt,
-          durationMinutes: Math.max(MIN_SLOT_MINUTES, main.durationMinutes),
-          mechanicId,
-          bayId,
-          requiresBay: main.requiresBay,
-          label: main.label,
-        },
-      ],
-      { excludeSlotIds: [main.id] },
-    );
-    const { blocking, warnings } = splitConflicts(items[0]?.conflicts ?? []);
+    const conflicts = scheduledDate
+      ? ((
+          await this.capacity.checkDayOnly(ctx.tenantId, [
+            {
+              key: 'cita',
+              slotId: main.id,
+              date: scheduledDate,
+              durationMinutes: Math.max(MIN_SLOT_MINUTES, main.durationMinutes),
+              mechanicId,
+              label: main.label,
+            },
+          ])
+        ).items[0]?.conflicts ?? [])
+      : ((
+          await this.capacity.checkPlacements(
+            ctx.tenantId,
+            [
+              {
+                key: 'cita',
+                slotId: main.id,
+                startAt,
+                durationMinutes: Math.max(
+                  MIN_SLOT_MINUTES,
+                  main.durationMinutes,
+                ),
+                mechanicId,
+                bayId,
+                requiresBay: main.requiresBay,
+                label: main.label,
+              },
+            ],
+            { excludeSlotIds: [main.id] },
+          )
+        ).items[0]?.conflicts ?? []);
+    const { blocking, warnings } = splitConflicts(conflicts);
+    const what = scheduledDate ? 'El día' : 'El hueco';
     if (blocking.length > 0)
       throw new ConflictException(
-        `El hueco ya no es posible: ${blocking[0].message}`,
+        `${what} ya no es posible: ${blocking[0].message}`,
       );
     const accepted = Array.isArray(r.acceptedConflicts)
       ? (r.acceptedConflicts as unknown[])
       : [];
     const fresh = warnings.find((c) => !accepted.includes(c.code));
     if (fresh)
-      throw new ConflictException(`El hueco se ha ocupado: ${fresh.message}`);
+      throw new ConflictException(`${what} se ha ocupado: ${fresh.message}`);
 
+    // Dar hora (`startAt`) borra el día; quitarla (`scheduledDate`) borra hora y elevador.
     await this.workSlots.update(
       ctx.tenantId,
       main.id,
       Object.assign(new UpdateWorkSlotDto(), {
-        startAt: startAt.toISOString(),
+        ...(scheduledDate
+          ? { scheduledDate }
+          : {
+              startAt: startAt.toISOString(),
+              ...(bayId !== (main.bayId ?? null) ? { bayId } : {}),
+            }),
         ...(mechanicId !== (main.mechanicId ?? null) ? { mechanicId } : {}),
-        ...(bayId !== (main.bayId ?? null) ? { bayId } : {}),
       }),
     );
     return result(main);
@@ -311,7 +367,7 @@ export class AssistantExistingAppointmentApplier implements ActionApplier {
   ) {
     const mechanicId = text(r.mechanicId);
     if (!mechanicId) throw new BadRequestException('Falta elegir el mecánico');
-    const visit = mainVisit(current.slots);
+    const visit = mainVisit(current.slots, await this.timeZone(ctx.tenantId));
     const result = (v: VisitSlot) => ({
       appointmentId: current.id,
       workSlotId: v.id,
@@ -358,6 +414,28 @@ export class AssistantExistingAppointmentApplier implements ActionApplier {
       if (fresh)
         throw new ConflictException(
           `El mecánico ya no está libre a esa hora: ${fresh.message}`,
+        );
+    } else if (main.scheduledDate) {
+      // Visita sin hora: solo el día (cerrado, completo, mecánico ausente).
+      const { items } = await this.capacity.checkDayOnly(ctx.tenantId, [
+        {
+          key: 'cita',
+          slotId: main.id,
+          date: dbToDateOnly(main.scheduledDate),
+          durationMinutes: Math.max(MIN_SLOT_MINUTES, main.durationMinutes),
+          mechanicId,
+          label: main.label,
+        },
+      ]);
+      const accepted = Array.isArray(r.acceptedConflicts)
+        ? (r.acceptedConflicts as unknown[])
+        : [];
+      const fresh = (items[0]?.conflicts ?? []).find(
+        (c) => !c.info && !accepted.includes(c.code),
+      );
+      if (fresh)
+        throw new ConflictException(
+          `El mecánico ya no está libre ese día: ${fresh.message}`,
         );
     }
     await this.workSlots.update(

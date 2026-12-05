@@ -1,4 +1,5 @@
 import {
+  appointmentLabel,
   asSettableStatus,
   matchesTargetTime,
   parseSpokenTarget,
@@ -95,5 +96,47 @@ describe('targetDateRange / matchesTargetTime / estados', () => {
       4,
     ])
       expect(asSettableStatus(bad)).toBeNull();
+  });
+});
+
+describe('appointmentLabel', () => {
+  const base = {
+    timeZone: TZ,
+    plate: '1234BCD',
+    title: 'Cambio de aceite',
+    status: 'SCHEDULED',
+  };
+
+  it('con hora: día y hora locales', () => {
+    expect(
+      appointmentLabel({
+        ...base,
+        startAt: new Date('2026-12-10T09:00:00Z'),
+      }),
+    ).toBe('Jueves 10 de diciembre, 10:00 · 1234 BCD · Cambio de aceite');
+  });
+
+  it('sin hora: «sin hora», nunca 00:00', () => {
+    const label = appointmentLabel({
+      ...base,
+      // las 00:00 locales del 11-dic: así guarda la cita sin hora su `startAt`
+      startAt: new Date('2026-12-10T23:00:00Z'),
+      scheduledDate: '2026-12-11',
+    });
+    expect(label).toBe(
+      'Viernes 11 de diciembre · sin hora · 1234 BCD · Cambio de aceite',
+    );
+    expect(label).not.toContain('00:00');
+  });
+
+  it('anulada o no presentada lo dice al final', () => {
+    expect(
+      appointmentLabel({
+        ...base,
+        status: 'CANCELLED',
+        startAt: new Date('2026-12-10T23:00:00Z'),
+        scheduledDate: '2026-12-11',
+      }),
+    ).toMatch(/sin hora · 1234 BCD · Cambio de aceite \(anulada\)$/);
   });
 });

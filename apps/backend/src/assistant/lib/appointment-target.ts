@@ -3,6 +3,7 @@ import {
   minutesToHhmm,
   utcToZoned,
 } from '../../common/time/zoned-time';
+import { capitalize, longDayLabel } from './appointment-slots';
 import { AssistantActionType } from './assistant.types';
 import { formatPlate } from './spoken-plate';
 import {
@@ -151,24 +152,33 @@ const STATUS_TAG: Record<string, string> = {
   NO_SHOW: 'no se presentó',
 };
 
-/** "Jueves 10 de diciembre, 10:00 · 1234 BCD · Cambio de aceite (anulada)". */
+/**
+ * "Jueves 10 de diciembre, 10:00 · 1234 BCD · Cambio de aceite (anulada)". Una cita de día sin
+ * hora (`scheduledDate`) dice "Viernes 11 de diciembre · sin hora · …": nunca "00:00".
+ */
 export function appointmentLabel(p: {
   startAt: Date;
+  /** `AAAA-MM-DD` si la cita es de día sin hora. */
+  scheduledDate?: string | null;
   timeZone: string;
   plate: string | null;
   title: string;
   status: string;
 }): string {
-  const day = new Intl.DateTimeFormat('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: p.timeZone,
-  })
-    .format(p.startAt)
-    .replace(',', '');
-  const time = minutesToHhmm(utcToZoned(p.startAt, p.timeZone).minutes);
-  const head = `${day[0].toUpperCase()}${day.slice(1)}, ${time}`;
+  const head = p.scheduledDate
+    ? `${capitalize(longDayLabel(p.scheduledDate, p.timeZone))} · sin hora`
+    : (() => {
+        const day = new Intl.DateTimeFormat('es-ES', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          timeZone: p.timeZone,
+        })
+          .format(p.startAt)
+          .replace(',', '');
+        const time = minutesToHhmm(utcToZoned(p.startAt, p.timeZone).minutes);
+        return `${capitalize(day)}, ${time}`;
+      })();
   const tag = STATUS_TAG[p.status];
   const title = p.title.length > 60 ? `${p.title.slice(0, 59)}…` : p.title;
   return [head, p.plate ? formatPlate(p.plate) : null, title]

@@ -1,4 +1,4 @@
-import { stripAccents } from '../../estimations/lib/job-text';
+import { PHONE_TOKEN, stripAccents } from '../../estimations/lib/job-text';
 
 /**
  * Teléfonos dictados ("seiscientos doce treinta y cuatro cincuenta y seis setenta y ocho",
@@ -229,4 +229,39 @@ export function replaceSpokenPhones(text: string): string {
     out = out.slice(0, edit.start) + edit.value + out.slice(edit.end);
   }
   return out;
+}
+
+export interface LocatedPhone {
+  /** Posición en el texto original. */
+  start: number;
+  end: number;
+  /** Solo las cifras, con el prefijo si lo hay (`600123456`, `34600123456`). */
+  digits: string;
+}
+
+/**
+ * Dónde hay un teléfono en el texto original: el dictado con palabras (las mismas dos lecturas
+ * que `replaceSpokenPhones`) y el escrito con cifras, como lo detecta la tokenización. No altera
+ * `replaceSpokenPhones`.
+ */
+export function locatePhones(text: string): LocatedPhone[] {
+  if (!text) return [];
+  let spoken = findPhones(text, false);
+  if (spoken.length === 0) spoken = findPhones(text, true);
+  const found: LocatedPhone[] = spoken.map((e) => ({
+    start: e.start,
+    end: e.end,
+    digits: e.value.replace(/\D/g, ''),
+  }));
+  for (const m of text.matchAll(new RegExp(PHONE_TOKEN.source, 'g'))) {
+    const tail = /[\s.\-()]*$/.exec(m[0])?.[0] ?? '';
+    const raw = m[0].slice(0, m[0].length - tail.length);
+    const start = m.index;
+    const end = start + raw.length;
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length < 9) continue;
+    if (found.some((f) => f.start < end && start < f.end)) continue;
+    found.push({ start, end, digits });
+  }
+  return found.sort((a, b) => a.start - b.start);
 }

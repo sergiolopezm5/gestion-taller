@@ -8,11 +8,12 @@
 
 - Épica E-02 (asistente de voz) **hecha** (D-090; T-0017 a T-0025 y T-0020, D-092 a D-183). Pendiente del usuario: prueba con IA real y en móvil (guion F en `work/F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/log.md`), que exige HTTPS en el VPS (`deployment-vps.md` §10).
 - Épica E-03 (citas de día sin hora) **hecha** (D-199 a D-215; T-0030 backend y ADR 0007, T-0031 frontend, T-0032 asistente). Pendiente del usuario: recorrido manual de T-0031 y T-0032 en Docker local y prueba de voz con IA real. Commits y merge de T-0032 en su rama, a cargo del usuario.
+- T-0027 (F-VOICE, datos extraídos): a **hecha** (D-225 a D-230, sin commit); b (`prompt-02.md`) preparada y desbloqueada.
 - Épica E-01 (F-PLATFORM) en pausa tras T-0007: T-0003 a T-0007, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel, planes y licencia firmada, cadena de releases). Siguiente: T-0014 (límites y caducidad, borrador). T-0015 (catálogo de versiones) ya tiene sus dependencias; T-0016 (scripts de tenant en imagen), nueva, borrador
 
 ## Siguiente (por orden)
 
-0. Usuario: desplegar v0.4.1 y probar en iPhone (Chrome) el aviso y el panel (pendiente de T-0028). Después, T-0027a (`/ejecutar T-0027`)
+0. Usuario: desplegar v0.4.1 y probar en iPhone (Chrome) el aviso y el panel (pendiente de T-0028)
 0b. T-0029 en `dev` (publicar con la próxima versión). Riesgo: marca fuera de `CAR_BRANDS` (p. ej. Lancia) se pierde sin aviso (`estimations/lib/job-text.ts`)
 0c. Usuario: recorrido manual de E-03 en Docker local (calendario, jornada, TV y asistente con voz)
 1. Usuario: activar TLS en el VPS (`deployment-vps.md` §10, staging y redirect off primero) y probar el asistente en móvil y con IA real (guion F de T-0020). E-02 cerrada en código
@@ -20,7 +21,8 @@
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 2c. Bug fuera de E-02 (P2, borrador): T-0026, RECEPTIONIST y ADMINISTRATION no leen clientes ni vehículos (`/nuevo-prompt T-0026`).
 2d. Propuestas de backend para E-02 (sin carpeta; `/nuevo-prompt` cuando toque): buscador de citas para el asistente (`appointmentId` sin candidatas) y `lookup` de artículos del inventario para el asistente (R y AD, hoy «pendiente de pedir»).
-2e. T-0027a (backend, `entities` con posición) y T-0027b (frase con badges editables y «Parar dictado» que interpreta solo) preparadas (D-221 a D-224); van tras mergear T-0028: `/ejecutar T-0027` dos veces, a y luego b (`prompt-02.md`)
+2e. T-0027b desbloqueada (T-0027a hecha, D-225 a D-230): frase con badges editables y «Parar dictado» que interpreta solo (D-221 a D-224). `/ejecutar T-0027` con `prompt-02.md`
+2f. Bug previo a T-0027 (P2, sin carpeta; `/nuevo-prompt` cuando toque): un número suelto de 4 cifras («Peugeot 308 de 2015») se toma como `digitsHint` y bloquea ADD_MATERIAL aunque haya OT de contexto
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
 4. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
 5. Deuda de lint: el script `lint` del backend lleva `--fix` y reescribe ~130 ficheros ajenos (T-0028 los revirtió; propuesta: `chore` que separe `lint` y `lint:fix`); `pnpm lint` ya falla antes de T-0007 (17 errores); `capacity.service.spec` depende de la fecha; suites customers, vehicles y tenant-isolation fallan en `main` (ajenas a E-02); arreglar también los errores preexistentes del frontend (16, react-hooks/set-state-in-effect)
@@ -39,7 +41,7 @@
 | Área | Estado |
 |---|---|
 | Seguridad | 1 P0 (SEC-02), 5 P1 abiertos (SEC-06 parcial, T-0021); SEC-09 P2 abierta (previa a E-02, decidir en `/release-check`); SEC-15…21 de diseño sin implementar salvo SEC-20; E-02 cerrada con SEC-26 a SEC-35 cerradas o aceptadas (`architecture/security.md`) |
-| Tests back | T-0033: `work-orders` y `dashboard` 104 ✅; T-0032: `assistant`, `appointments` y `work-slots` 1883 ✅; suite completa: 21 fallos previos en 6 suites, idénticos en `dev` (customers, vehicles, capacity por fecha, security/tenant-isolation) |
+| Tests back | T-0027a: `assistant`, `ai`, `estimations` 2083 ✅ (55 suites); T-0033: `work-orders` y `dashboard` 104 ✅; T-0032: `assistant`, `appointments` y `work-slots` 1883 ✅; suite completa: 21 fallos previos en 6 suites, idénticos en `dev` (customers, vehicles, capacity por fecha, security/tenant-isolation) |
 | Tests front | platform-web: 113 (T-0006); apps/frontend: Vitest 67 (T-0033; 61 en T-0032, lógica pura, TZ Madrid) + `server.cjs` node:test 3 (T-0011) |
 | CI | solo `release.yml` (T-0007, manual, runner self-hosted): sin probar contra GitHub real; no hay CI por push ni PR |
 | Deuda UI | 372 colores de paleta, 31 tablas nativas (`architecture/design-system.md`) |
@@ -47,6 +49,7 @@
 
 ## Últimas entregas
 
+- 2026-12-05 · T-0027a (feat, F-VOICE) · backend de datos extraídos: cada acción del borrador devuelve `entities` con la posición de cada dato en la frase (dichos y deducidos), calculada en el servidor; base de los badges de T-0027b. Verificado: build ✅; jest 2083 ✅ en `assistant`, `ai`, `estimations` (249 nuevos); QA LISTO; security APTO con 4 P3 corregidos; Docker local ✅; `generate --check` ✅. D-225 a D-230. Pendiente: prueba con sesión y frase real (usuario) y commit (usuario); riesgos en `work/F5-features/T-0027-asistente-datos-extraidos/log.md`
 - 2026-12-05 · T-0033 (feat, F5) · alerta por tiempo en estado: límite por estado en «Columnas del tablero» (5 min a 60 días); al superarlo, la OT se marca, sube primera en su columna (cabecera «N con alerta») y sale en el widget `workflow-alerts` de Inicio. Verificado: build back y front ✅; jest 104 ✅ en `work-orders` y `dashboard`; Vitest 67 ✅; Docker local ✅; `generate --check` ✅. D-218 a D-220. Pendiente: commit y merge (usuario); fuera de alcance (Hoy, TV, asistente) y riesgos en `work/F5-features/T-0033-alerta-tiempo-en-estado/log.md`
 - 2026-12-05 · T-0032 (feat, E-03) · asistente con la cita de día sin hora: «cita el viernes» la crea sin hora (con hasta 3 huecos del día como alternativa); la tarjeta cambia entre sin hora y hueco; «pásala a las 10» da hora a una cita sin hora. Verificado: build back y front ✅; jest 1883 ✅ en `assistant`, `appointments` y `work-slots`; Vitest 61 ✅; Docker local ✅; `generate --check` ✅. D-212 a D-215. Pendiente: prueba manual con voz (usuario), commit (usuario) y riesgos en `work/F5-features/E-03-citas-dia-sin-hora/T-0032-asistente-cita-sin-hora/log.md`
 - 2026-12-05 · T-0031 (feat, E-03) · frontend de la cita de día sin hora: casilla «Sin hora» por visita, franja «Día» del calendario (arrastres que dan y quitan hora, menú, «Buscar hueco ese día»), hoja y agenda móvil, carga «sin hora», jornada/TV/dashboard/OT sin «00:00»; Vitest con 46 tests. Verificado: build ✅; test ✅; lint sin errores nuevos; generate --check ✅. D-207 a D-210. Pendiente: recorrido manual (usuario) y commit (usuario)

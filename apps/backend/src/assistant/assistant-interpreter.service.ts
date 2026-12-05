@@ -7,8 +7,10 @@ import { tokenizePersonalData } from '../estimations/lib/job-text';
 import { AssistantSettingsService } from './assistant-settings.service';
 import {
   ParsedAssistantAction,
+  ParsedJob,
   parseAssistantActions,
 } from './lib/assistant-actions.parser';
+import { locateSpans } from './lib/assistant-entities';
 import {
   ASSISTANT_SYSTEM_PROMPT,
   PriorActionHint,
@@ -31,12 +33,15 @@ import {
 
 /** Tiempo máximo de espera de la IA (spec: 20 s). */
 const LLM_TIMEOUT_MS = 20_000;
-const LLM_MAX_OUTPUT_TOKENS = 1024;
+/** Margen para los `quote` opcionales de T-0027a (antes 1024). */
+const LLM_MAX_OUTPUT_TOKENS = 1536;
 
 /** Acción interpretada, todavía sin resolver contra la BD. `input` es lo que se guarda en el borrador. */
 export interface InterpretedAction {
   type: AssistantActionType;
   input: Record<string, unknown>;
+  /** Posición `[start, end)` de cada dato dicho en la frase original (T-0027a); se guarda en la acción. */
+  spans?: Record<string, [number, number]>;
 }
 
 export interface Interpretation {
@@ -72,6 +77,13 @@ function failureNotice(error: unknown): string {
       ? (FAILURE_NOTICE[error.kind] ?? 'No se pudo usar la IA del taller')
       : 'No se pudo usar la IA del taller';
   return `${reason}. Puedes editar el texto y volver a intentarlo.`;
+}
+
+/** El `quote` solo localiza: no se guarda con el trabajo. */
+function withoutQuote(job: ParsedJob): ParsedJob {
+  const copy = { ...job };
+  delete copy.quote;
+  return copy;
 }
 
 function describe(action: ParsedAssistantAction): string {
@@ -135,15 +147,19 @@ export class AssistantInterpreterService {
   ): Promise<Interpretation> {
     const clock = parseClockCommand(text);
     if (clock.action) {
+      const input = {
+        plateHint: clock.action.plateHint,
+        digitsHint: clock.action.digitsHint,
+        jobHint: clock.action.jobHint,
+      };
       return {
         actions: [
           {
             type: clock.action.type,
-            input: {
-              plateHint: clock.action.plateHint,
-              digitsHint: clock.action.digitsHint,
-              jobHint: clock.action.jobHint,
-            },
+            input,
+            spans: this.safeSpans(() =>
+              locateSpans(text, { type: clock.action.type, input }),
+            ),
           },
         ],
         notUnderstood: [],
@@ -228,7 +244,7 @@ export class AssistantInterpreterService {
         : spoken.plate;
     const digits = plate ? null : spoken.digits;
     const actions = kept.map((a) =>
-      this.toInterpreted(a, plate, digits, rawPlate),
+      this.toInterpreted(a, plate, digits, rawPlate, text),
     );
 
     return {
@@ -240,23 +256,57 @@ export class AssistantInterpreterService {
     };
   }
 
+  /**
+   * Los `quote` del LLM solo sirven para localizar el dato en la frase: se usan aquí y no pasan a
+   * `input` (que se guarda, llega a los resolutores y alimenta «volver a hablar»).
+   */
   private toInterpreted(
     action: ParsedAssistantAction,
     plateHint: string | null,
     digitsHint: string | null,
-    plateText: string | null = null,
+    plateText: string | null,
+    transcript: string,
   ): InterpretedAction {
-    const { type, ...fields } = action;
+    const { type, quotes, ...fields } = action;
+    const parsedJobs: ParsedJob[] =
+      'jobs' in fields && Array.isArray(fields.jobs) ? fields.jobs : [];
+    const input: Record<string, unknown> = {
+      plateHint,
+      digitsHint,
+      ...(plateText ? { plateText: plateText.replace(/-/g, ' ').trim() } : {}),
+      ...fields,
+      ...('jobs' in fields ? { jobs: parsedJobs.map(withoutQuote) } : {}),
+    };
     return {
       type,
-      input: {
-        plateHint,
-        digitsHint,
-        ...(plateText
-          ? { plateText: plateText.replace(/-/g, ' ').trim() }
-          : {}),
-        ...fields,
-      },
+      input,
+      spans: this.safeSpans(() =>
+        locateSpans(
+          transcript,
+          { type, input },
+          {
+            ...quotes,
+            jobs: parsedJobs.map((job) => job.quote ?? null),
+          },
+        ),
+      ),
     };
+  }
+
+  /**
+   * Localizar es un extra: si falla, el borrador se crea igual con todos los datos `INFERRED`.
+   * En el log, solo el tipo de error (nunca la frase).
+   */
+  private safeSpans(
+    run: () => Record<string, [number, number]>,
+  ): Record<string, [number, number]> {
+    try {
+      return run();
+    } catch (error) {
+      this.logger.warn(
+        `No se pudieron localizar los datos en la frase (${error instanceof Error ? error.name : 'error'})`,
+      );
+      return {};
+    }
   }
 }

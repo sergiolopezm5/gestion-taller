@@ -113,8 +113,8 @@ const phoneKey = (value: string) => value.replace(/[\s.\-()]/g, '');
  * teléfonos con separadores espacio, punto, guion o paréntesis ("600.123.456", "(600) 12 34 56",
  * "+34 600-12-34-56") y DNI/NIE ("12345678Z", "X1234567L", con espacio o guion).
  */
-const PHONE_TOKEN = /(?:\+?\(?\d[\s.\-()]{0,2}){9,}/g;
-const DNI_TOKEN = /\b(?:\d{8}|[XYZ][\s-]?\d{7})[\s-]?[A-Z]\b/gi;
+export const PHONE_TOKEN = /(?:\+?\(?\d[\s.\-()]{0,2}){9,}/g;
+export const DNI_TOKEN = /\b(?:\d{8}|[XYZ][\s-]?\d{7})[\s-]?[A-Z]\b/gi;
 
 /**
  * Sustituye matrículas, teléfonos, DNI/NIE y correos por marcadores numerados

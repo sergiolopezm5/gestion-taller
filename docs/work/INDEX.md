@@ -25,7 +25,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0029 | 2026-12-04 | F5 | — | feature | P2 | Vehículo temporal con marca y modelo opcionales (selector, citas, órdenes y asistente) | hecho | `F5-features/T-0029-vehiculo-temporal-marca-modelo/` |
 | T-0028 | 2026-12-04 | F5 | — | bug | P1 | Hotfix: asistente con la IA caída o saturada (reintento y aviso), 1 h por defecto si falla la estimación, tarjeta tapada en móvil y cierre con aviso | hecho | `F5-features/T-0028-hotfix-asistente-ia-no-disponible/` |
 | T-0027b | 2026-12-05 | F5 | — | feature | P2 | Frontend: frase con badges, datos editables y «Parar dictado» que interpreta solo | preparado | `F5-features/T-0027-asistente-datos-extraidos/` (prompt-02) |
-| T-0027a | 2026-12-04 | F5 | — | feature | P2 | Backend: datos extraídos de la frase con su posición (`entities`) | preparado | `F5-features/T-0027-asistente-datos-extraidos/` |
+| T-0027a | 2026-12-04 | F5 | — | feature | P2 | Backend: datos extraídos de la frase con su posición (`entities`) | hecho | `F5-features/T-0027-asistente-datos-extraidos/` |
 | T-0026 | 2026-12-02 | F5 | — | bug | P2 | Los roles RECEPTIONIST y ADMINISTRATION no pueden leer clientes ni vehículos | borrador | `F5-features/T-0026-bug-lectura-clientes-vehiculos/` |
 | T-0025 | 2026-12-02 | F5 | E-02 | feature | P2 | Frontend: tarjetas de cita (crear, mover, estado, trabajos y mecánico) | hecho | `F5-features/E-02-asistente-voz/T-0025-frontend-tarjetas-cita/` |
 | T-0024 | 2026-12-02 | F5 | E-02 | feature | P2 | Backend: acciones sobre citas existentes (mover, estado, trabajos, mecánico) | hecho | `F5-features/E-02-asistente-voz/T-0024-backend-acciones-citas/` |

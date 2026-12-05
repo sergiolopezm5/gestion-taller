@@ -137,6 +137,29 @@ export function matchMechanics<T extends { name: string }>(
 export const capitalize = (value: string) =>
   value ? value[0].toUpperCase() + value.slice(1) : value;
 
+/** Día de un instante en la zona del taller: "jueves 10 de diciembre". */
+export function slotDayLabel(startAt: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone,
+  })
+    .format(startAt)
+    .replace(',', '');
+}
+
+/** Tramo horario de un hueco en la zona del taller: "10:00–10:30". */
+export function slotTimeLabel(
+  startAt: Date,
+  endAt: Date,
+  timeZone: string,
+): string {
+  const from = minutesToHhmm(utcToZoned(startAt, timeZone).minutes);
+  const to = minutesToHhmm(utcToZoned(endAt, timeZone).minutes);
+  return `${from}–${to}`;
+}
+
 /** "jueves 10 de diciembre, 10:00–10:30 · Juan · Elevador 1". */
 export function slotLabel(
   startAt: Date,
@@ -145,17 +168,11 @@ export function slotLabel(
   mechanicName: string | null,
   bayName: string | null,
 ): string {
-  const day = new Intl.DateTimeFormat('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone,
-  })
-    .format(startAt)
-    .replace(',', '');
-  const from = minutesToHhmm(utcToZoned(startAt, timeZone).minutes);
-  const to = minutesToHhmm(utcToZoned(endAt, timeZone).minutes);
-  return [`${day}, ${from}–${to}`, mechanicName, bayName]
+  return [
+    `${slotDayLabel(startAt, timeZone)}, ${slotTimeLabel(startAt, endAt, timeZone)}`,
+    mechanicName,
+    bayName,
+  ]
     .filter(Boolean)
     .join(' · ');
 }

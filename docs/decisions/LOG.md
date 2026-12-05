@@ -8,6 +8,8 @@ Toda decisión que condiciona trabajo futuro (producto, diseño, arquitectura, s
 
 | ID | Fecha | Área | Decisión | Por qué | Origen | ADR |
 |---|---|---|---|---|---|---|
+| D-217 | 2026-12-05 | producto | El tiempo en estado de la alerta **no se pausa** por esperas (piezas, aprobación): corre desde que la OT entra en el estado | Simple y predecible; el límite ya es configurable por estado | T-0033 | — |
+| D-216 | 2026-12-05 | producto | **Alerta por tiempo en estado**: límite configurable por estado en los ajustes de cada estado; al superarlo la OT se marca en el tablero y la lista, sube a la primera de su columna y sale en el panel de Inicio. Sin notificaciones fuera de pantalla. Estados finales sin alerta | El tiempo en estado ya existe (`statusChangedAt`); falta el límite y la alerta | T-0033 | — |
 | D-215 | 2026-12-05 | arquitectura | «Sin hora» es una opción más de la duda `slot` (CHOICE), con id sintético `AAAA-MM-DD\|mecánico\|` sin elevador | Cambiar entre sin hora y un hueco usa el mismo PATCH `slotId` de D-161, sin campos nuevos en el borrador | T-0032 | — |
 | D-214 | 2026-12-05 | producto | Decir «sin hora» explícitamente equivale a decir solo el día. La tarjeta tiene la casilla «Sin hora» en «Otra hora» (PATCH `scheduledDate`) | Se puede pasar a sin hora cualquier día aunque se dictara una hora, igual que en el formulario de T-0031 | T-0032 | — |
 | D-213 | 2026-12-05 | producto | «Pásala a las 10» sin decir día es a esa hora del día de la cita si esta es sin hora (salvo si su día ya pasó). Con las citas con hora sigue siendo hoy | Una cita sin hora ya tiene día y dar hora es lo natural; no se cambia el comportamiento de las citas con hora | T-0032 | — |

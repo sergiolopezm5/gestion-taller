@@ -15,6 +15,7 @@
 0. Usuario: aprobar el merge de T-0028 (`/cerrar-tarea` o a mano), tag v0.4.1, desplegar y probar en iPhone (Chrome) el aviso y el panel (pendiente de T-0028)
 0b. T-0029 en `dev` (publicar con la próxima versión). Riesgo: marca fuera de `CAR_BRANDS` (p. ej. Lancia) se pierde sin aviso (`estimations/lib/job-text.ts`)
 0c. Usuario: recorrido manual de E-03 en Docker local (calendario, jornada, TV y asistente con voz)
+0d. T-0033 (preparada): alerta por tiempo en estado de la OT con límite configurable por estado (`/ejecutar T-0033`)
 1. Usuario: activar TLS en el VPS (`deployment-vps.md` §10, staging y redirect off primero) y probar el asistente en móvil y con IA real (guion F de T-0020). E-02 cerrada en código
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Info } from 'lucide-react'
+import { Clock, Info } from 'lucide-react'
 import {
   TONE_CLASSES,
   WORK_ORDER_STATUS_HINTS,
@@ -14,6 +14,8 @@ import type {
   WorkflowCardPrefs,
   WorkflowColumn,
 } from '@/features/workflow/model/types'
+import { countAlerts } from '@/shared/lib/status-alert'
+import { StatusBadge } from '@/shared/ui/status-badge'
 import { KanbanBoard } from '@/shared/ui/kanban/kanban-board'
 import { KanbanCard } from '@/shared/ui/kanban/kanban-card'
 import { KanbanColumn } from '@/shared/ui/kanban/kanban-column'
@@ -82,6 +84,7 @@ export function WorkflowBoardView({
         renderOverlayCard={(item) => <WorkOrderWorkflowCard card={item} prefs={prefs} isOverlay now={now} />}
         renderColumn={({ column, items: columnItems }) => {
           const tone = TONE_CLASSES[WORK_ORDER_STATUS_TONES[column.mappedStatus]]
+          const alertCount = countAlerts(columnItems, now)
           return (
             <KanbanColumn
               key={column.id}
@@ -97,9 +100,16 @@ export function WorkflowBoardView({
                       <span className="sr-only">{WORK_ORDER_STATUS_HINTS[column.mappedStatus]}</span>
                     </span>
                   </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                  {alertCount > 0 ? (
+                    <StatusBadge tone="warning" icon={<Clock aria-hidden="true" />} className="py-0.5">
+                      {alertCount} con alerta
+                    </StatusBadge>
+                  ) : null}
                   <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full border bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">
                     {columnItems.length}
                   </span>
+                  </div>
                 </div>
               }
             >

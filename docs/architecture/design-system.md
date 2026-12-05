@@ -46,7 +46,7 @@ Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg
 
 ## Componentes que faltan (crear antes de migrar)
 
-`StatusBadge` (tonos neutral/info/success/warning/danger sobre tokens) · `DataList` (tarjetas móvil / tabla escritorio) · `FormField` (Label + control + error) · `SectionHeader` · escala tipográfica (`text-2xs`).
+`StatusBadge` hecho en `shared/ui/status-badge.tsx` (T-0033; tonos neutral/info/success/warning/danger sobre tokens). Faltan: `DataList` (tarjetas móvil / tabla escritorio) · `FormField` (Label + control + error) · `SectionHeader` · escala tipográfica (`text-2xs`).
 
 ## Deuda medida (2026-11-23) — reducir, nunca aumentar
 

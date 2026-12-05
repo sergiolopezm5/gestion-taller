@@ -28,6 +28,8 @@ export type DashboardWidgetDefinition = {
   dataKey: string;
   refreshIntervalMs?: number;
   actions: DashboardWidgetAction[];
+  /** Si hay un layout guardado que no lo incluye, el widget queda oculto (no se añade solo). */
+  hideWhenMissingFromSavedLayout?: boolean;
 };
 
 export type DashboardLayoutItem = {
@@ -86,7 +88,8 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
   {
     id: 'work-orders-summary',
     title: 'Resumen de OTs',
-    description: 'Abiertas, recibidas, en progreso, esperando piezas y finalizadas hoy.',
+    description:
+      'Abiertas, recibidas, en progreso, esperando piezas y finalizadas hoy.',
     category: 'work-orders',
     allowedRoles: OPERATIVE_ROLES,
     defaultSize: 'M',
@@ -94,7 +97,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdminsAndMechanics,
     dataKey: 'workOrdersSummary',
     refreshIntervalMs: 60_000,
-    actions: [{ label: 'Ver workflow', to: '/workflow', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Ver workflow',
+        to: '/workflow',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'workflow-status',
@@ -107,7 +116,36 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdminsAndMechanics,
     dataKey: 'workflowStatus',
     refreshIntervalMs: 60_000,
-    actions: [{ label: 'Abrir workflow', to: '/workflow', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Abrir workflow',
+        to: '/workflow',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
+  },
+  {
+    id: 'workflow-alerts',
+    title: 'Alertas por tiempo en estado',
+    description:
+      'OTs que llevan en su estado más tiempo del límite configurado.',
+    category: 'work-orders',
+    allowedRoles: TIME_ROLES,
+    defaultSize: 'M',
+    supportedSizes: ['S', 'M', 'L'],
+    defaultVisibleByRole: {
+      [Role.SUPERADMIN]: true,
+      [Role.ADMIN]: true,
+      [Role.RECEPTIONIST]: true,
+      [Role.ADMINISTRATION]: true,
+      [Role.MECHANIC]: true,
+    },
+    dataKey: 'workflowAlerts',
+    refreshIntervalMs: 60_000,
+    actions: [
+      { label: 'Ver tablero', to: '/workflow', requiredRoles: TIME_ROLES },
+    ],
+    hideWhenMissingFromSavedLayout: true,
   },
   {
     id: 'priority-open-orders',
@@ -120,7 +158,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdminsAndMechanics,
     dataKey: 'priorityOpenOrders',
     refreshIntervalMs: 60_000,
-    actions: [{ label: 'Gestionar OTs', to: '/workflow', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Gestionar OTs',
+        to: '/workflow',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'stale-work-orders',
@@ -133,7 +177,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'staleWorkOrders',
     refreshIntervalMs: 120_000,
-    actions: [{ label: 'Revisar workflow', to: '/workflow', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Revisar workflow',
+        to: '/workflow',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'missing-consent',
@@ -146,7 +196,9 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'missingConsent',
     refreshIntervalMs: 120_000,
-    actions: [{ label: 'Ver OTs', to: '/workflow', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      { label: 'Ver OTs', to: '/workflow', requiredRoles: OPERATIVE_ROLES },
+    ],
   },
   {
     id: 'done-not-invoiced',
@@ -159,7 +211,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'doneNotInvoiced',
     refreshIntervalMs: 120_000,
-    actions: [{ label: 'Ver documentos', to: '/documents/repair-orders', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Ver documentos',
+        to: '/documents/repair-orders',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'today-appointments',
@@ -172,7 +230,9 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'todayAppointments',
     refreshIntervalMs: 60_000,
-    actions: [{ label: 'Abrir agenda', to: '/schedule', requiredRoles: ADMIN_ROLES }],
+    actions: [
+      { label: 'Abrir agenda', to: '/schedule', requiredRoles: ADMIN_ROLES },
+    ],
   },
   {
     id: 'upcoming-appointments',
@@ -185,7 +245,9 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'upcomingAppointments',
     refreshIntervalMs: 60_000,
-    actions: [{ label: 'Abrir agenda', to: '/schedule', requiredRoles: ADMIN_ROLES }],
+    actions: [
+      { label: 'Abrir agenda', to: '/schedule', requiredRoles: ADMIN_ROLES },
+    ],
   },
   {
     id: 'today-capacity',
@@ -198,7 +260,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'todayCapacity',
     refreshIntervalMs: 120_000,
-    actions: [{ label: 'Configurar agenda', to: '/settings/agenda', requiredRoles: ADMIN_ROLES }],
+    actions: [
+      {
+        label: 'Configurar agenda',
+        to: '/settings/agenda',
+        requiredRoles: ADMIN_ROLES,
+      },
+    ],
   },
   {
     id: 'my-active-timer',
@@ -215,7 +283,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     },
     dataKey: 'myActiveTimer',
     refreshIntervalMs: 30_000,
-    actions: [{ label: 'Ir a ticajes', to: '/time-tracking', requiredRoles: TIME_ROLES }],
+    actions: [
+      {
+        label: 'Ir a ticajes',
+        to: '/time-tracking',
+        requiredRoles: TIME_ROLES,
+      },
+    ],
   },
   {
     id: 'team-active-timers',
@@ -228,7 +302,9 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForTimeRoles,
     dataKey: 'teamActiveTimers',
     refreshIntervalMs: 30_000,
-    actions: [{ label: 'Ver ticajes', to: '/time-tracking', requiredRoles: TIME_ROLES }],
+    actions: [
+      { label: 'Ver ticajes', to: '/time-tracking', requiredRoles: TIME_ROLES },
+    ],
   },
   {
     id: 'my-time-today',
@@ -243,7 +319,9 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     },
     dataKey: 'myTimeToday',
     refreshIntervalMs: 60_000,
-    actions: [{ label: 'Historial', to: '/time-tracking', requiredRoles: TIME_ROLES }],
+    actions: [
+      { label: 'Historial', to: '/time-tracking', requiredRoles: TIME_ROLES },
+    ],
   },
   {
     id: 'team-time-today',
@@ -256,7 +334,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForTimeRoles,
     dataKey: 'teamTimeToday',
     refreshIntervalMs: 60_000,
-    actions: [{ label: 'Ver histórico', to: '/time-tracking', requiredRoles: TIME_ROLES }],
+    actions: [
+      {
+        label: 'Ver histórico',
+        to: '/time-tracking',
+        requiredRoles: TIME_ROLES,
+      },
+    ],
   },
   {
     id: 'my-assigned-labors',
@@ -269,7 +353,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForMechanic,
     dataKey: 'myAssignedLabors',
     refreshIntervalMs: 60_000,
-    actions: [{ label: 'Abrir workflow', to: '/workflow', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Abrir workflow',
+        to: '/workflow',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'labors-in-progress',
@@ -282,12 +372,19 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'laborsInProgress',
     refreshIntervalMs: 60_000,
-    actions: [{ label: 'Ver workflow', to: '/workflow', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Ver workflow',
+        to: '/workflow',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'service-progress',
     title: 'Avance de servicios',
-    description: 'Comparativa de tiempo estimado y trabajado en servicios abiertos.',
+    description:
+      'Comparativa de tiempo estimado y trabajado en servicios abiertos.',
     category: 'workshop',
     allowedRoles: OPERATIVE_ROLES,
     defaultSize: 'M',
@@ -295,12 +392,19 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'serviceProgress',
     refreshIntervalMs: 120_000,
-    actions: [{ label: 'Gestionar workflow', to: '/workflow', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Gestionar workflow',
+        to: '/workflow',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'low-stock',
     title: 'Stock bajo',
-    description: 'Materiales con existencias por debajo del mínimo configurado.',
+    description:
+      'Materiales con existencias por debajo del mínimo configurado.',
     category: 'inventory',
     allowedRoles: OPERATIVE_ROLES,
     defaultSize: 'M',
@@ -308,7 +412,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdminsAndMechanics,
     dataKey: 'lowStock',
     refreshIntervalMs: 180_000,
-    actions: [{ label: 'Ver stock bajo', to: '/inventory/low-stock', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Ver stock bajo',
+        to: '/inventory/low-stock',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'pending-normalization',
@@ -321,7 +431,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'pendingNormalization',
     refreshIntervalMs: 180_000,
-    actions: [{ label: 'Ver materiales', to: '/inventory/materials', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Ver materiales',
+        to: '/inventory/materials',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'pending-purchase-requests',
@@ -334,7 +450,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'pendingPurchaseRequests',
     refreshIntervalMs: 180_000,
-    actions: [{ label: 'Ver solicitudes', to: '/suppliers/purchase-requests', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Ver solicitudes',
+        to: '/suppliers/purchase-requests',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'pending-purchase-orders',
@@ -347,7 +469,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'pendingPurchaseOrders',
     refreshIntervalMs: 180_000,
-    actions: [{ label: 'Ver pedidos', to: '/suppliers/purchase-orders', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Ver pedidos',
+        to: '/suppliers/purchase-orders',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'parts-pending-by-work-order',
@@ -360,7 +488,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdminsAndMechanics,
     dataKey: 'partsPendingByWorkOrder',
     refreshIntervalMs: 180_000,
-    actions: [{ label: 'Abrir workflow', to: '/workflow', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Abrir workflow',
+        to: '/workflow',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'supplier-invoice-reconciliation',
@@ -373,7 +507,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'supplierInvoiceReconciliation',
     refreshIntervalMs: 180_000,
-    actions: [{ label: 'Ver facturas', to: '/suppliers/invoices', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Ver facturas',
+        to: '/suppliers/invoices',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'recent-supplier-documents',
@@ -386,7 +526,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'recentSupplierDocuments',
     refreshIntervalMs: 180_000,
-    actions: [{ label: 'Ver proveedores', to: '/suppliers', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Ver proveedores',
+        to: '/suppliers',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
   {
     id: 'estimated-work-order-value',
@@ -399,7 +545,13 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     defaultVisibleByRole: visibleForAdmins,
     dataKey: 'estimatedWorkOrderValue',
     refreshIntervalMs: 180_000,
-    actions: [{ label: 'Ver documentos', to: '/documents', requiredRoles: OPERATIVE_ROLES }],
+    actions: [
+      {
+        label: 'Ver documentos',
+        to: '/documents',
+        requiredRoles: OPERATIVE_ROLES,
+      },
+    ],
   },
 ];
 

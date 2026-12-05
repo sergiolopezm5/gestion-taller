@@ -18,7 +18,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
-| T-0033 | 2026-12-05 | F5 | — | feature | P2 | Alerta por tiempo en estado de la OT (límite configurable por estado, primera en la columna y panel de Inicio) | preparado | `F5-features/T-0033-alerta-tiempo-en-estado/` |
+| T-0033 | 2026-12-05 | F5 | — | feature | P2 | Alerta por tiempo en estado de la OT (límite configurable por estado, primera en la columna y panel de Inicio) | hecho | `F5-features/T-0033-alerta-tiempo-en-estado/` |
 | T-0032 | 2026-12-04 | F5 | E-03 | feature | P2 | Asistente: cita de día sin hora | hecho | `F5-features/E-03-citas-dia-sin-hora/T-0032-asistente-cita-sin-hora/` |
 | T-0031 | 2026-12-04 | F5 | E-03 | feature | P2 | Frontend de la cita de día sin hora | hecho | `F5-features/E-03-citas-dia-sin-hora/T-0031-frontend-cita-sin-hora/` |
 | T-0030 | 2026-12-04 | F5 | E-03 | feature | P2 | Diseño y backend de la cita de día sin hora | hecho | `F5-features/E-03-citas-dia-sin-hora/T-0030-diseno-backend-cita-sin-hora/` |

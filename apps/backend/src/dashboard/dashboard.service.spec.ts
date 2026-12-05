@@ -1,4 +1,4 @@
-import { Role } from '@prisma/client';
+import { Role, WorkOrderStatus } from '@prisma/client';
 import { DashboardService } from './dashboard.service';
 import { DashboardRangeDto } from './dto/get-dashboard-data-query.dto';
 
@@ -18,7 +18,9 @@ describe('DashboardService', () => {
         ?.visible,
     ).toBe(true);
     expect(
-      mechanicLayout.items.find((item) => item.widgetId === 'done-not-invoiced'),
+      mechanicLayout.items.find(
+        (item) => item.widgetId === 'done-not-invoiced',
+      ),
     ).toBeUndefined();
     expect(
       mechanicLayout.items.find((item) => item.widgetId === 'my-active-timer')
@@ -36,18 +38,18 @@ describe('DashboardService', () => {
       ],
     });
 
-    expect(layout.items.some((item) => item.widgetId === 'unknown-widget')).toBe(
-      false,
-    );
+    expect(
+      layout.items.some((item) => item.widgetId === 'unknown-widget'),
+    ).toBe(false);
     expect(layout.items.map((item) => item.order)).toEqual(
       layout.items.map((_, index) => index),
     );
-    expect(layout.items.find((item) => item.widgetId === 'low-stock')).toMatchObject(
-      {
-        visible: false,
-        size: 'L',
-      },
-    );
+    expect(
+      layout.items.find((item) => item.widgetId === 'low-stock'),
+    ).toMatchObject({
+      visible: false,
+      size: 'L',
+    });
   });
 
   it('uses default size when saved size is not supported by the widget', () => {
@@ -70,7 +72,10 @@ describe('DashboardService', () => {
 
   it('does not load unauthorized requested widget data', async () => {
     const loader = jest
-      .spyOn(service as unknown as { loadWidgetData: jest.Mock }, 'loadWidgetData')
+      .spyOn(
+        service as unknown as { loadWidgetData: jest.Mock },
+        'loadWidgetData',
+      )
       .mockResolvedValue({ ok: true });
 
     const result = await service.getData('tenant-1', 'user-1', Role.MECHANIC, {
@@ -91,23 +96,47 @@ describe('DashboardService', () => {
 
   describe('vehicleLabel (vehículo temporal, T-0029)', () => {
     const label = (entity: object) =>
-      (service as unknown as { vehicleLabel: (e: object) => string | null }).vehicleLabel(entity);
+      (
+        service as unknown as { vehicleLabel: (e: object) => string | null }
+      ).vehicleLabel(entity);
 
     it('sin ficha muestra matrícula · marca modelo temporales', () => {
       expect(
-        label({ vehiclePlateText: '9999ZZZ', vehicleBrandText: 'Seat', vehicleModelText: 'Ibiza', vehicle: null }),
+        label({
+          vehiclePlateText: '9999ZZZ',
+          vehicleBrandText: 'Seat',
+          vehicleModelText: 'Ibiza',
+          vehicle: null,
+        }),
       ).toBe('9999ZZZ · Seat Ibiza');
     });
 
     it('con solo marca o solo modelo muestra lo que hay', () => {
-      expect(label({ vehiclePlateText: '9999ZZZ', vehicleBrandText: 'Seat', vehicle: null })).toBe('9999ZZZ · Seat');
-      expect(label({ vehiclePlateText: '9999ZZZ', vehicleModelText: 'Ibiza', vehicle: null })).toBe('9999ZZZ · Ibiza');
+      expect(
+        label({
+          vehiclePlateText: '9999ZZZ',
+          vehicleBrandText: 'Seat',
+          vehicle: null,
+        }),
+      ).toBe('9999ZZZ · Seat');
+      expect(
+        label({
+          vehiclePlateText: '9999ZZZ',
+          vehicleModelText: 'Ibiza',
+          vehicle: null,
+        }),
+      ).toBe('9999ZZZ · Ibiza');
     });
 
     it('sin marca ni modelo temporales queda solo la matrícula', () => {
-      expect(label({ vehiclePlateText: '9999ZZZ', vehicleBrandText: ' ', vehicleModelText: null, vehicle: null })).toBe(
-        '9999ZZZ',
-      );
+      expect(
+        label({
+          vehiclePlateText: '9999ZZZ',
+          vehicleBrandText: ' ',
+          vehicleModelText: null,
+          vehicle: null,
+        }),
+      ).toBe('9999ZZZ');
     });
 
     it('con ficha manda la ficha y se ignoran los textos temporales', () => {
@@ -119,6 +148,91 @@ describe('DashboardService', () => {
           vehicle: { plate: '1234BCD', brand: 'Ford', model: 'Focus' },
         }),
       ).toBe('1234BCD · Ford Focus');
+    });
+  });
+
+  describe('workflow-alerts (T-0033)', () => {
+    it('con layout guardado sin el widget queda oculto', () => {
+      const layout = service.resolveLayout(Role.ADMIN, {
+        version: 1,
+        items: [{ widgetId: 'low-stock', visible: true, order: 0, size: 'M' }],
+      });
+      expect(
+        layout.items.find((i) => i.widgetId === 'workflow-alerts')?.visible,
+      ).toBe(false);
+    });
+
+    it('sin layout guardado es visible por defecto (recepción incluida)', () => {
+      const layout = service.resolveLayout(Role.RECEPTIONIST, null);
+      expect(
+        layout.items.find((i) => i.widgetId === 'workflow-alerts')?.visible,
+      ).toBe(true);
+    });
+
+    it('getWorkflowAlerts sin columnas con aviso devuelve vacío', async () => {
+      const prisma = {
+        workOrderColumn: { findMany: jest.fn().mockResolvedValue([]) },
+        workOrder: { findMany: jest.fn() },
+      };
+      const s = new DashboardService(prisma as never);
+      await expect(s.getWorkflowAlerts('t1')).resolves.toEqual({
+        total: 0,
+        items: [],
+      });
+      expect(prisma.workOrder.findMany).not.toHaveBeenCalled();
+      expect(
+        prisma.workOrderColumn.findMany.mock.calls[0][0].where.tenantId,
+      ).toBe('t1');
+    });
+
+    it('getWorkflowAlerts filtra por tenant, ordena por exceso y limita a 8', async () => {
+      const now = Date.now();
+      const mk = (n: number, minutesAgo: number) => ({
+        id: `wo-${n}`,
+        internalNumber: `OT-${n}`,
+        status: WorkOrderStatus.IN_PROGRESS,
+        statusChangedAt: new Date(now - minutesAgo * 60_000),
+        invoicedAt: null,
+        vehiclePlateText: `TMP${n}`,
+        title: `t${n}`,
+        vehicle: n === 0 ? { plate: 'REAL0' } : null,
+      });
+      const orders = Array.from({ length: 10 }, (_, i) => mk(i, 100 + i * 10));
+      const prisma = {
+        workOrderColumn: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              name: 'En curso',
+              mappedStatus: WorkOrderStatus.IN_PROGRESS,
+              alertAfterMinutes: 60,
+            },
+            {
+              name: 'Entregada',
+              mappedStatus: WorkOrderStatus.DELIVERED,
+              alertAfterMinutes: 10,
+            },
+          ]),
+        },
+        workOrder: { findMany: jest.fn().mockResolvedValue(orders) },
+      };
+      const s = new DashboardService(prisma as never);
+      const result = await s.getWorkflowAlerts('t1');
+
+      const where = prisma.workOrder.findMany.mock.calls[0][0].where;
+      expect(where).toMatchObject({ tenantId: 't1', invoicedAt: null });
+      expect(where.OR).toHaveLength(1);
+      expect(result.total).toBe(10);
+      expect(result.items).toHaveLength(8);
+      expect(result.items[0]).toMatchObject({
+        id: 'wo-9',
+        plate: 'TMP9',
+        columnName: 'En curso',
+        limitMinutes: 60,
+        overdueMinutes: 130,
+      });
+      const overdue = result.items.map((i) => i.overdueMinutes);
+      expect([...overdue].sort((a, b) => b - a)).toEqual(overdue);
+      expect(result.items[7].plate).toBe('TMP2');
     });
   });
 });

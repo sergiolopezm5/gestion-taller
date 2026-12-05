@@ -12,6 +12,7 @@ import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { WorkflowAlertsWidget } from "@/features/dashboard/components/workflow-alerts-widget";
 import type { DashboardWidgetDefinition } from "@/features/dashboard/model/types";
 import { formatDayOnly, isDayOnly } from "@/shared/lib/date-time";
 import { formatCurrency } from "@/shared/lib/format";
@@ -96,6 +97,8 @@ export function DashboardWidgetContent({ widget, data, loading, error }: Props) 
     case "missing-consent":
     case "done-not-invoiced":
       return <WorkOrderList data={data as AnyRecord} />;
+    case "workflow-alerts":
+      return <WorkflowAlertsWidget data={data as never} widget={widget} />;
     case "today-appointments":
     case "upcoming-appointments":
       return <AppointmentList data={data as AnyRecord} />;

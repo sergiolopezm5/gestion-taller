@@ -54,6 +54,8 @@ import {
   isDayOnly,
 } from '@/shared/lib/date-time'
 import { cn } from '@/lib/utils'
+import { liveStatusAlert, formatMinutesShort } from '@/shared/lib/status-alert'
+import { StatusBadge } from '@/shared/ui/status-badge'
 import { ShelfLetter } from '@/features/shelves/components/shelf-letter'
 
 const FINISHED_STATUSES = ['DONE', 'DELIVERED', 'CANCELLED']
@@ -224,6 +226,9 @@ export function WorkOrderWorkflowCard({
   const progress = card.laborProgress
   const progressPct = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0
   const daysInStatus = daysSince(card.statusChangedAt, now)
+  // El servidor ya deja sin límite los estados finales y las facturadas; DONE sí puede alertar (D-220).
+  const liveAlert = liveStatusAlert(card, now)
+  const alert = liveAlert?.overdue ? liveAlert : null
 
   const planningRows = compactRows([
     visible.has('promisedAt') && card.promisedAt && !finished
@@ -266,7 +271,7 @@ export function WorkOrderWorkflowCard({
           contentClassName: runningTimer ? 'font-medium text-info' : undefined,
         }
       : null,
-    visible.has('daysInStatus') && daysInStatus > 0
+    !alert && visible.has('daysInStatus') && daysInStatus > 0
       ? {
           key: 'daysInStatus',
           icon: <History className="h-4 w-4" />,
@@ -344,6 +349,17 @@ export function WorkOrderWorkflowCard({
           <WorkflowCardActions card={card} onOpen={onOpen} canChangeStatus={canChangeStatus} />
         ) : null}
       </header>
+
+      {alert ? (
+        <StatusBadge
+          tone="warning"
+          icon={<Clock aria-hidden="true" />}
+          title={`Límite de ${formatMinutesShort(alert.limitMinutes ?? 0)} superado en ${formatMinutesShort(alert.overdueMinutes)}`}
+        >
+          {formatMinutesShort(alert.minutesInStatus)} en {WORK_ORDER_STATUS_LABELS[card.status]} · límite{' '}
+          {formatMinutesShort(alert.limitMinutes ?? 0)}
+        </StatusBadge>
+      ) : null}
 
       {showStatusChip || showPriority || showTags ? (
         <div className="flex flex-wrap items-center gap-1 md:gap-1.5">

@@ -25,6 +25,7 @@ import {
   WorkSlotsService,
 } from '../work-slots/work-slots.service';
 import { syncAppointmentWindow } from '../work-slots/appointment-window';
+import { appointmentTiming, assertDayOnlyInput, scheduledDateString } from '../work-slots/slot-timing';
 import { buildJobsLabel, coverJobs, generalVisits } from '../work-slots/job-coverage';
 import { loadOwnerJobs } from '../work-slots/owner-jobs';
 import { ConvertAppointmentToWorkOrderDto } from './dto/convert-to-work-order.dto';
@@ -69,7 +70,14 @@ const OPEN_APPOINTMENT_STATUSES: AppointmentStatus[] = [
 
 function toAppointmentView(appointment: AppointmentWithRelations) {
   const { slots, ...rest } = appointment;
-  return { ...rest, slots: slots.map(toWorkSlotView) };
+  return {
+    ...rest,
+    /** Día de una cita sin hora ('AAAA-MM-DD'); null si tiene hora. */
+    scheduledDate: scheduledDateString(rest),
+    /** TIMED (con hora), DAY_ONLY (solo el día; `startAt` son las 00:00 locales) o UNSCHEDULED (sin organizar). */
+    timing: appointmentTiming(rest, slots),
+    slots: slots.map(toWorkSlotView),
+  };
 }
 
 @Injectable()
@@ -160,10 +168,20 @@ export class AppointmentsService {
       const totalMinutes = jobs.reduce((sum, job) => sum + job.durationMinutes, 0);
       const slotInputs: WorkSlotInputDto[] = dto.slots?.length
         ? dto.slots
-        : [{ label: title, durationMinutes: totalMinutes, startAt: dto.startAt ?? null }];
+        : [
+            {
+              label: title,
+              durationMinutes: totalMinutes,
+              startAt: dto.startAt ?? null,
+              scheduledDate: dto.scheduledDate ?? null,
+            },
+          ];
+      for (const input of slotInputs) assertDayOnlyInput(input);
       const main = slotInputs[0];
-      if (!main.startAt && !main.autoPlace) {
-        throw new BadRequestException('Indica fecha y hora del slot principal o deja que se coloque solo');
+      if (!main.startAt && !main.scheduledDate && !main.autoPlace) {
+        throw new BadRequestException(
+          'Indica fecha y hora (o solo el día) del slot principal, o deja que se coloque solo',
+        );
       }
 
       const sourceCalendarEvent = dto.sourceCalendarEventId
@@ -229,7 +247,7 @@ export class AppointmentsService {
           if (slot.startAt) datedEnds.push(created.endAt.getTime());
           else notBefore = created.endAt;
         }
-        if (index === 0 && !created.startAt) {
+        if (index === 0 && !created.startAt && !created.scheduledDate) {
           throw new ConflictException(
             'No hay ningún hueco libre para la primera visita en las próximas semanas. Elige la fecha a mano.',
           );
@@ -362,7 +380,7 @@ export class AppointmentsService {
         const hadDated = await tx.workSlot.count({
           where: TenantPrisma.where(tenantId, {
             appointmentId: existing.id,
-            startAt: { not: null },
+            OR: [{ startAt: { not: null } }, { scheduledDate: { not: null } }],
             status: { not: WorkSlotStatus.CANCELLED },
           }),
         });
@@ -412,7 +430,7 @@ export class AppointmentsService {
           where: TenantPrisma.where(tenantId, {
             appointmentId: id,
             status: WorkSlotStatus.CANCELLED,
-            startAt: { not: null },
+            OR: [{ startAt: { not: null } }, { scheduledDate: { not: null } }],
           }),
           data: { status: WorkSlotStatus.PLANNED },
         });
@@ -421,6 +439,7 @@ export class AppointmentsService {
             appointmentId: id,
             status: WorkSlotStatus.CANCELLED,
             startAt: null,
+            scheduledDate: null,
           }),
           data: { status: WorkSlotStatus.UNSCHEDULED },
         });
@@ -593,8 +612,12 @@ export class AppointmentsService {
         if (!loaded) throw new NotFoundException('Cita no encontrada');
         const ids = [...new Set(dto.jobIds)];
         const timeZone = await this.capacity.getTimeZone(tenantId);
-        const dayStart = utcRangeForLocalDate(todayInZone(timeZone), timeZone).start;
-        const covered = coverJobs(loaded.jobs, loaded.visits, dayStart, { doneVisitCoversLaterJobs: true });
+        const today = todayInZone(timeZone);
+        const dayStart = utcRangeForLocalDate(today, timeZone).start;
+        const covered = coverJobs(loaded.jobs, loaded.visits, dayStart, {
+          doneVisitCoversLaterJobs: true,
+          todayDate: today,
+        });
         const moving = covered.filter((job) => job.id && ids.includes(job.id));
         if (moving.length !== ids.length) throw new BadRequestException('Algún trabajo no pertenece a esta cita');
         if (moving.length === loaded.jobs.length) {
@@ -691,6 +714,12 @@ export class AppointmentsService {
           });
         }
         await syncAppointmentWindow(tx, tenantId, id);
+        // Si se lleva una visita de solo día, la cita nueva toma su día.
+        const movedDayOnly = [...linkedVisitIds].some((visitId) => {
+          const visit = loaded.visits.find((item) => item.id === visitId);
+          return Boolean(visit?.scheduledDate);
+        });
+        if (movedDayOnly) await syncAppointmentWindow(tx, tenantId, created.id);
         return created.id;
       },
       { timeout: 20_000 },

@@ -133,3 +133,13 @@ export function utcRangeForLocalDate(date: string, timeZone: string) {
 export function todayInZone(timeZone: string, now = new Date()) {
   return utcToZoned(now, timeZone).date;
 }
+
+/** 'AAAA-MM-DD' → valor para una columna `@db.Date` (medianoche UTC de ese día). */
+export function dateOnlyToDb(date: string): Date {
+  return new Date(`${assertDateOnly(date)}T00:00:00.000Z`);
+}
+
+/** Valor de una columna `@db.Date` → 'AAAA-MM-DD'. */
+export function dbToDateOnly(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}

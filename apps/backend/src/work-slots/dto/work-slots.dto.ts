@@ -37,6 +37,17 @@ export class WorkSlotInputDto {
   @IsDateString()
   startAt?: string | null;
 
+  /**
+   * Día sin hora ('AAAA-MM-DD'). Excluye startAt, autoPlace y bayId (la visita
+   * no ocupa hueco ni elevador). Al editar, `scheduledDate` quita la hora.
+   */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'scheduledDate debe tener formato AAAA-MM-DD',
+  })
+  scheduledDate?: string | null;
+
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
   @IsUUID()
@@ -100,6 +111,17 @@ export class UpdateWorkSlotDto {
   @ValidateIf((_, value) => value !== null)
   @IsDateString()
   startAt?: string | null;
+
+  /**
+   * Día sin hora ('AAAA-MM-DD'): quita la hora y el elevador. `null` borra el
+   * día (la visita queda sin fecha salvo que se envíe `startAt`).
+   */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'scheduledDate debe tener formato AAAA-MM-DD',
+  })
+  scheduledDate?: string | null;
 
   /** Fin explícito (p. ej. al redimensionar en el calendario). */
   @IsOptional()

@@ -16,10 +16,21 @@ import {
   minutesToHhmm,
   todayInZone,
   utcRangeForLocalDate,
+  dateOnlyToDb,
+  dbToDateOnly,
   utcToZoned,
   zonedToUtc,
 } from '../common/time/zoned-time';
-import { WORK_SLOT_INCLUDE, toWorkSlotView } from '../work-slots/work-slot-view';
+import {
+  dayOnlyMinutesFor,
+  exceedsDay,
+  isOverloadedByDayOnly,
+  loadPercentOf,
+} from './lib/day-load';
+import {
+  WORK_SLOT_INCLUDE,
+  toWorkSlotView,
+} from '../work-slots/work-slot-view';
 import {
   colorPoolDemand,
   containedIn,
@@ -86,6 +97,19 @@ export type ContextSlot = {
   workOrderId: string | null;
 };
 
+/** Visita de día sin hora: suma minutos al día, pero no ocupa hueco, carril ni elevador. */
+export type ContextDayOnly = {
+  id: string;
+  /** 'AAAA-MM-DD' (día local del taller). */
+  date: string;
+  durationMinutes: number;
+  mechanicId: string | null;
+  requiresBay: boolean;
+  label: string;
+  appointmentId: string | null;
+  workOrderId: string | null;
+};
+
 export type CapacityContext = {
   tenantId: string;
   timeZone: string;
@@ -108,7 +132,9 @@ export type CapacityContext = {
     userId: string | null;
     bayId: string | null;
   }>;
+  /** Solo las visitas con hora; las de solo día van en `dayOnly`, nunca aquí. */
   slots: ContextSlot[];
+  dayOnly: ContextDayOnly[];
 };
 
 export type DayBooking = {
@@ -138,6 +164,9 @@ export type DayModel = {
   baysProfile: ProfileStep[] | null;
   bookings: DayBooking[];
   bookedMinutes: number;
+  /** Minutos de las visitas de ese día sin hora (no ocupan hueco). */
+  dayOnlyMinutes: number;
+  dayOnlySlots: ContextDayOnly[];
   overbookedMinutes: number;
   outsideHoursMinutes: number;
   overbookedRanges: OverbookedRange[];
@@ -172,7 +201,8 @@ export type PlacementConflictCode =
   | 'MECHANIC_BUSY'
   | 'BAY_BUSY'
   | 'CAPACITY_FULL'
-  | 'NO_BAY_FREE';
+  | 'NO_BAY_FREE'
+  | 'DAY_OVERLOADED';
 
 export type PlacementConflict = {
   code: PlacementConflictCode;
@@ -301,6 +331,16 @@ export class CapacityService {
       }),
     ]);
 
+    const timeZone = settings?.timeZone ?? 'Europe/Madrid';
+    const dayOnly = await this.loadDayOnly(
+      db,
+      tenantId,
+      timeZone,
+      from,
+      to,
+      options.excludeSlotIds,
+    );
+
     const shopSchedule = parseWeeklySchedule(
       settings?.weeklySchedule,
       defaultWeeklySchedule(settings?.workdayStartTime ?? '08:00', settings?.workdayEndTime ?? '18:00'),
@@ -326,7 +366,7 @@ export class CapacityService {
     const nowMs = now.getTime();
     return {
       tenantId,
-      timeZone: settings?.timeZone ?? 'Europe/Madrid',
+      timeZone,
       mode,
       effectiveMode,
       slotMinutes: Math.max(5, settings?.slotMinutes ?? 15),
@@ -369,7 +409,55 @@ export class CapacityService {
             workOrderId: slot.workOrderId,
           };
         }),
+      dayOnly,
     };
+  }
+
+  /** Visitas de día sin hora cuyo día cae en [from, to) (días locales del taller). */
+  private async loadDayOnly(
+    db: Db | PrismaService,
+    tenantId: string,
+    timeZone: string,
+    from: Date,
+    to: Date,
+    excludeSlotIds?: string[],
+  ): Promise<ContextDayOnly[]> {
+    if (!(to.getTime() > from.getTime())) return [];
+    const firstDate = utcToZoned(from, timeZone).date;
+    const lastDate = utcToZoned(new Date(to.getTime() - 1), timeZone).date;
+    const rows = await db.workSlot.findMany({
+      where: TenantPrisma.where(tenantId, {
+        status: WorkSlotStatus.PLANNED,
+        startAt: null,
+        scheduledDate: {
+          gte: dateOnlyToDb(firstDate),
+          lte: dateOnlyToDb(lastDate),
+        },
+        ...(excludeSlotIds?.length ? { id: { notIn: excludeSlotIds } } : {}),
+      }),
+      select: {
+        id: true,
+        scheduledDate: true,
+        durationMinutes: true,
+        mechanicId: true,
+        requiresBay: true,
+        label: true,
+        appointmentId: true,
+        workOrderId: true,
+      },
+    });
+    return rows
+      .filter((row) => row.scheduledDate)
+      .map((row) => ({
+      id: row.id,
+      date: dbToDateOnly(row.scheduledDate!),
+      durationMinutes: row.durationMinutes,
+      mechanicId: row.mechanicId,
+      requiresBay: row.requiresBay,
+      label: row.label,
+      appointmentId: row.appointmentId,
+      workOrderId: row.workOrderId,
+    }));
   }
 
   private usesMechanics(ctx: CapacityContext) {
@@ -487,6 +575,9 @@ export class CapacityService {
     const profile = occupancyProfile(primary, dayInterval);
     const baysProfile = bays ? occupancyProfile(bays, dayInterval) : null;
     const slotBookings = bookings.filter((b) => b.kind === 'SLOT');
+    const dayOnlySlots = (ctx.dayOnly ?? []).filter(
+      (item) => item.date === date,
+    );
 
     return {
       date,
@@ -501,7 +592,11 @@ export class CapacityService {
       bays,
       baysProfile,
       bookings,
-      bookedMinutes: msToMinutes(slotBookings.reduce((sum, b) => sum + totalMs(b.demand), 0)),
+      bookedMinutes: msToMinutes(
+        slotBookings.reduce((sum, b) => sum + totalMs(b.demand), 0),
+      ),
+      dayOnlyMinutes: dayOnlyMinutesFor(dayOnlySlots, date),
+      dayOnlySlots,
       overbookedMinutes: msToMinutes(overbookedMs(profile)),
       outsideHoursMinutes: msToMinutes(slotBookings.reduce((sum, b) => sum + totalMs(b.outside), 0)),
       overbookedRanges: overbookedRanges(profile),
@@ -609,23 +704,32 @@ export class CapacityService {
         working: lane.working.map((i) => ({ start: new Date(i.start), end: new Date(i.end) })),
       };
     });
-    const availableMinutes = lanes.reduce((sum, lane) => sum + lane.availableMinutes, 0);
+    const availableMinutes = lanes.reduce(
+      (sum, lane) => sum + lane.availableMinutes,
+      0,
+    );
+    const totalMinutes = day.bookedMinutes + day.dayOnlyMinutes;
     return {
       date: day.date,
       isClosed: day.isClosed,
       availableMinutes,
       bookedMinutes: day.bookedMinutes,
+      /** Minutos de visitas de ese día sin hora (no ocupan hueco ni carril). */
+      dayOnlyMinutes: day.dayOnlyMinutes,
+      /** Con hora + sin hora: sobre este total se calculan la carga y la sobrecarga. */
+      totalMinutes,
       /** Alias histórico de `overbookedMinutes`. */
       overflowMinutes: day.overbookedMinutes,
       overbookedMinutes: day.overbookedMinutes,
       outsideHoursMinutes: day.outsideHoursMinutes,
-      overbooked: day.overbookedMinutes > 0,
-      loadPercent:
-        availableMinutes > 0
-          ? Math.round((day.bookedMinutes / availableMinutes) * 100)
-          : day.bookedMinutes > 0
-            ? 100
-            : 0,
+      overbooked:
+        day.overbookedMinutes > 0 ||
+        isOverloadedByDayOnly({
+          bookedMinutes: day.bookedMinutes,
+          dayOnlyMinutes: day.dayOnlyMinutes,
+          availableMinutes,
+        }),
+      loadPercent: loadPercentOf(totalMinutes, availableMinutes),
       lanes,
     };
   }
@@ -762,7 +866,7 @@ export class CapacityService {
     let cursor = fromDate;
     while (suggestions.length < limit && cursor <= lastDate) {
       const day = this.buildDay(ctx, cursor);
-      if (!day.isClosed) {
+      if (!day.isClosed && !this.dayOnlyFillsDay(day, durationMinutes)) {
         const candidateLanes =
           job.mechanicId && this.usesMechanics(ctx) ? day.lanes.filter((l) => l.id === job.mechanicId) : day.lanes;
         maxDailyMs = Math.max(maxDailyMs, ...candidateLanes.map((lane) => totalMs(lane.working)));
@@ -802,6 +906,22 @@ export class CapacityService {
       reason: tooLong ? ('TOO_LONG_FOR_A_DAY' as const) : null,
       maxDailyMinutes: msToMinutes(maxDailyMs),
     };
+  }
+
+  /** Con visitas sin hora ese día, no cabe el trabajo si reservado + sin hora + duración supera lo disponible. */
+  private dayOnlyFillsDay(day: DayModel, durationMinutes: number) {
+    if (day.dayOnlyMinutes <= 0) return false;
+    const availableMinutes = day.lanes.reduce(
+      (sum, lane) =>
+        sum + msToMinutes(totalMs(lane.working) * lane.productivity),
+      0,
+    );
+    return exceedsDay({
+      bookedMinutes: day.bookedMinutes,
+      dayOnlyMinutes: day.dayOnlyMinutes,
+      extraMinutes: durationMinutes,
+      availableMinutes,
+    });
   }
 
   /**
@@ -897,7 +1017,7 @@ export class CapacityService {
     const isToday = date === todayInZone(timeZone, now);
     const isPast = range.end.getTime() <= now.getTime();
 
-    const [slotRows, absenceRows] = await Promise.all([
+    const [slotRows, dayOnlyRows, absenceRows] = await Promise.all([
       client.workSlot.findMany({
         where: TenantPrisma.where(tenantId, {
           status: { in: CAPACITY_SLOT_STATUSES },
@@ -906,6 +1026,17 @@ export class CapacityService {
         }),
         include: WORK_SLOT_INCLUDE,
         orderBy: [{ startAt: 'asc' }, { createdAt: 'asc' }],
+      }),
+      // Visitas de ese día sin hora: no ocupan hueco, solo suman minutos al día.
+      client.workSlot.findMany({
+        where: TenantPrisma.where(tenantId, {
+          status: WorkSlotStatus.PLANNED,
+          startAt: null,
+          scheduledDate: dateOnlyToDb(date),
+          ...(excludeSlotIds.length ? { id: { notIn: excludeSlotIds } } : {}),
+        }),
+        include: WORK_SLOT_INCLUDE,
+        orderBy: [{ createdAt: 'asc' }],
       }),
       client.agendaEvent.findMany({
         where: TenantPrisma.where(tenantId, {
@@ -1062,11 +1193,18 @@ export class CapacityService {
         bookedMinutes: lane.bookedMinutes,
       })),
       items,
+      /** Visitas de este día sin hora (no ocupan hueco ni carril). */
+      dayOnlyItems: dayOnlyRows.filter((row) => row.scheduledDate).map(toWorkSlotView),
       gaps,
       load: {
         availableMinutes: summary.availableMinutes,
         bookedMinutes: summary.bookedMinutes,
-        freeMinutes: Math.max(0, summary.availableMinutes - summary.bookedMinutes),
+        dayOnlyMinutes: summary.dayOnlyMinutes,
+        totalMinutes: summary.totalMinutes,
+        freeMinutes: Math.max(
+          0,
+          summary.availableMinutes - summary.totalMinutes,
+        ),
         overbookedMinutes: summary.overbookedMinutes,
         outsideHoursMinutes: summary.outsideHoursMinutes,
         loadPercent: summary.loadPercent,
@@ -1252,6 +1390,99 @@ export class CapacityService {
       };
     });
 
+    return { items: results };
+  }
+
+  /**
+   * Avisos de visitas de día sin hora (no bloquea): taller cerrado, día
+   * sobrecargado y mecánico ausente. Nunca hay avisos de solape.
+   * Las visitas ya guardadas se cuentan una sola vez (se excluyen del contexto
+   * y se vuelven a sumar aquí).
+   */
+  async checkDayOnly(
+    tenantId: string,
+    items: Array<{
+      key: string;
+      slotId?: string | null;
+      date: string;
+      durationMinutes: number;
+      mechanicId?: string | null;
+      label?: string | null;
+    }>,
+    options: { db?: Db } = {},
+  ) {
+    if (items.length === 0) return { items: [] };
+    const timeZone = await this.getTimeZone(tenantId, options.db);
+    const dates = items.map((item) => item.date).sort();
+    const exclude = items
+      .map((item) => item.slotId)
+      .filter((id): id is string => Boolean(id));
+    const ctx = await this.loadContext(
+      tenantId,
+      utcRangeForLocalDate(dates[0], timeZone).start,
+      utcRangeForLocalDate(dates[dates.length - 1], timeZone).end,
+      { excludeSlotIds: exclude, db: options.db },
+    );
+    const mechanicName = new Map(ctx.mechanics.map((m) => [m.id, m.name]));
+    const results = items.map((item) => {
+      const day = this.buildDay(ctx, item.date);
+      const conflicts: PlacementConflict[] = [];
+      if (day.shopWorking.length === 0) {
+        conflicts.push({
+          code: 'SHOP_CLOSED',
+          message: 'El taller está cerrado ese día.',
+        });
+      } else {
+        const availableMinutes = day.lanes.reduce(
+          (sum, lane) =>
+            sum + msToMinutes(totalMs(lane.working) * lane.productivity),
+          0,
+        );
+        const sameDay = items.filter((other) => other.date === item.date);
+        const dayOnlyMinutes =
+          day.dayOnlyMinutes +
+          sameDay.reduce((sum, other) => sum + other.durationMinutes, 0);
+        if (
+          exceedsDay({
+            bookedMinutes: day.bookedMinutes,
+            dayOnlyMinutes,
+            availableMinutes,
+          })
+        ) {
+          conflicts.push({
+            code: 'DAY_OVERLOADED',
+            message: `Ese día ya está completo: hay ${Math.round((day.bookedMinutes + dayOnlyMinutes) / 6) / 10} h de trabajo y se pueden hacer ${Math.round(availableMinutes / 6) / 10} h.`,
+          });
+        }
+        if (item.mechanicId) {
+          const lane = this.buildMechanicLanes(
+            ctx,
+            item.date,
+            day.shopWorking,
+            ctx.events.filter(
+              (e) =>
+                e.start < day.dayInterval.end && e.end > day.dayInterval.start,
+            ),
+          ).find((candidate) => candidate.id === item.mechanicId);
+          if (lane && lane.working.length === 0) {
+            const absence = ctx.events.find(
+              (e) =>
+                e.userId === item.mechanicId &&
+                isAbsenceEvent(e) &&
+                e.start < day.dayInterval.end &&
+                e.end > day.dayInterval.start,
+            );
+            conflicts.push({
+              code: 'MECHANIC_ABSENT',
+              message: absence
+                ? `${mechanicName.get(item.mechanicId) ?? 'El mecánico'} no está: ${absence.title}.`
+                : `${mechanicName.get(item.mechanicId) ?? 'El mecánico'} no trabaja ese día.`,
+            });
+          }
+        }
+      }
+      return { key: item.key, conflicts };
+    });
     return { items: results };
   }
 

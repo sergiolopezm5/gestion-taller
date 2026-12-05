@@ -13,7 +13,15 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CapacityService } from '../capacity/capacity.service';
-import { todayInZone } from '../common/time/zoned-time';
+import {
+  dateOnlyToDb,
+  todayInZone,
+  utcRangeForLocalDate,
+} from '../common/time/zoned-time';
+import {
+  appointmentTiming,
+  scheduledDateString,
+} from '../work-slots/slot-timing';
 import { temporaryVehicleLabel } from '../common/utils/temporary-vehicle.util';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { InventoryService } from '../inventory/inventory.service';
@@ -433,21 +441,47 @@ export class DashboardService {
     };
   }
 
-  private getTodayAppointments(tenantId: string) {
-    const { start, end } = this.todayRange();
+  /** Hoy en la zona del taller: el día local y su rango [inicio, fin) en UTC. */
+  private async tenantToday(tenantId: string) {
+    const timeZone = this.capacity
+      ? await this.capacity.getTimeZone(tenantId)
+      : 'Europe/Madrid';
+    const today = todayInZone(timeZone);
+    return { today, ...utcRangeForLocalDate(today, timeZone) };
+  }
+
+  private async getTodayAppointments(tenantId: string) {
+    const { start, end } = await this.tenantToday(tenantId);
     return this.listAppointments(tenantId, {
       startAt: { gte: start, lt: end },
-      status: { notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW] },
-      // Las citas sin fecha ("En otra visita") no tienen día.
-      slots: { some: { startAt: { not: null } } },
+      status: {
+        notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW],
+      },
+      // Las citas sin fecha ("En otra visita") no tienen día; las de solo día sí.
+      slots: {
+        some: {
+          OR: [{ startAt: { not: null } }, { scheduledDate: { not: null } }],
+        },
+      },
     });
   }
 
-  private getUpcomingAppointments(tenantId: string) {
+  private async getUpcomingAppointments(tenantId: string) {
+    const { today } = await this.tenantToday(tenantId);
     return this.listAppointments(tenantId, {
-      startAt: { gte: new Date() },
-      status: { notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW] },
-      slots: { some: { startAt: { not: null } } },
+      // Con hora: de ahora en adelante. Solo día: hoy o más adelante.
+      OR: [
+        { startAt: { gte: new Date() } },
+        { scheduledDate: { gte: dateOnlyToDb(today) } },
+      ],
+      status: {
+        notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW],
+      },
+      slots: {
+        some: {
+          OR: [{ startAt: { not: null } }, { scheduledDate: { not: null } }],
+        },
+      },
     });
   }
 
@@ -468,6 +502,7 @@ export class DashboardService {
           title: true,
           startAt: true,
           endAt: true,
+          scheduledDate: true,
           status: true,
           customerContactName: true,
           vehiclePlateText: true,
@@ -486,6 +521,8 @@ export class DashboardService {
         title: appointment.title,
         startAt: appointment.startAt,
         endAt: appointment.endAt,
+        scheduledDate: scheduledDateString(appointment),
+        timing: appointmentTiming(appointment),
         status: appointment.status,
         customerName:
           appointment.customer?.name ?? appointment.customerContactName,
@@ -503,7 +540,8 @@ export class DashboardService {
     const { days } = await this.capacity.getDays(tenantId, today, today);
     const day = days[0];
     const capacityMinutes = day?.availableMinutes ?? 0;
-    const bookedMinutes = day?.bookedMinutes ?? 0;
+    // Con hora + sin hora: es el total sobre el que se calcula la carga.
+    const bookedMinutes = day?.totalMinutes ?? day?.bookedMinutes ?? 0;
     return {
       capacityMinutes,
       bookedMinutes,

@@ -39,6 +39,7 @@ export class RecursoController {
 - **Numeración**: `DocumentSequence` vía el servicio de procurement, dentro de la transacción.
 - **DTOs** en `dto/`, no inline en el controlador (admin y display-screens incumplen: deuda).
 - **Código compartido entre dominios**: `ensureMaterial/ensureSupplier/ensureInventoryItem` están duplicados en inventory, goods-receipts, supplier-invoices y purchase-requests → extraer a `procurement/` al tocarlos.
+- **Cita de día sin hora** (ADR 0007): visita `PLANNED` con `startAt` nulo y `scheduledDate` (`@db.Date`); nunca entra en `ctx.slots` de capacidad; usar `slotTiming`/`appointmentTiming` (`work-slots/slot-timing.ts`) en vez de deducir del `startAt`.
 
 ## Prisma
 
@@ -66,7 +67,7 @@ export class RecursoController {
 
 ## Deuda conocida
 
-Servicios >1000 líneas: capacity 1320, dashboard 1227, work-slots 1167, supplier-invoices 1088, work-orders 1047, work-order-parts 1025, goods-receipts 1014 → extraer `lib/` puro al tocarlos. Muertos: `src/schedule/` (deprecated), `src/me.controller.ts` (duplicado, no registrado), `auth/tenant.guard.ts` (no usado), `customers/Untitled`. Dependencia `tsdav` sin uso.
+Servicios >1000 líneas: capacity 1320, dashboard 1227, work-slots 1167, supplier-invoices 1088, work-orders 1047, work-order-parts 1025, goods-receipts 1014 → extraer `lib/` puro al tocarlos. Muertos: `src/schedule/` (deprecated), `src/me.controller.ts` (duplicado, no registrado), `auth/tenant.guard.ts` (no usado), `customers/Untitled`. Dependencia `tsdav` sin uso. `pnpm lint` lleva `--fix` y reformatea todo el backend; para comprobar sin reescribir: `pnpm exec eslint --no-fix <rutas>`.
 
 ## Comandos (`apps/backend`)
 

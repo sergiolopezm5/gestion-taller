@@ -27,6 +27,14 @@ function hashToken(token: string) {
  * Pantallas TV: cada una tiene un enlace secreto de solo lectura. El token
  * solo se muestra al crearlo/regenerarlo; en base de datos se guarda su hash.
  */
+/** Quita teléfono y notas de un elemento de la TV (la pantalla es pública, solo por token). */
+function withoutPrivateFields<T extends { customerPhone: unknown; notes: unknown }>(item: T) {
+  const { customerPhone, notes, ...rest } = item;
+  void customerPhone;
+  void notes;
+  return rest;
+}
+
 @Injectable()
 export class DisplayScreensService {
   private readonly hits = new Map<string, { count: number; since: number }>();
@@ -126,8 +134,14 @@ export class DisplayScreensService {
       rotationSeconds: settings?.tvRotationSeconds ?? 15,
       day: {
         ...day,
-        arrivals: day.arrivals.map(({ customerPhone: _phone, notes: _notes, ...arrival }) => arrival),
-        vehicles: day.vehicles.map(({ customerPhone: _phone, notes: _notes, ...vehicle }) => vehicle),
+        arrivals: day.arrivals.map(
+          ({ customerPhone: _phone, notes: _notes, ...arrival }) => arrival,
+        ),
+        // Llegadas sin hora: igual que las demás, sin teléfono ni notas en una pantalla pública.
+        arrivalsWithoutTime: day.arrivalsWithoutTime.map(withoutPrivateFields),
+        vehicles: day.vehicles.map(
+          ({ customerPhone: _phone, notes: _notes, ...vehicle }) => vehicle,
+        ),
       },
     };
   }

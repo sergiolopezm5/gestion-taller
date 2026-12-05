@@ -17,11 +17,17 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
-import { CapacityService, PlacementConflict } from '../capacity/capacity.service';
-import { todayInZone, utcRangeForLocalDate } from '../common/time/zoned-time';
 import {
-  FINISHED_WORK_ORDER_STATUSES,
-} from '../work-orders/lib/work-order-status';
+  CapacityService,
+  PlacementConflict,
+} from '../capacity/capacity.service';
+import {
+  dateOnlyToDb,
+  dbToDateOnly,
+  todayInZone,
+  utcRangeForLocalDate,
+} from '../common/time/zoned-time';
+import { FINISHED_WORK_ORDER_STATUSES } from '../work-orders/lib/work-order-status';
 import { WorkOrderStatusService } from '../work-orders/work-order-status.service';
 import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
 import {
@@ -42,6 +48,7 @@ export {
 export type { WorkSlotView, WorkSlotWithRelations } from './work-slot-view';
 import { ACTIVE_SLOT_STATUSES, WORK_SLOT_INCLUDE, toWorkSlotView } from './work-slot-view';
 import { syncAppointmentWindow } from './appointment-window';
+import { assertDayOnlyInput } from './slot-timing';
 import type { WorkSlotView } from './work-slot-view';
 import { buildJobsLabel, coverJobs, generalVisits, isMissedVisit } from './job-coverage';
 import { loadOwnerJobs, ownerOf, setJobsVisit } from './owner-jobs';
@@ -78,6 +85,20 @@ export class WorkSlotsService implements OnModuleInit {
       orderBy: [{ startAt: 'asc' }, { createdAt: 'asc' }],
     });
     return slots.map(toWorkSlotView);
+  }
+
+  /** Visitas de solo día (sin hora) cuyo día cae en el rango (fechas locales del taller). */
+  async listDayOnlyRange(tenantId: string, from: string, to: string) {
+    const slots = await this.prisma.workSlot.findMany({
+      where: TenantPrisma.where(tenantId, {
+        status: WorkSlotStatus.PLANNED,
+        startAt: null,
+        scheduledDate: { gte: dateOnlyToDb(from), lte: dateOnlyToDb(to) },
+      }),
+      include: WORK_SLOT_INCLUDE,
+      orderBy: [{ scheduledDate: 'asc' }, { createdAt: 'asc' }],
+    });
+    return slots.filter((slot) => slot.scheduledDate).map(toWorkSlotView);
   }
 
   async listForWorkOrder(tenantId: string, workOrderId: string) {
@@ -216,10 +237,13 @@ export class WorkSlotsService implements OnModuleInit {
     const owner = ownerOf(slot);
     const loaded = await loadOwnerJobs(tx, tenantId, owner);
     if (!loaded) throw new NotFoundException('Orden o cita no encontrada');
-    const dayStart = await this.dayStart(tenantId);
+    const { dayStart, today } = await this.dayRef(tenantId);
     const ids = [...new Set(jobIds)];
     const visits = loaded.visits.filter((visit) => visit.id !== slot.id);
-    const coverOptions = { doneVisitCoversLaterJobs: owner.kind === 'APPOINTMENT' };
+    const coverOptions = {
+      doneVisitCoversLaterJobs: owner.kind === 'APPOINTMENT',
+      todayDate: today,
+    };
     const before = coverJobs(loaded.jobs, visits, dayStart, coverOptions);
     const selected = before.filter((job) => job.id && ids.includes(job.id));
     if (selected.length !== ids.length) {
@@ -229,7 +253,11 @@ export class WorkSlotsService implements OnModuleInit {
 
     const now = new Date();
     const closeIfMissed = async (visit: (typeof visits)[number]) => {
-      if (visit.status !== WorkSlotStatus.IN_PROGRESS || !isMissedVisit(visit, dayStart)) return false;
+      if (
+        visit.status !== WorkSlotStatus.IN_PROGRESS ||
+        !isMissedVisit(visit, dayStart, today)
+      )
+        return false;
       await tx.workSlot.update({
         where: { id: visit.id },
         data: { status: WorkSlotStatus.DONE, completedAt: visit.endAt ?? now },
@@ -323,22 +351,20 @@ export class WorkSlotsService implements OnModuleInit {
           if (cursor && job !== covered[0]) {
             cursor = await this.capacity.workingStartFrom(tenantId, cursor, slot.mechanicId, tx);
           }
-          const created = await this.createInTx(
-            tx,
-            tenantId,
-            userId,
-            {
-              label: job.name.slice(0, 120),
-              durationMinutes: job.remainingMinutes ?? share,
-              startAt: cursor ? cursor.toISOString() : null,
-              mechanicId: slot.mechanicId,
-              bayId: slot.bayId,
-              requiresBay: slot.requiresBay,
-              notes: slot.notes,
-              workOrderId: slot.workOrderId,
-              appointmentId: slot.appointmentId,
-            },
-          );
+          const created = await this.createInTx(tx, tenantId, userId, {
+            label: job.name.slice(0, 120),
+            durationMinutes: job.remainingMinutes ?? share,
+            startAt: cursor ? cursor.toISOString() : null,
+            scheduledDate: slot.scheduledDate
+              ? dbToDateOnly(slot.scheduledDate)
+              : null,
+            mechanicId: slot.mechanicId,
+            bayId: slot.bayId,
+            requiresBay: slot.requiresBay,
+            notes: slot.notes,
+            workOrderId: slot.workOrderId,
+            appointmentId: slot.appointmentId,
+          });
           await setJobsVisit(tx, tenantId, owner, [job.id!], created.id);
           ids.push(created.id);
           cursor = created.endAt ?? cursor;
@@ -358,10 +384,20 @@ export class WorkSlotsService implements OnModuleInit {
     };
   }
 
-  /** Inicio del día de hoy (zona del taller): lo anterior "no se hizo". */
-  private async dayStart(tenantId: string) {
+  /** Inicio del día de hoy (zona del taller) y su fecha: lo anterior "no se hizo". */
+  private async dayRef(tenantId: string) {
     const timeZone = await this.capacity.getTimeZone(tenantId);
-    return utcRangeForLocalDate(todayInZone(timeZone), timeZone).start;
+    const today = todayInZone(timeZone);
+    return { dayStart: utcRangeForLocalDate(today, timeZone).start, today };
+  }
+
+  /** Hoy (zona del taller) como valor de columna `@db.Date`. */
+  private async todayDb(db: Db, tenantId: string) {
+    const settings = await db.tenantSettings.findUnique({
+      where: { tenantId },
+      select: { timeZone: true },
+    });
+    return dateOnlyToDb(todayInZone(settings?.timeZone ?? 'Europe/Madrid'));
   }
 
   /** Crea un slot dentro de una transacción ya abierta (lo usan las citas). */
@@ -372,16 +408,25 @@ export class WorkSlotsService implements OnModuleInit {
     input: WorkSlotInputDto & { workOrderId?: string | null; appointmentId?: string | null },
     options: { notBefore?: Date } = {},
   ) {
+    const dayOnly = assertDayOnlyInput(input);
     await this.validateResources(tx, tenantId, input.mechanicId, input.bayId);
-    const placement = await this.resolvePlacement(tx, tenantId, {
-      startAt: input.startAt ? new Date(input.startAt) : null,
-      durationMinutes: input.durationMinutes,
-      mechanicId: input.mechanicId ?? null,
-      bayId: input.bayId ?? null,
-      requiresBay: input.requiresBay ?? false,
-      autoPlace: input.autoPlace ?? false,
-      notBefore: options.notBefore,
-    });
+    // Sin hora: solo el día y, si se quiere, el mecánico (no ocupa hueco ni elevador).
+    const placement = dayOnly
+      ? {
+          startAt: null,
+          endAt: null,
+          mechanicId: input.mechanicId ?? null,
+          bayId: null,
+        }
+      : await this.resolvePlacement(tx, tenantId, {
+          startAt: input.startAt ? new Date(input.startAt) : null,
+          durationMinutes: input.durationMinutes,
+          mechanicId: input.mechanicId ?? null,
+          bayId: input.bayId ?? null,
+          requiresBay: input.requiresBay ?? false,
+          autoPlace: input.autoPlace ?? false,
+          notBefore: options.notBefore,
+        });
     return tx.workSlot.create({
       data: TenantPrisma.createData(tenantId, {
         appointmentId: input.appointmentId ?? null,
@@ -395,7 +440,11 @@ export class WorkSlotsService implements OnModuleInit {
         endAt: placement.endAt,
         mechanicId: placement.mechanicId,
         bayId: placement.bayId,
-        status: placement.startAt ? WorkSlotStatus.PLANNED : WorkSlotStatus.UNSCHEDULED,
+        scheduledDate: dayOnly ? dateOnlyToDb(dayOnly) : null,
+        status:
+          placement.startAt || dayOnly
+            ? WorkSlotStatus.PLANNED
+            : WorkSlotStatus.UNSCHEDULED,
         // Lo que se coloca a mano queda fijado; lo automático puede reorganizarse.
         isPinned: Boolean(input.startAt),
       }),
@@ -415,12 +464,48 @@ export class WorkSlotsService implements OnModuleInit {
     const hasMechanic = Object.prototype.hasOwnProperty.call(dto, 'mechanicId');
     const hasBay = Object.prototype.hasOwnProperty.call(dto, 'bayId');
     const hasStart = Object.prototype.hasOwnProperty.call(dto, 'startAt');
+    const hasDay = Object.prototype.hasOwnProperty.call(dto, 'scheduledDate');
+    // Un día nuevo quita la hora y el elevador; con hora (startAt) se borra el día.
+    const newDay = assertDayOnlyInput({
+      scheduledDate: dto.scheduledDate,
+      startAt: dto.startAt,
+    });
+    if (newDay) {
+      if (dto.endAt)
+        throw new BadRequestException(
+          'Una visita de solo día no tiene hora de fin',
+        );
+      if (dto.bayId)
+        throw new BadRequestException(
+          'Una visita sin hora no puede llevar elevador: no ocupa hueco',
+        );
+      if (slot.status === WorkSlotStatus.IN_PROGRESS) {
+        throw new ConflictException(
+          'Una visita en curso no puede quedarse sin hora',
+        );
+      }
+    }
+    const keepsDay =
+      !hasStart && !hasDay && !slot.startAt && Boolean(slot.scheduledDate);
+    if (keepsDay && dto.bayId) {
+      throw new BadRequestException(
+        'Una visita sin hora no puede llevar elevador: no ocupa hueco',
+      );
+    }
     const mechanicId = hasMechanic ? (dto.mechanicId ?? null) : slot.mechanicId;
-    const bayId = hasBay ? (dto.bayId ?? null) : slot.bayId;
+    const bayId = newDay ? null : hasBay ? (dto.bayId ?? null) : slot.bayId;
     await this.validateResources(this.prisma, tenantId, mechanicId, bayId);
 
     const durationMinutes = dto.durationMinutes ?? slot.durationMinutes;
-    const startAt = hasStart ? (dto.startAt ? new Date(dto.startAt) : null) : slot.startAt;
+    const startAt = newDay
+      ? null
+      : hasStart
+        ? dto.startAt
+          ? new Date(dto.startAt)
+          : null
+        : slot.startAt;
+    const dayOnly =
+      newDay ?? (keepsDay ? dbToDateOnly(slot.scheduledDate!) : null);
     let endAt: Date | null = null;
     let finalDuration = durationMinutes;
     if (startAt) {
@@ -438,7 +523,12 @@ export class WorkSlotsService implements OnModuleInit {
     }
 
     const timingChanged =
-      hasStart || dto.endAt !== undefined || dto.durationMinutes !== undefined || hasMechanic || hasBay;
+      hasStart ||
+      hasDay ||
+      dto.endAt !== undefined ||
+      dto.durationMinutes !== undefined ||
+      hasMechanic ||
+      hasBay;
 
     await this.prisma.workSlot.update({
       where: { id },
@@ -451,33 +541,57 @@ export class WorkSlotsService implements OnModuleInit {
         bayId,
         startAt,
         endAt,
-        status: startAt
-          ? slot.status === WorkSlotStatus.UNSCHEDULED
-            ? WorkSlotStatus.PLANNED
-            : slot.status
-          : WorkSlotStatus.UNSCHEDULED,
-        waitingReason: startAt ? null : slot.waitingReason,
-        isPinned: dto.isPinned ?? (timingChanged ? Boolean(startAt) : slot.isPinned),
+        scheduledDate: dayOnly ? dateOnlyToDb(dayOnly) : null,
+        status:
+          startAt || dayOnly
+            ? slot.status === WorkSlotStatus.UNSCHEDULED
+              ? WorkSlotStatus.PLANNED
+              : slot.status
+            : WorkSlotStatus.UNSCHEDULED,
+        waitingReason: startAt || dayOnly ? null : slot.waitingReason,
+        isPinned: dayOnly
+          ? false
+          : (dto.isPinned ??
+            (timingChanged ? Boolean(startAt) : slot.isPinned)),
       },
     });
     if (slot.appointmentId) await this.syncAppointmentWindow(this.prisma, tenantId, slot.appointmentId);
     return this.afterWrite(tenantId, id);
   }
 
-  /** Coloca un slot en el primer hueco libre (respeta mecánico y elevador si los tiene). */
+  /**
+   * Coloca un slot en el primer hueco libre (respeta mecánico y elevador si los tiene).
+   * Una visita sin hora busca hueco solo dentro de su día.
+   */
   async autoPlace(tenantId: string, id: string) {
     const slot = await this.prisma.workSlot.findFirst({ where: TenantPrisma.where(tenantId, { id }) });
     if (!slot) throw new NotFoundException('Slot no encontrado');
     if (slot.status === WorkSlotStatus.DONE || slot.status === WorkSlotStatus.CANCELLED) {
       throw new ConflictException('Un slot terminado o cancelado no se puede colocar');
     }
-    const placement = await this.findPlacement(this.prisma, tenantId, slot);
+    const onlyDate =
+      !slot.startAt && slot.scheduledDate
+        ? dbToDateOnly(slot.scheduledDate)
+        : null;
+    const placement = await this.findPlacement(this.prisma, tenantId, slot, {
+      onlyDate,
+    });
     if (!placement) {
-      throw new ConflictException('No hay huecos libres en las próximas semanas para este trabajo');
+      throw new ConflictException(
+        onlyDate
+          ? 'No hay ningún hueco libre ese día para este trabajo'
+          : 'No hay huecos libres en las próximas semanas para este trabajo',
+      );
     }
     await this.prisma.workSlot.update({
       where: { id },
-      data: { ...placement, status: WorkSlotStatus.PLANNED, waitingReason: null, isPinned: false },
+      data: {
+        ...placement,
+        scheduledDate: null,
+        status: WorkSlotStatus.PLANNED,
+        waitingReason: null,
+        isPinned: false,
+      },
     });
     if (slot.appointmentId) await this.syncAppointmentWindow(this.prisma, tenantId, slot.appointmentId);
     return this.afterWrite(tenantId, id);
@@ -494,11 +608,19 @@ export class WorkSlotsService implements OnModuleInit {
       data: {
         startAt: null,
         endAt: null,
+        scheduledDate: null,
         status: WorkSlotStatus.UNSCHEDULED,
         waitingReason: waitingReason ?? slot.waitingReason ?? null,
         isPinned: false,
       },
     });
+    // Una visita sin hora que se desplanifica cambia la ventana de su cita.
+    if (slot.appointmentId && slot.scheduledDate)
+      await this.syncAppointmentWindow(
+        this.prisma,
+        tenantId,
+        slot.appointmentId,
+      );
     return this.afterWrite(tenantId, id);
   }
 
@@ -558,7 +680,10 @@ export class WorkSlotsService implements OnModuleInit {
       if (!byId.has(input.id)) throw new NotFoundException('Una de las visitas no pertenece a esta cita u orden');
       seen.add(input.id);
     }
-    for (const input of inputs) await this.validateResources(tx, tenantId, input.mechanicId, input.bayId);
+    for (const input of inputs) {
+      assertDayOnlyInput(input);
+      await this.validateResources(tx, tenantId, input.mechanicId, input.bayId);
+    }
 
     const isLocked = (slot: { status: WorkSlotStatus }) =>
       slot.status === WorkSlotStatus.IN_PROGRESS || slot.status === WorkSlotStatus.DONE;
@@ -568,7 +693,13 @@ export class WorkSlotsService implements OnModuleInit {
     if (options.requireDated) {
       const hasDated =
         keptLocked.length > 0 ||
-        inputs.some((input) => input.startAt || input.autoPlace || (input.id && isLocked(byId.get(input.id)!)));
+        inputs.some(
+          (input) =>
+            input.startAt ||
+            input.scheduledDate ||
+            input.autoPlace ||
+            (input.id && isLocked(byId.get(input.id)!)),
+        );
       if (!hasDated) {
         throw new BadRequestException('La cita necesita al menos una visita con fecha. Si ya no se hará, anúlala.');
       }
@@ -592,6 +723,7 @@ export class WorkSlotsService implements OnModuleInit {
     for (const input of ordered) {
       const current = input.id ? byId.get(input.id)! : null;
       const startAt = input.startAt ? new Date(input.startAt) : null;
+      const dayOnly = assertDayOnlyInput(input);
       const mechanicId = input.mechanicId ?? null;
       const bayId = input.bayId ?? null;
       const requiresBay = input.requiresBay ?? false;
@@ -604,7 +736,9 @@ export class WorkSlotsService implements OnModuleInit {
 
       if (current && isLocked(current)) {
         const timingChanged =
-          (startAt?.getTime() ?? null) !== (current.startAt?.getTime() ?? null) ||
+          (startAt?.getTime() ?? null) !==
+            (current.startAt?.getTime() ?? null) ||
+          dayOnly !== null ||
           input.durationMinutes !== current.durationMinutes ||
           mechanicId !== current.mechanicId ||
           bayId !== current.bayId;
@@ -665,6 +799,10 @@ export class WorkSlotsService implements OnModuleInit {
         placement = found ?? { startAt: null, endAt: null, mechanicId, bayId };
         isPinned = false;
         if (found) notBefore = found.endAt;
+      } else if (dayOnly) {
+        // Sin hora: solo el día (quita la hora y el elevador que tuviera).
+        placement = { startAt: null, endAt: null, mechanicId, bayId: null };
+        isPinned = false;
       } else {
         placement = { startAt: null, endAt: null, mechanicId, bayId };
         isPinned = false;
@@ -677,12 +815,16 @@ export class WorkSlotsService implements OnModuleInit {
           requiresBay,
           durationMinutes: input.durationMinutes,
           ...placement,
-          status: placement.startAt
-            ? current.status === WorkSlotStatus.UNSCHEDULED
-              ? WorkSlotStatus.PLANNED
-              : current.status
-            : WorkSlotStatus.UNSCHEDULED,
-          waitingReason: placement.startAt ? null : current.waitingReason,
+          scheduledDate:
+            !placement.startAt && dayOnly ? dateOnlyToDb(dayOnly) : null,
+          status:
+            placement.startAt || dayOnly
+              ? current.status === WorkSlotStatus.UNSCHEDULED
+                ? WorkSlotStatus.PLANNED
+                : current.status
+              : WorkSlotStatus.UNSCHEDULED,
+          waitingReason:
+            placement.startAt || dayOnly ? null : current.waitingReason,
           isPinned,
         },
       });
@@ -779,7 +921,15 @@ export class WorkSlotsService implements OnModuleInit {
         ? {}
         : {
             startAt: now,
-            endAt: await this.capacity.computeEnd(tenantId, now, slot.durationMinutes, slot.mechanicId ?? userId, tx),
+            endAt: await this.capacity.computeEnd(
+              tenantId,
+              now,
+              slot.durationMinutes,
+              slot.mechanicId ?? userId,
+              tx,
+            ),
+            // Una visita de solo día pasa a tener hora: desaparece el día.
+            scheduledDate: null,
             waitingReason: null,
           };
       await tx.workSlot.update({
@@ -936,18 +1086,28 @@ export class WorkSlotsService implements OnModuleInit {
     fromStatus: WorkOrderStatus,
   ) {
     const now = new Date();
-    if (toStatus === WorkOrderStatus.WAITING_PARTS || toStatus === WorkOrderStatus.PENDING_APPROVAL) {
-      // Libera los huecos futuros: la capacidad vuelve a estar disponible.
+    if (
+      toStatus === WorkOrderStatus.WAITING_PARTS ||
+      toStatus === WorkOrderStatus.PENDING_APPROVAL
+    ) {
+      // Libera los huecos futuros: la capacidad vuelve a estar disponible. Las visitas
+      // de solo día de hoy o futuras también pasan a pendientes; las de días pasados no.
+      const today = await this.todayDb(db, tenantId);
       await db.workSlot.updateMany({
         where: TenantPrisma.where(tenantId, {
           workOrderId,
           status: { in: [WorkSlotStatus.PLANNED, WorkSlotStatus.UNSCHEDULED] },
-          OR: [{ startAt: null }, { startAt: { gte: now } }],
+          OR: [
+            { startAt: null, scheduledDate: null },
+            { startAt: null, scheduledDate: { gte: today } },
+            { startAt: { gte: now } },
+          ],
         }),
         data: {
           status: WorkSlotStatus.UNSCHEDULED,
           startAt: null,
           endAt: null,
+          scheduledDate: null,
           isPinned: false,
           waitingReason:
             toStatus === WorkOrderStatus.WAITING_PARTS
@@ -1005,6 +1165,7 @@ export class WorkSlotsService implements OnModuleInit {
 
     if (toStatus === WorkOrderStatus.DONE || toStatus === WorkOrderStatus.DELIVERED) {
       // Terminada: lo que estaba en curso se cierra y lo futuro libera su hueco.
+      const today = await this.todayDb(db, tenantId);
       await db.workSlot.updateMany({
         where: TenantPrisma.where(tenantId, { workOrderId, status: WorkSlotStatus.IN_PROGRESS }),
         data: { status: WorkSlotStatus.DONE, completedAt: now },
@@ -1015,6 +1176,11 @@ export class WorkSlotsService implements OnModuleInit {
           OR: [
             { status: WorkSlotStatus.UNSCHEDULED },
             { status: WorkSlotStatus.PLANNED, startAt: { gte: now } },
+            {
+              status: WorkSlotStatus.PLANNED,
+              startAt: null,
+              scheduledDate: { gte: today },
+            },
           ],
         }),
         data: { status: WorkSlotStatus.CANCELLED },
@@ -1022,8 +1188,14 @@ export class WorkSlotsService implements OnModuleInit {
       await db.workSlot.updateMany({
         where: TenantPrisma.where(tenantId, {
           workOrderId,
-          status: WorkSlotStatus.PLANNED,
-          startAt: { lt: now },
+          OR: [
+            { status: WorkSlotStatus.PLANNED, startAt: { lt: now } },
+            {
+              status: WorkSlotStatus.PLANNED,
+              startAt: null,
+              scheduledDate: { lt: today },
+            },
+          ],
         }),
         data: { status: WorkSlotStatus.DONE, completedAt: now },
       });
@@ -1068,16 +1240,24 @@ export class WorkSlotsService implements OnModuleInit {
   private async findPlacement(
     db: Prisma.TransactionClient,
     tenantId: string,
-    slot: { id?: string; durationMinutes: number; mechanicId: string | null; bayId: string | null; requiresBay: boolean },
-    options: { notBefore?: Date } = {},
+    slot: {
+      id?: string;
+      durationMinutes: number;
+      mechanicId: string | null;
+      bayId: string | null;
+      requiresBay: boolean;
+    },
+    options: { notBefore?: Date; onlyDate?: string | null } = {},
   ) {
     const result = await this.capacity.suggest(tenantId, {
       durationMinutes: slot.durationMinutes,
+      // Una visita sin hora solo se coloca dentro de su día.
+      ...(options.onlyDate ? { fromDate: options.onlyDate } : {}),
       mechanicId: slot.mechanicId,
       bayId: slot.bayId,
       requiresBay: slot.requiresBay || Boolean(slot.bayId),
       limit: 1,
-      horizonDays: 30,
+      horizonDays: options.onlyDate ? 1 : 30,
       excludeSlotIds: slot.id ? [slot.id] : undefined,
       notBefore: options.notBefore,
       db,
@@ -1123,40 +1303,70 @@ export class WorkSlotsService implements OnModuleInit {
     }
   }
 
-  /** Avisos (solapes, fuera de horario…) de las visitas indicadas, por id. */
+  /**
+   * Avisos de las visitas indicadas, por id: solapes y fuera de horario en las
+   * que tienen hora; día cerrado, día sobrecargado y mecánico ausente en las
+   * de solo día (que nunca solapan).
+   */
   async conflictsFor(tenantId: string, slotIds: string[]) {
     if (slotIds.length === 0) return new Map<string, PlacementConflict[]>();
     const slots = await this.prisma.workSlot.findMany({
       where: TenantPrisma.where(tenantId, {
         id: { in: slotIds },
-        startAt: { not: null },
         status: { in: [WorkSlotStatus.PLANNED, WorkSlotStatus.IN_PROGRESS] },
+        OR: [{ startAt: { not: null } }, { scheduledDate: { not: null } }],
       }),
       select: {
         id: true,
         label: true,
         startAt: true,
         endAt: true,
+        scheduledDate: true,
+        durationMinutes: true,
         mechanicId: true,
         bayId: true,
         requiresBay: true,
       },
     });
     if (slots.length === 0) return new Map<string, PlacementConflict[]>();
-    const result = await this.capacity.checkPlacements(
-      tenantId,
-      slots.map((slot) => ({
-        key: slot.id,
-        slotId: slot.id,
-        startAt: slot.startAt!,
-        endAt: slot.endAt,
-        mechanicId: slot.mechanicId,
-        bayId: slot.bayId,
-        requiresBay: slot.requiresBay,
-        label: slot.label,
-      })),
+    const timed = slots.filter((slot) => slot.startAt);
+    const dayOnly = slots.filter((slot) => !slot.startAt && slot.scheduledDate);
+    const [timedResult, dayOnlyResult] = await Promise.all([
+      timed.length
+        ? this.capacity.checkPlacements(
+            tenantId,
+            timed.map((slot) => ({
+              key: slot.id,
+              slotId: slot.id,
+              startAt: slot.startAt!,
+              endAt: slot.endAt,
+              mechanicId: slot.mechanicId,
+              bayId: slot.bayId,
+              requiresBay: slot.requiresBay,
+              label: slot.label,
+            })),
+          )
+        : { items: [] },
+      dayOnly.length
+        ? this.capacity.checkDayOnly(
+            tenantId,
+            dayOnly.map((slot) => ({
+              key: slot.id,
+              slotId: slot.id,
+              date: dbToDateOnly(slot.scheduledDate!),
+              durationMinutes: slot.durationMinutes,
+              mechanicId: slot.mechanicId,
+              label: slot.label,
+            })),
+          )
+        : { items: [] },
+    ]);
+    return new Map<string, PlacementConflict[]>(
+      [...timedResult.items, ...dayOnlyResult.items].map((item) => [
+        item.key,
+        item.conflicts,
+      ]),
     );
-    return new Map(result.items.map((item) => [item.key, item.conflicts]));
   }
 
   /** Devuelve el slot actualizado con avisos de solape, horario, ausencias… */

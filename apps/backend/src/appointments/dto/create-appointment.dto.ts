@@ -16,6 +16,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   Min,
   ValidateNested,
@@ -81,6 +82,13 @@ export class CreateAppointmentDto {
   @IsOptional()
   @IsDateString()
   startAt?: string;
+
+  /** Día sin hora ('AAAA-MM-DD'): alternativa a `startAt` cuando no se envían `slots`. */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'scheduledDate debe tener formato AAAA-MM-DD',
+  })
+  scheduledDate?: string;
 
   @IsOptional()
   @IsDateString()

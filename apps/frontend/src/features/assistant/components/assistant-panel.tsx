@@ -79,7 +79,7 @@ export function AssistantPanel({
   ) : flow.phase === 'capture' || flow.phase === 'redictate' || !flow.draft ? (
     <CaptureStep flow={flow} environment={environment} hasContextOrder={Boolean(contextWorkOrderId)} onNavigate={() => handleOpenChange(false)} />
   ) : (
-    <ReviewStep draft={flow.draft} flow={flow} onNavigate={() => handleOpenChange(false)} />
+    <ReviewStep draft={flow.draft} flow={flow} capabilities={capabilities.data} onNavigate={() => handleOpenChange(false)} />
   )
   const footer = environment ? <PanelFooter flow={flow} capabilities={capabilities.data} onClose={() => handleOpenChange(false)} /> : null
 

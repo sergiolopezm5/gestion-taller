@@ -6,6 +6,7 @@ export const MSG_MIC_BUSY = 'El micrófono está en uso por otra aplicación. Ci
 export const MSG_MIC_MISSING = 'No se encuentra ningún micrófono. Conéctalo o escribe la orden.'
 export const MSG_MIC_UNSUPPORTED = 'Este navegador no puede grabar audio. Escribe la orden.'
 export const MSG_MIC_EMPTY = 'No se ha grabado nada. Inténtalo de nuevo o escribe la orden.'
+export const MSG_DICTATION_EMPTY = 'No he oído nada. Inténtalo de nuevo o escríbelo.'
 export const MSG_MIC_GENERIC = 'No se pudo usar el micrófono. Inténtalo de nuevo o escribe la orden.'
 
 /** `DOMException.name` de `getUserMedia` / `MediaRecorder` → mensaje. */

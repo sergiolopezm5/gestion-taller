@@ -97,10 +97,12 @@ export interface AssistantResolvedPatch {
   customerContactPhone?: string;
   jobs?: AssistantPatchJob[];
   // CREATE_APPOINTMENT
-  /** Id sintético de un hueco propuesto: `startAtISO|mechanicId|bayId`. */
+  /** Id sintético de un hueco propuesto: `startAtISO|mechanicId|bayId` o, sin hora, `AAAA-MM-DD|mechanicId|`. */
   slotId?: string;
   /** «Otra hora»: ISO 8601, no en el pasado. */
   startAt?: string;
+  /** «Sin hora»: día `AAAA-MM-DD` (excluye `slotId` y `startAt`). */
+  scheduledDate?: string;
   /** Mecánico de la cita; `null` = sin mecánico. */
   mechanicId?: string | null;
   /** Vuelve a pedir huecos a la capacidad (también tras un hueco ocupado). */

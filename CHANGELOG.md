@@ -10,6 +10,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 ## Sin publicar
 
 ### Novedades
+- 2026-12-05 · T-0032 · F-VOICE · Asistente de voz: si dictas una cita para un día sin decir la hora («cita el viernes»), la crea de día sin hora; puedes elegir un hueco desde la tarjeta o pasarla a una hora diciendo «pásala a las 10».
 - 2026-12-05 · T-0031 · F-APPT · Citas de día sin hora: si el cliente no sabe la hora, crea la cita solo para el día. Sale en la franja «Día» del calendario, cuenta en la carga del día y se le puede poner hora arrastrándola o desde su ficha.
 - 2026-12-04 · T-0029 · F-VEH · El vehículo temporal admite marca y modelo opcionales además de la matrícula, en órdenes y citas; el asistente de voz los rellena si los dices.
 

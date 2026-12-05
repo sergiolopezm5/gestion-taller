@@ -8,6 +8,10 @@ Toda decisión que condiciona trabajo futuro (producto, diseño, arquitectura, s
 
 | ID | Fecha | Área | Decisión | Por qué | Origen | ADR |
 |---|---|---|---|---|---|---|
+| D-215 | 2026-12-05 | arquitectura | «Sin hora» es una opción más de la duda `slot` (CHOICE), con id sintético `AAAA-MM-DD\|mecánico\|` sin elevador | Cambiar entre sin hora y un hueco usa el mismo PATCH `slotId` de D-161, sin campos nuevos en el borrador | T-0032 | — |
+| D-214 | 2026-12-05 | producto | Decir «sin hora» explícitamente equivale a decir solo el día. La tarjeta tiene la casilla «Sin hora» en «Otra hora» (PATCH `scheduledDate`) | Se puede pasar a sin hora cualquier día aunque se dictara una hora, igual que en el formulario de T-0031 | T-0032 | — |
+| D-213 | 2026-12-05 | producto | «Pásala a las 10» sin decir día es a esa hora del día de la cita si esta es sin hora (salvo si su día ya pasó). Con las citas con hora sigue siendo hoy | Una cita sin hora ya tiene día y dar hora es lo natural; no se cambia el comportamiento de las citas con hora | T-0032 | — |
+| D-212 | 2026-12-05 | producto | «Pásala al viernes» a una cita con hora mantiene su hora local ese día; a una cita sin hora la deja sin hora ese día | Lo eligió el usuario, que prefiere conservar la hora pactada al cambiar de día | T-0032 | — |
 | D-211 | 2026-12-05 | producto | El asistente crea la cita **de día sin hora** solo cuando se dice **un día concreto y nada más** («el viernes», «el 15»). Con parte del día («el viernes por la mañana»), «la semana que viene» o «primer hueco» siguen proponiéndose 3 huecos. La tarjeta permite pasar de sin hora a hueco y al revés | Evitar perder la parte del día dicha y no inventar un día cuando no lo hay | T-0032 | — |
 | D-210 | 2026-12-05 | producto | Soltar una visita de «Por organizar» en la franja «Día» le pone ese día sin hora (antes, las 09:00) | Coherente con la franja como «día sin hora» | T-0031 | — |
 | D-209 | 2026-12-05 | arquitectura | Vitest en el front del taller, solo lógica pura (entorno node, TZ fija); jsdom y Testing Library cuando se testeen componentes | El doc de testing ya lo preveía; sin componentes aún no hace falta DOM | T-0031 | — |

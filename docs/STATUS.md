@@ -7,14 +7,14 @@
 ## En curso
 
 - Épica E-02 (asistente de voz) **hecha** (D-090; T-0017 a T-0025 y T-0020, D-092 a D-183). Pendiente del usuario: prueba con IA real y en móvil (guion F en `work/F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/log.md`), que exige HTTPS en el VPS (`deployment-vps.md` §10).
-- Épica E-03 (citas de día sin hora) **en curso**: T-0030 hecha (backend, D-199 a D-206, ADR 0007); T-0031 hecha (frontend, D-207 a D-210; recorrido manual pendiente del usuario); T-0032 preparada.
+- Épica E-03 (citas de día sin hora) **hecha** (D-199 a D-215; T-0030 backend y ADR 0007, T-0031 frontend, T-0032 asistente). Pendiente del usuario: recorrido manual de T-0031 y T-0032 en Docker local y prueba de voz con IA real. Commits y merge de T-0032 en su rama, a cargo del usuario.
 - Épica E-01 (F-PLATFORM) en pausa tras T-0007: T-0003 a T-0007, T-0012 y T-0013 hechas (spec, ADR 0004, esqueleto, clientes/instancias/talleres, contrato `/v1`, panel, planes y licencia firmada, cadena de releases). Siguiente: T-0014 (límites y caducidad, borrador). T-0015 (catálogo de versiones) ya tiene sus dependencias; T-0016 (scripts de tenant en imagen), nueva, borrador
 
 ## Siguiente (por orden)
 
 0. Usuario: aprobar el merge de T-0028 (`/cerrar-tarea` o a mano), tag v0.4.1, desplegar y probar en iPhone (Chrome) el aviso y el panel (pendiente de T-0028)
 0b. T-0029 en `dev` (publicar con la próxima versión). Riesgo: marca fuera de `CAR_BRANDS` (p. ej. Lancia) se pierde sin aviso (`estimations/lib/job-text.ts`)
-0c. E-03: `/ejecutar T-0032` (preparada), en conversación nueva. Antes, recorrido manual de T-0031 en Docker local (calendario, jornada, TV)
+0c. Usuario: recorrido manual de E-03 en Docker local (calendario, jornada, TV y asistente con voz)
 1. Usuario: activar TLS en el VPS (`deployment-vps.md` §10, staging y redirect off primero) y probar el asistente en móvil y con IA real (guion F de T-0020). E-02 cerrada en código
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
@@ -39,14 +39,15 @@
 | Área | Estado |
 |---|---|
 | Seguridad | 1 P0 (SEC-02), 5 P1 abiertos (SEC-06 parcial, T-0021); SEC-09 P2 abierta (previa a E-02, decidir en `/release-check`); SEC-15…21 de diseño sin implementar salvo SEC-20; E-02 cerrada con SEC-26 a SEC-35 cerradas o aceptadas (`architecture/security.md`) |
-| Tests back | suite completa (T-0030): 2294 ✅; 21 fallos previos en 6 suites, idénticos en `dev` (customers, vehicles, capacity por fecha, security/tenant-isolation) |
-| Tests front | platform-web: 113 (T-0006); apps/frontend: Vitest 46 (T-0031, lógica pura, TZ Madrid) + `server.cjs` node:test 3 (T-0011) |
+| Tests back | T-0032: `assistant`, `appointments` y `work-slots` 1883 ✅; suite completa: 21 fallos previos en 6 suites, idénticos en `dev` (customers, vehicles, capacity por fecha, security/tenant-isolation) |
+| Tests front | platform-web: 113 (T-0006); apps/frontend: Vitest 61 (T-0032; 46 en T-0031, lógica pura, TZ Madrid) + `server.cjs` node:test 3 (T-0011) |
 | CI | solo `release.yml` (T-0007, manual, runner self-hosted): sin probar contra GitHub real; no hay CI por push ni PR |
 | Deuda UI | 372 colores de paleta, 31 tablas nativas (`architecture/design-system.md`) |
 | Flags API | 25 (`_generated/api-endpoints.md`) |
 
 ## Últimas entregas
 
+- 2026-12-05 · T-0032 (feat, E-03) · asistente con la cita de día sin hora: «cita el viernes» la crea sin hora (con hasta 3 huecos del día como alternativa); la tarjeta cambia entre sin hora y hueco; «pásala a las 10» da hora a una cita sin hora. Verificado: build back y front ✅; jest 1883 ✅ en `assistant`, `appointments` y `work-slots`; Vitest 61 ✅; Docker local ✅; `generate --check` ✅. D-212 a D-215. Pendiente: prueba manual con voz (usuario), commit (usuario) y riesgos en `work/F5-features/E-03-citas-dia-sin-hora/T-0032-asistente-cita-sin-hora/log.md`
 - 2026-12-05 · T-0031 (feat, E-03) · frontend de la cita de día sin hora: casilla «Sin hora» por visita, franja «Día» del calendario (arrastres que dan y quitan hora, menú, «Buscar hueco ese día»), hoja y agenda móvil, carga «sin hora», jornada/TV/dashboard/OT sin «00:00»; Vitest con 46 tests. Verificado: build ✅; test ✅; lint sin errores nuevos; generate --check ✅. D-207 a D-210. Pendiente: recorrido manual (usuario) y commit (usuario)
 - 2026-12-05 · T-0030 (feat, E-03) · backend de la cita de día sin hora: visita `PLANNED` sin hora con `scheduledDate` (migración aditiva), dar y quitar hora, carga del día sin hueco (`dayOnlyMinutes`), llegadas sin hora en jornada y TV. Verificado: build ✅; `generate --check` ✅; jest 2294 ✅ con 21 fallos previos; humo en Docker ✅. D-199 a D-206; ADR 0007. Pendiente: commit y merge (usuario); pantallas en T-0031
 - 2026-12-04 · T-0029 (feat, F5) · vehículo temporal con marca y modelo opcionales en órdenes y citas (migración aditiva, `VehiclePicker` compartido, vistas y asistente). Verificado: jest 2137 ✅ con 21 fallos previos idénticos en `dev`; build back y front ✅; E2E por curl en Docker ✅. D-192 a D-198. Pendiente: merge (usuario)
@@ -55,5 +56,3 @@
 - 2026-12-03 · T-0021 (security, F4) · HTTPS del taller: proxy Caddy con TLS por entorno (`off` por defecto, `auto`, `internal`, `external`), redirección 302 y HSTS por fases, cabeceras, CORS estricto (403 sin traza), `TRUST_PROXY` por entorno y guía de paso en `deployment-vps.md` §10. Seguridad: NO APTO por un P1 en el comando de prueba del 443; corregido, APTO. Pendiente: activar TLS en el VPS (usuario), CSP completa en Report-Only y deuda SEC-06. D-168 a D-176. Pendientes en `work/F4-lanzamiento/T-0021-https-taller/log.md`
 - 2026-12-03 · T-0025 (feat, E-02) · frontend de citas: crear (hueco o «Otra hora» en la zona del taller, mecánico, contacto, trabajos), mover, anular, «no se presentó», reactivar, añadir trabajos y asignar mecánico; controles editables en las diez acciones (D-161). Build en verde; lint sin errores nuevos; sin tests de front. Prueba con IA real, a cargo del usuario. D-162 a D-167. Pendientes en `work/F5-features/E-02-asistente-voz/T-0025-frontend-tarjetas-cita/log.md`
 - 2026-12-03 · T-0024 (feat, E-02) · backend de acciones sobre citas existentes: mover, anular, «no se presentó», reactivar, añadir trabajos y asignar mecánico, con la cita localizada entre las del tenant (varias = duda) y relectura al aplicar. Matrícula sin formato español tras disparador como matrícula temporal. Sin pantalla (T-0025). D-154 a D-161. Pendientes en `work/F5-features/E-02-asistente-voz/T-0024-backend-acciones-citas/log.md`
-- 2026-12-03 · T-0023 (feat, E-02) · backend de crear cita por voz: fechas habladas calculadas por el backend, nombre y teléfono tokenizados antes de la IA, minutos dictados o estimados, 3 huecos de la capacidad con «Otra hora» y revalidación al aplicar; crear OT admite el contacto dictado. Sin pantalla (T-0025). D-150 a D-153. Pendientes en `work/F5-features/E-02-asistente-voz/T-0023-backend-cita-voz/log.md`
-- 2026-12-02 · T-0022 (feat, E-02) · paridad del asistente con el modo manual: el material guarda la unidad dictada (500 ml → 0,5 L, con test), tarifa de MO en Ajustes > Empresa, OT sin vehículo ni trabajos, buscadores de OT y vehículo, labores al fichar por rol. Permisos sin cambios. Seguridad: 4 puntos abiertos (SEC-28 a SEC-31) para T-0020. D-142 a D-149. Pendientes en `work/F5-features/E-02-asistente-voz/T-0022-paridad-modo-manual/log.md`

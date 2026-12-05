@@ -108,6 +108,11 @@ export function appointmentMocks() {
       ],
       bays: [{ id: BAY_1, name: 'Elevador 1' }],
     }),
+    getTimeZone: jest.fn().mockResolvedValue('Europe/Madrid'),
+    // Día sin hora: sin avisos salvo que el test los programe.
+    checkDayOnly: jest.fn(async (_t: string, items: any[]) => ({
+      items: items.map((i) => ({ key: i.key, conflicts: [] })),
+    })),
     checkPlacements: jest.fn(async (_t: string, items: any[]) => ({
       items: items.map((i) => ({
         key: i.key,

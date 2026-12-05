@@ -5,7 +5,16 @@ import { EditDetails } from '@/features/assistant/components/edit-details'
 import { MechanicSelect } from '@/features/assistant/components/mechanic-select'
 import { RefreshButton } from '@/features/assistant/components/refresh-button'
 import { SlotPicker } from '@/features/assistant/components/slot-picker'
-import { formatZonedWhen, mechanicPatch, mechanicUnset, readAppointment, readMechanicId, readMechanicLabel, readVisit } from '@/features/assistant/lib/appointment-edits'
+import {
+  formatDayShortName,
+  formatZonedWhen,
+  mechanicPatch,
+  mechanicUnset,
+  readAppointment,
+  readMechanicId,
+  readMechanicLabel,
+  readVisit,
+} from '@/features/assistant/lib/appointment-edits'
 import { isEditableAction } from '@/features/assistant/lib/draft-rules'
 import type { DraftAction, PatchHandler } from '@/features/assistant/model/types'
 import { useCapacityResources } from '@/features/planning/hooks/use-planning'
@@ -41,6 +50,8 @@ export function RescheduleAppointmentActionCard({
       <AppointmentCandidates action={action} disabled={locked} onPatch={onPatch} />
       {appointment && visit?.startAt ? (
         <p className="text-sm text-muted-foreground">Ahora está el {formatZonedWhen(visit.startAt, timeZone, true)}.</p>
+      ) : appointment && visit?.scheduledDate ? (
+        <p className="text-sm text-muted-foreground">Ahora está el {formatDayShortName(visit.scheduledDate)} · sin hora.</p>
       ) : null}
 
       {showSlot ? <SlotPicker action={action} disabled={locked} onPatch={onPatch} /> : null}

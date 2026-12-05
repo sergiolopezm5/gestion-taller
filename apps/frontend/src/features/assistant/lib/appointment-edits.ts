@@ -1,4 +1,5 @@
 import { isDefaultTime, validateClockNotes, validateJobs, type JobView, type Validated } from '@/features/assistant/lib/draft-edits'
+import { formatDayOnly, parseLocalDate } from '@/shared/lib/date-time'
 import type { ActionDoubt, AppointmentRef, AppointmentStatus, DraftAction, PatchJob, ResolvedPatch } from '@/features/assistant/model/types'
 
 /**
@@ -22,23 +23,28 @@ function text(value: unknown): string | null {
 
 export interface SlotView {
   id: string
-  startAt: string
-  endAt: string
+  /** `null` en el hueco sin hora (solo día). */
+  startAt: string | null
+  endAt: string | null
+  /** `AAAA-MM-DD` del hueco sin hora; `null` si tiene hora. */
+  scheduledDate: string | null
   mechanicId: string | null
   bayId: string | null
   label: string
 }
 
-/** Hueco elegido (`resolved.slot`), o `null` si todavía no hay. */
+/** Hueco elegido (`resolved.slot`), con hora o sin hora (solo día); `null` si todavía no hay. */
 export function readSlot(action: WithResolved): SlotView | null {
   const slot = record(action.resolved?.slot)
   const id = text(slot?.id)
   const startAt = text(slot?.startAt)
-  if (!slot || !id || !startAt) return null
+  const day = text(slot?.scheduledDate)
+  if (!slot || !id || (!startAt && !day)) return null
   return {
     id,
     startAt,
-    endAt: text(slot.endAt) ?? startAt,
+    endAt: startAt ? (text(slot.endAt) ?? startAt) : null,
+    scheduledDate: startAt ? null : day!.slice(0, 10),
     mechanicId: text(slot.mechanicId),
     bayId: text(slot.bayId),
     label: text(slot.label) ?? '',
@@ -64,8 +70,9 @@ function readRef(value: unknown): AppointmentRef | null {
   if (!ref || !id) return null
   return {
     id,
-    startAt: text(ref.startAt) ?? '',
-    endAt: text(ref.endAt) ?? '',
+    startAt: text(ref.startAt),
+    endAt: text(ref.endAt),
+    scheduledDate: text(ref.scheduledDate)?.slice(0, 10) ?? null,
     status: (text(ref.status) ?? 'SCHEDULED') as AppointmentStatus,
     title: text(ref.title) ?? '',
     plate: text(ref.plate),
@@ -88,6 +95,8 @@ export function readCandidates(action: WithResolved): AppointmentRef[] {
 export interface VisitView {
   startAt: string | null
   endAt: string | null
+  /** `AAAA-MM-DD` si la visita es de solo día (sin hora). */
+  scheduledDate: string | null
   durationMinutes: number | null
   mechanicId: string | null
 }
@@ -100,6 +109,7 @@ export function readVisit(action: WithResolved): VisitView | null {
   return {
     startAt: text(visit.startAt),
     endAt: text(visit.endAt),
+    scheduledDate: text(visit.startAt) ? null : (text(visit.scheduledDate)?.slice(0, 10) ?? null),
     durationMinutes: typeof minutes === 'number' ? minutes : null,
     mechanicId: text(visit.mechanicId),
   }
@@ -241,6 +251,20 @@ export function formatZonedWhen(iso: string | null | undefined, timeZone: string
   return long ? `${day}, ${time}` : `${day} ${time}`
 }
 
+/** «viernes 11»: día de la semana y número, para frases como «el viernes 11 (sin hora)». */
+export function formatDayShortName(day: string): string {
+  return new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric' }).format(parseLocalDate(day))
+}
+
+/** «Otro día» (sin hora): día con formato válido y no pasado en la zona del taller. */
+export function validateOtherDay(date: string, timeZone: string | null | undefined, now: number = Date.now()): Validated<string> {
+  if (!date) return fail('Elige el día.')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parseLocalDate(date).getTime())) return fail('El día no es válido. Elige otro.')
+  const today = isoToZoned(new Date(now).toISOString(), timeZone)?.date
+  if (today && date < today) return fail('Ese día ya ha pasado. Elige uno futuro.')
+  return { ok: true, value: date }
+}
+
 export const OTHER_TIME_STEP_MINUTES = 15
 
 /** «Otra hora»: día y hora válidos, a cuartos de hora y no pasados; devuelve el ISO UTC para `startAt`. */
@@ -272,6 +296,11 @@ export function slotPatch(action: WithResolved, slotId: string): ResolvedPatch |
 /** «Otra hora». Nunca va con `slotId`. */
 export function startAtPatch(startAt: string): ResolvedPatch {
   return { startAt }
+}
+
+/** «Otra hora» con «Sin hora»: solo el día. Nunca va con `slotId` ni `startAt`; `null` si ya es ese día sin hora. */
+export function scheduledDatePatch(action: WithResolved, date: string): ResolvedPatch | null {
+  return readSlotDayOnly(action) === date ? null : { scheduledDate: date }
 }
 
 /** Mecánico de crear, mover o asignar. `null` solo se permite en crear y mover (`allowNone`). */
@@ -328,8 +357,16 @@ const SLOT_SOURCE_LABELS: Record<string, string> = {
   CUSTOM: 'Hora elegida por ti',
 }
 
-export function slotSourceText(source: string | null): string | null {
-  return source ? (SLOT_SOURCE_LABELS[source] ?? null) : null
+const DAY_ONLY_SOURCE_LABELS: Record<string, string> = {
+  EXACT: 'El día que dijiste',
+  SUGGESTED: 'El día que dijiste',
+  CUSTOM: 'Día elegido por ti',
+}
+
+/** Origen del hueco; con `dayOnly` (hueco sin hora) el texto habla del día, no de la hora. */
+export function slotSourceText(source: string | null, dayOnly = false): string | null {
+  if (!source) return null
+  return (dayOnly ? DAY_ONLY_SOURCE_LABELS : SLOT_SOURCE_LABELS)[source] ?? null
 }
 
 /** Resumen de los trabajos: «Cambio de aceite, Frenos · 1 h 30 min» (sin total si falta algún tiempo). */
@@ -377,5 +414,6 @@ export function statusSentence(action: WithResolved, timeZone: string | null | u
   const verb =
     status === 'CANCELLED' ? 'Anular la cita' : status === 'NO_SHOW' ? 'Marcar como «no se presentó» la cita' : 'Reactivar la cita'
   const who = appointment.plate ? ` de la ${appointment.plate}` : ''
-  return `${verb}${who} · ${formatZonedWhen(appointment.startAt, timeZone)}`
+  const when = appointment.startAt || !appointment.scheduledDate ? formatZonedWhen(appointment.startAt, timeZone) : formatDayOnly(appointment.scheduledDate)
+  return `${verb}${who} · ${when}`
 }

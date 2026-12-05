@@ -1,7 +1,13 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Prisma, WorkOrderStatus } from '@prisma/client';
 import { CapacityService } from '../capacity/capacity.service';
-import { isoWeekday } from '../common/time/zoned-time';
+import {
+  dbToDateOnly,
+  isoWeekday,
+  minutesToHhmm,
+  todayInZone,
+  utcToZoned,
+} from '../common/time/zoned-time';
 import { EstimationsService } from '../estimations/estimations.service';
 import { requiresLiftByRule } from '../estimations/lib/job-text';
 import { PrismaService } from '../prisma/prisma.service';
@@ -24,6 +30,7 @@ import {
   VISIT_STARTED_REASON,
   VisitSlot,
   activeVisits,
+  isDayOnlyVisit,
   isStarted,
   mainVisit,
   visitView,
@@ -37,8 +44,11 @@ import {
 } from './lib/appointment-target';
 import {
   ParsedSlotId,
+  buildDaySlotId,
   buildSlotId,
   capitalize,
+  dayOnlyLabel,
+  isValidDateOnly,
   matchMechanics,
   parseSlotId,
   slotLabel,
@@ -85,8 +95,11 @@ export interface AppointmentResolvedJob {
 /** Hueco elegido en `resolved.slot`. */
 export interface AppointmentSlot {
   id: string;
-  startAt: string;
-  endAt: string;
+  /** null en un hueco de día sin hora (`scheduledDate` lo sustituye). */
+  startAt: string | null;
+  endAt: string | null;
+  /** `AAAA-MM-DD`: solo en un hueco de día sin hora. */
+  scheduledDate?: string;
   mechanicId: string | null;
   bayId: string | null;
   label: string;
@@ -101,7 +114,8 @@ export interface ResolvedWhenKey {
 }
 
 interface SlotOverride {
-  kind: 'ID' | 'START';
+  /** `ID`: id sintético; `START`: «Otra hora»; `DAY`: «Sin hora» con `AAAA-MM-DD`. */
+  kind: 'ID' | 'START' | 'DAY';
   value: string;
   source: SlotSource;
   /** Conservado de la resolución anterior: si ya no vale se recalcula en vez de dar 400. */
@@ -142,6 +156,7 @@ const DETAIL_SELECT = {
       label: true,
       startAt: true,
       endAt: true,
+      scheduledDate: true,
       durationMinutes: true,
       mechanicId: true,
       bayId: true,
@@ -225,7 +240,18 @@ interface PlaceParams {
   excludeSlotIds?: string[];
   /** Elevador que conserva una hora dictada o «Otra hora» (mover); null/ausente = ninguno. */
   bayId?: string | null;
+  /** D-211: un día dictado sin hora ni parte del día se propone como cita de día sin hora. */
+  dayOnly?: boolean;
 }
+
+/** `ON_DAY` + `ANY` con un día concreto (no «la semana que viene»): D-211. */
+const isWholeDay = (when: SpokenWhen): boolean =>
+  when.mode === 'ON_DAY' &&
+  when.partOfDay === 'ANY' &&
+  !!when.day &&
+  when.day.kind !== 'NEXT_WEEK';
+
+const PAST_DATE = 'La fecha de la cita ya ha pasado';
 
 const asJob = (value: unknown): AppointmentResolvedJob | null => {
   if (!value || typeof value !== 'object') return null;
@@ -391,29 +417,54 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     c.resolved.previousStatus = c.appointment.status;
     if (newStatus !== 'SCHEDULED') return null;
 
-    const visits = c.detail.slots
-      .filter((s) => s.status === 'CANCELLED' && s.startAt)
+    const cancelled = c.detail.slots.filter((s) => s.status === 'CANCELLED');
+    const visits = cancelled
+      .filter((s) => s.startAt)
       .slice(0, MAX_REACTIVATE_VISITS);
-    if (visits.length === 0) return null;
-    const { items } = await this.capacity.checkPlacements(
-      c.tenantId,
-      visits.map((s) => ({
-        key: s.id,
-        slotId: s.id,
-        startAt: s.startAt!,
-        durationMinutes: s.durationMinutes,
-        mechanicId: s.mechanicId,
-        bayId: s.bayId,
-        requiresBay: s.requiresBay,
-        label: s.label,
-      })),
-    );
+    const dayVisits = cancelled
+      .filter(isDayOnlyVisit)
+      .slice(0, MAX_REACTIVATE_VISITS);
+    if (visits.length === 0 && dayVisits.length === 0) return null;
     const messages = new Set<string>();
-    for (const item of items)
-      for (const conflict of item.conflicts)
-        if (!conflict.info) messages.add(conflict.message);
-    if (visits.some((s) => s.startAt!.getTime() <= c.now.getTime()))
-      messages.add('La hora de la cita ya ha pasado');
+    if (visits.length > 0) {
+      const { items } = await this.capacity.checkPlacements(
+        c.tenantId,
+        visits.map((s) => ({
+          key: s.id,
+          slotId: s.id,
+          startAt: s.startAt!,
+          durationMinutes: s.durationMinutes,
+          mechanicId: s.mechanicId,
+          bayId: s.bayId,
+          requiresBay: s.requiresBay,
+          label: s.label,
+        })),
+      );
+      for (const item of items)
+        for (const conflict of item.conflicts)
+          if (!conflict.info) messages.add(conflict.message);
+      if (visits.some((s) => s.startAt!.getTime() <= c.now.getTime()))
+        messages.add('La hora de la cita ya ha pasado');
+    }
+    if (dayVisits.length > 0) {
+      const { items } = await this.capacity.checkDayOnly(
+        c.tenantId,
+        dayVisits.map((s) => ({
+          key: s.id,
+          slotId: s.id,
+          date: dbToDateOnly(s.scheduledDate!),
+          durationMinutes: Math.max(MIN_SLOT_MINUTES, s.durationMinutes),
+          mechanicId: s.mechanicId,
+          label: s.label,
+        })),
+      );
+      for (const item of items)
+        for (const conflict of item.conflicts)
+          if (!conflict.info) messages.add(conflict.message);
+      const today = todayInZone(c.res.timeZone, c.now);
+      if (dayVisits.some((s) => dbToDateOnly(s.scheduledDate!) < today))
+        messages.add(PAST_DATE);
+    }
     if (messages.size > 0) {
       c.warnings.push(...messages);
       c.warnings.push(
@@ -428,7 +479,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
   private mainVisitOrBlock(
     c: ExistingCtx,
   ): { main: VisitSlot; count: number } | ResolutionOutcome {
-    const visits = activeVisits(c.detail.slots);
+    const visits = activeVisits(c.detail.slots, c.res.timeZone);
     const main = visits[0];
     if (!main) return this.blocked('La cita no tiene ninguna visita');
     if (isStarted(main)) return this.blocked(VISIT_STARTED_REASON);
@@ -493,6 +544,16 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     resolved.durationMinutes = main.durationMinutes;
     let plan = this.emptyPlan();
     if (!ambiguous || ov.slot) {
+      const spoken =
+        parseSpokenWhen(input.when) ??
+        (ov.refreshSlots
+          ? ({
+              mode: 'FIRST_FREE',
+              day: null,
+              time: null,
+              partOfDay: 'ANY',
+            } as SpokenWhen)
+          : null);
       plan = await this.placeSlot(
         {
           tenantId: c.tenantId,
@@ -502,13 +563,10 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
           requiresBay: main.requiresBay,
           mechanicId: placeMechanic,
           label: main.label.slice(0, 120),
-          when:
-            parseSpokenWhen(input.when) ??
-            (ov.refreshSlots
-              ? { mode: 'FIRST_FREE', day: null, time: null, partOfDay: 'ANY' }
-              : null),
+          when: this.rescheduleWhen(c, main, spoken),
           excludeSlotIds: [main.id],
           bayId: main.bayId,
+          dayOnly: isDayOnlyVisit(main),
         },
         ov.slot,
       );
@@ -526,7 +584,55 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       (plan.slot.mechanicId ?? null) === (main.mechanicId ?? null)
     )
       warnings.push('La cita ya está a esa hora');
+    else if (
+      plan.slot?.scheduledDate &&
+      main.scheduledDate &&
+      !main.startAt &&
+      plan.slot.scheduledDate === dbToDateOnly(main.scheduledDate) &&
+      (plan.slot.mechanicId ?? null) === (main.mechanicId ?? null)
+    )
+      warnings.push('La cita ya está ese día sin hora');
     return null;
+  }
+
+  /**
+   * Lo dictado al mover, adaptado a la visita (D-212, D-213):
+   * - Visita con hora y solo un día («pásala al viernes»): mantiene su hora local ese día, así que
+   *   se comprueba como `EXACT` (`AM` para que 1-11 no caiga en la duda mañana/tarde).
+   * - Visita sin hora y solo una hora («pásala a las 10»): es a esa hora de su día, salvo que
+   *   ese día ya haya pasado (entonces, como hoy).
+   * La visita sin hora con solo un día se queda sin hora ese día (D-211, `dayOnly`).
+   */
+  private rescheduleWhen(
+    c: ExistingCtx,
+    main: VisitSlot,
+    spoken: SpokenWhen | null,
+  ): SpokenWhen | null {
+    if (!spoken) return null;
+    const tz = c.res.timeZone;
+    if (main.startAt && isWholeDay(spoken))
+      return {
+        mode: 'EXACT',
+        day: spoken.day,
+        time: minutesToHhmm(utcToZoned(main.startAt, tz).minutes),
+        partOfDay: 'AM',
+      };
+    if (isDayOnlyVisit(main) && spoken.mode === 'EXACT' && !spoken.day) {
+      const date = dbToDateOnly(main.scheduledDate!);
+      if (date < todayInZone(tz, c.now)) return spoken;
+      const [, month, day] = date.split('-');
+      const own: SpokenWhen = {
+        ...spoken,
+        day: { kind: 'DATE', date: `${day}-${month}` },
+      };
+      // «DD-MM» sin año es la próxima vez que llega: debe ser justo el día de la visita.
+      const probe = resolveSpokenWhen(
+        { mode: 'ON_DAY', day: own.day, time: null, partOfDay: 'ANY' },
+        { now: c.now, timeZone: tz },
+      );
+      if (probe.kind === 'RANGE' && probe.fromDate === date) return own;
+    }
+    return spoken;
   }
 
   // ------------------------------------------------------------ ASSIGN_APPOINTMENT_MECHANIC
@@ -600,6 +706,23 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       const all = [...placement.blocking, ...placement.warnings];
       warnings.push(...all.map((x) => x.message));
       resolved.acceptedConflicts = all.map((x) => x.code);
+    } else if (isDayOnlyVisit(main)) {
+      // Visita sin hora: no hay hueco que comprobar, solo el día (cerrado, completo, ausencia).
+      const date = dbToDateOnly(main.scheduledDate!);
+      const { items } = await this.capacity.checkDayOnly(c.tenantId, [
+        {
+          key: 'cita',
+          slotId: main.id,
+          date,
+          durationMinutes: Math.max(MIN_SLOT_MINUTES, main.durationMinutes),
+          mechanicId: mechanic.id,
+          label: main.label.slice(0, 120),
+        },
+      ]);
+      const all = (items[0]?.conflicts ?? []).filter((x) => !x.info);
+      warnings.push(...all.map((x) => x.message));
+      resolved.acceptedConflicts = all.map((x) => x.code);
+      if (date < todayInZone(res.timeZone, c.now)) warnings.push(PAST_DATE);
     }
     return null;
   }
@@ -626,7 +749,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     if (ov.jobs) resolved.jobsEdited = true;
     resolved.existingJobIds = detail.jobs.map((j) => j.id);
     resolved.durationMinutes = jobs.reduce((s, j) => s + (j.minutes ?? 0), 0);
-    const main = mainVisit(detail.slots);
+    const main = mainVisit(detail.slots, c.res.timeZone);
     if (main && jobs.length > 0)
       warnings.push(
         `La visita sigue durando ${main.durationMinutes} min; amplíala en la agenda si hace falta`,
@@ -644,16 +767,18 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
   ): Promise<ResolutionOutcome> {
     const type = action.type as AppointmentActionType;
     const own: Record<AppointmentActionType, string[]> = {
-      RESCHEDULE_APPOINTMENT: ['slotId', 'startAt', 'mechanicId'],
+      RESCHEDULE_APPOINTMENT: [
+        'slotId',
+        'startAt',
+        'scheduledDate',
+        'mechanicId',
+      ],
       SET_APPOINTMENT_STATUS: ['newStatus'],
       ADD_APPOINTMENT_JOBS: ['jobs'],
       ASSIGN_APPOINTMENT_MECHANIC: ['mechanicId'],
     };
     assertPatchFields(patch, ['appointmentId', 'refreshSlots', ...own[type]]);
-    if (patch.slotId !== undefined && patch.startAt !== undefined)
-      throw new BadRequestException(
-        'Elige un hueco o indica otra hora, no las dos cosas',
-      );
+    this.assertSlotPatch(patch);
     const prev = action.resolved;
     const prevId = str(prev.appointmentId);
     const chosen = patch.appointmentId
@@ -699,6 +824,13 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
           source: 'CUSTOM',
           kept: false,
         };
+      else if (patch.scheduledDate !== undefined)
+        overrides.slot = {
+          kind: 'DAY',
+          value: patch.scheduledDate,
+          source: 'CUSTOM',
+          kept: false,
+        };
       else if (prevSlot && !changed) {
         if (!mechanicChanged)
           overrides.slot = {
@@ -708,12 +840,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
             kept: true,
           };
         else if (prevSource === 'CUSTOM')
-          overrides.slot = {
-            kind: 'START',
-            value: prevSlot.startAt,
-            source: 'CUSTOM',
-            kept: true,
-          };
+          overrides.slot = this.keptCustom(prevSlot);
       }
       overrides.mechanicId = mechanicChanged
         ? patch.mechanicId
@@ -772,6 +899,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     assertPatchFields(patch, [
       'slotId',
       'startAt',
+      'scheduledDate',
       'mechanicId',
       'refreshSlots',
       'vehicleId',
@@ -794,10 +922,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       throw new BadRequestException(
         'Con un vehículo del taller no se pueden indicar marca o modelo temporales',
       );
-    if (patch.slotId !== undefined && patch.startAt !== undefined)
-      throw new BadRequestException(
-        'Elige un hueco o indica otra hora, no las dos cosas',
-      );
+    this.assertSlotPatch(patch);
     const prev = action.resolved;
     const prevSlot = this.readSlot(prev.slot);
     const prevSource =
@@ -837,6 +962,13 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
         source: 'CUSTOM',
         kept: false,
       };
+    } else if (patch.scheduledDate !== undefined) {
+      slot = {
+        kind: 'DAY',
+        value: patch.scheduledDate,
+        source: 'CUSTOM',
+        kept: false,
+      };
     } else if (prevSlot) {
       if (!jobsChanged && !mechanicChanged)
         slot = {
@@ -845,13 +977,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
           source: prevSource,
           kept: true,
         };
-      else if (prevSource === 'CUSTOM')
-        slot = {
-          kind: 'START',
-          value: prevSlot.startAt,
-          source: 'CUSTOM',
-          kept: true,
-        };
+      else if (prevSource === 'CUSTOM') slot = this.keptCustom(prevSlot);
     }
 
     const overrides: AppointmentOverrides = {
@@ -1076,6 +1202,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
           requiresBay: jobs.some((j) => j.requiresBay),
           mechanicId: mechanic?.id ?? null,
           label: this.jobsLabel(jobs),
+          dayOnly: true,
           when:
             parseSpokenWhen(input.when) ??
             (overrides.refreshSlots
@@ -1147,12 +1274,41 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     return label.slice(0, 120);
   }
 
+  /** Hueco ya resuelto (con hora, o de día sin hora con `scheduledDate`). */
   private readSlot(value: unknown): AppointmentSlot | null {
     if (!value || typeof value !== 'object') return null;
     const s = value as Record<string, unknown>;
-    return typeof s.id === 'string' && typeof s.startAt === 'string'
+    return typeof s.id === 'string' &&
+      (typeof s.startAt === 'string' || typeof s.scheduledDate === 'string')
       ? (s as unknown as AppointmentSlot)
       : null;
+  }
+
+  /** `slotId`, `startAt` y `scheduledDate` son tres formas de elegir cuándo: solo una. */
+  private assertSlotPatch(patch: AssistantResolvedPatch) {
+    if (patch.slotId !== undefined && patch.startAt !== undefined)
+      throw new BadRequestException(
+        'Elige un hueco o indica otra hora, no las dos cosas',
+      );
+    if (
+      patch.scheduledDate !== undefined &&
+      (patch.slotId !== undefined || patch.startAt !== undefined)
+    )
+      throw new BadRequestException(
+        'Elige un hueco, indica otra hora o deja la cita sin hora, no varias cosas',
+      );
+  }
+
+  /** Un hueco «Otra hora» o «Sin hora» conservado al corregir otra cosa. */
+  private keptCustom(prev: AppointmentSlot): SlotOverride {
+    return prev.startAt
+      ? { kind: 'START', value: prev.startAt, source: 'CUSTOM', kept: true }
+      : {
+          kind: 'DAY',
+          value: prev.scheduledDate ?? '',
+          source: 'CUSTOM',
+          kept: true,
+        };
   }
 
   // ---------------------------------------------------------------- trabajos
@@ -1314,7 +1470,10 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
     };
   }
 
-  /** `parseSlotId` + ids que existen en el taller (mecánico planificable y elevador activo). */
+  /**
+   * `parseSlotId` + ids que existen en el taller (mecánico planificable y, con hora, elevador
+   * activo). Un id de otro taller no pasa: da `null` y el cliente recibe 400.
+   */
   private verifiedSlotId(p: PlaceParams, id: string): ParsedSlotId | null {
     const parsed = parseSlotId(id);
     if (!parsed) return null;
@@ -1323,9 +1482,52 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       !p.res.mechanics.some((m) => m.id === parsed.mechanicId)
     )
       return null;
-    if (parsed.bayId && !p.res.bays.some((b) => b.id === parsed.bayId))
+    if (
+      parsed.kind === 'TIMED' &&
+      parsed.bayId &&
+      !p.res.bays.some((b) => b.id === parsed.bayId)
+    )
       return null;
     return parsed;
+  }
+
+  /** Hueco de día sin hora: sin hora ni elevador, con el día y el mecánico opcional. */
+  private toDaySlot(
+    p: PlaceParams,
+    date: string,
+    mechanicId: string | null,
+  ): AppointmentSlot {
+    const mechanicName = mechanicId
+      ? (p.res.mechanics.find((m) => m.id === mechanicId)?.name ?? null)
+      : null;
+    return {
+      id: buildDaySlotId(date, mechanicId),
+      startAt: null,
+      endAt: null,
+      scheduledDate: date,
+      mechanicId,
+      bayId: null,
+      label: dayOnlyLabel(date, p.res.timeZone, mechanicName),
+    };
+  }
+
+  /** Avisos de un día sin hora (`checkDayOnly`): taller cerrado bloquea; el resto avisa. */
+  private async checkDay(
+    p: PlaceParams,
+    date: string,
+    mechanicId: string | null,
+  ) {
+    const { items } = await this.capacity.checkDayOnly(p.tenantId, [
+      {
+        key: 'cita',
+        slotId: p.excludeSlotIds?.[0] ?? null,
+        date,
+        durationMinutes: p.durationMinutes,
+        mechanicId,
+        label: p.label,
+      },
+    ]);
+    return splitConflicts(items[0]?.conflicts ?? []);
   }
 
   private async placeSlot(
@@ -1351,13 +1553,21 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       if (override.kept) return null;
       throw new BadRequestException(message);
     };
-    let startAt: Date;
+    let startAt: Date | null = null;
+    let day: string | null = null;
     let mechanicId: string | null;
     let bayId: string | null = null;
     if (override.kind === 'ID') {
       const parsed = this.verifiedSlotId(p, override.value);
       if (!parsed) return fail(INVALID_SLOT);
-      ({ startAt, mechanicId, bayId } = parsed);
+      mechanicId = parsed.mechanicId;
+      if (parsed.kind === 'DAY') day = parsed.scheduledDate;
+      else ({ startAt, bayId } = parsed);
+    } else if (override.kind === 'DAY') {
+      if (!isValidDateOnly(override.value))
+        return fail('La fecha indicada no es válida');
+      day = override.value;
+      mechanicId = p.mechanicId;
     } else {
       startAt = new Date(override.value);
       if (Number.isNaN(startAt.getTime()))
@@ -1365,24 +1575,35 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       mechanicId = p.mechanicId;
       bayId = p.bayId ?? null;
     }
-    if (startAt.getTime() <= p.now.getTime())
-      return fail('Esa hora ya ha pasado');
-    const placement = await this.check(p, startAt, mechanicId, bayId);
-    if (placement.blocking.length > 0)
-      return fail(placement.blocking[0].message);
 
-    const slot = this.toSlot(
-      p,
-      startAt,
-      placement.endAt ?? startAt,
-      mechanicId,
-      bayId,
-    );
+    let slot: AppointmentSlot;
+    let blocking: { message: string }[];
+    let warnings: { code: string; message: string }[];
+    if (day) {
+      if (day < todayInZone(p.res.timeZone, p.now))
+        return fail('Ese día ya ha pasado');
+      ({ blocking, warnings } = await this.checkDay(p, day, mechanicId));
+      slot = this.toDaySlot(p, day, mechanicId);
+    } else {
+      if (startAt!.getTime() <= p.now.getTime())
+        return fail('Esa hora ya ha pasado');
+      const placement = await this.check(p, startAt!, mechanicId, bayId);
+      ({ blocking, warnings } = placement);
+      slot = this.toSlot(
+        p,
+        startAt!,
+        placement.endAt ?? startAt!,
+        mechanicId,
+        bayId,
+      );
+    }
+    if (blocking.length > 0) return fail(blocking[0].message);
+
     const plan = this.emptyPlan();
     plan.slot = slot;
     plan.source = override.source;
-    plan.warnings = placement.warnings.map((c) => c.message);
-    plan.accepted = placement.warnings.map((c) => c.code);
+    plan.warnings = warnings.map((c) => c.message);
+    plan.accepted = warnings.map((c) => c.code);
     // Para un hueco de la lista se vuelven a ofrecer las alternativas, con el elegido marcado.
     if (override.source === 'SUGGESTED') {
       const flow = await this.placeFromWhen(p);
@@ -1561,6 +1782,10 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       return plan;
     }
 
+    // D-211: solo un día concreto («el viernes») = cita de día sin hora.
+    if (p.dayOnly && isWholeDay(p.when))
+      return this.placeDayOnly(p, plan, rw.fromDate);
+
     // RANGE: primer hueco, día o semana.
     let result = await this.propose(p, rw.fromDate, rw.days, rw.preference);
     let fallback = false;
@@ -1593,6 +1818,54 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       kind: 'CHOICE',
       options: choices.map((c) => c.option),
       defaultOptionId: choices[0].option.id,
+    });
+    return plan;
+  }
+
+  /**
+   * Solo se dijo un día: propone la cita de día sin hora (por defecto) y hasta 3 huecos de ese
+   * día. Taller cerrado bloquea (se ofrecen huecos desde ese día, como una hora imposible);
+   * día completo o mecánico ausente son avisos que se aceptan al confirmar.
+   */
+  private async placeDayOnly(
+    p: PlaceParams,
+    plan: SlotPlan,
+    date: string,
+  ): Promise<SlotPlan> {
+    const { blocking, warnings } = await this.checkDay(p, date, p.mechanicId);
+    if (blocking.length > 0) {
+      plan.warnings.push(...blocking.map((c) => c.message));
+      const flow = await this.propose(p, date, FIRST_FREE_DAYS, 'ANY');
+      const choices = this.choicesOf(p, flow.suggestions);
+      plan.doubts.push({
+        field: 'slot',
+        kind: choices.length ? 'MULTIPLE' : 'MISSING',
+        ...(choices.length ? { options: choices.map((c) => c.option) } : {}),
+        message: choices.length
+          ? 'Ese día no es posible. Elige otro hueco o indica otro día'
+          : 'Ese día no es posible y no hay huecos libres en las próximas semanas',
+      });
+      plan.options = choices;
+      return plan;
+    }
+    const day = this.toDaySlot(p, date, p.mechanicId);
+    const choices = this.choicesOf(
+      p,
+      (await this.propose(p, date, 1, 'ANY')).suggestions,
+    );
+    plan.options = [
+      { option: { id: day.id, label: day.label }, slot: day },
+      ...choices,
+    ];
+    plan.slot = day;
+    plan.source = 'SUGGESTED';
+    plan.warnings = warnings.map((c) => c.message);
+    plan.accepted = warnings.map((c) => c.code);
+    plan.doubts.push({
+      field: 'slot',
+      kind: 'CHOICE',
+      options: plan.options.map((o) => o.option),
+      defaultOptionId: day.id,
     });
     return plan;
   }

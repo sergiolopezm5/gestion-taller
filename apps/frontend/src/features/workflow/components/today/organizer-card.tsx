@@ -22,7 +22,7 @@ import type {
   OrganizerJob,
   PlanAction,
 } from '@/features/workflow/model/organizer-types'
-import { formatClock, formatDurationShort, formatRelativeDateTime, formatRelativeDay } from '@/shared/lib/date-time'
+import { formatClock, formatDayOnly, formatDurationShort, formatRelativeDateTime, formatRelativeDay, isDayOnly } from '@/shared/lib/date-time'
 import { cn } from '@/lib/utils'
 
 /** Envoltorio arrastrable (solo dentro del DndContext de Plan). */
@@ -39,7 +39,9 @@ function DragSource({ id, item, children }: { id: string; item: OrganizerDragIte
   )
 }
 
+/** "hoy 10:00", "hoy · sin hora" o "sin fecha". */
 function visitWhen(visit: WorkSlot) {
+  if (isDayOnly(visit) && visit.scheduledDate) return formatDayOnly(visit.scheduledDate).toLowerCase()
   if (!visit.startAt) return 'sin fecha'
   return `${formatRelativeDay(visit.startAt)} ${formatClock(visit.startAt)}`
 }
@@ -64,7 +66,7 @@ function describeJob(job: OrganizerJob, card: OrganizerCardData): { icon: Lucide
         icon: AlertTriangle,
         tone: 'text-warning',
         text: `${card.owner.kind === 'APPOINTMENT' ? 'No vino' : visit?.status === 'IN_PROGRESS' ? 'Quedó a medias' : 'No se hizo'}${
-          visit?.startAt ? ` · ${formatRelativeDateTime(visit.startAt)}` : ''
+          visit && isDayOnly(visit) ? ` · ${visitWhen(visit)}` : visit?.startAt ? ` · ${formatRelativeDateTime(visit.startAt)}` : ''
         }`,
       }
     case 'UNSCHEDULED':

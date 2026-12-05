@@ -8,6 +8,9 @@ export type WorkSlotWaitingReason = 'PARTS' | 'APPROVAL' | 'OTHER'
 export type AppointmentStatus = 'SCHEDULED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW'
 export type BreakPolicy = 'MOVE_TO_NEXT_SPAN' | 'SPLIT_ACROSS_BREAK'
 
+/** Con hora, solo el día o sin fecha (el backend lo calcula; nunca se deduce de `startAt`). */
+export type WorkTiming = 'TIMED' | 'DAY_ONLY' | 'UNSCHEDULED'
+
 export type ScheduleSpan = { start: string; end: string }
 /** Claves '1'..'7' (lunes..domingo). */
 export type WeeklySchedule = Record<string, ScheduleSpan[]>
@@ -47,6 +50,10 @@ export type CapacityDay = {
   isClosed: boolean
   availableMinutes: number
   bookedMinutes: number
+  /** Minutos de citas de día sin hora (no ocupan carril). */
+  dayOnlyMinutes?: number
+  /** `bookedMinutes` + `dayOnlyMinutes`: lo que usa `loadPercent`. */
+  totalMinutes?: number
   overflowMinutes: number
   overbookedMinutes?: number
   outsideHoursMinutes?: number
@@ -97,6 +104,7 @@ export type PlacementConflictCode =
   | 'BAY_BUSY'
   | 'CAPACITY_FULL'
   | 'NO_BAY_FREE'
+  | 'DAY_OVERLOADED'
 
 export type PlacementConflict = {
   code: PlacementConflictCode
@@ -185,10 +193,14 @@ export type DayPlan = {
     bookedMinutes: number
   }>
   items: DayPlanItem[]
+  /** Visitas del día sin hora (aparte de los huecos). */
+  dayOnlyItems?: WorkSlot[]
   gaps: DayPlanGap[]
   load: {
     availableMinutes: number
     bookedMinutes: number
+    dayOnlyMinutes?: number
+    totalMinutes?: number
     freeMinutes: number
     overbookedMinutes: number
     outsideHoursMinutes: number
@@ -219,7 +231,9 @@ export type SlotSyncItem = {
   id?: string
   label: string
   durationMinutes: number
-  startAt: string | null
+  startAt?: string | null
+  /** Día sin hora ('AAAA-MM-DD'); excluyente con `startAt`, `autoPlace` y `bayId`. */
+  scheduledDate?: string | null
   mechanicId?: string | null
   bayId?: string | null
   requiresBay?: boolean
@@ -248,6 +262,9 @@ export type WorkSlot = {
   label: string
   startAt: string | null
   endAt: string | null
+  /** Día de una visita sin hora ('AAAA-MM-DD'); null si tiene hora o no tiene día. */
+  scheduledDate: string | null
+  timing: WorkTiming
   durationMinutes: number
   status: WorkSlotStatus
   isPinned: boolean
@@ -273,6 +290,8 @@ export type WorkSlot = {
     notes: string | null
     /** Fecha de la cita (su primera visita con fecha). */
     startAt?: string
+    scheduledDate?: string | null
+    timing?: WorkTiming
     jobs: Array<{ id: string; name: string; durationMinutes: number }>
   } | null
   workOrder: {
@@ -290,6 +309,8 @@ export type WorkSlotInput = {
   label: string
   durationMinutes: number
   startAt?: string | null
+  /** Día sin hora ('AAAA-MM-DD'); null quita el día. Excluyente con `startAt`. */
+  scheduledDate?: string | null
   mechanicId?: string | null
   bayId?: string | null
   requiresBay?: boolean

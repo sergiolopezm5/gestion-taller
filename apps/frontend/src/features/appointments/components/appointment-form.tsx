@@ -10,7 +10,7 @@ import { buildAppointmentTitle, sumAppointmentJobMinutes } from '@/features/appo
 import { VisitsEditor } from '@/features/planning/components/visits-editor'
 import { useVisitConflicts } from '@/features/planning/hooks/use-visit-conflicts'
 import {
-  isVisitDated,
+  isVisitPlaced,
   newVisit,
   sortVisits,
   validateVisits,
@@ -45,12 +45,13 @@ function diffMinutes(start: string, end: string) {
 }
 
 /** Primera visita de una cita nueva (fecha/hora del hueco elegido en el calendario). */
-function initialCreateVisits(defaultStartLocal?: string, defaultEndLocal?: string): VisitDraft[] {
+function initialCreateVisits(defaultStartLocal?: string, defaultEndLocal?: string, defaultDayOnly = false): VisitDraft[] {
   return [
     newVisit({
       label: '',
       date: defaultStartLocal ? defaultStartLocal.slice(0, 10) : '',
-      time: defaultStartLocal && defaultStartLocal.length >= 16 ? defaultStartLocal.slice(11, 16) : '',
+      time: !defaultDayOnly && defaultStartLocal && defaultStartLocal.length >= 16 ? defaultStartLocal.slice(11, 16) : '',
+      dayOnly: defaultDayOnly,
       durationMinutes: defaultStartLocal && defaultEndLocal ? diffMinutes(defaultStartLocal, defaultEndLocal) : 60,
       durationTouched: false,
     }),
@@ -70,6 +71,7 @@ export function AppointmentForm({
   initialAppointment,
   defaultStartLocal,
   defaultEndLocal,
+  defaultDayOnly = false,
   defaultTitle,
   defaultNotes,
   customers,
@@ -84,6 +86,8 @@ export function AppointmentForm({
   initialAppointment?: Appointment
   defaultStartLocal?: string
   defaultEndLocal?: string
+  /** Abre la primera visita como «Sin hora» (solo el día de `defaultStartLocal`). */
+  defaultDayOnly?: boolean
   defaultTitle?: string
   defaultNotes?: string
   customers: Customer[]
@@ -94,7 +98,7 @@ export function AppointmentForm({
   /** Visita que se pulsó para editar: queda activa y visible al abrir. */
   focusSlotId?: string | null
 }) {
-  const [visits, setVisits] = useState<VisitDraft[]>(() => initialCreateVisits(defaultStartLocal, defaultEndLocal))
+  const [visits, setVisits] = useState<VisitDraft[]>(() => initialCreateVisits(defaultStartLocal, defaultEndLocal, defaultDayOnly))
   const [jobs, setJobs] = useState<PlannedServiceDraft[]>([createPlannedServiceDraft()])
   const [customerId, setCustomerId] = useState('')
   const [vehicleId, setVehicleId] = useState('')
@@ -158,7 +162,7 @@ export function AppointmentForm({
     if (mode === 'create') {
       const defaultDuration =
         defaultStartLocal && defaultEndLocal ? diffMinutes(defaultStartLocal, defaultEndLocal) : 60
-      setVisits(initialCreateVisits(defaultStartLocal, defaultEndLocal))
+      setVisits(initialCreateVisits(defaultStartLocal, defaultEndLocal, defaultDayOnly))
       setJobs([createPlannedServiceDraft({ name: defaultTitle ?? '', durationMinutes: defaultDuration })])
       setCustomerId('')
       setVehicleId('')
@@ -170,7 +174,7 @@ export function AppointmentForm({
       setNotes(defaultNotes ?? '')
       setHasAttemptedSubmit(false)
     }
-  }, [mode, initialAppointment, defaultStartLocal, defaultEndLocal, defaultTitle, defaultNotes])
+  }, [mode, initialAppointment, defaultStartLocal, defaultEndLocal, defaultDayOnly, defaultTitle, defaultNotes])
 
   const allCustomers = useMemo(
     () => mergeUniqueById(customers, createdCustomers),
@@ -346,9 +350,9 @@ export function AppointmentForm({
             onSubmit({ ...header, slots })
             return
           }
-          // La primera visita con fecha es la de llegada del vehículo.
+          // La primera visita con fecha (con hora o solo de día) es la de llegada del vehículo.
           const ordered = slots
-            .map((slot, index) => ({ slot, dated: isVisitDated(effectiveVisits[index]) }))
+            .map((slot, index) => ({ slot, dated: isVisitPlaced(effectiveVisits[index]) }))
             .sort((a, b) => Number(b.dated) - Number(a.dated))
             .map(({ slot }) => slot)
           onSubmit({ ...header, slots: ordered })

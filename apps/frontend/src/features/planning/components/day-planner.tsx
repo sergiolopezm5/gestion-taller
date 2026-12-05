@@ -1,14 +1,14 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { AlertTriangle, Car, ChevronLeft, ChevronRight, Clock3, Coffee, Search, Wrench } from 'lucide-react'
+import { AlertTriangle, CalendarCheck, Car, ChevronLeft, ChevronRight, Clock3, Coffee, Search, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { getSlotSuggestionsRequest } from '@/features/planning/api/planning-api'
 import { useDayPlan } from '@/features/planning/hooks/use-planning'
 import { loadTone } from '@/features/planning/lib/capacity-display'
 import { localDateTimeParts } from '@/features/planning/lib/visits'
-import type { DayPlan, DayPlanGap, PlacementConflict } from '@/features/planning/model/types'
+import type { DayPlan, DayPlanGap, PlacementConflict, WorkSlot } from '@/features/planning/model/types'
 import { getErrorMessage } from '@/shared/api/http-client'
-import { addDays, formatClock, formatDurationShort, formatRelativeDay, toDateOnly } from '@/shared/lib/date-time'
+import { addDays, formatClock, formatDurationShort, formatRelativeDay, parseLocalDate, toDateOnly } from '@/shared/lib/date-time'
 import { cn } from '@/lib/utils'
 
 /** Una visita del formulario que se dibuja sobre la agenda del día. */
@@ -47,6 +47,8 @@ export function DayPlanner({
   excludeSlotIds,
   drafts = [],
   onPick,
+  onPickDay,
+  dayOnly = false,
   onSplit,
   className,
 }: {
@@ -58,6 +60,10 @@ export function DayPlanner({
   excludeSlotIds?: string[]
   drafts?: PlannerDraft[]
   onPick?: (pick: PlannerPick) => void
+  /** La visita es de solo día (sin hora): no se elige hueco, se elige el día. */
+  dayOnly?: boolean
+  /** Elegir el día que se está viendo (solo con `dayOnly`). */
+  onPickDay?: (date: string) => void
   /** La visita no cabe en una jornada: ofrecer dividirla. */
   onSplit?: (maxMinutes: number) => void
   className?: string
@@ -155,7 +161,7 @@ export function DayPlanner({
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="min-w-[7.5rem] text-center text-sm font-medium first-letter:uppercase">
-            {formatRelativeDay(`${viewDate}T12:00:00`)}
+            {formatRelativeDay(parseLocalDate(viewDate))}
           </span>
           <Button
             type="button"
@@ -173,20 +179,36 @@ export function DayPlanner({
       {plan ? <LoadSummary plan={plan} /> : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="gap-1.5"
-          disabled={findFirst.isPending}
-          onClick={() => findFirst.mutate()}
-        >
-          <Search className="h-3.5 w-3.5" />
-          {findFirst.isPending ? 'Buscando…' : 'Buscar primer hueco'}
-        </Button>
+        {dayOnly ? (
+          onPickDay ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              disabled={date === viewDate}
+              onClick={() => onPickDay(viewDate)}
+            >
+              <CalendarCheck className="h-3.5 w-3.5" />
+              {date === viewDate ? 'Día elegido' : 'Elegir este día'}
+            </Button>
+          ) : null
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            disabled={findFirst.isPending}
+            onClick={() => findFirst.mutate()}
+          >
+            <Search className="h-3.5 w-3.5" />
+            {findFirst.isPending ? 'Buscando…' : 'Buscar primer hueco'}
+          </Button>
+        )}
         <span className="text-xs text-muted-foreground">
           Para {formatDurationShort(durationMinutes)}
-          {requiresBay ? ' con elevador' : ''}
+          {dayOnly ? ' sin hora' : requiresBay ? ' con elevador' : ''}
         </span>
       </div>
       {searchMessage ? <p className="text-xs text-muted-foreground">{searchMessage}</p> : null}
@@ -215,6 +237,7 @@ export function DayPlanner({
       ) : (
         <>
           <DayBar plan={plan} drafts={dayDrafts} highlight={highlight} onPickGap={onPick ? pick : undefined} />
+          <DayOnlyList items={plan.dayOnlyItems ?? []} />
           <DayRows plan={plan} drafts={dayDrafts} highlight={highlight} onPickGap={onPick ? pick : undefined} />
         </>
       )}
@@ -222,14 +245,38 @@ export function DayPlanner({
   )
 }
 
+/** Visitas del día sin hora: cuentan en la carga pero no ocupan un hueco. */
+function DayOnlyList({ items }: { items: WorkSlot[] }) {
+  if (items.length === 0) return null
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs font-medium text-muted-foreground">Sin hora ese día</p>
+      {items.map((item) => {
+        const vehicle = [item.vehicle.label, item.vehicle.plate].filter(Boolean).join(' · ')
+        return (
+          <div key={item.id} className="rounded-control border border-dashed border-primary/50 bg-primary/5 px-2.5 py-2">
+            <p className="truncate text-sm font-semibold">{item.appointment?.title ?? item.label}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {[formatDurationShort(item.durationMinutes), vehicle, item.mechanic?.name].filter(Boolean).join(' · ')}
+            </p>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function LoadSummary({ plan }: { plan: DayPlan }) {
   const percent = Math.min(100, plan.load.loadPercent)
+  const dayOnlyMinutes = plan.load.dayOnlyMinutes ?? 0
+  const totalMinutes = plan.load.totalMinutes ?? plan.load.bookedMinutes
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
         <span className="text-muted-foreground">
-          Reservado <span className="font-semibold text-foreground">{formatDurationShort(plan.load.bookedMinutes)}</span> de{' '}
+          Reservado <span className="font-semibold text-foreground">{formatDurationShort(totalMinutes)}</span> de{' '}
           {formatDurationShort(plan.load.availableMinutes)}
+          {dayOnlyMinutes > 0 ? ` (${formatDurationShort(dayOnlyMinutes)} sin hora)` : ''}
           {' · '}
           <span className={cn('font-medium', plan.load.freeMinutes > 0 ? 'text-success' : 'text-destructive')}>
             {plan.load.freeMinutes > 0 ? `${formatDurationShort(plan.load.freeMinutes)} libres` : 'sin horas libres'}

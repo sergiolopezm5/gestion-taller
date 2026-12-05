@@ -1,10 +1,11 @@
 import { useMemo } from 'react'
-import { ChevronRight, Inbox } from 'lucide-react'
+import { ChevronRight, Inbox, TimerOff } from 'lucide-react'
 import type { UnifiedAgendaItem } from '@/features/agenda/model/types'
 import { DayLoadBar } from '@/features/planning/components/day-load-bar'
 import type { CapacityDay } from '@/features/planning/model/types'
 import { MobileAgendaEventCard } from '@/features/schedule/components/mobile-agenda-event-card'
 import { MobileDateStrip } from '@/features/schedule/components/mobile-date-strip'
+import { dayOnlyDate, isDayOnlyItem } from '@/features/schedule/lib/agenda-items'
 import { toDateOnly } from '@/shared/lib/date-time'
 import { EmptyState } from '@/shared/ui/states'
 
@@ -34,13 +35,24 @@ export function MobileAgendaView({
   onItemClick: (item: UnifiedAgendaItem) => void
 }) {
   const dayKey = toDateOnly(date)
-  const dayItems = useMemo(
-    () =>
-      items
-        .filter((item) => toDateOnly(new Date(item.startAt)) === dayKey || (item.allDay && new Date(item.startAt) <= date && new Date(item.endAt) > date))
+  // Las citas sin hora salen en su bloque «Sin hora» (se sitúan por su día, no por `startAt`).
+  const { dayOnlyItems, dayItems } = useMemo(() => {
+    const onDay = items.filter((item) =>
+      isDayOnlyItem(item)
+        ? dayOnlyDate(item) === dayKey
+        : toDateOnly(new Date(item.startAt)) === dayKey || (item.allDay && new Date(item.startAt) <= date && new Date(item.endAt) > date),
+    )
+    return {
+      dayOnlyItems: onDay.filter(isDayOnlyItem),
+      dayItems: onDay
+        .filter((item) => !isDayOnlyItem(item))
         .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime()),
-    [items, dayKey, date],
-  )
+    }
+  }, [items, dayKey, date])
+  const pendingFor = (item: UnifiedAgendaItem) =>
+    item.kind === 'SLOT'
+      ? (unscheduledByOwner?.get(item.slot.appointmentId ?? '') ?? unscheduledByOwner?.get(item.slot.workOrderId ?? '') ?? 0)
+      : 0
   const dayLabel = date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
@@ -66,16 +78,22 @@ export function MobileAgendaView({
           </button>
         ) : null}
         <p className="px-1 pt-1 text-xs font-medium text-muted-foreground first-letter:uppercase">{dayLabel}</p>
-        {dayItems.length === 0 ? <EmptyState title="Nada planificado" subtitle="Pulsa “Nueva cita” para añadir trabajo." /> : null}
+        {dayOnlyItems.length > 0 ? (
+          <section className="space-y-2" aria-label="Sin hora">
+            <p className="flex items-center gap-1.5 px-1 text-xs font-medium text-muted-foreground">
+              <TimerOff className="h-3.5 w-3.5" aria-hidden="true" /> Sin hora
+            </p>
+            {dayOnlyItems.map((item) => (
+              <MobileAgendaEventCard key={item.id} item={item} pendingVisits={pendingFor(item)} onClick={() => onItemClick(item)} />
+            ))}
+          </section>
+        ) : null}
+        {dayItems.length === 0 && dayOnlyItems.length === 0 ? <EmptyState title="Nada planificado" subtitle="Pulsa “Nueva cita” para añadir trabajo." /> : null}
         {dayItems.map((item) => (
           <MobileAgendaEventCard
             key={item.id}
             item={item}
-            pendingVisits={
-              item.kind === 'SLOT'
-                ? (unscheduledByOwner?.get(item.slot.appointmentId ?? '') ?? unscheduledByOwner?.get(item.slot.workOrderId ?? '') ?? 0)
-                : 0
-            }
+            pendingVisits={pendingFor(item)}
             onClick={() => onItemClick(item)}
           />
         ))}

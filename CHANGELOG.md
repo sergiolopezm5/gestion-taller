@@ -10,10 +10,12 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 ## Sin publicar
 
 ### Novedades
+- 2026-12-05 · T-0031 · F-APPT · Citas de día sin hora: si el cliente no sabe la hora, crea la cita solo para el día. Sale en la franja «Día» del calendario, cuenta en la carga del día y se le puede poner hora arrastrándola o desde su ficha.
 - 2026-12-04 · T-0029 · F-VEH · El vehículo temporal admite marca y modelo opcionales además de la matrícula, en órdenes y citas; el asistente de voz los rellena si los dices.
 
 ### Interno
-- 2026-12-05 · T-0030 · F-APPT · Las citas pueden guardarse para un día sin hora (API y capacidad); las pantallas llegan en la siguiente versión.
+- 2026-12-05 · T-0031 · F-APPT · Tests unitarios del frontend con Vitest.
+- 2026-12-05 · T-0030 · F-APPT · Las citas pueden guardarse para un día sin hora (API y capacidad).
 
 ## v0.4.1 · 2026-12-04
 

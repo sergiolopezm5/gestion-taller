@@ -1,4 +1,5 @@
 import { httpRequest } from '@/shared/api/http-client'
+import type { WriteWarnings } from '@/features/planning/model/types'
 import type {
   Appointment,
   AppointmentStatus,
@@ -17,11 +18,11 @@ export function getAppointmentRequest(id: string) {
 }
 
 export function createAppointmentRequest(payload: CreateAppointmentDto) {
-  return httpRequest<Appointment>('/appointments', { method: 'POST', body: payload })
+  return httpRequest<Appointment & WriteWarnings>('/appointments', { method: 'POST', body: payload })
 }
 
 export function updateAppointmentRequest(id: string, payload: UpdateAppointmentDto) {
-  return httpRequest<Appointment>(`/appointments/${id}`, { method: 'PATCH', body: payload })
+  return httpRequest<Appointment & WriteWarnings>(`/appointments/${id}`, { method: 'PATCH', body: payload })
 }
 
 export function setAppointmentStatusRequest(id: string, status: AppointmentStatus) {

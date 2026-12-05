@@ -5,7 +5,7 @@ fase: F5-features
 tipo: feature
 feature: F-APPT
 prioridad: P2
-estado: preparado
+estado: hecho
 creado: 2026-12-04
 epica: E-03
 lanzar:
@@ -59,21 +59,21 @@ Contrato completo en `../T-0030-diseno-backend-cita-sin-hora/spec.md` y porqué 
 
 ## Requisitos / criterios de aceptación
 
-- [ ] **Tipos**: `scheduledDate`, `timing` (`TIMED | DAY_ONLY | UNSCHEDULED`), `dayOnlyMinutes`, `totalMinutes`, `dayOnlyItems` y `arrivalsWithoutTime` en los modelos de `appointments`, `planning`, `schedule`, `workflow`, `tv` y `dashboard`. Ningún componente deduce «sin hora» de `startAt`.
-- [ ] **Formulario de cita** (`VisitsEditor`): interruptor «Sin hora» por visita (primitiva `Switch`/checkbox del design system); con él se oculta la hora, se exige solo el día y se manda `slots[].scheduledDate` (sin `startAt`, sin `autoPlace`, sin `bayId`; el elevador se deshabilita; el mecánico sigue permitido). Quitar el interruptor devuelve a pedir hora o a «pulsa un hueco libre». La validación ya no trata «fecha sin hora» como error cuando el interruptor está activo.
-- [ ] **Avisos de respuesta** `SHOP_CLOSED`, `DAY_OVERLOADED` y `MECHANIC_ABSENT` se muestran con el mismo patrón de avisos que las citas con hora (confirmación o aviso, según lo que ya haga el flujo).
-- [ ] **Calendario de escritorio**: las citas y visitas `DAY_ONLY` salen en la franja «Día» de su fecha (evento `allDay`), con un estilo propio por token (distinto de los eventos de todo el día importados y de ausencias/cierres) y con su título, matrícula y duración (p. ej. «1 h 30 min»). `slotMinTime` y la rejilla no cambian. En la vista de mes también salen ese día.
-- [ ] **Dar y quitar hora en el calendario**: arrastrar un evento de la franja «Día» a la rejilla le da hora (`startAt` por `PATCH /work-slots/:id`; si no cabe, el 409 de `auto-place` se muestra como aviso y se deshace el movimiento); arrastrar de un día a otro dentro de la franja cambia `scheduledDate`; arrastrar un evento con hora a la franja «Día» le quita la hora (`scheduledDate`). Los eventos importados y las ausencias de todo el día siguen sin cambios. Sin permiso de edición (MECHANIC) nada se arrastra.
-- [ ] **Crear desde el calendario**: pulsar la franja «Día» de un día abre el formulario con ese día y «Sin hora» activado (hoy abre un evento interno de todo el día; mantener esa opción donde ya existía, decidir en el plan cómo convivir).
-- [ ] **Hoja de la cita** (`agenda-item-sheet.tsx`): muestra «Día X · sin hora» en lugar de una hora, y los botones «Poner hora» (selector de hora + `auto-place` en su día) y «Quitar hora» (en citas con hora). Sin «00:00» en ningún texto.
-- [ ] **Agenda móvil** (`mobile-agenda-view.tsx`, `mobile-agenda-event-card.tsx`): bloque «Sin hora» al principio de cada día, con las mismas acciones de la hoja.
-- [ ] **Carga del día**: `DayLoadBar` usa `totalMinutes` y enseña también los minutos sin hora («2 h sin hora»); el porcentaje y el aviso de sobrecarga ya vienen del backend con ellas incluidas. El planificador del día (`day-planner.tsx`) lista `dayOnlyItems` aparte de los huecos.
-- [ ] **Pantallas que no deben decir «00:00»** (revisar todas las de la lista de abajo): jornada del taller (`workflow/components/today/*`, `today-board.ts`: `arrivalsWithoutTime` en una sección «Sin hora»), TV (`tv-arrivals-board.tsx`: «Sin hora» arriba, D-205), dashboard (hoy y próximas), tarjeta de OT y pestaña de planificación, `visit-owner-context`, `use-visit-conflicts` (no hay solape con ellas), resumen de lo aplicado del asistente.
-- [ ] **Backlog**: sigue siendo «sin organizar» (sin día); una cita `DAY_ONLY` no sale ahí.
-- [ ] Todo con tokens semánticos y componentes compartidos (`docs/architecture/design-system.md`); claves de `query-keys.ts`; peticiones por `httpRequest()`; invalidar agenda, capacidad, jornada y backlog tras crear, mover, dar o quitar hora.
-- [ ] Tests (el front solo tiene `node:test` en `server.cjs`; ver `docs/architecture/testing.md`): lógica pura con tests unitarios si la infraestructura lo permite (`slotToAgendaItem` de `DAY_ONLY` → `allDay`, `validateVisits` con «Sin hora», payload de `visitsToPayload`, formateo «sin hora»). Si no hay runner, anotarlo en el log y cubrir con la prueba manual de abajo.
-- [ ] Docs: `node scripts/docs/generate.mjs`; fila F-APPT/F-AGENDA de `product/features.md`; glosario («cita de día sin hora»).
-- [ ] Changelog (Sin publicar): «Citas de día sin hora: si el cliente no sabe la hora, crea la cita solo para el día. Sale en la franja «Día» del calendario, cuenta en la carga del día y se le puede poner hora arrastrándola o desde su ficha».
+- [x] **Tipos**: `scheduledDate`, `timing` (`TIMED | DAY_ONLY | UNSCHEDULED`), `dayOnlyMinutes`, `totalMinutes`, `dayOnlyItems` y `arrivalsWithoutTime` en los modelos de `appointments`, `planning`, `schedule`, `workflow`, `tv` y `dashboard`. Ningún componente deduce «sin hora» de `startAt`.
+- [x] **Formulario de cita** (`VisitsEditor`): interruptor «Sin hora» por visita (primitiva `Switch`/checkbox del design system); con él se oculta la hora, se exige solo el día y se manda `slots[].scheduledDate` (sin `startAt`, sin `autoPlace`, sin `bayId`; el elevador se deshabilita; el mecánico sigue permitido). Quitar el interruptor devuelve a pedir hora o a «pulsa un hueco libre». La validación ya no trata «fecha sin hora» como error cuando el interruptor está activo.
+- [x] **Avisos de respuesta** `SHOP_CLOSED`, `DAY_OVERLOADED` y `MECHANIC_ABSENT` se muestran con el mismo patrón de avisos que las citas con hora (confirmación o aviso, según lo que ya haga el flujo).
+- [x] **Calendario de escritorio**: las citas y visitas `DAY_ONLY` salen en la franja «Día» de su fecha (evento `allDay`), con un estilo propio por token (distinto de los eventos de todo el día importados y de ausencias/cierres) y con su título, matrícula y duración (p. ej. «1 h 30 min»). `slotMinTime` y la rejilla no cambian. En la vista de mes también salen ese día.
+- [x] **Dar y quitar hora en el calendario**: arrastrar un evento de la franja «Día» a la rejilla le da hora (`startAt` por `PATCH /work-slots/:id`; si no cabe, el 409 de `auto-place` se muestra como aviso y se deshace el movimiento); arrastrar de un día a otro dentro de la franja cambia `scheduledDate`; arrastrar un evento con hora a la franja «Día» le quita la hora (`scheduledDate`). Los eventos importados y las ausencias de todo el día siguen sin cambios. Sin permiso de edición (MECHANIC) nada se arrastra.
+- [x] **Crear desde el calendario**: pulsar la franja «Día» de un día abre el formulario con ese día y «Sin hora» activado (hoy abre un evento interno de todo el día; mantener esa opción donde ya existía, decidir en el plan cómo convivir).
+- [x] **Hoja de la cita** (`agenda-item-sheet.tsx`): muestra «Día X · sin hora» en lugar de una hora, y los botones «Poner hora» (selector de hora + `auto-place` en su día) y «Quitar hora» (en citas con hora). Sin «00:00» en ningún texto.
+- [x] **Agenda móvil** (`mobile-agenda-view.tsx`, `mobile-agenda-event-card.tsx`): bloque «Sin hora» al principio de cada día, con las mismas acciones de la hoja.
+- [x] **Carga del día**: `DayLoadBar` usa `totalMinutes` y enseña también los minutos sin hora («2 h sin hora»); el porcentaje y el aviso de sobrecarga ya vienen del backend con ellas incluidas. El planificador del día (`day-planner.tsx`) lista `dayOnlyItems` aparte de los huecos.
+- [x] **Pantallas que no deben decir «00:00»** (revisar todas las de la lista de abajo): jornada del taller (`workflow/components/today/*`, `today-board.ts`: `arrivalsWithoutTime` en una sección «Sin hora»), TV (`tv-arrivals-board.tsx`: «Sin hora» arriba, D-205), dashboard (hoy y próximas), tarjeta de OT y pestaña de planificación, `visit-owner-context`, `use-visit-conflicts` (no hay solape con ellas), resumen de lo aplicado del asistente.
+- [x] **Backlog**: sigue siendo «sin organizar» (sin día); una cita `DAY_ONLY` no sale ahí.
+- [x] Todo con tokens semánticos y componentes compartidos (`docs/architecture/design-system.md`); claves de `query-keys.ts`; peticiones por `httpRequest()`; invalidar agenda, capacidad, jornada y backlog tras crear, mover, dar o quitar hora.
+- [x] Tests (el front solo tiene `node:test` en `server.cjs`; ver `docs/architecture/testing.md`): lógica pura con tests unitarios si la infraestructura lo permite (`slotToAgendaItem` de `DAY_ONLY` → `allDay`, `validateVisits` con «Sin hora», payload de `visitsToPayload`, formateo «sin hora»). Si no hay runner, anotarlo en el log y cubrir con la prueba manual de abajo.
+- [x] Docs: `node scripts/docs/generate.mjs`; fila F-APPT/F-AGENDA de `product/features.md`; glosario («cita de día sin hora»).
+- [x] Changelog (Sin publicar): «Citas de día sin hora: si el cliente no sabe la hora, crea la cita solo para el día. Sale en la franja «Día» del calendario, cuenta en la carga del día y se le puede poner hora arrastrándola o desde su ficha».
 
 ## Fuera de alcance
 

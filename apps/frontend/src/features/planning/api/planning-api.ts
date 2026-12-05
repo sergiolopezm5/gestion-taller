@@ -94,6 +94,11 @@ export function updateWorkSlotRequest(id: string, payload: UpdateWorkSlotDto) {
   return httpRequest<WorkSlot>(`/work-slots/${id}`, { method: 'PATCH', body: payload })
 }
 
+/** Busca hueco para la visita (en su día si no tiene hora). 409 si no cabe. */
+export function autoPlaceWorkSlotRequest(id: string) {
+  return httpRequest<WorkSlot>(`/work-slots/${id}/auto-place`, { method: 'POST', body: {} })
+}
+
 export function unscheduleWorkSlotRequest(id: string, waitingReason?: WorkSlotWaitingReason) {
   return httpRequest<WorkSlot>(`/work-slots/${id}/unschedule`, {
     method: 'POST',

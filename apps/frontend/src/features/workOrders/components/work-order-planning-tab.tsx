@@ -11,7 +11,7 @@ import type { WorkSlot } from '@/features/planning/model/types'
 import { formatVisitWhen, sortVisits } from '@/features/planning/lib/visits'
 import { WorkOrderTabToolbar } from '@/features/workOrders/components/work-order-tab-toolbar'
 import { getErrorMessage } from '@/shared/api/http-client'
-import { formatDurationShort } from '@/shared/lib/date-time'
+import { formatDurationShort, isDayOnly } from '@/shared/lib/date-time'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { cn } from '@/lib/utils'
@@ -136,6 +136,8 @@ export function WorkOrderPlanningTab({
               .filter(Boolean)
               .join(' · ')
             const chip = STATUS_CHIP[slot.status]
+            // Colocada = con hora o solo con día: sin fecha es lo único que avisa en amarillo.
+            const placed = Boolean(slot.startAt) || isDayOnly(slot)
             return (
               <li key={slot.id} className={cn('rounded-2xl border bg-card shadow-sm', slot.status === 'DONE' && 'opacity-70')}>
                 <div className="flex items-start gap-2 px-3 py-2.5 md:gap-3 md:px-4 md:py-3">
@@ -152,9 +154,9 @@ export function WorkOrderPlanningTab({
                         </span>
                       ) : null}
                     </p>
-                    <p className={cn('text-sm', slot.startAt ? 'text-muted-foreground' : 'font-medium text-warning')}>
+                    <p className={cn('text-sm', placed ? 'text-muted-foreground' : 'font-medium text-warning')}>
                       {formatVisitWhen(slot)} · {formatDurationShort(slot.durationMinutes)}
-                      {!slot.startAt && slot.waitingReason ? ` · ${WAITING_REASON_LABELS[slot.waitingReason]}` : ''}
+                      {!placed && slot.waitingReason ? ` · ${WAITING_REASON_LABELS[slot.waitingReason]}` : ''}
                     </p>
                     {who ? <p className="text-xs text-muted-foreground">{who}</p> : null}
                   </div>
@@ -165,11 +167,11 @@ export function WorkOrderPlanningTab({
                         variant="outline"
                         className="h-11 w-11 gap-1.5 px-0 md:w-auto md:px-3 lg:h-[30px]"
                         onClick={() => setTarget({ mode: 'edit', slot })}
-                        title={slot.startAt ? 'Reprogramar visita' : 'Planificar visita'}
+                        title={placed ? 'Reprogramar visita' : 'Planificar visita'}
                       >
                         <CalendarClock className="h-4 w-4" aria-hidden="true" />
-                        <span className="hidden md:inline">{slot.startAt ? 'Reprogramar' : 'Planificar'}</span>
-                        <span className="sr-only md:hidden">{slot.startAt ? 'Reprogramar' : 'Planificar'}</span>
+                        <span className="hidden md:inline">{placed ? 'Reprogramar' : 'Planificar'}</span>
+                        <span className="sr-only md:hidden">{placed ? 'Reprogramar' : 'Planificar'}</span>
                       </Button>
                       <Button
                         type="button"

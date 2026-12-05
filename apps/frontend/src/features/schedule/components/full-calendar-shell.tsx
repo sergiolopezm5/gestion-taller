@@ -6,7 +6,7 @@ import listPlugin from '@fullcalendar/list'
 import interactionPlugin from '@fullcalendar/interaction'
 import type { EventContentArg, EventInput } from '@fullcalendar/core'
 import esLocale from '@fullcalendar/core/locales/es'
-import { Car, Lock, Timer } from 'lucide-react'
+import { Car, Lock, Timer, TimerOff } from 'lucide-react'
 import type { UnifiedAgendaItem } from '@/features/agenda/model/types'
 import { loadTone } from '@/features/planning/lib/capacity-display'
 import type { CapacityDay } from '@/features/planning/model/types'
@@ -39,6 +39,17 @@ function EventContent({ arg }: { arg: EventContentArg }) {
   const slot = item.slot
   const plate = slot.vehicle.plate ?? 'Sin matrícula'
   const awaiting = itemKind(item) === 'appointment'
+  if (item.allDay && !isMonth && !isList) {
+    // Franja «Día»: cita sin hora (nunca se pinta una hora).
+    return (
+      <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+        <TimerOff className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />
+        <span className="shrink-0 font-mono font-bold">{plate}</span>
+        <span className="truncate">{arg.event.title}</span>
+        {slot.mechanic?.name ? <span className="truncate opacity-75">· {slot.mechanic.name}</span> : null}
+      </div>
+    )
+  }
   if (isMonth || isList) {
     return (
       <div className="flex min-w-0 items-center gap-1 overflow-hidden">
@@ -69,6 +80,7 @@ export function FullCalendarShell({
   calendarRef,
   events,
   initialView,
+  initialDate,
   slotMinTime,
   slotMaxTime,
   slotMinutes = 15,
@@ -85,13 +97,15 @@ export function FullCalendarShell({
   calendarRef: RefObject<FullCalendar | null>
   events: EventInput[]
   initialView: string
+  /** Día con el que abre (AAAA-MM-DD); por defecto, hoy. */
+  initialDate?: string
   slotMinTime?: string
   slotMaxTime?: string
   slotMinutes?: number
   businessHours?: FcProps['businessHours']
   loadByDate: Map<string, CapacityDay>
   onDatesSet: NonNullable<FcProps['datesSet']>
-  onSelectRange?: (start: Date, end: Date, allDay: boolean) => void
+  onSelectRange?: (start: Date, end: Date, allDay: boolean, anchor?: { x: number; y: number }) => void
   onDateClick?: NonNullable<FcProps['dateClick']>
   onEventClick: NonNullable<FcProps['eventClick']>
   onEventDrop: NonNullable<FcProps['eventDrop']>
@@ -122,6 +136,7 @@ export function FullCalendarShell({
         .agenda-calendar .fc .fc-agenda--event { background: hsl(var(--warning) / 0.12); border-color: hsl(var(--warning) / 0.3); border-left-color: hsl(var(--warning)); }
         .agenda-calendar .fc .fc-agenda--imported { background: hsl(var(--muted)); border-color: hsl(var(--border)); border-left-color: hsl(var(--muted-foreground)); opacity: 0.85; }
         .agenda-calendar .fc .fc-agenda--soft { opacity: 0.7; }
+        .agenda-calendar .fc .fc-agenda--day-only { background: hsl(var(--primary) / 0.08); border: 1px dashed hsl(var(--primary) / 0.7); border-left: 4px solid hsl(var(--primary)); }
         .agenda-calendar .fc .fc-daygrid-day-frame { min-height: 5.5rem; }
         .agenda-calendar .fc .fc-list-event td { color: hsl(var(--foreground)); }
       `}</style>
@@ -129,6 +144,7 @@ export function FullCalendarShell({
         ref={calendarRef}
         plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
         initialView={initialView}
+        initialDate={initialDate}
         locale={esLocale}
         firstDay={1}
         headerToolbar={false}
@@ -152,7 +168,7 @@ export function FullCalendarShell({
         selectable={Boolean(onSelectRange)}
         selectMirror
         select={(info) => {
-          onSelectRange?.(info.start, info.end, info.allDay)
+          onSelectRange?.(info.start, info.end, info.allDay, info.jsEvent ? { x: info.jsEvent.clientX, y: info.jsEvent.clientY } : undefined)
           info.view.calendar.unselect()
         }}
         dateClick={onDateClick}

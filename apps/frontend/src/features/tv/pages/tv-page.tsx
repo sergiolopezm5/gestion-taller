@@ -11,6 +11,7 @@ import { tierForInches, tvRemPx } from '@/features/tv/lib/tv-size'
 import type { TvPayload } from '@/features/tv/model/types'
 import type { ShopDayArrival, ShopDayVehicle } from '@/features/workflow/model/shop-day-types'
 import { ApiError } from '@/shared/api/http-client'
+import { resolveApiAssetUrl } from '@/shared/lib/app-branding'
 import { formatClock } from '@/shared/lib/date-time'
 import '@/features/tv/tv.css'
 
@@ -117,7 +118,7 @@ function TvHeader({ data, vehicles }: { data: TvPayload; vehicles: ShopDayVehicl
   return (
     <header className="tv-header">
       <div className="tv-header__shop">
-        {shop.logoUrl ? <img src={shop.logoUrl} alt="" className="tv-header__logo" /> : null}
+        {shop.logoUrl ? <img src={resolveApiAssetUrl(shop.logoUrl)} alt="" className="tv-header__logo" /> : null}
         <div className="min-w-0">
           <p className="tv-header__name">{shop.name ?? 'Taller'}</p>
           <p className="tv-header__date">

@@ -33,6 +33,7 @@ export type TenantSettings = {
   companyProvince?: string | null
   companyPhone?: string | null
   companyEmail?: string | null
+  /** Solo lectura: ya no se edita (T-0035); el logo se sube en /settings/logo. */
   companyLogoUrl?: string | null
   defaultIvaPercent?: string | null
   defaultLaborRate?: string | null
@@ -41,9 +42,19 @@ export type TenantSettings = {
   updatedAt: string
 }
 
+export type TenantBranding = {
+  appKey: string
+  appName: string
+  appShortName: string | null
+  logoVersion: number
+  hasLogo: boolean
+}
+
 export type TenantAppearance = {
   brandColor: string
   ctaColor: string
+  /** Ausente en la caché local y en los valores por defecto. */
+  branding?: TenantBranding
 }
 
 export type UpdateTenantSettingsDto = {
@@ -67,7 +78,6 @@ export type UpdateTenantSettingsDto = {
   companyProvince?: string
   companyPhone?: string
   companyEmail?: string
-  companyLogoUrl?: string
   defaultIvaPercent?: number
   /** `null` borra la tarifa por defecto. */
   defaultLaborRate?: number | null
@@ -89,7 +99,6 @@ export type UpdateCompanySettingsDto = Pick<
   | 'companyProvince'
   | 'companyPhone'
   | 'companyEmail'
-  | 'companyLogoUrl'
   | 'defaultIvaPercent'
   | 'defaultLaborRate'
   | 'invoiceFooterText'

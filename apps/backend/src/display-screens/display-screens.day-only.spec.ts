@@ -38,6 +38,9 @@ function setup(
       findUnique: jest.fn().mockResolvedValue(screen),
       update: jest.fn(),
     },
+    tenantBranding: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
     tenantSettings: {
       findUnique: jest
         .fn()

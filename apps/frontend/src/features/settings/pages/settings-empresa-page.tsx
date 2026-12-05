@@ -8,6 +8,7 @@ import { getSettingsRequest, updateSettingsRequest } from '@/features/settings/a
 import type { UpdateCompanySettingsDto } from '@/features/settings/model/types'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { CompanyLogoCard } from '@/features/settings/components/company-logo-card'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
 function FormField({
@@ -62,7 +63,6 @@ export function SettingsEmpresaPage() {
   const [companyProvince, setCompanyProvince] = useState('')
   const [companyPhone, setCompanyPhone] = useState('')
   const [companyEmail, setCompanyEmail] = useState('')
-  const [companyLogoUrl, setCompanyLogoUrl] = useState('')
   const [defaultIvaPercent, setDefaultIvaPercent] = useState('21')
   const [defaultLaborRate, setDefaultLaborRate] = useState('')
   const [invoiceFooterText, setInvoiceFooterText] = useState('')
@@ -77,7 +77,6 @@ export function SettingsEmpresaPage() {
     setCompanyProvince(s.companyProvince ?? '')
     setCompanyPhone(s.companyPhone ?? '')
     setCompanyEmail(s.companyEmail ?? '')
-    setCompanyLogoUrl(s.companyLogoUrl ?? '')
     setDefaultIvaPercent(s.defaultIvaPercent ? String(parseFloat(s.defaultIvaPercent)) : '21')
     setDefaultLaborRate(s.defaultLaborRate ? String(parseFloat(s.defaultLaborRate)) : '')
     setInvoiceFooterText(s.invoiceFooterText ?? '')
@@ -94,7 +93,6 @@ export function SettingsEmpresaPage() {
       companyProvince: companyProvince || undefined,
       companyPhone: companyPhone || undefined,
       companyEmail: companyEmail || undefined,
-      companyLogoUrl: companyLogoUrl || undefined,
       defaultIvaPercent: defaultIvaPercent ? parseFloat(defaultIvaPercent) : undefined,
       defaultLaborRate: defaultLaborRate.trim() ? parseFloat(defaultLaborRate.replace(',', '.')) : null,
       invoiceFooterText: invoiceFooterText || undefined,
@@ -109,6 +107,8 @@ export function SettingsEmpresaPage() {
           Información fiscal y de contacto que aparecerá en órdenes de reparación y facturas.
         </p>
       </header>
+
+      <CompanyLogoCard />
 
       <div className="rounded-surface border bg-card p-5 shadow-card">
         {settingsQuery.isLoading ? <LoadingState label="Cargando ajustes..." /> : null}
@@ -217,17 +217,6 @@ export function SettingsEmpresaPage() {
                 value={defaultLaborRate}
                 onChange={(e) => setDefaultLaborRate(e.target.value)}
                 placeholder="45"
-              />
-            </FormField>
-
-            <FormField
-              label="URL del logotipo"
-              hint="URL pública de la imagen que aparecerá en los documentos."
-            >
-              <Input
-                value={companyLogoUrl}
-                onChange={(e) => setCompanyLogoUrl(e.target.value)}
-                placeholder="https://..."
               />
             </FormField>
 

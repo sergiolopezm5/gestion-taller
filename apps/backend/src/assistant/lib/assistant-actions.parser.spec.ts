@@ -312,3 +312,151 @@ describe('parseAssistantActions', () => {
     expect(out.notUnderstood).toEqual(['llamar al 600 123 456']);
   });
 });
+
+describe('parseAssistantActions · quote (T-0027a, D-225)', () => {
+  const parse = (actions: unknown[]) =>
+    parseAssistantActions(json({ schemaVersion: 1, actions }), NO_MAP);
+
+  it('una respuesta sin quote sigue siendo válida y no añade claves', () => {
+    const [action] = parse([
+      { type: 'ADD_LABOR', jobHint: 'embrague', minutes: 90, note: null },
+    ]).actions;
+    expect(action).toEqual({
+      type: 'ADD_LABOR',
+      jobHint: 'embrague',
+      minutes: 90,
+      note: null,
+    });
+    expect(action).not.toHaveProperty('quotes');
+  });
+
+  it('acepta quotes con claves cerradas y quote por trabajo', () => {
+    const out = parse([
+      {
+        type: 'ADD_LABOR',
+        jobHint: 'embrague',
+        quotes: { jobHint: 'el embrague', query: 'x', otra: 'y' },
+      },
+      {
+        type: 'CREATE_APPOINTMENT',
+        jobs: [
+          { name: 'Cambio de aceite', minutes: 30, quote: 'cambio de aceite' },
+        ],
+        quotes: { mechanicHint: 'Juan', note: '  nota   dos ' },
+      },
+    ]).actions;
+    expect(out[0]).toMatchObject({
+      quotes: { jobHint: 'el embrague', query: 'x' },
+    });
+    expect((out[0] as { quotes: object }).quotes).not.toHaveProperty('otra');
+    expect(out[1]).toMatchObject({
+      jobs: [
+        { name: 'Cambio de aceite', minutes: 30, quote: 'cambio de aceite' },
+      ],
+      quotes: { mechanicHint: 'Juan', note: 'nota dos' },
+    });
+  });
+
+  it.each([
+    ['con un marcador', 'cambio [MATRICULA_1]'],
+    ['con un marcador de nombre', 'a nombre de [NOMBRE_2]'],
+    ['con una matrícula', 'la 1234 BCD'],
+    ['con un teléfono', 'llama al 600 123 456'],
+    ['con siete cifras seguidas', 'ref 1234567'],
+    ['con un correo', 'ana@taller.es'],
+    ['con un DNI', 'dni 12345678Z'],
+    ['de más de 120 caracteres', 'a'.repeat(121)],
+    ['vacío', '   '],
+    ['que no es texto', 42],
+  ])('descarta un quote %s', (_title, quote) => {
+    const [action] = parse([
+      {
+        type: 'ADD_LABOR',
+        jobHint: 'embrague',
+        quotes: { jobHint: quote },
+      },
+    ]).actions;
+    expect(action).not.toHaveProperty('quotes');
+  });
+
+  it('descarta el quote de un trabajo malicioso pero conserva el trabajo', () => {
+    const [action] = parse([
+      {
+        type: 'CREATE_WORK_ORDER',
+        jobs: [
+          { name: 'Frenos', minutes: 30, quote: '<script>[DNI_1]</script>' },
+        ],
+      },
+    ]).actions;
+    expect(action).toMatchObject({ jobs: [{ name: 'Frenos', minutes: 30 }] });
+    expect((action as { jobs: object[] }).jobs[0]).not.toHaveProperty('quote');
+  });
+
+  it('un quote no cambia nada más de la acción', () => {
+    const [plain] = parse([
+      { type: 'ADD_MATERIAL', query: 'aceite', quantity: 2 },
+    ]).actions;
+    const [quoted] = parse([
+      {
+        type: 'ADD_MATERIAL',
+        query: 'aceite',
+        quantity: 2,
+        quotes: { query: 'aceite' },
+      },
+    ]).actions;
+    const rest: Record<string, unknown> = { ...quoted };
+    delete rest.quotes;
+    expect(rest).toEqual(plain);
+  });
+});
+
+describe('parseAssistantActions · quote con marcadores en cualquier forma (revisión de security)', () => {
+  it.each([
+    ['en minúsculas con corchetes', 'cambio [matricula_1]'],
+    ['sin corchetes', 'cambio MATRICULA_1'],
+    ['sin corchetes y en minúsculas', 'cambio matricula_1 de aceite'],
+    ['de nombre sin corchetes', 'a nombre de nombre_2'],
+    ['de teléfono con corchete a medias', 'llama TELEFONO_3]'],
+    ['con espacios dentro de los corchetes', '[ NOMBRE_1 ]'],
+    ['con tilde', '[MATRÍCULA_1]'],
+  ])('descarta un quote %s', (_title, quote) => {
+    const out = parseAssistantActions(
+      json({
+        schemaVersion: 1,
+        actions: [
+          {
+            type: 'CREATE_WORK_ORDER',
+            jobs: [{ name: 'Frenos', minutes: 30, quote }],
+          },
+          {
+            type: 'ADD_LABOR',
+            jobHint: 'embrague',
+            quotes: { jobHint: quote, note: quote },
+          },
+        ],
+      }),
+      NO_MAP,
+    ).actions;
+    expect((out[0] as { jobs: object[] }).jobs[0]).not.toHaveProperty('quote');
+    expect(out[1]).not.toHaveProperty('quotes');
+  });
+
+  it('un quote normal con guion bajo o cifras sueltas se conserva', () => {
+    const [action] = parseAssistantActions(
+      json({
+        schemaVersion: 1,
+        actions: [
+          {
+            type: 'ADD_LABOR',
+            jobHint: 'embrague',
+            quotes: { jobHint: 'aceite 5W30 de 4 litros' },
+          },
+        ],
+      }),
+      NO_MAP,
+    ).actions;
+    expect(action).toMatchObject({
+      quotes: { jobHint: 'aceite 5W30 de 4 litros' },
+    });
+  });
+});

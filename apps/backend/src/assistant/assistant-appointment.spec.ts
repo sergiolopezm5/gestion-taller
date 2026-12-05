@@ -1348,6 +1348,7 @@ describe('cita de día sin hora por voz (D-211, D-215)', () => {
       mechanicId: null,
       bayId: null,
       label: 'viernes 4 de diciembre · sin hora',
+      dayLabel: 'viernes 4 de diciembre',
     });
     expect(action.resolved.slotSource).toBe('SUGGESTED');
     expect(action.resolved.acceptedConflicts).toEqual([]);

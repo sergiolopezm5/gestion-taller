@@ -63,6 +63,11 @@ export class RecursoController {
 - Ids del cliente verificados contra el tenant; ajeno o inexistente → 404 sin revelar existencia.
 - Limitadores: borradores 10/min y 200/día por usuario, 1.000/día por taller; `lookup/*` 60/min por usuario (429 con `Retry-After`).
 - Borradores caducan a los 30 días (`assistant-cleanup.service.ts`); autor y aprobador se conservan solo ese plazo.
+- Datos extraídos (`entities`, T-0027a; D-225 a D-230): cada acción del borrador trae `entities`, calculado en el servidor en cada lectura a partir de `spans` internos. Contrato: `{ id: '<clave>.<slot>', kind, field: campo del PATCH o null, start, end: number o null, source: SAID|INFERRED, label: string o null, status: OK|DOUBT|WARNING, edited }`. Orden: SAID por posición, INFERRED al final; sin solapes; máx. 20. Sin `spans` guardados → `[]`.
+- `kind`: PLATE, WORK_ORDER, JOB, DURATION, RATE, NOTE, MATERIAL, QUANTITY, PERSON, PHONE, DAY, TIME, MECHANIC, APPOINTMENT, STATUS.
+- `spans` y `patched` son internos: no salen en la API; el PATCH no admite `entities`, `spans` ni `patched`.
+- Dónde: `assistant/lib/assistant-entities.ts` (`locateSpans`, `buildEntities`, `classifyWarning`); `text-fold.ts` (plegado con mapa de índices, `findFolded`); `spoken-amount.ts` y `spoken-status.ts`; localizadores `locatePlates`, `locatePhones`, `locateEmails`, `locateDays`, `locateTimes` en `spoken-*.ts`.
+- `quote` del LLM (`jobs[].quote`, `quotes`): opcional, validado (≤120, sin marcadores ni datos personales), nunca guardado; solo sirve para buscar en la frase (SEC-31, SEC-32).
 - Riesgos y aceptaciones: `security.md` SEC-26 a SEC-35.
 
 ## Deuda conocida

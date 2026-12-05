@@ -51,7 +51,10 @@ import {
   isValidDateOnly,
   matchMechanics,
   parseSlotId,
+  longDayLabel,
+  slotDayLabel,
   slotLabel,
+  slotTimeLabel,
   splitConflicts,
 } from './lib/appointment-slots';
 import {
@@ -60,7 +63,10 @@ import {
   AssistantDoubtOption,
   AssistantResolvedPatch,
 } from './lib/assistant.types';
-import { DEFAULT_JOB_MINUTES } from './lib/assistant-limits';
+import {
+  DEFAULT_JOB_MINUTES,
+  DEFAULT_JOB_WARNING,
+} from './lib/assistant-limits';
 import {
   FIRST_FREE_DAYS,
   PartOfDay,
@@ -78,8 +84,6 @@ export type AppointmentJobSource =
 
 /** Presupuesto de la estimación con IA dentro del asistente: tiene el respaldo de 60 min. */
 const ESTIMATE_AI_BUDGET_MS = 12_000;
-export const DEFAULT_JOB_WARNING =
-  'Tiempo por defecto (1 h): la estimación no estaba disponible. Puedes cambiarlo';
 export type SlotSource = 'EXACT' | 'SUGGESTED' | 'CUSTOM';
 
 /** Trabajo de la cita en `resolved.jobs`. */
@@ -103,6 +107,10 @@ export interface AppointmentSlot {
   mechanicId: string | null;
   bayId: string | null;
   label: string;
+  /** Solo el día («jueves 10 de diciembre»); para el dato «día» de la frase (T-0027a). */
+  dayLabel?: string;
+  /** Solo la hora («10:00–10:30»); ausente en un hueco de día sin hora. */
+  timeLabel?: string;
 }
 
 /** Pista `when` resuelta que se guarda para «Volver a hablar» (mismo valor = misma pista). */
@@ -1467,6 +1475,8 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       mechanicId,
       bayId,
       label: slotLabel(startAt, endAt, p.res.timeZone, mechanicName, bayName),
+      dayLabel: slotDayLabel(startAt, p.res.timeZone),
+      timeLabel: slotTimeLabel(startAt, endAt, p.res.timeZone),
     };
   }
 
@@ -1508,6 +1518,7 @@ export class AssistantAppointmentResolver implements AppointmentResolverPort {
       mechanicId,
       bayId: null,
       label: dayOnlyLabel(date, p.res.timeZone, mechanicName),
+      dayLabel: longDayLabel(date, p.res.timeZone),
     };
   }
 

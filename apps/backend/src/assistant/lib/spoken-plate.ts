@@ -489,6 +489,41 @@ export function replaceSpokenPlates(text: string): string {
   return out + rest;
 }
 
+export interface LocatedPlate {
+  /** Matrícula normalizada (`1234BCD`). */
+  plate: string;
+  /** Posición en el texto original (la primera y la última palabra que la forman). */
+  start: number;
+  end: number;
+}
+
+/**
+ * Dónde está cada matrícula (dicha con palabras o escrita) en el texto original, con las mismas
+ * reglas y el mismo límite que `replaceSpokenPlates`, pero con desplazamientos absolutos. No
+ * altera lo que devuelven `extractPlate` ni `replaceSpokenPlates`.
+ */
+export function locatePlates(text: string): LocatedPlate[] {
+  const words = wordsWithOffsets(text);
+  const found: LocatedPlate[] = [];
+  let from = 0;
+  for (let n = 0; n < MAX_SPOKEN_PLATES && from < words.length; n++) {
+    const rest = words.slice(from);
+    const owner: number[] = [];
+    rest.forEach((w, wi) => w.tokens.forEach(() => owner.push(wi)));
+    const scan = scanTokens(rest.flatMap((w) => w.tokens));
+    if (!scan.plate || !scan.span) break;
+    const first = owner[scan.span.from];
+    const last = owner[scan.span.to - 1];
+    found.push({
+      plate: scan.plate,
+      start: rest[first].start,
+      end: rest[last].end,
+    });
+    from += last + 1;
+  }
+  return found;
+}
+
 /** Matrícula para comparar: mayúsculas, sin tildes, espacios ni guiones. */
 export function normalizePlate(value: string | null | undefined): string {
   return stripAccents((value ?? '').toUpperCase()).replace(/[^A-Z0-9]/g, '');

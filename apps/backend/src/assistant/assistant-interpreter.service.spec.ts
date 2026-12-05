@@ -49,6 +49,7 @@ describe('AssistantInterpreterService', () => {
       {
         type: 'CLOCK_START',
         input: { plateHint: '1234BCD', digitsHint: null, jobHint: null },
+        spans: expect.any(Object),
       },
     ]);
     expect(completeJson).not.toHaveBeenCalled();
@@ -182,6 +183,7 @@ describe('AssistantInterpreterService', () => {
             minutes: 90,
             note: null,
           },
+          spans: expect.any(Object),
         },
         {
           type: 'ADD_MATERIAL',
@@ -193,8 +195,51 @@ describe('AssistantInterpreterService', () => {
             unit: 'L',
             jobHint: null,
           },
+          spans: expect.any(Object),
         },
       ]);
+    });
+
+    it('el quote localiza el dato en la frase original y no llega a input ni a spans como texto', async () => {
+      const text =
+        'cita el lunes a las 9 de la mañana, cambio de aceite media hora';
+      const { service } = build({
+        completion: llm({
+          plate: null,
+          actions: [
+            {
+              type: 'CREATE_APPOINTMENT',
+              jobs: [
+                {
+                  name: 'Cambio de lubricante',
+                  minutes: 30,
+                  quote: 'cambio de aceite',
+                },
+              ],
+              when: {
+                mode: 'EXACT',
+                day: { kind: 'WEEKDAY', weekday: 1 },
+                time: '09:00',
+                partOfDay: 'AM',
+              },
+              mechanicHint: null,
+              quotes: { note: 'texto que no está' },
+            },
+          ],
+        }),
+      });
+      const [action] = (await service.interpret(TENANT, text)).actions;
+      const slice = (slot: string) =>
+        text.slice(...(action.spans![slot] as [number, number]));
+      expect(slice('day')).toBe('lunes');
+      expect(slice('time')).toBe('a las 9 de la mañana');
+      expect(slice('jobs.0')).toBe('cambio de aceite');
+      expect(slice('jobs.0.minutes')).toBe('media hora');
+      // El nombre del trabajo sigue siendo el del LLM, y el quote no se guarda en `input`.
+      expect(action.input.jobs).toEqual([
+        { name: 'Cambio de lubricante', minutes: 30 },
+      ]);
+      expect(JSON.stringify(action.input)).not.toContain('quote');
     });
 
     it('la matrícula dicha con palabras se resuelve en local aunque el LLM no devuelva marcador', async () => {
@@ -232,6 +277,7 @@ describe('AssistantInterpreterService', () => {
             digitsHint: null,
             jobHint: 'embrague',
           },
+          spans: expect.any(Object),
         },
       ]);
     });

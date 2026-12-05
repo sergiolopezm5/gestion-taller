@@ -52,6 +52,7 @@ import {
 } from './dto/assistant.dto';
 import { APPROVAL_TYPES, policyFor } from './lib/action-policy';
 import { describeApplyError } from './lib/apply-error';
+import { buildEntities } from './lib/assistant-entities';
 import { UploadedAudio, validateAudio } from './lib/audio';
 import { ASSISTANT_LIMITS } from './lib/assistant-limits';
 import {
@@ -119,12 +120,7 @@ export class AssistantDraftsService {
     await this.assertEnabled(tenantId);
     // Todo lo que puede rechazarse por la forma de la petición va antes del limitador:
     // una petición inválida no gasta cupo.
-    const input = await this.readInput(
-      tenantId,
-      dto.text,
-      file,
-      dto.source,
-    );
+    const input = await this.readInput(tenantId, dto.text, file, dto.source);
     const contextWorkOrderId = dto.contextWorkOrderId ?? null;
     if (contextWorkOrderId)
       await this.resolver.assertWorkOrderInTenant(tenantId, contextWorkOrderId);
@@ -190,12 +186,7 @@ export class AssistantDraftsService {
       throw new ConflictException(
         'El borrador ya tiene acciones aplicadas: descártalo y dicta uno nuevo',
       );
-    const input = await this.readInput(
-      tenantId,
-      dto.text,
-      file,
-      dto.source,
-    );
+    const input = await this.readInput(tenantId, dto.text, file, dto.source);
 
     return this.withQuota(tenantId, actor, async () => {
       const spoken = await this.textOf(tenantId, input);
@@ -398,6 +389,7 @@ export class AssistantDraftsService {
       warnings: [],
       result: null,
       error: null,
+      ...(item.spans ? { spans: item.spans } : {}),
     };
     const policy = policyFor(
       item.type,
@@ -639,7 +631,14 @@ export class AssistantDraftsService {
         actor.role,
         this.appliers.implementedTypes(),
       );
-      let next = this.withOutcome(current, outcome);
+      // `patched` recuerda qué campos corrigió el usuario (marca `edited` de `entities`).
+      const touched = Object.entries(patch.resolved)
+        .filter(([, value]) => value !== undefined)
+        .map(([key]) => key);
+      let next = {
+        ...this.withOutcome(current, outcome),
+        patched: [...new Set([...(current.patched ?? []), ...touched])],
+      };
       // D-098: un borrador se refiere a una sola OT. Cambiar una acción a otra OT mientras
       // otras acciones apuntan a una distinta se rechaza (no se propaga: sería cambiar en
       // silencio lo que el usuario no ha tocado).
@@ -670,6 +669,12 @@ export class AssistantDraftsService {
       );
     }
 
+    // D-230: otro texto deja desfasadas las posiciones guardadas; sin ellas, los datos salen
+    // `INFERRED`. Este camino no reinterpreta (el frontend corrige el texto con un borrador nuevo).
+    const transcriptChanged =
+      dto.transcript !== undefined && dto.transcript.trim() !== row.transcript;
+    if (transcriptChanged) actions = actions.map((a) => ({ ...a, spans: {} }));
+
     const { count } = await this.prisma.assistantDraft.updateMany({
       where: TenantPrisma.where(tenantId, {
         id: row.id,
@@ -677,10 +682,12 @@ export class AssistantDraftsService {
         status: row.status,
       }),
       data: {
-        ...(dto.actions
+        ...(dto.actions || transcriptChanged
           ? {
               actions: actions as unknown as Prisma.InputJsonValue,
-              workOrderId: this.primaryWorkOrderId(actions),
+              ...(dto.actions
+                ? { workOrderId: this.primaryWorkOrderId(actions) }
+                : {}),
             }
           : {}),
         ...(dto.transcript !== undefined
@@ -1004,6 +1011,18 @@ export class AssistantDraftsService {
     return this.toResponse(row);
   }
 
+  /** Un borrador con datos guardados corruptos no tumba la respuesta (ni la bandeja): sin `entities`. */
+  private safeEntities(action: AssistantActionV1, transcript: string) {
+    try {
+      return buildEntities(action, transcript);
+    } catch (error) {
+      this.logger.warn(
+        `Acción ${action.key}: no se pudieron calcular sus datos (${error instanceof Error ? error.name : 'error'})`,
+      );
+      return [];
+    }
+  }
+
   private readActions(row: AssistantDraft): AssistantActionV1[] {
     return Array.isArray(row.actions)
       ? (row.actions as unknown as AssistantActionV1[])
@@ -1045,7 +1064,16 @@ export class AssistantDraftsService {
       transcript: row.transcript,
       contextWorkOrderId: row.contextWorkOrderId,
       workOrderId: row.workOrderId,
-      actions,
+      // `spans` y `patched` son internos: el cliente recibe `entities`, calculadas en cada lectura.
+      actions: actions.map((action) => {
+        const visible: Partial<AssistantActionV1> = { ...action };
+        delete visible.spans;
+        delete visible.patched;
+        return {
+          ...(visible as Omit<AssistantActionV1, 'spans' | 'patched'>),
+          entities: this.safeEntities(action, row.transcript),
+        };
+      }),
       notice,
       notUnderstood: legacy ? [row.transcript] : stored,
       revision: row.revision,

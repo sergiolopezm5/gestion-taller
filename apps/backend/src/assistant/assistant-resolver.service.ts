@@ -266,7 +266,7 @@ function isClosedJob(service: { status?: WorkOrderServiceStatus }): boolean {
 }
 
 /** Aviso (no bloqueo) si el trabajo elegido está terminado o cancelado. */
-function jobWarning(service: JobCandidate): string | null {
+export function jobWarning(service: JobCandidate): string | null {
   if (service.status === WorkOrderServiceStatus.DONE)
     return `El trabajo «${service.name}» está terminado`;
   if (service.status === WorkOrderServiceStatus.CANCELLED)

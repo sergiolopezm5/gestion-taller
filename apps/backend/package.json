@@ -20,6 +20,7 @@
     "tenant:create": "tsx prisma/scripts/create-tenant.ts",
     "tenant:features": "tsx prisma/scripts/set-tenant-features.ts",
     "tenant:app-key": "tsx prisma/scripts/set-tenant-app-key.ts",
+    "push:vapid-keys": "tsx prisma/scripts/generate-vapid-keys.ts",
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "prisma": {
@@ -46,7 +47,8 @@
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.1",
     "sharp": "0.35.6",
-    "tsdav": "2.3.1"
+    "tsdav": "2.3.1",
+    "web-push": "3.6.7"
   },
   "devDependencies": {
     "@nestjs/cli": "^10.0.0",
@@ -58,6 +60,7 @@
     "@types/node": "^20.3.1",
     "@types/passport-jwt": "4.0.1",
     "@types/supertest": "^6.0.0",
+    "@types/web-push": "3.6.4",
     "@typescript-eslint/eslint-plugin": "^8.0.0",
     "@typescript-eslint/parser": "^8.0.0",
     "eslint": "^8.0.0",

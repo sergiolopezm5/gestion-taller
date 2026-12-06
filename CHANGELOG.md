@@ -22,6 +22,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-05 · T-0027b · F-VOICE · Al parar el dictado del navegador, el asistente interpreta la orden sin pulsar nada más.
 
 ### Interno
+- 2026-12-06 · T-0037 · F-PWA · Interno: avisos push en el servidor (asistente por aprobar, asignaciones al mecánico y alerta de tiempo en estado).
 - 2026-12-06 · T-0036 · F-PWA · Cabeceras de caché del front (sw.js, index.html y offline.html sin caché; /assets inmutable y 404 si no existe) y cámara permitida en el proxy.
 - 2026-12-05 · T-0034 · F-PWA · Diseño de la app instalable (PWA) por taller, con logo y avisos push (spec de E-04 y ADR 0008).
 - 2026-12-05 · T-0027 · F-VOICE · El asistente de voz devuelve los datos extraídos de la frase con su posición (base de los badges editables).

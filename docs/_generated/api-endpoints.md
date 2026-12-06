@@ -1,7 +1,7 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/src/**/*.controller.ts. NO EDITAR A MANO. -->
 # API · índice de endpoints
 
-Total: 284 endpoints en 45 controladores. Sin prefijo global (en producción el proxy añade `/api`).
+Total: 293 endpoints en 46 controladores. Sin prefijo global (en producción el proxy añade `/api`).
 
 Formato: `MÉTODO ruta roles handler body:Dto ⚠flags :línea`. Roles: SA=SUPERADMIN (implica A), A=ADMIN, AD=ADMINISTRATION, R=RECEPTIONIST, M=MECHANIC, *=cualquier usuario autenticado.
 Flags: `PÚBLICO` sin JwtAuthGuard · `sin-Tenant` sin TenantGuard · `cualquier-rol` sin @Roles efectivo · `body-sin-validar` @Body sin ValidationPipe (no hay pipe global).
@@ -285,6 +285,19 @@ POST   /purchase-requests                                 A,M        create body
 PATCH  /purchase-requests/:id                             A,M        update body:UpdatePurchaseRequestDto  :49
 DELETE /purchase-requests/:id                             A          remove  :60
 POST   /purchase-requests/:id/convert-to-purchase-order   A          convertToPurchaseOrder body:ConvertPurchaseRequestDto  :66
+```
+
+## /push  ·  src/push/push.controller.ts  ·  guards: Jwt+Tenant+Roles
+```
+GET    /push/config                                       A,R,AD,M   getConfig  :48
+POST   /push/subscriptions                                A,R,AD,M   subscribe body:SubscribePushDto  :54
+DELETE /push/subscriptions                                A,R,AD,M   unsubscribe body:UnsubscribePushDto  :65
+GET    /push/subscriptions                                A,R,AD,M   list body:ListSubscriptionsQueryDto  :75
+DELETE /push/subscriptions/all                            A,R,AD,M   removeAll  :86
+DELETE /push/subscriptions/:id                            A,R,AD,M   removeOne  :95
+GET    /push/preferences                                  A,R,AD,M   getPreferences  :105
+PUT    /push/preferences                                  A,R,AD,M   updatePreferences body:UpdatePushPreferencesDto  :114
+POST   /push/test                                         A,R,AD,M   test  :124
 ```
 
 ## /service-templates  ·  src/service-templates/service-templates.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A

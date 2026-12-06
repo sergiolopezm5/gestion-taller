@@ -49,7 +49,7 @@ describe('ShopDayService.autoPlan', () => {
       movable('A', '09:00', '14:00', 300, WorkOrderPriority.NORMAL),
       movable('B', '16:00', '20:00', 240, WorkOrderPriority.URGENT),
     ];
-    const tx = { workSlot: { updateMany: jest.fn() }, appointment: { updateMany: jest.fn() } };
+    const tx = { workSlot: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) }, appointment: { updateMany: jest.fn() } };
     const prisma: any = {
       tenantSettings: {
         findUnique: jest.fn().mockResolvedValue({

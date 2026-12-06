@@ -34,6 +34,9 @@ model Tenant {
   timeEntries                       TimeEntry[]
   settings                          TenantSettings?
   branding                          TenantBranding?
+  pushSubscriptions                 PushSubscription[]
+  pushPreferences                   UserPushPreference[]
+  workOrderStatusAlertPushes        WorkOrderStatusAlertPush[]
   assistantDrafts                   AssistantDraft[]
   suppliers                         Supplier[]
   materials                         Material[]
@@ -109,6 +112,8 @@ model User {
   workSlots                         WorkSlot[]                   @relation("WorkSlotMechanic")
   createdWorkSlots                  WorkSlot[]                   @relation("WorkSlotCreatedBy")
   agendaEvents                      AgendaEvent[]
+  pushSubscriptions                 PushSubscription[]
+  pushPreferences                   UserPushPreference[]
 
   // Planificación: solo los usuarios planificables reciben trabajo en la agenda.
   isSchedulable       Boolean @default(false)
@@ -325,6 +330,7 @@ model WorkOrder {
   stagingAssignments     WorkOrderStagingAssignment[]
   statusHistory          WorkOrderStatusHistory[]
   workSlots              WorkSlot[]
+  statusAlertPushes WorkOrderStatusAlertPush[]
 
   @@unique([tenantId, internalNumber])
   @@index([tenantId])
@@ -2185,4 +2191,57 @@ model AssistantDraft {
   @@index([tenantId, status])
   @@index([tenantId, authorUserId, createdAt])
   @@index([expiresAt])
+}
+
+enum PushKind {
+  ASSISTANT_APPROVAL_PENDING
+  ASSISTANT_RESULT
+  MECHANIC_ASSIGNMENT
+  STATUS_TIME_ALERT
+}
+
+model PushSubscription {
+  id            String    @id @default(uuid())
+  tenantId      String
+  userId        String
+  endpoint      String    @unique // ≤ 1024, validado contra la lista blanca (D-259)
+  endpointHost  String    @db.VarChar(253) // para logs, nunca la URL entera
+  p256dh        String    @db.VarChar(128) // base64url, 65 bytes
+  auth          String    @db.VarChar(32) // base64url, 16 bytes
+  deviceLabel   String?   @db.VarChar(60) // «Android · Chrome», derivado del User-Agent en el servidor
+  failureCount  Int       @default(0)
+  lastSuccessAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  tenant        Tenant    @relation(fields: [tenantId], references: [id])
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId])
+}
+
+model UserPushPreference {
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String
+  kind      PushKind
+  enabled   Boolean
+  updatedAt DateTime @updatedAt
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind])
+  @@index([tenantId, kind])
+}
+
+model WorkOrderStatusAlertPush {
+  id              String    @id @default(uuid())
+  tenantId        String
+  workOrderId     String
+  statusChangedAt DateTime // el cruce es (OT, entrada en el estado)
+  notifiedAt      DateTime  @default(now())
+  tenant          Tenant    @relation(fields: [tenantId], references: [id])
+  workOrder       WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+
+  @@unique([workOrderId, statusChangedAt])
+  @@index([tenantId, notifiedAt])
 }

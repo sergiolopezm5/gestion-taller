@@ -1,10 +1,11 @@
 import { temporaryVehicleLabel } from '../common/utils/temporary-vehicle.util';
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import {
   AgendaEventType,
   AgendaMode,
   AppointmentStatus,
   PurchaseRequestStatus,
+  PushKind,
   WorkOrderPriority,
   WorkOrderServiceLaborStatus,
   WorkOrderServiceStatus,
@@ -13,12 +14,14 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
+import { PushService } from '../push/push.service';
 import { CapacityService } from '../capacity/capacity.service';
 import {
   assertDateOnly,
   dateOnlyToDb,
   todayInZone,
   utcRangeForLocalDate,
+  utcToZoned,
 } from '../common/time/zoned-time';
 import {
   BLOCKED_WORK_ORDER_STATUSES,
@@ -93,6 +96,8 @@ export class ShopDayService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly capacity: CapacityService,
+    // Opcional: los specs que construyen el servicio a mano no lo pasan (sin él no hay avisos).
+    @Optional() private readonly push?: PushService,
   ) {}
 
   /**
@@ -690,10 +695,12 @@ export class ShopDayService {
       const appointmentIds = new Set(
         candidates.filter((c) => c.appointmentId && moves.some((m) => m.slotId === c.id)).map((c) => c.appointmentId!),
       );
+      // Solo se avisa de lo que se escribió: una visita fijada entre medias no se mueve.
+      const appliedSlotIds = new Set<string>();
       await this.prisma.$transaction(
         async (tx) => {
           for (const move of moves) {
-            await tx.workSlot.updateMany({
+            const { count } = await tx.workSlot.updateMany({
               where: TenantPrisma.where(tenantId, { id: move.slotId, isPinned: false }),
               data: {
                 startAt: move.to.startAt,
@@ -704,11 +711,25 @@ export class ShopDayService {
                 waitingReason: null,
               },
             });
+            if (count > 0) appliedSlotIds.add(move.slotId);
           }
           for (const appointmentId of appointmentIds) await syncAppointmentWindow(tx, tenantId, appointmentId);
         },
         { timeout: 20_000 },
       );
+      // Una visita por aviso; `flush` agrupa por mecánico («Tienes 3 trabajos nuevos asignados»).
+      const orderBySlot = new Map(candidates.map((c) => [c.id, c.workOrderId]));
+      for (const move of moves) {
+        const to = move.to.mechanicId;
+        if (!to || to === move.from.mechanicId || !appliedSlotIds.has(move.slotId)) continue;
+        const workOrderId = orderBySlot.get(move.slotId);
+        this.push?.enqueue({
+          tenantId,
+          kind: PushKind.MECHANIC_ASSIGNMENT,
+          recipientUserIds: [to],
+          target: workOrderId ? { workOrderId } : { date: utcToZoned(move.to.startAt, timeZone).date },
+        });
+      }
     }
     return { applied: options.apply, moves, unplaced };
   }

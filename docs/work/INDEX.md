@@ -22,7 +22,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0039 | 2026-12-05 | F5 | E-04 | security | P2 | Seguridad, regresión y prueba de la PWA en Android, iPhone y dedicada en LAN | borrador | `F5-features/E-04-pwa-por-taller/T-0039-seguridad-dispositivos-pwa/` |
 | T-0038 | 2026-12-05 | F5 | E-04 | feature | P2 | Push: frontend (activar, preferencias, clic → pantalla) | borrador | `F5-features/E-04-pwa-por-taller/T-0038-push-frontend/` |
 | T-0037 | 2026-12-05 | F5 | E-04 | feature | P2 | Push: backend (VAPID por entorno, suscripciones, preferencias y tres avisos) | borrador | `F5-features/E-04-pwa-por-taller/T-0037-push-backend/` |
-| T-0036 | 2026-12-05 | F5 | E-04 | feature | P2 | PWA instalable por taller (manifiesto por clave, service worker, «Instalar app», cámara) | borrador | `F5-features/E-04-pwa-por-taller/T-0036-pwa-instalable/` |
+| T-0036 | 2026-12-05 | F5 | E-04 | feature | P2 | PWA instalable por taller (manifiesto por clave, service worker, «Instalar app», cámara) | preparado | `F5-features/E-04-pwa-por-taller/T-0036-pwa-instalable/` |
 | T-0035 | 2026-12-05 | F5 | E-04 | feature | P2 | Logo del taller (subida, iconos derivados y logo en la app) | hecho | `F5-features/E-04-pwa-por-taller/T-0035-logo-taller/` |
 | T-0034 | 2026-12-05 | F5 | E-04 | docs | P2 | Diseñar la PWA por taller (spec, ADR 0008 y riesgos SEC) | hecho | `F5-features/E-04-pwa-por-taller/T-0034-diseno-pwa-por-taller/` |
 | T-0033 | 2026-12-05 | F5 | — | feature | P2 | Alerta por tiempo en estado de la OT (límite configurable por estado, primera en la columna y panel de Inicio) | hecho | `F5-features/T-0033-alerta-tiempo-en-estado/` |

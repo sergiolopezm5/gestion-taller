@@ -28,7 +28,7 @@ Que la app de gestión se pueda **instalar en el móvil (y en escritorio) como u
 |---|---|---|---|---|
 | 1 | T-0034 · Diseño de la PWA por taller | `spec.md` de la épica + ADR 0008 + riesgos SEC nuevos en `security.md` + F-PWA en `features.md` | — | hecho |
 | 2 | T-0035 · Logo del taller | Subir, cambiar y quitar el logo (Ajustes > Empresa), iconos derivados guardados, logo en la barra de la app | T-0034 | hecho |
-| 3 | T-0036 · PWA instalable por taller | Manifiesto e iconos públicos por clave, service worker, «Instalar app» (Android y pasos en iPhone), modo app, proxy (`sw.js`, cámara) | T-0035 | borrador |
+| 3 | T-0036 · PWA instalable por taller | Manifiesto e iconos públicos por clave, service worker, «Instalar app» (Android y pasos en iPhone), modo app, proxy (`sw.js`, cámara) | T-0035 | preparado |
 | 4 | T-0037 · Push: backend | VAPID por entorno (opcional), suscripciones, preferencias, envío y los tres avisos de v1 | T-0034 | lista para afinar |
 | 5 | T-0038 · Push: frontend | Activar avisos (con gesto; iPhone solo instalada), preferencias por aviso, push y clic en el SW → pantalla | T-0036, T-0037 | borrador |
 | 6 | T-0039 · Seguridad, regresión y prueba en dispositivos | Revisión de `security`, prueba en Android e iPhone, docs de despliegue (VAPID, HTTPS, CA interna) | T-0035 a T-0038 | borrador |

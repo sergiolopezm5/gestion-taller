@@ -38,6 +38,7 @@ import { ShopDayModule } from './shop-day/shop-day.module';
 import { DisplayScreensModule } from './display-screens/display-screens.module';
 import { EstimationsModule } from './estimations/estimations.module';
 import { AssistantModule } from './assistant/assistant.module';
+import { PushModule } from './push/push.module';
 
 @Module({
   imports: [
@@ -77,6 +78,7 @@ import { AssistantModule } from './assistant/assistant.module';
     DisplayScreensModule,
     EstimationsModule,
     AssistantModule,
+    PushModule,
     MaintenanceModule,
   ],
   controllers: [AppController],

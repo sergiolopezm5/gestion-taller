@@ -6,10 +6,12 @@ import {
   Injectable,
   NotFoundException,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import {
   AppointmentStatus,
   Prisma,
+  PushKind,
   WorkOrderStatus,
   WorkOrderStatusChangeSource,
   WorkSlotStatus,
@@ -17,6 +19,8 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
+import { PushTarget } from '../push/lib/push-kinds';
+import { PushService } from '../push/push.service';
 import {
   CapacityService,
   PlacementConflict,
@@ -26,6 +30,7 @@ import {
   dbToDateOnly,
   todayInZone,
   utcRangeForLocalDate,
+  utcToZoned,
 } from '../common/time/zoned-time';
 import { FINISHED_WORK_ORDER_STATUSES } from '../work-orders/lib/work-order-status';
 import { WorkOrderStatusService } from '../work-orders/work-order-status.service';
@@ -60,6 +65,8 @@ export class WorkSlotsService implements OnModuleInit {
     private readonly capacity: CapacityService,
     private readonly statusService: WorkOrderStatusService,
     private readonly timeMetrics: WorkOrderTimeMetricsService,
+    // Opcional: los specs que construyen el servicio a mano no lo pasan (sin él no hay avisos).
+    @Optional() private readonly push?: PushService,
   ) {}
 
   onModuleInit() {
@@ -364,7 +371,7 @@ export class WorkSlotsService implements OnModuleInit {
             notes: slot.notes,
             workOrderId: slot.workOrderId,
             appointmentId: slot.appointmentId,
-          });
+          }, { silent: true });
           await setJobsVisit(tx, tenantId, owner, [job.id!], created.id);
           ids.push(created.id);
           cursor = created.endAt ?? cursor;
@@ -406,7 +413,8 @@ export class WorkSlotsService implements OnModuleInit {
     tenantId: string,
     userId: string | null,
     input: WorkSlotInputDto & { workOrderId?: string | null; appointmentId?: string | null },
-    options: { notBefore?: Date } = {},
+    // `silent`: la visita ya existía con ese mecánico (separar una visita), no es una asignación.
+    options: { notBefore?: Date; silent?: boolean } = {},
   ) {
     const dayOnly = assertDayOnlyInput(input);
     await this.validateResources(tx, tenantId, input.mechanicId, input.bayId);
@@ -427,7 +435,7 @@ export class WorkSlotsService implements OnModuleInit {
           autoPlace: input.autoPlace ?? false,
           notBefore: options.notBefore,
         });
-    return tx.workSlot.create({
+    const created = await tx.workSlot.create({
       data: TenantPrisma.createData(tenantId, {
         appointmentId: input.appointmentId ?? null,
         workOrderId: input.workOrderId ?? null,
@@ -449,6 +457,13 @@ export class WorkSlotsService implements OnModuleInit {
         isPinned: Boolean(input.startAt),
       }),
     });
+    if (!options.silent)
+      await this.notifyMechanicChange(tenantId, null, placement.mechanicId, {
+        workOrderId: input.workOrderId,
+        startAt: placement.startAt,
+        date: dayOnly,
+      });
+    return created;
   }
 
   async update(tenantId: string, id: string, dto: UpdateWorkSlotDto) {
@@ -556,6 +571,11 @@ export class WorkSlotsService implements OnModuleInit {
       },
     });
     if (slot.appointmentId) await this.syncAppointmentWindow(this.prisma, tenantId, slot.appointmentId);
+    await this.notifyMechanicChange(tenantId, slot.mechanicId, mechanicId, {
+      workOrderId: slot.workOrderId,
+      startAt,
+      date: dayOnly,
+    });
     return this.afterWrite(tenantId, id);
   }
 
@@ -594,6 +614,10 @@ export class WorkSlotsService implements OnModuleInit {
       },
     });
     if (slot.appointmentId) await this.syncAppointmentWindow(this.prisma, tenantId, slot.appointmentId);
+    await this.notifyMechanicChange(tenantId, slot.mechanicId, placement.mechanicId, {
+      workOrderId: slot.workOrderId,
+      startAt: placement.startAt,
+    });
     return this.afterWrite(tenantId, id);
   }
 
@@ -827,6 +851,11 @@ export class WorkSlotsService implements OnModuleInit {
             placement.startAt || dayOnly ? null : current.waitingReason,
           isPinned,
         },
+      });
+      await this.notifyMechanicChange(tenantId, current.mechanicId, placement.mechanicId, {
+        workOrderId: current.workOrderId,
+        startAt: placement.startAt,
+        date: !placement.startAt ? dayOnly : null,
       });
       touched.push(current.id);
     }
@@ -1147,6 +1176,10 @@ export class WorkSlotsService implements OnModuleInit {
             where: { id: slot.id },
             data: { ...placement, status: WorkSlotStatus.PLANNED, isPinned: false },
           });
+          await this.notifyMechanicChange(tenantId, slot.mechanicId, placement.mechanicId, {
+            workOrderId: slot.workOrderId,
+            startAt: placement.startAt,
+          });
         }
       }
       return;
@@ -1207,6 +1240,33 @@ export class WorkSlotsService implements OnModuleInit {
   /** Ajusta la hora de la cita al primer slot planificado. */
   syncAppointmentWindow(db: Db, tenantId: string, appointmentId: string) {
     return syncAppointmentWindow(db, tenantId, appointmentId);
+  }
+
+  /**
+   * Aviso `MECHANIC_ASSIGNMENT` al mecánico que pasa a tener la visita: solo si hay mecánico
+   * nuevo y es distinto del anterior. El actor y el rol los resuelve `PushService.flush`.
+   * El buffer solo se envía si la petición termina sin error (también dentro de una transacción).
+   */
+  private async notifyMechanicChange(
+    tenantId: string,
+    before: string | null,
+    after: string | null | undefined,
+    where: { workOrderId?: string | null; startAt?: Date | null; date?: string | null },
+  ) {
+    if (!this.push?.enabled || !after || after === before) return;
+    let target: PushTarget | undefined;
+    if (where.workOrderId) target = { workOrderId: where.workOrderId };
+    else if (where.date) target = { date: where.date };
+    else if (where.startAt) {
+      const timeZone = await this.capacity.getTimeZone(tenantId);
+      target = { date: utcToZoned(where.startAt, timeZone).date };
+    }
+    this.push.enqueue({
+      tenantId,
+      kind: PushKind.MECHANIC_ASSIGNMENT,
+      recipientUserIds: [after],
+      ...(target ? { target } : {}),
+    });
   }
 
   private async resolvePlacement(

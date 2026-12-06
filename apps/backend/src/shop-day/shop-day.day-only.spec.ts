@@ -294,7 +294,7 @@ describe('ShopDayService.autoPlan · citas sin hora', () => {
   it('no recoge ni mueve las visitas de solo día, ni con includeBacklog', async () => {
     const dayOnly = dayOnlySlot('d1', { isPinned: false });
     const tx = {
-      workSlot: { updateMany: jest.fn() },
+      workSlot: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       appointment: { updateMany: jest.fn() },
     };
     const prisma: any = {
@@ -372,7 +372,7 @@ describe('ShopDayService.autoPlan · citas sin hora', () => {
     };
     const dayOnly = dayOnlySlot('d1', { durationMinutes: 240 });
     const tx = {
-      workSlot: { updateMany: jest.fn() },
+      workSlot: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       appointment: { updateMany: jest.fn() },
     };
     const prisma: any = {

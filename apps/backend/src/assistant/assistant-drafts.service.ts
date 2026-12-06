@@ -6,17 +6,20 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   AssistantDraft,
   AssistantDraftStatus,
   Prisma,
+  PushKind,
   Role,
   VoiceSttProvider,
 } from '@prisma/client';
 import { IMPLIED_ROLES } from '../common/guards/roles.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
+import { PushService } from '../push/push.service';
 import {
   ActionApplier,
   ApplyContext,
@@ -107,6 +110,8 @@ export class AssistantDraftsService {
     private readonly interpreter: AssistantInterpreterService,
     private readonly limiter: AssistantRateLimiterService,
     private readonly transcriber: AssistantTranscriberService,
+    // Opcional: los specs que construyen el servicio a mano no lo pasan (sin él no hay avisos).
+    @Optional() private readonly push?: PushService,
   ) {}
 
   // ---------------------------------------------------------------- crear
@@ -763,6 +768,8 @@ export class AssistantDraftsService {
       confirmedAt: row.confirmedAt ?? now,
       ...(status === 'APPLIED' ? { appliedAt: now } : {}),
     });
+    if (status === AssistantDraftStatus.PENDING_APPROVAL)
+      await this.notifyApprovalPending(tenantId);
     return this.reload(tenantId, row.id);
   }
 
@@ -814,6 +821,9 @@ export class AssistantDraftsService {
       approvedAt: now,
       ...(status === 'APPLIED' ? { appliedAt: now } : {}),
     });
+    // Si queda algo pendiente (fallo parcial) no se avisa al autor: aún no hay resultado.
+    if (status === AssistantDraftStatus.APPLIED)
+      this.notifyResult(tenantId, row.authorUserId, 'APPROVED');
     return this.reload(tenantId, row.id);
   }
 
@@ -854,6 +864,7 @@ export class AssistantDraftsService {
       throw new ConflictException(
         'Otra persona está gestionando este borrador',
       );
+    this.notifyResult(tenantId, row.authorUserId, 'REJECTED');
     return this.reload(tenantId, row.id);
   }
 
@@ -984,10 +995,13 @@ export class AssistantDraftsService {
         status: 'FAILED',
         error: 'Esta acción todavía no está disponible',
       };
+    // Lo que la acción encole y luego se deshaga (falla) no se avisa.
+    const pushMark = this.push?.mark() ?? 0;
     try {
       const result = await applier.apply(ctx, action);
       return { ...action, status: 'APPLIED', result, error: null };
     } catch (error) {
+      this.push?.discardSince(pushMark);
       // Solo ids y el tipo de error: nunca el texto del usuario ni el mensaje original.
       this.logger.warn(
         `Acción ${action.key} del borrador ${ctx.draftId} no aplicada (${error instanceof Error ? error.name : 'error'})`,
@@ -999,6 +1013,43 @@ export class AssistantDraftsService {
         error: describeApplyError(error),
       };
     }
+  }
+
+  // ---------------------------------------------------------------- avisos push
+
+  /** Borrador pendiente de aprobación: avisa a los administradores (el autor lo quita `flush`). */
+  private async notifyApprovalPending(tenantId: string) {
+    if (!this.push?.enabled) return;
+    try {
+      const admins = await this.prisma.user.findMany({
+        where: TenantPrisma.where(tenantId, {
+          role: { in: [Role.ADMIN, Role.SUPERADMIN] },
+        }),
+        select: { id: true },
+      });
+      this.push.enqueue({
+        tenantId,
+        kind: PushKind.ASSISTANT_APPROVAL_PENDING,
+        recipientUserIds: admins.map((u) => u.id),
+      });
+    } catch {
+      // Un aviso nunca tumba la confirmación (ya está guardada).
+      this.logger.warn('No se pudo preparar el aviso de aprobación pendiente');
+    }
+  }
+
+  /** Resultado de la aprobación o el rechazo: avisa al autor del borrador. */
+  private notifyResult(
+    tenantId: string,
+    authorUserId: string,
+    outcome: 'APPROVED' | 'REJECTED',
+  ) {
+    this.push?.enqueue({
+      tenantId,
+      kind: PushKind.ASSISTANT_RESULT,
+      recipientUserIds: [authorUserId],
+      target: { outcome },
+    });
   }
 
   // ---------------------------------------------------------------- utilidades

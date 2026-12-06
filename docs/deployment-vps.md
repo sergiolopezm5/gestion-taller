@@ -123,6 +123,22 @@ PLATE_LOOKUP_PROVIDER=rapidapi
 PLATE_LOOKUP_API_KEY=<CLAVE_RAPIDAPI>
 ```
 
+### Avisos push (opcional)
+
+Los avisos en el móvil (asistente por aprobar, trabajos asignados, alerta de tiempo en estado) necesitan tres variables en `.env.prod`. Las tres o ninguna: si falta alguna o no son válidas, los avisos quedan desactivados (un `warn` al arrancar, sin valores) y la app funciona igual. No tienen valor por defecto.
+
+| Variable | Valor |
+|---|---|
+| `WEB_PUSH_VAPID_PUBLIC_KEY` | Clave pública VAPID (base64url, 65 bytes) |
+| `WEB_PUSH_VAPID_PRIVATE_KEY` | Clave privada (base64url, 32 bytes). Es un secreto: solo en `.env.prod`, nunca en el repositorio ni en un compose |
+| `WEB_PUSH_SUBJECT` | `mailto:<buzón de soporte>` o `https://<web de soporte>` |
+
+- Generar el par (una vez por instalación, desde un clon del repositorio): `cd apps/backend && pnpm --silent push:vapid-keys`. Imprime las dos primeras líneas listas para pegar. No las regeneres sin necesidad: cambiar la clave obliga a cada usuario a volver a activar los avisos.
+- El subject viaja a los servicios push dentro del token VAPID. Usa un **buzón de soporte**, no un correo personal.
+- El backend necesita **salida HTTPS (puerto 443)** a `fcm.googleapis.com` (Chrome, Edge Android, Samsung Internet), `*.push.services.mozilla.com` (Firefox), `*.push.apple.com` (Safari e iPhone) y `*.notify.windows.com` (Edge en Windows). No se admite proxy de salida. Sin esa salida los avisos no llegan, aunque estén configurados.
+- Las variables se pasan al contenedor del backend desde `docker-compose.prod.yml` y `docker-compose.instance.yml` (vacías = desactivado). Tras cambiarlas hay que recrear el backend.
+- El navegador solo ofrece avisos en un contexto seguro (HTTPS o `localhost`): ver §10.
+
 Las claves de proveedores externos solo van en `.env.prod` (no versionado), nunca en los `docker-compose*.yml`.
 
 `CORS_ALLOWED_ORIGINS` debe incluir el origen público exacto, con protocolo, y admite varios separados por comas. Mientras no exista dominio, usar `http://IP_PUBLICA`. En producción el backend **solo** acepta esos orígenes (`CORS_ALLOW_PRIVATE_NETWORKS=false` por defecto en el compose): `localhost` y las IP privadas ya no se admiten solas. Un origen no permitido recibe 403.

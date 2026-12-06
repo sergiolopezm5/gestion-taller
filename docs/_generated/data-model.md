@@ -1,7 +1,7 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/prisma/schema.prisma. NO EDITAR A MANO. -->
 # Modelo de datos · resumen
 
-65 modelos, 42 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
+68 modelos, 43 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
 Leyenda: `[T]` tiene tenantId (+relación Tenant) · `a→B` relación a B con FK `aId` · `a(fk)→B` FK con otro nombre · `?` opcional · `!u` único · se omiten id, createdAt, updatedAt y relaciones inversas (listas).
 
 Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query): Tenant
@@ -73,6 +73,9 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **ServiceTemplateLabor** [T]: name:Str, description:Str?, estimatedMinutes:Int?, billedMinutes:Int?, rateSnapshot:Dec?, discountPercent:Dec?, discountAmount:Dec?, template→ServiceTemplate
 - **ServiceTemplatePart** [T]: isPlaceholder:Bool, placeholderLabel:Str?, placeholderCategory:Str?, placeholderRequired:Bool, nameSnapshot:Str, referenceSnapshot:Str?, quantity:Dec, unit:Str?, unitPriceSnapshot:Dec?, discountAmount:Dec?, template→ServiceTemplate, inventoryItem→InventoryItem?
 - **AssistantDraft** [T]: authorRole:Role, source:AssistantDraftSource, sttProvider:VoiceSttProvider?, usedAi:Bool, transcript:Str, contextWorkOrderId:Str?, workOrderId:Str?, actions:Json, notUnderstood:Str[], notice:Str?, schemaVersion:Int, status:AssistantDraftStatus, revision:Int, applyingAt:Date?, confirmedAt:Date?, approvedByUserId:Str?, approvedAt:Date?, rejectedByUserId:Str?, rejectedAt:Date?, rejectReason:Str?, appliedAt:Date?, expiresAt:Date, author(authorUserId)→User
+- **PushSubscription** [T]: endpoint:Str!u, endpointHost:Str, p256dh:Str, auth:Str, deviceLabel:Str?, failureCount:Int, lastSuccessAt:Date?, user→User
+- **UserPushPreference** [T]: kind:PushKind, enabled:Bool, user→User · @@unique([userId,kind])
+- **WorkOrderStatusAlertPush** [T]: statusChangedAt:Date, notifiedAt:Date, workOrder→WorkOrder · @@unique([workOrderId,statusChangedAt])
 
 ## Enums
 
@@ -118,3 +121,4 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **VoiceSttProvider**: BROWSER | GROQ_WHISPER | GEMINI | OPENAI
 - **AssistantDraftStatus**: OPEN | PENDING_APPROVAL | APPLIED | REJECTED | DISCARDED
 - **AssistantDraftSource**: VOICE_CLOUD | VOICE_BROWSER | TEXT
+- **PushKind**: ASSISTANT_APPROVAL_PENDING | ASSISTANT_RESULT | MECHANIC_ASSIGNMENT | STATUS_TIME_ALERT

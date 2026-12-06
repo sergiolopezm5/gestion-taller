@@ -133,9 +133,11 @@ Los avisos en el móvil (asistente por aprobar, trabajos asignados, alerta de ti
 | `WEB_PUSH_VAPID_PRIVATE_KEY` | Clave privada (base64url, 32 bytes). Es un secreto: solo en `.env.prod`, nunca en el repositorio ni en un compose |
 | `WEB_PUSH_SUBJECT` | `mailto:<buzón de soporte>` o `https://<web de soporte>` |
 
-- Generar el par (una vez por instalación, desde un clon del repositorio): `cd apps/backend && pnpm --silent push:vapid-keys`. Imprime las dos primeras líneas listas para pegar. No las regeneres sin necesidad: cambiar la clave obliga a cada usuario a volver a activar los avisos.
+- Generar el par (una vez por instalación, desde un clon del repositorio): `cd apps/backend && pnpm --silent push:vapid-keys`. Imprime las dos primeras líneas listas para pegar.
+- **Rotar la clave** (solo si la privada se ha filtrado): genera un par nuevo, sustituye las dos variables y recrea el backend. Todas las suscripciones existentes dejan de valer: el servicio push responde 403/404/410 al primer envío y el backend las borra. Cada dispositivo se vuelve a suscribir solo al abrir la app con la sesión iniciada (detecta que la clave del servidor ha cambiado, D-265); mientras no la abra, no recibe avisos (en iPhone, hay que abrir la app instalada, no Safari).
 - El subject viaja a los servicios push dentro del token VAPID. Usa un **buzón de soporte**, no un correo personal.
 - El backend necesita **salida HTTPS (puerto 443)** a `fcm.googleapis.com` (Chrome, Edge Android, Samsung Internet), `*.push.services.mozilla.com` (Firefox), `*.push.apple.com` (Safari e iPhone) y `*.notify.windows.com` (Edge en Windows). No se admite proxy de salida. Sin esa salida los avisos no llegan, aunque estén configurados.
+- **Sin proxy de salida** (SEC-38): los avisos usan un agente HTTPS propio, así que no pasan por `HTTPS_PROXY` aunque se defina `NODE_USE_ENV_PROXY=1` o `--use-env-proxy` (Node ≥ 22.21). Tampoco definas `NODE_TLS_REJECT_UNAUTHORIZED` en el backend: `/release-check` lo comprueba.
 - Las variables se pasan al contenedor del backend desde `docker-compose.prod.yml` y `docker-compose.instance.yml` (vacías = desactivado). Tras cambiarlas hay que recrear el backend.
 - El navegador solo ofrece avisos en un contexto seguro (HTTPS o `localhost`): ver §10.
 
@@ -396,7 +398,11 @@ docker compose -f <compose> --env-file <env> cp proxy:/data/caddy/pki/authoritie
 
 La raíz dura 10 años y vive en `caddy_data`: si se borra el volumen hay que repetir la instalación en todos los equipos. Sin instalarla, el navegador muestra un aviso y el micrófono no funciona.
 
-Con la raíz instalada, la app también se puede **instalar** (PWA, §10.9) en esos equipos; sin ella, Chrome no registra el service worker ni ofrece instalar, y en iPhone además hay que activar la confianza total del certificado. Pon `APP_DOMAIN` con un nombre o una IP **fija**: si cambia, la app instalada deja de valer y hay que reinstalarla. Instala la raíz solo en dispositivos del taller, quítala al dar de baja a alguien y protege `caddy_data` en las copias igual que la BD (SEC-43).
+Con la raíz instalada, la app también se puede **instalar** (PWA, §10.9) en esos equipos; sin ella, Chrome no registra el service worker ni ofrece instalar, y en iPhone además hay que activar la confianza total del certificado. Pon `APP_DOMAIN` con un nombre o una IP **fija** (con una IP, el certificado la lleva en el SAN y el proxy la usa aunque el navegador no mande SNI): si cambia, la app instalada deja de valer y hay que reinstalarla. **Riesgo de la raíz (SEC-43)**: la CA interna de Caddy no tiene restricción de nombres. Quien obtenga `caddy_data` (o comprometa el servidor del taller) puede firmar certificados para **cualquier web**, y los dispositivos que confían en esa raíz los aceptarían. Por eso:
+- Instálala solo en dispositivos del taller, no en móviles personales.
+- Quítala del dispositivo al dar de baja a alguien (Android: Ajustes → Seguridad → Credenciales de confianza → Usuario; iOS: borra el perfil en Ajustes → General → VPN y gestión de dispositivos).
+- Protege `caddy_data` en las copias igual que la BD.
+- Siempre que el taller tenga un dominio real, usa `auto` en lugar de `internal`.
 
 ### 10.7 Detrás de un proxy del cliente (`external`)
 
@@ -451,10 +457,20 @@ Ninguna de las dos toca backend, frontend ni base de datos. Requisito: `http://<
   handle @sw_kill {
   	header Content-Type "text/javascript; charset=utf-8"
   	header Cache-Control "no-cache"
-  	respond `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',(e)=>e.waitUntil((async()=>{await self.clients.claim();await self.registration.unregister();for(const c of await self.clients.matchAll({type:'window'}))c.navigate(c.url)})()))` 200
+  	respond `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',(e)=>e.waitUntil((async()=>{await self.registration.unregister();for(const k of await caches.keys())await caches.delete(k);for(const c of await self.clients.matchAll({type:'window'}))c.navigate(c.url).catch(()=>{})})()))` 200
   }
   ```
-  Cada dispositivo, al abrir la app, instala este `sw.js`, que se da de baja y recarga la página sin service worker. Déjalo publicado unas semanas y después quítalo. Último recurso: `header Clear-Site-Data "\"storage\""` en el sitio, que borra también la sesión (todos vuelven a iniciar sesión).
+  Cada dispositivo, al abrir la app, instala este `sw.js`. El nuevo SW sustituye al defectuoso y hereda sus ventanas: se da de baja, borra las cachés y recarga solo esas ventanas. Después, la página vuelve a registrar `/sw.js`, pero ese registro no controla la página: se da de baja sin recargar, así que no hay bucle (por eso el bloque **no** lleva `clients.claim()`). Déjalo publicado unas semanas y después quítalo.
+- **Último recurso**: `Clear-Site-Data` borra el SW, las cachés y también la sesión (`localStorage`). Ponlo **solo en una ruta concreta** que visiten los dispositivos afectados (en `(app)`, antes de `handle_path /api/*`), nunca en todo el sitio (si no, nadie podría mantener la sesión iniciada):
+  ```caddy
+  @site_reset path /reset
+  handle @site_reset {
+  	header Clear-Site-Data "\"storage\""
+  	header Cache-Control "no-store"
+  	respond "Datos de la app borrados en este dispositivo. Vuelve a abrir la app e inicia sesión." 200
+  }
+  ```
+  Quítalo en cuanto se recuperen los dispositivos afectados: cualquier enlace a `/reset`, también desde otra web, cierra la sesión de quien lo abra.
 - **Desarrollo**: para probar la PWA en local, `VITE_API_BASE_URL=/api pnpm dev` (Vite reenvía `/api` al backend en `localhost:3000`, mismo origen).
 
 ## 11. Plataforma del proveedor

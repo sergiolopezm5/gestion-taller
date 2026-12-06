@@ -191,6 +191,21 @@ done
 check_contains "HSTS con max-age de la variable" "strict-transport-security: max-age=600" "$(scurl -k -D - -o /dev/null "$(surl /)")"
 stop_proxy
 
+echo "== internal con una IP fija en APP_DOMAIN (dedicada en LAN, sin SNI)"
+# Un cliente que entra por IP no manda SNI, y dentro de Docker Caddy ve la IP del contenedor, no
+# la de la LAN: sin `default_sni` no encontraba certificado y cortaba el handshake (T-0039).
+start_proxy internal-ip internal APP_DOMAIN=192.0.2.10
+code=""
+for _ in $(seq 1 20); do
+  code="$(curl -sk -o /dev/null -w '%{http_code}' "https://127.0.0.1:${https_port}/" || true)"
+  [ "$code" = "200" ] && break
+  sleep 1
+done
+check "HTTPS por IP sin SNI (-k) GET /" 200 "$code"
+check_contains "el certificado lleva la IP en el SAN" "IP Address:192.0.2.10" \
+  "$(echo | openssl s_client -connect "127.0.0.1:${https_port}" 2>/dev/null | openssl x509 -noout -text 2>/dev/null)"
+stop_proxy
+
 echo "== external"
 start_proxy external external
 check_contains "HSTS presente en external" "strict-transport-security: max-age=300" "$(hhead /)"

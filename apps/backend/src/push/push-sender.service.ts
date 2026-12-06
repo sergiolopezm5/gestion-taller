@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Agent } from 'https';
 import { PrismaService } from '../prisma/prisma.service';
 import { PushSendKind, PUSH_SEND_OPTIONS } from './lib/push-kinds';
 import { endpointHost, isAllowedPushEndpoint } from './lib/push-endpoint';
@@ -10,6 +11,14 @@ export const PUSH_CONCURRENCY = 4;
 export const PUSH_QUEUE_MAX = 5000;
 export const PUSH_TIMEOUT_MS = 10_000;
 const DELETE_STATUSES = new Set([404, 410, 403]);
+
+/**
+ * Agente HTTPS propio para los envíos push (SEC-38, T-0039). Sin él, `web-push` usa el agente
+ * global de Node, que con Node ≥ 22.21 y `NODE_USE_ENV_PROXY=1` (o `--use-env-proxy`) sale por
+ * `HTTPS_PROXY`. Un `https.Agent` creado a mano nunca lee el proxy del entorno. Opciones por
+ * defecto: el certificado del servicio push se verifica siempre.
+ */
+export const PUSH_AGENT = new Agent();
 
 export interface PushJob {
   subscription: {
@@ -118,6 +127,7 @@ export class PushSenderService {
           urgency: opts.urgency,
           timeout: PUSH_TIMEOUT_MS,
           topic: opts.topic,
+          agent: PUSH_AGENT,
         },
       );
     } catch (err) {

@@ -5,6 +5,9 @@
 	auto_https disable_redirects
 	local_certs
 	skip_install_trust
+	# Sin SNI (cliente que entra por IP, APP_DOMAIN = IP fija) Caddy busca el certificado por la IP
+	# local, que en Docker es la del contenedor: se usa APP_DOMAIN (T-0039).
+	default_sni {$APP_DOMAIN}
 	servers {
 		protocols h1 h2
 	}

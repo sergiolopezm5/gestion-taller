@@ -6,7 +6,10 @@ import { TenantGuard } from '../common/guards/tenant.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { BrandingService } from './branding.service';
 import * as logoLib from './lib/logo';
-import { LogoUploadRateLimiter } from './lib/rate-limiters';
+import {
+  LOGO_UPLOADS_PER_HOUR,
+  LogoUploadRateLimiter,
+} from './lib/rate-limiters';
 import { SettingsController } from './settings.controller';
 import { SettingsService } from './settings.service';
 import { createFakePrisma } from './testing/fake-branding-prisma';
@@ -256,7 +259,7 @@ describe('/settings/logo y /settings/branding (HTTP real)', () => {
       expect(limiter).toBeDefined();
     });
 
-    it('dos subidas simultáneas se procesan una detrás de otra', async () => {
+    it('dos subidas simultáneas de talleres distintos se procesan una detrás de otra', async () => {
       const events: string[] = [];
       let n = 0;
       const real = logoLib.processLogo;
@@ -269,11 +272,39 @@ describe('/settings/logo y /settings/branding (HTTP real)', () => {
       });
       const [a, b] = await Promise.all([
         put(png, 'image/png'),
-        put(png, 'image/png', { 'x-user': 'otro' }),
+        put(png, 'image/png', { 'x-user': 'otro', 'x-tenant': 'tenant-b' }),
       ]);
       expect([a.status, b.status]).toEqual([200, 200]);
       expect(events).toEqual(['start1', 'end1', 'start2', 'end2']);
-      expect([a.body.logoVersion, b.body.logoVersion].sort()).toEqual([1, 2]);
+      expect([a.body.logoVersion, b.body.logoVersion]).toEqual([1, 1]);
+    });
+
+    it('SEC-36 (T-0039): un segundo logo del mismo taller con el primero en la cola → 429 con Retry-After, sin gastar cupo', async () => {
+      const real = logoLib.processLogo;
+      jest.spyOn(logoLib, 'processLogo').mockImplementation(async (data) => {
+        await new Promise((r) => setTimeout(r, 80));
+        return real(data);
+      });
+      const [a, b] = await Promise.all([
+        put(png, 'image/png'),
+        put(png, 'image/png', { 'x-user': 'otro' }),
+      ]);
+      const statuses = [a.status, b.status].sort();
+      expect(statuses).toEqual([200, 429]);
+      const busy = a.status === 429 ? a : b;
+      expect(busy.headers['retry-after']).toBe('10');
+      expect(busy.headers['cache-control']).toBe('no-store');
+      expect(busy.body.message).toMatch(/Ya se está procesando un logo/);
+      // El rechazo por cola no cuenta como subida: el usuario rechazado aún tiene sus 10.
+      const rejectedUser = busy === a ? user() : 'otro';
+      for (let i = 0; i < LOGO_UPLOADS_PER_HOUR; i += 1) {
+        const ok = await put(png, 'image/png', { 'x-user': rejectedUser });
+        expect(ok.status).toBe(200);
+      }
+      // Liberado el hueco, el taller vuelve a poder subir.
+      expect(
+        (await put(png, 'image/png', { 'x-user': 'tercero' })).status,
+      ).toBe(200);
     });
   });
 

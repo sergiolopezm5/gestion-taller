@@ -334,6 +334,38 @@ describe('re-codificación del logo', () => {
     expect(m.pages ?? 1).toBe(1);
   });
 
+  it('JPEG Ultra HDR (con mapa de ganancia): se acepta como JPEG normal y el mapa no sobrevive (T-0039, corrige D-273)', async () => {
+    // Imagen HDR (scRGB en coma flotante) guardada con mapa de ganancia: JPEG + MPF (ISO 21496-1).
+    const w = 256;
+    const h = 256;
+    const hdr = new Float32Array(w * h * 3);
+    for (let i = 0; i < hdr.length; i++) {
+      hdr[i] = ((i % 3 === 0 ? 3.5 : 0.4) * ((i / 3) % w)) / w;
+    }
+    const ultraHdr: Buffer = await (
+      sharp(Buffer.from(hdr.buffer), {
+        raw: { width: w, height: h, channels: 3 },
+      } as any)
+        .pipelineColourspace('scrgb' as any)
+        .toColourspace('scrgb' as any)
+        .jpeg() as any
+    )
+      .withGainMap()
+      .toBuffer();
+    expect(ultraHdr.includes(Buffer.from('MPF'))).toBe(true);
+
+    // `uhdrload` sigue bloqueado: lo decodifica `jpegload` y descarta el mapa de ganancia.
+    await validate(ultraHdr, 'image/jpeg');
+    const d = await processLogo(ultraHdr);
+    for (const out of allOf(d)) {
+      const m = await sharp(out).metadata();
+      expect(m.format).toBe('png');
+      expect(m.gainMap).toBeUndefined();
+      expect(out.includes(Buffer.from('MPF'))).toBe(false);
+    }
+    await expectClean(allOf(d));
+  });
+
   it('PNG con la cabecera bien y los datos truncados → 422 «No se ha podido leer la imagen»', async () => {
     const png = await noisyPng(300, 300);
     const truncated = png.subarray(0, Math.floor(png.length / 2));

@@ -1,3 +1,4 @@
+import type { Agent } from 'https';
 /** Cliente de `web-push`: se inyecta para que los tests lo simulen sin mockear módulos. */
 export const WEB_PUSH_CLIENT = Symbol('WEB_PUSH_CLIENT');
 
@@ -14,6 +15,8 @@ export interface WebPushClient {
       urgency: 'very-low' | 'low' | 'normal' | 'high';
       timeout: number;
       topic: string;
+      /** Agente propio, sin proxy del entorno (SEC-38, T-0039). */
+      agent: Agent;
     },
   ): Promise<{ statusCode: number }>;
 }

@@ -3,7 +3,7 @@ id: E-04
 titulo: App instalable (PWA) por taller
 fase: F5-features
 features: [F-PWA, F-CFG, F-VOICE]
-estado: en-curso
+estado: hecho
 creado: 2026-12-05
 ---
 
@@ -31,7 +31,7 @@ Que la app de gestión se pueda **instalar en el móvil (y en escritorio) como u
 | 3 | T-0036 · PWA instalable por taller | Manifiesto e iconos públicos por clave, service worker, «Instalar app» (Android y pasos en iPhone), modo app, proxy (`sw.js`, cámara) | T-0035 | hecho |
 | 4 | T-0037 · Push: backend | VAPID por entorno (opcional), suscripciones, preferencias, envío y los tres avisos de v1 | T-0034 | hecho |
 | 5 | T-0038 · Push: frontend | Activar avisos (con gesto; iPhone solo instalada), preferencias por aviso, push y clic en el SW → pantalla | T-0036, T-0037 | hecho |
-| 6 | T-0039 · Seguridad, regresión y prueba en dispositivos | Revisión de `security`, prueba en Android e iPhone, docs de despliegue (VAPID, HTTPS, CA interna) | T-0035 a T-0038 | preparado |
+| 6 | T-0039 · Seguridad, regresión y prueba en dispositivos | Revisión de `security`, prueba en Android e iPhone, docs de despliegue (VAPID, HTTPS, CA interna) | T-0035 a T-0038 | hecho |
 
 - `borrador` = la tarea depende del diseño de otra anterior. Antes de lanzarla, se afina con `/nuevo-prompt T-NNNN`.
 - Cada tarea tiene su carpeta aquí dentro (`T-NNNN-slug/`) y se lanza sola, en su propia conversación.
@@ -50,3 +50,7 @@ Todas resueltas en el [spec de la épica](spec.md) (§3, con la alternativa eleg
 - ✓ **Plan**: ¿la PWA y el push son para todos o el push es una feature de plan en la plataforma (`F-PLATFORM`)?
 - ✓ **Dedicadas en LAN**: con la CA interna de Caddy, el service worker solo se registra si el dispositivo confía en la raíz; push exige salida a internet hacia los servicios push.
 - ✓ **iPhone**: push solo con la app instalada (iOS 16.4+); almacenamiento separado de Safari (hay que volver a iniciar sesión dentro de la PWA); el icono no se actualiza tras instalar si el logo cambia.
+
+## Cierre (2026-12-06, T-0039)
+
+Épica cerrada. `security` APTO sobre el código final (SEC-36 a SEC-45, D-299 a D-308). La **prueba en dispositivos** (Android, iPhone, escritorio y dedicada en LAN) quedó preparada con su guion en el `log.md` de T-0039, pero **no se ejecutó antes de cerrar**: el usuario lo aceptó expresamente. Si alguna celda de la matriz falla al probarla, se abre un bug con `/nuevo-prompt`. Quedan fuera: Node 20 sin soporte (SEC-45, tarea aparte, D-307), `react-router` y Nest 11 (tarea de dependencias).

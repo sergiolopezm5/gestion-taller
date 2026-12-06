@@ -17,7 +17,7 @@ import {
 import { deriveAppName } from './lib/manifest';
 import { Lru } from './lib/lru';
 import { LogoUploadRateLimiter } from './lib/rate-limiters';
-import { SerialQueue } from './lib/serial-queue';
+import { LogoProcessingGate } from './lib/serial-queue';
 
 /** Clave pública del taller: 24 caracteres base64url (D-247). */
 export const APP_KEY_PATTERN = /^[A-Za-z0-9_-]{24}$/;
@@ -30,8 +30,8 @@ const SUMMARY_SELECT = {
   logoVersion: true,
 } as const;
 
-/** Un solo procesado de imagen a la vez por proceso (D-253). */
-const imageQueue = new SerialQueue();
+/** Un solo procesado de imagen a la vez por proceso (D-253), con tope y uno por taller (SEC-36). */
+const imageQueue = new LogoProcessingGate();
 
 export interface BrandingSummary {
   appKey: string;
@@ -139,11 +139,13 @@ export class BrandingService {
     file: UploadedLogo | undefined,
   ): Promise<{ logoVersion: number }> {
     const { data, format } = validateLogoBytes(file);
+    // Antes del limitador: un 429/503 por cola ocupada no gasta una de las 10 subidas por hora.
+    imageQueue.assertAvailable(tenantId);
     this.uploadLimiter.acquire(tenantId, userId);
 
     let derivatives: LogoDerivatives;
     try {
-      derivatives = await imageQueue.run(async () => {
+      derivatives = await imageQueue.run(tenantId, async () => {
         await readLogoMetadata(data, format);
         return processLogo(data);
       });

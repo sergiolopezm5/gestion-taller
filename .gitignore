@@ -21,3 +21,6 @@ docker/postgres/
 *.password
 !contracts/platform/release/test-keys/cosign-test.key
 !contracts/platform/v1/test-keys/*.pem
+
+# Raíz de la CA interna de Caddy exportada para instalarla en dispositivos (deployment-vps.md §10.6)
+taller-root.crt

@@ -5,7 +5,11 @@ import {
   PublicPwaRateLimiter,
 } from './rate-limiters';
 import { Lru } from './lru';
-import { SerialQueue } from './serial-queue';
+import {
+  LOGO_QUEUE_MAX,
+  LogoProcessingGate,
+  SerialQueue,
+} from './serial-queue';
 
 describe('LogoUploadRateLimiter', () => {
   it('10 subidas por hora y usuario; la 11.ª → 429 con Retry-After', () => {
@@ -142,6 +146,66 @@ describe('SerialQueue', () => {
       'rejected',
       'fulfilled',
     ]);
+  });
+});
+
+describe('LogoProcessingGate (SEC-36, T-0039)', () => {
+  const deferred = () => {
+    let resolve!: () => void;
+    let reject!: (e: Error) => void;
+    const promise = new Promise<void>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+  const statusOf = (fn: () => unknown) => {
+    try {
+      fn();
+    } catch (error) {
+      return {
+        status: (error as any).getStatus(),
+        retryAfter: (error as any).retryAfterSeconds,
+      };
+    }
+    return null;
+  };
+
+  it('tope por defecto de 8 trabajos', () => {
+    expect(LOGO_QUEUE_MAX).toBe(8);
+  });
+
+  it('un taller con un logo en curso o en espera → 429; otro taller entra', async () => {
+    const gate = new LogoProcessingGate(4);
+    const job = deferred();
+    const running = gate.run('t1', () => job.promise);
+    expect(statusOf(() => gate.assertAvailable('t1'))).toEqual({
+      status: 429,
+      retryAfter: 10,
+    });
+    expect(statusOf(() => gate.assertAvailable('t2'))).toBeNull();
+    job.resolve();
+    await running;
+    expect(statusOf(() => gate.assertAvailable('t1'))).toBeNull();
+  });
+
+  it('cola llena → 503 con Retry-After; se libera al terminar, también si la tarea falla', async () => {
+    const gate = new LogoProcessingGate(2);
+    const a = deferred();
+    const b = deferred();
+    const ra = gate.run('t1', () => a.promise);
+    const rb = gate.run('t2', () => b.promise);
+    expect(statusOf(() => gate.assertAvailable('t3'))).toEqual({
+      status: 503,
+      retryAfter: 10,
+    });
+    expect(() => gate.run('t3', async () => 'x')).toThrow();
+    a.reject(new Error('sharp'));
+    await expect(ra).rejects.toThrow('sharp');
+    expect(statusOf(() => gate.assertAvailable('t1'))).toBeNull();
+    b.resolve();
+    await rb;
+    await expect(gate.run('t3', async () => 'ok')).resolves.toBe('ok');
   });
 });
 

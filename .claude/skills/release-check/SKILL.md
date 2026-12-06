@@ -19,6 +19,10 @@ Sigue `docs/architecture/testing.md` §Gate de release. Ejecuta cada paso y anot
 5. Migraciones nuevas (`git diff --name-only L..HEAD -- apps/backend/prisma/migrations`): ¿son aditivas? ¿hay `DROP` o `ALTER ... TYPE`? Señala las que requieran probarse sobre una copia de producción.
 6. Lanza el agente `security` sobre `git diff L..HEAD` (solo ficheros de `apps/`).
 7. Compatibilidad con despliegues dedicados (`docs/architecture/deployment-models.md`): ¿hay URLs o dominios en el código? ¿Las variables de entorno nuevas están documentadas en `.env.prod.example`? ¿Las migraciones encadenan desde el último tag?
+7b. **Dependencias y Node**:
+   - `cd apps/backend && pnpm audit --prod`: cualquier aviso high o critical es bloqueante. `sharp` y `web-push` van fijados: si se suben, revisa SEC-36 y SEC-38.
+   - Versión de Node de `apps/*/Dockerfile` y `docker/images/*.Dockerfile`: señala si alguna está fuera de soporte (SEC-45).
+   - `grep -rn "NODE_TLS_REJECT_UNAUTHORIZED\|NODE_USE_ENV_PROXY\|use-env-proxy" docker-compose*.yml apps/*/Dockerfile docker/images .env*.example`: sin resultados. Y en `apps/backend/src/push/push-sender.service.ts` el envío sigue pasando `agent: PUSH_AGENT` (SEC-38, D-301).
 8. Riesgos P0 y P1 abiertos en `docs/architecture/security.md`: enuméralos. Si alguno es P0, el veredicto es **NO APTO** salvo que el usuario lo acepte explícitamente.
 9. **Changelog**: compara el bloque "Sin publicar" de `CHANGELOG.md` con `git log L..HEAD`.
    - Cada tarea mergeada tiene que tener su línea; señala las que falten.

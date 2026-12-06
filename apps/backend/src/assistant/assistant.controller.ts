@@ -13,7 +13,7 @@ import {
   UseInterceptors,
   ValidationPipe,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { SafeFileInterceptor } from '../common/http/safe-file-interceptor';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
@@ -144,7 +144,7 @@ export class AssistantController {
   /** JSON `{ text }` o `multipart/form-data` con el campo `audio`. */
   @Post('drafts')
   @Roles(...ASSISTANT_ROLES)
-  @UseInterceptors(FileInterceptor('audio', AUDIO_UPLOAD_OPTIONS))
+  @UseInterceptors(SafeFileInterceptor('audio', AUDIO_UPLOAD_OPTIONS))
   @UseFilters(AssistantErrorsFilter)
   createDraft(
     @TenantId() tenantId: string,
@@ -158,7 +158,7 @@ export class AssistantController {
   /** "Volver a hablar": JSON `{ revision, text }` o `multipart` con `audio` y `revision`. */
   @Post('drafts/:id/redictate')
   @Roles(...ASSISTANT_ROLES)
-  @UseInterceptors(FileInterceptor('audio', AUDIO_UPLOAD_OPTIONS))
+  @UseInterceptors(SafeFileInterceptor('audio', AUDIO_UPLOAD_OPTIONS))
   @UseFilters(AssistantErrorsFilter)
   redictate(
     @TenantId() tenantId: string,

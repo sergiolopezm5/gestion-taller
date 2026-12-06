@@ -1,6 +1,7 @@
 import { validKeys } from './testing/fake-push-prisma';
 import { buildPush, captureLogs } from './testing/push-harness';
-import { PushJob, PUSH_QUEUE_MAX } from './push-sender.service';
+import * as https from 'https';
+import { PushJob, PUSH_AGENT, PUSH_QUEUE_MAX } from './push-sender.service';
 
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/TOKEN-SECRETO-123';
 const KEYS = validKeys(5);
@@ -104,8 +105,12 @@ describe('PushSenderService (§6.5)', () => {
     }
     for (const [sub, , opts] of calls) {
       expect(Object.keys(opts).sort()).toEqual(
-        ['TTL', 'timeout', 'topic', 'urgency', 'vapidDetails'].sort(),
+        ['TTL', 'agent', 'timeout', 'topic', 'urgency', 'vapidDetails'].sort(),
       );
+      // SEC-38 (T-0039): agente propio, nunca el global (que con NODE_USE_ENV_PROXY usa el proxy).
+      expect(opts.agent).toBeInstanceOf(https.Agent);
+      expect(opts.agent).not.toBe(https.globalAgent);
+      expect(opts.agent).toBe(PUSH_AGENT);
       expect(sub.endpoint).toBe(ENDPOINT);
     }
   });

@@ -37,6 +37,8 @@ export class RecursoController {
 - **Fechas/zona**: `common/time/zoned-time.ts` (zona del tenant en `TenantSettings.timeZone`).
 - **OT abierta** (destino de fichajes, mano de obra y material del asistente): `invoicedAt` nulo y `status` distinto de `CANCELLED`; `DONE` y `DELIVERED` se admiten con aviso. Definida una sola vez en `work-orders/lib/work-order-status.ts` (`OPEN_WORK_ORDER_WHERE`, `isOpenWorkOrder`, `openWorkOrderWarning`); el bloqueo real de edición sigue siendo `invoicedAt` (`assertWorkOrderEditable`). Tablero, jornada, organizador y dashboard usan sus propios filtros de vista, que no son este criterio.
 - **Numeración**: `DocumentSequence` vía el servicio de procurement, dentro de la transacción.
+- **Subidas de ficheros**: `SafeFileInterceptor` (`common/http/safe-file-interceptor.ts`), nunca `FileInterceptor` directo. Traduce los errores de multer por `code` (400/413). Con multer ≥ 2.1, Nest 10 los traduce por texto y algunos acaban en 500 (D-299).
+- **Dependencias**: overrides de seguridad en `apps/backend/pnpm-workspace.yaml` (D-299). Al subir a Nest 11 / express 5, quitarlos si `pnpm audit --prod` sigue limpio.
 - **DTOs** en `dto/`, no inline en el controlador (admin y display-screens incumplen: deuda).
 - **Código compartido entre dominios**: `ensureMaterial/ensureSupplier/ensureInventoryItem` están duplicados en inventory, goods-receipts, supplier-invoices y purchase-requests → extraer a `procurement/` al tocarlos.
 - **Cita de día sin hora** (ADR 0007): visita `PLANNED` con `startAt` nulo y `scheduledDate` (`@db.Date`); nunca entra en `ctx.slots` de capacidad; usar `slotTiming`/`appointmentTiming` (`work-slots/slot-timing.ts`) en vez de deducir del `startAt`.

@@ -11,7 +11,7 @@ import {
   UseInterceptors,
   ValidationPipe,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { SafeFileInterceptor } from '../common/http/safe-file-interceptor';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   CurrentUser,
@@ -81,7 +81,7 @@ export class SettingsController {
 
   /** Sube el logo (PNG, JPEG o WebP): se valida, se re-codifica y se guardan los iconos. */
   @Put('logo')
-  @UseInterceptors(FileInterceptor('logo', LOGO_UPLOAD_OPTIONS))
+  @UseInterceptors(SafeFileInterceptor('logo', LOGO_UPLOAD_OPTIONS))
   @UseFilters(LogoUploadErrorsFilter)
   uploadLogo(
     @TenantId() tenantId: string,

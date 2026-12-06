@@ -1,16 +1,21 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { isIPv6 } from 'net';
 
-/** 429 con `Retry-After` (lo añade `LogoUploadErrorsFilter`). */
-export class LogoRateLimitException extends HttpException {
+/** Error con `Retry-After` (lo añade `LogoUploadErrorsFilter`). */
+export class LogoRetryAfterException extends HttpException {
   constructor(
+    status: HttpStatus.TOO_MANY_REQUESTS | HttpStatus.SERVICE_UNAVAILABLE,
     message: string,
     readonly retryAfterSeconds: number,
   ) {
-    super(
-      { statusCode: HttpStatus.TOO_MANY_REQUESTS, message, retryAfterSeconds },
-      HttpStatus.TOO_MANY_REQUESTS,
-    );
+    super({ statusCode: status, message, retryAfterSeconds }, status);
+  }
+}
+
+/** 429 con `Retry-After`. */
+export class LogoRateLimitException extends LogoRetryAfterException {
+  constructor(message: string, retryAfterSeconds: number) {
+    super(HttpStatus.TOO_MANY_REQUESTS, message, retryAfterSeconds);
   }
 }
 

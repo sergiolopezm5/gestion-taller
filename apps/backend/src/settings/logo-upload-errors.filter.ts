@@ -6,7 +6,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { MSG_LOGO_TOO_LARGE } from './lib/logo';
-import { LogoRateLimitException } from './lib/rate-limiters';
+import { LogoRetryAfterException } from './lib/rate-limiters';
 
 interface HttpResponse {
   setHeader: (name: string, value: string) => void;
@@ -22,14 +22,14 @@ export const MSG_LOGO_BAD_UPLOAD =
 
 /**
  * Errores de `PUT /settings/logo` en español: el límite de tamaño de multer (413) y sus errores
- * de formato del multipart (400) llegan con textos en inglés, y el 429 añade `Retry-After`.
+ * de formato del multipart (400) llegan con textos en inglés, y el 429 y el 503 añaden `Retry-After`.
  */
 @Catch(HttpException)
 export class LogoUploadErrorsFilter implements ExceptionFilter {
   catch(exception: HttpException, host: ArgumentsHost) {
     const response = host.switchToHttp().getResponse<HttpResponse>();
     const status = exception.getStatus();
-    if (exception instanceof LogoRateLimitException) {
+    if (exception instanceof LogoRetryAfterException) {
       response.setHeader('Retry-After', String(exception.retryAfterSeconds));
       response.setHeader('Cache-Control', 'no-store');
       response.status(status).json(exception.getResponse());

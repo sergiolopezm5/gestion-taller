@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { env } from '@/shared/config/env'
 import {
+  buildIconUrl,
   buildLogoUrl,
+  buildManifestUrl,
   isValidAppKey,
+  manifestHasLogo,
   normalizeShortName,
+  normalizeThemeColor,
+  parseBranding,
+  readStoredBranding,
   resolveApiAssetUrl,
   validateLogoFile,
   validateShortName,
@@ -72,5 +78,85 @@ describe('validateLogoFile', () => {
   it('rechaza otros tipos y el exceso de tamaño', () => {
     expect(validateLogoFile({ type: 'image/svg+xml', size: 10 })).not.toBeNull()
     expect(validateLogoFile({ type: 'image/png', size: 2 * 1024 * 1024 + 1 })).not.toBeNull()
+  })
+})
+
+describe('parseBranding y readStoredBranding', () => {
+  const valid = { appKey: KEY, appName: 'Taller Pérez', appShortName: 'Pérez', logoVersion: 2, hasLogo: true }
+
+  function fakeStorage(initial: string | null) {
+    let value = initial
+    return {
+      getItem: () => value,
+      setItem: (_key: string, next: string) => {
+        value = next
+      },
+      removeItem: () => {
+        value = null
+      },
+      peek: () => value,
+    }
+  }
+
+  it('acepta una marca válida (con nombre corto nulo)', () => {
+    expect(parseBranding(valid)).toEqual(valid)
+    expect(parseBranding({ ...valid, appShortName: null })?.appShortName).toBeNull()
+  })
+
+  it.each([
+    ['appKey mal formada', { ...valid, appKey: 'corta' }],
+    ['appKey con caracteres raros', { ...valid, appKey: `${KEY.slice(1)}/` }],
+    ['appName de 46', { ...valid, appName: 'a'.repeat(46) }],
+    ['appName vacío', { ...valid, appName: '  ' }],
+    ['appShortName de 13', { ...valid, appShortName: 'a'.repeat(13) }],
+    ['logoVersion negativa', { ...valid, logoVersion: -1 }],
+    ['logoVersion decimal', { ...valid, logoVersion: 1.5 }],
+    ['logoVersion texto', { ...valid, logoVersion: '1' }],
+    ['hasLogo no booleano', { ...valid, hasLogo: 1 }],
+  ])('descarta entera si falla %s', (_name, value) => {
+    expect(parseBranding(value)).toBeNull()
+  })
+
+  it('readStoredBranding devuelve la marca válida', () => {
+    expect(readStoredBranding(fakeStorage(JSON.stringify(valid)))).toEqual(valid)
+  })
+
+  it('readStoredBranding descarta y borra una marca inválida o con JSON roto', () => {
+    const bad = fakeStorage(JSON.stringify({ ...valid, appKey: '../../etc/passwd' }))
+    expect(readStoredBranding(bad)).toBeNull()
+    expect(bad.peek()).toBeNull()
+
+    const broken = fakeStorage('{no es json')
+    expect(readStoredBranding(broken)).toBeNull()
+    expect(broken.peek()).toBeNull()
+  })
+
+  it('readStoredBranding sin marca guardada devuelve null', () => {
+    expect(readStoredBranding(fakeStorage(null))).toBeNull()
+  })
+})
+
+describe('URLs de icono y manifiesto', () => {
+  it('salen de la clave validada', () => {
+    expect(buildManifestUrl(KEY)).toBe(`${env.apiBaseUrl}/public/pwa/${KEY}/manifest.webmanifest`)
+    expect(buildManifestUrl('../x')).toBeNull()
+    expect(buildIconUrl({ appKey: KEY, logoVersion: 4, hasLogo: true }, 'favicon-32.png')).toBe(
+      `${env.apiBaseUrl}/public/pwa/${KEY}/icons/favicon-32.png?v=4`,
+    )
+    expect(buildIconUrl({ appKey: KEY, logoVersion: 4, hasLogo: false }, 'favicon-32.png')).toBeNull()
+  })
+
+  it('normalizeThemeColor solo admite #RRGGBB', () => {
+    expect(normalizeThemeColor('#abcdef')).toBe('#ABCDEF')
+    expect(normalizeThemeColor('red')).toBe('#2575FF')
+    expect(normalizeThemeColor('#fff')).toBe('#2575FF')
+    expect(normalizeThemeColor(undefined)).toBe('#2575FF')
+  })
+
+  it('manifestHasLogo solo mira si el primer icono es del taller', () => {
+    expect(manifestHasLogo({ icons: [{ src: '/api/public/pwa/x/icons/icon-192.png?v=1' }] })).toBe(true)
+    expect(manifestHasLogo({ icons: [{ src: '/icons/default-192.png' }] })).toBe(false)
+    expect(manifestHasLogo({ icons: [{ src: 'https://evil.example/api/public/pwa/x' }] })).toBe(false)
+    expect(manifestHasLogo({})).toBe(false)
   })
 })

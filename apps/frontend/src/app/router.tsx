@@ -54,6 +54,7 @@ import { SupplierPurchaseRequestDetailPage } from "@/features/suppliers/pages/su
 import { SupplierPurchaseOrderDetailPage } from "@/features/suppliers/pages/supplier-purchase-order-detail-page";
 import { SupplierGoodsReceiptDetailPage } from "@/features/suppliers/pages/supplier-goods-receipt-detail-page";
 import { SupplierInvoiceDetailPage } from "@/features/suppliers/pages/supplier-invoice-detail-page";
+import { AccountAppPage } from "@/features/account/pages/account-app-page";
 import { TimeTrackingPage } from "@/features/timeEntries/pages/time-tracking-page";
 import { useAuth } from "@/features/auth/model/auth-store";
 import type { UserRole } from "@/features/auth/model/types";
@@ -298,6 +299,7 @@ const router = createBrowserRouter([
           },
         ],
       },
+      { path: "cuenta/app", element: <AccountAppPage /> },
       { path: "asistente", element: <AssistantInboxPage scope="mine" /> },
       {
         // Solo ADMIN y SUPERADMIN; el resto vuelve al dashboard (y el backend responde 403).

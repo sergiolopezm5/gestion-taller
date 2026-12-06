@@ -23,9 +23,16 @@ export interface FakeCall {
   args: any;
 }
 
-export function createFakePrisma(
-  tenants: Record<string, { name: string; companyName?: string | null }>,
-) {
+export interface FakeTenant {
+  name: string;
+  companyName?: string | null;
+  brandColor?: string;
+  /** Datos de contacto sembrados en `Tenant`/`TenantSettings`: solo salen si el `select` los pide. */
+  tenantExtra?: Record<string, unknown>;
+  settingsExtra?: Record<string, unknown>;
+}
+
+export function createFakePrisma(tenants: Record<string, FakeTenant>) {
   const rows = new Map<string, BrandingRow>();
   const settingsLogoUrl = new Map<string, string | null>(
     Object.keys(tenants).map((id) => [id, 'https://old.example/logo.png']),
@@ -34,12 +41,36 @@ export function createFakePrisma(
   let seq = 0;
   const record = (op: string, args: any) => calls.push({ op, args });
 
-  const project = (row: BrandingRow, select: Record<string, boolean>) =>
+  /** Proyección recursiva de un `select` de Prisma (booleanos y `{ select }` anidados). */
+  const pick = (source: any, select: Record<string, any>): any =>
     Object.fromEntries(
       Object.keys(select)
         .filter((k) => select[k])
-        .map((k) => [k, (row as any)[k]]),
+        .map((k) => [
+          k,
+          select[k] === true
+            ? source?.[k]
+            : source?.[k] == null
+              ? null
+              : pick(source[k], select[k].select),
+        ]),
     );
+
+  const tenantOf = (tenantId: string) => {
+    const t = tenants[tenantId];
+    return {
+      name: t.name,
+      ...t.tenantExtra,
+      settings: {
+        companyName: t.companyName ?? null,
+        brandColor: t.brandColor ?? '#2575FF',
+        ...t.settingsExtra,
+      },
+    };
+  };
+
+  const project = (row: BrandingRow, select: Record<string, any>) =>
+    pick({ ...row, tenant: tenantOf(row.tenantId) }, select);
 
   const tenantBranding = {
     findUnique: jest.fn(async (args: any) => {
@@ -54,7 +85,10 @@ export function createFakePrisma(
         (r) =>
           (w.tenantId === undefined || r.tenantId === w.tenantId) &&
           (w.appKey === undefined || r.appKey === w.appKey) &&
-          (!w.logoPng || r.logoPng !== null),
+          Object.entries(w).every(
+            ([k, cond]: [string, any]) =>
+              !(cond && cond.not === null) || (r as any)[k] !== null,
+          ),
       );
       return row ? project(row, args.select) : null;
     }),

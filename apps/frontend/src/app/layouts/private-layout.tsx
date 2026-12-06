@@ -7,6 +7,7 @@ import { MobileCreateActionsProvider } from '@/shared/ui/app-shell/mobile-create
 import { MobileDetailTopbarProvider } from '@/shared/ui/app-shell/mobile-detail-topbar'
 import { AssistantProvider } from '@/features/assistant/components/assistant-provider'
 import { ToastProvider } from '@/shared/ui/toast'
+import { AppUpdateNotice } from '@/shared/ui/app-update-notice'
 import { Topbar } from '@/shared/ui/app-shell/topbar'
 import { useCreateIntentGuard } from '@/shared/hooks/use-create-intent'
 import { useMyActiveTimeEntry } from '@/features/timeEntries/hooks/use-my-active-time-entry'
@@ -26,6 +27,7 @@ export function PrivateLayout() {
 
   return (
     <ToastProvider>
+      <AppUpdateNotice />
       <AssistantProvider>
         <MobileCreateActionsProvider>
           <MobileDetailTopbarProvider>

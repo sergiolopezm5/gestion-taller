@@ -14,13 +14,13 @@ import {
   UploadedLogo,
   validateLogoBytes,
 } from './lib/logo';
+import { deriveAppName } from './lib/manifest';
 import { Lru } from './lib/lru';
 import { LogoUploadRateLimiter } from './lib/rate-limiters';
 import { SerialQueue } from './lib/serial-queue';
 
 /** Clave pública del taller: 24 caracteres base64url (D-247). */
 export const APP_KEY_PATTERN = /^[A-Za-z0-9_-]{24}$/;
-const APP_NAME_MAX = 45;
 const KEY_ATTEMPTS = 3;
 
 /** Nunca incluye los `Bytes`: solo el endpoint del fichero los lee. */
@@ -42,9 +42,29 @@ export interface BrandingSummary {
   hasLogo: boolean;
 }
 
-export interface PublicLogo {
+/** Columnas `bytea` que sirve el endpoint público (lista cerrada). */
+export type PublicFileField =
+  | 'logoPng'
+  | 'icon192Png'
+  | 'icon512Png'
+  | 'maskable512Png'
+  | 'appleTouch180Png'
+  | 'favicon32Png';
+
+export interface PublicFile {
   data: Buffer;
   version: number;
+}
+
+/** Datos del manifiesto público: sin `tenantId`, sin contacto y sin `Bytes`. */
+export interface PublicManifestData {
+  brandingId: string;
+  appKey: string;
+  appName: string;
+  appShortName: string | null;
+  logoVersion: number;
+  hasLogo: boolean;
+  brandColor: string | null;
 }
 
 @Injectable()
@@ -75,10 +95,9 @@ export class BrandingService {
         where: { tenantId, logoPng: { not: null } },
         select: { id: true },
       })) !== null;
-    const companyName = tenant.settings?.companyName?.trim();
     return {
       appKey: branding.appKey,
-      appName: (companyName || tenant.name.trim()).slice(0, APP_NAME_MAX),
+      appName: deriveAppName(tenant.settings?.companyName, tenant.name),
       appShortName: branding.appShortName,
       logoVersion: branding.logoVersion,
       hasLogo,
@@ -196,32 +215,75 @@ export class BrandingService {
   }
 
   /**
-   * Logo público por clave. `null` si la clave no existe o no tiene logo (el controlador
-   * responde igual en ambos casos). Primero una consulta ligera sin `Bytes`; el fichero solo
-   * se lee de la BD si no está en la caché LRU (clave: tenant, fichero y versión).
+   * Fichero público por clave y columna. `null` si la clave no existe o no tiene ese fichero (el
+   * controlador responde igual en ambos casos). Primero una consulta ligera sin `Bytes`; el
+   * fichero solo se lee de la BD si no está en la caché LRU (clave: tenant, fichero y versión).
    */
-  async findPublicLogo(appKey: string): Promise<PublicLogo | null> {
+  async findPublicFile(
+    appKey: string,
+    field: PublicFileField,
+  ): Promise<PublicFile | null> {
     const meta = await this.prisma.tenantBranding.findFirst({
-      where: { appKey, logoPng: { not: null } },
+      where: { appKey, [field]: { not: null } },
       select: { tenantId: true, logoVersion: true },
     });
     if (!meta) return null;
     const cached = this.cache.get(
-      this.cacheKey(meta.tenantId, meta.logoVersion),
+      this.cacheKey(meta.tenantId, field, meta.logoVersion),
     );
     if (cached) return { data: cached, version: meta.logoVersion };
     const row = await this.prisma.tenantBranding.findUnique({
       where: { tenantId: meta.tenantId },
-      select: { logoPng: true, logoVersion: true },
+      select: { [field]: true, logoVersion: true },
     });
-    if (!row?.logoPng) return null;
+    const bytes = row?.[field];
+    if (!row || !bytes) return null;
     // Versión y bytes salen de la misma lectura: la caché nunca mezcla uno con otra.
-    const data = Buffer.from(row.logoPng);
-    this.cache.set(this.cacheKey(meta.tenantId, row.logoVersion), data);
+    const data = Buffer.from(bytes);
+    this.cache.set(this.cacheKey(meta.tenantId, field, row.logoVersion), data);
     return { data, version: row.logoVersion };
   }
 
-  private cacheKey(tenantId: string, version: number) {
-    return `${tenantId}:logo:${version}`;
+  /** Datos del manifiesto por clave pública; `null` si la clave no existe. */
+  async findPublicManifest(appKey: string): Promise<PublicManifestData | null> {
+    const branding = await this.prisma.tenantBranding.findFirst({
+      where: { appKey },
+      select: {
+        id: true,
+        appKey: true,
+        appShortName: true,
+        logoVersion: true,
+        tenant: {
+          select: {
+            name: true,
+            settings: { select: { companyName: true, brandColor: true } },
+          },
+        },
+      },
+    });
+    if (!branding) return null;
+    // `logoVersion` sube también al borrar: hay logo solo si quedan bytes.
+    const hasLogo =
+      branding.logoVersion > 0 &&
+      (await this.prisma.tenantBranding.findFirst({
+        where: { appKey, logoPng: { not: null } },
+        select: { id: true },
+      })) !== null;
+    return {
+      brandingId: branding.id,
+      appKey: branding.appKey,
+      appName: deriveAppName(
+        branding.tenant.settings?.companyName,
+        branding.tenant.name,
+      ),
+      appShortName: branding.appShortName,
+      logoVersion: branding.logoVersion,
+      hasLogo,
+      brandColor: branding.tenant.settings?.brandColor ?? null,
+    };
+  }
+
+  private cacheKey(tenantId: string, field: string, version: number) {
+    return `${tenantId}:${field}:${version}`;
   }
 }

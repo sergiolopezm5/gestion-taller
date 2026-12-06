@@ -2,10 +2,13 @@ import { useCallback, useState, type ReactNode } from 'react'
 import * as ToastPrimitive from '@radix-ui/react-toast'
 import { CheckCircle2, Info, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ToastContext, type ToastApi, type ToastOptions, type ToastTone } from '@/shared/ui/toast-context'
 
 const TOAST_DURATION_MS = 4000
+const ACTION_CLASS =
+  'relative inline-flex h-11 shrink-0 items-center rounded-control px-3 font-semibold underline-offset-2 hover:underline lg:h-[30px]'
 
 const TONES: Record<ToastTone, { box: string; tint: string; icon: string; Icon: typeof Info }> = {
   success: { box: 'border-success/40', tint: 'bg-success/10', icon: 'text-success', Icon: CheckCircle2 },
@@ -17,7 +20,7 @@ interface ToastItem extends ToastOptions {
 }
 
 /**
- * Avisos no invasivos (se cierran solos a los 4 s, `aria-live` polite). Va dentro del router
+ * Avisos no invasivos (se cierran solos a los 4 s salvo `persistent`, `aria-live` polite). Va dentro del router
  * para que la acción «Ver» use `Link`. En móvil queda sobre la barra inferior; en escritorio, abajo a la derecha.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -41,6 +44,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <ToastPrimitive.Root
               key={item.id}
               type="background"
+              duration={item.persistent ? Infinity : undefined}
               onOpenChange={(open) => {
                 if (!open) remove(item.id)
               }}
@@ -55,12 +59,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <ToastPrimitive.Title className="relative min-w-0 flex-1 font-medium">{item.title}</ToastPrimitive.Title>
               {item.action ? (
                 <ToastPrimitive.Action asChild altText={item.action.label}>
-                  <Link
-                    to={item.action.to}
-                    className="relative inline-flex h-11 shrink-0 items-center rounded-control px-3 font-semibold underline-offset-2 hover:underline lg:h-[30px]"
-                  >
-                    {item.action.label}
-                  </Link>
+                  {item.action.to !== undefined ? (
+                    <Link to={item.action.to} className={ACTION_CLASS}>
+                      {item.action.label}
+                    </Link>
+                  ) : (
+                    <Button type="button" variant="ghost" className={ACTION_CLASS} onClick={item.action.onClick}>
+                      {item.action.label}
+                    </Button>
+                  )}
                 </ToastPrimitive.Action>
               ) : null}
               <ToastPrimitive.Close

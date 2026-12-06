@@ -144,3 +144,18 @@ describe('SerialQueue', () => {
     ]);
   });
 });
+
+describe('ipLimitKey formas hostiles', () => {
+  it('mismas /64 escritas de formas distintas dan la misma clave', () => {
+    const k = ipLimitKey('2001:db8:1:2::1');
+    expect(ipLimitKey('2001:0DB8:1:2:ffff:ffff:ffff:ffff')).toBe(k);
+    expect(ipLimitKey('2001:db8:1:2:0:0:0:5')).toBe(k);
+    expect(ipLimitKey('2001:db8:1:2::')).toBe(k);
+    expect(ipLimitKey('2001:db8:1:3::1')).not.toBe(k);
+  });
+  it('sin IP o vacía comparte la clave "unknown"; IPv4 mapeada = IPv4', () => {
+    expect(ipLimitKey(undefined)).toBe('unknown');
+    expect(ipLimitKey('  ')).toBe('unknown');
+    expect(ipLimitKey('::ffff:198.51.100.7')).toBe(ipLimitKey('198.51.100.7'));
+  });
+});

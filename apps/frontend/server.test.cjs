@@ -17,6 +17,10 @@ before(async () => {
   fs.mkdirSync(path.join(dist, "assets"), { recursive: true });
   fs.writeFileSync(path.join(dist, "index.html"), "<!doctype html><title>ok</title>");
   fs.writeFileSync(path.join(dist, "assets", "app.js"), "console.log('app')");
+  fs.writeFileSync(path.join(dist, "sw.js"), "self.skipWaiting()");
+  fs.writeFileSync(path.join(dist, "offline.html"), "<!doctype html><title>offline</title>");
+  fs.writeFileSync(path.join(dist, "app.webmanifest"), "{}");
+  fs.writeFileSync(path.join(dist, "logo.png"), "png");
   fs.writeFileSync(path.join(tmp, "secreto.txt"), "no debe salir");
   process.env.DIST_DIR = dist;
   ({ server } = require("./server.cjs"));
@@ -38,7 +42,12 @@ function request(rawPath, method = "GET") {
         let body = "";
         res.on("data", (chunk) => (body += chunk));
         res.on("end", () =>
-          resolve({ status: res.statusCode, type: res.headers["content-type"], body }),
+          resolve({
+            status: res.statusCode,
+            type: res.headers["content-type"],
+            cache: res.headers["cache-control"],
+            body,
+          }),
         );
       })
       .on("error", reject)
@@ -89,4 +98,35 @@ test("las rutas válidas se comportan como antes", async () => {
   const post = await request("/no-existe", "POST");
   assert.equal(post.status, 404);
   assert.deepEqual(JSON.parse(post.body), { message: "Not found" });
+});
+
+test(".webmanifest se sirve como application/manifest+json", async () => {
+  const res = await request("/app.webmanifest");
+  assert.equal(res.status, 200);
+  assert.equal(res.type, "application/manifest+json");
+});
+
+test("Cache-Control: no-cache en sw.js, index.html, / , offline.html y el fallback de la SPA", async () => {
+  for (const raw of ["/sw.js", "/index.html", "/", "/offline.html", "/ordenes/123", "/no/existe.js"]) {
+    const res = await request(raw);
+    assert.equal(res.status, 200, raw);
+    assert.equal(res.cache, "no-cache", raw);
+  }
+  assert.equal((await request("/sw.js")).type, "text/javascript; charset=utf-8");
+});
+
+test("/assets/* existente es inmutable; otros ficheros no llevan Cache-Control", async () => {
+  assert.equal((await request("/assets/app.js")).cache, "public, max-age=31536000, immutable");
+  assert.equal((await request("/logo.png")).cache, undefined);
+});
+
+test("/assets/* inexistente es 404 y nunca index.html", async () => {
+  for (const raw of ["/assets/viejo-abc123.js", "/assets/", "/assets/sub/x.css"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const res = await request(raw, method);
+      assert.equal(res.status, 404, `${method} ${raw}`);
+      assert.notEqual(res.cache, "public, max-age=31536000, immutable", raw);
+      assert.doesNotMatch(res.body, /<title>ok<\/title>/, raw);
+    }
+  }
 });

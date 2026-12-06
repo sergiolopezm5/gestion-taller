@@ -152,6 +152,13 @@
   }
 }
 
+/* App instalada (modo app): sin el rebote de «tirar para recargar» que se confunde con un fallo. */
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

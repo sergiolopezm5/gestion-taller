@@ -20,6 +20,19 @@ Valores habituales:
 - Mismo PC en desarrollo: `http://localhost:3000`
 - Acceso desde movil u otro dispositivo en la LAN: `http://IP_DEL_PC:3000`
 
+### Probar la PWA en local (origen único)
+
+El manifiesto y los iconos del taller cuelgan de `/api/public/pwa/...` en el mismo origen que la app. En
+desarrollo el front llama a otro origen (`localhost:3000`), así que para probar la instalación usa el proxy de
+Vite (`/api` → `http://localhost:3000`, quitando el prefijo):
+
+```bash
+VITE_API_BASE_URL=/api pnpm dev
+```
+
+Instalar y el service worker exigen un contexto seguro (https o `localhost`). El service worker solo se registra
+en la build de producción (`pnpm build && pnpm preview`, que no lleva proxy: para probarlo de verdad usa el stack de Docker).
+
 ## Scripts
 
 ```bash

@@ -12,6 +12,7 @@ const contentTypes = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -26,11 +27,28 @@ function isDocumentRequest(method) {
   return method === "GET" || method === "HEAD";
 }
 
-function sendFile(filePath, res) {
+// Caché por ruta (T-0036): lo que arranca la app no se cachea sin revalidar; los /assets/* llevan
+// hash en el nombre y son inmutables.
+function cacheControlFor(urlPath) {
+  if (urlPath.startsWith("/assets/")) return "public, max-age=31536000, immutable";
+  if (
+    urlPath === "/" ||
+    urlPath === "/index.html" ||
+    urlPath === "/sw.js" ||
+    urlPath === "/offline.html"
+  ) {
+    return "no-cache";
+  }
+  return undefined;
+}
+
+function sendFile(filePath, res, cacheControl) {
   const ext = path.extname(filePath).toLowerCase();
   const contentType = contentTypes[ext] || "application/octet-stream";
 
-  res.writeHead(200, { "Content-Type": contentType });
+  const headers = { "Content-Type": contentType };
+  if (cacheControl) headers["Cache-Control"] = cacheControl;
+  res.writeHead(200, headers);
   fs.createReadStream(filePath).pipe(res);
 }
 
@@ -68,11 +86,14 @@ const server = http.createServer((req, res) => {
 
   fs.stat(targetPath, (error, stats) => {
     if (!error && stats.isFile()) {
-      sendFile(targetPath, res);
+      sendFile(targetPath, res, cacheControlFor(safePath.replace(/\\/g, "/")));
       return;
     }
 
-    if (!isDocumentRequest(method)) {
+    // Un /assets/* inexistente es un 404 de verdad: con el fallback quedaría index.html cacheado
+    // como inmutable.
+    const notFoundAsset = safePath.replace(/\\/g, "/").startsWith("/assets/");
+    if (!isDocumentRequest(method) || notFoundAsset) {
       res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({ message: "Not found" }));
       return;
@@ -86,7 +107,7 @@ const server = http.createServer((req, res) => {
         return;
       }
 
-      sendFile(indexPath, res);
+      sendFile(indexPath, res, "no-cache");
     });
   });
 });

@@ -171,9 +171,9 @@ configs:
       		X-Content-Type-Options "nosniff"
       		Referrer-Policy "strict-origin-when-cross-origin"
       		X-Frame-Options "DENY"
-      		Permissions-Policy "camera=(), microphone=(self), geolocation=(), payment=(), usb=()"
+      		Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()"
       		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
-      		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+      		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
       		-Server
       		-X-Powered-By
       	}
@@ -213,7 +213,7 @@ configs:
       (http_side_on) {
       	@tv {
       		method GET HEAD
-      		path /tv/* /assets/* /vite.svg /favicon.ico /api/display/*
+      		path /tv/* /assets/* /icons/* /favicon.ico /api/display/*
       	}
       	route {
       		handle @tv {

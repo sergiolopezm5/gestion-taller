@@ -199,6 +199,9 @@ $DC run --rm backend pnpm tenant:features --tenant <tenantId> --plate-lookup on|
 # Activar o desactivar la parte de IA del asistente de voz (voiceAiAllowed: voz a texto en la nube
 # e interpretación con LLM). Sin ella el taller tiene el asistente básico (navegador o texto + fichajes).
 $DC run --rm backend pnpm tenant:features --tenant <tenantId> --voice-ai on|off
+
+# Rotar la clave pública de la app instalable (PWA) de un taller (§10.9).
+$DC run --rm backend pnpm tenant:app-key --rotate <tenantId>
 ```
 
 - `--plate-lookup` y `--voice-ai` se pueden combinar en la misma llamada; hace falta al menos una. `--list` muestra las dos columnas.
@@ -351,7 +354,7 @@ Con `TALLER_TLS_MODE=off` el **443 ya queda publicado** (sin certificado) para q
 
 ### 10.5 Pantallas TV
 
-La vista TV (`/tv/<token>`) funciona por **HTTPS y por HTTP** (D-170): en el lado HTTP solo se sirven sin redirección `GET`/`HEAD` de `/tv/*`, `/assets/*`, `/vite.svg`, `/favicon.ico` y `/api/display/*`; el login y el resto de la API redirigen a HTTPS.
+La vista TV (`/tv/<token>`) funciona por **HTTPS y por HTTP** (D-170): en el lado HTTP solo se sirven sin redirección `GET`/`HEAD` de `/tv/*`, `/assets/*`, `/icons/*`, `/favicon.ico` y `/api/display/*`; el login y el resto de la API redirigen a HTTPS.
 
 - Lo normal: la Raspberry abre `https://<dominio>/tv/<token>` (el enlace que copia la app ya es `https`).
 - Respaldo si el HTTPS falla en ese equipo: **`http://<IP_PUBLICA>/tv/<token>`**. Por IP y no por dominio: un Chromium que ya visitó el dominio por HTTPS recibió HSTS y convierte `http://<dominio>` en `https` sin dejar saltarse un error de certificado; HSTS no se aplica a una IP.
@@ -376,6 +379,8 @@ docker compose -f <compose> --env-file <env> cp proxy:/data/caddy/pki/authoritie
   ```
 
 La raíz dura 10 años y vive en `caddy_data`: si se borra el volumen hay que repetir la instalación en todos los equipos. Sin instalarla, el navegador muestra un aviso y el micrófono no funciona.
+
+Con la raíz instalada, la app también se puede **instalar** (PWA, §10.9) en esos equipos; sin ella, Chrome no registra el service worker ni ofrece instalar, y en iPhone además hay que activar la confianza total del certificado. Pon `APP_DOMAIN` con un nombre o una IP **fija**: si cambia, la app instalada deja de valer y hay que reinstalarla. Instala la raíz solo en dispositivos del taller, quítala al dar de baja a alguien y protege `caddy_data` en las copias igual que la BD (SEC-43).
 
 ### 10.7 Detrás de un proxy del cliente (`external`)
 
@@ -413,6 +418,28 @@ $DC up -d --no-deps --force-recreate proxy
 En `off` el 443 no responde: un navegador con HSTS vigente no podrá entrar hasta que caduque. Por eso el HSTS empieza en 300 s y solo se sube cuando el HTTPS lleva días estable (10.4).
 
 Ninguna de las dos toca backend, frontend ni base de datos. Requisito: `http://<dominio>` sigue en `CORS_ALLOWED_ORIGINS` (10.4). La redirección es 302 (no se cachea). `rollback.sh --ref <tag anterior>` devuelve además el nginx antiguo en el 80; los volúmenes de Caddy quedan sin uso.
+
+### 10.9 App instalable (PWA) y service worker
+
+- **Exige HTTPS** (`auto`, `internal` con la raíz instalada, o `external`). Por HTTP la app funciona igual, pero no se puede instalar y no se registra el service worker.
+- Con la sesión iniciada, el menú de usuario ofrece **«Instalar app»** (Chrome y Edge) o los pasos de «Añadir a pantalla de inicio» (iPhone). La app instalada lleva el nombre y el logo del taller (Ajustes > Empresa).
+- El manifiesto y los iconos se sirven en `/api/public/pwa/<clave>/…` con una clave pública del taller. Para cambiarla (soporte, p. ej. si se ha difundido por error):
+  ```bash
+  $DC run --rm backend pnpm tenant:app-key --rotate <tenantId>
+  ```
+  Las apps ya instaladas se quedan sin icono hasta que se abren con la sesión iniciada.
+- Cabeceras: `sw.js`, `index.html` y `offline.html` van con `no-cache`, y `/assets/*` con `immutable` (un `/assets/*` que no existe da 404). Tras un despliegue, la app avisa «Hay una versión nueva de la app» con el botón **Actualizar**.
+- **Interruptor de emergencia** (SEC-41; se prueba en T-0039). Si un service worker defectuoso deja la app rota en los dispositivos, añade este bloque en `(app)` de `docker/proxy/caddy/common.caddy`, **antes** de `handle_path /api/*`, y recrea el proxy (en instalaciones por imagen va en una release, porque el compose de instancia lleva la config en línea):
+  ```caddy
+  @sw_kill path /sw.js
+  handle @sw_kill {
+  	header Content-Type "text/javascript; charset=utf-8"
+  	header Cache-Control "no-cache"
+  	respond `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',(e)=>e.waitUntil((async()=>{await self.clients.claim();await self.registration.unregister();for(const c of await self.clients.matchAll({type:'window'}))c.navigate(c.url)})()))` 200
+  }
+  ```
+  Cada dispositivo, al abrir la app, instala este `sw.js`, que se da de baja y recarga la página sin service worker. Déjalo publicado unas semanas y después quítalo. Último recurso: `header Clear-Site-Data "\"storage\""` en el sitio, que borra también la sesión (todos vuelven a iniciar sesión).
+- **Desarrollo**: para probar la PWA en local, `VITE_API_BASE_URL=/api pnpm dev` (Vite reenvía `/api` al backend en `localhost:3000`, mismo origen).
 
 ## 11. Plataforma del proveedor
 

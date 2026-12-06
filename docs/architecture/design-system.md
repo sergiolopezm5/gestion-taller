@@ -59,7 +59,7 @@ Cada tag son tres variables HSL: `--tag-N` (fondo), `--tag-N-foreground` (texto 
 | Formulario / alta / edición | `FormModal` (Drawer en móvil, Dialog en escritorio; footer Cancelar/Guardar; `errorMessage`) | 41 usos |
 | Panel lateral / detalle flotante | `AdaptiveDrawer`; panel sin formulario: `SidePanel` (`shared/ui/side-panel.tsx`; AdaptiveDrawer en móvil, Sheet en escritorio) | work-order detail; asistente |
 | Confirmación / aviso | `useAppAlert().confirm/alert` (tonos info/warning/danger/success) | — |
-| Aviso no invasivo (se va solo) | `useToast()` de `shared/ui/use-toast.ts`: `toast({ title, tone: 'success' \| 'info', action?: { label, to } })`. `ToastProvider` (`shared/ui/toast.tsx`, sobre `@radix-ui/react-toast`) está montado en `private-layout`; dura 4 s, `aria-live` polite, con botón de cerrar. Para confirmar un resultado sin cortar el flujo; los errores y las decisiones siguen en `useAppAlert` o en línea | `features/assistant/hooks/use-assistant-flow.ts` |
+| Aviso no invasivo (se va solo) | `useToast()` de `shared/ui/use-toast.ts`: `toast({ title, tone: 'success' \| 'info', action?: { label, to } | { label, onClick }, persistent? })`. `ToastProvider` (`shared/ui/toast.tsx`, sobre `@radix-ui/react-toast`) está montado en `private-layout`; dura 4 s (salvo `persistent`, p. ej. «Hay una versión nueva · Actualizar»), `aria-live` polite, con botón de cerrar. Para confirmar un resultado sin cortar el flujo; los errores y las decisiones siguen en `useAppAlert` o en línea | `features/assistant/hooks/use-assistant-flow.ts` |
 | Carga / vacío / error | `LoadingState` / `EmptyState` / `ErrorState` de `shared/ui/states.tsx` | — |
 | Selector buscable con alta | `EntityPicker` | — |
 | Duración | `DurationInput` | — |

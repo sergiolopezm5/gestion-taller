@@ -1,13 +1,13 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/src/**/*.controller.ts. NO EDITAR A MANO. -->
 # API · índice de endpoints
 
-Total: 282 endpoints en 45 controladores. Sin prefijo global (en producción el proxy añade `/api`).
+Total: 284 endpoints en 45 controladores. Sin prefijo global (en producción el proxy añade `/api`).
 
 Formato: `MÉTODO ruta roles handler body:Dto ⚠flags :línea`. Roles: SA=SUPERADMIN (implica A), A=ADMIN, AD=ADMINISTRATION, R=RECEPTIONIST, M=MECHANIC, *=cualquier usuario autenticado.
 Flags: `PÚBLICO` sin JwtAuthGuard · `sin-Tenant` sin TenantGuard · `cualquier-rol` sin @Roles efectivo · `body-sin-validar` @Body sin ValidationPipe (no hay pipe global).
 Detalle de contratos (payloads/respuestas): `apps/backend/API_REFERENCE.md` (manual, puede ir por detrás) y los DTO en `src/<módulo>/dto/`.
 
-### Resumen de flags (27)
+### Resumen de flags (29)
 
 - GET / → PÚBLICO
 - POST /auth/register → PÚBLICO
@@ -19,6 +19,8 @@ Detalle de contratos (payloads/respuestas): `apps/backend/API_REFERENCE.md` (man
 - GET /display/:token/today → PÚBLICO
 - GET /display/:token/logo.png → PÚBLICO
 - GET /me → sin-Tenant
+- GET /public/pwa/:key/manifest.webmanifest → PÚBLICO
+- GET /public/pwa/:key/icons/:file → PÚBLICO
 - GET /public/pwa/:key/logo.png → PÚBLICO
 - GET /settings/appearance → cualquier-rol
 - GET /time-entries/history/report → cualquier-rol
@@ -305,7 +307,9 @@ DELETE /service-templates/:id/parts/:partId               A          removePart 
 
 ## /public/pwa  ·  src/settings/public-pwa.controller.ts  ·  guards: —
 ```
-GET    /public/pwa/:key/logo.png                          *          logo  ⚠ PÚBLICO  :26
+GET    /public/pwa/:key/manifest.webmanifest              *          manifest  ⚠ PÚBLICO  :39
+GET    /public/pwa/:key/icons/:file                       *          icon  ⚠ PÚBLICO  :77
+GET    /public/pwa/:key/logo.png                          *          logo  ⚠ PÚBLICO  :95
 ```
 
 ## /settings  ·  src/settings/settings.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A

@@ -140,7 +140,7 @@ for p in / /login /clientes/1?x=1; do
 done
 check "HTTP /tv/abc llega al frontend" "FRONTEND /tv/abc" "$(hbody /tv/abc)"
 check "HTTP /assets/x.js llega al frontend" "FRONTEND /assets/x.js" "$(hbody /assets/x.js)"
-check "HTTP /vite.svg llega al frontend" "FRONTEND /vite.svg" "$(hbody /vite.svg)"
+check "HTTP /icons/default-32.png llega al frontend" "FRONTEND /icons/default-32.png" "$(hbody /icons/default-32.png)"
 check "HTTP GET /api/display/t/today llega al backend" "BACKEND /display/t/today 0 http" "$(hbody /api/display/t/today)"
 check "HEAD /tv/abc sin redirección" 200 "$(curl -s -I -o /dev/null -w '%{http_code}' "http://127.0.0.1:${http_port}/tv/abc")"
 check "POST /tv/abc redirige" 302 "$(curl -s -X POST -o /dev/null -w '%{http_code}' "http://127.0.0.1:${http_port}/tv/abc")"

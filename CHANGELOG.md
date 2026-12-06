@@ -10,6 +10,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 ## Sin publicar
 
 ### Novedades
+- 2026-12-06 · T-0036 · F-PWA · La app se puede instalar en el móvil y en el ordenador con el nombre y el logo del taller (menú de usuario > Instalar app).
 - 2026-12-05 · T-0035 · F-PWA · Ajustes > Empresa: el taller puede subir su logo, que aparece en la app y en la TV.
 - 2026-12-05 · T-0033 · F-WF · Alertas por tiempo en estado: configura en los ajustes de cada estado cuánto puede estar una OT (p. ej. «Recibida: 3 h»). Al superarlo, la tarjeta se marca, sube al principio de su columna y aparece en Inicio.
 - 2026-12-05 · T-0032 · F-VOICE · Asistente de voz: si dictas una cita para un día sin decir la hora («cita el viernes»), la crea de día sin hora; puedes elegir un hueco desde la tarjeta o pasarla a una hora diciendo «pásala a las 10».
@@ -21,6 +22,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-05 · T-0027b · F-VOICE · Al parar el dictado del navegador, el asistente interpreta la orden sin pulsar nada más.
 
 ### Interno
+- 2026-12-06 · T-0036 · F-PWA · Cabeceras de caché del front (sw.js, index.html y offline.html sin caché; /assets inmutable y 404 si no existe) y cámara permitida en el proxy.
 - 2026-12-05 · T-0034 · F-PWA · Diseño de la app instalable (PWA) por taller, con logo y avisos push (spec de E-04 y ADR 0008).
 - 2026-12-05 · T-0027 · F-VOICE · El asistente de voz devuelve los datos extraídos de la frase con su posición (base de los badges editables).
 - 2026-12-05 · T-0031 · F-APPT · Tests unitarios del frontend con Vitest.

@@ -19,6 +19,7 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "tenant:create": "tsx prisma/scripts/create-tenant.ts",
     "tenant:features": "tsx prisma/scripts/set-tenant-features.ts",
+    "tenant:app-key": "tsx prisma/scripts/set-tenant-app-key.ts",
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "prisma": {

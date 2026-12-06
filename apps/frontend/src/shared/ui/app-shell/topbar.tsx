@@ -1,4 +1,4 @@
-import { ChevronLeft, LogOut, Menu } from 'lucide-react'
+import { BellRing, ChevronLeft, Download, LogOut, Menu } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,6 +13,7 @@ import type { CurrentUser } from '@/features/auth/model/types'
 import { useAssistantEnabled } from '@/features/assistant/hooks/use-assistant'
 import { CreateActionButton } from '@/shared/ui/app-shell/create-action-button'
 import { getRouteMeta } from '@/shared/config/app-route-meta'
+import { useInstallApp } from '@/shared/ui/install-app'
 import {
   useCanGoBackWithinApp,
   useRegisteredMobileDetailTitle,
@@ -68,6 +69,8 @@ export function Topbar({
   const title = detailTitle ?? routeMeta.title
   const canGoBackWithinApp = useCanGoBackWithinApp()
   const assistantEnabled = useAssistantEnabled()
+  const installApp = useInstallApp()
+  const canInstall = installApp.mode === 'prompt' || installApp.mode === 'ios-steps'
 
   const goBack = () => {
     if (canGoBackWithinApp) {
@@ -135,6 +138,16 @@ export function Topbar({
                 <p className="text-xs font-normal text-muted-foreground">{user?.role ?? 'SIN_ROL'}</p>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => navigate('/cuenta/app')} className="cursor-pointer">
+                <BellRing className="mr-2 h-4 w-4" />
+                App y avisos
+              </DropdownMenuItem>
+              {canInstall ? (
+                <DropdownMenuItem onClick={() => void installApp.install()} className="cursor-pointer">
+                  <Download className="mr-2 h-4 w-4" />
+                  Instalar app
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem onClick={onLogout} className="cursor-pointer">
                 <LogOut className="mr-2 h-4 w-4" />
                 Cerrar sesión
@@ -143,6 +156,7 @@ export function Topbar({
           </DropdownMenu>
         </div>
       </div>
+      {installApp.dialog}
     </header>
   )
 }

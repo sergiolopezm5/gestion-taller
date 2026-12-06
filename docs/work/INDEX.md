@@ -19,7 +19,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
-| T-0039 | 2026-12-05 | F5 | E-04 | security | P2 | Seguridad, regresión y prueba de la PWA en Android, iPhone y dedicada en LAN | borrador | `F5-features/E-04-pwa-por-taller/T-0039-seguridad-dispositivos-pwa/` |
+| T-0039 | 2026-12-05 | F5 | E-04 | security | P2 | Seguridad, regresión y prueba de la PWA en Android, iPhone y dedicada en LAN | preparado | `F5-features/E-04-pwa-por-taller/T-0039-seguridad-dispositivos-pwa/` |
 | T-0038 | 2026-12-05 | F5 | E-04 | feature | P2 | Push: frontend (activar, preferencias, clic → pantalla) | hecho | `F5-features/E-04-pwa-por-taller/T-0038-push-frontend/` |
 | T-0037 | 2026-12-05 | F5 | E-04 | feature | P2 | Push: backend (VAPID por entorno, suscripciones, preferencias y tres avisos) | hecho | `F5-features/E-04-pwa-por-taller/T-0037-push-backend/` |
 | T-0036 | 2026-12-05 | F5 | E-04 | feature | P2 | PWA instalable por taller (manifiesto por clave, service worker, «Instalar app», cámara) | hecho | `F5-features/E-04-pwa-por-taller/T-0036-pwa-instalable/` |

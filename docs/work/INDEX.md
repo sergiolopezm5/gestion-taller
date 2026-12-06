@@ -8,6 +8,7 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
+| E-05 | 2026-12-06 | F4 | Gate de release en verde y riesgos abiertos de la app del taller (deuda de v0.5.0) | T-0040 a T-0048 | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/` |
 | E-04 | 2026-12-05 | F5 | App instalable (PWA) por taller | T-0034 a T-0039 | hecho | `F5-features/E-04-pwa-por-taller/` |
 | E-03 | 2026-12-04 | F5 | Citas de día sin hora | T-0030 a T-0032 | hecho | `F5-features/E-03-citas-dia-sin-hora/` |
 | E-02 | 2026-12-01 | F5 | Asistente de voz para el taller | T-0017 a T-0025 (T-0018a/b, T-0019a/b, T-0020) | hecho | `F5-features/E-02-asistente-voz/` |
@@ -19,6 +20,15 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0048 | 2026-12-06 | F4 | E-05 | security | P1 | Aplicar la CSP completa en el proxy (resto de SEC-06) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0048-csp-completa/` |
+| T-0047 | 2026-12-06 | F4 | E-05 | security | P1 | Validación de bodies y roles explícitos en todos los endpoints (SEC-03, SEC-07; absorbe T-0026) | borrador | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0047-validacion-y-roles/` |
+| T-0046 | 2026-12-06 | F4 | E-05 | security | P1 | Revalidar y revocar el JWT (SEC-05) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0046-revalidar-jwt/` |
+| T-0045 | 2026-12-06 | F4 | E-05 | security | P1 | Verificar contra el tenant los ids de las líneas de documentos de compra (SEC-04) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0045-fk-cruzadas-lineas/` |
+| T-0044 | 2026-12-06 | F4 | E-05 | security | P3 | Arreglos P3 de la revisión de seguridad de v0.5.0 | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0044-p3-revision-v0-5-0/` |
+| T-0043 | 2026-12-06 | F4 | E-05 | chore | P2 | Node LTS en todas las imágenes y dependencias al día (SEC-45) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0043-node-lts-dependencias/` |
+| T-0042 | 2026-12-06 | F4 | E-05 | security | P0 | Límite de intentos en el login de la app del taller (SEC-02, SEC-14) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0042-limite-intentos-login/` |
+| T-0041 | 2026-12-06 | F4 | E-05 | bug | P1 | Tests del backend en verde (aislamiento, fecha fija, plantillas y push-http intermitente) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0041-tests-backend-en-verde/` |
+| T-0040 | 2026-12-06 | F4 | E-05 | chore | P1 | Lint de backend y frontend en verde y herramientas de release | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0040-lint-en-verde/` |
 | T-0039 | 2026-12-05 | F5 | E-04 | security | P2 | Seguridad, regresión y prueba de la PWA en Android, iPhone y dedicada en LAN | hecho | `F5-features/E-04-pwa-por-taller/T-0039-seguridad-dispositivos-pwa/` |
 | T-0038 | 2026-12-05 | F5 | E-04 | feature | P2 | Push: frontend (activar, preferencias, clic → pantalla) | hecho | `F5-features/E-04-pwa-por-taller/T-0038-push-frontend/` |
 | T-0037 | 2026-12-05 | F5 | E-04 | feature | P2 | Push: backend (VAPID por entorno, suscripciones, preferencias y tres avisos) | hecho | `F5-features/E-04-pwa-por-taller/T-0037-push-backend/` |

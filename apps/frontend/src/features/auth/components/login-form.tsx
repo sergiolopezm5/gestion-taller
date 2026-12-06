@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth/model/auth-store'
+import { afterLoginTarget, clearAfterLogin } from '@/features/auth/lib/after-login'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Eye, EyeOff } from 'lucide-react'
@@ -27,7 +28,10 @@ export function LoginForm() {
 
     try {
       await login({ email, password })
-      navigate('/dashboard', { replace: true })
+      // §7.4: la pantalla que se pidió (p. ej. al tocar un aviso), validada y con el router.
+      const target = afterLoginTarget()
+      clearAfterLogin()
+      navigate(target, { replace: true })
     } catch {
       setError('No hemos podido iniciar sesión. Revisa tus datos e inténtalo de nuevo.')
     } finally {

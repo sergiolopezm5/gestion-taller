@@ -34,10 +34,19 @@ describe('sw-routing', () => {
     expect(swSource).toContain('denylist: NAVIGATION_DENYLIST')
   })
 
-  it('sw.ts no registra rutas propias para /api ni toca push (T-0038)', () => {
+  it('sw.ts no registra rutas propias para /api y solo tiene la de navegación', () => {
     const withoutComments = swSource.replace(/\/\/.*$/gm, '')
     expect(withoutComments).not.toMatch(/['"`]\/api/)
-    expect(withoutComments).not.toContain('showNotification')
+    expect(withoutComments.match(/registerRoute\(/g)).toHaveLength(1)
+  })
+
+  it('sw.ts valida el push y el clic con los módulos probados, y no gestiona pushsubscriptionchange (T-0038)', () => {
+    const withoutComments = swSource.replace(/\/\/.*$/gm, '')
+    expect(withoutComments).toContain('notificationFromPushData(event.data)')
+    expect(withoutComments).toContain('notificationTargetUrl(event.notification.data)')
+    expect(withoutComments).toContain('pickWindowClient(windows, self.location.origin)')
+    expect(withoutComments).toContain("includeUncontrolled: true")
+    expect(withoutComments).not.toContain('pushsubscriptionchange')
   })
 })
 

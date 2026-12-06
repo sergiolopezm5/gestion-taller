@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { isOwnServiceWorkerMessage, NAVIGATE_ACK_MESSAGE, navigateTarget } from './sw-messages'
 
 const SW_URL = '/sw.js'
 const UPDATE_CHECK_MS = 60 * 60 * 1000
@@ -96,4 +97,26 @@ export function useServiceWorkerUpdate(): boolean {
     () => updateAvailable,
     () => false,
   )
+}
+
+/**
+ * Escucha el `NAVIGATE` que manda el SW al tocar un aviso (§7.1, SEC-40). Solo del SW de este
+ * origen, y la `url` se valida otra vez. Contesta por el puerto para que el SW no recargue.
+ */
+export function listenServiceWorkerNavigate(onNavigate: (url: string) => void): () => void {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return () => undefined
+  const container = navigator.serviceWorker
+  const handler = (event: MessageEvent) => {
+    const source = event.source
+    const sourceScriptUrl =
+      typeof ServiceWorker !== 'undefined' && source instanceof ServiceWorker ? source.scriptURL : null
+    if (!isOwnServiceWorkerMessage({ origin: event.origin, sourceScriptUrl }, window.location.origin)) return
+    const url = navigateTarget(event.data)
+    if (url === null) return
+    event.ports[0]?.postMessage({ type: NAVIGATE_ACK_MESSAGE })
+    onNavigate(url)
+  }
+  container.addEventListener('message', handler)
+  container.startMessages()
+  return () => container.removeEventListener('message', handler)
 }

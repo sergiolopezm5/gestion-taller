@@ -10,6 +10,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 ## Sin publicar
 
 ### Novedades
+- 2026-12-06 · T-0038 · F-PWA · Avisos en el móvil: aprobaciones del asistente, trabajos asignados y alertas de tiempo en estado; cada uno se puede desactivar.
 - 2026-12-06 · T-0036 · F-PWA · La app se puede instalar en el móvil y en el ordenador con el nombre y el logo del taller (menú de usuario > Instalar app).
 - 2026-12-05 · T-0035 · F-PWA · Ajustes > Empresa: el taller puede subir su logo, que aparece en la app y en la TV.
 - 2026-12-05 · T-0033 · F-WF · Alertas por tiempo en estado: configura en los ajustes de cada estado cuánto puede estar una OT (p. ej. «Recibida: 3 h»). Al superarlo, la tarjeta se marca, sube al principio de su columna y aparece en Inicio.

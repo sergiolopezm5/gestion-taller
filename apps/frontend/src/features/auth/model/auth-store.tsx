@@ -11,6 +11,11 @@ import { getMeRequest, loginRequest } from '@/features/auth/api/auth-api'
 import type { CurrentUser, LoginDto } from '@/features/auth/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
 import { clearToken, getToken, setToken } from '@/shared/lib/storage'
+import { cleanupPushOnLogout } from '@/shared/pwa/push-client'
+import { forgetAfterLoginOnLogout } from '@/features/auth/lib/after-login'
+
+/** La baja del push nunca retrasa el cierre de sesión más de esto (el DELETE ya corta a los 3 s). */
+const PUSH_CLEANUP_MAX_MS = 4000
 
 type AuthContextValue = {
   token: string | null
@@ -18,7 +23,8 @@ type AuthContextValue = {
   isAuthenticated: boolean
   isChecking: boolean
   login: (payload: LoginDto) => Promise<void>
-  logout: () => void
+  /** Cierre de sesión explícito: da de baja los avisos de este dispositivo antes de borrar el token. */
+  logout: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
@@ -45,7 +51,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAuthToken(response.access_token)
         await queryClient.invalidateQueries({ queryKey: queryKeys.me })
       },
-      logout: () => {
+      logout: async () => {
+        // §6.7 y D-263: antes de clearToken(), que el DELETE necesita el JWT. Si falla, se cierra igual.
+        await Promise.race([
+          cleanupPushOnLogout().catch(() => undefined),
+          new Promise((resolve) => setTimeout(resolve, PUSH_CLEANUP_MAX_MS)),
+        ])
+        forgetAfterLoginOnLogout()
         clearToken()
         setAuthToken(null)
         queryClient.clear()

@@ -1,12 +1,20 @@
+import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Download, Info } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { queryKeys } from '@/shared/api/query-keys'
 import { installUnavailableReason } from '@/shared/pwa/install'
+import { getPushConfig, type PushConfig } from '@/shared/pwa/push-api'
 import { useInstallApp } from '@/shared/ui/install-app'
 import { PageContainer } from '@/shared/ui/page-container'
+import { PushDevices } from '../components/push-devices'
+import { PushSettings } from '../components/push-settings'
+import { usePushDevice } from '../hooks/use-push-device'
 
-/** «App y avisos»: instalar la app (todos los roles). Los avisos llegan con T-0038. */
+/** «App y avisos» (todos los roles): instalar la app y, si el servidor tiene push, los avisos (D-243). */
 export function AccountAppPage() {
   const { mode, isSecureContext, supportsInstallPrompt, install, dialog } = useInstallApp()
+  const configQuery = useQuery({ queryKey: queryKeys.pushConfig, queryFn: getPushConfig, staleTime: 5 * 60_000 })
+  const config = configQuery.data
 
   return (
     <PageContainer className="mx-auto max-w-2xl space-y-4">
@@ -39,7 +47,22 @@ export function AccountAppPage() {
           </Button>
         ) : null}
       </section>
+
+      {/* Sin push en el servidor (o sin respuesta), la sección de avisos ni aparece. */}
+      {config?.enabled ? (
+        <PushSections config={config} onShowInstallSteps={mode === 'ios-steps' ? () => void install() : undefined} />
+      ) : null}
       {dialog}
     </PageContainer>
+  )
+}
+
+function PushSections({ config, onShowInstallSteps }: { config: PushConfig; onShowInstallSteps?: () => void }) {
+  const pushDevice = usePushDevice()
+  return (
+    <>
+      <PushSettings config={config} pushDevice={pushDevice} onShowInstallSteps={onShowInstallSteps} />
+      <PushDevices pushDevice={pushDevice} />
+    </>
   )
 }

@@ -9,6 +9,8 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+## v0.5.0 · 2026-12-06
+
 ### Novedades
 - 2026-12-06 · T-0038 · F-PWA · Avisos en el móvil: aprobaciones del asistente, trabajos asignados y alertas de tiempo en estado; cada uno se puede desactivar.
 - 2026-12-06 · T-0036 · F-PWA · La app se puede instalar en el móvil y en el ordenador con el nombre y el logo del taller (menú de usuario > Instalar app).
@@ -19,8 +21,8 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-04 · T-0029 · F-VEH · El vehículo temporal admite marca y modelo opcionales además de la matrícula, en órdenes y citas; el asistente de voz los rellena si los dices.
 
 ### Mejoras
-- 2026-12-05 · T-0027b · F-VOICE · El asistente de voz marca en tu frase los datos que ha entendido (matrícula, día, trabajo, cantidad…) y puedes cambiar cada uno con un toque.
-- 2026-12-05 · T-0027b · F-VOICE · Al parar el dictado del navegador, el asistente interpreta la orden sin pulsar nada más.
+- 2026-12-05 · T-0027 · F-VOICE · El asistente de voz marca en tu frase los datos que ha entendido (matrícula, día, trabajo, cantidad…) y puedes cambiar cada uno con un toque.
+- 2026-12-05 · T-0027 · F-VOICE · Al parar el dictado del navegador, el asistente interpreta la orden sin pulsar nada más.
 
 ### Correcciones
 - 2026-12-06 · T-0039 · F-PWA · En las instalaciones en red local con IP fija, la app no abría por HTTPS.
@@ -29,6 +31,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-06 · T-0039 · F-PWA · Dependencias del servidor actualizadas y subida del logo más protegida frente a abusos.
 
 ### Interno
+- 2026-12-06 · — · — · Variables de los avisos push documentadas en `.env.prod.example`.
 - 2026-12-06 · T-0039 · F-PWA · Interno: revisión de seguridad y prueba en dispositivos de la app instalable.
 - 2026-12-06 · T-0037 · F-PWA · Interno: avisos push en el servidor (asistente por aprobar, asignaciones al mecánico y alerta de tiempo en estado).
 - 2026-12-06 · T-0036 · F-PWA · Cabeceras de caché del front (sw.js, index.html y offline.html sin caché; /assets inmutable y 404 si no existe) y cámara permitida en el proxy.

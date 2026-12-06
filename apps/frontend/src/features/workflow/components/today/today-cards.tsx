@@ -22,6 +22,7 @@ import { useCheckInWorkOrder, useCheckOutWorkOrder } from '@/features/workOrders
 import {
   arrivalJobsSummary,
   deliveryInfo,
+  isDayOnlyArrival,
   vehicleSituation,
   vehicleTitle,
   type ArrivalItem,
@@ -188,15 +189,20 @@ export function ArrivalCard({
   }
 
   const arrival = item.arrival
+  const dayOnly = isDayOnlyArrival(item)
   const jobs = arrivalJobsSummary(arrival)
   return (
     <ClickableCard onOpen={() => onOpenAppointment(item)} label={`Ver cita de ${arrival.plate ?? arrival.title}`}>
       <div className="flex items-center justify-between gap-2 text-sm">
-        <span className={cn('inline-flex items-center gap-1 font-semibold tabular-nums', arrival.isLate && 'text-destructive')}>
+        <span className={cn('inline-flex items-center gap-1 font-semibold tabular-nums', !dayOnly && arrival.isLate && 'text-destructive')}>
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-          {arrival.startAt ? formatClock(arrival.startAt) : 'Sin hora'}
+          {!dayOnly && arrival.startAt ? formatClock(arrival.startAt) : 'Sin hora'}
         </span>
-        {arrival.isLate ? (
+        {dayOnly ? (
+          <span className="text-xs text-muted-foreground">
+            {arrival.mechanicName ? `${arrival.mechanicName} · ` : ''}Llega durante el día
+          </span>
+        ) : arrival.isLate ? (
           <span className="text-xs font-medium text-destructive">Llega tarde</span>
         ) : arrival.workOrderId ? (
           <span className="text-xs text-muted-foreground">Vuelve · OT abierta</span>

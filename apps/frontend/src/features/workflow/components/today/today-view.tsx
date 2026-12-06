@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import { Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/model/auth-store'
@@ -84,6 +85,7 @@ export function TodayView({
   onUnavailable?: () => void
 }) {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const role = user?.role
   const canPlan = canWriteSchedule(role)
   const canWork = canChangeWorkOrderStatus(role)
@@ -419,6 +421,8 @@ export function TodayView({
         onOpenAppointment={(item) => {
           const slot = slotById.get(item.arrival.slotIds[0])
           if (slot) setSelected(slot)
+          // Las visitas sin hora no están en la jornada: se abren desde la agenda de su día.
+          else navigate(`/schedule?appointmentId=${encodeURIComponent(item.arrival.appointmentId)}&date=${day.date}`)
         }}
         onPlanVehicle={planVehicle}
       />

@@ -30,6 +30,10 @@ services:
       # Búsqueda de matrícula (opcional): se leen del .env de la raíz, que no se versiona.
       PLATE_LOOKUP_PROVIDER: ${PLATE_LOOKUP_PROVIDER:-}
       PLATE_LOOKUP_API_KEY: ${PLATE_LOOKUP_API_KEY:-}
+      # Avisos push (opcional, las tres o ninguna): se leen del .env de la raíz. Claves con `pnpm push:vapid-keys`.
+      WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
+      WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}
+      WEB_PUSH_SUBJECT: ${WEB_PUSH_SUBJECT:-}
     depends_on:
       - postgres
 

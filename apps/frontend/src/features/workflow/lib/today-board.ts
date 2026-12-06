@@ -14,7 +14,14 @@ import {
  */
 
 export type ArrivalItem =
-  | { kind: 'appointment'; key: string; startAt: string | null; arrival: ShopDayArrival }
+  | {
+      kind: 'appointment'
+      key: string
+      startAt: string | null
+      arrival: ShopDayArrival
+      /** Cita de solo día: se espera en algún momento del día. Va agrupada arriba, como «Sin hora». */
+      dayOnly?: boolean
+    }
   /** OT con trabajo hoy y el coche todavía fuera del taller (sin cita pendiente). */
   | { kind: 'check-in'; key: string; startAt: string | null; vehicle: ShopDayVehicle }
 
@@ -35,14 +42,29 @@ function byTime(a: string | null, b: string | null) {
   return new Date(a).getTime() - new Date(b).getTime()
 }
 
+/** La llegada es de solo día. Nunca se deduce de `startAt`. */
+export function isDayOnlyArrival(item: ArrivalItem) {
+  return item.kind === 'appointment' && Boolean(item.dayOnly)
+}
+
 export function buildTodayBoard(day: ShopDay, now = new Date()): TodayBoardData {
-  const arrivalOrders = new Set(day.arrivals.map((arrival) => arrival.workOrderId).filter(Boolean))
-  const arrivals: ArrivalItem[] = day.arrivals.map((arrival) => ({
+  const withoutTime = day.arrivalsWithoutTime ?? []
+  // Las OT de las llegadas sin hora tampoco salen como «registrar entrada».
+  const arrivalOrders = new Set([...day.arrivals, ...withoutTime].map((arrival) => arrival.workOrderId).filter(Boolean))
+  const timed: ArrivalItem[] = day.arrivals.map((arrival) => ({
     kind: 'appointment',
     key: `appointment:${arrival.appointmentId}`,
     startAt: arrival.startAt,
     arrival,
   }))
+  const dayOnly: ArrivalItem[] = withoutTime.map((arrival) => ({
+    kind: 'appointment',
+    key: `appointment:${arrival.appointmentId}:sin-hora`,
+    startAt: null,
+    arrival,
+    dayOnly: true,
+  }))
+  const arrivals: ArrivalItem[] = [...timed]
   const onSite: ShopDayVehicle[] = []
   const ready: ShopDayVehicle[] = []
 
@@ -66,6 +88,8 @@ export function buildTodayBoard(day: ShopDay, now = new Date()): TodayBoardData 
   }
 
   arrivals.sort((a, b) => byTime(a.startAt, b.startAt))
+  // «Sin hora» arriba (como en la TV): hay que recibirlas en algún momento del día.
+  arrivals.unshift(...dayOnly)
   // Primero lo que pide atención; dentro, el orden de urgencia del servidor.
   const attention = new Map(onSite.map((vehicle) => [vehicle.workOrderId, vehicleSituation(vehicle, now).needsAttention]))
   onSite.sort((a, b) => Number(attention.get(b.workOrderId)) - Number(attention.get(a.workOrderId)))

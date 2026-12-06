@@ -1,17 +1,26 @@
+import { tvArrivalKey } from '@/features/tv/lib/tv-arrivals'
 import { TvPlate } from '@/features/tv/components/tv-plate'
 import type { ShopDayArrival } from '@/features/workflow/model/shop-day-types'
-import { formatClock, formatCountdown, formatDurationShort } from '@/shared/lib/date-time'
+import { formatClock, formatCountdown, formatDurationShort, isDayOnly } from '@/shared/lib/date-time'
 
 /** Una fila del tablero de llegadas (se usa también para medirlas). */
 export function TvArrivalRow({ arrival, now }: { arrival: ShopDayArrival; now: Date }) {
-  const late = arrival.isLate && arrival.startAt
+  const dayOnly = isDayOnly(arrival)
+  const late = !dayOnly && arrival.isLate && arrival.startAt
   const lateMinutes = late ? Math.round((now.getTime() - new Date(arrival.startAt!).getTime()) / 60_000) : 0
   const jobs = arrival.jobs.length ? arrival.jobs : [{ id: 'title', name: arrival.title, durationMinutes: 0 }]
   return (
     <div className="tv-arrivals__grid tv-arrival" data-late={late ? 'true' : 'false'}>
       <div>
-        <span className="tv-arrival__time">{arrival.startAt ? formatClock(arrival.startAt) : '—'}</span>
-        {arrival.startAt ? (
+        {dayOnly ? (
+          <>
+            <span className="tv-arrival__time tv-arrival__time--day-only">Sin hora</span>
+            <span className="tv-arrival__when">Durante el día</span>
+          </>
+        ) : (
+          <span className="tv-arrival__time">{arrival.startAt ? formatClock(arrival.startAt) : '—'}</span>
+        )}
+        {!dayOnly && arrival.startAt ? (
           <span className="tv-arrival__when">
             {late ? `Retraso ${formatDurationShort(lateMinutes)}` : formatCountdown(arrival.startAt, now)}
           </span>
@@ -74,7 +83,7 @@ export function TvArrivalsBoard({
       </h2>
       <TvArrivalsHead />
       {arrivals.map((arrival) => (
-        <TvArrivalRow key={arrival.appointmentId} arrival={arrival} now={now} />
+        <TvArrivalRow key={tvArrivalKey(arrival)} arrival={arrival} now={now} />
       ))}
     </section>
   )

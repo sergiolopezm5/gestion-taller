@@ -26,12 +26,24 @@ export type WorkflowColumn = {
   /** Columna oculta en el tablero. */
   isArchived: boolean
   mappedStatus: WorkOrderStatus
+  /** Minutos en el estado tras los que la OT se marca con alerta; null = sin aviso. */
+  alertAfterMinutes?: number | null
   count?: number
 }
 
 export type UpdateWorkflowColumnDto = {
   name?: string
   isArchived?: boolean
+  /** Null quita el aviso. Entre 5 y 86400. */
+  alertAfterMinutes?: number | null
+}
+
+export type WorkflowStatusAlert = {
+  overdue: boolean
+  minutesInStatus: number
+  /** Null si no hay límite, el estado es final o la OT está facturada. */
+  limitMinutes: number | null
+  overdueMinutes: number
 }
 
 export type WorkflowStaffRef = { id: string; name: string }
@@ -51,9 +63,12 @@ export type WorkflowCard = {
   customerContactName?: string | null
   customerContactPhone?: string | null
   vehiclePlateText?: string | null
+  vehicleBrandText?: string | null
+  vehicleModelText?: string | null
   createdAt: string
   updatedAt: string
   statusChangedAt: string
+  statusAlert?: WorkflowStatusAlert
   promisedAt: string | null
   checkedInAt: string | null
   checkedOutAt: string | null
@@ -68,8 +83,11 @@ export type WorkflowCard = {
   shelf: { code: string; kitStatus: 'PENDING' | 'PARTIAL' | 'READY'; needsReview: boolean } | null
   nextSlot?: {
     id: string
-    startAt: string
-    endAt: string
+    /** Null en una visita de solo día (usa `scheduledDate`). */
+    startAt: string | null
+    endAt: string | null
+    scheduledDate?: string | null
+    timing?: 'TIMED' | 'DAY_ONLY' | 'UNSCHEDULED'
     label: string
     mechanicName?: string | null
   } | null

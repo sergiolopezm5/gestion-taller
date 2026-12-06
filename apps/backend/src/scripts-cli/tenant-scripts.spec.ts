@@ -1,13 +1,16 @@
 import * as bcrypt from 'bcryptjs';
+import { Prisma } from '@prisma/client';
 import {
   ArgsError,
   generatePassword,
   MIN_PASSWORD_LENGTH,
+  parseAppKeyArgs,
   parseCreateTenantArgs,
   parseSetFeaturesArgs,
   validatePassword,
 } from '../../prisma/scripts/lib/args';
 import { main as createTenantMain } from '../../prisma/scripts/create-tenant';
+import { main as setAppKeyMain } from '../../prisma/scripts/set-tenant-app-key';
 import { main as setFeaturesMain } from '../../prisma/scripts/set-tenant-features';
 
 const mockDisconnect = jest.fn();
@@ -15,6 +18,7 @@ const mockCreateTenantWithOwner = jest.fn();
 const mockTenantFindUnique = jest.fn();
 const mockTenantFindMany = jest.fn();
 const mockSettingsUpsert = jest.fn();
+const mockBrandingUpsert = jest.fn();
 
 jest.mock('@prisma/client', () => ({
   ...jest.requireActual('@prisma/client'),
@@ -22,6 +26,7 @@ jest.mock('@prisma/client', () => ({
     $disconnect: mockDisconnect,
     tenant: { findUnique: mockTenantFindUnique, findMany: mockTenantFindMany },
     tenantSettings: { upsert: mockSettingsUpsert },
+    tenantBranding: { upsert: mockBrandingUpsert },
   })),
 }));
 jest.mock('../tenants/lib/create-tenant-with-owner', () => ({
@@ -322,5 +327,67 @@ describe('set-tenant-features main', () => {
       setFeaturesMain(['--tenant', 'x', '--voice-ai', 'on']),
     ).rejects.toThrow('No existe el tenant x');
     expect(mockSettingsUpsert).not.toHaveBeenCalled();
+  });
+});
+
+describe('parseAppKeyArgs', () => {
+  it('--rotate <tenantId>', () => {
+    expect(parseAppKeyArgs(['--rotate', ' t1 '])).toEqual({ tenantId: 't1' });
+  });
+
+  it('rechaza sin --rotate, sin valor y opciones desconocidas', () => {
+    expect(() => parseAppKeyArgs([])).toThrow('Falta --rotate');
+    expect(() => parseAppKeyArgs(['--rotate'])).toThrow('Falta el valor');
+    expect(() => parseAppKeyArgs(['--tenant', 't1'])).toThrow('desconocida');
+    expect(() => parseAppKeyArgs(['t1'])).toThrow('inesperado');
+  });
+});
+
+describe('set-tenant-app-key main', () => {
+  const p2002 = () =>
+    new Prisma.PrismaClientKnownRequestError('unique', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    mockTenantFindUnique.mockResolvedValue({ id: 't1', name: 'Taller Norte' });
+    mockBrandingUpsert.mockResolvedValue({ id: 'b1' });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('genera una clave de 24 caracteres base64url, hace upsert y avisa', async () => {
+    await setAppKeyMain(['--rotate', 't1']);
+    const args = mockBrandingUpsert.mock.calls[0][0];
+    expect(args.where).toEqual({ tenantId: 't1' });
+    expect(args.update.appKey).toMatch(/^[A-Za-z0-9_-]{24}$/);
+    expect(args.create).toEqual({ tenantId: 't1', appKey: args.update.appKey });
+    const out = (console.log as jest.Mock).mock.calls.flat().join('\n');
+    expect(out).toContain('pierden el icono');
+    expect(mockDisconnect).toHaveBeenCalled();
+  });
+
+  it('reintenta si la clave choca (P2002), hasta 3 veces', async () => {
+    mockBrandingUpsert
+      .mockRejectedValueOnce(p2002())
+      .mockResolvedValueOnce({ id: 'b1' });
+    await setAppKeyMain(['--rotate', 't1']);
+    expect(mockBrandingUpsert).toHaveBeenCalledTimes(2);
+
+    mockBrandingUpsert.mockReset().mockRejectedValue(p2002());
+    await expect(setAppKeyMain(['--rotate', 't1'])).rejects.toThrow(
+      'tras 3 intentos',
+    );
+    expect(mockBrandingUpsert).toHaveBeenCalledTimes(3);
+  });
+
+  it('tenant inexistente: error sin escribir', async () => {
+    mockTenantFindUnique.mockResolvedValue(null);
+    await expect(setAppKeyMain(['--rotate', 'x'])).rejects.toThrow(
+      'No existe el tenant x',
+    );
+    expect(mockBrandingUpsert).not.toHaveBeenCalled();
   });
 });

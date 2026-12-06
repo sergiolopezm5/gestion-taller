@@ -10,6 +10,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { DurationInput } from '@/shared/ui/duration-input'
+import { isFinalStatus } from '@/shared/lib/status-alert'
 import {
   useReorderWorkflowColumns,
   useUpdateWorkflowColumn,
@@ -25,7 +27,8 @@ import { cn } from '@/lib/utils'
 
 /**
  * Cada columna corresponde a un estado de la OT. Aquí solo se cambia el
- * nombre visible, el orden y si se muestra en el tablero.
+ * nombre visible, el orden, si se muestra en el tablero y el aviso por tiempo
+ * en el estado (solo estados no finales).
  */
 export function WorkflowColumnsDialog({
   open,
@@ -41,6 +44,8 @@ export function WorkflowColumnsDialog({
   // Borradores de nombre: solo mientras se edita un campo.
   const [names, setNames] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
+  // Cambia tras un error para que el campo de aviso vuelva al valor guardado.
+  const [resetKey, setResetKey] = useState(0)
   const ordered = [...columns].sort((a, b) => a.position - b.position)
 
   async function run(action: () => Promise<unknown>) {
@@ -49,6 +54,7 @@ export function WorkflowColumnsDialog({
       await action()
     } catch (nextError) {
       setError(getErrorMessage(nextError))
+      setResetKey((current) => current + 1)
     }
   }
 
@@ -61,6 +67,15 @@ export function WorkflowColumnsDialog({
     })
     if (!name || name === column.name) return
     void run(() => updateMutation.mutateAsync({ id: column.id, payload: { name } }))
+  }
+
+  function saveAlert(column: WorkflowColumn, minutes: number | null) {
+    if (minutes === null || minutes === (column.alertAfterMinutes ?? null)) return
+    void run(() => updateMutation.mutateAsync({ id: column.id, payload: { alertAfterMinutes: minutes } }))
+  }
+
+  function clearAlert(column: WorkflowColumn) {
+    void run(() => updateMutation.mutateAsync({ id: column.id, payload: { alertAfterMinutes: null } }))
   }
 
   function move(index: number, delta: -1 | 1) {
@@ -88,12 +103,13 @@ export function WorkflowColumnsDialog({
         <DialogHeader>
           <DialogTitle>Columnas del tablero</DialogTitle>
           <DialogDescription>
-            Cada columna es un estado de la orden. Puedes cambiar su nombre, su orden y ocultar las que no uses.
+            Cada columna es un estado de la orden. Puedes cambiar su nombre, su orden y ocultar las que no uses. También puedes avisar cuando una orden lleve demasiado tiempo en un estado.
           </DialogDescription>
         </DialogHeader>
         <ul className="divide-y px-4 py-2">
           {ordered.map((column, index) => (
-            <li key={column.id} className={cn('flex items-center gap-2 py-2', column.isArchived && 'opacity-60')}>
+            <li key={column.id} className={cn('space-y-2 py-2', column.isArchived && 'opacity-60')}>
+              <div className="flex items-center gap-2">
               <span
                 className={cn('h-2.5 w-2.5 shrink-0 rounded-full', TONE_CLASSES[WORK_ORDER_STATUS_TONES[column.mappedStatus]].dot)}
                 aria-hidden="true"
@@ -147,9 +163,38 @@ export function WorkflowColumnsDialog({
               >
                 {column.isArchived ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </Button>
+              </div>
+              {isFinalStatus(column.mappedStatus) ? null : (
+                <div className="flex flex-wrap items-center gap-2 pl-[1.125rem]">
+                  <span className="text-xs text-muted-foreground">Avisar tras</span>
+                  <DurationInput
+                    key={`${column.id}-${resetKey}`}
+                    variant="inline"
+                    dense
+                    label={`Avisar tras · ${column.name}`}
+                    value={column.alertAfterMinutes ?? null}
+                    disabled={busy}
+                    onCommit={(minutes) => saveAlert(column, minutes)}
+                  />
+                  {column.alertAfterMinutes ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => clearAlert(column)}
+                    >
+                      Quitar aviso
+                    </Button>
+                  ) : null}
+                </div>
+              )}
             </li>
           ))}
         </ul>
+        <p className="px-4 text-xs text-muted-foreground">
+          «Avisar tras» marca las órdenes que superan ese tiempo en el estado. Mínimo 5 minutos; los estados finales no tienen aviso.
+        </p>
         {error ? <p className="px-4 text-sm text-destructive" role="alert">{error}</p> : null}
         <DialogFooter>
           <Button type="button" onClick={() => onOpenChange(false)}>

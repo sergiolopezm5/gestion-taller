@@ -140,7 +140,7 @@ for p in / /login /clientes/1?x=1; do
 done
 check "HTTP /tv/abc llega al frontend" "FRONTEND /tv/abc" "$(hbody /tv/abc)"
 check "HTTP /assets/x.js llega al frontend" "FRONTEND /assets/x.js" "$(hbody /assets/x.js)"
-check "HTTP /vite.svg llega al frontend" "FRONTEND /vite.svg" "$(hbody /vite.svg)"
+check "HTTP /icons/default-32.png llega al frontend" "FRONTEND /icons/default-32.png" "$(hbody /icons/default-32.png)"
 check "HTTP GET /api/display/t/today llega al backend" "BACKEND /display/t/today 0 http" "$(hbody /api/display/t/today)"
 check "HEAD /tv/abc sin redirección" 200 "$(curl -s -I -o /dev/null -w '%{http_code}' "http://127.0.0.1:${http_port}/tv/abc")"
 check "POST /tv/abc redirige" 302 "$(curl -s -X POST -o /dev/null -w '%{http_code}' "http://127.0.0.1:${http_port}/tv/abc")"
@@ -189,6 +189,21 @@ for _ in $(seq 1 20); do
   sleep 1
 done
 check_contains "HSTS con max-age de la variable" "strict-transport-security: max-age=600" "$(scurl -k -D - -o /dev/null "$(surl /)")"
+stop_proxy
+
+echo "== internal con una IP fija en APP_DOMAIN (dedicada en LAN, sin SNI)"
+# Un cliente que entra por IP no manda SNI, y dentro de Docker Caddy ve la IP del contenedor, no
+# la de la LAN: sin `default_sni` no encontraba certificado y cortaba el handshake (T-0039).
+start_proxy internal-ip internal APP_DOMAIN=192.0.2.10
+code=""
+for _ in $(seq 1 20); do
+  code="$(curl -sk -o /dev/null -w '%{http_code}' "https://127.0.0.1:${https_port}/" || true)"
+  [ "$code" = "200" ] && break
+  sleep 1
+done
+check "HTTPS por IP sin SNI (-k) GET /" 200 "$code"
+check_contains "el certificado lleva la IP en el SAN" "IP Address:192.0.2.10" \
+  "$(echo | openssl s_client -connect "127.0.0.1:${https_port}" 2>/dev/null | openssl x509 -noout -text 2>/dev/null)"
 stop_proxy
 
 echo "== external"

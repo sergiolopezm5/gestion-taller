@@ -1,8 +1,8 @@
-import { Car, Clock, User } from 'lucide-react'
+import { Car, Clock, TimerOff, User } from 'lucide-react'
 import { AGENDA_EVENT_TYPE_LABELS } from '@/features/agenda/model/labels'
 import type { UnifiedAgendaItem } from '@/features/agenda/model/types'
-import { itemKind, type AgendaItemKind } from '@/features/schedule/lib/agenda-items'
-import { formatClock } from '@/shared/lib/date-time'
+import { isDayOnlyItem, itemKind, type AgendaItemKind } from '@/features/schedule/lib/agenda-items'
+import { formatClock, formatDurationShort } from '@/shared/lib/date-time'
 import { cn } from '@/lib/utils'
 
 const KIND_DOT: Record<AgendaItemKind, string> = {
@@ -27,6 +27,7 @@ export function MobileAgendaEventCard({
 }) {
   const kind = itemKind(item)
   const slot = item.kind === 'SLOT' ? item.slot : null
+  const dayOnly = isDayOnlyItem(item)
   const title = slot ? (slot.appointment?.title ?? slot.label) : item.title
   const who =
     item.kind === 'AGENDA_EVENT'
@@ -43,8 +44,17 @@ export function MobileAgendaEventCard({
       )}
     >
       <div className="flex w-11 shrink-0 flex-col items-center gap-0.5 pt-0.5">
-        <Clock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-        {item.allDay ? (
+        {dayOnly ? (
+          <TimerOff className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+        ) : (
+          <Clock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+        )}
+        {dayOnly && slot ? (
+          <>
+            <span className="text-center text-xs font-semibold leading-tight">Sin hora</span>
+            <span className="text-xs tabular-nums text-muted-foreground">{formatDurationShort(slot.durationMinutes)}</span>
+          </>
+        ) : item.allDay ? (
           <span className="text-center text-[11px] font-semibold leading-tight">Todo el día</span>
         ) : (
           <>

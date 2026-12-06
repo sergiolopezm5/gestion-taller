@@ -3,8 +3,9 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, PushKind } from '@prisma/client';
 import { normalizeTags } from '../common/utils/tags.util';
 import { decimalMinZero, requireDecimal, toDecimal } from '../common/utils/decimal.util';
 import {
@@ -13,6 +14,7 @@ import {
 } from '../inventory/lib/inventory-stock.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
+import { PushService } from '../push/push.service';
 import { WorkOrderTagColorKey } from '../work-orders/dto/update-work-order-tags.dto';
 import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
 import { assertWorkOrderEditable } from '../work-orders/lib/work-order-edit-guard';
@@ -31,7 +33,25 @@ export class WorkOrderServicesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly workOrderTimeMetrics: WorkOrderTimeMetricsService,
+    // Opcional: los specs que construyen el servicio a mano no lo pasan (sin él no hay avisos).
+    @Optional() private readonly push?: PushService,
   ) {}
+
+  /** Aviso al mecánico al que se asigna una mano de obra (solo si cambia y no es null). */
+  private notifyLaborAssignment(
+    tenantId: string,
+    workOrderId: string,
+    before: string | null,
+    after: string | null | undefined,
+  ) {
+    if (!after || after === before) return;
+    this.push?.enqueue({
+      tenantId,
+      kind: PushKind.MECHANIC_ASSIGNMENT,
+      recipientUserIds: [after],
+      target: { workOrderId },
+    });
+  }
 
   async listServices(tenantId: string, workOrderId: string) {
     await this.ensureWorkOrderExists(tenantId, workOrderId);
@@ -535,6 +555,7 @@ export class WorkOrderServicesService {
         include: this.laborInclude(),
       });
     }).then(async (labor) => {
+      this.notifyLaborAssignment(tenantId, workOrderId, null, labor.mechanicId);
       await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId);
       return labor;
     });
@@ -654,6 +675,13 @@ export class WorkOrderServicesService {
       },
     });
 
+    if (dto.mechanicId !== undefined)
+      this.notifyLaborAssignment(
+        tenantId,
+        workOrderId,
+        currentLabor.mechanicId,
+        dto.mechanicId || null,
+      );
     await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId);
 
     return this.prisma.workOrderServiceLabor.findFirst({
@@ -826,6 +854,7 @@ export class WorkOrderServicesService {
       select: {
         id: true,
         serviceId: true,
+        mechanicId: true,
         position: true,
         tags: true,
         tagColors: true,

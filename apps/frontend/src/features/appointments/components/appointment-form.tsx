@@ -5,12 +5,12 @@ import { Label } from '@/components/ui/label'
 import { FormModal } from '@/shared/ui/form-modal'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { AppointmentCustomerPicker } from '@/features/appointments/components/appointment-customer-picker'
-import { AppointmentVehiclePicker } from '@/features/appointments/components/appointment-vehicle-picker'
+import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
 import { buildAppointmentTitle, sumAppointmentJobMinutes } from '@/features/appointments/lib/appointment-display'
 import { VisitsEditor } from '@/features/planning/components/visits-editor'
 import { useVisitConflicts } from '@/features/planning/hooks/use-visit-conflicts'
 import {
-  isVisitDated,
+  isVisitPlaced,
   newVisit,
   sortVisits,
   validateVisits,
@@ -45,12 +45,13 @@ function diffMinutes(start: string, end: string) {
 }
 
 /** Primera visita de una cita nueva (fecha/hora del hueco elegido en el calendario). */
-function initialCreateVisits(defaultStartLocal?: string, defaultEndLocal?: string): VisitDraft[] {
+function initialCreateVisits(defaultStartLocal?: string, defaultEndLocal?: string, defaultDayOnly = false): VisitDraft[] {
   return [
     newVisit({
       label: '',
       date: defaultStartLocal ? defaultStartLocal.slice(0, 10) : '',
-      time: defaultStartLocal && defaultStartLocal.length >= 16 ? defaultStartLocal.slice(11, 16) : '',
+      time: !defaultDayOnly && defaultStartLocal && defaultStartLocal.length >= 16 ? defaultStartLocal.slice(11, 16) : '',
+      dayOnly: defaultDayOnly,
       durationMinutes: defaultStartLocal && defaultEndLocal ? diffMinutes(defaultStartLocal, defaultEndLocal) : 60,
       durationTouched: false,
     }),
@@ -70,6 +71,7 @@ export function AppointmentForm({
   initialAppointment,
   defaultStartLocal,
   defaultEndLocal,
+  defaultDayOnly = false,
   defaultTitle,
   defaultNotes,
   customers,
@@ -84,6 +86,8 @@ export function AppointmentForm({
   initialAppointment?: Appointment
   defaultStartLocal?: string
   defaultEndLocal?: string
+  /** Abre la primera visita como «Sin hora» (solo el día de `defaultStartLocal`). */
+  defaultDayOnly?: boolean
   defaultTitle?: string
   defaultNotes?: string
   customers: Customer[]
@@ -94,13 +98,15 @@ export function AppointmentForm({
   /** Visita que se pulsó para editar: queda activa y visible al abrir. */
   focusSlotId?: string | null
 }) {
-  const [visits, setVisits] = useState<VisitDraft[]>(() => initialCreateVisits(defaultStartLocal, defaultEndLocal))
+  const [visits, setVisits] = useState<VisitDraft[]>(() => initialCreateVisits(defaultStartLocal, defaultEndLocal, defaultDayOnly))
   const [jobs, setJobs] = useState<PlannedServiceDraft[]>([createPlannedServiceDraft()])
   const [customerId, setCustomerId] = useState('')
   const [vehicleId, setVehicleId] = useState('')
   const [customerContactName, setCustomerContactName] = useState('')
   const [customerContactPhone, setCustomerContactPhone] = useState('')
   const [vehiclePlateText, setVehiclePlateText] = useState('')
+  const [vehicleBrandText, setVehicleBrandText] = useState('')
+  const [vehicleModelText, setVehicleModelText] = useState('')
   const [notes, setNotes] = useState('')
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false)
 
@@ -146,6 +152,8 @@ export function AppointmentForm({
       setCustomerContactName(initialAppointment.customerContactName ?? '')
       setCustomerContactPhone(initialAppointment.customerContactPhone ?? '')
       setVehiclePlateText(initialAppointment.vehiclePlateText ?? '')
+      setVehicleBrandText(initialAppointment.vehicleBrandText ?? '')
+      setVehicleModelText(initialAppointment.vehicleModelText ?? '')
       setNotes(initialAppointment.notes ?? '')
       setHasAttemptedSubmit(false)
       return
@@ -154,17 +162,19 @@ export function AppointmentForm({
     if (mode === 'create') {
       const defaultDuration =
         defaultStartLocal && defaultEndLocal ? diffMinutes(defaultStartLocal, defaultEndLocal) : 60
-      setVisits(initialCreateVisits(defaultStartLocal, defaultEndLocal))
+      setVisits(initialCreateVisits(defaultStartLocal, defaultEndLocal, defaultDayOnly))
       setJobs([createPlannedServiceDraft({ name: defaultTitle ?? '', durationMinutes: defaultDuration })])
       setCustomerId('')
       setVehicleId('')
       setCustomerContactName('')
       setCustomerContactPhone('')
       setVehiclePlateText('')
+      setVehicleBrandText('')
+      setVehicleModelText('')
       setNotes(defaultNotes ?? '')
       setHasAttemptedSubmit(false)
     }
-  }, [mode, initialAppointment, defaultStartLocal, defaultEndLocal, defaultTitle, defaultNotes])
+  }, [mode, initialAppointment, defaultStartLocal, defaultEndLocal, defaultDayOnly, defaultTitle, defaultNotes])
 
   const allCustomers = useMemo(
     () => mergeUniqueById(customers, createdCustomers),
@@ -253,7 +263,9 @@ export function AppointmentForm({
     if (!nextVehicleId) return
     const selected = allVehicles.find((vehicle) => vehicle.id === nextVehicleId)
     if (selected) {
-      setVehiclePlateText(selected.plate)
+      setVehiclePlateText('')
+      setVehicleBrandText('')
+      setVehicleModelText('')
       setCustomerId(selected.customerId)
       setCustomerContactName('')
       setCustomerContactPhone('')
@@ -320,7 +332,14 @@ export function AppointmentForm({
             vehicleId: vehicleId || null,
             customerContactName: customerContactName.trim() || null,
             customerContactPhone: customerContactPhone.trim() || null,
-            vehiclePlateText: vehiclePlateText.trim().toUpperCase() || null,
+            // Con vehículo definitivo no se envían los datos temporales (el servidor los limpia).
+            ...(vehicleId
+              ? {}
+              : {
+                  vehiclePlateText: vehiclePlateText.trim().toUpperCase() || null,
+                  vehicleBrandText: vehicleBrandText.trim() || null,
+                  vehicleModelText: vehicleModelText.trim() || null,
+                }),
             notes: notes.trim() || null,
             jobs: normalizedJobs,
           }
@@ -331,9 +350,9 @@ export function AppointmentForm({
             onSubmit({ ...header, slots })
             return
           }
-          // La primera visita con fecha es la de llegada del vehículo.
+          // La primera visita con fecha (con hora o solo de día) es la de llegada del vehículo.
           const ordered = slots
-            .map((slot, index) => ({ slot, dated: isVisitDated(effectiveVisits[index]) }))
+            .map((slot, index) => ({ slot, dated: isVisitPlaced(effectiveVisits[index]) }))
             .sort((a, b) => Number(b.dated) - Number(a.dated))
             .map(({ slot }) => slot)
           onSubmit({ ...header, slots: ordered })
@@ -353,12 +372,18 @@ export function AppointmentForm({
                   {validationErrors.vehicle}
                 </p>
               ) : null}
-              <AppointmentVehiclePicker
+              <VehiclePicker
                 vehicles={filteredVehicles}
-                vehicleId={vehicleId}
+                vehicleId={vehicleId || null}
                 temporaryPlate={vehiclePlateText}
+                temporaryBrand={vehicleBrandText}
+                temporaryModel={vehicleModelText}
+                placeholder="Seleccionar vehículo"
+                clearOptionLabel="Vehículo temporal"
                 onSelectVehicle={handleVehicleSelect}
                 onTemporaryPlateChange={setVehiclePlateText}
+                onTemporaryBrandChange={setVehicleBrandText}
+                onTemporaryModelChange={setVehicleModelText}
                 onCreateNew={openCreateVehicleFlow}
                 invalid={Boolean(hasAttemptedSubmit && validationErrors.vehicle)}
                 ariaDescribedBy={
@@ -512,7 +537,9 @@ export function AppointmentForm({
               prev.some((item) => item.id === createdVehicle.id) ? prev : [...prev, createdVehicle],
             )
             setVehicleId(createdVehicle.id)
-            setVehiclePlateText(createdVehicle.plate)
+            setVehiclePlateText('')
+            setVehicleBrandText('')
+            setVehicleModelText('')
             if (!customerId) {
               setCustomerId(createdVehicle.customerId)
             }

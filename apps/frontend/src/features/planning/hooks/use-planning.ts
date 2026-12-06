@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { getAppointmentRequest } from '@/features/appointments/api/appointments-api'
 import { sortVisits } from '@/features/planning/lib/visits'
 import {
+  autoPlaceWorkSlotRequest,
   createBayRequest,
   createWorkSlotRequest,
   deleteWorkSlotRequest,
@@ -154,6 +155,10 @@ export function useUpdateWorkSlot() {
     mutationFn: ({ id, payload }: { id: string; payload: UpdateWorkSlotDto }) => updateWorkSlotRequest(id, payload),
     onSuccess: invalidatePlanning,
   })
+}
+
+export function useAutoPlaceWorkSlot() {
+  return useMutation({ mutationFn: (id: string) => autoPlaceWorkSlotRequest(id), onSuccess: invalidatePlanning })
 }
 
 export function useUnscheduleWorkSlot() {

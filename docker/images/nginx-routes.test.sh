@@ -49,6 +49,22 @@ check "/api/healthcheck (prefijo distinto) llega al backend" "BACKEND /healthche
 check "/api/internals (prefijo distinto) llega al backend" "BACKEND /internals 0" "$(body /api/internals)"
 check "/api redirige" 301 "$(code /api)"
 
+# Caché del front (T-0036). sw.js y offline.html los añade el build del front: solo se comprueban si existen.
+cache() { curl -s --path-as-is -o /dev/null -D - "http://127.0.0.1:${port}$1" | tr -d '\r' | awk -F': ' 'tolower($1)=="cache-control"{print $2}'; }
+check "Cache-Control de / " "no-cache" "$(cache /)"
+check "Cache-Control de /index.html" "no-cache" "$(cache /index.html)"
+check "Cache-Control del fallback /clientes/123" "no-cache" "$(cache /clientes/123)"
+for f in /sw.js /offline.html; do
+  if [ "$(code "$f")" = 200 ]; then check "Cache-Control de $f" "no-cache" "$(cache "$f")"; else echo "SKIP $f (no está en la imagen)"; fi
+done
+asset="$(docker exec "$fe" sh -c 'ls /usr/share/nginx/html/assets 2>/dev/null | head -n1' || true)"
+if [ -n "$asset" ]; then
+  check "/assets/$asset inmutable" "public, max-age=31536000, immutable" "$(cache "/assets/$asset")"
+else echo "SKIP /assets/* existente (la imagen no trae assets)"; fi
+check "/assets/inexistente-abc.js -> 404" 404 "$(code /assets/inexistente-abc.js)"
+check "/assets/inexistente-abc.js no devuelve index.html" "" "$(body /assets/inexistente-abc.js | grep -o '<div id="root"' || true)"
+check "/assets/ -> 404" 404 "$(code /assets/)"
+
 head -c $((17 * 1024 * 1024)) /dev/zero > "$tmp/big.bin"
 big="$(curl -s -o /dev/null -w '%{http_code}' -X POST --data-binary @"$tmp/big.bin" -H 'Content-Type: application/json' "http://127.0.0.1:${port}/api/auth/login")"
 check "cuerpo 17 MB" 413 "$big"

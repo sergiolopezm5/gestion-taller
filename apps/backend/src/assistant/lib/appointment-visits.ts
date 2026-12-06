@@ -1,13 +1,19 @@
+import { pickWindowVisit } from '../../work-slots/appointment-window';
+import { dbToDateOnly } from '../../common/time/zoned-time';
+
 /**
  * Visitas (`WorkSlot`) de una cita para las acciones del asistente (T-0024). Sin Prisma.
  * La visita principal es la que usa la agenda para la fecha de la cita (`syncAppointmentWindow`):
- * la primera con fecha que no está cancelada, por `startAt`; si ninguna tiene fecha, la primera.
+ * la primera con fecha (con hora o de día sin hora) que no está cancelada; si ninguna tiene fecha,
+ * la primera.
  */
 export interface VisitSlot {
   id: string;
   label: string;
   startAt: Date | null;
   endAt: Date | null;
+  /** Día de una visita sin hora (`@db.Date`); nunca junto a `startAt`. */
+  scheduledDate: Date | null;
   durationMinutes: number;
   mechanicId: string | null;
   bayId: string | null;
@@ -21,6 +27,8 @@ export interface VisitView {
   label: string;
   startAt: string | null;
   endAt: string | null;
+  /** `AAAA-MM-DD` si la visita es de día sin hora. */
+  scheduledDate: string | null;
   durationMinutes: number;
   mechanicId: string | null;
   bayId: string | null;
@@ -28,17 +36,37 @@ export interface VisitView {
   status: string;
 }
 
-/** Visitas no canceladas: las que tienen fecha primero (por `startAt`) y después las demás. */
-export function activeVisits<T extends VisitSlot>(slots: T[]): T[] {
+/** Visita de día sin hora (no confundir con el backlog `UNSCHEDULED`, que no tiene día). */
+export const isDayOnlyVisit = (slot: {
+  startAt: Date | null;
+  scheduledDate: Date | null;
+}) => !slot.startAt && !!slot.scheduledDate;
+
+/**
+ * Visitas no canceladas en el orden de la agenda (`pickWindowVisit`): por día y, en el mismo día,
+ * la que tiene hora antes. Las que no tienen fecha (backlog) van al final.
+ */
+export function activeVisits<T extends VisitSlot>(
+  slots: T[],
+  timeZone: string,
+): T[] {
   const live = slots.filter((s) => s.status !== 'CANCELLED');
-  const dated = live
-    .filter((s) => s.startAt)
-    .sort((a, b) => a.startAt!.getTime() - b.startAt!.getTime());
-  return [...dated, ...live.filter((s) => !s.startAt)];
+  let rest = live.filter((s) => s.startAt || s.scheduledDate);
+  const ordered: T[] = [];
+  while (rest.length > 0) {
+    const next = pickWindowVisit(rest, timeZone);
+    if (!next) break;
+    ordered.push(next);
+    rest = rest.filter((s) => s !== next);
+  }
+  return [...ordered, ...live.filter((s) => !s.startAt && !s.scheduledDate)];
 }
 
-export function mainVisit<T extends VisitSlot>(slots: T[]): T | null {
-  return activeVisits(slots)[0] ?? null;
+export function mainVisit<T extends VisitSlot>(
+  slots: T[],
+  timeZone: string,
+): T | null {
+  return activeVisits(slots, timeZone)[0] ?? null;
 }
 
 export function visitView(slot: VisitSlot): VisitView {
@@ -47,6 +75,7 @@ export function visitView(slot: VisitSlot): VisitView {
     label: slot.label,
     startAt: slot.startAt ? slot.startAt.toISOString() : null,
     endAt: slot.endAt ? slot.endAt.toISOString() : null,
+    scheduledDate: slot.scheduledDate ? dbToDateOnly(slot.scheduledDate) : null,
     durationMinutes: slot.durationMinutes,
     mechanicId: slot.mechanicId,
     bayId: slot.bayId,

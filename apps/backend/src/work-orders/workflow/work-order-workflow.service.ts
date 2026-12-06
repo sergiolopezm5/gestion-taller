@@ -20,6 +20,7 @@ import {
   WORK_ORDER_PRIORITY_RANK,
   WORK_ORDER_STATUS_ORDER,
 } from '../lib/work-order-status';
+import { canHaveStatusAlert, computeStatusAlert } from '../lib/status-alert';
 import { WorkOrderStatusService } from '../work-order-status.service';
 import { ListWorkflowBoardQueryDto } from './dto/list-workflow-board-query.dto';
 import { MoveWorkOrderWorkflowDto } from './dto/move-work-order-workflow.dto';
@@ -63,15 +64,21 @@ const BOARD_INCLUDE = {
   workSlots: {
     where: {
       status: { in: [WorkSlotStatus.PLANNED, WorkSlotStatus.IN_PROGRESS] },
-      startAt: { not: null },
+      // Con hora o de solo día (las sin fecha no son "próxima visita").
+      OR: [{ startAt: { not: null } }, { scheduledDate: { not: null } }],
     },
-    orderBy: { startAt: 'asc' },
-    take: 1,
+    orderBy: [
+      { startAt: { sort: 'asc' as const, nulls: 'last' as const } },
+      { scheduledDate: 'asc' as const },
+    ],
+    // Se leen unas pocas y se elige la más próxima (las de solo día no tienen hora para ordenar en SQL).
+    take: 10,
     select: {
       id: true,
       label: true,
       startAt: true,
       endAt: true,
+      scheduledDate: true,
       mechanic: { select: { displayName: true, email: true } },
     },
   },
@@ -132,6 +139,7 @@ export class WorkOrderWorkflowService {
       position: column.position,
       isArchived: column.isArchived,
       mappedStatus: column.mappedStatus,
+      alertAfterMinutes: column.alertAfterMinutes,
       count: countByStatus.get(column.mappedStatus) ?? 0,
     }));
   }
@@ -143,7 +151,7 @@ export class WorkOrderWorkflowService {
   ) {
     const current = await this.prisma.workOrderColumn.findFirst({
       where: TenantPrisma.where(tenantId, { id }),
-      select: { id: true },
+      select: { id: true, mappedStatus: true },
     });
     if (!current) throw new NotFoundException('Columna no encontrada');
 
@@ -154,6 +162,17 @@ export class WorkOrderWorkflowService {
       data.name = name;
     }
     if (dto.isArchived !== undefined) data.isArchived = dto.isArchived;
+    if (dto.alertAfterMinutes !== undefined) {
+      if (
+        dto.alertAfterMinutes !== null &&
+        !canHaveStatusAlert(current.mappedStatus)
+      ) {
+        throw new BadRequestException(
+          'Los estados finales no admiten aviso por tiempo',
+        );
+      }
+      data.alertAfterMinutes = dto.alertAfterMinutes;
+    }
 
     return this.prisma.workOrderColumn.update({ where: { id }, data });
   }
@@ -197,8 +216,12 @@ export class WorkOrderWorkflowService {
         position: true,
         isArchived: true,
         mappedStatus: true,
+        alertAfterMinutes: true,
       },
     });
+    const limitsByStatus = new Map<WorkOrderStatus, number | null>(
+      columns.map((c) => [c.mappedStatus, c.alertAfterMinutes]),
+    );
 
     const now = new Date();
     const settings = await this.prisma.tenantSettings.findUnique({
@@ -228,6 +251,8 @@ export class WorkOrderWorkflowService {
           { customerContactName: { contains: search, mode: 'insensitive' } },
           { customerContactPhone: { contains: search, mode: 'insensitive' } },
           { vehiclePlateText: { contains: search, mode: 'insensitive' } },
+          { vehicleBrandText: { contains: search, mode: 'insensitive' } },
+          { vehicleModelText: { contains: search, mode: 'insensitive' } },
           { customer: { is: { name: { contains: search, mode: 'insensitive' } } } },
           { customer: { is: { phone: { contains: search, mode: 'insensitive' } } } },
           { vehicle: { is: { plate: { contains: search, mode: 'insensitive' } } } },
@@ -278,7 +303,7 @@ export class WorkOrderWorkflowService {
     });
 
     const cards = workOrders
-      .map((order) => this.toCard(order, statusColumns, now))
+      .map((order) => this.toCard(order, statusColumns, now, limitsByStatus))
       .sort(compareCards);
 
     const cardsByColumn: Record<string, WorkflowCard[]> = {};
@@ -336,6 +361,7 @@ export class WorkOrderWorkflowService {
     order: BoardWorkOrder,
     statusColumns: Map<WorkOrderStatus, string>,
     now: Date,
+    limitsByStatus?: Map<WorkOrderStatus, number | null>,
   ) {
     const labors = order.workOrderServiceLabors.filter(
       (labor) => labor.status !== WorkOrderServiceLaborStatus.CANCELLED,
@@ -359,7 +385,12 @@ export class WorkOrderWorkflowService {
       userName: userLabel(entry.user),
     }));
     const staging = order.stagingAssignments[0] ?? null;
-    const nextSlot = order.workSlots[0] ?? null;
+    const slotWhen = (slot: (typeof order.workSlots)[number]) =>
+      slot.startAt?.getTime() ??
+      slot.scheduledDate?.getTime() ??
+      Number.POSITIVE_INFINITY;
+    const nextSlot =
+      [...order.workSlots].sort((a, b) => slotWhen(a) - slotWhen(b))[0] ?? null;
     const isFinished = FINISHED_WORK_ORDER_STATUSES.includes(order.status);
 
     return {
@@ -377,9 +408,16 @@ export class WorkOrderWorkflowService {
       customerContactName: order.customerContactName,
       customerContactPhone: order.customerContactPhone,
       vehiclePlateText: order.vehiclePlateText,
+      vehicleBrandText: order.vehicleBrandText,
+      vehicleModelText: order.vehicleModelText,
       createdAt: order.createdAt,
       updatedAt: order.updatedAt,
       statusChangedAt: order.statusChangedAt,
+      statusAlert: computeStatusAlert(
+        order,
+        limitsByStatus?.get(order.status),
+        now,
+      ),
       promisedAt: order.promisedAt,
       checkedInAt: order.checkedInAt,
       checkedOutAt: order.checkedOutAt,
@@ -403,7 +441,13 @@ export class WorkOrderWorkflowService {
             label: nextSlot.label,
             startAt: nextSlot.startAt,
             endAt: nextSlot.endAt,
-            mechanicName: nextSlot.mechanic ? userLabel(nextSlot.mechanic) : null,
+            /** Solo día ('AAAA-MM-DD') cuando la visita no tiene hora. */
+            scheduledDate: nextSlot.scheduledDate
+              ? nextSlot.scheduledDate.toISOString().slice(0, 10)
+              : null,
+            mechanicName: nextSlot.mechanic
+              ? userLabel(nextSlot.mechanic)
+              : null,
           }
         : null,
       shelf: staging
@@ -438,14 +482,23 @@ type CardSortable = {
   promisedAt: Date | null;
   statusChangedAt: Date;
   status: WorkOrderStatus;
+  statusAlert?: { overdue: boolean; overdueMinutes: number };
 };
 
-/** Prioridad → fecha prometida más cercana → más tiempo en el estado. */
+/** Estado → alerta por tiempo (la más pasada primero) → prioridad → fecha prometida más cercana → más tiempo en el estado. */
 export function compareCards(a: CardSortable, b: CardSortable) {
   const byStatus =
     WORK_ORDER_STATUS_ORDER.indexOf(a.status) -
     WORK_ORDER_STATUS_ORDER.indexOf(b.status);
   if (byStatus !== 0) return byStatus;
+  const aOver = a.statusAlert?.overdue ? 1 : 0;
+  const bOver = b.statusAlert?.overdue ? 1 : 0;
+  if (aOver !== bOver) return bOver - aOver;
+  if (aOver && bOver) {
+    const byOverdue =
+      (b.statusAlert?.overdueMinutes ?? 0) - (a.statusAlert?.overdueMinutes ?? 0);
+    if (byOverdue !== 0) return byOverdue;
+  }
   const byPriority =
     WORK_ORDER_PRIORITY_RANK[b.priority] - WORK_ORDER_PRIORITY_RANK[a.priority];
   if (byPriority !== 0) return byPriority;

@@ -1,5 +1,5 @@
 import type { SlotSyncItem, WorkSlot, WorkSlotStatus } from '@/features/planning/model/types'
-import { formatClock, formatRelativeDay } from '@/shared/lib/date-time'
+import { formatSlotWhen, isDayOnly, parseLocalDate } from '@/shared/lib/date-time'
 
 /** Una visita (slot de trabajo) mientras se edita en un formulario. */
 export type VisitDraft = {
@@ -14,8 +14,10 @@ export type VisitDraft = {
   requiresBay: boolean
   /** YYYY-MM-DD (vacío = sin fecha). */
   date: string
-  /** HH:mm (vacío = sin hora). */
+  /** HH:mm (vacío = sin hora). Con `dayOnly` siempre vacío. */
   time: string
+  /** Cita de solo día: lleva `date` pero no hora (se manda como `scheduledDate`). */
+  dayOnly?: boolean
   mechanicId: string | null
   bayId: string | null
   status?: WorkSlotStatus
@@ -54,6 +56,7 @@ export function newVisit(partial: Partial<VisitDraft> = {}): VisitDraft {
 }
 
 export function visitFromSlot(slot: WorkSlot): VisitDraft {
+  const dayOnlyParts = isDayOnly(slot) && slot.scheduledDate ? { date: slot.scheduledDate, time: '', dayOnly: true } : null
   return {
     key: slot.id,
     id: slot.id,
@@ -61,7 +64,7 @@ export function visitFromSlot(slot: WorkSlot): VisitDraft {
     durationMinutes: slot.durationMinutes,
     durationTouched: true,
     requiresBay: slot.requiresBay,
-    ...localDateTimeParts(slot.startAt),
+    ...(dayOnlyParts ?? localDateTimeParts(slot.startAt)),
     mechanicId: slot.mechanic?.id ?? null,
     bayId: slot.bay?.id ?? null,
     status: slot.status,
@@ -74,8 +77,19 @@ export function isVisitLocked(visit: Pick<VisitDraft, 'status'>) {
   return visit.status === 'IN_PROGRESS' || visit.status === 'DONE'
 }
 
-export function isVisitDated(visit: Pick<VisitDraft, 'date' | 'time'>) {
-  return Boolean(visit.date && visit.time)
+/** Visita con día y hora (la única que se comprueba contra la agenda). */
+export function isVisitDated(visit: Pick<VisitDraft, 'date' | 'time' | 'dayOnly'>) {
+  return !visit.dayOnly && Boolean(visit.date && visit.time)
+}
+
+/** Visita con día de solo día. */
+export function isVisitDayOnly(visit: Pick<VisitDraft, 'date' | 'dayOnly'>) {
+  return Boolean(visit.dayOnly && visit.date)
+}
+
+/** Visita colocada en la agenda: con hora o solo con día. */
+export function isVisitPlaced(visit: Pick<VisitDraft, 'date' | 'time' | 'dayOnly'>) {
+  return isVisitDated(visit) || isVisitDayOnly(visit)
 }
 
 /** Instante ISO (UTC) de la fecha y hora locales de la visita. */
@@ -85,15 +99,20 @@ export function visitStartIso(visit: Pick<VisitDraft, 'date' | 'time'>) {
   return Number.isNaN(date.getTime()) ? null : date.toISOString()
 }
 
+/**
+ * Visita para guardar. Sin hora: `scheduledDate` y nada de `startAt`, `autoPlace` ni `bayId`
+ * (el backend rechaza el elevador en una visita de solo día).
+ */
 export function visitToSyncItem(visit: VisitDraft, fallbackLabel = 'Trabajo'): SlotSyncItem {
+  const dayOnly = isVisitDayOnly(visit)
   return {
     ...(visit.id ? { id: visit.id } : {}),
     label: visit.label.trim() || fallbackLabel,
     durationMinutes: Math.max(5, Math.round(visit.durationMinutes)),
     requiresBay: visit.requiresBay,
-    startAt: visitStartIso(visit),
+    ...(dayOnly ? { scheduledDate: visit.date } : { startAt: visitStartIso(visit) }),
     mechanicId: visit.mechanicId,
-    bayId: visit.bayId,
+    ...(dayOnly ? {} : { bayId: visit.bayId }),
     ...(visit.notes !== undefined ? { notes: visit.notes } : {}),
   }
 }
@@ -103,11 +122,12 @@ export function validateVisits(visits: VisitDraft[], options: { requireDated?: b
   const errors: Record<string, string> = {}
   for (const visit of visits) {
     if (visit.durationMinutes < 5) errors[visit.key] = 'La duración mínima es de 5 minutos.'
-    else if (visit.date && !visit.time) errors[visit.key] = 'Elige la hora o pulsa un hueco libre en la agenda del día.'
-    else if (!visit.date && visit.time) errors[visit.key] = 'Falta la fecha.'
+    else if (visit.dayOnly && !visit.date) errors[visit.key] = 'Elige el día de la cita sin hora.'
+    else if (!visit.dayOnly && visit.date && !visit.time) errors[visit.key] = 'Elige la hora o pulsa un hueco libre en la agenda del día.'
+    else if (!visit.dayOnly && !visit.date && visit.time) errors[visit.key] = 'Falta la fecha.'
   }
-  if (options.requireDated && visits.length > 0 && !visits.some((visit) => isVisitDated(visit) || isVisitLocked(visit))) {
-    errors[visits[0].key] = errors[visits[0].key] ?? 'Indica el día y la hora de la primera visita (o pulsa un hueco libre).'
+  if (options.requireDated && visits.length > 0 && !visits.some((visit) => isVisitPlaced(visit) || isVisitLocked(visit))) {
+    errors[visits[0].key] = errors[visits[0].key] ?? 'Indica el día y la hora de la primera visita (o márcala «Sin hora» y elige solo el día).'
   }
   return errors
 }
@@ -127,20 +147,23 @@ export function splitVisit(visit: VisitDraft, maxMinutes: number): VisitDraft[] 
       durationTouched: true,
       date: index === 0 ? visit.date : '',
       time: index === 0 ? visit.time : '',
+      dayOnly: index === 0 ? visit.dayOnly : false,
     }),
   )
 }
 
-/** "jue 13 nov · 10:00–12:00" o "Sin fecha". */
-export function formatVisitWhen(slot: Pick<WorkSlot, 'startAt' | 'endAt'>) {
-  if (!slot.startAt) return 'Sin fecha'
-  const range = slot.endAt ? `${formatClock(slot.startAt)}–${formatClock(slot.endAt)}` : formatClock(slot.startAt)
-  return `${formatRelativeDay(slot.startAt)} · ${range}`
+/** "jue 13 nov · 10:00–12:00", "jue 13 nov · sin hora" o "Sin fecha". */
+export function formatVisitWhen(slot: Pick<WorkSlot, 'startAt' | 'endAt'> & Partial<Pick<WorkSlot, 'scheduledDate' | 'timing'>>) {
+  return formatSlotWhen(slot)
 }
 
-/** Orden de las visitas: primero las que tienen fecha (por hora) y después las que no. */
-export function sortVisits<T extends Pick<WorkSlot, 'startAt'>>(slots: T[]) {
-  return [...slots].sort(
-    (a, b) => (a.startAt ? new Date(a.startAt).getTime() : Infinity) - (b.startAt ? new Date(b.startAt).getTime() : Infinity),
-  )
+/** Instante de orden de una visita: las de solo día van antes que las de su mismo día con hora. */
+function sortKey(slot: Pick<WorkSlot, 'startAt'> & Partial<Pick<WorkSlot, 'scheduledDate' | 'timing'>>) {
+  if (isDayOnly(slot) && slot.scheduledDate) return parseLocalDate(slot.scheduledDate).getTime()
+  return slot.startAt ? new Date(slot.startAt).getTime() : Infinity
+}
+
+/** Orden de las visitas: primero las que tienen fecha (por hora; sin hora al principio del día) y después las que no. */
+export function sortVisits<T extends Pick<WorkSlot, 'startAt'> & Partial<Pick<WorkSlot, 'scheduledDate' | 'timing'>>>(slots: T[]) {
+  return [...slots].sort((a, b) => sortKey(a) - sortKey(b))
 }

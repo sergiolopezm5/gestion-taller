@@ -38,7 +38,10 @@ export type UnifiedAgendaItem =
       title: string
       startAt: string
       endAt: string
-      allDay: false
+      /** `true` en las visitas de solo día (franja «Día»). */
+      allDay: boolean
+      /** Día de una visita sin hora ('AAAA-MM-DD'). */
+      scheduledDate?: string | null
       /** Tramos si la visita continúa tras un descanso (se dibuja por partes). */
       segments?: Array<{ start: string; end: string }> | null
       slot: WorkSlot

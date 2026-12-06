@@ -12,6 +12,10 @@ x-backend-env: &backend-env
   # Opcional: sin ellas, la búsqueda automática de matrícula queda desactivada.
   PLATE_LOOKUP_PROVIDER: ${PLATE_LOOKUP_PROVIDER:-}
   PLATE_LOOKUP_API_KEY: ${PLATE_LOOKUP_API_KEY:-}
+  # Opcional: avisos push (T-0037). Las tres o ninguna; sin ellas quedan desactivados. Ver docs/deployment-vps.md §3.
+  WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
+  WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}
+  WEB_PUSH_SUBJECT: ${WEB_PUSH_SUBJECT:-}
   # Saltos de proxy de confianza (T-0021): el proxy Caddy del compose es uno.
   TRUST_PROXY: ${TRUST_PROXY:-1}
   # Solo los orígenes de CORS_ALLOWED_ORIGINS (sin redes privadas) salvo que se active para una instalación en LAN.
@@ -171,9 +175,9 @@ configs:
       		X-Content-Type-Options "nosniff"
       		Referrer-Policy "strict-origin-when-cross-origin"
       		X-Frame-Options "DENY"
-      		Permissions-Policy "camera=(), microphone=(self), geolocation=(), payment=(), usb=()"
+      		Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()"
       		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
-      		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+      		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
       		-Server
       		-X-Powered-By
       	}
@@ -213,7 +217,7 @@ configs:
       (http_side_on) {
       	@tv {
       		method GET HEAD
-      		path /tv/* /assets/* /vite.svg /favicon.ico /api/display/*
+      		path /tv/* /assets/* /icons/* /favicon.ico /api/display/*
       	}
       	route {
       		handle @tv {
@@ -281,6 +285,9 @@ configs:
       	auto_https disable_redirects
       	local_certs
       	skip_install_trust
+      	# Sin SNI (cliente que entra por IP, APP_DOMAIN = IP fija) Caddy busca el certificado por la IP
+      	# local, que en Docker es la del contenedor: se usa APP_DOMAIN (T-0039).
+      	default_sni {$$APP_DOMAIN}
       	servers {
       		protocols h1 h2
       	}

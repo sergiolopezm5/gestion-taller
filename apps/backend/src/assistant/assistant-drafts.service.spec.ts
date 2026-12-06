@@ -163,6 +163,158 @@ describe('AssistantDraftsService (cableado)', () => {
   });
 });
 
+describe('AssistantDraftsService · entities (T-0027a)', () => {
+  let service: AssistantDraftsService;
+  let row: Record<string, any>;
+  const TEXT = 'Empieza fichaje en la 1234 BCD';
+
+  const prismaMock = {
+    assistantDraft: {
+      create: jest.fn(),
+      findFirst: jest.fn(),
+      updateMany: jest.fn(),
+    },
+  };
+  const resolverMock = {
+    assertWorkOrderInTenant: jest.fn(),
+    resolveClockStart: jest.fn(),
+    applyCorrection: jest.fn(),
+  };
+  const outcome = (label: string) => ({
+    status: 'READY',
+    blockedReason: null,
+    resolved: { workOrderId: WO, workOrderLabel: label },
+    doubts: [],
+    warnings: [],
+  });
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    prismaMock.assistantDraft.create.mockImplementation(async ({ data }) => {
+      row = {
+        id: 'draft-1',
+        revision: 0,
+        applyingAt: null,
+        authorUserId: MECHANIC.userId,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        ...data,
+      };
+      return row;
+    });
+    prismaMock.assistantDraft.findFirst.mockImplementation(async () => row);
+    prismaMock.assistantDraft.updateMany.mockImplementation(
+      async ({ data }) => {
+        const { revision, ...rest } = data;
+        Object.assign(row, rest);
+        if (revision?.increment) row.revision += revision.increment;
+        return { count: 1 };
+      },
+    );
+    resolverMock.resolveClockStart.mockResolvedValue(outcome('OT-1'));
+    const module = await Test.createTestingModule({
+      providers: [
+        AssistantDraftsService,
+        AssistantApplierRegistry,
+        AssistantInterpreterService,
+        { provide: AiSettingsService, useValue: { resolve: jest.fn() } },
+        { provide: WorkOrderServicesService, useValue: {} },
+        { provide: WorkOrderPartsService, useValue: {} },
+        { provide: WorkOrdersService, useValue: {} },
+        { provide: PrismaService, useValue: prismaMock },
+        { provide: AssistantResolverService, useValue: resolverMock },
+        AssistantRateLimiterService,
+        { provide: AssistantTranscriberService, useValue: {} },
+        {
+          provide: AssistantSettingsService,
+          useValue: {
+            isEnabled: jest.fn().mockResolvedValue(true),
+            isVoiceAiAllowed: jest.fn().mockResolvedValue(false),
+          },
+        },
+        { provide: TimeEntriesService, useValue: {} },
+      ],
+    }).compile();
+    service = module.get(AssistantDraftsService);
+  });
+
+  it('guarda los spans de la frase y devuelve entities sin exponer spans ni patched', async () => {
+    const created = await service.create(TENANT, MECHANIC, { text: TEXT });
+    expect(row.actions[0].spans.plate).toEqual([22, 30]);
+    const [action] = created.actions as any[];
+    expect(action).not.toHaveProperty('spans');
+    expect(action).not.toHaveProperty('patched');
+    expect(action.entities).toEqual([
+      expect.objectContaining({
+        id: 'a1.plate',
+        kind: 'PLATE',
+        field: 'workOrderId',
+        start: 22,
+        end: 30,
+        source: 'SAID',
+        label: 'OT-1',
+        status: 'OK',
+        edited: false,
+      }),
+    ]);
+    expect(created.transcript.slice(22, 30)).toBe('1234 BCD');
+  });
+
+  it('el texto que se interpreta es exactamente el guardado', async () => {
+    await service.create(TENANT, MECHANIC, { text: `  ${TEXT}  ` });
+    expect(row.transcript).toBe(TEXT);
+    expect(row.actions[0].spans.plate).toEqual([22, 30]);
+  });
+
+  it('PATCH de un campo: label nuevo, edited y la posición se mantiene', async () => {
+    await service.create(TENANT, MECHANIC, { text: TEXT });
+    resolverMock.applyCorrection.mockResolvedValue(outcome('OT-2'));
+    const updated = await service.update(TENANT, MECHANIC, 'draft-1', {
+      revision: 0,
+      actions: [{ key: 'a1', resolved: { workOrderId: WO } }],
+    } as any);
+    expect(row.actions[0].patched).toEqual(['workOrderId']);
+    expect(row.actions[0].spans.plate).toEqual([22, 30]);
+    expect((updated.actions[0] as any).entities[0]).toMatchObject({
+      label: 'OT-2',
+      edited: true,
+      start: 22,
+      source: 'SAID',
+    });
+  });
+
+  it('PATCH que solo cambia el texto vacía los spans: todo INFERRED (D-230)', async () => {
+    await service.create(TENANT, MECHANIC, { text: TEXT });
+    const updated = await service.update(TENANT, MECHANIC, 'draft-1', {
+      revision: 0,
+      transcript: 'Empieza fichaje en otra',
+    } as any);
+    expect(row.actions[0].spans).toEqual({});
+    expect((updated.actions[0] as any).entities[0]).toMatchObject({
+      kind: 'WORK_ORDER',
+      source: 'INFERRED',
+      start: null,
+      end: null,
+    });
+  });
+
+  it('el mismo texto en el PATCH no toca los spans', async () => {
+    await service.create(TENANT, MECHANIC, { text: TEXT });
+    await service.update(TENANT, MECHANIC, 'draft-1', {
+      revision: 0,
+      transcript: ` ${TEXT} `,
+    } as any);
+    expect(row.actions[0].spans.plate).toEqual([22, 30]);
+  });
+
+  it('un borrador anterior, sin spans guardados, devuelve entities vacías (D-227)', async () => {
+    await service.create(TENANT, MECHANIC, { text: TEXT });
+    delete row.actions[0].spans;
+    const read = await service.get(TENANT, MECHANIC, 'draft-1');
+    expect((read.actions[0] as any).entities).toEqual([]);
+  });
+});
+
 describe('CreateDraftDto.source', () => {
   const check = (body: object) =>
     validateSync(plainToInstance(CreateDraftDto, body), {

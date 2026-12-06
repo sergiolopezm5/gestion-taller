@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/features/auth/model/types";
+import { useTenantBranding } from "@/features/settings/hooks/use-tenant-branding";
 import { RunningTimerIcon } from "@/features/timeEntries/components/running-timer-icon";
 import {
   APP_NAV_ITEMS,
@@ -33,6 +34,11 @@ import {
 } from "@/shared/ui/app-shell/navigation";
 
 function Brand({ collapsed }: { collapsed: boolean }) {
+  const { logoUrl } = useTenantBranding();
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  // Si el logo no carga (p. ej. bloqueado en desarrollo), se vuelve al icono de siempre.
+  const visibleLogoUrl = logoUrl && logoUrl !== failedUrl ? logoUrl : null;
+
   return (
     <div
       className={cn(
@@ -40,9 +46,18 @@ function Brand({ collapsed }: { collapsed: boolean }) {
         collapsed ? "justify-center px-0" : "justify-start",
       )}
     >
-      <div className="grid h-9 w-9 place-items-center rounded-control bg-brand text-brand-foreground shadow-control">
-        <Wrench className="h-5 w-5" />
-      </div>
+      {visibleLogoUrl ? (
+        <img
+          src={visibleLogoUrl}
+          alt=""
+          className="h-9 w-9 shrink-0 object-contain"
+          onError={() => setFailedUrl(visibleLogoUrl)}
+        />
+      ) : (
+        <div className="grid h-9 w-9 place-items-center rounded-control bg-brand text-brand-foreground shadow-control">
+          <Wrench className="h-5 w-5" />
+        </div>
+      )}
       {!collapsed ? (
         <span className="ml-3 text-sm font-semibold tracking-tight">
           Gestión Taller

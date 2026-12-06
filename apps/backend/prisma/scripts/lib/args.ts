@@ -122,3 +122,15 @@ export function parseSetFeaturesArgs(argv: string[]): SetFeaturesArgs {
   }
   return { mode: 'set', tenantId, plateLookup, voiceAi };
 }
+
+export interface AppKeyArgs {
+  tenantId: string;
+}
+
+/** `--rotate <tenantId>`: la rotación es la única operación y hay que pedirla de forma explícita. */
+export function parseAppKeyArgs(argv: string[]): AppKeyArgs {
+  const flags = readFlags(argv, ['rotate'], []);
+  const tenantId = String(flags.get('rotate') ?? '').trim();
+  if (!tenantId) throw new ArgsError('Falta --rotate <tenantId>.');
+  return { tenantId };
+}

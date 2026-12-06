@@ -8,6 +8,8 @@ export interface PhraseExpectation {
   doubt?: string;
   warning?: boolean;
   blocked?: boolean;
+  /** Claves que NO deben aparecer en `resolved`. */
+  absent?: string[];
 }
 
 export interface AiPhrase {
@@ -317,6 +319,105 @@ export const PHRASES: {
       ],
     },
     {
+      text: 'abre una OT para el Seat Ibiza 9999 ZZZ, cambio de aceite',
+      llm: {
+        plate: P1,
+        actions: [
+          {
+            type: 'CREATE_WORK_ORDER',
+            jobs: [{ name: 'cambio de aceite', minutes: 30 }],
+            vehicle: { brand: 'Seat', model: 'Ibiza' },
+            note: null,
+          },
+        ],
+      },
+      // T-0029: matrícula sin ficha + marca y modelo dictados.
+      expect: [
+        {
+          type: 'CREATE_WORK_ORDER',
+          status: 'READY',
+          warning: true,
+          resolved: {
+            vehiclePlateText: '9999 ZZZ',
+            vehicleBrandText: 'Seat',
+            vehicleModelText: 'Ibiza',
+          },
+        },
+      ],
+    },
+    {
+      text: 'abre una OT a la 9999 ZZZ, es un Renault, cambio de aceite',
+      llm: {
+        plate: P1,
+        actions: [
+          {
+            type: 'CREATE_WORK_ORDER',
+            jobs: [{ name: 'cambio de aceite', minutes: 30 }],
+            vehicle: { brand: 'Renault', model: null },
+            note: null,
+          },
+        ],
+      },
+      expect: [
+        {
+          type: 'CREATE_WORK_ORDER',
+          status: 'READY',
+          warning: true,
+          resolved: {
+            vehiclePlateText: '9999 ZZZ',
+            vehicleBrandText: 'Renault',
+          },
+          absent: ['vehicleModelText'],
+        },
+      ],
+    },
+    {
+      text: 'abre una OT a la 9999 ZZZ, cambio de aceite',
+      llm: {
+        plate: P1,
+        actions: [
+          {
+            type: 'CREATE_WORK_ORDER',
+            jobs: [{ name: 'cambio de aceite', minutes: 30 }],
+            vehicle: null,
+            note: null,
+          },
+        ],
+      },
+      expect: [
+        {
+          type: 'CREATE_WORK_ORDER',
+          status: 'READY',
+          warning: true,
+          resolved: { vehiclePlateText: '9999 ZZZ' },
+          absent: ['vehicleBrandText', 'vehicleModelText'],
+        },
+      ],
+    },
+    {
+      text: 'abre una OT a la 1234 BCD, es un Ford Focus, cambio de aceite',
+      llm: {
+        plate: P1,
+        actions: [
+          {
+            type: 'CREATE_WORK_ORDER',
+            jobs: [{ name: 'cambio de aceite', minutes: 30 }],
+            vehicle: { brand: 'Ford', model: 'Focus' },
+            note: null,
+          },
+        ],
+      },
+      // Matrícula de un vehículo registrado: se usa la ficha y se ignora lo dictado.
+      expect: [
+        {
+          type: 'CREATE_WORK_ORDER',
+          status: 'READY',
+          resolved: { vehicleId: 'veh-1' },
+          absent: ['vehicleBrandText', 'vehicleModelText', 'vehiclePlateText'],
+        },
+      ],
+    },
+    {
       text: 'abre una OT a la 1234 XYZ',
       llm: {
         plate: P1,
@@ -417,6 +518,8 @@ export interface AppointmentPhrase {
     doubt?: string;
     warning?: boolean;
     blockedReason?: string;
+    /** Claves que NO deben aparecer en `resolved`. */
+    absent?: string[];
   };
 }
 
@@ -549,6 +652,86 @@ export const APPOINTMENT_PHRASES: AppointmentPhrase[] = [
     },
   },
   {
+    text: 'cita el jueves a las 10 para el Seat Ibiza 9999 ZZZ, frenos',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'frenos', minutes: 45 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+          { vehicle: { brand: 'Seat', model: 'Ibiza' } },
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      warning: true,
+      resolved: {
+        vehiclePlateText: '9999 ZZZ',
+        vehicleBrandText: 'Seat',
+        vehicleModelText: 'Ibiza',
+      },
+      absent: [],
+    },
+  },
+  {
+    text: 'cita el jueves a las 10 para la 9999 ZZZ, es un Seat, frenos',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'frenos', minutes: 45 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+          { vehicle: { brand: 'Seat', model: null } },
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      warning: true,
+      resolved: { vehiclePlateText: '9999 ZZZ', vehicleBrandText: 'Seat' },
+      absent: ['vehicleModelText'],
+    },
+  },
+  {
+    text: 'cita el jueves a las 10 para la 9999 ZZZ, frenos',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'frenos', minutes: 45 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+          { vehicle: null },
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      warning: true,
+      resolved: { vehiclePlateText: '9999 ZZZ' },
+      absent: ['vehicleBrandText', 'vehicleModelText'],
+    },
+  },
+  {
+    text: 'cita el jueves a las 10 para la 1234 BCD, es un Ford Focus, frenos',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'frenos', minutes: 45 }],
+          when('EXACT', { kind: 'WEEKDAY', weekday: 4 }, '10:00'),
+          { vehicle: { brand: 'Ford', model: 'Focus' } },
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      warning: false,
+      resolved: { vehicleId: 'veh-1' },
+      absent: ['vehicleBrandText', 'vehicleModelText', 'vehiclePlateText'],
+    },
+  },
+  {
     text: 'cita el jueves a las 10, cambio de aceite',
     llm: {
       plate: null,
@@ -595,6 +778,68 @@ export const APPOINTMENT_PHRASES: AppointmentPhrase[] = [
     expect: {
       status: 'READY',
       resolved: { mechanicId: '11111111-1111-4111-8111-111111111111' },
+    },
+  },
+  {
+    // D-211: solo un día = cita de día sin hora (con los huecos de ese día como alternativa).
+    text: 'cita el viernes para la 1234 BCD, cambio de aceite',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('ON_DAY', { kind: 'WEEKDAY', weekday: 5 }, null),
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      doubt: 'slot:CHOICE',
+      resolved: {
+        slotSource: 'SUGGESTED',
+        slot: {
+          id: '2026-12-04||',
+          startAt: null,
+          endAt: null,
+          scheduledDate: '2026-12-04',
+          bayId: null,
+        },
+      },
+    },
+  },
+  {
+    text: 'apúntalo el viernes para la 1234 BCD, cambio de aceite, sin hora',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('ON_DAY', { kind: 'WEEKDAY', weekday: 5 }, null),
+        ),
+      ],
+    },
+    expect: {
+      status: 'READY',
+      doubt: 'slot:CHOICE',
+      resolved: { slot: { startAt: null, scheduledDate: '2026-12-04' } },
+    },
+  },
+  {
+    text: 'cita el 15 por la mañana para la 1234 BCD, cambio de aceite',
+    llm: {
+      plate: P1,
+      actions: [
+        appointment(
+          [{ name: 'cambio de aceite', minutes: 30 }],
+          when('ON_DAY', { kind: 'DATE', date: '15-12' }, null, 'AM'),
+        ),
+      ],
+    },
+    // Día y parte del día: huecos, no cita sin hora.
+    expect: {
+      status: 'READY',
+      doubt: 'slot:CHOICE',
+      resolved: { slot: { startAt: '2026-12-15T08:00:00.000Z' } },
     },
   },
   {
@@ -668,7 +913,8 @@ export type ExistingScenario =
   | 'CANCELLED_TODAY_PAST'
   | 'FROM_WORK_ORDER'
   | 'NONE'
-  | 'RECEIVED';
+  | 'RECEIVED'
+  | 'DAY_ONLY_FRI';
 
 export interface ExistingAppointmentPhrase {
   text: string;
@@ -705,6 +951,72 @@ export const EXISTING_APPOINTMENT_PHRASES: ExistingAppointmentPhrase[] = [
       status: 'READY',
       resolved: {
         appointmentId: 'apt-1',
+        slotSource: 'EXACT',
+        slot: { startAt: '2026-12-07T08:00:00.000Z' },
+      },
+    },
+  },
+  {
+    // D-213: «a las 10» sin día, en una cita sin hora, es a las 10 de su día.
+    text: 'la cita de la 1234 BCD, pásala a las 10',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('RESCHEDULE_APPOINTMENT', {
+          when: when('EXACT', null, '10:00'),
+          mechanicHint: null,
+        }),
+      ],
+    },
+    type: 'RESCHEDULE_APPOINTMENT',
+    scenario: 'DAY_ONLY_FRI',
+    expect: {
+      status: 'READY',
+      resolved: {
+        appointmentId: 'apt-1',
+        slotSource: 'EXACT',
+        appointment: { scheduledDate: '2026-12-04' },
+        visit: { startAt: null, scheduledDate: '2026-12-04' },
+        slot: { startAt: '2026-12-04T09:00:00.000Z' },
+      },
+    },
+  },
+  {
+    // D-211: una cita sin hora movida a «el lunes» sigue sin hora ese día.
+    text: 'la cita de la 1234 BCD, pásala al lunes',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('RESCHEDULE_APPOINTMENT', {
+          when: when('ON_DAY', { kind: 'WEEKDAY', weekday: 1 }, null),
+          mechanicHint: null,
+        }),
+      ],
+    },
+    type: 'RESCHEDULE_APPOINTMENT',
+    scenario: 'DAY_ONLY_FRI',
+    expect: {
+      status: 'READY',
+      resolved: { slot: { startAt: null, scheduledDate: '2026-12-07' } },
+    },
+  },
+  {
+    // D-212: una cita con hora movida a «el lunes» mantiene su hora (viernes 09:00 → lunes 09:00).
+    text: 'la cita de la 1234 BCD, pásala al lunes (con hora)',
+    llm: {
+      plate: P1,
+      actions: [
+        existing('RESCHEDULE_APPOINTMENT', {
+          when: when('ON_DAY', { kind: 'WEEKDAY', weekday: 1 }, null),
+          mechanicHint: null,
+        }),
+      ],
+    },
+    type: 'RESCHEDULE_APPOINTMENT',
+    scenario: 'ONE_FRI9',
+    expect: {
+      status: 'READY',
+      resolved: {
         slotSource: 'EXACT',
         slot: { startAt: '2026-12-07T08:00:00.000Z' },
       },

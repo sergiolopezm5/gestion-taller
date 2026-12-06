@@ -254,7 +254,7 @@ describe('resolución de la cita por modo', () => {
           mode: 'ON_DAY',
           day: { kind: 'WEEKDAY', weekday: 4 },
           time: null,
-          partOfDay: 'ANY',
+          partOfDay: 'AM',
         },
       }),
     });
@@ -1180,6 +1180,130 @@ describe('contacto dictado en CREATE_WORK_ORDER', () => {
   });
 });
 
+describe('marca y modelo del vehículo temporal (T-0029)', () => {
+  const VEH = { brand: 'Seat', model: 'Ibiza' };
+  const TEXT_TEMP =
+    'cita para la 9876 KLM el jueves a las 10, un Seat Ibiza, aceite';
+
+  it('cita con matrícula temporal: rellena marca y modelo y los aplica al confirmar', async () => {
+    const { h, created, action } = await draft(appt({ vehicle: VEH }), {
+      text: TEXT_TEMP,
+    });
+    expect(action.resolved).toMatchObject({
+      vehiclePlateText: '9876 KLM',
+      vehicleBrandText: 'Seat',
+      vehicleModelText: 'Ibiza',
+    });
+    await h.service.confirm(T, R, created.id);
+    expect(h.appointments!.create.mock.calls[0][2]).toMatchObject({
+      vehiclePlateText: '9876 KLM',
+      vehicleBrandText: 'Seat',
+      vehicleModelText: 'Ibiza',
+    });
+  });
+
+  it('solo marca o nada dicho', async () => {
+    const onlyBrand = await draft(
+      appt({ vehicle: { brand: 'Seat', model: null } }),
+      {
+        text: TEXT_TEMP,
+      },
+    );
+    expect(onlyBrand.action.resolved.vehicleBrandText).toBe('Seat');
+    expect(onlyBrand.action.resolved.vehicleModelText).toBeUndefined();
+    const none = await draft(appt({ vehicle: null }), { text: TEXT_TEMP });
+    expect(none.action.resolved.vehicleBrandText).toBeUndefined();
+    await none.h.service.confirm(T, R, none.created.id);
+    const dto = none.h.appointments!.create.mock.calls[0][2];
+    expect(dto.vehicleBrandText).toBeUndefined();
+    expect(dto.vehicleModelText).toBeUndefined();
+  });
+
+  it('matrícula de un vehículo registrado: se ignoran marca y modelo dictados', async () => {
+    const { h, created, action } = await draft(appt({ vehicle: VEH }));
+    expect(action.resolved.vehicleId).toBe('veh-1');
+    expect(action.resolved.vehicleBrandText).toBeUndefined();
+    await h.service.confirm(T, R, created.id);
+    const dto = h.appointments!.create.mock.calls[0][2];
+    expect(dto.vehicleBrandText).toBeUndefined();
+    expect(dto.vehicleModelText).toBeUndefined();
+  });
+
+  it('PATCH: corrige, vacío borra, no reaparece; vehicleId + marca → 400; elegir vehículo los borra', async () => {
+    const { h, created } = await draft(appt({ vehicle: VEH }), {
+      text: TEXT_TEMP,
+    });
+    const edited = await patch(h, created.id, 0, {
+      vehicleBrandText: 'Renault',
+      vehicleModelText: '',
+    });
+    expect(edited.actions[0].resolved).toMatchObject({
+      vehicleBrandText: 'Renault',
+      vehicleEdited: true,
+    });
+    expect(edited.actions[0].resolved.vehicleModelText).toBeUndefined();
+    const again = await patch(h, created.id, 1, { customerContactName: 'Ana' });
+    expect(again.actions[0].resolved).toMatchObject({
+      vehicleBrandText: 'Renault',
+    });
+    expect(again.actions[0].resolved.vehicleModelText).toBeUndefined();
+    await expect(
+      patch(h, created.id, 2, { vehicleId: 'veh-1', vehicleBrandText: 'Seat' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    const chosen = await patch(h, created.id, 2, { vehicleId: 'veh-1' });
+    expect(chosen.actions[0].resolved.vehicleId).toBe('veh-1');
+    expect(chosen.actions[0].resolved.vehicleBrandText).toBeUndefined();
+    expect(chosen.actions[0].resolved.vehicleModelText).toBeUndefined();
+  });
+
+  it('cita de seguimiento: hereda marca y modelo de la OT con matrícula temporal', async () => {
+    const h = buildHarness({
+      appointments: true,
+      completion: appt({}, null as any),
+    });
+    h.db.workOrders.push({
+      id: 'wo-temp',
+      tenantId: T,
+      internalNumber: 'OT-7',
+      title: null,
+      status: 'IN_PROGRESS',
+      createdAt: new Date(),
+      vehiclePlateText: '9876 KLM',
+      vehicleBrandText: 'Seat',
+      vehicleModelText: 'Ibiza',
+      invoicedAt: null,
+      vehicleId: null,
+      vehicle: null,
+    });
+    const created = await h.service.create(T, R, {
+      text: 'cita el jueves a las 10 para aceite',
+      contextWorkOrderId: 'wo-temp',
+    });
+    expect(created.actions[0].resolved).toMatchObject({
+      vehiclePlateText: '9876 KLM',
+      vehicleBrandText: 'Seat',
+      vehicleModelText: 'Ibiza',
+    });
+  });
+
+  it('«Volver a hablar»: si lo dictado cambia, no se arrastra la marca anterior', async () => {
+    const h = buildHarness({
+      appointments: true,
+      completion: appt({ vehicle: VEH }),
+    });
+    const created = await h.service.create(T, R, { text: TEXT_TEMP });
+    h.completeJson.mockResolvedValue(
+      appt({ vehicle: { brand: 'Ford', model: null } }),
+    );
+    const redone = await h.service.redictate(T, R, created.id, {
+      revision: created.revision,
+      text: TEXT_TEMP + ', mejor un Ford',
+    } as any);
+    expect(redone.actions[0].resolved.vehicleBrandText).toBe('Ford');
+    expect(redone.actions[0].resolved.vehicleModelText).toBeUndefined();
+  });
+});
+
 describe('capacidades', () => {
   it('el tipo nuevo figura con su política por rol', async () => {
     const { rolePolicyFor } = await import('./lib/action-policy');
@@ -1190,5 +1314,354 @@ describe('capacidades', () => {
       mode: 'BLOCKED',
       reason: 'Tu rol no gestiona citas',
     });
+  });
+});
+
+// ------------------------------------------------------------------ T-0032: cita de día sin hora
+
+const FRIDAY = {
+  mode: 'ON_DAY',
+  day: { kind: 'WEEKDAY', weekday: 5 },
+  time: null,
+  partOfDay: 'ANY',
+};
+const DAY_ID = '2026-12-04||';
+const dayConflict = (code: string, message: string) => ({ code, message });
+const CLOSED = dayConflict('SHOP_CLOSED', 'El taller está cerrado ese día.');
+const OVERLOADED = dayConflict('DAY_OVERLOADED', 'Ese día ya está completo.');
+const ABSENT = dayConflict('MECHANIC_ABSENT', 'Juan no trabaja ese día.');
+const dayPlacement =
+  (conflicts: { code: string; message: string }[]) =>
+  async (_t: string, items: any[]) => ({
+    items: items.map((i) => ({ key: i.key, conflicts })),
+  });
+
+describe('cita de día sin hora por voz (D-211, D-215)', () => {
+  it('«el viernes»: cita de día sin hora por defecto y los huecos de ese día como alternativa', async () => {
+    const { h, action } = await draft(appt({ when: FRIDAY }));
+    expect(action.status).toBe('READY');
+    expect(action.resolved.slot).toEqual({
+      id: DAY_ID,
+      startAt: null,
+      endAt: null,
+      scheduledDate: '2026-12-04',
+      mechanicId: null,
+      bayId: null,
+      label: 'viernes 4 de diciembre · sin hora',
+      dayLabel: 'viernes 4 de diciembre',
+    });
+    expect(action.resolved.slotSource).toBe('SUGGESTED');
+    expect(action.resolved.acceptedConflicts).toEqual([]);
+    expect(action.doubts).toHaveLength(1);
+    const [doubt] = action.doubts;
+    expect(doubt).toMatchObject({
+      field: 'slot',
+      kind: 'CHOICE',
+      defaultOptionId: DAY_ID,
+    });
+    expect(doubt.options).toHaveLength(4);
+    expect(doubt.options![0]).toEqual({
+      id: DAY_ID,
+      label: 'viernes 4 de diciembre · sin hora',
+    });
+    expect(doubt.options![1].label).not.toMatch(/sin hora/);
+    expect(h.capacity!.suggest).toHaveBeenCalledWith(
+      T,
+      expect.objectContaining({ fromDate: '2026-12-04', horizonDays: 1 }),
+    );
+    expect(h.capacity!.checkDayOnly).toHaveBeenCalledWith(T, [
+      expect.objectContaining({ date: '2026-12-04', durationMinutes: 30 }),
+    ]);
+    expect(h.capacity!.checkPlacements).not.toHaveBeenCalled();
+    expect(JSON.stringify(action.resolved)).not.toContain('00:00');
+  });
+
+  it('con mecánico dictado: el id y la etiqueta llevan su nombre', async () => {
+    const { action } = await draft(
+      appt({ when: FRIDAY, mechanicHint: 'Juan' }),
+    );
+    expect(action.resolved.slot).toMatchObject({
+      id: `2026-12-04|${MECH_JUAN}|`,
+      mechanicId: MECH_JUAN,
+      label: 'viernes 4 de diciembre · sin hora · Juan Pérez',
+    });
+  });
+
+  it('hoy, mañana o una fecha concreta también son de día sin hora', async () => {
+    for (const day of [{ kind: 'TOMORROW' }, { kind: 'DATE', date: '15-12' }]) {
+      const { action } = await draft(appt({ when: { ...FRIDAY, day } }));
+      expect(action.resolved.slot).toMatchObject({ startAt: null });
+    }
+  });
+
+  it('día completo o mecánico ausente: avisos aceptados que no frenan', async () => {
+    const h = buildHarness({
+      appointments: true,
+      completion: appt({ when: FRIDAY, mechanicHint: 'Juan' }),
+    });
+    h.capacity!.checkDayOnly.mockImplementation(
+      dayPlacement([OVERLOADED, ABSENT]),
+    );
+    const created = await h.service.create(T, R, { text: TEXT });
+    const a = created.actions[0];
+    expect(a.status).toBe('READY');
+    expect(a.warnings).toEqual(
+      expect.arrayContaining([OVERLOADED.message, ABSENT.message]),
+    );
+    expect(a.resolved.acceptedConflicts).toEqual([
+      'DAY_OVERLOADED',
+      'MECHANIC_ABSENT',
+    ]);
+    expect((await h.service.confirm(T, R, created.id)).status).toBe('APPLIED');
+  });
+
+  it('día cerrado: aviso y huecos desde ese día, sin cita elegida (como una hora imposible)', async () => {
+    const h = buildHarness({
+      appointments: true,
+      completion: appt({ when: FRIDAY }),
+    });
+    h.capacity!.checkDayOnly.mockImplementation(dayPlacement([CLOSED]));
+    const created = await h.service.create(T, R, { text: TEXT });
+    const a = created.actions[0];
+    expect(a.status).toBe('NEEDS_INPUT');
+    expect(a.warnings).toContain(CLOSED.message);
+    expect(a.resolved.slot).toBeNull();
+    expect(a.doubts[0]).toMatchObject({ field: 'slot', kind: 'MULTIPLE' });
+    expect(a.doubts[0].options).toHaveLength(3);
+    expect(h.capacity!.suggest).toHaveBeenCalledWith(
+      T,
+      expect.objectContaining({ fromDate: '2026-12-04', horizonDays: 21 }),
+    );
+  });
+
+  it('día + parte del día, «la semana que viene», hora exacta y primer hueco: no cambian', async () => {
+    for (const when of [
+      { ...FRIDAY, partOfDay: 'AM' },
+      { ...FRIDAY, partOfDay: 'PM' },
+      { ...FRIDAY, day: { kind: 'NEXT_WEEK' } },
+      FIRST_FREE,
+      THURSDAY_10,
+    ]) {
+      const { h, action } = await draft(appt({ when }));
+      expect(action.resolved.slot).toMatchObject({
+        startAt: expect.any(String),
+      });
+      expect(h.capacity!.checkDayOnly).not.toHaveBeenCalled();
+    }
+  });
+
+  it('PATCH slotId: de «sin hora» a un hueco y de vuelta; la lista se conserva', async () => {
+    const { h, created } = await draft(appt({ when: FRIDAY }));
+    const options = created.actions[0].doubts[0].options!;
+    const timed = await patch(h, created.id, created.revision, {
+      slotId: options[1].id,
+    });
+    expect(timed.actions[0].resolved.slot).toMatchObject({ id: options[1].id });
+    expect(timed.actions[0].doubts[0]).toMatchObject({
+      kind: 'CHOICE',
+      defaultOptionId: options[1].id,
+    });
+    expect(timed.actions[0].doubts[0].options!.map((o) => o.id)).toEqual(
+      options.map((o) => o.id),
+    );
+    const back = await patch(h, created.id, timed.revision, {
+      slotId: DAY_ID,
+    });
+    expect(back.actions[0].resolved.slot).toMatchObject({
+      id: DAY_ID,
+      startAt: null,
+      scheduledDate: '2026-12-04',
+    });
+    expect(back.actions[0].doubts[0].defaultOptionId).toBe(DAY_ID);
+  });
+
+  it('PATCH scheduledDate: «Sin hora» desde un hueco con hora; se conserva al corregir otra cosa', async () => {
+    const { h, created } = await draft(appt());
+    const day = await patch(h, created.id, created.revision, {
+      scheduledDate: '2026-12-08',
+    });
+    expect(day.actions[0].resolved).toMatchObject({
+      slotSource: 'CUSTOM',
+      slot: {
+        id: '2026-12-08||',
+        startAt: null,
+        scheduledDate: '2026-12-08',
+        label: 'martes 8 de diciembre · sin hora',
+      },
+    });
+    const notes = await patch(h, created.id, day.revision, { notes: 'x' });
+    expect(notes.actions[0].resolved.slot).toMatchObject({
+      scheduledDate: '2026-12-08',
+      startAt: null,
+    });
+    // Cambiar de mecánico conserva el día elegido a mano.
+    const mech = await patch(h, created.id, notes.revision, {
+      mechanicId: MECH_LUIS,
+    });
+    expect(mech.actions[0].resolved.slot).toMatchObject({
+      id: `2026-12-08|${MECH_LUIS}|`,
+      scheduledDate: '2026-12-08',
+    });
+  });
+
+  it('PATCH scheduledDate: con slotId o startAt, pasado o imposible → 400 sin guardar', async () => {
+    const { h, created } = await draft(appt());
+    for (const body of [
+      { scheduledDate: '2026-12-08', slotId: DAY_ID },
+      { scheduledDate: '2026-12-08', startAt: '2026-12-09T09:00:00.000Z' },
+      { scheduledDate: '2026-12-02' },
+      { scheduledDate: '2026-02-30' },
+    ])
+      await expect(
+        patch(h, created.id, created.revision, body),
+      ).rejects.toThrow(BadRequestException);
+    expect(h.db.drafts[0].actions[0].resolved.slot.startAt).toBe(
+      '2026-12-10T09:00:00.000Z',
+    );
+  });
+
+  it('PATCH scheduledDate: día cerrado → 400', async () => {
+    const { h, created } = await draft(appt());
+    h.capacity!.checkDayOnly.mockImplementation(dayPlacement([CLOSED]));
+    await expect(
+      patch(h, created.id, created.revision, { scheduledDate: '2026-12-06' }),
+    ).rejects.toThrow(CLOSED.message);
+  });
+
+  it('PATCH slotId de día: mecánico de otro tenant, con elevador o malformado → 400', async () => {
+    const { h, created } = await draft(appt({ when: FRIDAY }));
+    for (const slotId of [
+      `2026-12-04|${OTHER_TENANT_MECH}|`,
+      `2026-12-04|${MECH_JUAN}|${BAY_1}`,
+      '2026-02-30||',
+      '2026-12-04|juan|',
+    ])
+      await expect(
+        patch(h, created.id, created.revision, { slotId }),
+      ).rejects.toThrow(BadRequestException);
+    h.db.expectAllScopedTo(T);
+  });
+
+  it('PATCH slotId de día en el pasado → 400', async () => {
+    const { h, created } = await draft(appt({ when: FRIDAY }));
+    await expect(
+      patch(h, created.id, created.revision, { slotId: '2026-12-02||' }),
+    ).rejects.toThrow('Ese día ya ha pasado');
+  });
+});
+
+describe('aplicar la cita de día sin hora', () => {
+  it('crea con slots[{scheduledDate}] sin startAt, autoPlace ni elevador (igual que el formulario)', async () => {
+    const { h, created } = await draft(
+      appt({ when: FRIDAY, mechanicHint: 'Juan' }),
+    );
+    const confirmed = await h.service.confirm(T, R, created.id);
+    expect(confirmed.status).toBe('APPLIED');
+    expect(confirmed.actions[0].result).toEqual({
+      appointmentId: 'apt-1',
+      startAt: null,
+      scheduledDate: '2026-12-04',
+    });
+    const dto = h.appointments!.create.mock.calls[0][2];
+    expect(dto.slots).toHaveLength(1);
+    const slot = { ...dto.slots[0] };
+    expect(slot).toEqual({
+      // Como con hora, la visita lleva la etiqueta del hueco resuelto.
+      label: 'viernes 4 de diciembre · sin hora · Juan Pérez',
+      durationMinutes: 30,
+      scheduledDate: '2026-12-04',
+      mechanicId: MECH_JUAN,
+      requiresBay: true,
+    });
+    expect(slot).not.toHaveProperty('startAt');
+    expect(slot).not.toHaveProperty('bayId');
+    expect(slot).not.toHaveProperty('autoPlace');
+    expect(h.capacity!.checkPlacements).not.toHaveBeenCalled();
+  });
+
+  it('elegido «sin hora» tras ver los huecos: se crea sin hora; elegido un hueco, con hora', async () => {
+    const { h, created } = await draft(appt({ when: FRIDAY }));
+    const options = created.actions[0].doubts[0].options!;
+    await patch(h, created.id, created.revision, { slotId: options[2].id });
+    await h.service.confirm(T, R, created.id);
+    expect(h.appointments!.create.mock.calls[0][2].slots[0]).toMatchObject({
+      startAt: expect.any(String),
+    });
+  });
+
+  const applyRaw = (
+    h: ReturnType<typeof buildHarness>,
+    slot: Record<string, unknown>,
+    extra: Record<string, unknown> = {},
+  ) =>
+    h.registry
+      .get('CREATE_APPOINTMENT')!
+      .apply({ tenantId: T, userId: R.userId, role: R.role, draftId: 'd' }, {
+        key: 'a1',
+        type: 'CREATE_APPOINTMENT',
+        resolved: {
+          vehicleId: 'veh-1',
+          jobs: [{ name: 'aceite', minutes: 30, requiresBay: false }],
+          acceptedConflicts: [],
+          slot,
+          ...extra,
+        },
+      } as any);
+  const DAY_SLOT = {
+    id: DAY_ID,
+    startAt: null,
+    endAt: null,
+    scheduledDate: '2026-12-04',
+    mechanicId: null,
+    bayId: null,
+    label: 'viernes 4 de diciembre · sin hora',
+  };
+
+  it('día cerrado al confirmar → 409 y no se crea', async () => {
+    const h = buildHarness({ appointments: true });
+    h.capacity!.checkDayOnly.mockImplementation(dayPlacement([CLOSED]));
+    await expect(applyRaw(h, DAY_SLOT)).rejects.toThrow(
+      `El día ya no es posible: ${CLOSED.message}`,
+    );
+    expect(h.appointments!.create).not.toHaveBeenCalled();
+  });
+
+  it('día que se ha llenado o mecánico ausente entre medias → 409; si ya estaba aceptado, pasa', async () => {
+    const h = buildHarness({ appointments: true });
+    h.capacity!.checkDayOnly.mockImplementation(
+      dayPlacement([OVERLOADED, ABSENT]),
+    );
+    await expect(applyRaw(h, DAY_SLOT)).rejects.toThrow('El día se ha ocupado');
+    await expect(
+      applyRaw(h, DAY_SLOT, { acceptedConflicts: ['DAY_OVERLOADED'] }),
+    ).rejects.toThrow(ABSENT.message);
+    expect(h.appointments!.create).not.toHaveBeenCalled();
+    await applyRaw(h, DAY_SLOT, {
+      acceptedConflicts: ['DAY_OVERLOADED', 'MECHANIC_ABSENT'],
+    });
+    expect(h.appointments!.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('día pasado → 409; elevador → 400; mecánico ajeno al taller → 409', async () => {
+    const h = buildHarness({ appointments: true });
+    await expect(
+      applyRaw(h, { ...DAY_SLOT, scheduledDate: '2026-12-02' }),
+    ).rejects.toThrow('El día de la cita ya ha pasado');
+    await expect(applyRaw(h, { ...DAY_SLOT, bayId: BAY_1 })).rejects.toThrow(
+      BadRequestException,
+    );
+    await expect(
+      applyRaw(h, { ...DAY_SLOT, mechanicId: OTHER_TENANT_MECH }),
+    ).rejects.toThrow('El mecánico del hueco ya no está disponible');
+    await expect(
+      applyRaw(h, { ...DAY_SLOT, scheduledDate: '2026-02-30' }),
+    ).rejects.toThrow(BadRequestException);
+    expect(h.appointments!.create).not.toHaveBeenCalled();
+  });
+
+  it('hoy cuenta como día válido (se compara con la fecha del taller, no con la hora)', async () => {
+    const h = buildHarness({ appointments: true });
+    await applyRaw(h, { ...DAY_SLOT, scheduledDate: '2026-12-03' });
+    expect(h.appointments!.create).toHaveBeenCalledTimes(1);
   });
 });

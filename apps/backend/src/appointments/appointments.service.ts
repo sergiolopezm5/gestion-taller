@@ -13,6 +13,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
+import { normalizeTempText } from '../common/utils/temporary-vehicle.util';
 import { CapacityService } from '../capacity/capacity.service';
 import { todayInZone, utcRangeForLocalDate } from '../common/time/zoned-time';
 import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
@@ -24,6 +25,7 @@ import {
   WorkSlotsService,
 } from '../work-slots/work-slots.service';
 import { syncAppointmentWindow } from '../work-slots/appointment-window';
+import { appointmentTiming, assertDayOnlyInput, scheduledDateString } from '../work-slots/slot-timing';
 import { buildJobsLabel, coverJobs, generalVisits } from '../work-slots/job-coverage';
 import { loadOwnerJobs } from '../work-slots/owner-jobs';
 import { ConvertAppointmentToWorkOrderDto } from './dto/convert-to-work-order.dto';
@@ -43,6 +45,9 @@ type NormalizedAppointmentJob = {
   estimateConfidence: string | null;
   estimateId: string | null;
 };
+
+const TEMP_WITH_VEHICLE_MESSAGE =
+  'No se pueden indicar marca o modelo temporales con un vehículo registrado';
 
 const appointmentInclude = {
   customer: { select: { id: true, name: true, phone: true } },
@@ -65,7 +70,14 @@ const OPEN_APPOINTMENT_STATUSES: AppointmentStatus[] = [
 
 function toAppointmentView(appointment: AppointmentWithRelations) {
   const { slots, ...rest } = appointment;
-  return { ...rest, slots: slots.map(toWorkSlotView) };
+  return {
+    ...rest,
+    /** Día de una cita sin hora ('AAAA-MM-DD'); null si tiene hora. */
+    scheduledDate: scheduledDateString(rest),
+    /** TIMED (con hora), DAY_ONLY (solo el día; `startAt` son las 00:00 locales) o UNSCHEDULED (sin organizar). */
+    timing: appointmentTiming(rest, slots),
+    slots: slots.map(toWorkSlotView),
+  };
 }
 
 @Injectable()
@@ -112,6 +124,10 @@ export class AppointmentsService {
       const jobs = this.normalizeJobs(dto.jobs);
       const title = normalized.title || this.buildAppointmentTitle(jobs);
 
+      if (normalized.vehicleId && (normalized.vehicleBrandText || normalized.vehicleModelText)) {
+        throw new BadRequestException(TEMP_WITH_VEHICLE_MESSAGE);
+      }
+
       // Cita de continuación: hereda cliente y vehículo de la OT.
       let customerId = normalized.customerId;
       let vehicleId = normalized.vehicleId;
@@ -125,6 +141,8 @@ export class AppointmentsService {
             customerId: true,
             vehicleId: true,
             vehiclePlateText: true,
+            vehicleBrandText: true,
+            vehicleModelText: true,
           },
         });
         if (!workOrder) throw new NotFoundException('Orden de trabajo no encontrada');
@@ -138,6 +156,8 @@ export class AppointmentsService {
         customerId = customerId ?? workOrder.customerId;
         vehicleId = vehicleId ?? workOrder.vehicleId;
         normalized.vehiclePlateText = normalized.vehiclePlateText ?? workOrder.vehiclePlateText;
+        normalized.vehicleBrandText = normalized.vehicleBrandText ?? workOrder.vehicleBrandText;
+        normalized.vehicleModelText = normalized.vehicleModelText ?? workOrder.vehicleModelText;
       }
 
       await this.validateOptionalRelations(tenantId, customerId, vehicleId, tx);
@@ -148,10 +168,20 @@ export class AppointmentsService {
       const totalMinutes = jobs.reduce((sum, job) => sum + job.durationMinutes, 0);
       const slotInputs: WorkSlotInputDto[] = dto.slots?.length
         ? dto.slots
-        : [{ label: title, durationMinutes: totalMinutes, startAt: dto.startAt ?? null }];
+        : [
+            {
+              label: title,
+              durationMinutes: totalMinutes,
+              startAt: dto.startAt ?? null,
+              scheduledDate: dto.scheduledDate ?? null,
+            },
+          ];
+      for (const input of slotInputs) assertDayOnlyInput(input);
       const main = slotInputs[0];
-      if (!main.startAt && !main.autoPlace) {
-        throw new BadRequestException('Indica fecha y hora del slot principal o deja que se coloque solo');
+      if (!main.startAt && !main.scheduledDate && !main.autoPlace) {
+        throw new BadRequestException(
+          'Indica fecha y hora (o solo el día) del slot principal, o deja que se coloque solo',
+        );
       }
 
       const sourceCalendarEvent = dto.sourceCalendarEventId
@@ -170,6 +200,8 @@ export class AppointmentsService {
           customerContactName: customerId ? null : normalized.customerContactName,
           customerContactPhone: customerId ? null : normalized.customerContactPhone,
           vehiclePlateText: vehicleId ? null : normalized.vehiclePlateText,
+          vehicleBrandText: vehicleId ? null : normalized.vehicleBrandText,
+          vehicleModelText: vehicleId ? null : normalized.vehicleModelText,
           title,
           notes: normalized.notes,
           // "Confirmada" ya no se usa: toda cita por llegar está pendiente.
@@ -215,7 +247,7 @@ export class AppointmentsService {
           if (slot.startAt) datedEnds.push(created.endAt.getTime());
           else notBefore = created.endAt;
         }
-        if (index === 0 && !created.startAt) {
+        if (index === 0 && !created.startAt && !created.scheduledDate) {
           throw new ConflictException(
             'No hay ningún hueco libre para la primera visita en las próximas semanas. Elige la fecha a mano.',
           );
@@ -277,6 +309,14 @@ export class AppointmentsService {
       const nextPlate = has('vehiclePlateText')
         ? dto.vehiclePlateText?.trim().toUpperCase() || null
         : existing.vehiclePlateText;
+      const nextBrand = has('vehicleBrandText') ? normalizeTempText(dto.vehicleBrandText) : existing.vehicleBrandText;
+      const nextModel = has('vehicleModelText') ? normalizeTempText(dto.vehicleModelText) : existing.vehicleModelText;
+      if (
+        nextVehicleId &&
+        (normalizeTempText(dto.vehicleBrandText) || normalizeTempText(dto.vehicleModelText))
+      ) {
+        throw new BadRequestException(TEMP_WITH_VEHICLE_MESSAGE);
+      }
       const nextTitle =
         dto.title !== undefined
           ? dto.title.trim()
@@ -296,6 +336,8 @@ export class AppointmentsService {
           customerContactName: nextCustomerId ? null : nextContactName,
           customerContactPhone: nextCustomerId ? null : nextContactPhone,
           vehiclePlateText: nextVehicleId ? null : nextPlate,
+          vehicleBrandText: nextVehicleId ? null : nextBrand,
+          vehicleModelText: nextVehicleId ? null : nextModel,
           title: nextTitle,
           notes: dto.notes !== undefined ? dto.notes?.trim() || null : undefined,
         },
@@ -338,7 +380,7 @@ export class AppointmentsService {
         const hadDated = await tx.workSlot.count({
           where: TenantPrisma.where(tenantId, {
             appointmentId: existing.id,
-            startAt: { not: null },
+            OR: [{ startAt: { not: null } }, { scheduledDate: { not: null } }],
             status: { not: WorkSlotStatus.CANCELLED },
           }),
         });
@@ -388,7 +430,7 @@ export class AppointmentsService {
           where: TenantPrisma.where(tenantId, {
             appointmentId: id,
             status: WorkSlotStatus.CANCELLED,
-            startAt: { not: null },
+            OR: [{ startAt: { not: null } }, { scheduledDate: { not: null } }],
           }),
           data: { status: WorkSlotStatus.PLANNED },
         });
@@ -397,6 +439,7 @@ export class AppointmentsService {
             appointmentId: id,
             status: WorkSlotStatus.CANCELLED,
             startAt: null,
+            scheduledDate: null,
           }),
           data: { status: WorkSlotStatus.UNSCHEDULED },
         });
@@ -477,6 +520,9 @@ export class AppointmentsService {
             customerContactName: appointment.customerId ? null : appointment.customerContactName,
             customerContactPhone: appointment.customerId ? null : appointment.customerContactPhone,
             vehiclePlateText: appointment.vehicleId ? null : appointment.vehiclePlateText,
+            // Con vehículo definitivo (de la cita o elegido al recibir) no hay datos temporales.
+            vehicleBrandText: appointment.vehicleId || dto.vehicleId ? null : appointment.vehicleBrandText,
+            vehicleModelText: appointment.vehicleId || dto.vehicleId ? null : appointment.vehicleModelText,
             km: dto.km ?? null,
             fuelLevel: dto.fuelLevel ?? null,
             notes: this.buildWorkOrderNotesFromAppointment(appointment, dto.notes),
@@ -566,8 +612,12 @@ export class AppointmentsService {
         if (!loaded) throw new NotFoundException('Cita no encontrada');
         const ids = [...new Set(dto.jobIds)];
         const timeZone = await this.capacity.getTimeZone(tenantId);
-        const dayStart = utcRangeForLocalDate(todayInZone(timeZone), timeZone).start;
-        const covered = coverJobs(loaded.jobs, loaded.visits, dayStart, { doneVisitCoversLaterJobs: true });
+        const today = todayInZone(timeZone);
+        const dayStart = utcRangeForLocalDate(today, timeZone).start;
+        const covered = coverJobs(loaded.jobs, loaded.visits, dayStart, {
+          doneVisitCoversLaterJobs: true,
+          todayDate: today,
+        });
         const moving = covered.filter((job) => job.id && ids.includes(job.id));
         if (moving.length !== ids.length) throw new BadRequestException('Algún trabajo no pertenece a esta cita');
         if (moving.length === loaded.jobs.length) {
@@ -587,6 +637,8 @@ export class AppointmentsService {
             customerContactName: appointment.customerContactName,
             customerContactPhone: appointment.customerContactPhone,
             vehiclePlateText: appointment.vehiclePlateText,
+            vehicleBrandText: appointment.vehicleBrandText,
+            vehicleModelText: appointment.vehicleModelText,
             title: this.buildAppointmentTitle(moving),
             notes: null,
             status: AppointmentStatus.SCHEDULED,
@@ -662,6 +714,12 @@ export class AppointmentsService {
           });
         }
         await syncAppointmentWindow(tx, tenantId, id);
+        // Si se lleva una visita de solo día, la cita nueva toma su día.
+        const movedDayOnly = [...linkedVisitIds].some((visitId) => {
+          const visit = loaded.visits.find((item) => item.id === visitId);
+          return Boolean(visit?.scheduledDate);
+        });
+        if (movedDayOnly) await syncAppointmentWindow(tx, tenantId, created.id);
         return created.id;
       },
       { timeout: 20_000 },
@@ -686,6 +744,8 @@ export class AppointmentsService {
       customerContactName: dto.customerContactName?.trim() || null,
       customerContactPhone: dto.customerContactPhone?.trim() || null,
       vehiclePlateText: dto.vehiclePlateText?.trim().toUpperCase() || null,
+      vehicleBrandText: normalizeTempText(dto.vehicleBrandText),
+      vehicleModelText: normalizeTempText(dto.vehicleModelText),
       title: dto.title?.trim() || null,
       notes: dto.notes?.trim() || null,
     };

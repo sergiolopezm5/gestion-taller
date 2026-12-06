@@ -1,3 +1,4 @@
+import { temporaryVehicleLabel } from '../common/utils/temporary-vehicle.util';
 import {
   Injectable,
   ForbiddenException,
@@ -29,6 +30,8 @@ const ENTRY_INCLUDE = {
       internalNumber: true,
       vehicleId: true,
       vehiclePlateText: true,
+      vehicleBrandText: true,
+      vehicleModelText: true,
       vehicle: { select: { plate: true, brand: true, model: true } },
       customer: { select: { name: true } },
     },
@@ -159,6 +162,8 @@ export class TimeEntriesService {
               select: {
                 internalNumber: true,
                 vehiclePlateText: true,
+                vehicleBrandText: true,
+                vehicleModelText: true,
                 vehicle: {
                   select: { plate: true, brand: true, model: true },
                 },
@@ -252,6 +257,8 @@ export class TimeEntriesService {
 
   private getVehicleLabel(workOrder: {
     vehiclePlateText: string | null;
+    vehicleBrandText?: string | null;
+    vehicleModelText?: string | null;
     vehicle: {
       plate: string;
       brand: string | null;
@@ -260,9 +267,14 @@ export class TimeEntriesService {
   }) {
     const plate =
       workOrder.vehicle?.plate ?? workOrder.vehiclePlateText ?? 'Sin matrícula';
-    const model = [workOrder.vehicle?.brand, workOrder.vehicle?.model]
-      .filter(Boolean)
-      .join(' ');
+    const model = workOrder.vehicle
+      ? [workOrder.vehicle.brand, workOrder.vehicle.model]
+          .filter(Boolean)
+          .join(' ')
+      : temporaryVehicleLabel(
+          workOrder.vehicleBrandText,
+          workOrder.vehicleModelText,
+        );
     return model ? `${plate} · ${model}` : plate;
   }
 
@@ -344,7 +356,14 @@ export class TimeEntriesService {
       }
 
       // La agenda y el estado de la OT reflejan que se está trabajando.
-      await this.workSlots.onTimerStarted(tx, tenantId, dto.workOrderId, userId, entry.id, createdAt);
+      await this.workSlots.onTimerStarted(
+        tx,
+        tenantId,
+        dto.workOrderId,
+        userId,
+        entry.id,
+        createdAt,
+      );
 
       await this.workOrderTimeMetrics.recalculateForWorkOrder(
         tenantId,

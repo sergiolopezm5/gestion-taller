@@ -10,6 +10,8 @@
 | Visita / hueco planificado | `WorkSlot` | Tiempo de un trabajo en el calendario |
 | Elevador / foso | `Bay` (`BayType`) | Recurso de capacidad |
 | Cita | `Appointment` + `AppointmentJob` | La recepción la convierte en OT |
+| Cita de día sin hora | `Appointment`/`WorkSlot` con `scheduledDate` y `timing = DAY_ONLY` | Día fijo, sin hora: cuenta en la carga del día y sale en la franja «Día» del calendario. No es «sin organizar» (backlog, sin día). ADR 0007 |
+| Visita sin organizar (backlog) | `WorkSlot` `UNSCHEDULED`, `timing = UNSCHEDULED` | Sin día ni hora; panel «Por organizar» |
 | Evento de agenda | `AgendaEvent` | Ausencias, cursos, cierres… |
 | Fichaje | `TimeEntry` | Sobre OT/servicio/MO/slot |
 | Pieza de la OT | `WorkOrderPart` | Puede ser placeholder (sin material) |
@@ -26,6 +28,7 @@
 | Vista Hoy / organizador | módulo `shop-day` | Reemplaza "Taller hoy" (legacy) |
 | Numeración de documentos | `DocumentSequence` | Por tenant y tipo |
 | Columna del workflow | `WorkOrderColumn` | Mapea a `WorkOrderStatus` |
+| Alerta por tiempo en estado | `WorkOrderColumn.alertAfterMinutes` + `statusAlert` de la tarjeta (`work-orders/lib/status-alert.ts`) | Salta al **superar** el límite contando desde `statusChangedAt` (se reinicia en cada entrada al estado, no se pausa). Nunca en estados finales ni facturadas. D-218..D-220 |
 | Usuario principal del taller | `User` con `Role.SUPERADMIN` | Se crea con el tenant; limitado a él |
 | Plataforma | `apps/platform-*` (planificado) | Panel del proveedor, aparte de la app (ADR 0003) |
 | Instancia | — | Una instalación de la app: el SaaS (muchos tenants) o una dedicada |

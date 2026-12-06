@@ -1,3 +1,4 @@
+import { temporaryVehicleLabel } from '../common/utils/temporary-vehicle.util';
 import { Injectable } from '@nestjs/common';
 // PDFKit exposes a CommonJS constructor; this import form preserves it at runtime.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -356,9 +357,14 @@ export class TimeEntryHistoryPdfService {
   ) {
     const plate =
       workOrder.vehicle?.plate ?? workOrder.vehiclePlateText ?? 'Sin matrícula';
-    const model = [workOrder.vehicle?.brand, workOrder.vehicle?.model]
-      .filter(Boolean)
-      .join(' ');
+    const model = workOrder.vehicle
+      ? [workOrder.vehicle.brand, workOrder.vehicle.model]
+          .filter(Boolean)
+          .join(' ')
+      : temporaryVehicleLabel(
+          workOrder.vehicleBrandText,
+          workOrder.vehicleModelText,
+        );
     return model ? `${plate} · ${model}` : plate;
   }
 

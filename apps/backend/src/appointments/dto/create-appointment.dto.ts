@@ -1,4 +1,8 @@
-import { AppointmentStatus, EstimateSource, WorkOrderPriority } from '@prisma/client';
+import {
+  AppointmentStatus,
+  EstimateSource,
+  WorkOrderPriority,
+} from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -12,6 +16,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   Min,
   ValidateNested,
@@ -78,6 +83,13 @@ export class CreateAppointmentDto {
   @IsDateString()
   startAt?: string;
 
+  /** Día sin hora ('AAAA-MM-DD'): alternativa a `startAt` cuando no se envían `slots`. */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'scheduledDate debe tener formato AAAA-MM-DD',
+  })
+  scheduledDate?: string;
+
   @IsOptional()
   @IsDateString()
   endAt?: string;
@@ -104,6 +116,16 @@ export class CreateAppointmentDto {
   @IsString()
   @MaxLength(20)
   vehiclePlateText?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  vehicleBrandText?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  vehicleModelText?: string | null;
 
   @IsOptional()
   @IsString()

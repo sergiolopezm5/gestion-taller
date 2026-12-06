@@ -5,11 +5,13 @@ import { getTvTodayRequest } from '@/features/tv/api/tv-api'
 import { TvArrivalRow, TvArrivalsBoard, TvArrivalsHead } from '@/features/tv/components/tv-arrivals-board'
 import { TvWorkOrderCard } from '@/features/tv/components/tv-work-order-card'
 import { CARD_TARGET, JOB_LINE_REM, MIN_JOB_PART_SECONDS, cardParts, isFlagged, pendingLineCount } from '@/features/tv/lib/tv-card'
+import { tvArrivalKey, tvArrivals } from '@/features/tv/lib/tv-arrivals'
 import { packGrid, packRows, type GridPlacement } from '@/features/tv/lib/pack-columns'
 import { tierForInches, tvRemPx } from '@/features/tv/lib/tv-size'
 import type { TvPayload } from '@/features/tv/model/types'
 import type { ShopDayArrival, ShopDayVehicle } from '@/features/workflow/model/shop-day-types'
 import { ApiError } from '@/shared/api/http-client'
+import { resolveApiAssetUrl } from '@/shared/lib/app-branding'
 import { formatClock } from '@/shared/lib/date-time'
 import '@/features/tv/tv.css'
 
@@ -116,7 +118,7 @@ function TvHeader({ data, vehicles }: { data: TvPayload; vehicles: ShopDayVehicl
   return (
     <header className="tv-header">
       <div className="tv-header__shop">
-        {shop.logoUrl ? <img src={shop.logoUrl} alt="" className="tv-header__logo" /> : null}
+        {shop.logoUrl ? <img src={resolveApiAssetUrl(shop.logoUrl)} alt="" className="tv-header__logo" /> : null}
         <div className="min-w-0">
           <p className="tv-header__name">{shop.name ?? 'Taller'}</p>
           <p className="tv-header__date">
@@ -225,7 +227,8 @@ export function TvPage() {
   }, [data])
 
   const vehicles = useMemo(() => visibleVehicles(data), [data])
-  const arrivals = useMemo(() => data?.day.arrivals ?? [], [data])
+  // Las llegadas sin hora van arriba (D-205), antes que las que tienen hora.
+  const arrivals = useMemo(() => tvArrivals(data?.day), [data])
   const vehicleById = useMemo(() => new Map(vehicles.map((vehicle) => [vehicle.workOrderId, vehicle])), [vehicles])
 
   // Rejilla del tramo de tamaño (en vertical, la que quepa) y medidas en px.
@@ -283,10 +286,10 @@ export function TvPage() {
       const measured = heights ?? {}
       const available = pageHeight - (measured['arrivals-title'] ?? 0) - (measured['arrivals-head'] ?? 0)
       const pages = packRows(
-        arrivals.map((arrival) => ({ key: arrival.appointmentId, height: measured[`arrival|${arrival.appointmentId}`] ?? 0 })),
+        arrivals.map((arrival) => ({ key: tvArrivalKey(arrival), height: measured[`arrival|${tvArrivalKey(arrival)}`] ?? 0 })),
         available,
       )
-      const byId = new Map(arrivals.map((arrival) => [arrival.appointmentId, arrival]))
+      const byId = new Map(arrivals.map((arrival) => [tvArrivalKey(arrival), arrival]))
       pages.forEach((keys, page) => {
         const list = keys.map((key) => byId.get(key)!).filter(Boolean)
         const jobLines = list.reduce((sum, arrival) => sum + Math.max(1, arrival.jobs.length), 0)
@@ -436,7 +439,7 @@ export function TvPage() {
                 <TvArrivalsHead />
               </div>
               {arrivals.map((arrival) => (
-                <div key={arrival.appointmentId} data-measure={`arrival|${arrival.appointmentId}`}>
+                <div key={tvArrivalKey(arrival)} data-measure={`arrival|${tvArrivalKey(arrival)}`}>
                   <TvArrivalRow arrival={arrival} now={minuteNow} />
                 </div>
               ))}

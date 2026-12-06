@@ -12,7 +12,7 @@ import { VisitOwnerContext, type VisitOwnerInfo } from '@/features/planning/comp
 import { VisitsEditor } from '@/features/planning/components/visits-editor'
 import { useCreateWorkSlot, useUpdateWorkSlot } from '@/features/planning/hooks/use-planning'
 import { useVisitConflicts } from '@/features/planning/hooks/use-visit-conflicts'
-import { newVisit, validateVisits, visitFromSlot, visitStartIso, type VisitDraft } from '@/features/planning/lib/visits'
+import { isVisitDayOnly, newVisit, validateVisits, visitFromSlot, visitStartIso, type VisitDraft } from '@/features/planning/lib/visits'
 import type { WorkSlot } from '@/features/planning/model/types'
 import { getErrorMessage } from '@/shared/api/http-client'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
@@ -101,14 +101,14 @@ function SlotPlannerForm({ target, title, onDone }: { target: SlotPlannerTarget;
       })
       if (!proceed) return
     }
-    const startAt = options.unscheduled ? null : visitStartIso(visit)
+    const dayOnly = !options.unscheduled && isVisitDayOnly(visit)
     const payload = {
       label: visit.label.trim(),
       durationMinutes: Math.max(5, Math.round(visit.durationMinutes)),
       requiresBay: visit.requiresBay,
-      startAt,
+      // Sin hora: solo el día (nunca `startAt` ni elevador).
+      ...(dayOnly ? { scheduledDate: visit.date } : { startAt: options.unscheduled ? null : visitStartIso(visit), bayId: visit.bayId }),
       mechanicId: visit.mechanicId,
-      bayId: visit.bayId,
     }
     try {
       const result = editing
@@ -131,7 +131,7 @@ function SlotPlannerForm({ target, title, onDone }: { target: SlotPlannerTarget;
     }
   }
 
-  const isEditingDated = Boolean(editing?.startAt)
+  const isEditingDated = Boolean(editing?.startAt || editing?.scheduledDate)
   const verb = isEditingDated ? 'Reprogramar' : 'Planificar'
   return (
     <>
@@ -175,7 +175,7 @@ function SlotPlannerForm({ target, title, onDone }: { target: SlotPlannerTarget;
         <Button type="button" variant="outline" disabled={busy} onClick={() => void save({ unscheduled: true })}>
           Dejar sin fecha
         </Button>
-        <Button type="button" disabled={busy || !visit.date || !visit.time} onClick={() => void save()}>
+        <Button type="button" disabled={busy || !visit.date || (!visit.time && !visit.dayOnly)} onClick={() => void save()}>
           {busy ? 'Guardando…' : 'Guardar'}
         </Button>
       </DialogFooter>

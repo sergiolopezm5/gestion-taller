@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Info } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { ActionList } from '@/features/assistant/components/action-list'
+import { DraftReview } from '@/features/assistant/components/draft-review'
 import { DraftStatusBadge } from '@/features/assistant/components/draft-status-badge'
 import { RejectDraftModal } from '@/features/assistant/components/reject-draft-modal'
 import { useApproveDraft, useDiscardDraft, useRejectDraft } from '@/features/assistant/hooks/use-assistant'
@@ -153,30 +153,29 @@ export function DraftDetailPanel({
             <DraftStatusBadge status={draft.status} />
           </div>
 
-          <div className="space-y-1">
-            <p className="text-sm font-medium">{approval ? 'Ha dicho' : 'Dijiste'}</p>
-            <p className="rounded-control border bg-muted/40 p-3 text-sm">{draft.transcript}</p>
-          </div>
-
-          {draft.status === 'REJECTED' ? (
-            <p className="rounded-surface border border-destructive/30 bg-destructive/5 p-3 text-sm" role="status">
-              {draft.rejectReason ? `Rechazada: ${draft.rejectReason}` : 'Un administrador la rechazó sin indicar motivo.'}
-            </p>
-          ) : null}
-
-          {draft.notice ? (
-            <p className="flex gap-2 rounded-surface border bg-info/10 p-3 text-sm" role="status">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden="true" />
-              {draft.notice}
-            </p>
-          ) : null}
-
-          <ActionList
-            actions={draft.actions}
-            disabled={!approval || busy || draft.status !== 'PENDING_APPROVAL'}
-            rejectReason={draft.rejectReason}
+          <DraftReview
+            draft={draft}
+            heading={approval ? 'Ha dicho' : 'Dijiste'}
+            readOnly={!approval || draft.status !== 'PENDING_APPROVAL'}
+            busy={busy}
             onPatch={(actionKey, resolved, onInlineError) => void editor.patch(draft, actionKey, resolved, onInlineError)}
             onNavigate={onClose}
+            between={
+              <>
+                {draft.status === 'REJECTED' ? (
+                  <p className="rounded-surface border border-destructive/30 bg-destructive/5 p-3 text-sm" role="status">
+                    {draft.rejectReason ? `Rechazada: ${draft.rejectReason}` : 'Un administrador la rechazó sin indicar motivo.'}
+                  </p>
+                ) : null}
+
+                {draft.notice ? (
+                  <p className="flex gap-2 rounded-surface border bg-info/10 p-3 text-sm" role="status">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden="true" />
+                    {draft.notice}
+                  </p>
+                ) : null}
+              </>
+            }
           />
 
           {busy ? <LoadingState label="Guardando…" /> : null}

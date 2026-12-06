@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   getWorkOrderCustomerName,
+  getWorkOrderVehicleBrandModel,
   getWorkOrderVehiclePlate,
 } from "@/features/workOrders/lib/work-order-display";
 import { getWorkOrderPartsRequest } from "@/features/workOrderParts/api/work-order-parts-api";
@@ -521,7 +522,7 @@ export function WorkOrderDetailPage() {
                       heading: `Orden ${order.internalNumber}${order.title?.trim() ? ` · ${order.title.trim()}` : ""}`,
                       details: [
                         getWorkOrderVehiclePlate(order),
-                        [order.vehicle?.brand, order.vehicle?.model].filter(Boolean).join(" "),
+                        getWorkOrderVehicleBrandModel(order),
                         getWorkOrderCustomerName(order),
                       ]
                         .filter(Boolean)

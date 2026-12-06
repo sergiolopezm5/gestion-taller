@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
+  dbToDateOnly,
   utcRangeForLocalDate,
   todayInZone,
   zonedToUtc,
@@ -30,6 +31,8 @@ export interface AppointmentRef {
   id: string;
   startAt: string;
   endAt: string;
+  /** `AAAA-MM-DD` si la cita es de día sin hora (su `startAt` son las 00:00 del taller); si no, null. */
+  scheduledDate: string | null;
   status: string;
   title: string;
   /** Matrícula formateada (vehículo del taller o texto temporal), o null. */
@@ -69,6 +72,7 @@ const SELECT = {
   id: true,
   startAt: true,
   endAt: true,
+  scheduledDate: true,
   status: true,
   title: true,
   vehiclePlateText: true,
@@ -80,6 +84,7 @@ interface Row {
   id: string;
   startAt: Date;
   endAt: Date;
+  scheduledDate: Date | null;
   status: string;
   title: string;
   vehiclePlateText: string | null;
@@ -124,7 +129,11 @@ export class AppointmentTargetLocator {
     };
     const fetch = async (q: Query, useTime: boolean) =>
       (await this.query(tenantId, p, q)).filter(
-        (r) => !useTime || matchesTargetTime(time, r.startAt, p.timeZone),
+        // Una hora dictada no casa con una cita sin hora (sus 00:00 son un artificio).
+        (r) =>
+          !useTime ||
+          !time ||
+          (!r.scheduledDate && matchesTargetTime(time, r.startAt, p.timeZone)),
       );
 
     const all = await fetch(full, true);
@@ -147,6 +156,18 @@ export class AppointmentTargetLocator {
 
     // Sin citas con todo lo dictado: se ofrecen otras (siempre con duda, nunca solas).
     const label = plate ? `la ${formatPlate(plate)}` : null;
+    // Una hora dictada no casa sola con una cita sin hora: si es lo único que hay, se pregunta.
+    if (time) {
+      const withoutTime = (await fetch(full, false)).filter(
+        (r) => !!r.scheduledDate && statuses.includes(r.status),
+      );
+      if (withoutTime.length > 0)
+        return this.offer(
+          withoutTime,
+          p,
+          'Esa cita no tiene hora. ¿Es alguna de estas?',
+        );
+    }
     if ((plate || digits) && (range || time)) {
       const byPlate = (
         await fetch({ plate, digits, range: null }, false)
@@ -188,16 +209,21 @@ export class AppointmentTargetLocator {
 
   private ref(row: Row, p: LocateParams): AppointmentRef {
     const plate = row.vehicle?.plate ?? row.vehiclePlateText ?? null;
+    const scheduledDate = row.scheduledDate
+      ? dbToDateOnly(row.scheduledDate)
+      : null;
     return {
       id: row.id,
       startAt: row.startAt.toISOString(),
       endAt: row.endAt.toISOString(),
+      scheduledDate,
       status: row.status,
       title: row.title,
       plate: plate ? formatPlate(plate) : null,
       workOrderId: row.workOrderId,
       label: appointmentLabel({
         startAt: row.startAt,
+        scheduledDate,
         timeZone: p.timeZone,
         plate,
         title: row.title,

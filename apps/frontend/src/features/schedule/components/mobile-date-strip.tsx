@@ -1,5 +1,7 @@
 import { useEffect, useRef, useMemo } from 'react'
 import type { UnifiedAgendaItem } from '@/features/agenda/model/types'
+import { dayOnlyDate, isDayOnlyItem } from '@/features/schedule/lib/agenda-items'
+import { parseLocalDate } from '@/shared/lib/date-time'
 import { cn } from '@/lib/utils'
 
 function getWeekDays(date: Date): Date[] {
@@ -51,7 +53,7 @@ export function MobileDateStrip({
   const datesWithAppointments = useMemo(() => {
     const set = new Set<string>()
     for (const item of appointments) {
-      const d = new Date(item.startAt)
+      const d = isDayOnlyItem(item) ? parseLocalDate(dayOnlyDate(item)) : new Date(item.startAt)
       set.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`)
     }
     return set

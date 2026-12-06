@@ -29,6 +29,7 @@ export const OWNER_VISIT_SELECT = {
   status: true,
   startAt: true,
   endAt: true,
+  scheduledDate: true,
   durationMinutes: true,
   waitingReason: true,
   completedAt: true,

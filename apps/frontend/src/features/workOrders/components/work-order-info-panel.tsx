@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Car, ClipboardPen, FileText, User } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { WorkOrderAssignmentDialogs } from '@/features/workOrders/components/work-order-assignment-dialogs'
-import {
-  WorkOrderCustomerPicker,
-  WorkOrderVehiclePicker,
-} from '@/features/workOrders/components/work-order-entity-pickers'
+import { WorkOrderCustomerPicker } from '@/features/workOrders/components/work-order-entity-pickers'
 import { useWorkOrderAssignment } from '@/features/workOrders/hooks/use-work-order-assignment'
 import { parseOptionalInteger } from '@/features/workOrders/lib/parse-optional-integer'
 import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
@@ -128,6 +126,10 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
     setTemporaryCustomerPhone,
     temporaryVehiclePlate,
     setTemporaryVehiclePlate,
+    temporaryVehicleBrand,
+    setTemporaryVehicleBrand,
+    temporaryVehicleModel,
+    setTemporaryVehicleModel,
     setQuickCreate,
     isSaving,
     savePatch,
@@ -253,21 +255,32 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
                       ? ` · ${[order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ')}`
                       : ''
                   }`
-                : order.vehiclePlateText ?? 'Sin asignar'}
+                : order.vehiclePlateText || order.vehicleBrandText || order.vehicleModelText
+                  ? [
+                      order.vehiclePlateText,
+                      [order.vehicleBrandText, order.vehicleModelText].filter(Boolean).join(' '),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : 'Sin asignar'}
             </div>
             {order.vehicle?.vin ? <PanelField label="VIN" value={order.vehicle.vin} /> : null}
           </div>
         ) : (
           <div>
-            <WorkOrderVehiclePicker
+            <VehiclePicker
               vehicles={visibleVehicles}
               vehicleId={order.vehicleId}
               temporaryPlate={temporaryVehiclePlate}
+              temporaryBrand={temporaryVehicleBrand}
+              temporaryModel={temporaryVehicleModel}
               disabled={isSaving || vehiclesLoading}
               createDisabled={!order.customerId}
               onSelectVehicle={requestVehicleSelection}
               onTemporaryPlateChange={setTemporaryVehiclePlate}
-              onTemporaryCommit={(plate) => { void saveTemporaryVehicle(plate) }}
+              onTemporaryBrandChange={setTemporaryVehicleBrand}
+              onTemporaryModelChange={setTemporaryVehicleModel}
+              onTemporaryCommit={(value) => { void saveTemporaryVehicle(value) }}
               onCreateNew={(search) => {
                 if (!order.customerId) return
                 setQuickCreate({ mode: 'vehicle', initialValue: search })

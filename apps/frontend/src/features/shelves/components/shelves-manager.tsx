@@ -3,6 +3,7 @@ import { Archive, Pencil, Plus, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useCreateShelf, useShelves, useUpdateShelf } from '@/features/shelves/hooks/use-shelves'
+import { getWorkOrderVehicleBrandModel } from '@/features/workOrders/lib/work-order-display'
 import { getErrorMessage } from '@/shared/api/http-client'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
@@ -102,6 +103,7 @@ export function ShelvesManager() {
           {shelves.map((shelf) => {
             const assignment = shelf.assignments[0]
             const plate = assignment?.workOrder.vehicle?.plate ?? assignment?.workOrder.vehiclePlateText
+            const brandModel = assignment ? getWorkOrderVehicleBrandModel(assignment.workOrder) : ''
             return (
               <li
                 key={shelf.id}
@@ -116,7 +118,9 @@ export function ShelvesManager() {
                   ) : assignment ? (
                     <>
                       <p className="truncate font-medium">{plate ?? assignment.workOrder.internalNumber}</p>
-                      <p className="text-xs text-muted-foreground">{assignment.workOrder.internalNumber}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {[assignment.workOrder.internalNumber, brandModel].filter(Boolean).join(' · ')}
+                      </p>
                     </>
                   ) : (
                     <p className="text-success">Libre</p>

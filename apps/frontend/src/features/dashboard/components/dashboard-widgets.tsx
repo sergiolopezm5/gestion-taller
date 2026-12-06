@@ -12,7 +12,9 @@ import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { WorkflowAlertsWidget } from "@/features/dashboard/components/workflow-alerts-widget";
 import type { DashboardWidgetDefinition } from "@/features/dashboard/model/types";
+import { formatDayOnly, isDayOnly } from "@/shared/lib/date-time";
 import { formatCurrency } from "@/shared/lib/format";
 
 type Props = {
@@ -40,6 +42,8 @@ type AnyRecord = {
   sku?: string | null;
   brand?: string | null;
   startAt?: string | Date | null;
+  scheduledDate?: string | null;
+  timing?: string | null;
   open?: number;
   received?: number;
   inProgress?: number;
@@ -93,6 +97,8 @@ export function DashboardWidgetContent({ widget, data, loading, error }: Props) 
     case "missing-consent":
     case "done-not-invoiced":
       return <WorkOrderList data={data as AnyRecord} />;
+    case "workflow-alerts":
+      return <WorkflowAlertsWidget data={data as never} widget={widget} />;
     case "today-appointments":
     case "upcoming-appointments":
       return <AppointmentList data={data as AnyRecord} />;
@@ -311,7 +317,7 @@ function AppointmentList({ data }: { data: AnyRecord }) {
         <ListRow
           key={item.id}
           title={item.title}
-          meta={`${formatDateTime(item.startAt)} · ${item.vehicleLabel ?? "Sin vehículo"}`}
+          meta={`${appointmentWhen(item)} · ${item.vehicleLabel ?? "Sin vehículo"}`}
           badge={item.status}
           to={appointmentRoute(item)}
         />
@@ -651,9 +657,21 @@ function formatDateTime(value?: string | Date | null) {
   });
 }
 
+/** Cuándo es la cita: fecha y hora, o "Hoy · sin hora" si solo tiene día. */
+function appointmentWhen(item: AnyRecord) {
+  if (isDayOnly(item) && item.scheduledDate) return formatDayOnly(item.scheduledDate);
+  return formatDateTime(item.startAt);
+}
+
 function appointmentRoute(item: AnyRecord) {
   const date = item.startAt ? new Date(item.startAt) : null;
-  const dateParam = date && !Number.isNaN(date.getTime()) ? `&date=${toDateOnly(date)}` : "";
+  const day =
+    isDayOnly(item) && item.scheduledDate
+      ? item.scheduledDate.slice(0, 10)
+      : date && !Number.isNaN(date.getTime())
+        ? toDateOnly(date)
+        : "";
+  const dateParam = day ? `&date=${day}` : "";
   return `/schedule?appointmentId=${encodeURIComponent(item.id ?? "")}${dateParam}`;
 }
 

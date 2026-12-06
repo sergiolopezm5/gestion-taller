@@ -38,8 +38,9 @@ export class AgendaService {
     const rangeStart = utcRangeForLocalDate(from, timeZone).start;
     const rangeEnd = utcRangeForLocalDate(to, timeZone).end;
 
-    const [slots, events] = await Promise.all([
+    const [slots, dayOnlySlots, events] = await Promise.all([
       this.workSlots.listRange(tenantId, from, to),
+      this.workSlots.listDayOnlyRange(tenantId, from, to),
       this.prisma.agendaEvent.findMany({
         where: TenantPrisma.where(tenantId, {
           startAt: { lt: rangeEnd },
@@ -78,6 +79,22 @@ export class AgendaService {
         segments: segments.get(slot.id) ?? null,
         slot,
       })),
+      // Visitas de solo día: ítems "de todo el día" (sin hora ni tramos).
+      ...dayOnlySlots.map((slot) => {
+        const day = utcRangeForLocalDate(slot.scheduledDate!, timeZone);
+        return {
+          kind: 'SLOT' as const,
+          id: `slot:${slot.id}`,
+          slotId: slot.id,
+          title: slot.label,
+          startAt: day.start,
+          endAt: day.end,
+          allDay: true,
+          scheduledDate: slot.scheduledDate,
+          segments: null,
+          slot,
+        };
+      }),
       ...events.map((event) => ({
         kind: 'AGENDA_EVENT' as const,
         id: `agenda-event:${event.id}`,

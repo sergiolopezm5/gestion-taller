@@ -139,10 +139,6 @@ export class UpdateTenantSettingsDto {
   companyEmail?: string;
 
   @IsOptional()
-  @IsString()
-  companyLogoUrl?: string;
-
-  @IsOptional()
   @IsNumber()
   @Min(0)
   @Max(100)

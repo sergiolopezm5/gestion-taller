@@ -13,7 +13,20 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CapacityService } from '../capacity/capacity.service';
-import { todayInZone } from '../common/time/zoned-time';
+import {
+  dateOnlyToDb,
+  todayInZone,
+  utcRangeForLocalDate,
+} from '../common/time/zoned-time';
+import {
+  appointmentTiming,
+  scheduledDateString,
+} from '../work-slots/slot-timing';
+import { temporaryVehicleLabel } from '../common/utils/temporary-vehicle.util';
+import {
+  canHaveStatusAlert,
+  computeStatusAlert,
+} from '../work-orders/lib/status-alert';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { InventoryService } from '../inventory/inventory.service';
 import {
@@ -151,6 +164,7 @@ export class DashboardService {
       allowedWidgets.map((widget, index) => [widget.id, index]),
     );
 
+    const hasSavedLayout = savedItems.length > 0;
     const items = allowedWidgets.map((widget, index) => {
       const saved = savedById.get(widget.id);
       const requestedSize = saved?.size ?? widget.defaultSize;
@@ -160,7 +174,11 @@ export class DashboardService {
 
       return {
         widgetId: widget.id,
-        visible: saved?.visible ?? Boolean(widget.defaultVisibleByRole[role]),
+        visible:
+          saved?.visible ??
+          (hasSavedLayout && widget.hideWhenMissingFromSavedLayout
+            ? false
+            : Boolean(widget.defaultVisibleByRole[role])),
         order: saved?.order ?? index,
         size,
       };
@@ -233,6 +251,8 @@ export class DashboardService {
         return this.getWorkOrdersSummary(tenantId);
       case 'workflow-status':
         return this.getWorkflowStatus(tenantId);
+      case 'workflow-alerts':
+        return this.getWorkflowAlerts(tenantId);
       case 'priority-open-orders':
         return this.getPriorityOpenOrders(tenantId);
       case 'stale-work-orders':
@@ -352,6 +372,66 @@ export class DashboardService {
     };
   }
 
+  async getWorkflowAlerts(tenantId: string) {
+    const columns = (
+      await this.prisma.workOrderColumn.findMany({
+        where: TenantPrisma.where(tenantId, { alertAfterMinutes: { not: null } }),
+        select: { name: true, mappedStatus: true, alertAfterMinutes: true },
+      })
+    ).filter((column) => canHaveStatusAlert(column.mappedStatus));
+    if (columns.length === 0) return { total: 0, items: [] };
+
+    const now = new Date();
+    const limits = new Map(
+      columns.map((c) => [c.mappedStatus, c.alertAfterMinutes as number]),
+    );
+    const names = new Map(columns.map((c) => [c.mappedStatus, c.name]));
+    const orders = await this.prisma.workOrder.findMany({
+      where: TenantPrisma.where(tenantId, {
+        invoicedAt: null,
+        OR: columns.map((c) => ({
+          status: c.mappedStatus,
+          statusChangedAt: {
+            lt: new Date(now.getTime() - (c.alertAfterMinutes as number) * 60_000),
+          },
+        })),
+      }),
+      select: {
+        id: true,
+        internalNumber: true,
+        status: true,
+        statusChangedAt: true,
+        invoicedAt: true,
+        vehiclePlateText: true,
+        title: true,
+        vehicle: { select: { plate: true } },
+      },
+    });
+
+    const alerts = orders
+      .map((order) => ({
+        order,
+        alert: computeStatusAlert(order, limits.get(order.status), now),
+      }))
+      .filter(({ alert }) => alert.overdue)
+      .sort((a, b) => b.alert.overdueMinutes - a.alert.overdueMinutes);
+
+    return {
+      total: alerts.length,
+      items: alerts.slice(0, 8).map(({ order, alert }) => ({
+        id: order.id,
+        internalNumber: order.internalNumber,
+        plate: order.vehicle?.plate ?? order.vehiclePlateText ?? null,
+        title: order.title,
+        status: order.status,
+        columnName: names.get(order.status) ?? null,
+        minutesInStatus: alert.minutesInStatus,
+        limitMinutes: alert.limitMinutes,
+        overdueMinutes: alert.overdueMinutes,
+      })),
+    };
+  }
+
   private getPriorityOpenOrders(tenantId: string) {
     return this.listWorkOrders(tenantId, {
       priority: { in: [WorkOrderPriority.HIGH, WorkOrderPriority.URGENT] },
@@ -409,6 +489,8 @@ export class DashboardService {
           updatedAt: true,
           customerContactName: true,
           vehiclePlateText: true,
+          vehicleBrandText: true,
+          vehicleModelText: true,
           customer: { select: { name: true } },
           vehicle: { select: { plate: true, brand: true, model: true } },
         },
@@ -430,21 +512,47 @@ export class DashboardService {
     };
   }
 
-  private getTodayAppointments(tenantId: string) {
-    const { start, end } = this.todayRange();
+  /** Hoy en la zona del taller: el día local y su rango [inicio, fin) en UTC. */
+  private async tenantToday(tenantId: string) {
+    const timeZone = this.capacity
+      ? await this.capacity.getTimeZone(tenantId)
+      : 'Europe/Madrid';
+    const today = todayInZone(timeZone);
+    return { today, ...utcRangeForLocalDate(today, timeZone) };
+  }
+
+  private async getTodayAppointments(tenantId: string) {
+    const { start, end } = await this.tenantToday(tenantId);
     return this.listAppointments(tenantId, {
       startAt: { gte: start, lt: end },
-      status: { notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW] },
-      // Las citas sin fecha ("En otra visita") no tienen día.
-      slots: { some: { startAt: { not: null } } },
+      status: {
+        notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW],
+      },
+      // Las citas sin fecha ("En otra visita") no tienen día; las de solo día sí.
+      slots: {
+        some: {
+          OR: [{ startAt: { not: null } }, { scheduledDate: { not: null } }],
+        },
+      },
     });
   }
 
-  private getUpcomingAppointments(tenantId: string) {
+  private async getUpcomingAppointments(tenantId: string) {
+    const { today } = await this.tenantToday(tenantId);
     return this.listAppointments(tenantId, {
-      startAt: { gte: new Date() },
-      status: { notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW] },
-      slots: { some: { startAt: { not: null } } },
+      // Con hora: de ahora en adelante. Solo día: hoy o más adelante.
+      OR: [
+        { startAt: { gte: new Date() } },
+        { scheduledDate: { gte: dateOnlyToDb(today) } },
+      ],
+      status: {
+        notIn: [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW],
+      },
+      slots: {
+        some: {
+          OR: [{ startAt: { not: null } }, { scheduledDate: { not: null } }],
+        },
+      },
     });
   }
 
@@ -465,9 +573,12 @@ export class DashboardService {
           title: true,
           startAt: true,
           endAt: true,
+          scheduledDate: true,
           status: true,
           customerContactName: true,
           vehiclePlateText: true,
+          vehicleBrandText: true,
+          vehicleModelText: true,
           customer: { select: { name: true } },
           vehicle: { select: { plate: true, brand: true, model: true } },
         },
@@ -481,6 +592,8 @@ export class DashboardService {
         title: appointment.title,
         startAt: appointment.startAt,
         endAt: appointment.endAt,
+        scheduledDate: scheduledDateString(appointment),
+        timing: appointmentTiming(appointment),
         status: appointment.status,
         customerName:
           appointment.customer?.name ?? appointment.customerContactName,
@@ -498,7 +611,8 @@ export class DashboardService {
     const { days } = await this.capacity.getDays(tenantId, today, today);
     const day = days[0];
     const capacityMinutes = day?.availableMinutes ?? 0;
-    const bookedMinutes = day?.bookedMinutes ?? 0;
+    // Con hora + sin hora: es el total sobre el que se calcula la carga.
+    const bookedMinutes = day?.totalMinutes ?? day?.bookedMinutes ?? 0;
     return {
       capacityMinutes,
       bookedMinutes,
@@ -634,6 +748,8 @@ export class DashboardService {
               internalNumber: true,
               customerContactName: true,
               vehiclePlateText: true,
+              vehicleBrandText: true,
+              vehicleModelText: true,
               customer: { select: { name: true } },
               vehicle: { select: { plate: true, brand: true, model: true } },
             },
@@ -688,6 +804,8 @@ export class DashboardService {
             id: true,
             internalNumber: true,
             vehiclePlateText: true,
+            vehicleBrandText: true,
+            vehicleModelText: true,
             vehicle: { select: { plate: true, brand: true, model: true } },
           },
         },
@@ -908,6 +1026,8 @@ export class DashboardService {
             id: true,
             internalNumber: true,
             vehiclePlateText: true,
+            vehicleBrandText: true,
+            vehicleModelText: true,
             vehicle: { select: { plate: true, brand: true, model: true } },
           },
         },
@@ -1150,6 +1270,8 @@ export class DashboardService {
 
   private vehicleLabel(entity: {
     vehiclePlateText?: string | null;
+    vehicleBrandText?: string | null;
+    vehicleModelText?: string | null;
     vehicle?: {
       plate: string;
       brand?: string | null;
@@ -1157,9 +1279,9 @@ export class DashboardService {
     } | null;
   }) {
     const plate = entity.vehicle?.plate ?? entity.vehiclePlateText ?? null;
-    const model = [entity.vehicle?.brand, entity.vehicle?.model]
-      .filter(Boolean)
-      .join(' ');
+    const model = entity.vehicle
+      ? [entity.vehicle.brand, entity.vehicle.model].filter(Boolean).join(' ')
+      : (temporaryVehicleLabel(entity.vehicleBrandText, entity.vehicleModelText) ?? '');
     if (!plate) return model || null;
     return model ? `${plate} · ${model}` : plate;
   }
@@ -1172,6 +1294,8 @@ export class DashboardService {
           id: true,
           internalNumber: true,
           vehiclePlateText: true,
+          vehicleBrandText: true,
+          vehicleModelText: true,
           customer: { select: { name: true } },
           vehicle: { select: { plate: true, brand: true, model: true } },
         },

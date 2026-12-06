@@ -49,12 +49,15 @@ const slot = (id: string, startAt: Date, status = 'PLANNED') => ({
 const FRI9 = new Date('2026-12-04T08:00:00Z');
 const MON9 = new Date('2026-12-07T08:00:00Z');
 const TODAY9 = new Date('2026-12-03T08:00:00Z');
+/** Cita de día sin hora del viernes 4-dic: su `startAt` son las 00:00 locales del taller. */
+const DAY_ONLY_START = new Date('2026-12-03T23:00:00Z');
 
 function appt(
   id: string,
   startAt: Date,
   extra: Record<string, unknown> = {},
   slotStatus = 'PLANNED',
+  dayOnly = false,
 ) {
   return {
     id,
@@ -79,7 +82,16 @@ function appt(
         estimateConfidence: 'high',
       },
     ],
-    slots: [slot(`${id}-slot`, startAt, slotStatus)],
+    slots: [
+      dayOnly
+        ? {
+            ...slot(`${id}-slot`, startAt, slotStatus),
+            startAt: null,
+            endAt: null,
+            scheduledDate: new Date('2026-12-04T00:00:00Z'),
+          }
+        : slot(`${id}-slot`, startAt, slotStatus),
+    ],
     ...extra,
   };
 }
@@ -96,6 +108,15 @@ const SCENARIOS: Record<ExistingScenario, () => Record<string, unknown>[]> = {
     appt('apt-2', MON9, { workOrderId: 'wo-1' }),
   ],
   NONE: () => [],
+  DAY_ONLY_FRI: () => [
+    appt(
+      'apt-1',
+      DAY_ONLY_START,
+      { scheduledDate: new Date('2026-12-04T00:00:00Z') },
+      'PLANNED',
+      true,
+    ),
+  ],
   RECEIVED: () => [appt('apt-1', FRI9, { status: 'COMPLETED' })],
 };
 

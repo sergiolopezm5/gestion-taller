@@ -1,5 +1,9 @@
 import { AiProviderError } from '../../ai/ai.types';
 import {
+  DNI_TOKEN,
+  EMAIL,
+  PHONE_TOKEN,
+  PLATE,
   PersonalDataMap,
   isPersonalDataMarker,
   reinjectPersonalData,
@@ -30,6 +34,8 @@ const MAX_ACTIONS = 10;
 const MAX_JOBS = 10;
 const MAX_NOT_UNDERSTOOD = 10;
 const TEXT_MAX = 120;
+/** Límite de marca y modelo del vehículo temporal (el mismo del DTO). */
+const VEHICLE_TEXT_MAX = 60;
 const NOTE_MAX = 300;
 const MINUTES_MAX = 2400;
 const QUANTITY_MAX = 9999;
@@ -37,6 +43,19 @@ const QUANTITY_MAX = 9999;
 export interface ParsedJob {
   name: string;
   minutes: number | null;
+  /**
+   * Fragmento literal de la frase que dijo el LLM (T-0027a). Solo sirve para calcular la posición
+   * del trabajo en la frase: el intérprete lo quita antes de guardar la acción.
+   */
+  quote?: string;
+}
+
+/** `quote` por texto libre de la acción (claves cerradas); nunca se guarda, solo localiza. */
+export interface ParsedQuotes {
+  jobHint?: string;
+  query?: string;
+  note?: string;
+  mechanicHint?: string;
 }
 
 /** Contacto dictado ("a nombre de Luis, teléfono 600…"): ya reinyectado y acotado. */
@@ -45,8 +64,19 @@ export interface ParsedContact {
   phone: string | null;
 }
 
+/** Marca y modelo dictados del vehículo sin ficha: texto plano, una línea y acotado. */
+export interface ParsedVehicle {
+  brand: string | null;
+  model: string | null;
+}
+
 /** Acción validada del esquema v1, con los textos ya reinyectados. Nunca lleva ids. */
-export type ParsedAssistantAction =
+export type ParsedAssistantAction = ParsedActionBody & {
+  /** Fragmentos literales de la frase para localizar los textos libres (opcional, T-0027a). */
+  quotes?: ParsedQuotes;
+};
+
+type ParsedActionBody =
   | { type: 'CLOCK_START'; jobHint: string | null }
   | { type: 'CLOCK_STOP' }
   | {
@@ -68,6 +98,8 @@ export type ParsedAssistantAction =
       note: string | null;
       /** Solo si se dictó (nombre o teléfono). */
       contact?: ParsedContact;
+      /** Solo si se dictó marca o modelo del vehículo. */
+      vehicle?: ParsedVehicle;
     }
   | {
       type: 'CREATE_APPOINTMENT';
@@ -75,6 +107,7 @@ export type ParsedAssistantAction =
       /** `null` si el LLM no dio un `when` coherente: el resolutor pregunta cuándo. */
       when: SpokenWhen | null;
       contact: ParsedContact | null;
+      vehicle: ParsedVehicle | null;
       mechanicHint: string | null;
       note: string | null;
     }
@@ -116,6 +149,8 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f\u2028\u2029]+/g;
 const PLATE_MARKER = /^\[MATRICULA_\d+\]$/;
 const NAME_MARKER = /^\[NOMBRE_\d+\]$/;
 const LEFTOVER_MARKER = /\[[A-ZÁÉÍÓÚ]+_\d+\]/;
+/** En un `quote`, cualquier forma de marcador (minúsculas, sin corchetes): se descarta entero. */
+const QUOTE_MARKER = /\[?\s*[A-ZÁÉÍÓÚ]+_\d+\s*\]?/i;
 /** Espacios literales, no `\s`: un teléfono no lleva saltos de línea ni tabuladores. */
 export const PHONE_SHAPE = /^\+?[\d ().-]{6,30}$/;
 const MECHANIC_HINT_MAX = 60;
@@ -187,6 +222,44 @@ function describeRejected(entry: unknown): string | null {
   );
 }
 
+/**
+ * `quote` del LLM: el fragmento literal de la frase donde está un dato, solo para que el backend
+ * calcule su posición. Se descarta si pasa de 120 caracteres, lleva un marcador (`[MATRICULA_1]`,
+ * `[NOMBRE_2]`…) o parece un dato personal (matrícula, teléfono, correo o DNI): esos se localizan
+ * en local. La posición nunca la da el LLM.
+ */
+function parseQuote(value: unknown): string | null {
+  const text = cleanText(value, TEXT_MAX + 1);
+  if (!text || text.length > TEXT_MAX) return null;
+  if (QUOTE_MARKER.test(text) || looksPersonal(text)) return null;
+  return text;
+}
+
+function looksPersonal(text: string): boolean {
+  const fresh = (re: RegExp) =>
+    new RegExp(re.source, re.flags.replace('g', ''));
+  return (
+    fresh(PLATE).test(text) ||
+    fresh(EMAIL).test(text) ||
+    fresh(DNI_TOKEN).test(text) ||
+    fresh(PHONE_TOKEN).test(text) ||
+    (text.match(/\d/g) ?? []).length >= 7
+  );
+}
+
+const QUOTE_KEYS = ['jobHint', 'query', 'note', 'mechanicHint'] as const;
+
+/** `quotes` de una acción: solo las claves cerradas, cada una validada con `parseQuote`. */
+function parseQuotes(value: unknown): ParsedQuotes | undefined {
+  if (!isObject(value)) return undefined;
+  const quotes: ParsedQuotes = {};
+  for (const key of QUOTE_KEYS) {
+    const quote = parseQuote(value[key]);
+    if (quote) quotes[key] = quote;
+  }
+  return Object.keys(quotes).length > 0 ? quotes : undefined;
+}
+
 function parseJobs(value: unknown): ParsedJob[] {
   if (!Array.isArray(value)) return [];
   const jobs: ParsedJob[] = [];
@@ -195,9 +268,11 @@ function parseJobs(value: unknown): ParsedJob[] {
     const raw = isObject(entry) ? entry.name : entry;
     const name = cleanText(raw, TEXT_MAX);
     if (!name) continue;
+    const quote = isObject(entry) ? parseQuote(entry.quote) : null;
     jobs.push({
       name,
       minutes: isObject(entry) ? asMinutes(entry.minutes) : null,
+      ...(quote ? { quote } : {}),
     });
   }
   return jobs;
@@ -219,7 +294,9 @@ function parseContact(
   // LLM escribe por su cuenta (inventado o deducido) se descarta (SEC-29).
   const name =
     rawName && NAME_MARKER.test(rawName) && isPersonalDataMarker(rawName, map)
-      ? reinjectPersonalData(rawName, map).replace(/\s+/g, ' ').slice(0, TEXT_MAX)
+      ? reinjectPersonalData(rawName, map)
+          .replace(/\s+/g, ' ')
+          .slice(0, TEXT_MAX)
       : null;
   const phone = rawPhone ? reinjectPersonalData(rawPhone, map).trim() : null;
   const cleanName = name && !LEFTOVER_MARKER.test(name) ? name : null;
@@ -232,10 +309,35 @@ function parseContact(
     : null;
 }
 
+/**
+ * Marca y modelo del vehículo: texto libre corto (no son datos personales). Un valor con un marcador
+ * sin reinyectar (`[NOMBRE_1]`) se descarta.
+ */
+function parseVehicle(value: unknown): ParsedVehicle | null {
+  if (!isObject(value)) return null;
+  const pick = (raw: unknown) => {
+    const text = cleanText(raw, VEHICLE_TEXT_MAX);
+    return text && !LEFTOVER_MARKER.test(text) ? text : null;
+  };
+  const brand = pick(value.brand);
+  const model = pick(value.model);
+  return brand || model ? { brand, model } : null;
+}
+
 function parseAction(
   entry: unknown,
   map: PersonalDataMap,
 ): ParsedAssistantAction | null {
+  const body = parseActionBody(entry, map);
+  if (!body || !isObject(entry)) return body;
+  const quotes = parseQuotes(entry.quotes);
+  return quotes ? { ...body, quotes } : body;
+}
+
+function parseActionBody(
+  entry: unknown,
+  map: PersonalDataMap,
+): ParsedActionBody | null {
   if (!isObject(entry)) return null;
   const type = entry.type;
   if (
@@ -271,11 +373,13 @@ function parseAction(
     }
     case 'CREATE_WORK_ORDER': {
       const contact = parseContact(entry.contact, map);
+      const vehicle = parseVehicle(entry.vehicle);
       return {
         type: 'CREATE_WORK_ORDER',
         jobs: parseJobs(entry.jobs),
         note: cleanText(entry.note, NOTE_MAX),
         ...(contact ? { contact } : {}),
+        ...(vehicle ? { vehicle } : {}),
       };
     }
     case 'CREATE_APPOINTMENT':
@@ -285,6 +389,7 @@ function parseAction(
         // Solo `mode`, `day`, `time` y `partOfDay`; nada de fechas absolutas ni ISO.
         when: parseSpokenWhen(entry.when),
         contact: parseContact(entry.contact, map),
+        vehicle: parseVehicle(entry.vehicle),
         mechanicHint: cleanText(entry.mechanicHint, MECHANIC_HINT_MAX),
         note: cleanText(entry.note, NOTE_MAX),
       };
@@ -311,7 +416,7 @@ type ExistingType =
 function parseExistingAppointmentAction(
   type: ExistingType,
   entry: Json,
-): ParsedAssistantAction | null {
+): ParsedActionBody | null {
   const parsedTarget = parseSpokenTarget(entry.target);
   if (!parsedTarget.ok) return null;
   const target = parsedTarget.target;

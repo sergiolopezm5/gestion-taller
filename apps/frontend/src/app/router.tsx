@@ -1,9 +1,11 @@
-import { lazy, Suspense, type ReactElement } from "react";
+import { lazy, Suspense, useEffect, type ReactElement } from "react";
 import {
   Navigate,
   RouterProvider,
   createBrowserRouter,
+  useLocation,
 } from "react-router-dom";
+import { afterLoginTarget, rememberAfterLogin } from "@/features/auth/lib/after-login";
 import { PrivateLayout } from "@/app/layouts/private-layout";
 import { PublicLayout } from "@/app/layouts/public-layout";
 import { RouteErrorPage } from "@/app/route-error-page";
@@ -54,6 +56,7 @@ import { SupplierPurchaseRequestDetailPage } from "@/features/suppliers/pages/su
 import { SupplierPurchaseOrderDetailPage } from "@/features/suppliers/pages/supplier-purchase-order-detail-page";
 import { SupplierGoodsReceiptDetailPage } from "@/features/suppliers/pages/supplier-goods-receipt-detail-page";
 import { SupplierInvoiceDetailPage } from "@/features/suppliers/pages/supplier-invoice-detail-page";
+import { AccountAppPage } from "@/features/account/pages/account-app-page";
 import { TimeTrackingPage } from "@/features/timeEntries/pages/time-tracking-page";
 import { useAuth } from "@/features/auth/model/auth-store";
 import type { UserRole } from "@/features/auth/model/types";
@@ -71,11 +74,21 @@ import { LoadingState } from "@/shared/ui/states";
 // La TV va aparte (sus fuentes y estilos no entran en la app).
 const TvPage = lazy(() => import("@/features/tv/pages/tv-page").then((module) => ({ default: module.TvPage })));
 
+/** Manda al login guardando la ruta pedida para volver tras entrar (§7.4). */
+function RedirectToLogin() {
+  const location = useLocation();
+  const requested = `${location.pathname}${location.search}`;
+  useEffect(() => {
+    rememberAfterLogin(requested);
+  }, [requested]);
+  return <Navigate to="/login" replace />;
+}
+
 function RequireAuth({ children }: { children: ReactElement }) {
   const { token, isAuthenticated, isChecking } = useAuth();
 
   if (!token) {
-    return <Navigate to="/login" replace />;
+    return <RedirectToLogin />;
   }
 
   if (isChecking) {
@@ -83,7 +96,7 @@ function RequireAuth({ children }: { children: ReactElement }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <RedirectToLogin />;
   }
 
   return children;
@@ -93,7 +106,7 @@ function PublicOnly({ children }: { children: ReactElement }) {
   const { isAuthenticated } = useAuth();
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={afterLoginTarget()} replace />;
   }
 
   return children;
@@ -298,6 +311,7 @@ const router = createBrowserRouter([
           },
         ],
       },
+      { path: "cuenta/app", element: <AccountAppPage /> },
       { path: "asistente", element: <AssistantInboxPage scope="mine" /> },
       {
         // Solo ADMIN y SUPERADMIN; el resto vuelve al dashboard (y el backend responde 403).

@@ -5,6 +5,8 @@ import {
   utcToZoned,
   zonedToUtc,
 } from '../../common/time/zoned-time';
+import { SMALL_NUMBER_WORDS } from './spoken-amount';
+import { foldText, foldWithMap, spanOfFolded } from './text-fold';
 
 /**
  * Fechas habladas (T-0023, D-141). El LLM nunca calcula fechas ni recibe "hoy": solo describe
@@ -367,4 +369,234 @@ export function resolveSpokenWhen(
   if (amFits) return exact(h);
   if (pmFits) return exact(h + 12);
   return exact(h <= 7 ? h + 12 : h);
+}
+
+// ── Localizar lo dicho en el texto (T-0027a) ─────────────────────────────────────────────────────
+// Solo posiciones sobre la frase original, para saber qué trozo es el día y cuál la hora. El valor
+// que manda sigue siendo el `when` validado: estas funciones se usan para elegir la aparición que
+// coincide con él. Reutilizan las tablas de días y meses de arriba.
+
+export interface LocatedDay {
+  start: number;
+  end: number;
+  day: SpokenDay;
+}
+
+export interface LocatedTime {
+  start: number;
+  end: number;
+  /** "HH:MM" tal como se dijo (sin pasar «de la tarde» a 24 h). */
+  time: string;
+  partOfDay: PartOfDay;
+}
+
+const WORD_START = '(?<![\\p{L}\\p{N}])';
+const WORD_END = '(?![\\p{L}\\p{N}])';
+const re = (source: string) =>
+  new RegExp(`${WORD_START}(?:${source})${WORD_END}`, 'gu');
+
+const WEEKDAYS_FOLDED = WEEKDAY_NAMES.map((n) => foldText(n));
+const MONTHS_FOLDED = MONTH_NAMES.map((n) => foldText(n));
+
+/** Palabras de 1 a 31 para «quince de enero», de las más largas a las más cortas. */
+const DAY_WORDS: Record<string, number> = {
+  ...Object.fromEntries(
+    Object.entries(SMALL_NUMBER_WORDS).filter(([, v]) => v >= 1),
+  ),
+  primero: 1,
+  'treinta y uno': 31,
+  'treinta y un': 31,
+};
+const alternation = (words: string[]) =>
+  [...words].sort((a, b) => b.length - a.length).join('|');
+
+const SPOKEN_DATE_RE = re(
+  `(\\d{1,2}|${alternation(Object.keys(DAY_WORDS))})\\s+de\\s+(${MONTHS_FOLDED.join('|')})`,
+);
+const WEEKDAY_RE = re(WEEKDAYS_FOLDED.join('|'));
+const NEXT_WEEK_RE = re(
+  'la semana que viene|la proxima semana|la semana proxima|la semana siguiente',
+);
+const TODAY_RE = re('hoy');
+const DAY_AFTER_RE = re('pasado manana');
+const TOMORROW_RE = re('manana');
+/** Antes de «mañana» estas palabras la convierten en parte del día («por la mañana»), no en un día. */
+const NOT_TOMORROW_AFTER = new Set(['la', 'esta', 'toda']);
+
+/**
+ * Días dichos en el texto original: hoy, mañana (no «por la mañana»), pasado mañana, lunes…domingo,
+ * «el 15 de enero» (se señala «15 de enero») y «la semana que viene». Ordenados por posición.
+ */
+export function locateDays(text: string): LocatedDay[] {
+  const folded = foldWithMap(text, { keepPunctuation: true });
+  const t = folded.text;
+  const found: LocatedDay[] = [];
+  const add = (from: number, to: number, day: SpokenDay) => {
+    const [start, end] = spanOfFolded(folded, from, to);
+    found.push({ start, end, day });
+  };
+  const span = (m: RegExpMatchArray): [number, number] => [
+    m.index,
+    m.index + m[0].length,
+  ];
+
+  const afterTomorrow: Array<[number, number]> = [];
+  for (const m of t.matchAll(DAY_AFTER_RE)) {
+    const [from, to] = span(m);
+    afterTomorrow.push([from, to]);
+    add(from, to, { kind: 'DAY_AFTER' });
+  }
+  for (const m of t.matchAll(TOMORROW_RE)) {
+    const [from, to] = span(m);
+    if (afterTomorrow.some(([a, b]) => a <= from && to <= b)) continue;
+    const before = t.slice(0, from).trimEnd().split(' ').pop() ?? '';
+    if (NOT_TOMORROW_AFTER.has(before)) continue;
+    add(from, to, { kind: 'TOMORROW' });
+  }
+  for (const m of t.matchAll(TODAY_RE)) {
+    const [from, to] = span(m);
+    add(from, to, { kind: 'TODAY' });
+  }
+  for (const m of t.matchAll(WEEKDAY_RE)) {
+    const [from, to] = span(m);
+    add(from, to, {
+      kind: 'WEEKDAY',
+      weekday: WEEKDAYS_FOLDED.indexOf(m[0]) + 1,
+    });
+  }
+  for (const m of t.matchAll(NEXT_WEEK_RE)) {
+    const [from, to] = span(m);
+    add(from, to, { kind: 'NEXT_WEEK' });
+  }
+  for (const m of t.matchAll(SPOKEN_DATE_RE)) {
+    const [from, to] = span(m);
+    const day = /^\d+$/.test(m[1]) ? Number(m[1]) : DAY_WORDS[m[1]];
+    const month = MONTHS_FOLDED.indexOf(m[2]) + 1;
+    const date = validDate(`${pad(day)}-${pad(month)}`);
+    if (date) add(from, to, { kind: 'DATE', date });
+  }
+  return found.sort((a, b) => a.start - b.start);
+}
+
+/** ¿Es el mismo día dicho? (tipo y, según el tipo, día de la semana o fecha). */
+export function sameSpokenDay(
+  a: SpokenDay | null | undefined,
+  b: SpokenDay | null | undefined,
+): boolean {
+  if (!a || !b || a.kind !== b.kind) return false;
+  if (a.kind === 'WEEKDAY') return a.weekday === b.weekday;
+  if (a.kind === 'DATE') return a.date === b.date;
+  return true;
+}
+
+const HOUR_WORDS = Object.fromEntries(
+  Object.entries(SMALL_NUMBER_WORDS).filter(([, v]) => v >= 1 && v <= 23),
+);
+const MINUTE_WORDS: Record<string, number> = {
+  cinco: 5,
+  diez: 10,
+  veinte: 20,
+  veinticinco: 25,
+};
+const PART_OF_DAY_WORDS: Record<string, PartOfDay> = {
+  manana: 'AM',
+  madrugada: 'AM',
+  tarde: 'PM',
+  noche: 'PM',
+  mediodia: 'ANY',
+};
+
+/** «a las 9», «a las 9:30», «a las 9 y media», «a las 10 menos cuarto», «a las 9 de la mañana». */
+const TIME_WORDS_RE = re(
+  `(?:a|para|sobre|hacia)\\s+(?:las|la)\\s+(\\d{1,2}|${alternation(Object.keys(HOUR_WORDS))})` +
+    `(?:[:.](\\d{2}))?` +
+    `(?:\\s+(y|menos)\\s+(media|cuarto|${Object.keys(MINUTE_WORDS).join('|')}|\\d{1,2}))?` +
+    `(?:\\s+(?:de|por|en)\\s+(?:la|el)\\s+(manana|tarde|noche|madrugada|mediodia))?`,
+);
+/** «9:30», «17:00» sin «a las». */
+const CLOCK_RE = new RegExp(
+  `(?<![\\p{L}\\p{N}:.,])([01]?\\d|2[0-3]):([0-5]\\d)` +
+    `(?:\\s+(?:de|por|en)\\s+la\\s+(manana|tarde|noche|madrugada))?${WORD_END}(?!:)`,
+  'gu',
+);
+
+/**
+ * Horas dichas en el texto original: «a las 9», «9:30», «a las 9 y media / y cuarto»,
+ * «a las 10 menos cuarto» y la parte del día que las acompaña («de la mañana/tarde»), que forma
+ * parte de lo señalado. Una cifra suelta («las 2 pastillas») no es una hora.
+ */
+export function locateTimes(text: string): LocatedTime[] {
+  const folded = foldWithMap(text, { keepPunctuation: true });
+  const t = folded.text;
+  const found: LocatedTime[] = [];
+  const add = (
+    from: number,
+    to: number,
+    minutes: number,
+    partOfDay: PartOfDay,
+  ) => {
+    if (minutes < 0 || minutes >= 24 * 60) return;
+    const [start, end] = spanOfFolded(folded, from, to);
+    found.push({ start, end, time: fromMinutes(minutes), partOfDay });
+  };
+
+  for (const m of t.matchAll(TIME_WORDS_RE)) {
+    const hour = /^\d+$/.test(m[1]) ? Number(m[1]) : HOUR_WORDS[m[1]];
+    if (hour > 23) continue;
+    let minutes = hour * 60 + (m[2] ? Number(m[2]) : 0);
+    if (m[3]) {
+      const extra =
+        m[4] === 'media'
+          ? 30
+          : m[4] === 'cuarto'
+            ? 15
+            : (MINUTE_WORDS[m[4]] ?? Number(m[4]));
+      if (extra > 59) continue;
+      minutes += m[3] === 'y' ? extra : -extra;
+    }
+    add(
+      m.index,
+      m.index + m[0].length,
+      minutes,
+      PART_OF_DAY_WORDS[m[5]] ?? 'ANY',
+    );
+  }
+  for (const m of t.matchAll(CLOCK_RE)) {
+    const from = m.index;
+    const to = from + m[0].length;
+    if (found.some((f) => overlapsFolded(folded, f, from, to))) continue;
+    add(
+      from,
+      to,
+      Number(m[1]) * 60 + Number(m[2]),
+      PART_OF_DAY_WORDS[m[3]] ?? 'ANY',
+    );
+  }
+  return found.sort((a, b) => a.start - b.start);
+}
+
+function overlapsFolded(
+  folded: ReturnType<typeof foldWithMap>,
+  found: LocatedTime,
+  from: number,
+  to: number,
+): boolean {
+  const [start, end] = spanOfFolded(folded, from, to);
+  return found.start < end && start < found.end;
+}
+
+/**
+ * ¿La hora localizada es la que dio el analizador? «a las 5 de la tarde» se dice `05:00` con
+ * `PM`, pero un analizador puede devolver `17:00`: se compara la hora en reloj de 12 horas.
+ */
+export function sameSpokenTime(
+  spoken: string | null | undefined,
+  located: string,
+): boolean {
+  if (!spoken) return false;
+  const [h1, m1] = spoken.split(':').map(Number);
+  const [h2, m2] = located.split(':').map(Number);
+  return (
+    m1 === m2 && (h1 === h2 || (h1 % 12 === h2 % 12 && (h1 >= 12 || h2 >= 12)))
+  );
 }

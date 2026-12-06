@@ -5,7 +5,7 @@ import { ShelfLetter } from '@/features/shelves/components/shelf-letter'
 import { isAwaitingArrival } from '@/features/schedule/lib/agenda-items'
 import { useSlotExecution } from '@/features/workflow/hooks/use-slot-execution'
 import type { ShopDay, ShopDaySlot, ShopDayVehicle } from '@/features/workflow/model/shop-day-types'
-import { formatClock, formatDurationShort } from '@/shared/lib/date-time'
+import { formatClock, formatDurationShort, isDayOnly } from '@/shared/lib/date-time'
 import { EmptyState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { cn } from '@/lib/utils'
@@ -58,6 +58,9 @@ export function MyDayView({
   const free = day.slots
     .filter((slot) => !slot.mechanic && slot.status === 'PLANNED' && slot.workOrder && !isAwaitingArrival(slot))
     .sort(byStart)
+  // Citas del día sin hora que tengo yo. El servidor solo da el nombre del mecánico (no su id).
+  const myName = day.lanes.find((lane) => lane.kind === 'MECHANIC' && lane.id === userId)?.name
+  const dayOnly = myName ? (day.arrivalsWithoutTime ?? []).filter((arrival) => arrival.mechanicName === myName) : []
   // En otros días se consulta; solo se trabaja sobre el día de hoy.
   const canAct = day.isToday
 
@@ -98,7 +101,7 @@ export function MyDayView({
             <span className="flex shrink-0 items-center gap-1.5 text-sm tabular-nums text-muted-foreground">
               {vehicle?.shelf ? <ShelfLetter code={vehicle.shelf.code} /> : null}
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-              {slot.startAt ? formatClock(slot.startAt) : '—'} · {formatDurationShort(slot.durationMinutes)}
+              {!isDayOnly(slot) && slot.startAt ? formatClock(slot.startAt) : 'Sin hora'} · {formatDurationShort(slot.durationMinutes)}
             </span>
           </div>
           {slot.vehicle.label ? <p className="text-sm text-muted-foreground">{slot.vehicle.label}</p> : null}
@@ -165,7 +168,7 @@ export function MyDayView({
     )
   }
 
-  const nothing = now.length + paused.length + next.length === 0
+  const nothing = now.length + paused.length + next.length + dayOnly.length === 0
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -174,6 +177,25 @@ export function MyDayView({
         {paused.length > 0 ? <Section title="En pausa">{paused.map((slot) => renderCard(slot, 'paused'))}</Section> : null}
         {next.length > 0 ? (
           <Section title={day.isToday ? 'Después' : 'Planificado'}>{next.map((slot) => renderCard(slot, 'next'))}</Section>
+        ) : null}
+        {dayOnly.length > 0 ? (
+          <Section title="Sin hora" hint="Citas de hoy sin hora fija: llegarán en algún momento del día.">
+            {dayOnly.map((arrival) => (
+              <li key={arrival.appointmentId} className="rounded-surface border bg-background p-3 shadow-card">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-mono text-base font-bold text-foreground">{arrival.plate ?? 'Sin matrícula'}</span>
+                  <span className="flex shrink-0 items-center gap-1.5 text-sm tabular-nums text-muted-foreground">
+                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    Sin hora{arrival.durationMinutes ? ` · ${formatDurationShort(arrival.durationMinutes)}` : ''}
+                  </span>
+                </div>
+                {arrival.vehicleLabel ? <p className="text-sm text-muted-foreground">{arrival.vehicleLabel}</p> : null}
+                <p className="mt-1 break-words font-medium text-foreground">
+                  {arrival.title || arrival.jobs[0]?.name || 'Cita'}
+                </p>
+              </li>
+            ))}
+          </Section>
         ) : null}
         {nothing ? (
           <EmptyState

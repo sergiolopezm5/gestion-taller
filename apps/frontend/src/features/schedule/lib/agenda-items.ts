@@ -1,6 +1,7 @@
 import type { EventInput } from '@fullcalendar/core'
 import type { UnifiedAgendaItem } from '@/features/agenda/model/types'
 import type { WorkSlot } from '@/features/planning/model/types'
+import { formatDurationShort, isDayOnly } from '@/shared/lib/date-time'
 
 export type AgendaItemKind = 'appointment' | 'workorder' | 'absence' | 'closure' | 'event' | 'imported'
 
@@ -28,6 +29,7 @@ export function slotIsEditable(slot: WorkSlot) {
 
 /** Elemento de agenda para abrir la ficha de una visita (también sin fecha, que no sale en el calendario). */
 export function slotToAgendaItem(slot: WorkSlot): UnifiedAgendaItem {
+  const dayOnly = isDayOnly(slot)
   return {
     kind: 'SLOT',
     id: `slot:${slot.id}`,
@@ -35,9 +37,20 @@ export function slotToAgendaItem(slot: WorkSlot): UnifiedAgendaItem {
     title: slot.label,
     startAt: slot.startAt ?? '',
     endAt: slot.endAt ?? '',
-    allDay: false,
+    allDay: dayOnly,
+    ...(dayOnly ? { scheduledDate: slot.scheduledDate } : {}),
     slot,
   }
+}
+
+/** La visita es de solo día (franja «Día»): se decide por `timing`, nunca por `startAt`. */
+export function isDayOnlyItem(item: UnifiedAgendaItem) {
+  return item.kind === 'SLOT' && isDayOnly(item.slot)
+}
+
+/** Día local `AAAA-MM-DD` de un ítem de solo día. */
+export function dayOnlyDate(item: UnifiedAgendaItem) {
+  return item.kind === 'SLOT' ? (item.scheduledDate ?? item.slot.scheduledDate ?? '') : ''
 }
 
 /**
@@ -60,6 +73,21 @@ export function toCalendarEvents(
     const pending = unscheduledByOwner.get(slot.appointmentId ?? '') ?? unscheduledByOwner.get(slot.workOrderId ?? '') ?? 0
     const title = pending > 0 ? `${slot.label} · +${pending} sin fecha` : slot.label
     const editable = canEdit && slotIsEditable(slot)
+    if (isDayOnly(slot)) {
+      // Franja «Día»: sin hora, con la duración en el título (cuenta en la carga del día).
+      return [
+        {
+          id: item.id,
+          title: `${title} · ${formatDurationShort(slot.durationMinutes)}`,
+          start: dayOnlyDate(item),
+          allDay: true,
+          classNames: [...classNames, 'fc-agenda--day-only'],
+          editable,
+          durationEditable: false,
+          extendedProps: { item, segmentIndex: 0 },
+        },
+      ]
+    }
     const segments = item.segments && item.segments.length > 1 ? item.segments : null
     if (!segments) {
       return [

@@ -148,7 +148,14 @@ export function ReceiveVehicleDialog({
 
         <EntityPicker<Vehicle>
           label="Vehículo"
-          placeholder={appointment.vehiclePlateText ?? 'Sin vehículo enlazado'}
+          placeholder={
+            [
+              appointment.vehiclePlateText,
+              [appointment.vehicleBrandText, appointment.vehicleModelText].filter(Boolean).join(' '),
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'Sin vehículo enlazado'
+          }
           value={vehicleId || null}
           items={filteredVehicles}
           getItemId={(vehicle) => vehicle.id}

@@ -49,6 +49,7 @@ import {
   useUpdateWorkSlot,
 } from '@/features/planning/hooks/use-planning'
 import { formatVisitWhen } from '@/features/planning/lib/visits'
+import { GiveTimeActions, RemoveTimeButton } from '@/features/schedule/components/slot-time-actions'
 import { WAITING_REASON_LABELS, WORK_SLOT_STATUS_LABELS } from '@/features/planning/model/labels'
 import type { WorkSlot } from '@/features/planning/model/types'
 import { isAwaitingArrival } from '@/features/schedule/lib/agenda-items'
@@ -59,7 +60,7 @@ import {
 import { useSplitWorkSlot } from '@/features/workflow/hooks/use-shop-day'
 import { useSlotExecution } from '@/features/workflow/hooks/use-slot-execution'
 import { getErrorMessage } from '@/shared/api/http-client'
-import { formatClock, formatDurationShort, formatRelativeDateTime, formatRelativeDay } from '@/shared/lib/date-time'
+import { formatClock, formatDayOnly, formatDurationShort, formatRelativeDateTime, formatRelativeDay, isDayOnly } from '@/shared/lib/date-time'
 import { queryKeys } from '@/shared/api/query-keys'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { cn } from '@/lib/utils'
@@ -266,7 +267,15 @@ function SlotDetails({
           ) : null}
         </Row>
         <Row icon={Clock}>
-          {slot.startAt && slot.endAt ? (
+          {isDayOnly(slot) && slot.scheduledDate ? (
+            <>
+              <p>
+                {formatDayOnly(slot.scheduledDate)}
+                <span className="text-muted-foreground"> ({formatDurationShort(slot.durationMinutes)} de trabajo)</span>
+              </p>
+              {editable ? <GiveTimeActions slot={slot} /> : null}
+            </>
+          ) : slot.startAt && slot.endAt ? (
             <p>
               {formatRelativeDay(slot.startAt)} · {formatClock(slot.startAt)}–{formatClock(slot.endAt)}
               <span className="text-muted-foreground"> ({formatDurationShort(slot.durationMinutes)} de trabajo)</span>
@@ -341,6 +350,7 @@ function SlotDetails({
       </div>
 
       <div className="mt-6 space-y-2">
+        {editable && slot.status === 'PLANNED' && slot.timing === 'TIMED' && slot.startAt ? <RemoveTimeButton slot={slot} /> : null}
         {showExecution ? (
           <div className="grid grid-cols-2 gap-2">
             {slot.status === 'PLANNED' ? (
@@ -511,7 +521,7 @@ function OwnerVisits({
       <ul className="mt-1 space-y-1">
         {owner.visits.map((visit, index) => {
           const isThis = visit.id === slot.id
-          const unscheduled = !visit.startAt
+          const unscheduled = visit.timing === 'UNSCHEDULED'
           const canPlanThis = canPlan && onPlanVisit && !isThis && (visit.status === 'UNSCHEDULED' || visit.status === 'PLANNED')
           return (
             <li key={visit.id} className={cn('flex items-start gap-2 rounded-control px-2 py-1', isThis ? 'bg-primary/5 ring-1 ring-primary/30' : 'bg-muted/40')}>

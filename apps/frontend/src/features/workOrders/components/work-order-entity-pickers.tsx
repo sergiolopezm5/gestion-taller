@@ -1,6 +1,5 @@
 import { Input } from '@/components/ui/input'
 import type { Customer } from '@/features/customers/model/types'
-import type { Vehicle } from '@/features/vehicles/model/types'
 import { EntityPicker } from '@/shared/ui/entity-picker'
 
 export function WorkOrderCustomerPicker({
@@ -95,83 +94,6 @@ export function WorkOrderCustomerPicker({
             />
           </div>
         )
-      }}
-      onOpenChange={onOpenChange}
-      maxVisibleItems={4}
-    />
-  )
-}
-
-export function WorkOrderVehiclePicker({
-  vehicles,
-  vehicleId,
-  temporaryPlate,
-  disabled,
-  createDisabled,
-  onSelectVehicle,
-  onTemporaryPlateChange,
-  onTemporaryCommit,
-  onCreateNew,
-  onOpenChange,
-}: {
-  vehicles: Vehicle[]
-  vehicleId: string | null
-  temporaryPlate: string
-  disabled?: boolean
-  createDisabled?: boolean
-  onSelectVehicle: (id: string | null) => void
-  onTemporaryPlateChange: (value: string) => void
-  onTemporaryCommit?: (plate: string) => void
-  onCreateNew: (search: string) => void
-  onOpenChange?: (open: boolean) => void
-}) {
-  const handleCloseWithSearch = (text: string) => {
-    const exactMatch = vehicles.find(
-      (vehicle) => vehicle.plate.toLowerCase() === text.toLowerCase(),
-    )
-    if (exactMatch) {
-      onSelectVehicle(exactMatch.id)
-      return
-    }
-    const plate = text.toUpperCase()
-    onSelectVehicle(null)
-    onTemporaryPlateChange(plate)
-    onTemporaryCommit?.(plate)
-  }
-
-  return (
-    <EntityPicker<Vehicle>
-      placeholder="Sin asignar por ahora"
-      value={vehicleId}
-      items={vehicles}
-      getItemId={(vehicle) => vehicle.id}
-      getItemLabel={(vehicle) => vehicle.plate}
-      getItemSearchText={(vehicle) =>
-        [vehicle.plate, vehicle.brand ?? '', vehicle.model ?? '', vehicle.vin ?? ''].join(' ')
-      }
-      renderItem={(vehicle) => (
-        <div className="min-w-0">
-          <div className="truncate font-medium">{vehicle.plate}</div>
-          <div className="truncate text-xs text-muted-foreground">
-            {[vehicle.brand, vehicle.model].filter(Boolean).join(' ') || 'Sin marca/modelo'}
-          </div>
-        </div>
-      )}
-      onSelect={onSelectVehicle}
-      searchPlaceholder="Buscar vehículo..."
-      clearOptionLabel="Sin asignar"
-      disabled={disabled}
-      createDisabled={createDisabled}
-      createLabel={(search) => (search ? `Nuevo vehículo "${search}"` : 'Nuevo vehículo')}
-      onCreateNew={(search) => onCreateNew(search ?? '')}
-      autoFocusSearch
-      inlineCreate
-      displayValue={!vehicleId && temporaryPlate ? `Temporal · ${temporaryPlate}` : undefined}
-      initialSearch={!vehicleId ? temporaryPlate : ''}
-      onCloseWithSearch={handleCloseWithSearch}
-      onClear={() => {
-        onTemporaryPlateChange('')
-        onTemporaryCommit?.('')
       }}
       onOpenChange={onOpenChange}
       maxVisibleItems={4}

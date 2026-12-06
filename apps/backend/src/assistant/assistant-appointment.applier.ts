@@ -19,7 +19,8 @@ import {
   ApplyContext,
   AssistantApplierRegistry,
 } from './assistant-applier.registry';
-import { splitConflicts } from './lib/appointment-slots';
+import { todayInZone } from '../common/time/zoned-time';
+import { isValidDateOnly, splitConflicts } from './lib/appointment-slots';
 import { AssistantActionV1 } from './lib/assistant.types';
 import { normalizePlate } from './lib/spoken-plate';
 
@@ -59,10 +60,20 @@ export class AssistantAppointmentApplier implements ActionApplier {
 
     const r = action.resolved;
     const slot = r.slot as Record<string, unknown> | null | undefined;
+    // Cita de día sin hora: `startAt` nulo y `scheduledDate` con el día (D-215).
+    const scheduledDate =
+      slot && !slot.startAt ? text(slot.scheduledDate) : null;
     const startAt = new Date(String(slot?.startAt ?? ''));
-    if (!slot || Number.isNaN(startAt.getTime()))
+    if (!slot || (!scheduledDate && Number.isNaN(startAt.getTime())))
       throw new BadRequestException('Falta elegir el hueco de la cita');
-    if (startAt.getTime() <= Date.now())
+    if (scheduledDate) {
+      if (!isValidDateOnly(scheduledDate))
+        throw new BadRequestException('El día de la cita no es válido');
+      if (text(slot.bayId))
+        throw new BadRequestException(
+          'Una cita de día sin hora no lleva elevador',
+        );
+    } else if (startAt.getTime() <= Date.now())
       throw new ConflictException(
         'La hora de la cita ya ha pasado: busca otro hueco',
       );
@@ -133,6 +144,12 @@ export class AssistantAppointmentApplier implements ActionApplier {
         );
       owner = {
         ...(plate ? { vehiclePlateText: plate } : {}),
+        ...(text(r.vehicleBrandText)
+          ? { vehicleBrandText: text(r.vehicleBrandText)! }
+          : {}),
+        ...(text(r.vehicleModelText)
+          ? { vehicleModelText: text(r.vehicleModelText)! }
+          : {}),
         ...(text(r.customerContactName)
           ? { customerContactName: text(r.customerContactName)! }
           : {}),
@@ -144,8 +161,11 @@ export class AssistantAppointmentApplier implements ActionApplier {
 
     // Mecánico y elevador del hueco: los del taller (misma fuente que la resolución), por si el
     // borrador se ha alterado. `AppointmentsService.create` lo vuelve a validar al crear la franja.
-    if (mechanicId || bayId) {
-      const res = await this.capacity.getResources(ctx.tenantId);
+    const res =
+      mechanicId || bayId || scheduledDate
+        ? await this.capacity.getResources(ctx.tenantId)
+        : null;
+    if (res) {
       if (mechanicId && !res.mechanics.some((m) => m.id === mechanicId))
         throw new ConflictException(
           'El mecánico del hueco ya no está disponible: busca otro hueco',
@@ -156,29 +176,41 @@ export class AssistantAppointmentApplier implements ActionApplier {
         );
     }
 
-    // El hueco puede haber cambiado desde que se eligió.
-    const { items } = await this.capacity.checkPlacements(ctx.tenantId, [
-      {
-        key: 'cita',
-        startAt,
-        durationMinutes,
-        mechanicId,
-        bayId,
-        requiresBay,
-        label,
-      },
-    ]);
-    const { blocking, warnings } = splitConflicts(items[0]?.conflicts ?? []);
+    // El hueco (o el día) puede haber cambiado desde que se eligió.
+    const conflicts = scheduledDate
+      ? await this.checkDay(
+          ctx.tenantId,
+          scheduledDate,
+          res!.timeZone,
+          durationMinutes,
+          mechanicId,
+          label,
+        )
+      : ((
+          await this.capacity.checkPlacements(ctx.tenantId, [
+            {
+              key: 'cita',
+              startAt,
+              durationMinutes,
+              mechanicId,
+              bayId,
+              requiresBay,
+              label,
+            },
+          ])
+        ).items[0]?.conflicts ?? []);
+    const { blocking, warnings } = splitConflicts(conflicts);
+    const what = scheduledDate ? 'El día' : 'El hueco';
     if (blocking.length > 0)
       throw new ConflictException(
-        `El hueco ya no es posible: ${blocking[0].message}`,
+        `${what} ya no es posible: ${blocking[0].message}`,
       );
     const accepted = Array.isArray(r.acceptedConflicts)
       ? (r.acceptedConflicts as unknown[])
       : [];
     const fresh = warnings.find((c) => !accepted.includes(c.code));
     if (fresh)
-      throw new ConflictException(`El hueco se ha ocupado: ${fresh.message}`);
+      throw new ConflictException(`${what} se ha ocupado: ${fresh.message}`);
 
     const notes = text(r.notes);
     const created = await this.appointments.create(
@@ -190,17 +222,52 @@ export class AssistantAppointmentApplier implements ActionApplier {
         ...(notes ? { notes } : {}),
         jobs,
         slots: [
-          Object.assign(new WorkSlotInputDto(), {
-            label: label ?? jobs[0].name,
-            durationMinutes,
-            startAt: startAt.toISOString(),
-            mechanicId,
-            bayId,
-            requiresBay,
-          }),
+          Object.assign(
+            new WorkSlotInputDto(),
+            scheduledDate
+              ? {
+                  label: label ?? jobs[0].name,
+                  durationMinutes,
+                  scheduledDate,
+                  mechanicId,
+                  requiresBay,
+                }
+              : {
+                  label: label ?? jobs[0].name,
+                  durationMinutes,
+                  startAt: startAt.toISOString(),
+                  mechanicId,
+                  bayId,
+                  requiresBay,
+                },
+          ),
         ],
       }),
     );
-    return { appointmentId: created.id, startAt: startAt.toISOString() };
+    return scheduledDate
+      ? { appointmentId: created.id, startAt: null, scheduledDate }
+      : { appointmentId: created.id, startAt: startAt.toISOString() };
+  }
+
+  /**
+   * Avisos del día (`checkDayOnly`) tras comprobar que no ha pasado: la hora del día en la zona
+   * del taller, no la del servidor.
+   */
+  private async checkDay(
+    tenantId: string,
+    date: string,
+    timeZone: string,
+    durationMinutes: number,
+    mechanicId: string | null,
+    label: string | null,
+  ) {
+    if (date < todayInZone(timeZone))
+      throw new ConflictException(
+        'El día de la cita ya ha pasado: elige otro día',
+      );
+    const { items } = await this.capacity.checkDayOnly(tenantId, [
+      { key: 'cita', date, durationMinutes, mechanicId, label },
+    ]);
+    return items[0]?.conflicts ?? [];
   }
 }

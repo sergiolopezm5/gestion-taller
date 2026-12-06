@@ -7,15 +7,20 @@ import { MobileCreateActionsProvider } from '@/shared/ui/app-shell/mobile-create
 import { MobileDetailTopbarProvider } from '@/shared/ui/app-shell/mobile-detail-topbar'
 import { AssistantProvider } from '@/features/assistant/components/assistant-provider'
 import { ToastProvider } from '@/shared/ui/toast'
+import { AppUpdateNotice } from '@/shared/ui/app-update-notice'
 import { Topbar } from '@/shared/ui/app-shell/topbar'
 import { useCreateIntentGuard } from '@/shared/hooks/use-create-intent'
 import { useMyActiveTimeEntry } from '@/features/timeEntries/hooks/use-my-active-time-entry'
+import { usePushResync } from '@/shared/pwa/use-push-resync'
+import { useServiceWorkerNavigate } from '@/shared/pwa/use-sw-navigate'
 
 export function PrivateLayout() {
   useCreateIntentGuard()
   const location = useLocation()
   const { token, user, logout } = useAuth()
   const { activeEntry } = useMyActiveTimeEntry()
+  usePushResync(user?.userId)
+  useServiceWorkerNavigate()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const scrollContainerRef = useRef<HTMLElement | null>(null)
@@ -26,6 +31,7 @@ export function PrivateLayout() {
 
   return (
     <ToastProvider>
+      <AppUpdateNotice />
       <AssistantProvider>
         <MobileCreateActionsProvider>
           <MobileDetailTopbarProvider>
@@ -49,7 +55,7 @@ export function PrivateLayout() {
                   token={token}
                   user={user}
                   onOpenMobileMenu={() => setMobileOpen(true)}
-                  onLogout={logout}
+                  onLogout={() => void logout()}
                 />
 
                 <main

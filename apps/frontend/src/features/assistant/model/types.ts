@@ -93,9 +93,11 @@ export type AppointmentStatus = 'SCHEDULED' | 'CONFIRMED' | 'CANCELLED' | 'NO_SH
 /** Cita identificada o candidata en las acciones sobre citas existentes (`resolved.appointment` y `resolved.candidates`). */
 export interface AppointmentRef {
   id: string
-  /** ISO UTC. */
-  startAt: string
-  endAt: string
+  /** ISO UTC; `null` en una cita de solo día (sin hora). */
+  startAt: string | null
+  endAt: string | null
+  /** `AAAA-MM-DD` si la cita es de solo día (sin hora). */
+  scheduledDate: string | null
   status: AppointmentStatus
   title: string
   /** Matrícula formateada (vehículo del taller o texto temporal). */
@@ -103,6 +105,42 @@ export interface AppointmentRef {
   workOrderId: string | null
   /** «Viernes 4 de diciembre, 09:00 · 1234 BCD · Frenos» (+ « (anulada)» o « (no se presentó)»). */
   label: string
+}
+
+/** Tipo de dato extraído de la frase (T-0027a). Cerrado: el mapa a color e icono vive en `entity-kinds.ts`. */
+export type EntityKind =
+  | 'PLATE'
+  | 'WORK_ORDER'
+  | 'JOB'
+  | 'DURATION'
+  | 'RATE'
+  | 'NOTE'
+  | 'MATERIAL'
+  | 'QUANTITY'
+  | 'PERSON'
+  | 'PHONE'
+  | 'DAY'
+  | 'TIME'
+  | 'MECHANIC'
+  | 'APPOINTMENT'
+  | 'STATUS'
+
+/** Dato de una acción con su posición en la frase (`start`/`end`, solo si `source` es `SAID`). */
+export interface DraftEntity {
+  /** `<actionKey>.<slot>`: `plate`, `workOrder`, `person`, `phone`, `mechanic`, `appointment`, `day`, `time`, `jobs.N`, `jobs.N.minutes`, `job`, `minutes`, `rate`, `note`, `material`, `quantity`, `status`. */
+  id: string
+  kind: EntityKind
+  field: string | null
+  start: number | null
+  end: number | null
+  source: 'SAID' | 'INFERRED'
+  /** Valor actual (refleja las ediciones); `null` si falta y hay una duda abierta. */
+  label: string | null
+  status: 'OK' | 'DOUBT' | 'WARNING'
+  /** El usuario lo corrigió. */
+  edited: boolean
+  /** Solo del front (D-235): fila vacía para poner un dato que no se dictó («Sin tarifa», «Añadir nota»). */
+  empty?: boolean
 }
 
 export interface DraftAction {
@@ -114,6 +152,8 @@ export interface DraftAction {
   resolved: Record<string, unknown>
   doubts: ActionDoubt[]
   warnings: string[]
+  /** Datos de la acción con su posición en la frase. Ausente o vacío en borradores anteriores a T-0027a. */
+  entities?: DraftEntity[]
   /** Lo que dejó la acción al aplicarse (`workOrderId` al crear una OT). */
   result: Record<string, unknown> | null
   error: string | null
@@ -180,6 +220,9 @@ export interface ResolvedPatch {
   vehicleId?: string
   /** Matrícula temporal; no se manda junto a `vehicleId`. */
   vehiclePlateText?: string
+  /** Marca y modelo del vehículo temporal (opcionales; `''` los borra). Tampoco van con `vehicleId`. */
+  vehicleBrandText?: string
+  vehicleModelText?: string
   customerContactName?: string
   customerContactPhone?: string
   jobs?: PatchJob[]
@@ -188,6 +231,8 @@ export interface ResolvedPatch {
   slotId?: string
   /** «Otra hora»: ISO 8601 con zona, no pasada. No va con `slotId`. */
   startAt?: string
+  /** «Otra hora» con «Sin hora»: día `AAAA-MM-DD` no pasado (crear y mover). No va con `slotId` ni `startAt`. */
+  scheduledDate?: string
   /** Mecánico planificable. `null` = sin mecánico (crear y mover); en ASSIGN_APPOINTMENT_MECHANIC es obligatorio. */
   mechanicId?: string | null
   /** `true` vuelve a pedir huecos o a localizar la cita (tras un `FAILED`); vale en las cinco acciones de cita. */

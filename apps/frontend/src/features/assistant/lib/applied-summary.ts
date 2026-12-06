@@ -1,4 +1,4 @@
-import { formatZonedWhen, readAppointment, readSlot } from '@/features/assistant/lib/appointment-edits'
+import { formatDayShortName, formatZonedWhen, readAppointment, readSlot, readSlotDayOnly } from '@/features/assistant/lib/appointment-edits'
 import { appliedWorkOrderId, resolvedText } from '@/features/assistant/lib/draft-rules'
 import type { AssistantDraft, DraftAction } from '@/features/assistant/model/types'
 import type { ToastOptions } from '@/shared/ui/toast-context'
@@ -9,7 +9,12 @@ const PENDING_APPROVAL_TEXT = 'Enviado al administrador para aprobar'
 function plateOf(action: DraftAction): string | null {
   const label = resolvedText(action, 'vehicleLabel')
   if (label) return label.split(' · ')[0] ?? label
-  return resolvedText(action, 'vehiclePlateText')
+  const plate = resolvedText(action, 'vehiclePlateText')
+  if (!plate) return null
+  const brandModel = [resolvedText(action, 'vehicleBrandText'), resolvedText(action, 'vehicleModelText')]
+    .filter(Boolean)
+    .join(' ')
+  return brandModel ? `${plate} · ${brandModel}` : plate
 }
 
 function oneActionSummary(action: DraftAction, timeZone: string | null | undefined): Pick<ToastOptions, 'title' | 'action'> {
@@ -17,9 +22,12 @@ function oneActionSummary(action: DraftAction, timeZone: string | null | undefin
     case 'CREATE_APPOINTMENT': {
       const slot = readSlot(action)
       const plate = plateOf(action)
-      const when = slot ? formatZonedWhen(slot.startAt, timeZone, true) : null
+      const day = slot?.scheduledDate ?? readSlotDayOnly(action)
+      const link = { label: 'Ver', to: '/schedule' }
+      if (day) return { title: ['Cita creada para el ' + formatDayShortName(day) + ' (sin hora)', plate].filter(Boolean).join(' · '), action: link }
+      const when = slot?.startAt ? formatZonedWhen(slot.startAt, timeZone, true) : null
       const detail = [when, plate].filter(Boolean).join(' · ')
-      return { title: detail ? `Cita creada: ${detail}` : 'Cita creada', action: { label: 'Ver', to: '/schedule' } }
+      return { title: detail ? `Cita creada: ${detail}` : 'Cita creada', action: link }
     }
     case 'CREATE_WORK_ORDER': {
       const id = appliedWorkOrderId(action)
@@ -39,7 +47,13 @@ function oneActionSummary(action: DraftAction, timeZone: string | null | undefin
       return { title: 'Material añadido' }
     case 'RESCHEDULE_APPOINTMENT': {
       const slot = readSlot(action)
-      return { title: slot ? `Cita movida a ${formatZonedWhen(slot.startAt, timeZone, true)}` : 'Cita movida', action: { label: 'Ver', to: '/schedule' } }
+      const day = slot?.scheduledDate ?? readSlotDayOnly(action)
+      const moved = day
+        ? `Cita movida al ${formatDayShortName(day)} (sin hora)`
+        : slot?.startAt
+          ? `Cita movida a ${formatZonedWhen(slot.startAt, timeZone, true)}`
+          : 'Cita movida'
+      return { title: moved, action: { label: 'Ver', to: '/schedule' } }
     }
     case 'SET_APPOINTMENT_STATUS': {
       const status = action.resolved?.newStatus

@@ -219,6 +219,43 @@ describe('TimeEntriesService', () => {
     ]);
   });
 
+  it('labels a work order with a temporary vehicle using its temporary brand and model', async () => {
+    prismaMock.timeEntry.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          workOrderId: 'wo-temp',
+          workOrder: {
+            internalNumber: '43',
+            vehiclePlateText: '9999ZZZ',
+            vehicleBrandText: 'Seat',
+            vehicleModelText: 'Ibiza',
+            vehicle: null,
+          },
+        },
+        {
+          workOrderId: 'wo-plain',
+          workOrder: {
+            internalNumber: '44',
+            vehiclePlateText: '8888YYY',
+            vehicleBrandText: null,
+            vehicleModelText: null,
+            vehicle: null,
+          },
+        },
+      ] as never);
+
+    const result = await service.history('tenant-1', 'admin-1', Role.ADMIN, {
+      from: '2026-07-01T00:00:00.000Z',
+      to: '2026-07-02T00:00:00.000Z',
+    });
+
+    expect(result.availableWorkOrders).toEqual([
+      { workOrderId: 'wo-temp', internalNumber: '43', vehicleLabel: '9999ZZZ · Seat Ibiza' },
+      { workOrderId: 'wo-plain', internalNumber: '44', vehicleLabel: '8888YYY' },
+    ]);
+  });
+
   it('limits available work orders to the authenticated mechanic', async () => {
     prismaMock.timeEntry.findMany.mockResolvedValue([]);
 

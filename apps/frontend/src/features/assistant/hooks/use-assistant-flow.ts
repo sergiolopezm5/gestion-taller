@@ -5,6 +5,7 @@ import { assistantErrorMessage } from '@/features/assistant/lib/assistant-errors
 import { audioFileName } from '@/features/assistant/lib/audio-format'
 import { doubtPatch } from '@/features/assistant/lib/draft-edits'
 import { markPrivacySeen } from '@/features/assistant/lib/privacy'
+import { MSG_DICTATION_EMPTY } from '@/features/assistant/lib/voice-errors'
 import type { AssistantDraft, ResolvedPatch } from '@/features/assistant/model/types'
 import {
   useConfirmDraft,
@@ -158,8 +159,9 @@ export function useAssistantFlow({
     createText.isPending || createAudio.isPending || redictateText.isPending || redictateAudio.isPending
   const busy = submitting || editor.updating || confirmDraft.isPending || discardDraft.isPending
 
-  function sendText() {
-    const value = text.trim()
+  /** Envía el texto del cuadro (o `override`, el que deja el dictado al parar). */
+  function sendText(override?: string) {
+    const value = (override ?? text).trim()
     if (!value || submitting) return
     dictation.cancel()
     const source = dictated ? 'VOICE_BROWSER' : 'TEXT'
@@ -172,6 +174,22 @@ export function useAssistantFlow({
       return
     }
     void create(() => createText.mutateAsync({ text: value, source, ...context }))
+  }
+
+  /**
+   * «Parar dictado»: espera al texto final y lo interpreta sin más toques (D-224). Sin nada
+   * nuevo oído no envía y avisa; con el panel cerrado o un doble toque, no hace nada.
+   */
+  async function stopDictation() {
+    const result = await dictation.stopAndCollect()
+    if (!result || disposedRef.current) return
+    if (!result.send) {
+      // Un error real del dictado (red, permiso…) ya se muestra: no se pisa con «No he oído nada».
+      if (dictation.lastError()) return
+      setError(MSG_DICTATION_EMPTY)
+      return
+    }
+    sendText(result.text)
   }
 
   function startDictation() {
@@ -305,6 +323,7 @@ export function useAssistantFlow({
     dictation,
     sendText,
     startDictation,
+    stopDictation,
     startRecording,
     patch,
     resolveDoubt,

@@ -114,6 +114,8 @@ export interface CreateWorkOrderInput extends ClockStartHints {
   note?: string | null;
   /** Contacto dictado (D-145): solo cuenta sin vehículo y el PATCH manda sobre él. */
   contact?: { name?: string | null; phone?: string | null } | null;
+  /** Marca y modelo dictados del vehículo sin ficha. */
+  vehicle?: { brand?: string | null; model?: string | null } | null;
 }
 
 /** Entrada de `CREATE_APPOINTMENT` guardada en `input` (textos ya reinyectados). */
@@ -121,6 +123,7 @@ export interface CreateAppointmentInput extends ClockStartHints {
   jobs?: { name: string; minutes?: number | null }[] | null;
   when?: unknown;
   contact?: { name?: string | null; phone?: string | null } | null;
+  vehicle?: { brand?: string | null; model?: string | null } | null;
   mechanicHint?: string | null;
   note?: string | null;
 }
@@ -263,7 +266,7 @@ function isClosedJob(service: { status?: WorkOrderServiceStatus }): boolean {
 }
 
 /** Aviso (no bloqueo) si el trabajo elegido está terminado o cancelado. */
-function jobWarning(service: JobCandidate): string | null {
+export function jobWarning(service: JobCandidate): string | null {
   if (service.status === WorkOrderServiceStatus.DONE)
     return `El trabajo «${service.name}» está terminado`;
   if (service.status === WorkOrderServiceStatus.CANCELLED)
@@ -274,7 +277,10 @@ function jobWarning(service: JobCandidate): string | null {
 const NO_FIELD_MESSAGE = 'Ese campo no se puede corregir en esta acción';
 
 /** Falla con 400 si el PATCH trae un campo que la acción no admite. */
-export function assertPatchFields(patch: AssistantResolvedPatch, allowed: string[]) {
+export function assertPatchFields(
+  patch: AssistantResolvedPatch,
+  allowed: string[],
+) {
   const extra = Object.entries(patch).some(
     ([k, v]) => v !== undefined && !allowed.includes(k),
   );
@@ -1342,6 +1348,8 @@ export class AssistantResolverService {
     assertPatchFields(patch, [
       'vehicleId',
       'vehiclePlateText',
+      'vehicleBrandText',
+      'vehicleModelText',
       'customerContactName',
       'customerContactPhone',
       'jobs',
@@ -1349,6 +1357,13 @@ export class AssistantResolverService {
     if (patch.vehicleId !== undefined && patch.vehiclePlateText !== undefined)
       throw new BadRequestException(
         'Indica el vehículo o una matrícula temporal, no las dos cosas',
+      );
+    if (
+      patch.vehicleId !== undefined &&
+      (patch.vehicleBrandText?.trim() || patch.vehicleModelText?.trim())
+    )
+      throw new BadRequestException(
+        'Con un vehículo del taller no se pueden indicar marca o modelo temporales',
       );
     const prev = action.resolved;
     // Lo editado a mano se conserva, aunque quede vacío: sin trabajos es válido.
@@ -1370,6 +1385,19 @@ export class AssistantResolverService {
         patch.vehicleId !== undefined
           ? undefined
           : (patch.vehiclePlateText ?? str(prev.vehiclePlateText)),
+      // Marca y modelo borrados a mano (`vehicleEdited`) no vuelven a salir del dictado.
+      vehicleBrandText:
+        patch.vehicleId !== undefined
+          ? undefined
+          : (patch.vehicleBrandText ??
+            text(prev.vehicleBrandText) ??
+            (prev.vehicleEdited === true ? '' : undefined)),
+      vehicleModelText:
+        patch.vehicleId !== undefined
+          ? undefined
+          : (patch.vehicleModelText ??
+            text(prev.vehicleModelText) ??
+            (prev.vehicleEdited === true ? '' : undefined)),
       // Un contacto borrado a mano (`contactEdited`) no vuelve a salir del dictado.
       customerContactName:
         patch.customerContactName ??

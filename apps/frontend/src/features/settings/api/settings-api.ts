@@ -40,3 +40,20 @@ export function updateIntegrationSettingsRequest(payload: { plateLookupEnabled: 
 export function getLaborDefaultsRequest() {
   return httpRequest<LaborDefaults>('/settings/labor-defaults')
 }
+
+export function uploadLogoRequest(file: File) {
+  const body = new FormData()
+  body.append('logo', file)
+  return httpRequest<{ logoVersion: number }>('/settings/logo', { method: 'PUT', body })
+}
+
+export function deleteLogoRequest() {
+  return httpRequest<{ logoVersion: number }>('/settings/logo', { method: 'DELETE' })
+}
+
+export function updateBrandingRequest(payload: { appShortName: string | null }) {
+  return httpRequest<{ appShortName: string | null }>('/settings/branding', {
+    method: 'PATCH',
+    body: payload,
+  })
+}

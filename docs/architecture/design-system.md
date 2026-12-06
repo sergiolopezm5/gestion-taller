@@ -4,11 +4,42 @@ Objetivo: **toda la app se ve y se comporta igual**. Esta es la norma; el códig
 
 ## Tokens (`apps/frontend/src/index.css` + `tailwind.config.js`)
 
-- Colores semánticos HSL: `background foreground card popover primary secondary muted accent destructive border input ring` (+`-foreground`), `brand`, `cta` (`-hover`, `-active`), `info success warning` (+`-foreground`), `sidebar`, `chart-1..5`.
+- Colores semánticos HSL: `background foreground card popover primary secondary muted accent destructive border input ring` (+`-foreground`), `brand`, `cta` (`-hover`, `-active`), `info success warning` (+`-foreground`), `sidebar`, `chart-1..5`, y `tag-1..8` (T-0027b, ver más abajo).
 - Marca por tenant: `features/settings/lib/appearance-theme.ts` sobrescribe en runtime `--brand`, `--cta*`, `--primary*`, `--chart-1`. **Nunca hardcodear el azul**: acción principal = `bg-cta`, acento = `text-primary`.
 - Radios: `rounded-control` (0.625rem, controles), `rounded-surface` (1rem, tarjetas/paneles). Sombras: `shadow-control`, `shadow-card`, `shadow-focus`.
 - Tipografía: Inter Variable. TV usa Barlow y su propio sistema (`features/tv/tv.css`): **aislado a propósito**, no mezclar.
 - Modo oscuro: **no existe** (no hay bloque `.dark`). No añadas clases `dark:` sueltas.
+
+### Tokens `--tag-1…8` (datos extraídos de una frase, D-232)
+
+Cada tag son tres variables HSL: `--tag-N` (fondo), `--tag-N-foreground` (texto e icono) y `--tag-N-border`. Tailwind: `bg-tag-N text-tag-N-foreground border-tag-N-border`. Hoy solo están en `index.css` los valores **claros**; los oscuros quedan documentados para cuando exista el modo oscuro. Contraste texto/fondo (WCAG): todos ≥ 7:1 (AAA).
+
+| Token | Color | Claro: fondo / texto / borde | Oscuro: fondo / texto / borde | Contraste claro / oscuro |
+|---|---|---|---|---|
+| `tag-1` | azul | 214 90% 94% / 214 90% 25% / 214 70% 78% | 214 45% 20% / 214 90% 88% / 214 40% 36% | 9,65 / 9,61 |
+| `tag-2` | violeta | 262 80% 94% / 262 80% 25% / 262 70% 78% | 262 45% 20% / 262 90% 88% / 262 40% 36% | 11,83 / 9,69 |
+| `tag-3` | verde | 150 70% 94% / 150 70% 22% / 150 70% 78% | 150 45% 20% / 150 90% 88% / 150 40% 36% | 7,07 / 8,85 |
+| `tag-4` | cian | 190 85% 94% / 190 85% 22% / 190 70% 78% | 190 45% 20% / 190 90% 88% / 190 40% 36% | 7,36 / 9,08 |
+| `tag-5` | naranja | 22 92% 94% / 22 90% 22% / 22 70% 78% | 22 45% 20% / 22 90% 88% / 22 40% 36% | 9,32 / 9,44 |
+| `tag-6` | rosa | 332 80% 94% / 332 80% 25% / 332 70% 78% | 332 45% 20% / 332 90% 88% / 332 40% 36% | 9,43 / 9,43 |
+| `tag-7` | índigo | 240 75% 94% / 240 75% 25% / 240 70% 78% | 240 45% 20% / 240 90% 88% / 240 40% 36% | 12,67 / 9,70 |
+| `tag-8` | pizarra | 215 18% 94% / 215 18% 25% / 215 18% 78% | 215 14% 20% / 215 20% 88% / 215 14% 36% | 9,44 / 9,71 |
+
+### `EntityBadge` y mapa tipo → color (`shared/ui/entity-badge.tsx`, `features/assistant/lib/entity-kinds.ts`)
+
+`EntityBadge`: dato de una frase con icono + texto (nunca solo color). Variante `inline` (en la frase, pequeño) y `row` (fila de lista, `min-h-11` en móvil). Con `onPress` es un `<button>` con `aria-label`, `aria-expanded` y foco visible; sin él (solo lectura) no es botón. Estados: «editado» (lápiz), «deducido» (chispa), duda o aviso (borde `warning` + icono de alerta, independiente del color del tipo; «Elige…» / «Falta…» / «Revisa»). El mapa es cerrado (15 tipos; uno desconocido sale neutro):
+
+| Tipo | Token | Icono lucide | Etiqueta |
+|---|---|---|---|
+| PLATE, WORK_ORDER | `tag-1` azul | Car, ClipboardList | Matrícula, Orden |
+| DAY, TIME | `tag-2` violeta | Calendar, Clock | Día, Hora |
+| JOB | `tag-3` verde | Wrench | Trabajo |
+| DURATION | `tag-4` cian | Timer | Duración |
+| QUANTITY, MATERIAL | `tag-5` naranja | Hash, Package | Cantidad, Material |
+| PERSON, PHONE | `tag-6` rosa | User, Phone | Persona, Teléfono |
+| MECHANIC | `tag-7` índigo | HardHat | Mecánico |
+| STATUS, APPOINTMENT | `tag-8` pizarra | CircleDot, CalendarCheck | Estado, Cita |
+| NOTE, RATE | neutro (`muted` + `foreground`, no es tag) | StickyNote, Euro | Nota, Tarifa |
 
 ### Prohibido en features
 
@@ -28,12 +59,13 @@ Objetivo: **toda la app se ve y se comporta igual**. Esta es la norma; el códig
 | Formulario / alta / edición | `FormModal` (Drawer en móvil, Dialog en escritorio; footer Cancelar/Guardar; `errorMessage`) | 41 usos |
 | Panel lateral / detalle flotante | `AdaptiveDrawer`; panel sin formulario: `SidePanel` (`shared/ui/side-panel.tsx`; AdaptiveDrawer en móvil, Sheet en escritorio) | work-order detail; asistente |
 | Confirmación / aviso | `useAppAlert().confirm/alert` (tonos info/warning/danger/success) | — |
-| Aviso no invasivo (se va solo) | `useToast()` de `shared/ui/use-toast.ts`: `toast({ title, tone: 'success' \| 'info', action?: { label, to } })`. `ToastProvider` (`shared/ui/toast.tsx`, sobre `@radix-ui/react-toast`) está montado en `private-layout`; dura 4 s, `aria-live` polite, con botón de cerrar. Para confirmar un resultado sin cortar el flujo; los errores y las decisiones siguen en `useAppAlert` o en línea | `features/assistant/hooks/use-assistant-flow.ts` |
+| Aviso no invasivo (se va solo) | `useToast()` de `shared/ui/use-toast.ts`: `toast({ title, tone: 'success' \| 'info', action?: { label, to } | { label, onClick }, persistent? })`. `ToastProvider` (`shared/ui/toast.tsx`, sobre `@radix-ui/react-toast`) está montado en `private-layout`; dura 4 s (salvo `persistent`, p. ej. «Hay una versión nueva · Actualizar»), `aria-live` polite, con botón de cerrar. Para confirmar un resultado sin cortar el flujo; los errores y las decisiones siguen en `useAppAlert` o en línea | `features/assistant/hooks/use-assistant-flow.ts` |
 | Carga / vacío / error | `LoadingState` / `EmptyState` / `ErrorState` de `shared/ui/states.tsx` | — |
 | Selector buscable con alta | `EntityPicker` | — |
 | Duración | `DurationInput` | — |
 | Ajustes | `SectionWithSubnavLayout` | `/settings/*` |
 | Crear desde móvil | intent `?create=<x>` (`shared/hooks/use-create-intent.ts`, `shared/config/create-actions.ts`). Con el asistente activo, el «+» va en el topbar móvil (`shared/ui/app-shell/create-action-button.tsx`) y el centro de la barra inferior es el micrófono; con el asistente desactivado, el «+» vuelve al centro | — |
+| Dato extraído de una frase | `EntityBadge` (`inline` en la frase, `row` en la lista) con los tokens `tag-*`; control del dato abierto en acordeón bajo su fila, con «Listo» y Escape | `features/assistant/components/entity-list.tsx` |
 | Asistente de voz | Móvil: micrófono en el centro de la barra inferior. Escritorio: botón cta «Asistente» encima de «Inicio» en el sidebar (≥lg), sidebar móvil (md–lg) y botón en la cabecera de la OT. Panel: `SidePanel` (AdaptiveDrawer en móvil, Sheet en escritorio) | `features/assistant/` | — |
 
 Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg`. En móvil los modales son drawers inferiores.
@@ -46,7 +78,7 @@ Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg
 
 ## Componentes que faltan (crear antes de migrar)
 
-`StatusBadge` (tonos neutral/info/success/warning/danger sobre tokens) · `DataList` (tarjetas móvil / tabla escritorio) · `FormField` (Label + control + error) · `SectionHeader` · escala tipográfica (`text-2xs`).
+`StatusBadge` hecho en `shared/ui/status-badge.tsx` (T-0033; tonos neutral/info/success/warning/danger sobre tokens). Faltan: `DataList` (tarjetas móvil / tabla escritorio) · `FormField` (Label + control + error) · `SectionHeader` · escala tipográfica (`text-2xs`).
 
 ## Deuda medida (2026-11-23) — reducir, nunca aumentar
 

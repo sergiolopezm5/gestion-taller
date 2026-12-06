@@ -74,6 +74,48 @@ export default {
           DEFAULT: 'hsl(var(--destructive) / <alpha-value>)',
           foreground: 'hsl(var(--destructive-foreground) / <alpha-value>)',
         },
+        tag: {
+          1: {
+            DEFAULT: 'hsl(var(--tag-1) / <alpha-value>)',
+            foreground: 'hsl(var(--tag-1-foreground) / <alpha-value>)',
+            border: 'hsl(var(--tag-1-border) / <alpha-value>)',
+          },
+          2: {
+            DEFAULT: 'hsl(var(--tag-2) / <alpha-value>)',
+            foreground: 'hsl(var(--tag-2-foreground) / <alpha-value>)',
+            border: 'hsl(var(--tag-2-border) / <alpha-value>)',
+          },
+          3: {
+            DEFAULT: 'hsl(var(--tag-3) / <alpha-value>)',
+            foreground: 'hsl(var(--tag-3-foreground) / <alpha-value>)',
+            border: 'hsl(var(--tag-3-border) / <alpha-value>)',
+          },
+          4: {
+            DEFAULT: 'hsl(var(--tag-4) / <alpha-value>)',
+            foreground: 'hsl(var(--tag-4-foreground) / <alpha-value>)',
+            border: 'hsl(var(--tag-4-border) / <alpha-value>)',
+          },
+          5: {
+            DEFAULT: 'hsl(var(--tag-5) / <alpha-value>)',
+            foreground: 'hsl(var(--tag-5-foreground) / <alpha-value>)',
+            border: 'hsl(var(--tag-5-border) / <alpha-value>)',
+          },
+          6: {
+            DEFAULT: 'hsl(var(--tag-6) / <alpha-value>)',
+            foreground: 'hsl(var(--tag-6-foreground) / <alpha-value>)',
+            border: 'hsl(var(--tag-6-border) / <alpha-value>)',
+          },
+          7: {
+            DEFAULT: 'hsl(var(--tag-7) / <alpha-value>)',
+            foreground: 'hsl(var(--tag-7-foreground) / <alpha-value>)',
+            border: 'hsl(var(--tag-7-border) / <alpha-value>)',
+          },
+          8: {
+            DEFAULT: 'hsl(var(--tag-8) / <alpha-value>)',
+            foreground: 'hsl(var(--tag-8-foreground) / <alpha-value>)',
+            border: 'hsl(var(--tag-8-border) / <alpha-value>)',
+          },
+        },
         border: 'hsl(var(--border) / <alpha-value>)',
         input: 'hsl(var(--input) / <alpha-value>)',
         ring: 'hsl(var(--ring) / <alpha-value>)',

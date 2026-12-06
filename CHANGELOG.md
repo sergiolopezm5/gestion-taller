@@ -9,6 +9,37 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+## v0.5.0 · 2026-12-06
+
+### Novedades
+- 2026-12-06 · T-0038 · F-PWA · Avisos en el móvil: aprobaciones del asistente, trabajos asignados y alertas de tiempo en estado; cada uno se puede desactivar.
+- 2026-12-06 · T-0036 · F-PWA · La app se puede instalar en el móvil y en el ordenador con el nombre y el logo del taller (menú de usuario > Instalar app).
+- 2026-12-05 · T-0035 · F-PWA · Ajustes > Empresa: el taller puede subir su logo, que aparece en la app y en la TV.
+- 2026-12-05 · T-0033 · F-WF · Alertas por tiempo en estado: configura en los ajustes de cada estado cuánto puede estar una OT (p. ej. «Recibida: 3 h»). Al superarlo, la tarjeta se marca, sube al principio de su columna y aparece en Inicio.
+- 2026-12-05 · T-0032 · F-VOICE · Asistente de voz: si dictas una cita para un día sin decir la hora («cita el viernes»), la crea de día sin hora; puedes elegir un hueco desde la tarjeta o pasarla a una hora diciendo «pásala a las 10».
+- 2026-12-05 · T-0031 · F-APPT · Citas de día sin hora: si el cliente no sabe la hora, crea la cita solo para el día. Sale en la franja «Día» del calendario, cuenta en la carga del día y se le puede poner hora arrastrándola o desde su ficha.
+- 2026-12-04 · T-0029 · F-VEH · El vehículo temporal admite marca y modelo opcionales además de la matrícula, en órdenes y citas; el asistente de voz los rellena si los dices.
+
+### Mejoras
+- 2026-12-05 · T-0027 · F-VOICE · El asistente de voz marca en tu frase los datos que ha entendido (matrícula, día, trabajo, cantidad…) y puedes cambiar cada uno con un toque.
+- 2026-12-05 · T-0027 · F-VOICE · Al parar el dictado del navegador, el asistente interpreta la orden sin pulsar nada más.
+
+### Correcciones
+- 2026-12-06 · T-0039 · F-PWA · En las instalaciones en red local con IP fija, la app no abría por HTTPS.
+
+### Seguridad
+- 2026-12-06 · T-0039 · F-PWA · Dependencias del servidor actualizadas y subida del logo más protegida frente a abusos.
+
+### Interno
+- 2026-12-06 · — · — · Variables de los avisos push documentadas en `.env.prod.example`.
+- 2026-12-06 · T-0039 · F-PWA · Interno: revisión de seguridad y prueba en dispositivos de la app instalable.
+- 2026-12-06 · T-0037 · F-PWA · Interno: avisos push en el servidor (asistente por aprobar, asignaciones al mecánico y alerta de tiempo en estado).
+- 2026-12-06 · T-0036 · F-PWA · Cabeceras de caché del front (sw.js, index.html y offline.html sin caché; /assets inmutable y 404 si no existe) y cámara permitida en el proxy.
+- 2026-12-05 · T-0034 · F-PWA · Diseño de la app instalable (PWA) por taller, con logo y avisos push (spec de E-04 y ADR 0008).
+- 2026-12-05 · T-0027 · F-VOICE · El asistente de voz devuelve los datos extraídos de la frase con su posición (base de los badges editables).
+- 2026-12-05 · T-0031 · F-APPT · Tests unitarios del frontend con Vitest.
+- 2026-12-05 · T-0030 · F-APPT · Las citas pueden guardarse para un día sin hora (API y capacidad).
+
 ## v0.4.1 · 2026-12-04
 
 ### Mejoras

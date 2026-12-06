@@ -26,6 +26,7 @@ const ROUTE_META: RouteMeta[] = [
     isDetail: true,
     detailFallback: '/workflow',
   },
+  { match: exact('/cuenta/app'), title: 'App y avisos' },
   { match: exact('/asistente'), title: 'Asistente' },
   { match: exact('/asistente/por-aprobar'), title: 'Por aprobar' },
   { match: exact('/workflow'), title: 'Workflow', createIntent: 'work-order' },

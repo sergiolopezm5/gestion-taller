@@ -208,6 +208,19 @@ export class ResolvedPatchDto {
   @Matches(SINGLE_LINE)
   vehiclePlateText?: string;
 
+  /** Marca y modelo del vehículo temporal (solo sin vehículo); vacío los borra. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  @Matches(/^[^\r\n]*$/)
+  vehicleBrandText?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  @Matches(/^[^\r\n]*$/)
+  vehicleModelText?: string;
+
   /** Contacto temporal (solo sin vehículo); vacío lo borra. */
   @IsOptional()
   @IsString()
@@ -230,7 +243,10 @@ export class ResolvedPatchDto {
   jobs?: PatchJobDto[];
 
   // ---- CREATE_APPOINTMENT (también admite vehicleId, vehiclePlateText, contacto y jobs)
-  /** Hueco propuesto: id sintético `startAtISO|mechanicId|bayId` (se verifica en el servicio). */
+  /**
+   * Hueco propuesto: id sintético `startAtISO|mechanicId|bayId`, o `AAAA-MM-DD|mechanicId|` para
+   * «sin hora» (se verifica en el servicio).
+   */
   @IsOptional()
   @IsString()
   @MaxLength(120)
@@ -240,6 +256,13 @@ export class ResolvedPatchDto {
   @IsOptional()
   @IsDateString()
   startAt?: string;
+
+  /** «Sin hora»: día `AAAA-MM-DD` (no pasado). Excluye a `slotId` y `startAt`. */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'scheduledDate debe tener formato AAAA-MM-DD',
+  })
+  scheduledDate?: string;
 
   /** Mecánico de la cita (id del taller); `null` = sin mecánico. */
   @IsOptional()

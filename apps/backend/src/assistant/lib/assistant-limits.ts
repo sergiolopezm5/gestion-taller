@@ -30,5 +30,9 @@ export const ASSISTANT_LIMITS = {
 /** Minutos propuestos para un trabajo de cita si la estimación no está disponible. */
 export const DEFAULT_JOB_MINUTES = 60;
 
+/** Aviso de una cita con trabajos sin estimación (minutos por defecto); también lo clasifica `assistant-entities`. */
+export const DEFAULT_JOB_WARNING =
+  'Tiempo por defecto (1 h): la estimación no estaba disponible. Puedes cambiarlo';
+
 /** Token para inyectar un reloj (ms desde epoch) en el limitador; solo se usa en tests. */
 export const ASSISTANT_NOW = Symbol('ASSISTANT_NOW');

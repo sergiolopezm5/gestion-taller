@@ -175,4 +175,10 @@ export const queryKeys = {
   workOrderServiceLaborsAll: ["work-order-service-labors"] as const,
   workOrdersAll: ["work-orders"] as const,
   workflowBoardAll: ["workflow-board"] as const,
+  // Avisos push (T-0038): configuración del servidor, preferencias y dispositivos del usuario.
+  pushConfig: ["push", "config"] as const,
+  pushPreferences: ["push", "preferences"] as const,
+  pushDevices: (endpointHash: string | null) =>
+    ["push", "devices", endpointHash] as const,
+  pushDevicesAll: ["push", "devices"] as const,
 };

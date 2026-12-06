@@ -440,3 +440,57 @@ describe('WorkSlotsService · trabajos de cada visita', () => {
     await expect(slots.split('t1', 'u1', 'general')).rejects.toThrow('varios trabajos');
   });
 });
+
+describe('WorkSlotsService · listBacklog con vehículo temporal (T-0029)', () => {
+  const baseWo = {
+    id: 'wo-9',
+    internalNumber: 'OT-9',
+    status: WorkOrderStatus.RECEIVED,
+    priority: 'NORMAL',
+    promisedAt: null,
+    estimatedMinutes: 60,
+    workedMinutes: 0,
+    customerContactName: null,
+    customer: null,
+  };
+
+  it('pide marca y modelo temporales (siempre con tenantId) y los usa como etiqueta sin ficha', async () => {
+    const { service, db } = setup();
+    db.workOrder = {
+      findMany: jest.fn().mockResolvedValue([
+        {
+          ...baseWo,
+          vehicle: null,
+          vehiclePlateText: '9999ZZZ',
+          vehicleBrandText: 'Seat',
+          vehicleModelText: 'Ibiza',
+        },
+        {
+          ...baseWo,
+          id: 'wo-10',
+          vehicle: null,
+          vehiclePlateText: '8888YYY',
+          vehicleBrandText: null,
+          vehicleModelText: null,
+        },
+        {
+          ...baseWo,
+          id: 'wo-11',
+          vehicle: { plate: '1234BCD', brand: 'Ford', model: 'Focus' },
+          vehiclePlateText: null,
+          vehicleBrandText: 'Seat',
+          vehicleModelText: 'Ibiza',
+        },
+      ]),
+    };
+    const out = await service.listBacklog('t1');
+    const call = db.workOrder.findMany.mock.calls[0][0];
+    expect(call.where).toMatchObject({ tenantId: 't1' });
+    expect(call.select).toMatchObject({ vehicleBrandText: true, vehicleModelText: true });
+    expect(out.unplannedWorkOrders.map((w: any) => [w.id, w.plate, w.vehicleLabel])).toEqual([
+      ['wo-9', '9999ZZZ', 'Seat Ibiza'],
+      ['wo-10', '8888YYY', null],
+      ['wo-11', '1234BCD', 'Ford Focus'],
+    ]);
+  });
+});

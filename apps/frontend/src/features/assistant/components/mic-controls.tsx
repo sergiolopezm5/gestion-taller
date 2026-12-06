@@ -48,10 +48,20 @@ export function MicControls({ mode, flow }: { mode: Exclude<InputMode, 'text-onl
     )
   }
 
-  return dictation.listening ? (
-    <Button type="button" size="lg" className="h-14 w-full gap-2 text-base lg:h-14" onClick={dictation.stop}>
-      <Square className="h-5 w-5" aria-hidden="true" />
-      Parar dictado
+  return dictation.listening || dictation.stopping ? (
+    <Button
+      type="button"
+      size="lg"
+      className="h-14 w-full gap-2 text-base lg:h-14"
+      disabled={dictation.stopping}
+      onClick={() => void flow.stopDictation()}
+    >
+      {dictation.stopping ? (
+        <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+      ) : (
+        <Square className="h-5 w-5" aria-hidden="true" />
+      )}
+      {dictation.stopping ? 'Terminando de escuchar…' : 'Parar dictado'}
     </Button>
   ) : (
     <Button

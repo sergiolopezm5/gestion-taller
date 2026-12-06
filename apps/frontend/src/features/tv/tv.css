@@ -641,6 +641,11 @@ html.tv-html {
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
+.tv-arrival__time--day-only {
+  font-size: 2rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
 .tv-arrival__when {
   display: block;
   margin-top: 0.3rem;

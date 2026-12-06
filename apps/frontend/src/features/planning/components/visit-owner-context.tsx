@@ -2,6 +2,7 @@ import { CalendarClock, ClipboardList } from 'lucide-react'
 import { useOwnerVisits } from '@/features/planning/hooks/use-planning'
 import { WORK_SLOT_STATUS_LABELS } from '@/features/planning/model/labels'
 import { formatVisitWhen } from '@/features/planning/lib/visits'
+import { isDayOnly } from '@/shared/lib/date-time'
 import type { WorkSlot } from '@/features/planning/model/types'
 import { cn } from '@/lib/utils'
 
@@ -80,7 +81,7 @@ export function VisitOwnerContext({
                   <span className="font-medium">
                     {position} · {visit.label}
                   </span>
-                  <span className={cn('text-muted-foreground', !visit.startAt && 'text-warning')}> — {formatVisitWhen(visit)}</span>
+                  <span className={cn('text-muted-foreground', !visit.startAt && !isDayOnly(visit) && 'text-warning')}> — {formatVisitWhen(visit)}</span>
                   {visit.status === 'IN_PROGRESS' || visit.status === 'DONE' ? (
                     <span className="text-muted-foreground"> ({WORK_SLOT_STATUS_LABELS[visit.status].toLowerCase()})</span>
                   ) : null}

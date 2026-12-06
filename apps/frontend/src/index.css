@@ -55,6 +55,30 @@
     --chart-3: 38 92% 50%;
     --chart-4: 262 83% 58%;
     --chart-5: 0 72% 51%;
+    --tag-1: 214 90% 94%;
+    --tag-1-foreground: 214 90% 25%;
+    --tag-1-border: 214 70% 78%;
+    --tag-2: 262 80% 94%;
+    --tag-2-foreground: 262 80% 25%;
+    --tag-2-border: 262 70% 78%;
+    --tag-3: 150 70% 94%;
+    --tag-3-foreground: 150 70% 22%;
+    --tag-3-border: 150 70% 78%;
+    --tag-4: 190 85% 94%;
+    --tag-4-foreground: 190 85% 22%;
+    --tag-4-border: 190 70% 78%;
+    --tag-5: 22 92% 94%;
+    --tag-5-foreground: 22 90% 22%;
+    --tag-5-border: 22 70% 78%;
+    --tag-6: 332 80% 94%;
+    --tag-6-foreground: 332 80% 25%;
+    --tag-6-border: 332 70% 78%;
+    --tag-7: 240 75% 94%;
+    --tag-7-foreground: 240 75% 25%;
+    --tag-7-border: 240 70% 78%;
+    --tag-8: 215 18% 94%;
+    --tag-8-foreground: 215 18% 25%;
+    --tag-8-border: 215 18% 78%;
     --radius: var(--control-radius);
   }
 
@@ -125,6 +149,13 @@
   }
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/* App instalada (modo app): sin el rebote de «tirar para recargar» que se confunde con un fallo. */
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: none;
   }
 }
 

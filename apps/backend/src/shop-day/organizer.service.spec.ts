@@ -80,7 +80,12 @@ describe('ShopDayOrganizerService', () => {
         priority: WorkOrderPriority.URGENT,
         workOrderServices: [service('aceite', { workSlotId: 'hoy' }), service('frenos', { position: 1 })],
       }),
-      order('bloqueada', { status: WorkOrderStatus.WAITING_PARTS, estimatedMinutes: 120 }),
+      order('bloqueada', {
+        status: WorkOrderStatus.WAITING_PARTS,
+        estimatedMinutes: 120,
+        vehicleBrandText: 'Seat',
+        vehicleModelText: 'Ibiza',
+      }),
     ];
     const prisma: any = {
       workOrder: {
@@ -94,6 +99,8 @@ describe('ShopDayOrganizerService', () => {
             status: AppointmentStatus.SCHEDULED,
             createdAt: CREATED,
             vehiclePlateText: '9999ZZZ',
+            vehicleBrandText: 'Ford',
+            vehicleModelText: null,
             customerContactName: null,
             customer: null,
             vehicle: null,
@@ -182,6 +189,17 @@ describe('ShopDayOrganizerService', () => {
     expect(result.undated[0]).toMatchObject({
       missedAt: new Date('2026-11-20T08:00:00Z'),
       whole: { kind: 'MOVE', slotId: 'viernes' },
+    });
+  });
+
+  it('uses the temporary brand and model as the vehicle label when there is no registered vehicle', async () => {
+    const result = await makeService().organizer('t1');
+    const byId = Object.fromEntries(result.onSite.map((card) => [card.owner.id, card]));
+    expect(byId['bloqueada']).toMatchObject({ plate: 'PLATE-bloqueada', vehicleLabel: 'Seat Ibiza' });
+    expect(byId['sin-tiempo'].vehicleLabel).toBeNull();
+    expect(result.undated.find((card) => card.owner.id === 'no-vino')).toMatchObject({
+      plate: '9999ZZZ',
+      vehicleLabel: 'Ford',
     });
   });
 

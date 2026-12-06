@@ -1,33 +1,34 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/prisma/schema.prisma. NO EDITAR A MANO. -->
 # Modelo de datos · resumen
 
-64 modelos, 42 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
+68 modelos, 43 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
 Leyenda: `[T]` tiene tenantId (+relación Tenant) · `a→B` relación a B con FK `aId` · `a(fk)→B` FK con otro nombre · `?` opcional · `!u` único · se omiten id, createdAt, updatedAt y relaciones inversas (listas).
 
 Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query): Tenant
 
 ## Modelos
 
-- **Tenant** [sin tenantId]: name:Str, settings→TenantSettings?, tenantInventorySettings→TenantInventorySettings?
+- **Tenant** [sin tenantId]: name:Str, settings→TenantSettings?, branding→TenantBranding?, tenantInventorySettings→TenantInventorySettings?
 - **User** [T]: email:Str!u, displayName:Str?, password:Str, role:Role, isSchedulable:Bool, calendarColor:Str?, productivityPercent:Int, weeklySchedule:Json?
 - **Customer** [T]: name:Str, customerType:CustomerType, companyName:Str?, nif:Str?, phone:Str?, phone2:Str?, email:Str?, address:Str?, city:Str?, province:Str?, postalCode:Str?, country:Str?, notes:Str?, isActive:Bool
 - **Vehicle** [T]: plate:Str, brand:Str?, model:Str?, vin:Str?, year:Int?, color:Str?, fuelType:FuelType?, engineCc:Int?, engineType:Str?, notes:Str?, itvExpiryDate:Date?, insuranceExpiryDate:Date?, currentKm:Int?, customer→Customer · @@unique([tenantId,plate])
-- **WorkOrder** [T]: internalNumber:Str, customerContactName:Str?, customerContactPhone:Str?, vehiclePlateText:Str?, title:Str?, status:WorkOrderStatus, priority:WorkOrderPriority, tags:Str[], tagColors:Json, km:Int?, fuelLevel:Int?, notes:Str?, estimatedMinutes:Int, workedMinutes:Int, billedMinutes:Int, consentGiven:Bool, invoicedAt:Date?, invoiceNumber:Str?, invoicedByUserId:Str?, promisedAt:Date?, checkedInAt:Date?, checkedOutAt:Date?, statusChangedAt:Date, customer→Customer?, vehicle→Vehicle?, workOrderColumn→WorkOrderColumn?, consent→WorkOrderConsent? · @@unique([tenantId,internalNumber])
+- **WorkOrder** [T]: internalNumber:Str, customerContactName:Str?, customerContactPhone:Str?, vehiclePlateText:Str?, vehicleBrandText:Str?, vehicleModelText:Str?, title:Str?, status:WorkOrderStatus, priority:WorkOrderPriority, tags:Str[], tagColors:Json, km:Int?, fuelLevel:Int?, notes:Str?, estimatedMinutes:Int, workedMinutes:Int, billedMinutes:Int, consentGiven:Bool, invoicedAt:Date?, invoiceNumber:Str?, invoicedByUserId:Str?, promisedAt:Date?, checkedInAt:Date?, checkedOutAt:Date?, statusChangedAt:Date, customer→Customer?, vehicle→Vehicle?, workOrderColumn→WorkOrderColumn?, consent→WorkOrderConsent? · @@unique([tenantId,internalNumber])
 - **WorkOrderConsent** [T]: signatureImageDataUrl:Str, signatureMimeType:Str, signerName:Str?, signedAt:Date, captureMethod:WorkOrderConsentCaptureMethod, deviceMetadata:Json?, consentTextSnapshot:Str, workOrder→WorkOrder, capturedByUser→User?
-- **WorkOrderColumn** [T]: name:Str, position:Int, isArchived:Bool, mappedStatus:WorkOrderStatus · @@unique([tenantId,mappedStatus])
+- **WorkOrderColumn** [T]: name:Str, position:Int, isArchived:Bool, mappedStatus:WorkOrderStatus, alertAfterMinutes:Int? · @@unique([tenantId,mappedStatus])
 - **WorkOrderStatusHistory** [T]: fromStatus:WorkOrderStatus?, toStatus:WorkOrderStatus, source:WorkOrderStatusChangeSource, reason:Str?, workOrder→WorkOrder, user→User?
 - **UserWorkOrderCardPrefs** [T]: mode:WorkOrderCardMode, visibleFields:Json, fieldOrder:Json?, workflowViewMode:WorkflowViewMode, workflowListVisibleColumns:Json?, user→User · @@unique([tenantId,userId])
 - **UserDashboardPrefs** [T]: layout:Json, user→User · @@unique([tenantId,userId])
 - **TimeEntry** [T]: startedAt:Date, finishedAt:Date?, notes:Str?, workOrder→WorkOrder, user→User, workOrderService→WorkOrderService?, workOrderServiceLabor→WorkOrderServiceLabor?, workSlot→WorkSlot?
+- **TenantBranding** [T]: appKey:Str!u, appShortName:Str?, logoVersion:Int, logoPng:Bytes?, icon192Png:Bytes?, icon512Png:Bytes?, maskable512Png:Bytes?, appleTouch180Png:Bytes?, favicon32Png:Bytes?, logoUpdatedAt:Date?, logoUpdatedByUserId:Str?
 - **TenantSettings** [T]: workdayStartTime:Str, workdayEndTime:Str, slotMinutes:Int, agendaMode:AgendaMode, capacityMode:CapacityMode, defaultDailyCapacityMinutes:Int?, trackInventory:Bool, allowNegativeStock:Bool, timeZone:Str, weeklySchedule:Json?, parallelCapacity:Int, autoPlanEnabled:Bool, breakPolicy:BreakPolicy, boardHideClosedAfterDays:Int, tvShowCustomerName:Bool, tvRotationSeconds:Int, aiProvider:AiProvider, aiModel:Str?, aiBaseUrl:Str?, aiApiKeyEncrypted:Str?, aiApiKeyIv:Str?, aiApiKeyAuthTag:Str?, aiApiKeyPreview:Str?, brandColor:Str, ctaColor:Str, plateLookupAllowed:Bool, plateLookupEnabled:Bool, voiceAssistantEnabled:Bool, voiceAiAllowed:Bool, voiceSttProvider:VoiceSttProvider?, voiceSttModel:Str?, voiceSttApiKeyEncrypted:Str?, voiceSttApiKeyIv:Str?, voiceSttApiKeyAuthTag:Str?, voiceSttApiKeyPreview:Str?, companyName:Str?, companyCif:Str?, companyAddress:Str?, companyCity:Str?, companyPostalCode:Str?, companyProvince:Str?, companyPhone:Str?, companyEmail:Str?, companyLogoUrl:Str?, defaultIvaPercent:Dec, defaultLaborRate:Dec?, invoiceFooterText:Str?
 - **ScheduleResource** [T]: type:ScheduleResourceType, refId:Str?, name:Str, isActive:Bool · @@unique([tenantId,type,refId])
-- **Appointment** [T]: startAt:Date, endAt:Date, customerContactName:Str?, customerContactPhone:Str?, vehiclePlateText:Str?, title:Str, notes:Str?, status:AppointmentStatus, importKey:Str?, resource→ScheduleResource?, customer→Customer?, vehicle→Vehicle?, createdByUser→User, workOrder→WorkOrder?, sourceCalendarEvent→AgendaEvent? · @@unique([tenantId,importKey])
+- **Appointment** [T]: startAt:Date, endAt:Date, scheduledDate:Date?, customerContactName:Str?, customerContactPhone:Str?, vehiclePlateText:Str?, vehicleBrandText:Str?, vehicleModelText:Str?, title:Str, notes:Str?, status:AppointmentStatus, importKey:Str?, resource→ScheduleResource?, customer→Customer?, vehicle→Vehicle?, createdByUser→User, workOrder→WorkOrder?, sourceCalendarEvent→AgendaEvent? · @@unique([tenantId,importKey])
 - **AppointmentJob** [T]: name:Str, description:Str?, durationMinutes:Int, position:Int, requiresBay:Bool, estimateSource:EstimateSource, estimateConfidence:Str?, appointment→Appointment, workSlot→WorkSlot?
 - **CalendarIntegration** [T]: provider:CalendarIntegrationProvider, username:Str, encryptedPassword:Str, credentialIv:Str, credentialAuthTag:Str, status:CalendarIntegrationStatus, lastSyncAt:Date?, lastError:Str? · @@unique([tenantId,provider])
 - **CalendarIntegrationCalendar** [T]: remoteHref:Str, displayName:Str, color:Str?, isEnabled:Bool, syncToken:Str?, lastSyncedAt:Date?, integration→CalendarIntegration · @@unique([tenantId,integrationId,remoteHref])
 - **AgendaEvent** [T]: source:AgendaEventSource, eventType:AgendaEventType, blocksCapacity:Bool, title:Str, notes:Str?, startAt:Date, endAt:Date, allDay:Bool, color:Str?, remoteUid:Str?, remoteHref:Str?, remoteEtag:Str?, remoteUpdatedAt:Date?, importKey:Str?, remoteCalendar→CalendarIntegrationCalendar?, appointment→Appointment?, user→User?, bay→Bay? · @@unique([tenantId,remoteCalendarId,remoteHref]) @@unique([tenantId,importKey])
 - **Bay** [T]: name:Str, type:BayType, isActive:Bool, position:Int · @@unique([tenantId,name])
-- **WorkSlot** [T]: label:Str, startAt:Date?, endAt:Date?, durationMinutes:Int, requiresBay:Bool, status:WorkSlotStatus, isPinned:Bool, waitingReason:WorkSlotWaitingReason?, notes:Str?, startedAt:Date?, completedAt:Date?, appointment→Appointment?, workOrder→WorkOrder?, mechanic→User?, bay→Bay?, createdBy(createdByUserId)→User?
+- **WorkSlot** [T]: label:Str, startAt:Date?, endAt:Date?, scheduledDate:Date?, durationMinutes:Int, requiresBay:Bool, status:WorkSlotStatus, isPinned:Bool, waitingReason:WorkSlotWaitingReason?, notes:Str?, startedAt:Date?, completedAt:Date?, appointment→Appointment?, workOrder→WorkOrder?, mechanic→User?, bay→Bay?, createdBy(createdByUserId)→User?
 - **DisplayScreen** [T]: name:Str, theme:DisplayScreenTheme, sizeInches:Int?, tokenHash:Str!u, tokenPreview:Str, lastSeenAt:Date?, revokedAt:Date?
 - **JobEstimate** [T]: fingerprint:Str, jobName:Str, vehicleBrand:Str?, vehicleModel:Str?, vehicleYear:Int?, vehicleEngine:Str?, source:EstimateSource, minutes:Int, confidence:Str, requiresBay:Bool?, sampleSize:Int?, provider:Str?, modelName:Str?, assumptions:Str?, acceptedMinutes:Int?, appointmentJob→AppointmentJob?
 - **Supplier** [T]: name:Str, taxId:Str, phone:Str?, email:Str?, address:Str?, city:Str?, postalCode:Str?, country:Str?, contactName:Str?, website:Str?, notes:Str?, isActive:Bool · @@unique([tenantId,taxId])
@@ -72,6 +73,9 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **ServiceTemplateLabor** [T]: name:Str, description:Str?, estimatedMinutes:Int?, billedMinutes:Int?, rateSnapshot:Dec?, discountPercent:Dec?, discountAmount:Dec?, template→ServiceTemplate
 - **ServiceTemplatePart** [T]: isPlaceholder:Bool, placeholderLabel:Str?, placeholderCategory:Str?, placeholderRequired:Bool, nameSnapshot:Str, referenceSnapshot:Str?, quantity:Dec, unit:Str?, unitPriceSnapshot:Dec?, discountAmount:Dec?, template→ServiceTemplate, inventoryItem→InventoryItem?
 - **AssistantDraft** [T]: authorRole:Role, source:AssistantDraftSource, sttProvider:VoiceSttProvider?, usedAi:Bool, transcript:Str, contextWorkOrderId:Str?, workOrderId:Str?, actions:Json, notUnderstood:Str[], notice:Str?, schemaVersion:Int, status:AssistantDraftStatus, revision:Int, applyingAt:Date?, confirmedAt:Date?, approvedByUserId:Str?, approvedAt:Date?, rejectedByUserId:Str?, rejectedAt:Date?, rejectReason:Str?, appliedAt:Date?, expiresAt:Date, author(authorUserId)→User
+- **PushSubscription** [T]: endpoint:Str!u, endpointHost:Str, p256dh:Str, auth:Str, deviceLabel:Str?, failureCount:Int, lastSuccessAt:Date?, user→User
+- **UserPushPreference** [T]: kind:PushKind, enabled:Bool, user→User · @@unique([userId,kind])
+- **WorkOrderStatusAlertPush** [T]: statusChangedAt:Date, notifiedAt:Date, workOrder→WorkOrder · @@unique([workOrderId,statusChangedAt])
 
 ## Enums
 
@@ -117,3 +121,4 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **VoiceSttProvider**: BROWSER | GROQ_WHISPER | GEMINI | OPENAI
 - **AssistantDraftStatus**: OPEN | PENDING_APPROVAL | APPLIED | REJECTED | DISCARDED
 - **AssistantDraftSource**: VOICE_CLOUD | VOICE_BROWSER | TEXT
+- **PushKind**: ASSISTANT_APPROVAL_PENDING | ASSISTANT_RESULT | MECHANIC_ASSIGNMENT | STATUS_TIME_ALERT

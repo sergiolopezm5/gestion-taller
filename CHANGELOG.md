@@ -12,6 +12,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 ### Mejoras
 - 2026-12-10 · T-0050 · F-WO · Los formularios y paneles ya no se cierran al deslizar ni al pulsar fuera: solo con la X o con sus botones. Si has cambiado algo, se pide confirmación antes de descartar.
 - 2026-12-10 · T-0052 · F-WO · Cabecera de la OT más compacta en móvil y escritorio, con los datos clave a la vista y «Más información» para ver las fichas completas. Facturar y Asistente pasan al menú ⋮ y la flecha de volver al menú superior. El nivel de combustible se marca en amarillo.
+- 2026-12-10 · T-0053 · F-SIGN · La firma pendiente ocupa una sola línea y se despliega al pulsarla. Las fichas de la OT avisan en amarillo de los datos que faltan (cliente, teléfono, vehículo, marca, modelo, VIN, km y firma) y se pueden plegar. La cabecera compacta aprovecha mejor el espacio: cliente y vehículo en la misma línea en escritorio y los tags junto a la fecha de entrega, del mismo tamaño que el resto de botones.
 
 ### Correcciones
 - 2026-12-10 · T-0051 · F-WO · Una OT facturada queda totalmente bloqueada (también inspecciones, fichajes, estantería y visitas). Al facturar se avisa de los fichajes en marcha y se cierran automáticamente.

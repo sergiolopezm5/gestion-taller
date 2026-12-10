@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Car, ClipboardPen, FileText, User } from 'lucide-react'
+import { Car, ClipboardPen, FileSignature, FileText, StickyNote, User } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
@@ -10,8 +10,10 @@ import { parseOptionalInteger } from '@/features/workOrders/lib/parse-optional-i
 import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
 import { getWorkOrderPresence } from '@/features/workOrders/lib/work-order-display'
+import { formatMissingInfo, getWorkOrderMissingInfo } from '@/features/workOrders/lib/work-order-missing-info'
 import { WORK_ORDER_PRIORITY_LABELS, WORK_ORDER_STATUS_LABELS } from '@/features/workOrders/model/status'
 import { formatDate } from '@/shared/lib/format'
+import { CollapsibleSection } from '@/shared/ui/collapsible-section'
 
 export function PanelField({ label, value }: { label: string; value: string }) {
   return (
@@ -30,29 +32,26 @@ function formatConsentSignedAt(value?: string | null) {
   })
 }
 
+/** Contenido de la sección «Consentimiento» del panel: aviso o firma registrada. */
 export function WorkOrderConsentPanelBlock({ order }: { order: WorkOrderDetail }) {
   const consent = order.consent
 
   if (!consent) {
     return (
-      <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
-        <span className="text-xs font-semibold uppercase tracking-wide text-amber-800">Consentimiento</span>
-        <p className="text-sm font-medium text-amber-900">Pendiente de firma</p>
-        <p className="text-xs text-amber-800/80">
-          La captura de firma está disponible en la cabecera de la OT mientras siga pendiente.
+      <div className="space-y-1 rounded-lg border border-warning/30 bg-warning/10 p-3">
+        <p className="text-sm font-medium text-foreground">Pendiente de firma</p>
+        <p className="text-xs text-muted-foreground">
+          La firma se recoge desde la tarjeta «Consentimiento pendiente», bajo la cabecera de la OT.
         </p>
       </div>
     )
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Consentimiento</span>
-        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
-          Firmado
-        </span>
-      </div>
+    <div className="space-y-3">
+      <span className="inline-flex rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
+        Firmado
+      </span>
 
       <div className="grid grid-cols-2 gap-3">
         <PanelField label="Firmante" value={consent.signerName ?? 'No indicado'} />
@@ -83,34 +82,11 @@ export function WorkOrderConsentPanelBlock({ order }: { order: WorkOrderDetail }
   )
 }
 
-function SectionCard({
-  icon,
-  title,
-  action,
-  children,
-}: {
-  icon: React.ReactNode
-  title: string
-  action?: React.ReactNode
-  children: React.ReactNode
-}) {
-  return (
-    <div className="space-y-3 rounded-xl border bg-background p-4">
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <div className="flex items-center gap-2">
-          {icon}
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</span>
-        </div>
-        {action}
-      </div>
-      {children}
-    </div>
-  )
-}
-
 /**
  * Editable general-info panel for a work order: customer/vehicle assignment,
  * km, fuel level and notes autosave on blur; consent block is read-only.
+ * Todas las secciones arrancan abiertas, se pueden plegar y su cabecera avisa de lo que falta
+ * (D-317, D-334).
  */
 export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
   const isReadOnly = useWorkOrderReadOnly()
@@ -181,16 +157,13 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
   }
 
   const savingIndicator = isSaving ? (
-    <span className="text-xs font-medium text-muted-foreground">Guardando…</span>
+    <span className="px-2 text-xs font-medium text-muted-foreground">Guardando…</span>
   ) : null
+  const missing = getWorkOrderMissingInfo(order)
 
   return (
-    <div className="space-y-4">
-      <SectionCard
-        icon={<FileText className="h-3.5 w-3.5 text-muted-foreground" />}
-        title="Orden"
-        action={savingIndicator}
-      >
+    <div className="space-y-3">
+      <CollapsibleSection icon={<FileText />} title="Orden" action={savingIndicator} defaultOpen>
         <div className="grid grid-cols-2 gap-3">
           <PanelField label="OT" value={order.internalNumber} />
           <PanelField label="Creada" value={formatDate(order.createdAt)} />
@@ -208,11 +181,13 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
               : 'Pendiente'
           }
         />
-      </SectionCard>
+      </CollapsibleSection>
 
-      <SectionCard
-        icon={<User className="h-3.5 w-3.5 text-muted-foreground" />}
+      <CollapsibleSection
+        defaultOpen
+        icon={<User />}
         title="Cliente"
+        warning={formatMissingInfo(missing.customer)}
       >
         {customerLocked || isReadOnly ? (
           <div className="space-y-2">
@@ -243,11 +218,13 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
             onCreateNew={(search) => setQuickCreate({ mode: 'customer', initialValue: search })}
           />
         )}
-      </SectionCard>
+      </CollapsibleSection>
 
-      <SectionCard
-        icon={<Car className="h-3.5 w-3.5 text-muted-foreground" />}
+      <CollapsibleSection
+        defaultOpen
+        icon={<Car />}
         title="Vehículo"
+        warning={formatMissingInfo(missing.vehicle)}
       >
         {vehicleLocked || isReadOnly ? (
           <div className="space-y-2">
@@ -296,11 +273,13 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
             ) : null}
           </div>
         )}
-      </SectionCard>
+      </CollapsibleSection>
 
-      <SectionCard
-        icon={<ClipboardPen className="h-3.5 w-3.5 text-muted-foreground" />}
+      <CollapsibleSection
+        defaultOpen
+        icon={<ClipboardPen />}
         title="Datos"
+        warning={formatMissingInfo(missing.data)}
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
@@ -333,12 +312,9 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
             />
           </div>
         </div>
-      </SectionCard>
+      </CollapsibleSection>
 
-      <SectionCard
-        icon={<ClipboardPen className="h-3.5 w-3.5 text-muted-foreground" />}
-        title="Notas"
-      >
+      <CollapsibleSection icon={<StickyNote />} title="Notas" defaultOpen>
         <Textarea
           value={notesDraft}
           disabled={isReadOnly}
@@ -347,10 +323,16 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
           placeholder="Añadir notas de recepción..."
           className="min-h-[88px] resize-none"
         />
-      </SectionCard>
+      </CollapsibleSection>
 
-      <WorkOrderConsentPanelBlock order={order} />
-
+      <CollapsibleSection
+        defaultOpen
+        icon={<FileSignature />}
+        title="Consentimiento"
+        warning={formatMissingInfo(missing.consent)}
+      >
+        <WorkOrderConsentPanelBlock order={order} />
+      </CollapsibleSection>
     </div>
   )
 }

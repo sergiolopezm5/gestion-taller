@@ -5,18 +5,23 @@ import type { WorkOrderDetail } from '@/features/workOrders/model/types'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { cn } from '@/lib/utils'
+import type { WorkflowTagColorKey } from '@/features/workflow/model/types'
 import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 
 export function WorkOrderTagsBar({
   order,
   variant = 'card',
+  parts = 'all',
 }: {
   order: WorkOrderDetail
-  variant?: 'card' | 'inline'
+  /** `add`: solo «Nuevo tag» (cabecera compacta del móvil, donde los chips van aparte). */
+  parts?: 'all' | 'add'
+  /** `flow`: sin contenedor propio; chips y «Nuevo tag» entran en el flex del padre (cabecera de la OT). */
+  variant?: 'card' | 'inline' | 'flow'
 }) {
   const readOnly = useWorkOrderReadOnly()
   const addTagMutation = useMutation({
-    mutationFn: (payload: { tag: string; colorKey: any }) =>
+    mutationFn: (payload: { tag: string; colorKey: WorkflowTagColorKey }) =>
       updateWorkflowCardTagsRequest(order.id, {
         action: 'ADD',
         tag: payload.tag,
@@ -46,21 +51,23 @@ export function WorkOrderTagsBar({
 
   const tagColors = order.tagColors ?? {}
   const isInline = variant === 'inline'
+  const isFlow = variant === 'flow'
 
   return (
     <section
       className={cn(
-        isInline ? 'bg-transparent py-1' : 'rounded-2xl border bg-white p-4 shadow-sm',
+        isFlow ? 'contents' : isInline ? 'bg-transparent py-1' : 'rounded-2xl border bg-card p-4 shadow-sm',
       )}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        {order.tags.map((tag: string) => (
+      <div className={isFlow ? 'contents' : 'flex flex-wrap items-center gap-2'}>
+        {(parts === 'add' ? [] : order.tags).map((tag: string) => (
           <TagChip
             key={tag}
             tag={tag}
             editable={!readOnly}
+            size={isInline || isFlow ? 'control' : 'chip'}
             disabled={removeTagMutation.isPending}
-            colorKey={tagColors[tag] as any}
+            colorKey={tagColors[tag] as WorkflowTagColorKey | undefined}
             onRemove={async () => {
               await removeTagMutation.mutateAsync(tag)
             }}
@@ -80,10 +87,10 @@ export function WorkOrderTagsBar({
       </div>
 
       {addTagMutation.error ? (
-        <p className="mt-2 text-xs text-destructive">{addTagMutation.error.message}</p>
+        <p className={cn('text-xs text-destructive', isFlow ? 'basis-full' : 'mt-2')}>{addTagMutation.error.message}</p>
       ) : null}
       {removeTagMutation.error ? (
-        <p className="mt-2 text-xs text-destructive">{removeTagMutation.error.message}</p>
+        <p className={cn('text-xs text-destructive', isFlow ? 'basis-full' : 'mt-2')}>{removeTagMutation.error.message}</p>
       ) : null}
     </section>
   )

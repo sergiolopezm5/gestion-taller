@@ -79,12 +79,13 @@ export function WorkOrderPrioritySelect({
         >
           <Flag className={cn('h-3.5 w-3.5', PRIORITY_ICON_CLASSES[priority])} aria-hidden="true" />
           {compact ? null : (
-            <>
+            // data-priority-extra: la cabecera compacta del móvil lo mide para saber si cabe el texto.
+            <span data-priority-extra className="inline-flex min-w-0 items-center gap-1.5">
               <span className={cn('min-w-0 truncate', (priority === 'URGENT' || priority === 'HIGH') && 'font-semibold')}>
                 {label}
               </span>
-              <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-            </>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
+            </span>
           )}
         </Button>
       </DropdownMenuTrigger>

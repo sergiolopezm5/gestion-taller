@@ -33,12 +33,20 @@ vi.mock('@/features/workOrders/components/work-order-status-menu', () => ({
   WorkOrderStatusButton: () => <button type="button">Cambiar estado</button>,
 }))
 vi.mock('@/features/workOrders/components/work-order-planning-controls', () => ({
-  WorkOrderPrioritySelect: () => <button type="button">Prioridad</button>,
+  WorkOrderPrioritySelect: ({ compact }: { compact?: boolean }) => (
+    <button type="button">{compact ? 'Prioridad (icono)' : <span data-priority-extra>Prioridad: Normal</span>}</button>
+  ),
   WorkOrderPromiseEditor: ({ promisedAt }: { promisedAt?: string | null }) => (
     <span>{promisedAt ? 'Entrega fijada' : 'Sin fecha de entrega'}</span>
   ),
 }))
 vi.mock('@/shared/ui/app-shell/mobile-detail-topbar', () => ({ useMobileDetailTopbar: () => undefined }))
+vi.mock('@/features/shelves/hooks/use-shelves', () => ({
+  useWorkOrderShelf: () => ({ data: state.hasShelf ? { stagingSlot: { code: 'A1' } } : null }),
+}))
+vi.mock('@/features/workOrders/components/work-order-consent-section', () => ({
+  WorkOrderConsentSection: () => <div data-testid="consent-card">Consentimiento pendiente</div>,
+}))
 
 const baseOrder = {
   id: 'wo1',
@@ -47,6 +55,7 @@ const baseOrder = {
   status: 'IN_PROGRESS',
   priority: 'NORMAL',
   notes: 'Ruido al frenar',
+  km: 120000,
   promisedAt: null,
   tags: [],
   tagColors: {},
@@ -107,6 +116,26 @@ describe('WorkOrderDetailHeader · escritorio', () => {
     expect(summary.querySelectorAll('p')).toHaveLength(2)
   })
 
+  it('con todo completo no hay avisos en las líneas de datos', () => {
+    renderHeader()
+    const summary = screen.getByTestId('wo-header-summary')
+    expect(summary.querySelector('.text-warning')).toBeNull()
+    expect(summary.textContent).not.toContain('Falta')
+  })
+
+  it('avisa en amarillo de lo que falta en cliente y vehículo; los km no salen en la compacta (D-317, D-335)', () => {
+    renderHeader({
+      customer: { id: 'c1', name: 'Marta Ruiz', phone: null },
+      vehicle: { id: 'v1', plate: '1234ABC', brand: 'Seat', model: 'Ibiza', vin: null },
+      km: null,
+    } as never)
+    const summary = screen.getByTestId('wo-header-summary')
+    expect(summary.querySelector('[title="Falta teléfono"] svg')?.getAttribute('class')).toContain('text-warning')
+    expect(summary.querySelector('[title="Falta VIN"] svg')?.getAttribute('class')).toContain('text-warning')
+    expect(summary.textContent).not.toContain('Kilómetros')
+    expect(summary.querySelector('[title="Falta km"]')).toBeNull()
+  })
+
   it('cliente y vehículo temporales salen en sus líneas', () => {
     renderHeader({
       customer: null,
@@ -120,6 +149,35 @@ describe('WorkOrderDetailHeader · escritorio', () => {
     const summary = screen.getByTestId('wo-header-summary')
     expect(summary.textContent).toContain('Luis · 699000000')
     expect(summary.textContent).toContain('9999ZZZ · Ford Focus')
+  })
+
+  it('cliente y vehículo en dos columnas y las notas debajo a todo el ancho (D-335)', () => {
+    renderHeader()
+    const summary = screen.getByTestId('wo-header-summary')
+    expect(summary.className).toContain('md:grid-cols-2')
+    expect(screen.getByText('Ruido al frenar').closest('div')?.className).toContain('md:col-span-2')
+  })
+
+  it('«Nuevo tag» va en la fila de controles, detrás de la entrega', () => {
+    renderHeader()
+    const controls = screen.getByTestId('wo-header-controls')
+    expect(controls.className).toContain('flex-wrap')
+    expect(controls.lastElementChild?.textContent).toBe('Nuevo tag')
+  })
+
+  it('firma pendiente encima de «Más información»; firmada, no sale', () => {
+    const { unmount } = renderHeader({ consent: null } as never)
+    const card = screen.getByTestId('consent-card')
+    const toggle = screen.getByRole('button', { name: 'Más información' })
+    expect(card.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    unmount()
+    renderHeader({ consent: { signedAt: '2026-12-10T09:00:00Z' } } as never)
+    expect(screen.queryByTestId('consent-card')).toBeNull()
+  })
+
+  it('en escritorio la prioridad siempre lleva texto', () => {
+    renderHeader()
+    expect(screen.getByText('Prioridad: Normal')).toBeTruthy()
   })
 
   it('la estantería no se ve en una OT cerrada', () => {
@@ -162,6 +220,58 @@ describe('WorkOrderDetailHeader · móvil', () => {
     expect(controls.textContent).toContain('Entrega fijada')
     expect(screen.getByText('urgente')).toBeTruthy()
     expect(screen.queryByText('Nuevo tag')).toBeNull()
+  })
+
+  it('compacta sin medidas (jsdom): tags en su fila, sin «Nuevo tag» y prioridad con la bandera', () => {
+    renderHeader({ tags: ['urgente'] })
+    expect(screen.getByTestId('wo-header-tags').textContent).toContain('urgente')
+    expect(screen.getByTestId('wo-header-controls').textContent).not.toContain('urgente')
+    expect(screen.queryByText('Nuevo tag')).toBeNull()
+    expect(screen.getByText('Prioridad (icono)')).toBeTruthy()
+  })
+
+  it('compacta con sitio: tags, texto de la prioridad y «Nuevo tag» en la línea de estado (D-335)', () => {
+    // Fila de 400 px; cada elemento mide 60 px (el texto y la flecha de la prioridad, 20).
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const width = this.hasAttribute('data-priority-extra') ? 20 : 60
+      return { width, height: 44, top: 0, left: 0, right: width, bottom: 44, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+    })
+    try {
+      renderHeader({ tags: ['urgente'] })
+      const controls = screen.getByTestId('wo-header-controls')
+      expect(controls.textContent).toContain('urgente')
+      expect(controls.textContent).toContain('Nuevo tag')
+      expect(controls.textContent).toContain('Prioridad: Normal')
+      expect(screen.queryByTestId('wo-header-tags')).toBeNull()
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('compacta con fecha: los tags bajan a su fila aunque quepan, con «Nuevo tag» detrás si cabe', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      () => ({ width: 60, height: 44, top: 0, left: 0, right: 60, bottom: 44, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect,
+    )
+    try {
+      renderHeader({ tags: ['urgente'], promisedAt: '2030-01-01T10:00:00.000Z' })
+      expect(screen.getByTestId('wo-header-controls').textContent).not.toContain('urgente')
+      const tagsRow = screen.getByTestId('wo-header-tags')
+      expect(tagsRow.textContent).toContain('urgente')
+      expect(tagsRow.textContent).toContain('Nuevo tag')
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('compacta con estantería o fecha: la prioridad, solo con el icono', () => {
+    renderHeader({ promisedAt: '2030-01-01T10:00:00.000Z' })
+    expect(screen.getByText('Prioridad (icono)')).toBeTruthy()
+    cleanup()
+    state.hasShelf = true
+    renderHeader()
+    expect(screen.getByText('Prioridad (icono)')).toBeTruthy()
   })
 
   it('ampliada: controles vacíos, «Nuevo tag» y la presencia antes de las tarjetas', async () => {

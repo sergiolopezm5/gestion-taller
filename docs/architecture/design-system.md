@@ -60,6 +60,7 @@ Cada tag son tres variables HSL: `--tag-N` (fondo), `--tag-N-foreground` (texto 
 | Panel lateral / detalle flotante | `AdaptiveDrawer`; panel sin formulario: `SidePanel` (`shared/ui/side-panel.tsx`; AdaptiveDrawer en móvil, Sheet en escritorio) | work-order detail; asistente |
 | Confirmación / aviso | `useAppAlert().confirm/alert` (tonos info/warning/danger/success) | — |
 | Aviso no invasivo (se va solo) | `useToast()` de `shared/ui/use-toast.ts`: `toast({ title, tone: 'success' \| 'info', action?: { label, to } | { label, onClick }, persistent? })`. `ToastProvider` (`shared/ui/toast.tsx`, sobre `@radix-ui/react-toast`) está montado en `private-layout`; dura 4 s (salvo `persistent`, p. ej. «Hay una versión nueva · Actualizar»), `aria-live` polite, con botón de cerrar. Para confirmar un resultado sin cortar el flujo; los errores y las decisiones siguen en `useAppAlert` o en línea | `features/assistant/hooks/use-assistant-flow.ts` |
+| Tarjeta plegable / sección con avisos | `CollapsibleSection` (`shared/ui/collapsible-section.tsx`): cabecera-botón con icono, título, descripción o `warning` (icono y texto en `text-warning`, visible aunque esté plegada), flecha arriba/abajo, `aria-expanded`/`aria-controls`; el contenido solo se monta abierto; `action` va fuera del botón. Datos que faltan en la OT: `getWorkOrderMissingInfo` + `formatMissingInfo` (D-317, D-334) | firma pendiente y panel derecho de la OT |
 | Carga / vacío / error | `LoadingState` / `EmptyState` / `ErrorState` de `shared/ui/states.tsx` | — |
 | Selector buscable con alta | `EntityPicker` | — |
 | Duración | `DurationInput` | — |
@@ -68,18 +69,22 @@ Cada tag son tres variables HSL: `--tag-N` (fondo), `--tag-N-foreground` (texto 
 | Dato extraído de una frase | `EntityBadge` (`inline` en la frase, `row` en la lista) con los tokens `tag-*`; control del dato abierto en acordeón bajo su fila, con «Listo» y Escape | `features/assistant/components/entity-list.tsx` |
 | Asistente de voz | Móvil: micrófono en el centro de la barra inferior. Escritorio: botón cta «Asistente» encima de «Inicio» en el sidebar (≥lg), sidebar móvil (md–lg) y entrada «Asistente» en el ⋮ de la cabecera de la OT. Panel: `SidePanel` (AdaptiveDrawer en móvil, Sheet en escritorio) | `features/assistant/` | — |
 
-### Cabecera de detalle compacta (D-315, D-333, T-0052)
+### Cabecera de detalle compacta (D-315, D-333, D-335, T-0052, T-0053)
 
 Referencia: `features/workOrders/components/work-order-detail-header.tsx`. Móvil = `useIsMobile()` (<768 px).
 
-- **Fila 1:** título multilínea editable + ⋮ `variant="ghost"` (sin recuadro). En el ⋮ van todas las acciones, también las principales (Facturar, Asistente).
+- **Fila 1:** título multilínea editable + ⋮ `variant="ghost"` (sin recuadro), alineado con la primera línea del título (`-my-2` hasta `lg`, donde el botón mide 44 px). En el ⋮ van todas las acciones, también las principales (Facturar, Asistente).
 - **Fila 2, controles:**
   - Escritorio: todos siempre, en una línea, con texto («Sin estantería», «Sin fecha de entrega» si faltan).
-  - Móvil: triggers `compact` en **una línea** a 390 px: estado con texto recortado, prioridad solo con la bandera de color, estantería con icono y código (sin recortar) y entrega con icono + hora (hoy) o día (`formatShortDeadline`). Sin chevrons. En compacta, los opcionales vacíos no se pintan; en ampliada salen todos.
+  - Móvil: triggers `compact` en **una línea** a 390 px: estado con texto recortado, prioridad solo con la bandera de color (sin estantería ni fecha, con su texto si cabe y no le quita el sitio a los tags), estantería con icono y código (sin recortar) y entrega con icono + hora (hoy) o día (`formatShortDeadline`). Sin chevrons. En compacta, los opcionales vacíos no se pintan; en ampliada salen todos.
   - Todos `size="sm"` (44 px en móvil, 30 px desde `lg`), y «+ Nuevo tag» con el mismo tamaño pero estilo de «añadir»: borde discontinuo primario y fondo `primary/5` (`AddTagMenu size="control"`).
-- **Fila 3, tags:** escritorio, siempre con «Nuevo tag»; móvil, chips de solo lectura en compacta y la barra editable en ampliada.
-- **Datos:** en compacta, tres líneas con icono `text-primary` (como las tarjetas), `space-y-1.5` y `truncate`: cliente · teléfono, matrícula · marca modelo · VIN, y notas (solo si hay). Si falta: «Cliente sin asignar» / «Vehículo sin asignar». En ampliada se **sustituyen** por las tarjetas completas: nunca se muestran los mismos datos dos veces.
+- **Tags:** en escritorio y en móvil ampliado van en la **misma fila que los controles**, detrás de la entrega, y saltan de línea si no caben (`WorkOrderTagsBar variant="flow"`). En móvil compacto (D-335) se mide la línea de estado antes de pintar (`useCompactHeaderLayout` + `computeCompactHeaderLayout`, en `features/workOrders/hooks` y `lib`). Las reglas, por orden de preferencia:
+  - **Tags:** chips de solo lectura (se borran en la ampliada). Sin fecha, suben a la línea de estado si caben todos; si no caben, o si hay fecha, van en su propia línea, que salta si hace falta.
+  - **Texto de la prioridad:** solo si cabe después de los tags.
+  - **«Nuevo tag»:** nunca abre una línea. Va detrás de los tags, o en la línea de estado si no hay tags ni fecha, y solo si cabe en esa línea. Los chips de la cabecera usan `TagChip size="control"`: mismo alto y letra que los botones `sm`; el kanban sigue con `chip`.
+- **Datos:** en compacta, líneas con icono `text-primary` (como las tarjetas) y `truncate`: cliente · teléfono y matrícula · marca modelo · VIN (en escritorio, en una fila al 50 %: `md:grid-cols-2`), y debajo las notas (solo si hay, a todo el ancho). Si falta: «Cliente sin asignar» / «Vehículo sin asignar». Si al bloque le falta algo (D-317), el icono va `text-warning` con el aviso en `title` y `sr-only`; los km no salen aquí. En ampliada se **sustituyen** por las tarjetas completas: nunca se muestran los mismos datos dos veces.
 - **Presencia** («En el taller desde…»): en el panel «Orden»; en móvil también en la ampliada, entre los tags y las tarjetas.
+- **Firma pendiente:** tarjeta `CollapsibleSection` plegada (`WorkOrderConsentSection`) justo **encima** del toggle; no sale en una OT facturada.
 - **Toggle:** `ChevronDown` + «Más información» / `ChevronUp` + «Menos información», en `text-primary`, con `aria-expanded`; 44 px táctiles con `-my-2` para no romper el ritmo.
 - **Ritmo vertical:** `flex flex-col gap-3` (12 px) entre bloques, sin márgenes sueltos. La preferencia se guarda por dispositivo en `localStorage` (`gt:<pantalla>:header-expanded`).
 - **Sin plegado automático:** la cabecera hace scroll con el contenido y la barra de pestañas va `sticky top-0` en su contenedor de scroll (`main` en móvil y tablet; el panel izquierdo en `xl`). Las clases de las pestañas, en una constante.
@@ -110,7 +115,7 @@ Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg
 
 | Métrica | Valor | Comando de recuento |
 |---|---|---|
-| Colores de paleta en features | 372 en 53 ficheros (T-0022; antes 404 en 55) | `grep -rEo "(slate|gray|zinc|emerald|amber|red|blue|rose|green)-[0-9]{2,3}" apps/frontend/src/features \| wc -l` |
+| Colores de paleta en features | 326 en 48 ficheros (T-0053; antes 360; T-0022: 372 en 53) | `grep -rEo "(slate|gray|zinc|emerald|amber|red|blue|rose|green)-[0-9]{2,3}" apps/frontend/src/features \| wc -l` |
 | `<table>` nativas | 31 | `grep -rc "<table" apps/frontend/src/features` |
 | `<button>` nativos | 84 | `grep -rc "<button" apps/frontend/src/features` |
 | `text-[Npx]` | 86 | `grep -rEo "text-\[[0-9]+px\]" apps/frontend/src \| wc -l` |

@@ -79,4 +79,14 @@ describe('WorkOrderSummaryCards', () => {
     expect(screen.queryByTestId('customer-picker')).toBeNull()
     expect(screen.queryByTestId('vehicle-picker')).toBeNull()
   })
+
+  it('avisa en amarillo de lo que falta: cliente, vehículo y firma (D-317)', () => {
+    renderCards(false)
+    for (const warning of ['Falta cliente', 'Falta vehículo', 'Falta firma']) {
+      const icon = screen.getByTitle(warning)
+      expect(icon).toHaveClass('text-warning')
+      expect(icon).toHaveTextContent(warning)
+    }
+    expect(screen.getByText('Consentimiento: pendiente')).toBeInTheDocument()
+  })
 })

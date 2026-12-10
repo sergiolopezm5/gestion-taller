@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -422,6 +423,28 @@ describe('TimeEntriesService', () => {
     await expect(
       service.stopEntry('tenant-1', 'te-1', 'user-1', Role.MECHANIC),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rejects stopping an entry whose work order is invoiced', async () => {
+    prismaMock.timeEntry.findFirst.mockResolvedValue({
+      id: 'te-1',
+      userId: 'user-1',
+      workOrderId: 'wo-1',
+      finishedAt: null,
+    });
+    prismaMock.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      invoicedAt: new Date('2026-06-20T10:00:00.000Z'),
+    });
+    prismaMock.$transaction.mockImplementation(async (callback: any) =>
+      callback(prismaMock),
+    );
+
+    await expect(
+      service.stopEntry('tenant-1', 'te-1', 'user-1', Role.MECHANIC),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prismaMock.timeEntry.update).not.toHaveBeenCalled();
+    expect(metricsMock.recalculateForWorkOrder).not.toHaveBeenCalled();
   });
 
   it('throws when deleting an entry outside tenant scope', async () => {

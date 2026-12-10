@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 import { Pencil, Wrench, X } from 'lucide-react'
 import type { WorkOrderServiceLabor } from '@/features/workOrderServices/model/types'
 import { formatCurrency, formatDecimal, formatMinutes } from '@/shared/lib/format'
@@ -14,6 +16,23 @@ function minutesLabel(labor: WorkOrderServiceLabor) {
   if (labor.billedMinutes != null) return formatMinutes(labor.billedMinutes)
   if (labor.estimatedMinutes != null) return `Est. ${formatMinutes(labor.estimatedMinutes)}`
   return '-'
+}
+
+function Row({
+  readOnly,
+  onSelect,
+  children,
+}: {
+  readOnly: boolean
+  onSelect: () => void
+  children: ReactNode
+}) {
+  if (readOnly) return <div className="w-full px-3 py-3 text-left">{children}</div>
+  return (
+    <button type="button" className="w-full px-3 py-3 text-left active:bg-muted/30" onClick={onSelect}>
+      {children}
+    </button>
+  )
 }
 
 export function WorkOrderLaborsTable({
@@ -34,17 +53,17 @@ export function WorkOrderLaborsTable({
   totals: PricingTotalsBreakdown
 }) {
   const isMobile = useIsMobile()
+  const readOnly = useWorkOrderReadOnly()
 
   if (isMobile) {
     return (
       <div className="overflow-hidden rounded-xl border bg-white divide-y">
         {labors.map((labor) => {
           return (
-            <button
-              type="button"
+            <Row
               key={labor.id}
-              className="w-full px-3 py-3 text-left active:bg-muted/30"
-              onClick={() => onSelect(labor)}
+              readOnly={readOnly}
+              onSelect={() => onSelect(labor)}
             >
               <p className="text-sm font-medium">{labor.name}</p>
               <p className="text-xs text-muted-foreground">
@@ -63,7 +82,7 @@ export function WorkOrderLaborsTable({
                   </span>
                 </span>
               </div>
-            </button>
+            </Row>
           )
         })}
         <MobilePricingTotals totals={totals} label="Total OT" />
@@ -107,6 +126,7 @@ export function WorkOrderLaborsTable({
                   key={labor.id}
                   className="group border-t transition-colors hover:bg-muted/20"
                   onClick={(event) => {
+                    if (readOnly) return
                     const target = event.target as HTMLElement
                     if (target.closest('button,[data-stop-row-click="true"]')) return
                     onSelect(labor)
@@ -136,6 +156,7 @@ export function WorkOrderLaborsTable({
                     {formatCurrency(calculateGrossFromNet(labor.subtotalSnapshot, taxPercent))}
                   </td>
                   <td className="w-[76px] whitespace-nowrap py-1.5 pl-0 pr-2 text-right">
+                    {readOnly ? null : (<>
                     <button
                       type="button"
                       onClick={(event) => {
@@ -159,6 +180,7 @@ export function WorkOrderLaborsTable({
                     >
                       <X className="h-4 w-4" />
                     </button>
+                    </>)}
                   </td>
                 </tr>
               )

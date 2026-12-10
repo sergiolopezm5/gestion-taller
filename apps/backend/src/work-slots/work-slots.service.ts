@@ -33,6 +33,7 @@ import {
   utcToZoned,
 } from '../common/time/zoned-time';
 import { FINISHED_WORK_ORDER_STATUSES } from '../work-orders/lib/work-order-status';
+import { WORK_ORDER_INVOICED_MESSAGE } from '../work-orders/lib/work-order-edit-guard';
 import { WorkOrderStatusService } from '../work-orders/work-order-status.service';
 import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
 import {
@@ -53,6 +54,7 @@ export {
 export type { WorkSlotView, WorkSlotWithRelations } from './work-slot-view';
 import { ACTIVE_SLOT_STATUSES, WORK_SLOT_INCLUDE, toWorkSlotView } from './work-slot-view';
 import { syncAppointmentWindow } from './appointment-window';
+import { closeWorkOrderSlots } from './close-work-order-slots';
 import { assertDayOnlyInput } from './slot-timing';
 import type { WorkSlotView } from './work-slot-view';
 import { buildJobsLabel, coverJobs, generalVisits, isMissedVisit } from './job-coverage';
@@ -589,6 +591,7 @@ export class WorkSlotsService implements OnModuleInit {
     if (slot.status === WorkSlotStatus.DONE || slot.status === WorkSlotStatus.CANCELLED) {
       throw new ConflictException('Un slot terminado o cancelado no se puede colocar');
     }
+    if (slot.workOrderId) await this.assertWorkOrderPlannable(this.prisma, tenantId, slot.workOrderId);
     const onlyDate =
       !slot.startAt && slot.scheduledDate
         ? dbToDateOnly(slot.scheduledDate)
@@ -904,6 +907,9 @@ export class WorkSlotsService implements OnModuleInit {
       if (!slot.workOrder) {
         throw new ConflictException('Recibe primero el vehículo: la cita todavía no tiene orden de trabajo');
       }
+      if (slot.workOrder.invoicedAt) {
+        throw new ConflictException(WORK_ORDER_INVOICED_MESSAGE);
+      }
       this.assertCanExecute(slot, actor);
       if (slot.status === WorkSlotStatus.DONE || slot.status === WorkSlotStatus.CANCELLED) {
         throw new ConflictException('Este trabajo ya está cerrado');
@@ -1198,40 +1204,7 @@ export class WorkSlotsService implements OnModuleInit {
 
     if (toStatus === WorkOrderStatus.DONE || toStatus === WorkOrderStatus.DELIVERED) {
       // Terminada: lo que estaba en curso se cierra y lo futuro libera su hueco.
-      const today = await this.todayDb(db, tenantId);
-      await db.workSlot.updateMany({
-        where: TenantPrisma.where(tenantId, { workOrderId, status: WorkSlotStatus.IN_PROGRESS }),
-        data: { status: WorkSlotStatus.DONE, completedAt: now },
-      });
-      await db.workSlot.updateMany({
-        where: TenantPrisma.where(tenantId, {
-          workOrderId,
-          OR: [
-            { status: WorkSlotStatus.UNSCHEDULED },
-            { status: WorkSlotStatus.PLANNED, startAt: { gte: now } },
-            {
-              status: WorkSlotStatus.PLANNED,
-              startAt: null,
-              scheduledDate: { gte: today },
-            },
-          ],
-        }),
-        data: { status: WorkSlotStatus.CANCELLED },
-      });
-      await db.workSlot.updateMany({
-        where: TenantPrisma.where(tenantId, {
-          workOrderId,
-          OR: [
-            { status: WorkSlotStatus.PLANNED, startAt: { lt: now } },
-            {
-              status: WorkSlotStatus.PLANNED,
-              startAt: null,
-              scheduledDate: { lt: today },
-            },
-          ],
-        }),
-        data: { status: WorkSlotStatus.DONE, completedAt: now },
-      });
+      await closeWorkOrderSlots(db, tenantId, workOrderId, now);
     }
   }
 

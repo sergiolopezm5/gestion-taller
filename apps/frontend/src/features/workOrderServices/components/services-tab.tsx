@@ -37,6 +37,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/shared/ui/states";
 import { useAppAlert } from "@/shared/ui/use-app-alert";
 import { cn } from "@/lib/utils";
 import { getInventorySettingsRequest } from "@/features/inventory/api/inventory-api";
+import { useWorkOrderReadOnly } from "@/features/workOrders/model/work-order-read-only-context";
 
 function SortableServiceCard({
   service,
@@ -99,6 +100,7 @@ export function ServicesTab({
   onOpenPartPanel,
 }: Props) {
   const { user } = useAuth();
+  const readOnly = useWorkOrderReadOnly();
   const { confirm } = useAppAlert();
   const [search, setSearch] = useState("");
   const [newlyCreatedServiceId, setNewlyCreatedServiceId] = useState<
@@ -248,7 +250,7 @@ export function ServicesTab({
     reorderServicesMutation.mutate(next);
   };
 
-  const canReorderServices = search.trim().length === 0;
+  const canReorderServices = !readOnly && search.trim().length === 0;
 
   const renderServiceCard = (
     service: WorkOrderService,
@@ -307,7 +309,9 @@ export function ServicesTab({
           subtitle={
             search
               ? "Prueba con otro texto."
-              : "Crea el primer servicio de esta orden de trabajo."
+              : readOnly
+                ? "Esta orden de trabajo está facturada y no admite cambios."
+                : "Crea el primer servicio de esta orden de trabajo."
           }
         />
       ) : null}

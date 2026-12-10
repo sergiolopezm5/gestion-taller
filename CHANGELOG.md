@@ -13,6 +13,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-10 · T-0050 · F-WO · Los formularios y paneles ya no se cierran al deslizar ni al pulsar fuera: solo con la X o con sus botones. Si has cambiado algo, se pide confirmación antes de descartar.
 
 ### Correcciones
+- 2026-12-10 · T-0051 · F-WO · Una OT facturada queda totalmente bloqueada (también inspecciones, fichajes, estantería y visitas). Al facturar se avisa de los fichajes en marcha y se cierran automáticamente.
 - 2026-12-10 · T-0049 · F-WO · Móvil: la barra superior y la inferior ya no desaparecen ni dejan huecos al escribir o desplazarse, el final de las pantallas ya no queda tapado y los formularios en panel se quedan pegados al teclado.
 
 ### Interno

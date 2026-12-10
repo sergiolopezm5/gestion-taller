@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkOrderInspectionsService } from './work-order-inspections.service';
@@ -102,6 +102,38 @@ describe('WorkOrderInspectionsService', () => {
     expect(result.linkedServices).toEqual([
       { id: 'srv-1', name: 'Servicio base' },
     ]);
+  });
+
+  describe('work order invoiced', () => {
+    const user = { userId: 'u1', role: 'ADMIN' } as never;
+    const calls: Array<[string, () => Promise<unknown>]> = [
+      ['applyTemplate', () => service.applyTemplate('tenant-1', 'wo-1', { templateId: 'tpl-1' })],
+      [
+        'applyTemplateToService',
+        () => service.applyTemplateToService('tenant-1', 'wo-1', 'srv-1', { templateId: 'tpl-1' }),
+      ],
+      ['unlinkServiceInspection', () => service.unlinkServiceInspection('tenant-1', 'wo-1', 'srv-1', 'insp-1')],
+      ['remove', () => service.remove('tenant-1', 'wo-1', 'insp-1')],
+      ['update', () => service.update('tenant-1', 'wo-1', 'insp-1', { note: 'x' })],
+      ['updateItem', () => service.updateItem('tenant-1', 'wo-1', 'insp-1', 'item-1', { rating: 1 } as never, user)],
+      ['resetItem', () => service.resetItem('tenant-1', 'wo-1', 'insp-1', 'item-1')],
+      ['complete', () => service.complete('tenant-1', 'wo-1', 'insp-1', user)],
+      ['uncomplete', () => service.uncomplete('tenant-1', 'wo-1', 'insp-1')],
+    ];
+
+    it.each(calls)('%s returns 409 and writes nothing', async (_name, call) => {
+      prismaMock.workOrder.findFirst.mockResolvedValue({
+        id: 'wo-1',
+        invoicedAt: new Date('2026-06-20T10:00:00.000Z'),
+      });
+
+      await expect(call()).rejects.toBeInstanceOf(ConflictException);
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+      expect(prismaMock.workOrderInspection.deleteMany).not.toHaveBeenCalled();
+      expect(prismaMock.workOrderInspection.updateMany).not.toHaveBeenCalled();
+      expect(prismaMock.workOrderInspectionItem.updateMany).not.toHaveBeenCalled();
+      expect(prismaMock.workOrderServiceInspectionLink.deleteMany).not.toHaveBeenCalled();
+    });
   });
 
   it('fails unlink when service-inspection link does not exist', async () => {

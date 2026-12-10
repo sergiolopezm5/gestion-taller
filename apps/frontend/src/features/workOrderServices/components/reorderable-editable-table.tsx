@@ -145,6 +145,38 @@ function SortableRow({
   )
 }
 
+function StaticRow({
+  row,
+  compact,
+  columns,
+  visibleIndexes,
+}: {
+  row: TableRow
+  compact?: boolean
+  columns: EditableTableColumn[]
+  visibleIndexes: number[]
+}) {
+  return (
+    <tr className="border-t">
+      <td className={cn('w-10', compact ? 'py-1.5' : 'py-2')} />
+      {visibleIndexes.map((columnIndex) => (
+        <td
+          key={`${row.id}-${columnIndex}`}
+          className={cn(
+            'px-2 align-top',
+            compact ? 'py-1.5' : 'py-2',
+            columns[columnIndex]?.multiline && 'min-w-0',
+            columns[columnIndex]?.cellClassName,
+          )}
+        >
+          {row.cells[columnIndex]}
+        </td>
+      ))}
+      <td className={cn(compact ? 'py-1.5' : 'py-2')} />
+    </tr>
+  )
+}
+
 function SortableMobileCard({
   row,
   mobileCardRenderer,
@@ -218,6 +250,7 @@ export function ReorderableEditableTable({
   mobileCardRenderer,
   showMobileDelete = true,
   summary,
+  readOnly = false,
 }: {
   title?: ReactNode
   icon?: ReactNode
@@ -239,6 +272,8 @@ export function ReorderableEditableTable({
     desktop: ReactNode
     mobile: ReactNode
   }
+  /** Sin asas de arrastre, sin añadir y sin editar ni borrar filas. */
+  readOnly?: boolean
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
   const rowIds = rows.map((row) => row.id)
@@ -290,7 +325,14 @@ export function ReorderableEditableTable({
           {rows.length === 0 && placeholderRow ? (
             <div className="px-3 py-4 text-center text-sm text-muted-foreground">Sin elementos</div>
           ) : null}
-          {rows.length > 0 ? (
+          {rows.length > 0 && readOnly
+            ? rows.map((row) => (
+                <div key={row.id} className="bg-white px-3 py-3">
+                  {mobileCardRenderer(row)}
+                </div>
+              ))
+            : null}
+          {rows.length > 0 && !readOnly ? (
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
               <SortableContext items={rowIds} strategy={verticalListSortingStrategy}>
                 {rows.map((row) => (
@@ -305,15 +347,17 @@ export function ReorderableEditableTable({
             </DndContext>
           ) : null}
           {rows.length > 0 && summary ? summary.mobile : null}
-          <Button
-            className="h-12 w-full justify-start rounded-none px-4 text-primary"
-            type="button"
-            variant="ghost"
-            onClick={onAdd}
-          >
-            <Plus className="h-4 w-4 text-primary" />
-            {addLabel}
-          </Button>
+          {readOnly ? null : (
+            <Button
+              className="h-12 w-full justify-start rounded-none px-4 text-primary"
+              type="button"
+              variant="ghost"
+              onClick={onAdd}
+            >
+              <Plus className="h-4 w-4 text-primary" />
+              {addLabel}
+            </Button>
+          )}
         </div>
       </div>
     )
@@ -360,7 +404,18 @@ export function ReorderableEditableTable({
 
           <tbody>
             {rows.length === 0 && placeholderRow ? placeholderRow : null}
-            {rows.length > 0 ? (
+            {rows.length > 0 && readOnly
+              ? rows.map((row) => (
+                  <StaticRow
+                    key={row.id}
+                    row={row}
+                    columns={columns}
+                    visibleIndexes={visibleIndexes}
+                    compact={compact}
+                  />
+                ))
+              : null}
+            {rows.length > 0 && !readOnly ? (
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                 <SortableContext items={rowIds} strategy={verticalListSortingStrategy}>
                   {rows.map((row) => (
@@ -385,14 +440,16 @@ export function ReorderableEditableTable({
               </tr>
             ) : null}
 
-            <tr className="border-t">
-              <td colSpan={visibleColumns.length + 2} className="px-2 py-2">
-                <Button className="text-primary" type="button" variant="ghost" size="sm" onClick={onAdd}>
-                  <Plus className="h-4 w-4 text-primary" />
-                  {addLabel}
-                </Button>
-              </td>
-            </tr>
+            {readOnly ? null : (
+              <tr className="border-t">
+                <td colSpan={visibleColumns.length + 2} className="px-2 py-2">
+                  <Button className="text-primary" type="button" variant="ghost" size="sm" onClick={onAdd}>
+                    <Plus className="h-4 w-4 text-primary" />
+                    {addLabel}
+                  </Button>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

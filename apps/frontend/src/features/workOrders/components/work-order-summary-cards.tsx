@@ -9,6 +9,7 @@ import { WorkOrderCustomerPicker } from '@/features/workOrders/components/work-o
 import { useWorkOrderAssignmentContext } from '@/features/workOrders/hooks/work-order-assignment-context'
 import { parseOptionalInteger } from '@/features/workOrders/lib/parse-optional-integer'
 import type { UpdateWorkOrderDto, WorkOrderDetail } from '@/features/workOrders/model/types'
+import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -156,6 +157,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
   const [kmDraft, setKmDraft] = useState(order.km != null ? String(order.km) : '')
   const [fuelDraft, setFuelDraft] = useState<number | null>(order.fuelLevel ?? null)
 
+  const readOnly = useWorkOrderReadOnly()
   const { assignment, subscribeSaved } = useWorkOrderAssignmentContext()
   useEffect(() => subscribeSaved(() => setActiveCard(null)), [subscribeSaved])
   const {
@@ -163,8 +165,8 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
     visibleVehicles,
     customersLoading,
     vehiclesLoading,
-    customerLocked,
-    vehicleLocked,
+    customerLocked: customerLockedBase,
+    vehicleLocked: vehicleLockedBase,
     temporaryCustomerName,
     setTemporaryCustomerName,
     temporaryCustomerPhone,
@@ -199,10 +201,13 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
     }
   }, [activeCard, order.fuelLevel, order.km])
 
+  // OT facturada: cliente y vehículo se muestran fijos, sin selectores.
+  const customerLocked = customerLockedBase || readOnly
+  const vehicleLocked = vehicleLockedBase || readOnly
   const isCustomerExpanded = !customerLocked && (activeCard === 'customer' || hoveredCard === 'customer')
   const isVehicleExpanded = !vehicleLocked && (activeCard === 'vehicle' || hoveredCard === 'vehicle')
-  const isNotesExpanded = activeCard === 'notes' || hoveredCard === 'notes'
-  const isMetaExpanded = activeCard === 'meta' || hoveredCard === 'meta'
+  const isNotesExpanded = !readOnly && (activeCard === 'notes' || hoveredCard === 'notes')
+  const isMetaExpanded = !readOnly && (activeCard === 'meta' || hoveredCard === 'meta')
   const consent = order.consent ?? null
 
   async function handleNotesSave() {
@@ -347,8 +352,9 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
           icon={<UserPen className="h-5 w-5" />}
           iconAccent="bg-blue-50 text-blue-600"
           title="Notas Cliente"
-          lines={[formatNotesPreview(order.notes)]}
+          lines={[readOnly ? order.notes?.trim() || 'Sin notas' : formatNotesPreview(order.notes)]}
           multilineLines
+          interactive={!readOnly}
           expanded={isNotesExpanded}
           onActivate={() => setActiveCard('notes')}
           onMouseEnter={() => setHoveredCard('notes')}
@@ -381,6 +387,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
             `Nivel combustible: ${formatFuelLabel(order.fuelLevel)}`,
             ...(consent ? ['Consentimiento: firmado'] : []),
           ]}
+          interactive={!readOnly}
           expanded={isMetaExpanded}
           onActivate={() => setActiveCard('meta')}
           onMouseEnter={() => setHoveredCard('meta')}

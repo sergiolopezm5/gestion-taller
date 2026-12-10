@@ -320,6 +320,45 @@ describe('WorkSlotsService', () => {
       expect(timeMetrics.recalculateForWorkOrder).toHaveBeenCalledWith('t1', 'wo-1', db, expect.any(Date));
       expect(timeMetrics.recalculateForWorkOrder).toHaveBeenCalledWith('t1', 'wo-2', db, expect.any(Date));
     });
+
+    it('does not start a slot of an invoiced work order (T-0051)', async () => {
+      const { service, db, timeMetrics } = setup();
+      withTx(db);
+      db.workSlot.findFirst.mockResolvedValue({
+        id: 's1',
+        workOrderId: 'wo-1',
+        mechanicId: 'u1',
+        status: WorkSlotStatus.PLANNED,
+        workOrder: { id: 'wo-1', status: WorkOrderStatus.DONE, invoicedAt: new Date('2026-12-01T10:00:00Z') },
+      });
+      await expect(
+        service.startSlot('t1', 's1', { userId: 'u1', role: 'MECHANIC' }),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(db.timeEntry.updateMany).not.toHaveBeenCalled();
+      expect(db.timeEntry.create).not.toHaveBeenCalled();
+      expect(db.workSlot.update).not.toHaveBeenCalled();
+      expect(timeMetrics.recalculateForWorkOrder).not.toHaveBeenCalled();
+    });
+  });
+
+  it('does not auto-place a slot of an invoiced work order (T-0051)', async () => {
+    const { service, db, capacity } = setup();
+    db.workSlot.findFirst.mockResolvedValue({
+      id: 's1',
+      workOrderId: 'wo-1',
+      status: WorkSlotStatus.UNSCHEDULED,
+      startAt: null,
+      scheduledDate: null,
+    });
+    db.workOrder = {
+      findFirst: jest.fn().mockResolvedValue({ id: 'wo-1', invoicedAt: new Date('2026-12-01T10:00:00Z'), status: WorkOrderStatus.DONE }),
+    };
+    await expect(service.autoPlace('t1', 's1')).rejects.toMatchObject({ status: 409 });
+    expect(db.workOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ tenantId: 't1', id: 'wo-1' }) }),
+    );
+    expect(capacity.suggest).not.toHaveBeenCalled();
+    expect(db.workSlot.update).not.toHaveBeenCalled();
   });
 });
 

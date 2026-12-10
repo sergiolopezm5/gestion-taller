@@ -108,4 +108,38 @@ describe('ShelvesService', () => {
       expect(prisma.workOrderStagingAssignment.create).toHaveBeenCalled();
     });
   });
+
+  describe('work order invoiced', () => {
+    function arrangeInvoiced() {
+      const mocks = createMocks();
+      mocks.prisma.workOrder.findFirst.mockResolvedValue({
+        id: 'wo-1',
+        invoicedAt: new Date('2026-06-20T10:00:00.000Z'),
+      });
+      return mocks;
+    }
+    const invoicedMessage = 'La orden está facturada y no se puede modificar';
+
+    it('release returns 409', async () => {
+      const { service, prisma } = arrangeInvoiced();
+      await expect(service.release('t1', 'wo-1')).rejects.toThrow(new ConflictException(invoicedMessage));
+      expect(prisma.workOrderStagingAssignment.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('updateAssignment returns 409', async () => {
+      const { service, prisma } = arrangeInvoiced();
+      await expect(service.updateAssignment('t1', 'wo-1', { needsReview: true })).rejects.toThrow(
+        new ConflictException(invoicedMessage),
+      );
+      expect(prisma.workOrderStagingAssignment.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('addPickupNote returns 409', async () => {
+      const { service, prisma } = arrangeInvoiced();
+      await expect(
+        service.addPickupNote('t1', { userId: 'u1', role: 'ADMIN' } as never, 'wo-1', { note: 'x' }),
+      ).rejects.toThrow(new ConflictException(invoicedMessage));
+      expect(prisma.workOrderStagingAssignment.updateMany).not.toHaveBeenCalled();
+    });
+  });
 });

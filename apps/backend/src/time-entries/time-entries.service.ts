@@ -409,6 +409,7 @@ export class TimeEntriesService {
     const stoppedAt = new Date();
 
     return this.prisma.$transaction(async (tx) => {
+      await assertWorkOrderEditable(tx, tenantId, entry.workOrderId);
       const updated = await tx.timeEntry.update({
         where: { id: entryId },
         data: { finishedAt: stoppedAt },

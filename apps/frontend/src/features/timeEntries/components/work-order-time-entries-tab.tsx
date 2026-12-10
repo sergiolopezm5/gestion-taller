@@ -20,6 +20,7 @@ import { StartTimerModal } from "./start-timer-modal";
 import { AdminCreateEntryDialog } from "./admin-create-entry-dialog";
 import { EntryDuration } from "./entry-duration";
 import { getTimeEntryUserLabel } from "../lib/time-entry-display";
+import { useWorkOrderReadOnly } from "@/features/workOrders/model/work-order-read-only-context";
 
 const CAN_CLOCK_IN_ROLES = ["MECHANIC", "ADMIN", "SUPERADMIN"] as const;
 const CAN_MANAGE_ROLES = [
@@ -37,13 +38,14 @@ export function WorkOrderTimeEntriesTab({
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { confirm } = useAppAlert();
+  const readOnly = useWorkOrderReadOnly();
   const role = user?.role as string | undefined;
-  const canClockIn = CAN_CLOCK_IN_ROLES.includes(
-    role as (typeof CAN_CLOCK_IN_ROLES)[number],
-  );
-  const canManage = CAN_MANAGE_ROLES.includes(
-    role as (typeof CAN_MANAGE_ROLES)[number],
-  );
+  const canClockIn =
+    !readOnly &&
+    CAN_CLOCK_IN_ROLES.includes(role as (typeof CAN_CLOCK_IN_ROLES)[number]);
+  const canManage =
+    !readOnly &&
+    CAN_MANAGE_ROLES.includes(role as (typeof CAN_MANAGE_ROLES)[number]);
 
   const [startModalOpen, setStartModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<TimeEntry | null>(null);

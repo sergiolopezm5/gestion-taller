@@ -29,7 +29,9 @@ import {
 } from './lib/work-order-edit-guard';
 import { deleteWorkOrderTx } from './lib/delete-work-order';
 import { WorkOrderStatusService } from './work-order-status.service';
+import { WorkOrderTimeMetricsService } from './work-order-time-metrics.service';
 import { ShelvesService } from '../shelves/shelves.service';
+import { closeWorkOrderSlots } from '../work-slots/close-work-order-slots';
 import { normalizeTempText } from '../common/utils/temporary-vehicle.util';
 
 const DEFAULT_CONSENT_TEXT =
@@ -52,6 +54,7 @@ export class WorkOrdersService {
     private readonly sequence: DocumentSequenceService,
     private readonly statusService: WorkOrderStatusService,
     private readonly shelves: ShelvesService,
+    private readonly workOrderTimeMetrics: WorkOrderTimeMetricsService,
   ) {}
 
   private getDb(tx?: Prisma.TransactionClient) {
@@ -647,20 +650,45 @@ export class WorkOrdersService {
         throw new ConflictException('La orden ya está facturada');
       }
 
+      const now = new Date();
+
+      // Una OT facturada no admite fichajes en marcha ni estantería ocupada.
+      await tx.timeEntry.updateMany({
+        where: TenantPrisma.where(tenantId, { workOrderId: id, finishedAt: null }),
+        data: { finishedAt: now },
+      });
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(
+        tenantId,
+        id,
+        tx,
+        now,
+      );
+      await tx.workOrderStagingAssignment.updateMany({
+        where: TenantPrisma.where(tenantId, { workOrderId: id, releasedAt: null }),
+        data: { releasedAt: now },
+      });
+      // Sin trabajo pendiente: las visitas de la agenda se cierran como al terminarla.
+      await closeWorkOrderSlots(tx, tenantId, id, now);
+
       const invoiceNumber = await this.sequence.next(
         tx,
         tenantId,
         DocumentType.INVOICE,
       );
 
-      await tx.workOrder.updateMany({
-        where: TenantPrisma.where(tenantId, { id }),
+      // Atómico frente a dos facturaciones a la vez: solo gana una y la otra
+      // deshace la transacción (también el número de factura consumido).
+      const invoiced = await tx.workOrder.updateMany({
+        where: TenantPrisma.where(tenantId, { id, invoicedAt: null }),
         data: {
-          invoicedAt: new Date(),
+          invoicedAt: now,
           invoiceNumber,
           invoicedByUserId: invoicedByUserId ?? null,
         },
       });
+      if (invoiced.count !== 1) {
+        throw new ConflictException('La orden ya está facturada');
+      }
     });
 
     return this.getById(tenantId, id);

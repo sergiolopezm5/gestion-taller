@@ -143,6 +143,9 @@ export const queryKeys = {
     ["time-entries", "history", params] as const,
   workOrderTimeEntries: (workOrderId: string) =>
     ["time-entries", { workOrderId }] as const,
+  // Fichajes en marcha de una OT (aviso al facturar). Cuelga de "time-entries".
+  workOrderActiveTimeEntries: (workOrderId: string) =>
+    ["time-entries", { workOrderId, active: "true" }] as const,
   serviceTimeEntries: (workOrderServiceId: string) =>
     ["time-entries", { workOrderServiceId }] as const,
   myActiveTimeEntry: (userId?: string) =>

@@ -2,7 +2,7 @@
 
 > Estado vivo, máximo 60 líneas: lo antiguo pasa a `work/INDEX.md` o se borra. Lo actualiza el cierre de cada tarea. Las decisiones están en `decisions/LOG.md` y los cambios en `/CHANGELOG.md`.
 
-**Actualizado:** 2026-12-06 · **Último tag:** v0.5.0 (2026-12-06, local: falta push y publicar; E-03, E-04, T-0027, T-0029, T-0033) · **Producción:** v0.2.0 publicado el 2026-11-17 (confirmar si ya está v0.4.0) · **Fase actual:** F1-seguridad
+**Actualizado:** 2026-12-10 · **Último tag:** v0.5.0 (2026-12-06, local: falta push y publicar; E-03, E-04, T-0027, T-0029, T-0033) · **Producción:** v0.2.0 publicado el 2026-11-17 (confirmar si ya está v0.4.0) · **Fase actual:** F1-seguridad
 
 ## En curso
 
@@ -15,6 +15,7 @@
 ## Siguiente (por orden)
 
 00. Usuario: empujar `main`, `dev` y el tag `v0.5.0`, lanzar `release.yml` y desplegar (con backup). Después, E-05 (T-0040 y T-0041 primero; T-0042 es el P0 SEC-02, aceptado solo para v0.5.0, D-309)
+0a. E-06 (detalle de OT, F2-ui) preparada: T-0049 (shell móvil fijo, P1) → T-0050 (modales con cierre explícito) → T-0051 (OT facturada bloqueada) → T-0052 → T-0053; T-0054 (backend, servicio principal) en paralelo a T-0052/53 → T-0055. Preguntas abiertas: aplicar D-004 («Ticajes» → «Fichajes») en toda la app y el nombre «General de la OT» (`work/F2-ui/E-06-detalle-ot/README.md`)
 0. Usuario: desplegar v0.4.1 y probar en iPhone (Chrome) el aviso y el panel (pendiente de T-0028)
 0b. T-0029 en `dev` (publicar con la próxima versión). Riesgo: marca fuera de `CAR_BRANDS` (p. ej. Lancia) se pierde sin aviso (`estimations/lib/job-text.ts`)
 0c. Usuario: recorrido manual de E-03 en Docker local (calendario, jornada, TV y asistente con voz)

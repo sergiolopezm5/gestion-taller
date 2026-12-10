@@ -9,6 +9,9 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+### Correcciones
+- 2026-12-10 · T-0049 · F-WO · Móvil: la barra superior y la inferior ya no desaparecen ni dejan huecos al escribir o desplazarse, el final de las pantallas ya no queda tapado y los formularios en panel se quedan pegados al teclado.
+
 ## v0.5.0 · 2026-12-06
 
 ### Novedades

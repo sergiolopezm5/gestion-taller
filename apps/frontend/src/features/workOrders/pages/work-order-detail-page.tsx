@@ -26,6 +26,7 @@ import { PartEditorDialog } from "@/features/workOrderParts/components/part-edit
 import { useAuth } from "@/features/auth/model/auth-store";
 import { canCreatePurchaseRequest } from "@/features/auth/lib/permissions";
 import { WorkOrderDetailHeader } from "@/features/workOrders/components/work-order-detail-header";
+import { WorkOrderAssignmentProvider } from "@/features/workOrders/components/work-order-assignment-provider";
 import { WorkOrderReadOnlyContext } from "@/features/workOrders/model/work-order-read-only-context";
 import { InvoiceWorkOrderDialog } from "@/features/workOrders/components/invoice-work-order-dialog";
 import { WorkOrderConsentSection } from "@/features/workOrders/components/work-order-consent-section";
@@ -353,9 +354,10 @@ export function WorkOrderDetailPage() {
 
   return (
     <WorkOrderReadOnlyContext.Provider value={isInvoiced}>
+    <WorkOrderAssignmentProvider order={order} readOnly={isInvoiced}>
     <PageContainer
       size="none"
-      className={cn("h-full min-h-0 bg-background", "xl:overflow-hidden")}
+      className={cn("min-h-0 bg-background", "xl:h-full xl:overflow-hidden")}
     >
       <div
         style={splitLayoutStyle}
@@ -400,17 +402,21 @@ export function WorkOrderDetailPage() {
 
                   <div
                     className={cn(
-                      "overflow-hidden transition-[max-height,opacity] duration-200 ease-out motion-reduce:transition-none",
+                      isDesktopSplit &&
+                        "overflow-hidden transition-[max-height,opacity] duration-200 ease-out motion-reduce:transition-none",
                       isDesktopSplit && isHeaderCollapsed
                         ? "pointer-events-none opacity-0"
                         : "opacity-100",
                     )}
-                    style={{
-                      maxHeight:
-                        isDesktopSplit && isHeaderCollapsed
-                          ? 0
-                          : `${Math.max(collapsibleHeaderBodyHeight, 0)}px`,
-                    }}
+                    style={
+                      isDesktopSplit
+                        ? {
+                            maxHeight: isHeaderCollapsed
+                              ? 0
+                              : `${Math.max(collapsibleHeaderBodyHeight, 0)}px`,
+                          }
+                        : undefined
+                    }
                     aria-hidden={isDesktopSplit && isHeaderCollapsed}
                   >
                     <div
@@ -681,6 +687,7 @@ export function WorkOrderDetailPage() {
       />
       {workOrderDeletion.dialog}
     </PageContainer>
+    </WorkOrderAssignmentProvider>
     </WorkOrderReadOnlyContext.Provider>
   );
 }

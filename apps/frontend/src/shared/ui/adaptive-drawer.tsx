@@ -12,6 +12,7 @@ import {
   DrawerTitle,
 } from '@/components/ui/drawer'
 import { cn } from '@/lib/utils'
+import { useKeyboardInset } from '@/shared/hooks/use-keyboard-inset'
 
 const COMPACT_SNAP = 0.45
 const EXPANDED_SNAP = 1
@@ -43,7 +44,7 @@ export function AdaptiveDrawer({
   const initialPoint = initialSnap === 'compact' ? COMPACT_SNAP : EXPANDED_SNAP
   const [activeSnapPoint, setActiveSnapPoint] = useState<number | string | null>(initialPoint)
   const [footerHeight, setFooterHeight] = useState(0)
-  const [keyboardInset, setKeyboardInset] = useState(0)
+  const keyboardInset = useKeyboardInset(open)
   // Estado y no `useRef`: el pie vive en un portal que se monta después del primer render, y solo
   // un callback ref nos avisa cuando el nodo existe para engancharle el ResizeObserver.
   const [footerNode, setFooterNode] = useState<HTMLDivElement | null>(null)
@@ -70,32 +71,10 @@ export function AdaptiveDrawer({
   }, [footerNode])
 
   useEffect(() => {
-    if (!open || typeof window === 'undefined' || !window.visualViewport) {
-      return
-    }
-
-    const viewport = window.visualViewport
-    const updateKeyboardInset = () => {
-      const obscuredHeight = Math.max(
-        0,
-        window.innerHeight - viewport.height - viewport.offsetTop,
-      )
-      const nextInset = obscuredHeight > 80 ? Math.round(obscuredHeight) : 0
-      setKeyboardInset(nextInset)
-      // While the keyboard is open we need the whole sheet on screen so the footer
-      // can sit right above it; the compact detent would push content behind the keyboard.
-      if (nextInset > 0) setActiveSnapPoint(EXPANDED_SNAP)
-    }
-
-    updateKeyboardInset()
-    viewport.addEventListener('resize', updateKeyboardInset)
-    viewport.addEventListener('scroll', updateKeyboardInset)
-
-    return () => {
-      viewport.removeEventListener('resize', updateKeyboardInset)
-      viewport.removeEventListener('scroll', updateKeyboardInset)
-    }
-  }, [open])
+    // Con el teclado abierto hace falta la hoja entera para que el pie quede sobre él.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (keyboardInset > 0) setActiveSnapPoint(EXPANDED_SNAP)
+  }, [keyboardInset])
 
   function handleBodyScroll(event: UIEvent<HTMLDivElement>) {
     if (activeSnapPoint === COMPACT_SNAP && event.currentTarget.scrollTop > 0) {
@@ -134,6 +113,7 @@ export function AdaptiveDrawer({
       fadeFromIndex={1}
       snapToSequentialPoint
       repositionInputs={false}
+      noBodyStyles
       shouldScaleBackground={false}
     >
       <DrawerContent

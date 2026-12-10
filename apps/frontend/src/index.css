@@ -87,9 +87,18 @@
   }
 
   body {
-    @apply min-h-screen overflow-x-hidden bg-background font-sans text-foreground antialiased;
+    @apply min-h-dvh overflow-x-hidden bg-background font-sans text-foreground antialiased;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+  }
+
+  /* Shell privado (D-316): el documento no hace scroll, solo <main>. */
+  html.app-shell-locked,
+  html.app-shell-locked body,
+  html.app-shell-locked #root {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
   }
 }
 
@@ -150,6 +159,16 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* Shell privado con el teclado abierto (D-316): la raíz acaba en el borde del teclado, así que
+   sobra la barra inferior y su hueco. `--keyboard-inset` lo pone `useLockDocumentScroll`. */
+html.app-shell-locked[data-keyboard-open] .mobile-bottom-nav {
+  display: none;
+}
+
+html.app-shell-locked[data-keyboard-open] .mobile-app-content {
+  padding-bottom: 0;
 }
 
 /* App instalada (modo app): sin el rebote de «tirar para recargar» que se confunde con un fallo. */

@@ -32,6 +32,15 @@ Hoy: `useState` por campo + `required` HTML + checks ad hoc; error vía `FormMod
 
 Guards en `router.tsx` (`RequireAuth`, `RequireRole allowed={isOperativeRole|canAccessWorkflow|…}`). La UI oculta; **el backend es quien autoriza**. Nunca confiar en un guard de frontend para seguridad.
 
+## Shell móvil y teclado (D-316)
+
+- El documento no hace scroll: el shell privado pone la clase `app-shell-locked` en `<html>` (`useLockDocumentScroll`) y su raíz es `fixed inset-0`. El layout público y la TV conservan el scroll del documento.
+- `<main>` es el único scroller. Nada de `h-full` que haga desbordar una `section` en móvil: usa `xl:h-full` o `PageContainer variant="viewport"` si el scroll es interno.
+- Teclado abierto en el shell: `useLockDocumentScroll` pone `--keyboard-inset` y `data-keyboard-open` en `<html>`; la raíz acaba en el borde del teclado (`bottom: var(--keyboard-inset)`), la barra inferior se oculta y el campo enfocado se trae a la vista dentro de `<main>`. No devolver el documento a 0 sin traer el campo: queda bajo el teclado.
+- Los drawers con formularios usan `useKeyboardInset` (`shared/hooks`), `repositionInputs={false}` y `noBodyStyles`; `ResponsiveModal` y `AdaptiveDrawer` ya lo hacen. El alto de referencia se mide con un elemento `fixed` (`readLayoutHeight`), no con `innerHeight`, que en iOS no coincide.
+- En Safari (no instalada) puede quedar un hueco del alto de la pastilla de la URL sobre el teclado: es interfaz del navegador. La referencia es la PWA.
+- En «Crear nuevo» (`EntityPicker`), quita el foco del buscador antes de abrir otro drawer.
+
 ## TV (`features/tv`, `/tv/:token`)
 
 Pública por token, lazy, polling 20s, wake lock, CSS propio (`tv.css`). Horizontal 16:9, rejilla uniforme por tramos de pulgadas, solo trabajo pendiente. Cambios en TV: respetar esas decisiones.

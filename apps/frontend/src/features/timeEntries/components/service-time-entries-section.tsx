@@ -261,6 +261,7 @@ export function ServiceTimeEntriesSection({
           if (!nextOpen) setSelectedEntry(null);
         }}
         title="Detalle del fichaje"
+        isDirty={false}
         initialSnap="compact"
         footer={
           selectedEntry && canManage ? (

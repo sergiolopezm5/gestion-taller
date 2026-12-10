@@ -8,7 +8,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import {
   Drawer,
-  DrawerClose,
   DrawerContent,
   DrawerDescription,
   DrawerFooter,
@@ -20,6 +19,7 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 import {
   WORKFLOW_TAG_COLOR_FALLBACK,
   WORKFLOW_TAG_COLOR_MAP,
@@ -134,6 +134,17 @@ export function AddTagMenu({
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const guard = useDirtyGuard({
+    open,
+    onOpenChange: setOpen,
+    isDirty: value.trim() !== '' || selectedColor !== WORKFLOW_TAG_COLOR_FALLBACK,
+    onCancel: () => {
+      setValue('')
+      setSelectedColor(WORKFLOW_TAG_COLOR_FALLBACK)
+      setError(null)
+    },
+  })
+
   async function submit() {
     const next = value.trim()
     if (!next || isSaving) return
@@ -235,6 +246,8 @@ export function AddTagMenu({
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerTrigger asChild>{trigger}</DrawerTrigger>
         <DrawerContent
+          showHandle={false}
+          onRequestClose={guard.requestClose}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => event.stopPropagation()}
         >
@@ -246,11 +259,9 @@ export function AddTagMenu({
             {fields(false)}
           </div>
           <DrawerFooter>
-            <DrawerClose asChild>
-              <Button type="button" variant="outline">
-                Cancelar
-              </Button>
-            </DrawerClose>
+            <Button type="button" variant="outline" onClick={guard.requestClose}>
+              Cancelar
+            </Button>
             <Button type="button" onClick={() => void submit()} disabled={!value.trim() || isSaving}>
               {isSaving ? 'Guardando...' : 'Guardar'}
             </Button>

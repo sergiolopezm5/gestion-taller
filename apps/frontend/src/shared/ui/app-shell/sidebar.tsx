@@ -345,7 +345,7 @@ export function MobileSidebar({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="w-[min(86vw,260px)] bg-sidebar p-0 lg:hidden">
+      <SheetContent side="left" closeOnOutside className="w-[min(86vw,260px)] bg-sidebar p-0 lg:hidden">
         <SheetHeader className="sr-only">
           <SheetTitle>Navegación principal</SheetTitle>
           <SheetDescription>

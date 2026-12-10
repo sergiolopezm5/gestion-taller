@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
+import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -11,7 +11,6 @@ import {
 } from '@/components/ui/dialog'
 import {
   Drawer,
-  DrawerClose,
   DrawerContent,
   DrawerDescription,
   DrawerFooter,
@@ -21,6 +20,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useKeyboardInset } from '@/shared/hooks/use-keyboard-inset'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
+import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 
 export function ResponsiveModal({
   open,
@@ -36,6 +36,7 @@ export function ResponsiveModal({
   errorMessage,
   onCancel,
   maxWidthClassName,
+  isDirty,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -50,9 +51,12 @@ export function ResponsiveModal({
   errorMessage?: string
   onCancel?: () => void
   maxWidthClassName?: string
+  /** Fuerza el estado «con cambios» (selectores o controles que no emiten `input`/`change`). */
+  isDirty?: boolean
 }) {
   const isMobile = useIsMobile()
   const keyboardInset = useKeyboardInset(open && isMobile)
+  const { requestClose, dirtyProps } = useDirtyGuard({ open, onOpenChange, isDirty, onCancel })
 
   if (isMobile) {
     return (
@@ -65,34 +69,40 @@ export function ResponsiveModal({
         noBodyStyles
       >
         <DrawerContent
+          showHandle={false}
+          onRequestClose={requestClose}
           style={{
             bottom: keyboardInset,
             maxHeight: `calc(100dvh - var(--safe-area-top) - ${keyboardInset}px)`,
           }}
         >
-          <DrawerHeader className="shrink-0">
+          <DrawerHeader className="relative shrink-0 pr-16">
             <DrawerTitle>{title}</DrawerTitle>
             {description ? <DrawerDescription>{description}</DrawerDescription> : null}
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="absolute right-2 top-1 h-11 w-11"
+              onClick={requestClose}
+            >
+              <X className="h-5 w-5" />
+              <span className="sr-only">Cerrar</span>
+            </Button>
           </DrawerHeader>
 
-          <div className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-4 [-webkit-overflow-scrolling:touch]">
+          <div
+            {...dirtyProps}
+            className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-4 [-webkit-overflow-scrolling:touch]"
+          >
             {children}
             {errorMessage ? <p className="mt-3 text-sm text-destructive">{errorMessage}</p> : null}
           </div>
 
           <DrawerFooter>
-            <DrawerClose asChild>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  onCancel?.()
-                  onOpenChange(false)
-                }}
-              >
-                {cancelLabel}
-              </Button>
-            </DrawerClose>
+            <Button type="button" variant="outline" onClick={requestClose}>
+              {cancelLabel}
+            </Button>
             <Button type="submit" form={formId} disabled={Boolean(isSubmitting || submitDisabled)}>
               {isSubmitting ? 'Guardando...' : submitLabel}
             </Button>
@@ -104,30 +114,24 @@ export function ResponsiveModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn('max-h-[92vh] overflow-hidden p-0', maxWidthClassName)}>
+      <DialogContent
+        onRequestClose={requestClose}
+        className={cn('max-h-[92vh] overflow-hidden p-0', maxWidthClassName)}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
 
-        <div className="max-h-[calc(92vh-160px)] overflow-y-auto p-4">
+        <div {...dirtyProps} className="max-h-[calc(92vh-160px)] overflow-y-auto p-4">
           {children}
           {errorMessage ? <p className="mt-3 text-sm text-destructive">{errorMessage}</p> : null}
         </div>
 
         <DialogFooter>
-          <DialogClose asChild>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                onCancel?.()
-                onOpenChange(false)
-              }}
-            >
-              {cancelLabel}
-            </Button>
-          </DialogClose>
+          <Button type="button" variant="outline" onClick={requestClose}>
+            {cancelLabel}
+          </Button>
           <Button type="submit" form={formId} disabled={Boolean(isSubmitting || submitDisabled)}>
             {isSubmitting ? 'Guardando...' : submitLabel}
           </Button>

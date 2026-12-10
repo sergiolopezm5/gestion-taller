@@ -25,6 +25,10 @@ SheetOverlay.displayName = DialogPrimitive.Overlay.displayName
 
 type SheetContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
   side?: 'top' | 'right' | 'bottom' | 'left'
+  /** Escape y la X llaman aquí en vez de cerrar solos (p. ej. `useDirtyGuard().requestClose`). */
+  onRequestClose?: () => void
+  /** Pulsar fuera cierra. Solo para superficies de navegación, nunca para formularios. */
+  closeOnOutside?: boolean
 }
 
 const sideClasses: Record<NonNullable<SheetContentProps['side']>, string> = {
@@ -37,7 +41,29 @@ const sideClasses: Record<NonNullable<SheetContentProps['side']>, string> = {
 }
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, SheetContentProps>(
-  ({ side = 'right', className, children, ...props }, ref) => (
+  (
+    {
+      side = 'right',
+      className,
+      children,
+      onRequestClose,
+      closeOnOutside = false,
+      onPointerDownOutside,
+      onInteractOutside,
+      onEscapeKeyDown,
+      ...props
+    },
+    ref,
+  ) => {
+    const closeClassName =
+      'absolute right-2 top-[calc(0.5rem+var(--safe-area-top))] inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-control opacity-70 transition-colors hover:bg-accent hover:opacity-100 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none lg:right-4 lg:top-4 lg:h-[30px] lg:w-[30px]'
+    const closeContent = (
+      <>
+        <X className="h-4 w-4" />
+        <span className="sr-only">Cerrar</span>
+      </>
+    )
+    return (
     <SheetPortal>
       <SheetOverlay />
       <DialogPrimitive.Content
@@ -48,16 +74,35 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Co
           sideClasses[side],
           className,
         )}
+        onPointerDownOutside={(event) => {
+          onPointerDownOutside?.(event)
+          if (!closeOnOutside) event.preventDefault()
+        }}
+        onInteractOutside={(event) => {
+          onInteractOutside?.(event)
+          if (!closeOnOutside) event.preventDefault()
+        }}
+        onEscapeKeyDown={(event) => {
+          onEscapeKeyDown?.(event)
+          if (onRequestClose && !event.defaultPrevented) {
+            event.preventDefault()
+            onRequestClose()
+          }
+        }}
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute right-2 top-[calc(0.5rem+var(--safe-area-top))] inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-control opacity-70 transition-colors hover:bg-accent hover:opacity-100 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none lg:right-4 lg:top-4 lg:h-[30px] lg:w-[30px]">
-          <X className="h-4 w-4" />
-          <span className="sr-only">Cerrar</span>
-        </DialogPrimitive.Close>
+        {onRequestClose ? (
+          <button type="button" className={closeClassName} onClick={onRequestClose}>
+            {closeContent}
+          </button>
+        ) : (
+          <DialogPrimitive.Close className={closeClassName}>{closeContent}</DialogPrimitive.Close>
+        )}
       </DialogPrimitive.Content>
     </SheetPortal>
-  ),
+    )
+  },
 )
 SheetContent.displayName = DialogPrimitive.Content.displayName
 

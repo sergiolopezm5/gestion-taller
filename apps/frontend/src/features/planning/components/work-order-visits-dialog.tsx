@@ -16,6 +16,7 @@ import type { WorkSlot } from '@/features/planning/model/types'
 import { getErrorMessage } from '@/shared/api/http-client'
 import { LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 
 /** "Editar visitas" de una OT: mover, añadir, dejar sin fecha o quitar sus visitas de una vez. */
 export function WorkOrderVisitsDialog({
@@ -30,9 +31,14 @@ export function WorkOrderVisitsDialog({
   focusSlotId?: string | null
   onOpenChange: (open: boolean) => void
 }) {
+  const guard = useDirtyGuard({ open: Boolean(workOrderId), onOpenChange })
   return (
     <Dialog open={Boolean(workOrderId)} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-5xl overflow-y-auto p-0">
+      <DialogContent
+        {...guard.dirtyProps}
+        onRequestClose={guard.requestClose}
+        className="max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-5xl overflow-y-auto p-0"
+      >
         {workOrderId ? (
           <VisitsLoader workOrderId={workOrderId} title={title} focusSlotId={focusSlotId} onDone={() => onOpenChange(false)} />
         ) : null}

@@ -79,6 +79,7 @@ export function MobilePricingTotals({
         open={open}
         onOpenChange={setOpen}
         title="Resumen de importes"
+        isDirty={false}
         initialSnap="compact"
       >
         <PricingBreakdown totals={totals} />

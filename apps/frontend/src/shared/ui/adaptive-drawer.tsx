@@ -3,7 +3,6 @@ import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Drawer,
-  DrawerClose,
   DrawerContent,
   DrawerDescription,
   DrawerFooter,
@@ -13,6 +12,7 @@ import {
 } from '@/components/ui/drawer'
 import { cn } from '@/lib/utils'
 import { useKeyboardInset } from '@/shared/hooks/use-keyboard-inset'
+import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 
 const COMPACT_SNAP = 0.45
 const EXPANDED_SNAP = 1
@@ -30,6 +30,7 @@ export function AdaptiveDrawer({
   initialSnap = 'expanded',
   contentClassName,
   onRequestClose,
+  isDirty,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -39,7 +40,13 @@ export function AdaptiveDrawer({
   footer?: ReactNode
   initialSnap?: 'compact' | 'expanded'
   contentClassName?: string
+  /**
+   * Cierre propio: si viene, manda sobre «¿Descartar cambios?» (el llamador confirma por su cuenta).
+   * Devuelve `true` para cerrar.
+   */
   onRequestClose?: () => boolean | Promise<boolean>
+  /** Fuerza el estado «con cambios»; `false` en paneles con autoguardado. */
+  isDirty?: boolean
 }) {
   const initialPoint = initialSnap === 'compact' ? COMPACT_SNAP : EXPANDED_SNAP
   const [activeSnapPoint, setActiveSnapPoint] = useState<number | string | null>(initialPoint)
@@ -84,13 +91,15 @@ export function AdaptiveDrawer({
 
   const bottomClearance = `calc(max(${footerHeight}px, ${FOOTER_FLOOR}) + ${keyboardInset}px + ${FOOTER_GAP})`
 
-  async function handleOpenChange(nextOpen: boolean) {
-    if (nextOpen) {
-      onOpenChange(true)
+  const guard = useDirtyGuard({ open, onOpenChange, isDirty })
+
+  // Con `dismissible={false}` vaul solo cierra controlando `open`: la X y Escape llaman aquí.
+  async function requestClose() {
+    if (onRequestClose) {
+      if (await onRequestClose()) onOpenChange(false)
       return
     }
-    const canClose = (await onRequestClose?.()) ?? true
-    if (canClose) onOpenChange(false)
+    await guard.requestClose()
   }
 
   function keepFooterInteractionInsideDrawer(event: Event) {
@@ -106,7 +115,7 @@ export function AdaptiveDrawer({
   return (
     <Drawer
       open={open}
-      onOpenChange={handleOpenChange}
+      onOpenChange={onOpenChange}
       snapPoints={[COMPACT_SNAP, EXPANDED_SNAP]}
       activeSnapPoint={activeSnapPoint}
       setActiveSnapPoint={setActiveSnapPoint}
@@ -119,23 +128,25 @@ export function AdaptiveDrawer({
       <DrawerContent
         className="h-[calc(100dvh-var(--safe-area-top))] max-h-[calc(100dvh-var(--safe-area-top))]"
         onInteractOutside={keepFooterInteractionInsideDrawer}
+        onRequestClose={requestClose}
+        showHandle
       >
         <DrawerHeader className="relative shrink-0 border-b p-4 pr-16">
           <DrawerTitle>{title}</DrawerTitle>
           {description ? <DrawerDescription>{description}</DrawerDescription> : null}
-          <DrawerClose asChild>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="absolute right-2 top-1 h-11 w-11"
-            >
-              <X className="h-5 w-5" />
-              <span className="sr-only">Cerrar</span>
-            </Button>
-          </DrawerClose>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="absolute right-2 top-1 h-11 w-11"
+            onClick={requestClose}
+          >
+            <X className="h-5 w-5" />
+            <span className="sr-only">Cerrar</span>
+          </Button>
         </DrawerHeader>
         <div
+          {...guard.dirtyProps}
           className={cn(
             'min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [-webkit-overflow-scrolling:touch]',
             contentClassName,

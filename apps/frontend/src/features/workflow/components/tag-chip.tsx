@@ -34,10 +34,13 @@ function stopCardPropagation(event: { stopPropagation: () => void }) {
 function DeleteTagConfirmMenu({
   tag,
   disabled,
+  large = false,
   onConfirm,
 }: {
   tag: string
   disabled?: boolean
+  /** X de 14 px para los chips `control`. */
+  large?: boolean
   onConfirm: () => void | Promise<void>
 }) {
   const { confirm } = useAppAlert()
@@ -79,7 +82,7 @@ function DeleteTagConfirmMenu({
         }}
         aria-label={`Eliminar etiqueta ${tag}`}
       >
-        <X className="h-3 w-3" />
+        <X className={large ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
       </button>
       {error ? <span className="text-[10px] text-destructive">{error}</span> : null}
     </>
@@ -92,12 +95,15 @@ export function TagChip({
   editable,
   disabled,
   onRemove,
+  size = 'chip',
 }: {
   tag: string
   colorKey?: WorkflowTagColorKey
   editable: boolean
   disabled?: boolean
   onRemove?: () => void | Promise<void>
+  /** `chip`: pequeño (kanban). `control`: mismo alto y letra que los botones `sm` (cabecera de la OT). */
+  size?: 'chip' | 'control'
 }) {
   const resolvedColor = colorKey ?? WORKFLOW_TAG_COLOR_FALLBACK
   const color = WORKFLOW_TAG_COLOR_MAP[resolvedColor]
@@ -105,13 +111,15 @@ export function TagChip({
   return (
     <span
       className={cn(
-        'inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium md:h-auto md:py-1 md:text-xs',
+        size === 'control'
+          ? 'inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-control border px-3 text-xs font-medium lg:h-[30px]'
+          : 'inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium md:h-auto md:py-1 md:text-xs',
         color.chipClassName,
       )}
     >
       <span>{tag}</span>
       {editable ? (
-        <DeleteTagConfirmMenu tag={tag} disabled={disabled} onConfirm={() => onRemove?.()} />
+        <DeleteTagConfirmMenu tag={tag} disabled={disabled} large={size === 'control'} onConfirm={() => onRemove?.()} />
       ) : null}
     </span>
   )

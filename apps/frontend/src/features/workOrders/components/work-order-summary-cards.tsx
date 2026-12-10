@@ -7,6 +7,7 @@ import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { WorkOrderCustomerPicker } from '@/features/workOrders/components/work-order-entity-pickers'
 import { useWorkOrderAssignmentContext } from '@/features/workOrders/hooks/work-order-assignment-context'
+import { formatMissingInfo, getWorkOrderMissingInfo } from '@/features/workOrders/lib/work-order-missing-info'
 import { parseOptionalInteger } from '@/features/workOrders/lib/parse-optional-integer'
 import type { UpdateWorkOrderDto, WorkOrderDetail } from '@/features/workOrders/model/types'
 import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
@@ -45,7 +46,7 @@ function normalizeText(value: string) {
 function CardContainer({
   variant,
   icon,
-  iconAccent,
+  warning,
   title,
   lines,
   expanded,
@@ -60,7 +61,8 @@ function CardContainer({
 }: {
   variant: 'card' | 'inline'
   icon: ReactNode
-  iconAccent?: string
+  /** Aviso de datos que faltan («Falta teléfono»): pinta el icono en amarillo (D-317). */
+  warning?: string
   title: string
   lines: string[]
   expanded: boolean
@@ -76,24 +78,30 @@ function CardContainer({
   const isInline = variant === 'inline'
   const wrapperClassName = cn(
     isInline
-      ? 'flex w-full min-w-0 max-w-full items-start gap-3 overflow-hidden rounded-lg border bg-white px-3 text-left transition'
-      : 'flex w-full items-start gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm transition',
+      ? 'flex w-full min-w-0 max-w-full items-start gap-3 overflow-hidden rounded-lg border bg-card px-3 text-left transition'
+      : 'flex w-full items-start gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition',
     expanded
       ? (isInline ? 'min-h-[96px] py-2' : 'min-h-[148px]')
       : (isInline ? 'min-h-[52px] py-2' : 'min-h-[120px]'),
-    interactive && 'hover:border-primary/40 hover:bg-blue-50/10',
-    expanded && interactive && 'border-primary/40 bg-blue-50/10',
+    interactive && 'hover:border-primary/40 hover:bg-primary/5',
+    expanded && interactive && 'border-primary/40 bg-primary/5',
   )
   const iconClassName = cn(
     isInline
       ? 'grid h-8 w-8 shrink-0 place-items-center rounded-md'
       : 'grid h-10 w-10 shrink-0 place-items-center rounded-xl',
-    iconAccent ?? 'bg-blue-50 text-primary',
+    warning ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary',
+  )
+  const iconNode = (
+    <span className={iconClassName} title={warning || undefined}>
+      {icon}
+      {warning ? <span className="sr-only">{warning}</span> : null}
+    </span>
   )
 
   const summaryContent = (
     <>
-      <span className={iconClassName}>{icon}</span>
+      {iconNode}
       <div className="min-w-0 max-w-full flex-1 space-y-1 overflow-hidden">
         <p className={cn(isInline ? 'truncate text-sm font-medium text-foreground' : 'truncate font-semibold text-foreground')}>
           {title}
@@ -141,7 +149,7 @@ function CardContainer({
       onBlurCapture={onBlurCapture}
       onFocusCapture={onFocusCapture}
     >
-      <span className={iconClassName}>{icon}</span>
+      {iconNode}
       <div className="min-w-0 flex-1 space-y-2">
         <p className={cn(isInline ? 'text-sm font-medium text-foreground' : 'font-semibold text-foreground')}>{title}</p>
         {children}
@@ -209,6 +217,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
   const isNotesExpanded = !readOnly && (activeCard === 'notes' || hoveredCard === 'notes')
   const isMetaExpanded = !readOnly && (activeCard === 'meta' || hoveredCard === 'meta')
   const consent = order.consent ?? null
+  const missing = getWorkOrderMissingInfo(order)
 
   async function handleNotesSave() {
     const nextNotes = normalizeText(notesDraft)
@@ -245,7 +254,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
         <CardContainer
           variant={variant}
           icon={<User className="h-5 w-5" />}
-          iconAccent="bg-blue-50 text-blue-600"
+          warning={formatMissingInfo(missing.customer)}
           title={order.customer?.name ?? order.customerContactName ?? order.customerContactPhone ?? 'Cliente sin asignar'}
           lines={order.customer
             ? [order.customer.phone || 'Sin teléfono', order.customer.email || 'Sin email']
@@ -290,7 +299,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
         <CardContainer
           variant={variant}
           icon={<Car className="h-5 w-5" />}
-          iconAccent="bg-blue-50 text-blue-600"
+          warning={formatMissingInfo(missing.vehicle)}
           title={order.vehicle?.plate ?? order.vehiclePlateText ?? 'Vehículo sin asignar'}
           lines={[
             order.vehicle
@@ -350,7 +359,6 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
         <CardContainer
           variant={variant}
           icon={<UserPen className="h-5 w-5" />}
-          iconAccent="bg-blue-50 text-blue-600"
           title="Notas Cliente"
           lines={[readOnly ? order.notes?.trim() || 'Sin notas' : formatNotesPreview(order.notes)]}
           multilineLines
@@ -380,12 +388,12 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
         <CardContainer
           variant={variant}
           icon={<ClipboardPen className="h-5 w-5" />}
-          iconAccent="bg-blue-50 text-blue-600"
+          warning={formatMissingInfo([...missing.data, ...missing.consent])}
           title="Datos OT"
           lines={[
             `Kilómetros: ${order.km != null ? order.km : '-'}`,
             `Nivel combustible: ${formatFuelLabel(order.fuelLevel)}`,
-            ...(consent ? ['Consentimiento: firmado'] : []),
+            consent ? 'Consentimiento: firmado' : 'Consentimiento: pendiente',
           ]}
           interactive={!readOnly}
           expanded={isMetaExpanded}
@@ -425,11 +433,11 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
           </div>
 
           {consent ? (
-            <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+            <div className="flex items-start gap-2 rounded-lg border border-success/25 bg-success/5 p-3">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
               <div className="min-w-0">
-                <p className="text-sm font-medium text-emerald-900">Consentimiento firmado</p>
-                <p className="text-xs text-emerald-800/80">
+                <p className="text-sm font-medium text-foreground">Consentimiento firmado</p>
+                <p className="text-xs text-muted-foreground">
                   {[
                     consent.signerName ? `Firmante: ${consent.signerName}` : null,
                     formatSignedAt(consent.signedAt),

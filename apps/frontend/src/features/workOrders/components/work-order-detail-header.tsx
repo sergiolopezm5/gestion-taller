@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Car, ChevronDown, ChevronUp, EllipsisVertical, Info, Mic, PackagePlus, Receipt, StickyNote, Trash2, User, Lock } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -8,12 +8,14 @@ import { useAssistantEnabled } from '@/features/assistant/hooks/use-assistant'
 import { useAuth } from '@/features/auth/model/auth-store'
 import { canChangeWorkOrderStatus, canManageShopFloor, isAdminLike, isSuperAdmin } from '@/features/auth/lib/permissions'
 import { WorkOrderShelfControl } from '@/features/shelves/components/work-order-shelf-control'
+import { useWorkOrderShelf } from '@/features/shelves/hooks/use-shelves'
 import { TagChip } from '@/features/workflow/components/tag-chip'
 import type { WorkflowTagColorKey } from '@/features/workflow/model/types'
 import {
   WorkOrderPriorityBadge,
   WorkOrderStatusBadge,
 } from '@/features/workOrders/components/work-order-status-badge'
+import { WorkOrderConsentSection } from '@/features/workOrders/components/work-order-consent-section'
 import { WorkOrderStatusButton } from '@/features/workOrders/components/work-order-status-menu'
 import {
   WorkOrderPrioritySelect,
@@ -22,6 +24,7 @@ import {
 import { WorkOrderSummaryCards } from '@/features/workOrders/components/work-order-summary-cards'
 import { WorkOrderTagsBar } from '@/features/workOrders/components/work-order-tags-bar'
 import { WorkOrderTitleEditor } from '@/features/workOrders/components/work-order-title-editor'
+import { useCompactHeaderLayout } from '@/features/workOrders/hooks/use-compact-header-layout'
 import {
   getWorkOrderCustomerName,
   getWorkOrderCustomerPhone,
@@ -29,6 +32,7 @@ import {
   getWorkOrderVehicleBrandModel,
   getWorkOrderVehiclePlate,
 } from '@/features/workOrders/lib/work-order-display'
+import { formatMissingInfo, getWorkOrderMissingInfo } from '@/features/workOrders/lib/work-order-missing-info'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { formatRelativeDateTime, formatShortDeadline } from '@/shared/lib/date-time'
@@ -70,24 +74,41 @@ function useHeaderExpanded() {
   return [expanded, toggle] as const
 }
 
-/** Línea de datos de la vista compacta: icono + texto en una línea recortada. */
-function SummaryLine({ icon: Icon, text, empty }: { icon: LucideIcon; text: string; empty?: boolean }) {
+/**
+ * Línea de datos de la vista compacta: icono + texto en una línea recortada.
+ * Con `warning` (datos que faltan, D-317) el icono va en amarillo y el aviso
+ * queda en `title` y para lectores de pantalla.
+ */
+function SummaryLine({
+  icon: Icon,
+  text,
+  empty,
+  warning,
+}: {
+  icon: LucideIcon
+  text: string
+  empty?: boolean
+  warning?: string
+}) {
   return (
-    <p className="flex min-w-0 items-center gap-2 leading-5">
-      <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+    <p className="flex min-w-0 items-center gap-2 leading-5" title={warning || undefined}>
+      <Icon className={cn('h-4 w-4 shrink-0', warning ? 'text-warning' : 'text-primary')} aria-hidden="true" />
       <span className={cn('min-w-0 truncate', empty ? 'text-muted-foreground' : 'text-foreground')}>{text}</span>
+      {warning ? <span className="sr-only">. {warning}</span> : null}
     </p>
   )
 }
 
 /**
- * Cabecera de la OT (D-315, D-333).
+ * Cabecera de la OT (D-315, D-333, D-335).
  *
- * Escritorio: estado, prioridad, estantería y entrega siempre en una línea y
- * los tags siempre a la vista. Móvil: los controles compactos en una línea
- * (estantería y entrega solo si las hay) y los tags editables solo en la
- * ampliada. En ambos, la vista compacta enseña tres líneas de datos (cliente,
- * vehículo, notas) y «Más información» las cambia por las tarjetas completas.
+ * Escritorio: estado, prioridad, estantería, entrega y tags en una fila que
+ * salta de línea si no cabe. Móvil: los controles compactos en una línea
+ * (estantería y entrega solo si las hay; sin ellas, la prioridad con texto si
+ * cabe) y los tags editables solo en la ampliada. La vista compacta enseña
+ * cliente y vehículo (al 50 % en escritorio) y las notas, con aviso amarillo
+ * de lo que falta (D-317); «Más información», debajo de la firma pendiente,
+ * las cambia por las tarjetas completas.
  */
 export function WorkOrderDetailHeader({
   order,
@@ -96,7 +117,6 @@ export function WorkOrderDetailHeader({
   onInvoice,
   onDelete,
   isDeleting = false,
-  summaryAddon,
 }: {
   order: WorkOrderDetail
   onOpenPurchaseRequest?: () => void
@@ -105,8 +125,6 @@ export function WorkOrderDetailHeader({
   onInvoice?: () => void
   onDelete?: () => void
   isDeleting?: boolean
-  /** Hueco junto a las líneas de datos (aviso de datos que faltan, T-0053). */
-  summaryAddon?: ReactNode
 }) {
   const { user } = useAuth()
   const isMobile = useIsMobile()
@@ -131,13 +149,33 @@ export function WorkOrderDetailHeader({
   // Móvil en compacta: solo lo que tiene valor, para que quepa en una línea.
   const mobileCompact = isMobile && !expanded
 
+  // Móvil compacto (D-335): se mide la línea de estado y se decide si caben en
+  // ella los tags, el texto de la prioridad (sin estantería ni fecha) y «Nuevo tag».
+  const controlsRowRef = useRef<HTMLDivElement>(null)
+  const shelfQuery = useWorkOrderShelf(order.id, mobileCompact && showShelf)
+  const hasShelf = showShelf && Boolean(shelfQuery.data?.stagingSlot)
+  const canAddTags = !isInvoiced
+  const priorityTextCandidate = mobileCompact && canEditLifecycle && !hasShelf && !order.promisedAt
+  const { measuring, layout } = useCompactHeaderLayout(controlsRowRef, {
+    enabled: mobileCompact,
+    priorityCandidate: priorityTextCandidate,
+    tagCount: tags.length,
+    trialKey: [order.status, priority, tags.join(','), order.promisedAt ?? '', hasShelf, canAddTags, canEditLifecycle].join('|'),
+  })
+  const priorityText = priorityTextCandidate && (measuring || layout.priorityText)
+
   const statusControl = canEditLifecycle ? (
-    <WorkOrderStatusButton workOrderId={order.id} status={order.status} compact={isMobile} className="shrink" />
+    <WorkOrderStatusButton workOrderId={order.id} status={order.status} compact={isMobile} className="min-w-0 shrink" />
   ) : (
     <WorkOrderStatusBadge status={order.status} className="min-w-0 truncate" />
   )
   const priorityControl = canEditLifecycle ? (
-    <WorkOrderPrioritySelect workOrderId={order.id} priority={priority} compact={isMobile} className="shrink-0" />
+    <WorkOrderPrioritySelect
+      workOrderId={order.id}
+      priority={priority}
+      compact={isMobile && !priorityText}
+      className="shrink-0"
+    />
   ) : (
     <WorkOrderPriorityBadge priority={priority} className="shrink-0" />
   )
@@ -175,22 +213,29 @@ export function WorkOrderDetailHeader({
   const customerLine = [customerName, customerPhone].filter(Boolean).join(' · ')
   const vehicleLine = [plate, brandModel, vin ? `VIN ${vin}` : null].filter(Boolean).join(' · ')
   const notes = order.notes?.trim().replace(/\s+/g, ' ')
+  const missing = getWorkOrderMissingInfo(order)
 
-  // Tags: en escritorio siempre editables; en móvil, chips de solo lectura en
-  // compacta (si hay) y la barra con «Nuevo tag» en ampliada.
-  const tagsRow = mobileCompact ? (
-    tags.length > 0 ? (
-      <div className="flex flex-wrap items-center gap-2">
-        {tags.map((tag) => (
-          <TagChip key={tag} tag={tag} colorKey={tagColors[tag]} editable={false} />
-        ))}
+  // Tags: en escritorio y en móvil ampliado, editables y en la misma fila que los
+  // controles (detrás de la entrega, bajan de línea si no caben). En móvil
+  // compacto, chips de solo lectura (se borran en la ampliada) en la línea de
+  // estado o en la suya, y «Nuevo tag» solo si cabe sin abrir otra línea.
+  const compactChips = tags.map((tag) => (
+    <div key={tag} data-hl="tag" className="flex shrink-0">
+      <TagChip tag={tag} colorKey={tagColors[tag]} editable={false} size="control" />
+    </div>
+  ))
+  const compactAdd = canAddTags ? (
+    <div data-hl="add" className="flex shrink-0">
+      <WorkOrderTagsBar variant="flow" parts="add" order={order} />
+    </div>
+  ) : null
+  // En la pasada de medida todo va en la línea de estado y sin encoger.
+  const compactSlot = (name: string, node: ReactNode, shrink = false) =>
+    node ? (
+      <div data-hl={name} className={cn('flex min-w-0', shrink && !measuring ? 'shrink' : 'shrink-0')}>
+        {node}
       </div>
     ) : null
-  ) : (
-    <div>
-      <WorkOrderTagsBar variant="inline" order={order} />
-    </div>
-  )
 
   return (
     // Ritmo vertical constante: 12 px entre bloques (gap-3), sin márgenes sueltos.
@@ -204,7 +249,8 @@ export function WorkOrderDetailHeader({
               variant="ghost"
               size="icon"
               disabled={isDeleting}
-              className="-mr-2 shrink-0 text-muted-foreground"
+              // -my-2 hasta lg (44 px): centra el ⋮ con la primera línea del título.
+              className="-my-2 -mr-2 shrink-0 text-muted-foreground lg:my-0"
               aria-label="Más acciones"
             >
               <EllipsisVertical className="h-5 w-5" />
@@ -251,19 +297,38 @@ export function WorkOrderDetailHeader({
         </DropdownMenu>
       </div>
 
-      {/* Fila 2: estado, prioridad, estantería y entrega */}
+      {/* Fila 2: estado, prioridad, estantería, entrega y tags (salvo móvil compacto) */}
       <div
+        ref={controlsRowRef}
         className={cn('flex min-w-0 items-center gap-2', mobileCompact ? 'flex-nowrap' : 'flex-wrap')}
         data-testid="wo-header-controls"
       >
-        {statusControl}
-        {priorityControl}
-        {shelfControl}
-        {promiseControl}
+        {mobileCompact ? (
+          <>
+            {compactSlot('status', statusControl, true)}
+            {compactSlot('priority', priorityControl)}
+            {hasShelf ? compactSlot('shelf', shelfControl) : null}
+            {compactSlot('date', promiseControl)}
+            {measuring || layout.tagsLine === 1 ? compactChips : null}
+            {measuring || layout.addLine === 1 ? compactAdd : null}
+          </>
+        ) : (
+          <>
+            {statusControl}
+            {priorityControl}
+            {shelfControl}
+            {promiseControl}
+            <WorkOrderTagsBar variant="flow" order={order} />
+          </>
+        )}
       </div>
 
-      {/* Fila 3: tags */}
-      {tagsRow}
+      {mobileCompact && !measuring && layout.tagsLine === 2 ? (
+        <div className="flex flex-wrap items-center gap-2" data-testid="wo-header-tags">
+          {compactChips}
+          {layout.addLine === 2 ? compactAdd : null}
+        </div>
+      ) : null}
 
       {isInvoiced ? (
         <div className="flex items-center gap-2 rounded-md border border-primary/25 bg-primary/5 px-2.5 py-1.5 text-xs text-primary">
@@ -287,15 +352,30 @@ export function WorkOrderDetailHeader({
           </div>
         </>
       ) : (
-        <div className="flex min-w-0 items-start gap-2 text-sm" data-testid="wo-header-summary">
-          {summaryAddon}
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <SummaryLine icon={User} text={hasCustomer ? customerLine : 'Cliente sin asignar'} empty={!hasCustomer} />
-            <SummaryLine icon={Car} text={hasVehicle ? vehicleLine : 'Vehículo sin asignar'} empty={!hasVehicle} />
-            {notes ? <SummaryLine icon={StickyNote} text={notes} /> : null}
-          </div>
+        // Escritorio: cliente y vehículo al 50 % en una fila y las notas debajo; móvil, apilado.
+        <div className="grid min-w-0 gap-x-4 gap-y-1.5 text-sm md:grid-cols-2" data-testid="wo-header-summary">
+            <SummaryLine
+              icon={User}
+              text={hasCustomer ? customerLine : 'Cliente sin asignar'}
+              empty={!hasCustomer}
+              warning={formatMissingInfo(missing.customer)}
+            />
+            <SummaryLine
+              icon={Car}
+              text={hasVehicle ? vehicleLine : 'Vehículo sin asignar'}
+              empty={!hasVehicle}
+              warning={formatMissingInfo(missing.vehicle)}
+            />
+            {notes ? (
+              <div className="min-w-0 md:col-span-2">
+                <SummaryLine icon={StickyNote} text={notes} />
+              </div>
+            ) : null}
         </div>
       )}
+
+      {/* Firma pendiente: tarjeta plegada, encima de «Más información» (no sale en OT facturada) */}
+      {order.consent ? null : <WorkOrderConsentSection order={order} />}
 
       <Button
         type="button"

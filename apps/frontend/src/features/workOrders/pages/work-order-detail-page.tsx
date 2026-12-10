@@ -29,7 +29,6 @@ import { WorkOrderDetailHeader } from "@/features/workOrders/components/work-ord
 import { WorkOrderAssignmentProvider } from "@/features/workOrders/components/work-order-assignment-provider";
 import { WorkOrderReadOnlyContext } from "@/features/workOrders/model/work-order-read-only-context";
 import { InvoiceWorkOrderDialog } from "@/features/workOrders/components/invoice-work-order-dialog";
-import { WorkOrderConsentSection } from "@/features/workOrders/components/work-order-consent-section";
 import { WorkOrderProcurementTab } from "@/features/workOrders/components/work-order-procurement-tab";
 import { WorkOrderSidePanel } from "@/features/workOrders/components/work-order-side-panel";
 import { PurchaseRequestEditorDialog } from "@/features/purchaseRequests/components/purchase-request-editor-dialog";
@@ -291,11 +290,6 @@ export function WorkOrderDetailPage() {
                   onDelete={() => { void workOrderDeletion.requestDelete(order) }}
                   isDeleting={workOrderDeletion.pendingId === order.id}
                 />
-                {!order.consent ? (
-                  <div className="pb-2">
-                    <WorkOrderConsentSection order={order} />
-                  </div>
-                ) : null}
               </div>
 
               <div className="sticky top-0 z-20 border-b bg-background">

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, FileSignature } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { captureWorkOrderConsentRequest } from '@/features/workOrders/api/work-orders-api'
 import { SignaturePadField } from '@/features/workOrders/components/signature-pad-field'
 import { buildConsentSignaturePayload } from '@/features/workOrders/lib/work-order-consent'
@@ -10,6 +11,7 @@ import type { WorkOrderDetail } from '@/features/workOrders/model/types'
 import { getWorkOrderCustomerName } from '@/features/workOrders/lib/work-order-display'
 import { queryKeys } from '@/shared/api/query-keys'
 import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
+import { CollapsibleSection } from '@/shared/ui/collapsible-section'
 
 function formatSignedAt(value?: string | null) {
   if (!value) return null
@@ -49,14 +51,14 @@ export function WorkOrderConsentSection({ order }: { order: WorkOrderDetail }) {
 
   if (consent) {
     return (
-      <section className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-3">
+      <section className="rounded-surface border border-success/25 bg-success/5 p-3">
         <div className="flex items-start gap-3">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-emerald-100 text-emerald-700">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-success/10 text-success">
             <CheckCircle2 className="h-4 w-4" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-emerald-900">Consentimiento firmado</p>
-            <p className="text-xs text-emerald-800/80">
+            <p className="text-sm font-medium text-foreground">Consentimiento firmado</p>
+            <p className="text-xs text-muted-foreground">
               {[
                 consent.signerName ? `Firmante: ${consent.signerName}` : null,
                 formatSignedAt(consent.signedAt),
@@ -67,7 +69,7 @@ export function WorkOrderConsentSection({ order }: { order: WorkOrderDetail }) {
             <img
               src={consent.signatureImageDataUrl}
               alt="Firma del cliente"
-              className="mt-3 max-h-28 rounded-md border bg-white object-contain p-2"
+              className="mt-3 max-h-28 rounded-md border bg-card object-contain p-2"
             />
           </div>
         </div>
@@ -75,23 +77,18 @@ export function WorkOrderConsentSection({ order }: { order: WorkOrderDetail }) {
     )
   }
 
+  // Pendiente: tarjeta plegada de una línea; al pulsarla se despliega el formulario (D-317).
   return (
-    <section className="space-y-3 rounded-lg border bg-white p-3">
-      <div className="flex items-start gap-3">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-amber-50 text-amber-700">
-          <FileSignature className="h-4 w-4" />
-        </span>
-        <div>
-          <p className="text-sm font-medium">Consentimiento pendiente</p>
-          <p className="text-xs text-muted-foreground">
-            La OT puede continuar, pero queda pendiente recoger la firma del cliente.
-          </p>
-        </div>
-      </div>
-
+    <CollapsibleSection
+      icon={<FileSignature />}
+      title="Consentimiento pendiente"
+      warning="Pulsa para recoger la firma del cliente"
+      className="border-warning/30"
+    >
       <div className="space-y-1">
-        <label className="text-sm font-medium">Nombre del firmante</label>
+        <Label htmlFor={`consent-signer-${order.id}`}>Nombre del firmante</Label>
         <Input
+          id={`consent-signer-${order.id}`}
           value={signerName}
           onChange={(event) => setSignerName(event.target.value)}
           placeholder="Opcional"
@@ -109,6 +106,6 @@ export function WorkOrderConsentSection({ order }: { order: WorkOrderDetail }) {
       >
         {mutation.isPending ? 'Guardando firma...' : 'Guardar firma'}
       </Button>
-    </section>
+    </CollapsibleSection>
   )
 }

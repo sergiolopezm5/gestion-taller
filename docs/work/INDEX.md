@@ -8,7 +8,7 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
-| E-06 | 2026-12-10 | F2 | Detalle de OT usable en móvil y escritorio (shell fijo, modales seguros, OT facturada bloqueada, cabecera compacta, trabajo simplificado) | T-0049 a T-0055 | preparado | `F2-ui/E-06-detalle-ot/` |
+| E-06 | 2026-12-10 | F2 | Detalle de OT usable en móvil y escritorio (shell fijo, modales seguros, OT facturada bloqueada, cabecera compacta, trabajo simplificado) | T-0049 a T-0055 | en-curso | `F2-ui/E-06-detalle-ot/` |
 | E-05 | 2026-12-06 | F4 | Gate de release en verde y riesgos abiertos de la app del taller (deuda de v0.5.0) | T-0040 a T-0048 | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/` |
 | E-04 | 2026-12-05 | F5 | App instalable (PWA) por taller | T-0034 a T-0039 | hecho | `F5-features/E-04-pwa-por-taller/` |
 | E-03 | 2026-12-04 | F5 | Citas de día sin hora | T-0030 a T-0032 | hecho | `F5-features/E-03-citas-dia-sin-hora/` |
@@ -27,7 +27,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0052 | 2026-12-10 | F2 | E-06 | ui | P1 | Cabecera compacta de la OT (móvil y escritorio) con «+ información» | preparado | `F2-ui/E-06-detalle-ot/T-0052-cabecera-compacta-ot/` |
 | T-0051 | 2026-12-10 | F2 | E-06 | bug | P1 | OT facturada totalmente bloqueada y cierre de fichajes en marcha al facturar | preparado | `F2-ui/E-06-detalle-ot/T-0051-ot-facturada-bloqueo-total/` |
 | T-0050 | 2026-12-10 | F2 | E-06 | refactor | P1 | Drawers y diálogos con cierre explícito, «Descartar cambios» e icono ⋮ en toda la app | preparado | `F2-ui/E-06-detalle-ot/T-0050-modales-cierre-seguro/` |
-| T-0049 | 2026-12-10 | F2 | E-06 | bug | P1 | Shell móvil fijo (topbar y barra inferior) y drawers pegados al teclado | preparado | `F2-ui/E-06-detalle-ot/T-0049-shell-movil-fijo/` |
+| T-0049 | 2026-12-10 | F2 | E-06 | bug | P1 | Shell móvil fijo (topbar y barra inferior) y drawers pegados al teclado | hecho | `F2-ui/E-06-detalle-ot/T-0049-shell-movil-fijo/` |
 | T-0048 | 2026-12-06 | F4 | E-05 | security | P1 | Aplicar la CSP completa en el proxy (resto de SEC-06) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0048-csp-completa/` |
 | T-0047 | 2026-12-06 | F4 | E-05 | security | P1 | Validación de bodies y roles explícitos en todos los endpoints (SEC-03, SEC-07; absorbe T-0026) | borrador | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0047-validacion-y-roles/` |
 | T-0046 | 2026-12-06 | F4 | E-05 | security | P1 | Revalidar y revocar el JWT (SEC-05) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0046-revalidar-jwt/` |

@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import type { FocusEventHandler, ReactNode } from 'react'
 import { Car, CheckCircle2, ClipboardPen, User, UserPen } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
-import { WorkOrderAssignmentDialogs } from '@/features/workOrders/components/work-order-assignment-dialogs'
 import { WorkOrderCustomerPicker } from '@/features/workOrders/components/work-order-entity-pickers'
-import { useWorkOrderAssignment } from '@/features/workOrders/hooks/use-work-order-assignment'
+import { useWorkOrderAssignmentContext } from '@/features/workOrders/hooks/work-order-assignment-context'
 import { parseOptionalInteger } from '@/features/workOrders/lib/parse-optional-integer'
 import type { UpdateWorkOrderDto, WorkOrderDetail } from '@/features/workOrders/model/types'
 import { cn } from '@/lib/utils'
@@ -156,10 +156,8 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
   const [kmDraft, setKmDraft] = useState(order.km != null ? String(order.km) : '')
   const [fuelDraft, setFuelDraft] = useState<number | null>(order.fuelLevel ?? null)
 
-  const assignment = useWorkOrderAssignment(order, {
-    onCustomerSaved: () => setActiveCard(null),
-    onVehicleSaved: () => setActiveCard(null),
-  })
+  const { assignment, subscribeSaved } = useWorkOrderAssignmentContext()
+  useEffect(() => subscribeSaved(() => setActiveCard(null)), [subscribeSaved])
   const {
     customers,
     visibleVehicles,
@@ -364,12 +362,12 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
             void handleNotesSave()
           }}
         >
-          <textarea
+          <Textarea
             value={notesDraft}
             onChange={(event) => setNotesDraft(event.target.value)}
             onFocus={() => setActiveCard('notes')}
             placeholder="Añadir notas de recepción..."
-            className="min-h-[88px] w-full resize-none rounded-md border bg-white px-3 py-2 text-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="min-h-[88px] resize-none"
           />
         </CardContainer>
 
@@ -437,8 +435,6 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
           ) : null}
         </CardContainer>
       </div>
-
-      <WorkOrderAssignmentDialogs order={order} assignment={assignment} />
     </>
   )
 }

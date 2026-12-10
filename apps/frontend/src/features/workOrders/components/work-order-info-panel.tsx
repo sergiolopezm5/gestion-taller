@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Car, ClipboardPen, FileText, User } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
-import { WorkOrderAssignmentDialogs } from '@/features/workOrders/components/work-order-assignment-dialogs'
 import { WorkOrderCustomerPicker } from '@/features/workOrders/components/work-order-entity-pickers'
-import { useWorkOrderAssignment } from '@/features/workOrders/hooks/use-work-order-assignment'
+import { useWorkOrderAssignmentContext } from '@/features/workOrders/hooks/work-order-assignment-context'
 import { parseOptionalInteger } from '@/features/workOrders/lib/parse-optional-integer'
 import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
@@ -112,7 +112,7 @@ function SectionCard({
  */
 export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
   const isReadOnly = useWorkOrderReadOnly()
-  const assignment = useWorkOrderAssignment(order)
+  const { assignment } = useWorkOrderAssignmentContext()
   const {
     customers,
     visibleVehicles,
@@ -336,19 +336,18 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
         icon={<ClipboardPen className="h-3.5 w-3.5 text-muted-foreground" />}
         title="Notas"
       >
-        <textarea
+        <Textarea
           value={notesDraft}
           disabled={isReadOnly}
           onChange={(event) => setNotesDraft(event.target.value)}
           onBlur={() => { void handleNotesBlur() }}
           placeholder="Añadir notas de recepción..."
-          className="min-h-[88px] w-full resize-none rounded-md border bg-background px-3 py-2 text-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-[88px] resize-none"
         />
       </SectionCard>
 
       <WorkOrderConsentPanelBlock order={order} />
 
-      {!isReadOnly ? <WorkOrderAssignmentDialogs order={order} assignment={assignment} /> : null}
     </div>
   )
 }

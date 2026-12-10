@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, FileSignature } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { captureWorkOrderConsentRequest } from '@/features/workOrders/api/work-orders-api'
 import { SignaturePadField } from '@/features/workOrders/components/signature-pad-field'
 import { buildConsentSignaturePayload } from '@/features/workOrders/lib/work-order-consent'
@@ -85,11 +86,10 @@ export function WorkOrderConsentSection({ order }: { order: WorkOrderDetail }) {
 
       <div className="space-y-1">
         <label className="text-sm font-medium">Nombre del firmante</label>
-        <input
+        <Input
           value={signerName}
           onChange={(event) => setSignerName(event.target.value)}
           placeholder="Opcional"
-          className="w-full rounded-md border px-3 py-2 text-sm"
         />
       </div>
 

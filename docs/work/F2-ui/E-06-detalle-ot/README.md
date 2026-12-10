@@ -3,7 +3,7 @@ id: E-06
 titulo: Detalle de OT usable en móvil y escritorio (shell fijo, modales seguros, cabecera compacta y trabajo simplificado)
 fase: F2-ui
 features: [F-WO, F-SRV, F-PARTS, F-TIME, F-INSP, F-SIGN]
-estado: preparado
+estado: en-curso
 creado: 2026-12-10
 ---
 
@@ -60,7 +60,7 @@ Esta es la primera iteración: el usuario añadirá más puntos. La vista de tab
 
 | Orden | Tarea | Qué entrega | Depende de | Estado |
 |---|---|---|---|---|
-| 1 | T-0049 · Shell móvil fijo y teclado en drawers | Topbar y barra inferior siempre visibles; solo hace scroll el contenido; el final no queda tapado; drawers pegados al teclado | — | preparado |
+| 1 | T-0049 · Shell móvil fijo y teclado en drawers | Topbar y barra inferior siempre visibles; solo hace scroll el contenido; el final no queda tapado; drawers pegados al teclado | — | hecho |
 | 2 | T-0050 · Drawers y diálogos con cierre explícito, «Descartar cambios» e icono ⋮ | Sin cierre al deslizar ni al pulsar fuera; alerta si hay cambios; ⋮ vertical en toda la app | T-0049 | preparado |
 | 3 | T-0051 · OT facturada totalmente bloqueada | Sin ningún control editable en front; 409 en back (inspecciones incluidas); al facturar se cierran los fichajes en marcha | — | preparado |
 | 4 | T-0052 · Cabecera compacta de la OT | Cabecera compacta y ampliada, sin plegado automático, pestañas fijas arriba, flecha atrás en el topbar | T-0049, T-0050 | preparado |

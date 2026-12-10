@@ -109,6 +109,7 @@ export function EntityPicker<T>({
       })
       return () => cancelAnimationFrame(frame)
     } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSideLocked(false)
       setLockedSide('bottom')
     }
@@ -249,6 +250,7 @@ export function EntityPicker<T>({
                     event.preventDefault()
                     event.stopPropagation()
                     const currentSearch = search.trim()
+                    searchInputRef.current?.blur()
                     setSearch('')
                     setOpen(false)
                     onCreateNew(currentSearch)
@@ -343,6 +345,7 @@ export function EntityPicker<T>({
                   disabled={createDisabled}
                   onClick={() => {
                     const currentSearch = search.trim()
+                    searchInputRef.current?.blur()
                     setSearch('')
                     setOpen(false)
                     onCreateNew(currentSearch)

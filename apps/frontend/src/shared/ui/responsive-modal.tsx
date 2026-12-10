@@ -19,6 +19,7 @@ import {
   DrawerTitle,
 } from '@/components/ui/drawer'
 import { cn } from '@/lib/utils'
+import { useKeyboardInset } from '@/shared/hooks/use-keyboard-inset'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 
 export function ResponsiveModal({
@@ -51,11 +52,24 @@ export function ResponsiveModal({
   maxWidthClassName?: string
 }) {
   const isMobile = useIsMobile()
+  const keyboardInset = useKeyboardInset(open && isMobile)
 
   if (isMobile) {
     return (
-      <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent className="max-h-[calc(100dvh-var(--safe-area-top))]">
+      <Drawer
+        open={open}
+        onOpenChange={onOpenChange}
+        // El documento ya no hace scroll (D-316): sin el `position: fixed` que vaul pone en el body
+        // en Safari ni su recolocación del teclado; el alto del teclado lo lleva `useKeyboardInset`.
+        repositionInputs={false}
+        noBodyStyles
+      >
+        <DrawerContent
+          style={{
+            bottom: keyboardInset,
+            maxHeight: `calc(100dvh - var(--safe-area-top) - ${keyboardInset}px)`,
+          }}
+        >
           <DrawerHeader className="shrink-0">
             <DrawerTitle>{title}</DrawerTitle>
             {description ? <DrawerDescription>{description}</DrawerDescription> : null}

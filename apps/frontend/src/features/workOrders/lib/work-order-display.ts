@@ -1,3 +1,5 @@
+import { formatRelativeDateTime } from '@/shared/lib/date-time'
+
 type WorkOrderDisplaySource = {
   customerContactName?: string | null
   customerContactPhone?: string | null
@@ -38,4 +40,11 @@ export function getWorkOrderTitle(order: WorkOrderDisplaySource & { title?: stri
     getWorkOrderCustomerName(order) ||
     `OT ${order.internalNumber}`
   )
+}
+
+/** Dónde está el vehículo: "En el taller desde Hoy 09:15", "Entregado Ayer 18:00"… */
+export function getWorkOrderPresence(order: { checkedInAt?: string | null; checkedOutAt?: string | null }) {
+  if (order.checkedOutAt) return `Entregado ${formatRelativeDateTime(order.checkedOutAt)}`
+  if (order.checkedInAt) return `En el taller desde ${formatRelativeDateTime(order.checkedInAt)}`
+  return 'Vehículo fuera del taller'
 }

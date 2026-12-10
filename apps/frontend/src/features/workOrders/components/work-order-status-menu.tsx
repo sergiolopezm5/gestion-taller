@@ -100,22 +100,38 @@ export function WorkOrderStatusMenu({
 }
 
 /** Variante compacta para usar como botón (cabecera de la OT). */
-export function WorkOrderStatusButton(props: {
+export function WorkOrderStatusButton({
+  className,
+  compact = false,
+  ...props
+}: {
   workOrderId: string
   status: WorkOrderStatus
   disabled?: boolean
+  className?: string
+  /** Móvil: sin chevron, para que quepan los controles en una línea. */
+  compact?: boolean
 }) {
+  const label = WORK_ORDER_STATUS_LABELS[props.status]
   return (
     <WorkOrderStatusMenu
       {...props}
       trigger={
-        <Button type="button" variant="outline" size="sm" className="gap-2" disabled={props.disabled}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={cn('min-w-0 gap-1.5', className)}
+          disabled={props.disabled}
+          title={`Estado: ${label}`}
+          aria-label={`Estado: ${label}. Cambiar estado`}
+        >
           <span
-            className={cn('h-2 w-2 rounded-full', TONE_CLASSES[WORK_ORDER_STATUS_TONES[props.status]].dot)}
+            className={cn('h-2 w-2 shrink-0 rounded-full', TONE_CLASSES[WORK_ORDER_STATUS_TONES[props.status]].dot)}
             aria-hidden="true"
           />
-          {WORK_ORDER_STATUS_LABELS[props.status]}
-          <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+          <span className="min-w-0 truncate">{label}</span>
+          {compact ? null : <ChevronDown className="h-3.5 w-3.5 opacity-60" />}
         </Button>
       }
     />

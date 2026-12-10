@@ -24,7 +24,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0055 | 2026-12-10 | F2 | E-06 | ui | P1 | Vista «Trabajo» de la OT (plana con un servicio, agrupada con General) y totales | preparado | `F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/` |
 | T-0054 | 2026-12-10 | F2 | E-06 | feature | P1 | Servicio principal por defecto, líneas «General de la OT» y M.O. sin nombre (backend) | preparado | `F2-ui/E-06-detalle-ot/T-0054-servicio-principal/` |
 | T-0053 | 2026-12-10 | F2 | E-06 | ui | P2 | Firma plegable y avisos en amarillo de información que falta en la OT | preparado | `F2-ui/E-06-detalle-ot/T-0053-firma-y-avisos-ot/` |
-| T-0052 | 2026-12-10 | F2 | E-06 | ui | P1 | Cabecera compacta de la OT (móvil y escritorio) con «+ información» | preparado | `F2-ui/E-06-detalle-ot/T-0052-cabecera-compacta-ot/` |
+| T-0052 | 2026-12-10 | F2 | E-06 | ui | P1 | Cabecera compacta de la OT (móvil y escritorio) con «+ información» | hecho | `F2-ui/E-06-detalle-ot/T-0052-cabecera-compacta-ot/` |
 | T-0051 | 2026-12-10 | F2 | E-06 | bug | P1 | OT facturada totalmente bloqueada y cierre de fichajes en marcha al facturar | hecho | `F2-ui/E-06-detalle-ot/T-0051-ot-facturada-bloqueo-total/` |
 | T-0050 | 2026-12-10 | F2 | E-06 | refactor | P1 | Drawers y diálogos con cierre explícito, «Descartar cambios» e icono ⋮ en toda la app | hecho | `F2-ui/E-06-detalle-ot/T-0050-modales-cierre-seguro/` |
 | T-0049 | 2026-12-10 | F2 | E-06 | bug | P1 | Shell móvil fijo (topbar y barra inferior) y drawers pegados al teclado | hecho | `F2-ui/E-06-detalle-ot/T-0049-shell-movil-fijo/` |

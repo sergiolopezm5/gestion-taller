@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDayOnly, formatSlotWhen, isDayOnly, parseLocalDate } from './date-time'
+import { formatDayOnly, formatShortDeadline, formatSlotWhen, isDayOnly, parseLocalDate } from './date-time'
 
 const NOW = new Date(2026, 10, 10, 9, 0) // 10 nov 2026, hora local
 
@@ -68,5 +68,21 @@ describe('formatSlotWhen', () => {
 
   it('DAY_ONLY sin scheduledDate ni startAt cae en «Sin fecha»', () => {
     expect(formatSlotWhen({ timing: 'DAY_ONLY', startAt: null, scheduledDate: null })).toBe('Sin fecha')
+  })
+})
+describe('formatShortDeadline', () => {
+  const now = new Date(2026, 11, 10, 9, 0)
+
+  it('hoy: solo la hora', () => {
+    expect(formatShortDeadline(new Date(2026, 11, 10, 18, 5), now)).toBe('18:05')
+  })
+
+  it('otro día: día y mes corto, sin punto', () => {
+    expect(formatShortDeadline(new Date(2026, 11, 12, 13, 0), now)).toBe('12 dic')
+    expect(formatShortDeadline(new Date(2026, 11, 9, 13, 0), now)).toBe('9 dic')
+  })
+
+  it('fecha inválida: guion', () => {
+    expect(formatShortDeadline('no-es-fecha', now)).toBe('—')
   })
 })

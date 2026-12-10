@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -32,8 +32,6 @@ import { InvoiceWorkOrderDialog } from "@/features/workOrders/components/invoice
 import { WorkOrderConsentSection } from "@/features/workOrders/components/work-order-consent-section";
 import { WorkOrderProcurementTab } from "@/features/workOrders/components/work-order-procurement-tab";
 import { WorkOrderSidePanel } from "@/features/workOrders/components/work-order-side-panel";
-import { WorkOrderSummaryCards } from "@/features/workOrders/components/work-order-summary-cards";
-import { WorkOrderTagsBar } from "@/features/workOrders/components/work-order-tags-bar";
 import { PurchaseRequestEditorDialog } from "@/features/purchaseRequests/components/purchase-request-editor-dialog";
 import type { WorkOrderDetailTab } from "@/features/workOrders/model/work-order-detail-ui";
 import { WorkOrderHistoryTab } from "@/features/workOrders/components/work-order-history-tab";
@@ -55,15 +53,9 @@ const RIGHT_PANEL_WIDTH_DEFAULT = 380;
 const RIGHT_PANEL_WIDTH_MIN = 320;
 const RIGHT_PANEL_WIDTH_MAX = 520;
 
-// Auto-collapse hysteresis: collapse past HEADER_COLLAPSE_AT, expand under
-// HEADER_EXPAND_AT. The band in between never transitions, so small scroll
-// jitter around the threshold cannot oscillate the header.
-const HEADER_COLLAPSE_AT = 96;
-const HEADER_EXPAND_AT = 8;
-// Collapsing shrinks scrollHeight by the header body height; only collapse
-// when the remaining scroll range keeps scrollTop well above the expand
-// threshold, otherwise the browser would clamp scrollTop and re-expand (loop).
-const HEADER_COLLAPSE_CAPACITY_BUFFER = 48;
+// Pestañas de la OT: subrayado en la activa, sin fondo ni sombra.
+const TAB_TRIGGER_CLASS =
+  "group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary";
 
 function clampPanelWidth(value: number) {
   return Math.min(
@@ -111,11 +103,6 @@ export function WorkOrderDetailPage() {
   const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const isDesktopSplit = useMediaQuery("(min-width: 1280px)");
-  const [autoHeaderCollapsed, setAutoHeaderCollapsed] = useState(false);
-  const [manualHeaderCollapseOverride, setManualHeaderCollapseOverride] =
-    useState<"collapsed" | "expanded" | null>(null);
-  const [collapsibleHeaderBodyHeight, setCollapsibleHeaderBodyHeight] =
-    useState(0);
   const [rightPanelWidth, setRightPanelWidth] = useState(() => {
     if (typeof window === "undefined") return RIGHT_PANEL_WIDTH_DEFAULT;
     const raw = window.localStorage.getItem(RIGHT_PANEL_WIDTH_KEY);
@@ -126,7 +113,7 @@ export function WorkOrderDetailPage() {
   });
   const [isResizingRightPanel, setIsResizingRightPanel] = useState(false);
   const leftPaneScrollRef = useRef<HTMLDivElement | null>(null);
-  const collapsibleHeaderBodyRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLDivElement | null>(null);
   const resizeIdleTimerRef = useRef<number | null>(null);
 
   const workOrderQuery = useQuery({
@@ -180,12 +167,6 @@ export function WorkOrderDetailPage() {
   const labors = laborsQuery.data ?? [];
   const timeEntries = timeEntriesQuery.data ?? [];
   const defaultTaxPercent = inventorySettingsQuery.data?.defaultTaxPercent ?? 0;
-  const isAutoCollapseMode = manualHeaderCollapseOverride === null;
-  const isHeaderCollapsed = isDesktopSplit
-    ? manualHeaderCollapseOverride
-      ? manualHeaderCollapseOverride === "collapsed"
-      : autoHeaderCollapsed
-    : false;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -195,25 +176,33 @@ export function WorkOrderDetailPage() {
     );
   }, [rightPanelWidth]);
 
+  // Contenedor con scroll: el panel izquierdo en xl; en móvil y tablet, el
+  // `main` del shell (D-316).
+  const getScrollContainer = () => {
+    const pane = leftPaneScrollRef.current;
+    if (!pane) return null;
+    return isDesktopSplit ? pane : pane.closest("main");
+  };
+
+  // Al abrir otra OT se vuelve arriba.
   useEffect(() => {
-    if (!workOrderQuery.data?.id) return;
-    const node = leftPaneScrollRef.current;
-    if (!node) return;
-    node.scrollTop = 0;
-    // Every work order opens with the header expanded and in auto mode.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAutoHeaderCollapsed(false);
-    setManualHeaderCollapseOverride(null);
+    const scroller = getScrollContainer();
+    if (scroller) scroller.scrollTop = 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workOrderQuery.data?.id]);
 
+  // Al cambiar de pestaña, si la cabecera ya no se veía, las pestañas quedan
+  // arriba y el contenido nuevo empieza bajo ellas.
   useEffect(() => {
-    const node = leftPaneScrollRef.current;
-    if (!node) return;
-    node.scrollTop = 0;
-    // Switching tabs always lands at the top with the header expanded, so
-    // per-tab content height differences cannot toggle the header.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAutoHeaderCollapsed(false);
+    const scroller = getScrollContainer();
+    const header = headerRef.current;
+    if (!scroller || !header) return;
+    const headerBottom =
+      header.getBoundingClientRect().bottom -
+      scroller.getBoundingClientRect().top +
+      scroller.scrollTop;
+    if (scroller.scrollTop > headerBottom) scroller.scrollTop = headerBottom;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
   useEffect(() => {
@@ -223,87 +212,6 @@ export function WorkOrderDetailPage() {
       }
     };
   }, []);
-
-  useEffect(() => {
-    if (!isDesktopSplit) return;
-    // Manual override suspends auto mode entirely.
-    if (manualHeaderCollapseOverride !== null) return;
-
-    const root = leftPaneScrollRef.current;
-    if (!root) return;
-
-    let frame: number | null = null;
-
-    const evaluate = () => {
-      const scrollTop = root.scrollTop;
-
-      if (autoHeaderCollapsed) {
-        if (scrollTop < HEADER_EXPAND_AT) setAutoHeaderCollapsed(false);
-        return;
-      }
-
-      if (scrollTop <= HEADER_COLLAPSE_AT) return;
-      const collapsedMaxScroll =
-        root.scrollHeight - root.clientHeight - collapsibleHeaderBodyHeight;
-      if (collapsedMaxScroll < HEADER_COLLAPSE_AT + HEADER_COLLAPSE_CAPACITY_BUFFER) {
-        return;
-      }
-      setAutoHeaderCollapsed(true);
-    };
-
-    const scheduleEvaluate = () => {
-      if (frame !== null) return;
-      frame = window.requestAnimationFrame(() => {
-        frame = null;
-        evaluate();
-      });
-    };
-
-    evaluate();
-    root.addEventListener("scroll", scheduleEvaluate, { passive: true });
-
-    let resizeObserver: ResizeObserver | undefined;
-    if (typeof ResizeObserver !== "undefined") {
-      // Content growing/shrinking while idle (rows added, tab data loading)
-      // can change whether collapsing is allowed; re-evaluate on any resize.
-      resizeObserver = new ResizeObserver(scheduleEvaluate);
-      resizeObserver.observe(root);
-      for (const child of Array.from(root.children)) {
-        resizeObserver.observe(child);
-      }
-    }
-
-    return () => {
-      root.removeEventListener("scroll", scheduleEvaluate);
-      resizeObserver?.disconnect();
-      if (frame !== null) window.cancelAnimationFrame(frame);
-    };
-  }, [
-    isDesktopSplit,
-    manualHeaderCollapseOverride,
-    autoHeaderCollapsed,
-    collapsibleHeaderBodyHeight,
-  ]);
-
-  useLayoutEffect(() => {
-    const node = collapsibleHeaderBodyRef.current;
-    if (!node) return;
-
-    const update = () => setCollapsibleHeaderBodyHeight(node.scrollHeight);
-    update();
-
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(update);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [
-    activeTab,
-    services.length,
-    parts.length,
-    labors.length,
-    workOrderQuery.data?.id,
-    workOrderQuery.data?.tags?.length,
-  ]);
 
   if (!workOrderId) {
     return (
@@ -343,15 +251,6 @@ export function WorkOrderDetailPage() {
     ["--wo-panel-width" as string]: `${clampPanelWidth(rightPanelWidth)}px`,
   } as CSSProperties;
 
-  const handleToggleHeaderCollapse = () => {
-    setManualHeaderCollapseOverride((prev) => {
-      if (prev === "collapsed") return "expanded";
-      if (prev === "expanded") return "collapsed";
-      return isHeaderCollapsed ? "expanded" : "collapsed";
-    });
-  };
-
-
   return (
     <WorkOrderReadOnlyContext.Provider value={isInvoiced}>
     <WorkOrderAssignmentProvider order={order} readOnly={isInvoiced}>
@@ -377,113 +276,82 @@ export function WorkOrderDetailPage() {
               className="min-h-0 [overflow-anchor:none] xl:flex-1 xl:overflow-y-auto"
               style={{ scrollbarGutter: "stable" }}
             >
-              <div className="xl:sticky xl:top-0 xl:z-20 xl:border-b xl:bg-background">
-                <div className="bg-background px-3 pt-3 lg:px-4 lg:pt-3">
-                  <WorkOrderDetailHeader
-                    order={order}
-                    variant="inline"
-                    collapsed={isHeaderCollapsed}
-                    canToggleCollapse={isDesktopSplit}
-                    onToggleCollapse={handleToggleHeaderCollapse}
-                    isAutoCollapse={isAutoCollapseMode}
-                    onResetAutoCollapse={() =>
-                      setManualHeaderCollapseOverride(null)
-                    }
-                    onOpenPurchaseRequest={() =>
-                      setIsPurchaseRequestDialogOpen(true)
-                    }
-                    onOpenDetails={
-                      isDesktopSplit ? undefined : () => setMobilePanelOpen(true)
-                    }
-                    onInvoice={() => setIsInvoiceDialogOpen(true)}
-                    onDelete={() => { void workOrderDeletion.requestDelete(order) }}
-                    isDeleting={workOrderDeletion.pendingId === order.id}
-                  />
-
-                  <div
-                    className={cn(
-                      isDesktopSplit &&
-                        "overflow-hidden transition-[max-height,opacity] duration-200 ease-out motion-reduce:transition-none",
-                      isDesktopSplit && isHeaderCollapsed
-                        ? "pointer-events-none opacity-0"
-                        : "opacity-100",
-                    )}
-                    style={
-                      isDesktopSplit
-                        ? {
-                            maxHeight: isHeaderCollapsed
-                              ? 0
-                              : `${Math.max(collapsibleHeaderBodyHeight, 0)}px`,
-                          }
-                        : undefined
-                    }
-                    aria-hidden={isDesktopSplit && isHeaderCollapsed}
-                  >
-                    <div
-                      ref={collapsibleHeaderBodyRef}
-                      className="space-y-2 pb-2 pt-1"
-                    >
-                      <WorkOrderSummaryCards variant="inline" order={order} />
-                      <WorkOrderTagsBar variant="inline" order={order} />
-                      {!order.consent ? <WorkOrderConsentSection order={order} /> : null}
-                    </div>
+              <div ref={headerRef} className="bg-background px-3 lg:px-4">
+                <WorkOrderDetailHeader
+                  order={order}
+                  onOpenPurchaseRequest={
+                    canCreatePurchaseRequestForUser
+                      ? () => setIsPurchaseRequestDialogOpen(true)
+                      : undefined
+                  }
+                  onOpenDetails={
+                    isDesktopSplit ? undefined : () => setMobilePanelOpen(true)
+                  }
+                  onInvoice={() => setIsInvoiceDialogOpen(true)}
+                  onDelete={() => { void workOrderDeletion.requestDelete(order) }}
+                  isDeleting={workOrderDeletion.pendingId === order.id}
+                />
+                {!order.consent ? (
+                  <div className="pb-2">
+                    <WorkOrderConsentSection order={order} />
                   </div>
+                ) : null}
+              </div>
 
-                </div>
-
-                <div className="relative bg-background px-4 md:px-6 xl:px-4">
+              <div className="sticky top-0 z-20 border-b bg-background">
+                <div className="relative px-4 md:px-6 xl:px-4">
                   <div className="pointer-events-none absolute right-4 top-0 z-10 h-full w-8 bg-gradient-to-l from-background md:right-6 xl:hidden" />
                   <TabsList className="scrollbar-hide h-auto w-full justify-start gap-0 overflow-x-auto rounded-none border-0 bg-transparent p-0 shadow-none">
                     <TabsTrigger
                       value="services"
-                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                      className={TAB_TRIGGER_CLASS}
                     >
                       Servicios
                       <Counter value={services.length} />
                     </TabsTrigger>
                     <TabsTrigger
                       value="planning"
-                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                      className={TAB_TRIGGER_CLASS}
                     >
                       Planificación
                     </TabsTrigger>
                     <TabsTrigger
                       value="inspections"
-                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                      className={TAB_TRIGGER_CLASS}
                     >
                       Inspecciones
                       <Counter value={inspections.length} />
                     </TabsTrigger>
                     <TabsTrigger
                       value="materials"
-                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                      className={TAB_TRIGGER_CLASS}
                     >
                       Materiales
                       <Counter value={parts.length} />
                     </TabsTrigger>
                     <TabsTrigger
                       value="labors"
-                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                      className={TAB_TRIGGER_CLASS}
                     >
                       M.O.
                       <Counter value={labors.length} />
                     </TabsTrigger>
                     <TabsTrigger
                       value="procurement"
-                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                      className={TAB_TRIGGER_CLASS}
                     >
                       Compras
                     </TabsTrigger>
                     <TabsTrigger
                       value="tiempo"
-                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                      className={TAB_TRIGGER_CLASS}
                     >
                       Tiempo
                       <Counter value={timeEntries.length} />
                     </TabsTrigger>
                     <TabsTrigger
                       value="history"
-                      className="group gap-2 rounded-none border-x-0 border-t-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-b-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary"
+                      className={TAB_TRIGGER_CLASS}
                     >
                       Historial
                     </TabsTrigger>

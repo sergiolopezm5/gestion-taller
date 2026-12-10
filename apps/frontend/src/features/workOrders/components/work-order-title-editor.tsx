@@ -17,13 +17,10 @@ const MAX_LENGTH = 120
 export function WorkOrderTitleEditor({
   order,
   readOnly,
-  collapsed,
   className,
 }: {
   order: WorkOrderDetail
   readOnly?: boolean
-  /** Cabecera plegada: una sola línea recortada. */
-  collapsed?: boolean
   className?: string
 }) {
   const { alert } = useAppAlert()
@@ -34,10 +31,7 @@ export function WorkOrderTitleEditor({
   const current = order.title?.trim() ?? ''
   // Mientras se guarda se enseña lo escrito, para que no "salte" al valor anterior.
   const shown = mutation.isPending && pending !== null ? pending : current
-  const textClass = cn(
-    'font-semibold leading-snug text-foreground',
-    collapsed ? 'truncate text-base' : 'break-words text-base md:text-lg',
-  )
+  const textClass = 'break-words text-base font-semibold leading-snug text-foreground md:text-lg'
 
   if (readOnly) {
     return <h2 className={cn(textClass, 'min-w-0', className)}>{getWorkOrderTitle({ ...order, title: shown })}</h2>

@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   deleteCustomerRequest,
@@ -58,7 +57,6 @@ function Panel({
 
 export function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const canWrite = canWriteAdminFeatures(user?.role);
@@ -134,15 +132,6 @@ export function CustomerDetailPage() {
       <div className="space-y-4">
         <div className="flex flex-col gap-3 rounded-surface border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate("/customers")}
-              className="hidden shrink-0 md:inline-flex"
-            >
-              <ArrowLeft className="mr-1 h-4 w-4" />
-              Clientes
-            </Button>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">

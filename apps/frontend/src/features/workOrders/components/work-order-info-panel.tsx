@@ -9,6 +9,8 @@ import { useWorkOrderAssignmentContext } from '@/features/workOrders/hooks/work-
 import { parseOptionalInteger } from '@/features/workOrders/lib/parse-optional-integer'
 import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
+import { getWorkOrderPresence } from '@/features/workOrders/lib/work-order-display'
+import { WORK_ORDER_PRIORITY_LABELS, WORK_ORDER_STATUS_LABELS } from '@/features/workOrders/model/status'
 import { formatDate } from '@/shared/lib/format'
 
 export function PanelField({ label, value }: { label: string; value: string }) {
@@ -194,9 +196,10 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
           <PanelField label="Creada" value={formatDate(order.createdAt)} />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <PanelField label="Estado" value={order.status} />
-          {order.priority ? <PanelField label="Prioridad" value={order.priority} /> : null}
+          <PanelField label="Estado" value={WORK_ORDER_STATUS_LABELS[order.status]} />
+          {order.priority ? <PanelField label="Prioridad" value={WORK_ORDER_PRIORITY_LABELS[order.priority]} /> : null}
         </div>
+        <PanelField label="Vehículo" value={getWorkOrderPresence(order)} />
         <PanelField
           label="Consentimiento"
           value={

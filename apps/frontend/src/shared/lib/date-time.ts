@@ -29,6 +29,14 @@ export function formatRelativeDateTime(value: string | Date | null | undefined, 
   return `${day} · ${clock}`
 }
 
+/** Plazo en corto para un botón estrecho: "18:00" si es hoy; si no, "12 dic". */
+export function formatShortDeadline(value: string | Date, now = new Date()) {
+  const date = typeof value === 'string' ? new Date(value) : value
+  if (Number.isNaN(date.getTime())) return '—'
+  if (dayDiff(date, now) === 0) return formatClock(date)
+  return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '')
+}
+
 /** "Hoy", "Mañana", "jue 13 nov". */
 export function formatRelativeDay(value: string | Date, now = new Date()) {
   const date = typeof value === 'string' ? new Date(value) : value

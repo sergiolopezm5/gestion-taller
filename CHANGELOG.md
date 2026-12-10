@@ -11,6 +11,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ### Mejoras
 - 2026-12-10 · T-0050 · F-WO · Los formularios y paneles ya no se cierran al deslizar ni al pulsar fuera: solo con la X o con sus botones. Si has cambiado algo, se pide confirmación antes de descartar.
+- 2026-12-10 · T-0052 · F-WO · Cabecera de la OT más compacta en móvil y escritorio, con los datos clave a la vista y «Más información» para ver las fichas completas. Facturar y Asistente pasan al menú ⋮ y la flecha de volver al menú superior. El nivel de combustible se marca en amarillo.
 
 ### Correcciones
 - 2026-12-10 · T-0051 · F-WO · Una OT facturada queda totalmente bloqueada (también inspecciones, fichajes, estantería y visitas). Al facturar se avisa de los fichajes en marcha y se cierran automáticamente.

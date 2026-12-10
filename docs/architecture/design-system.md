@@ -55,7 +55,7 @@ Cada tag son tres variables HSL: `--tag-N` (fondo), `--tag-N-foreground` (texto 
 | Página | `PageContainer` → `ListPageHeader` o `PageToolbar` → contenido | `features/customers/pages/customers-page.tsx` |
 | Título de página | Topbar vía `shared/config/app-route-meta.ts` (sin `<h1>` en página) | — |
 | Lista | Móvil: tarjetas `rounded-surface border bg-card shadow-card`; escritorio: tabla en `overflow-x-auto rounded-surface border bg-card`, cabecera `bg-muted/40` | `features/customers/components/customer-list.tsx` |
-| Detalle | `PageContainer` + `useMobileDetailTopbar` | `features/customers/pages/customer-detail-page.tsx` |
+| Detalle | `PageContainer` + `useMobileDetailTopbar`. La flecha de volver la pone el topbar en las rutas `isDetail` (móvil y escritorio); la página no lleva botón propio (los «Volver a …» con texto de Proveedores son acciones, se quedan) | `features/customers/pages/customer-detail-page.tsx` |
 | Formulario / alta / edición | `FormModal` (Drawer en móvil, Dialog en escritorio; footer Cancelar/Guardar; `errorMessage`; `isDirty?`) | 43 usos en 34 ficheros |
 | Panel lateral / detalle flotante | `AdaptiveDrawer`; panel sin formulario: `SidePanel` (`shared/ui/side-panel.tsx`; AdaptiveDrawer en móvil, Sheet en escritorio) | work-order detail; asistente |
 | Confirmación / aviso | `useAppAlert().confirm/alert` (tonos info/warning/danger/success) | — |
@@ -66,7 +66,24 @@ Cada tag son tres variables HSL: `--tag-N` (fondo), `--tag-N-foreground` (texto 
 | Ajustes | `SectionWithSubnavLayout` | `/settings/*` |
 | Crear desde móvil | intent `?create=<x>` (`shared/hooks/use-create-intent.ts`, `shared/config/create-actions.ts`). Con el asistente activo, el «+» va en el topbar móvil (`shared/ui/app-shell/create-action-button.tsx`) y el centro de la barra inferior es el micrófono; con el asistente desactivado, el «+» vuelve al centro | — |
 | Dato extraído de una frase | `EntityBadge` (`inline` en la frase, `row` en la lista) con los tokens `tag-*`; control del dato abierto en acordeón bajo su fila, con «Listo» y Escape | `features/assistant/components/entity-list.tsx` |
-| Asistente de voz | Móvil: micrófono en el centro de la barra inferior. Escritorio: botón cta «Asistente» encima de «Inicio» en el sidebar (≥lg), sidebar móvil (md–lg) y botón en la cabecera de la OT. Panel: `SidePanel` (AdaptiveDrawer en móvil, Sheet en escritorio) | `features/assistant/` | — |
+| Asistente de voz | Móvil: micrófono en el centro de la barra inferior. Escritorio: botón cta «Asistente» encima de «Inicio» en el sidebar (≥lg), sidebar móvil (md–lg) y entrada «Asistente» en el ⋮ de la cabecera de la OT. Panel: `SidePanel` (AdaptiveDrawer en móvil, Sheet en escritorio) | `features/assistant/` | — |
+
+### Cabecera de detalle compacta (D-315, D-333, T-0052)
+
+Referencia: `features/workOrders/components/work-order-detail-header.tsx`. Móvil = `useIsMobile()` (<768 px).
+
+- **Fila 1:** título multilínea editable + ⋮ `variant="ghost"` (sin recuadro). En el ⋮ van todas las acciones, también las principales (Facturar, Asistente).
+- **Fila 2, controles:**
+  - Escritorio: todos siempre, en una línea, con texto («Sin estantería», «Sin fecha de entrega» si faltan).
+  - Móvil: triggers `compact` en **una línea** a 390 px: estado con texto recortado, prioridad solo con la bandera de color, estantería con icono y código (sin recortar) y entrega con icono + hora (hoy) o día (`formatShortDeadline`). Sin chevrons. En compacta, los opcionales vacíos no se pintan; en ampliada salen todos.
+  - Todos `size="sm"` (44 px en móvil, 30 px desde `lg`), y «+ Nuevo tag» con el mismo tamaño pero estilo de «añadir»: borde discontinuo primario y fondo `primary/5` (`AddTagMenu size="control"`).
+- **Fila 3, tags:** escritorio, siempre con «Nuevo tag»; móvil, chips de solo lectura en compacta y la barra editable en ampliada.
+- **Datos:** en compacta, tres líneas con icono `text-primary` (como las tarjetas), `space-y-1.5` y `truncate`: cliente · teléfono, matrícula · marca modelo · VIN, y notas (solo si hay). Si falta: «Cliente sin asignar» / «Vehículo sin asignar». En ampliada se **sustituyen** por las tarjetas completas: nunca se muestran los mismos datos dos veces.
+- **Presencia** («En el taller desde…»): en el panel «Orden»; en móvil también en la ampliada, entre los tags y las tarjetas.
+- **Toggle:** `ChevronDown` + «Más información» / `ChevronUp` + «Menos información», en `text-primary`, con `aria-expanded`; 44 px táctiles con `-my-2` para no romper el ritmo.
+- **Ritmo vertical:** `flex flex-col gap-3` (12 px) entre bloques, sin márgenes sueltos. La preferencia se guarda por dispositivo en `localStorage` (`gt:<pantalla>:header-expanded`).
+- **Sin plegado automático:** la cabecera hace scroll con el contenido y la barra de pestañas va `sticky top-0` en su contenedor de scroll (`main` en móvil y tablet; el panel izquierdo en `xl`). Las clases de las pestañas, en una constante.
+- Sin flecha de volver en la cabecera: está en el topbar.
 
 ### Cierre de modales, drawers y paneles (D-310, T-0050)
 

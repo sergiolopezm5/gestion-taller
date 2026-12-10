@@ -36,10 +36,12 @@ export function FuelLevelSelector({
               className={cn(
                 'h-4 min-w-0 rounded-full border text-[0px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                 'disabled:cursor-not-allowed disabled:opacity-60',
-                isFilled
-                  ? 'border-slate-300 bg-white shadow-sm ring-1 ring-slate-200'
-                  : 'border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-slate-100',
-                isFirstFilled && 'border-red-500 bg-red-100 ring-red-200',
+                // Lleno en amarillo claro; el primer tramo (reserva) en rojo.
+                isFirstFilled
+                  ? 'border-destructive/50 bg-destructive/15'
+                  : isFilled
+                    ? 'border-warning/40 bg-warning/20'
+                    : 'border-border bg-muted hover:bg-muted/70',
               )}
             >
               <span className="sr-only">{option}%</span>

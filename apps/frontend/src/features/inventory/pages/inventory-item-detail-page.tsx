@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   Info,
   MapPin,
   Package,
@@ -48,7 +47,6 @@ const SEASON_CLASSES: Record<string, string> = {
 
 export function InventoryItemDetailPage() {
   const { materialId } = useParams<{ materialId: string }>();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const canWrite = canWriteAdminFeatures(user?.role);
@@ -114,22 +112,12 @@ export function InventoryItemDetailPage() {
         ? "warning"
         : undefined;
 
-  const backPath = isTire ? "/inventory/tires" : "/inventory/materials";
 
   return (
     <PageContainer>
       <div className="space-y-4">
         <div className="flex flex-col gap-3 rounded-surface border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate(backPath)}
-              className="hidden shrink-0 md:inline-flex"
-            >
-              <ArrowLeft className="mr-1 h-4 w-4" />
-              Volver
-            </Button>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span

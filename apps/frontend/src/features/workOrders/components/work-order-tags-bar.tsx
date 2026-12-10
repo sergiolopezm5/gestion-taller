@@ -71,6 +71,7 @@ export function WorkOrderTagsBar({
           <AddTagMenu
             disabled={addTagMutation.isPending}
             label="Nuevo tag"
+            size="control"
             onAdd={async (payload) => {
               await addTagMutation.mutateAsync(payload)
             }}

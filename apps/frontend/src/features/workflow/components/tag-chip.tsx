@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Plus, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -121,10 +121,13 @@ export function AddTagMenu({
   disabled,
   onAdd,
   label = 'Nueva etiqueta',
+  size = 'chip',
 }: {
   disabled?: boolean
   onAdd: (payload: { tag: string; colorKey: WorkflowTagColorKey }) => void | Promise<void>
   label?: string
+  /** `chip`: pequeño, junto a los tags (kanban). `control`: igual que los botones `sm` (cabecera de la OT). */
+  size?: 'chip' | 'control'
 }) {
   const isMobile = useIsMobile()
   const inputId = useId()
@@ -167,12 +170,19 @@ export function AddTagMenu({
     <button
       type="button"
       disabled={disabled}
-      className="relative inline-flex h-7 touch-manipulation items-center gap-1 rounded-md border border-dashed border-primary/40 bg-primary/5 px-2 text-[11px] font-medium text-primary after:absolute after:-inset-y-2 after:-inset-x-1 hover:bg-primary/10 active:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50 lg:h-[30px] lg:py-1 lg:text-xs lg:after:hidden"
+      className={
+        size === 'control'
+          ? cn(
+              buttonVariants({ variant: 'outline', size: 'sm' }),
+              'gap-1.5 border-dashed border-primary/40 bg-primary/5 text-primary shadow-none hover:bg-primary/10 hover:text-primary active:bg-primary/15',
+            )
+          : 'relative inline-flex h-7 touch-manipulation items-center gap-1 rounded-md border border-dashed border-primary/40 bg-primary/5 px-2 text-[11px] font-medium text-primary after:absolute after:-inset-y-2 after:-inset-x-1 hover:bg-primary/10 active:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50 lg:h-[30px] lg:py-1 lg:text-xs lg:after:hidden'
+      }
       onPointerDown={(event) => stopCardPropagation(event)}
       onTouchStart={(event) => stopCardPropagation(event)}
       onClick={(event) => stopCardPropagation(event)}
     >
-      <Plus className="h-3 w-3" />
+      <Plus className={size === 'control' ? 'h-3.5 w-3.5' : 'h-3 w-3'} aria-hidden="true" />
       {label}
     </button>
   )

@@ -87,6 +87,11 @@ import {
   MobilePricingTotals,
 } from "@/features/workOrders/components/work-order-pricing-summary";
 import { DurationInput } from "@/shared/ui/duration-input";
+import { useWorkOrderReadOnly } from "@/features/workOrders/model/work-order-read-only-context";
+import {
+  laborReadOnlyCells,
+  partReadOnlyCells,
+} from "@/features/workOrderServices/components/service-card-read-only-cells";
 
 type Props = {
   workOrderId: string;
@@ -224,6 +229,7 @@ export function ServiceCard({
   taxPercent = 0,
 }: Props) {
   const isMobile = useIsMobile();
+  const readOnly = useWorkOrderReadOnly();
   const { user } = useAuth();
   const { confirm } = useAppAlert();
   const [expanded, setExpanded] = useState(Boolean(defaultExpanded));
@@ -761,7 +767,7 @@ export function ServiceCard({
   }
 
   const laborRows = [
-    ...labors.map((labor) => ({
+    ...labors.map((labor) => readOnly ? { id: labor.id, cells: laborReadOnlyCells(labor, taxPercent) } : ({
       id: labor.id,
       onEdit: () => onEditLabor(service, labor),
       onDelete: async () => {
@@ -863,7 +869,7 @@ export function ServiceCard({
         </span>,
       ],
     })),
-    ...draftLabors.map((draft) => ({
+    ...(readOnly ? [] : draftLabors).map((draft) => ({
       id: draft.id,
       onDelete: () =>
         setDraftLabors((prev) => prev.filter((item) => item.id !== draft.id)),
@@ -958,7 +964,7 @@ export function ServiceCard({
   ];
 
   const partRows = [
-    ...serviceParts.map((part) => ({
+    ...serviceParts.map((part) => readOnly ? { id: part.id, cells: partReadOnlyCells(part, getPartUnitPrice(part), getPartDiscountPercent(part), taxPercent) } : ({
       id: part.id,
       onEdit: () => onEditPart(part),
       onDelete: async () => {
@@ -1100,7 +1106,7 @@ export function ServiceCard({
         </span>,
       ],
     })),
-    ...draftParts.map((draft) => ({
+    ...(readOnly ? [] : draftParts).map((draft) => ({
       id: draft.id,
       onDelete: () =>
         setDraftParts((prev) => prev.filter((item) => item.id !== draft.id)),
@@ -1268,9 +1274,12 @@ export function ServiceCard({
       <div className="flex items-center gap-2 border-b px-3 py-2 md:gap-3 md:px-4 md:py-3">
         <button
           type="button"
-          {...dragHandleProps}
+          {...(readOnly ? {} : dragHandleProps)}
           onClick={() => setExpanded((prev) => !prev)}
-          className="grid h-11 w-11 shrink-0 touch-none cursor-grab place-items-center rounded-lg border bg-muted/20 active:cursor-grabbing lg:h-[30px] lg:w-[30px]"
+          className={cn(
+            "grid h-11 w-11 shrink-0 place-items-center rounded-lg border bg-muted/20 lg:h-[30px] lg:w-[30px]",
+            !readOnly && "touch-none cursor-grab active:cursor-grabbing",
+          )}
           aria-label={expanded ? "Contraer servicio" : "Expandir servicio"}
         >
           {expanded ? (
@@ -1287,7 +1296,11 @@ export function ServiceCard({
             if (!isEditingName) setIsNameHoverPreview(false);
           }}
         >
-          {isEditingName || isNameHoverPreview ? (
+          {readOnly ? (
+            <h3 className="min-h-11 whitespace-normal break-words px-2 py-2 text-base font-semibold leading-snug md:text-lg lg:min-h-[30px] lg:py-1">
+              {service.name}
+            </h3>
+          ) : isEditingName || isNameHoverPreview ? (
             <textarea
               ref={nameInputRef}
               rows={1}
@@ -1336,6 +1349,11 @@ export function ServiceCard({
           )}
         </div>
 
+        {readOnly ? (
+          <span className="shrink-0 px-2 text-xs font-medium text-muted-foreground">
+            {SERVICE_STATUS_OPTIONS.find((option) => option.value === service.status)?.label ?? service.status}
+          </span>
+        ) : (
         <div className="flex shrink-0 items-center gap-2">
           <select
             value={service.status}
@@ -1416,6 +1434,7 @@ export function ServiceCard({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        )}
       </div>
 
       <SaveServiceAsTemplateDialog
@@ -1442,7 +1461,13 @@ export function ServiceCard({
 
       {expanded ? (
         <div className="space-y-4 p-3 md:p-4">
-          {!noteOpen ? (
+          {readOnly ? (
+            service.note ? (
+              <p className="whitespace-pre-wrap rounded-xl border bg-muted/20 px-3 py-2 text-sm text-foreground">
+                {service.note}
+              </p>
+            ) : null
+          ) : !noteOpen ? (
             <button
               type="button"
               onClick={() => setNoteOpen(true)}
@@ -1498,6 +1523,7 @@ export function ServiceCard({
               },
             ]}
             rows={laborRows}
+            readOnly={readOnly}
             summary={{
               desktop: <DesktopPricingTotals totals={laborTotals} />,
               mobile: <MobilePricingTotals totals={laborTotals} />,
@@ -1558,9 +1584,10 @@ export function ServiceCard({
             service={service}
             onStartTimer={() => setIsStartTimerOpen(true)}
             canStartTimer={
-              user?.role === "MECHANIC" ||
+              !readOnly &&
+              (user?.role === "MECHANIC" ||
               user?.role === "ADMIN" ||
-              user?.role === "SUPERADMIN"
+              user?.role === "SUPERADMIN")
             }
           />
 
@@ -1606,6 +1633,7 @@ export function ServiceCard({
               },
             ]}
             rows={partRows}
+            readOnly={readOnly}
             summary={{
               desktop: <DesktopPricingTotals totals={partTotals} />,
               mobile: <MobilePricingTotals totals={partTotals} />,
@@ -1670,7 +1698,7 @@ export function ServiceCard({
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                {canWriteAdminFeatures(user?.role) ? (
+                {!readOnly && canWriteAdminFeatures(user?.role) ? (
                   <Button
                     size="icon"
                     className="h-11 w-11 lg:h-[30px] lg:w-auto lg:px-3"
@@ -1742,7 +1770,7 @@ export function ServiceCard({
                             <span>{inspection.totalItems} ítems</span>
                           </div>
                         </div>
-                        {canWriteAdminFeatures(user?.role) ? (
+                        {!readOnly && canWriteAdminFeatures(user?.role) ? (
                           <Button
                             size="sm"
                             variant="ghost"

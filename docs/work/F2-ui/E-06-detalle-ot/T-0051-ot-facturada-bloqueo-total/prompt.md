@@ -5,7 +5,7 @@ fase: F2-ui
 tipo: bug
 feature: F-WO
 prioridad: P1
-estado: preparado
+estado: hecho
 creado: 2026-12-10
 epica: E-06
 lanzar:

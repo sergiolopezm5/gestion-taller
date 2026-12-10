@@ -10,6 +10,7 @@ import { ShelvesService } from '../shelves/shelves.service';
 import { WorkOrdersService } from './work-orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DocumentSequenceService } from '../procurement/document-sequence.service';
+import { WorkOrderTimeMetricsService } from './work-order-time-metrics.service';
 import { WorkOrderStatusService } from './work-order-status.service';
 import { WORK_ORDER_STATUS_ORDER } from './lib/work-order-status';
 
@@ -20,6 +21,9 @@ describe('WorkOrdersService', () => {
   };
   const shelves = {
     assignFirstFree: jest.fn(),
+  };
+  const timeMetrics = {
+    recalculateForWorkOrder: jest.fn(),
   };
   const prisma = {
     $transaction: jest.fn(),
@@ -70,7 +74,9 @@ describe('WorkOrdersService', () => {
     inventoryItem: { findFirst: jest.fn(), update: jest.fn() },
     inventoryMovement: { create: jest.fn() },
     appointment: { updateMany: jest.fn() },
-    timeEntry: { deleteMany: jest.fn() },
+    timeEntry: { deleteMany: jest.fn(), updateMany: jest.fn() },
+    workSlot: { updateMany: jest.fn() },
+    tenantSettings: { findUnique: jest.fn() },
     workOrderInspection: { deleteMany: jest.fn() },
     workOrderServiceLabor: { deleteMany: jest.fn() },
     workOrderService: { createMany: jest.fn(), deleteMany: jest.fn() },
@@ -122,6 +128,12 @@ describe('WorkOrdersService', () => {
     prisma.inventoryMovement.create.mockReset();
     prisma.appointment.updateMany.mockReset();
     prisma.timeEntry.deleteMany.mockReset();
+    prisma.timeEntry.updateMany.mockReset();
+    prisma.workSlot.updateMany.mockReset();
+    prisma.workSlot.updateMany.mockResolvedValue({ count: 0 });
+    prisma.tenantSettings.findUnique.mockReset();
+    prisma.tenantSettings.findUnique.mockResolvedValue({ timeZone: 'Europe/Madrid' });
+    timeMetrics.recalculateForWorkOrder.mockReset();
     prisma.workOrderInspection.deleteMany.mockReset();
     prisma.workOrderServiceLabor.deleteMany.mockReset();
     prisma.workOrderService.deleteMany.mockReset();
@@ -139,6 +151,7 @@ describe('WorkOrdersService', () => {
         { provide: PrismaService, useValue: prisma } as Provider,
         { provide: DocumentSequenceService, useValue: sequence } as Provider,
         { provide: ShelvesService, useValue: shelves } as Provider,
+        { provide: WorkOrderTimeMetricsService, useValue: timeMetrics } as Provider,
       ],
     }).compile();
 
@@ -561,6 +574,86 @@ describe('WorkOrdersService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
     expect(sequence.next).not.toHaveBeenCalled();
     expect(prisma.workOrder.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('invoice closes open time entries, recalculates metrics and releases the shelf in the same transaction', async () => {
+    prisma.workOrder.findFirst
+      .mockResolvedValueOnce({ id: 'wo-1', invoicedAt: null })
+      .mockResolvedValueOnce({ id: 'wo-1', invoiceNumber: 'FA-2026-000001', consent: null });
+    sequence.next.mockResolvedValue('FA-2026-000001');
+    prisma.workOrder.updateMany.mockResolvedValue({ count: 1 });
+    prisma.timeEntry.updateMany.mockResolvedValue({ count: 2 });
+    prisma.workOrderStagingAssignment.updateMany.mockResolvedValue({ count: 1 });
+
+    await service.invoice('tenant-1', 'wo-1', 'user-1');
+
+    expect(prisma.timeEntry.updateMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant-1', workOrderId: 'wo-1', finishedAt: null },
+      data: { finishedAt: expect.any(Date) },
+    });
+    const now = prisma.timeEntry.updateMany.mock.calls[0][0].data.finishedAt;
+    expect(timeMetrics.recalculateForWorkOrder).toHaveBeenCalledWith(
+      'tenant-1',
+      'wo-1',
+      prisma,
+      now,
+    );
+    expect(prisma.workOrderStagingAssignment.updateMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant-1', workOrderId: 'wo-1', releasedAt: null },
+      data: { releasedAt: now },
+    });
+    expect(prisma.workOrder.updateMany.mock.calls[0][0].data.invoicedAt).toBe(now);
+  });
+
+  it('invoice closes the work order slots (in progress done, pending cancelled) scoped to the tenant', async () => {
+    prisma.workOrder.findFirst
+      .mockResolvedValueOnce({ id: 'wo-1', invoicedAt: null })
+      .mockResolvedValueOnce({ id: 'wo-1', invoiceNumber: 'FA-2026-000001', consent: null });
+    sequence.next.mockResolvedValue('FA-2026-000001');
+    prisma.workOrder.updateMany.mockResolvedValue({ count: 1 });
+
+    await service.invoice('tenant-1', 'wo-1', 'user-1');
+
+    const calls = prisma.workSlot.updateMany.mock.calls.map((call) => call[0]);
+    expect(calls).toHaveLength(3);
+    for (const call of calls) {
+      expect(call.where).toMatchObject({ tenantId: 'tenant-1', workOrderId: 'wo-1' });
+    }
+    expect(calls[0]).toMatchObject({
+      where: { status: 'IN_PROGRESS' },
+      data: { status: 'DONE' },
+    });
+    expect(calls[1].data).toEqual({ status: 'CANCELLED' });
+  });
+
+  it('invoice is atomic: a concurrent invoice that already won makes the second one fail and roll back', async () => {
+    prisma.workOrder.findFirst.mockResolvedValueOnce({ id: 'wo-1', invoicedAt: null });
+    sequence.next.mockResolvedValue('FA-2026-000002');
+    // La otra petición facturó entre la lectura y la escritura.
+    prisma.workOrder.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.invoice('tenant-1', 'wo-1', 'user-1'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.workOrder.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenantId: 'tenant-1', id: 'wo-1', invoicedAt: null }),
+      }),
+    );
+  });
+
+  it('invoice does not close anything when the work order is already invoiced', async () => {
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      invoicedAt: new Date('2026-06-20T10:00:00.000Z'),
+    });
+
+    await expect(
+      service.invoice('tenant-1', 'wo-1', 'user-1'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.timeEntry.updateMany).not.toHaveBeenCalled();
+    expect(timeMetrics.recalculateForWorkOrder).not.toHaveBeenCalled();
+    expect(prisma.workOrderStagingAssignment.updateMany).not.toHaveBeenCalled();
   });
 
   it('blocks editing a work order once it is invoiced', async () => {

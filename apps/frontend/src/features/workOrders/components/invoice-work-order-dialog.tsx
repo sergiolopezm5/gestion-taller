@@ -1,11 +1,14 @@
 import type { FormEvent } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Info } from 'lucide-react'
 import { invoiceWorkOrderRequest } from '@/features/workOrders/api/work-orders-api'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
 import { ResponsiveModal } from '@/shared/ui/responsive-modal'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { getTimeEntriesRequest } from '@/features/timeEntries/api/time-entries-api'
+import { getTimeEntryUserLabel } from '@/features/timeEntries/lib/time-entry-display'
+import { formatClock } from '@/shared/lib/date-time'
 
 const FORM_ID = 'invoice-work-order-form'
 
@@ -24,11 +27,20 @@ export function InvoiceWorkOrderDialog({
   partCount: number
   laborCount: number
 }) {
+  const activeEntriesQuery = useQuery({
+    queryKey: queryKeys.workOrderActiveTimeEntries(order.id),
+    queryFn: () => getTimeEntriesRequest({ workOrderId: order.id, active: 'true' }),
+    enabled: open,
+  })
+  const activeEntries = activeEntriesQuery.data ?? []
+
   const mutation = useMutation({
     mutationFn: () => invoiceWorkOrderRequest(order.id),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.workOrderDetail(order.id) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.timeEntriesAll }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.workOrderServices(order.id) }),
         queryClient.invalidateQueries({ queryKey: ['work-orders'] }),
         queryClient.invalidateQueries({ queryKey: ['documents-work-orders'] }),
         queryClient.invalidateQueries({ queryKey: ['workflow-board'] }),
@@ -65,13 +77,29 @@ export function InvoiceWorkOrderDialog({
       errorMessage={mutation.error ? (mutation.error as Error).message : undefined}
     >
       <form id={FORM_ID} onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-foreground">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
           <p>
             Al facturar, la orden saldrá del workflow y{' '}
             <strong>no se podrá reabrir ni modificar</strong>.
           </p>
         </div>
+
+        {activeEntries.length > 0 ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-foreground"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+            <p>
+              {activeEntries.length === 1 ? 'Hay 1 fichaje en marcha' : `Hay ${activeEntries.length} fichajes en marcha`}{' '}
+              ({activeEntries
+                .map((entry) => `${getTimeEntryUserLabel(entry)} · desde ${formatClock(entry.startedAt)}`)
+                .join(', ')}
+              ). {activeEntries.length === 1 ? 'Se cerrará' : 'Se cerrarán'} al facturar.
+            </p>
+          </div>
+        ) : null}
 
         {warnings.length > 0 ? (
           <div className="space-y-2 rounded-md border bg-muted/40 p-3">

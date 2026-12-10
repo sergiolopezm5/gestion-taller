@@ -9,6 +9,7 @@ import { buildConsentSignaturePayload } from '@/features/workOrders/lib/work-ord
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
 import { getWorkOrderCustomerName } from '@/features/workOrders/lib/work-order-display'
 import { queryKeys } from '@/shared/api/query-keys'
+import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 
 function formatSignedAt(value?: string | null) {
   if (!value) return null
@@ -20,6 +21,7 @@ function formatSignedAt(value?: string | null) {
 
 export function WorkOrderConsentSection({ order }: { order: WorkOrderDetail }) {
   const queryClient = useQueryClient()
+  const readOnly = useWorkOrderReadOnly()
   const [signatureImageDataUrl, setSignatureImageDataUrl] = useState<string | null>(null)
   const [signerName, setSignerName] = useState(getWorkOrderCustomerName(order) ?? '')
   const [signatureResetKey, setSignatureResetKey] = useState(0)
@@ -41,6 +43,9 @@ export function WorkOrderConsentSection({ order }: { order: WorkOrderDetail }) {
       ])
     },
   })
+
+  // OT facturada: la firma pendiente ya no se puede recoger.
+  if (readOnly && !consent) return null
 
   if (consent) {
     return (

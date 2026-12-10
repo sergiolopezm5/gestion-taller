@@ -173,7 +173,7 @@ export function WorkOrderDetailHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
-          <AssistantOrderButton workOrderId={order.id} />
+          {isInvoiced ? null : <AssistantOrderButton workOrderId={order.id} />}
           {lifecycleAction ? <span className="hidden md:contents">{lifecycleAction}</span> : null}
           {canInvoice ? (
             <Button size="sm" onClick={onInvoice} className="gap-1.5">
@@ -207,7 +207,7 @@ export function WorkOrderDetailHeader({
                   Detalles de la OT
                 </DropdownMenuItem>
               ) : null}
-              {onOpenPurchaseRequest ? (
+              {onOpenPurchaseRequest && !isInvoiced ? (
                 <DropdownMenuItem onSelect={onOpenPurchaseRequest}>
                   <PackagePlus className="mr-2 h-4 w-4" aria-hidden="true" />
                   Solicitud de compra

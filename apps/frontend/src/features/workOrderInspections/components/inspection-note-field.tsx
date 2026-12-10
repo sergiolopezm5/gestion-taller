@@ -13,6 +13,7 @@ export function InspectionNoteField({
   disabled,
   surface = 'muted',
   forceOpen = false,
+  readOnly = false,
 }: {
   title: string
   addLabel: string
@@ -22,9 +23,28 @@ export function InspectionNoteField({
   disabled?: boolean
   surface?: 'muted' | 'white'
   forceOpen?: boolean
+  /** Muestra la nota como texto, sin campo ni botón de añadir. */
+  readOnly?: boolean
 }) {
   const [open, setOpen] = useState(Boolean(value))
   const [draft, setDraft] = useState(value)
+
+  if (readOnly) {
+    if (!value) return null
+    return (
+      <div
+        className={cn(
+          'rounded-2xl border border-border p-3',
+          surface === 'muted' ? 'bg-muted/20' : 'bg-white',
+        )}
+      >
+        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {title}
+        </p>
+        <p className="whitespace-pre-wrap text-sm text-foreground">{value}</p>
+      </div>
+    )
+  }
 
   if (!open && !forceOpen) {
     return (

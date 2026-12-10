@@ -22,6 +22,7 @@ import { TimeEntriesTable } from "./time-entries-table";
 import { RunningTimerIcon } from "./running-timer-icon";
 import { useMyActiveTimeEntry } from "../hooks/use-my-active-time-entry";
 import { getTimeEntryUserLabel } from "../lib/time-entry-display";
+import { useWorkOrderReadOnly } from "@/features/workOrders/model/work-order-read-only-context";
 
 const CAN_MANAGE_ROLES = [
   "RECEPTIONIST",
@@ -85,13 +86,14 @@ export function ServiceTimeEntriesSection({
   const queryClient = useQueryClient();
   const { alert, confirm } = useAppAlert();
   const { activeEntry } = useMyActiveTimeEntry();
+  const readOnly = useWorkOrderReadOnly();
   const [open, setOpen] = useState(defaultOpen);
   const [selectedEntry, setSelectedEntry] = useState<TimeEntry | null>(null);
   const [editingEntry, setEditingEntry] = useState<TimeEntry | null>(null);
   const role = user?.role as string | undefined;
-  const canManage = CAN_MANAGE_ROLES.includes(
-    role as (typeof CAN_MANAGE_ROLES)[number],
-  );
+  const canManage =
+    !readOnly &&
+    CAN_MANAGE_ROLES.includes(role as (typeof CAN_MANAGE_ROLES)[number]);
   const isActiveService =
     activeEntry?.workOrderServiceId === workOrderServiceId;
 
@@ -184,7 +186,7 @@ export function ServiceTimeEntriesSection({
                 <MetricPill key={metric.label} {...metric} />
               ))}
             </div>
-            {onStartTimer && canStartTimer ? (
+            {!readOnly && onStartTimer && canStartTimer ? (
               <Button
                 type="button"
                 size="icon"

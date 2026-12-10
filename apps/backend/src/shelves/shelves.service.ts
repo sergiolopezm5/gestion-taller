@@ -15,6 +15,7 @@ import {
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
+import { WORK_ORDER_INVOICED_MESSAGE } from '../work-orders/lib/work-order-edit-guard';
 import { FINISHED_WORK_ORDER_STATUSES } from '../work-orders/lib/work-order-status';
 import {
   AssignShelfDto,
@@ -316,9 +317,12 @@ export class ShelvesService {
   private async requireAssignment(tenantId: string, workOrderId: string) {
     const workOrder = await this.prisma.workOrder.findFirst({
       where: TenantPrisma.where(tenantId, { id: workOrderId }),
-      select: { id: true },
+      select: { id: true, invoicedAt: true },
     });
     if (!workOrder) throw new NotFoundException('Orden de trabajo no encontrada');
+    if (workOrder.invoicedAt) {
+      throw new ConflictException(WORK_ORDER_INVOICED_MESSAGE);
+    }
     const assignment = await this.getActiveAssignment(tenantId, workOrderId);
     if (!assignment) {
       throw new NotFoundException('La orden no tiene estantería asignada');

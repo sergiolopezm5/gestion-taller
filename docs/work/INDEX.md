@@ -26,7 +26,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0053 | 2026-12-10 | F2 | E-06 | ui | P2 | Firma plegable y avisos en amarillo de información que falta en la OT | preparado | `F2-ui/E-06-detalle-ot/T-0053-firma-y-avisos-ot/` |
 | T-0052 | 2026-12-10 | F2 | E-06 | ui | P1 | Cabecera compacta de la OT (móvil y escritorio) con «+ información» | preparado | `F2-ui/E-06-detalle-ot/T-0052-cabecera-compacta-ot/` |
 | T-0051 | 2026-12-10 | F2 | E-06 | bug | P1 | OT facturada totalmente bloqueada y cierre de fichajes en marcha al facturar | preparado | `F2-ui/E-06-detalle-ot/T-0051-ot-facturada-bloqueo-total/` |
-| T-0050 | 2026-12-10 | F2 | E-06 | refactor | P1 | Drawers y diálogos con cierre explícito, «Descartar cambios» e icono ⋮ en toda la app | preparado | `F2-ui/E-06-detalle-ot/T-0050-modales-cierre-seguro/` |
+| T-0050 | 2026-12-10 | F2 | E-06 | refactor | P1 | Drawers y diálogos con cierre explícito, «Descartar cambios» e icono ⋮ en toda la app | hecho | `F2-ui/E-06-detalle-ot/T-0050-modales-cierre-seguro/` |
 | T-0049 | 2026-12-10 | F2 | E-06 | bug | P1 | Shell móvil fijo (topbar y barra inferior) y drawers pegados al teclado | hecho | `F2-ui/E-06-detalle-ot/T-0049-shell-movil-fijo/` |
 | T-0048 | 2026-12-06 | F4 | E-05 | security | P1 | Aplicar la CSP completa en el proxy (resto de SEC-06) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0048-csp-completa/` |
 | T-0047 | 2026-12-06 | F4 | E-05 | security | P1 | Validación de bodies y roles explícitos en todos los endpoints (SEC-03, SEC-07; absorbe T-0026) | borrador | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0047-validacion-y-roles/` |

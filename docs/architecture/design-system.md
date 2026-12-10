@@ -56,7 +56,7 @@ Cada tag son tres variables HSL: `--tag-N` (fondo), `--tag-N-foreground` (texto 
 | Título de página | Topbar vía `shared/config/app-route-meta.ts` (sin `<h1>` en página) | — |
 | Lista | Móvil: tarjetas `rounded-surface border bg-card shadow-card`; escritorio: tabla en `overflow-x-auto rounded-surface border bg-card`, cabecera `bg-muted/40` | `features/customers/components/customer-list.tsx` |
 | Detalle | `PageContainer` + `useMobileDetailTopbar` | `features/customers/pages/customer-detail-page.tsx` |
-| Formulario / alta / edición | `FormModal` (Drawer en móvil, Dialog en escritorio; footer Cancelar/Guardar; `errorMessage`) | 41 usos |
+| Formulario / alta / edición | `FormModal` (Drawer en móvil, Dialog en escritorio; footer Cancelar/Guardar; `errorMessage`; `isDirty?`) | 43 usos en 34 ficheros |
 | Panel lateral / detalle flotante | `AdaptiveDrawer`; panel sin formulario: `SidePanel` (`shared/ui/side-panel.tsx`; AdaptiveDrawer en móvil, Sheet en escritorio) | work-order detail; asistente |
 | Confirmación / aviso | `useAppAlert().confirm/alert` (tonos info/warning/danger/success) | — |
 | Aviso no invasivo (se va solo) | `useToast()` de `shared/ui/use-toast.ts`: `toast({ title, tone: 'success' \| 'info', action?: { label, to } | { label, onClick }, persistent? })`. `ToastProvider` (`shared/ui/toast.tsx`, sobre `@radix-ui/react-toast`) está montado en `private-layout`; dura 4 s (salvo `persistent`, p. ej. «Hay una versión nueva · Actualizar»), `aria-live` polite, con botón de cerrar. Para confirmar un resultado sin cortar el flujo; los errores y las decisiones siguen en `useAppAlert` o en línea | `features/assistant/hooks/use-assistant-flow.ts` |
@@ -67,6 +67,15 @@ Cada tag son tres variables HSL: `--tag-N` (fondo), `--tag-N-foreground` (texto 
 | Crear desde móvil | intent `?create=<x>` (`shared/hooks/use-create-intent.ts`, `shared/config/create-actions.ts`). Con el asistente activo, el «+» va en el topbar móvil (`shared/ui/app-shell/create-action-button.tsx`) y el centro de la barra inferior es el micrófono; con el asistente desactivado, el «+» vuelve al centro | — |
 | Dato extraído de una frase | `EntityBadge` (`inline` en la frase, `row` en la lista) con los tokens `tag-*`; control del dato abierto en acordeón bajo su fila, con «Listo» y Escape | `features/assistant/components/entity-list.tsx` |
 | Asistente de voz | Móvil: micrófono en el centro de la barra inferior. Escritorio: botón cta «Asistente» encima de «Inicio» en el sidebar (≥lg), sidebar móvil (md–lg) y botón en la cabecera de la OT. Panel: `SidePanel` (AdaptiveDrawer en móvil, Sheet en escritorio) | `features/assistant/` | — |
+
+### Cierre de modales, drawers y paneles (D-310, T-0050)
+
+- **Solo se cierran de forma explícita:** con la X de arriba a la derecha, con sus botones (Cancelar, Guardar) o con Escape. Nunca al deslizar el drawer ni al pulsar fuera: `Drawer` va con `dismissible={false}` y `DialogContent`/`SheetContent` bloquean `onPointerDownOutside`/`onInteractOutside`.
+- **Cambios sin guardar:** `useDirtyGuard({ open, onOpenChange, isDirty?, onCancel? })` (`shared/ui/use-dirty-guard.ts`) devuelve `{ requestClose, dirtyProps, isDirty }`. La X, Cancelar y Escape llaman a `requestClose()`, que pregunta «¿Descartar cambios?» si el usuario ha tocado algo (eventos `input`/`change` sobre el cuerpo vía `dirtyProps`; `EntityPicker` emite un `input` al elegir). Cerrar desde código (`open=false` tras guardar) no pregunta.
+- **`isDirty` explícito** manda sobre la detección automática: `false` en paneles con autoguardado o de solo lectura (panel lateral de la OT, fichajes), o un valor calculado si un control no emite `input`/`change`. `ResponsiveModal`/`FormModal`, `AdaptiveDrawer` y `SidePanel` lo aceptan; `AdaptiveDrawer`/`SidePanel` conservan `onRequestClose` (confirmación propia que sustituye a la alerta, como el asistente).
+- **Contenido crudo:** con `DialogContent`/`SheetContent`/`DrawerContent` propios, pasa `onRequestClose={guard.requestClose}` y `{...guard.dirtyProps}`. En drawers los botones de cierre llevan `onClick`, no `DrawerClose` (vaul ignora los cierres de Radix con `dismissible={false}`).
+- **`closeOnOutside`** en `DialogContent`/`SheetContent`: solo para superficies de navegación (sidebar móvil), nunca para formularios.
+- **Icono de «más acciones»:** `EllipsisVertical` (⋮), no `MoreHorizontal` (D-314).
 
 Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg`. En móvil los modales son drawers inferiores. El documento no hace scroll y los drawers siguen al teclado: ver «Shell móvil y teclado» en `frontend.md`.
 
@@ -88,7 +97,7 @@ Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg
 | `<table>` nativas | 31 | `grep -rc "<table" apps/frontend/src/features` |
 | `<button>` nativos | 84 | `grep -rc "<button" apps/frontend/src/features` |
 | `text-[Npx]` | 86 | `grep -rEo "text-\[[0-9]+px\]" apps/frontend/src \| wc -l` |
-| `DialogContent` crudo en features | 11 ficheros | — |
+| `DialogContent`/`DrawerContent`/`SheetContent` crudo en features | 14 ficheros (T-0050; todos cierran sin perder datos: los formularios con `useDirtyGuard`, el resto sin campos) | `grep -rlE "<DialogContent\|<DrawerContent\|<SheetContent" apps/frontend/src/features` |
 | Estados vacíos/carga a mano | ~25 / 9 ficheros | — |
 | Ficheros >600 líneas | 9 (peor: `service-card.tsx` 1798) | — |
 

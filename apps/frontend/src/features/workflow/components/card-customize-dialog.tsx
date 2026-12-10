@@ -8,14 +8,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -27,6 +19,8 @@ import {
 } from '@/features/workflow/model/card-fields-catalog'
 import type { WorkflowCard, WorkflowCardMode, WorkflowCardPrefs } from '@/features/workflow/model/types'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
+import { AdaptiveDrawer } from '@/shared/ui/adaptive-drawer'
+import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 
 type CardCustomizeDialogProps = {
   open: boolean
@@ -63,6 +57,13 @@ function CardCustomizeDialogContent({
   const isMobile = useIsMobile()
   const [mode, setMode] = useState<WorkflowCardMode>(() => prefs?.mode ?? 'STANDARD')
   const [visibleFields, setVisibleFields] = useState<string[]>(() => visibleList(prefs, prefs?.mode ?? 'STANDARD'))
+  // Se monta al abrir: lo guardado es el punto de partida contra el que se compara.
+  const [initial] = useState(() => ({
+    mode: prefs?.mode ?? 'STANDARD',
+    fields: visibleList(prefs, prefs?.mode ?? 'STANDARD').join('|'),
+  }))
+  const isDirty = mode !== initial.mode || [...visibleFields].sort().join('|') !== [...initial.fields.split('|')].sort().join('|')
+  const guard = useDirtyGuard({ open, onOpenChange, isDirty })
 
   async function handleReset() {
     const resetPrefs = await onReset()
@@ -149,24 +150,22 @@ function CardCustomizeDialogContent({
 
   if (isMobile) {
     return (
-      <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent>
-          <DrawerHeader className="shrink-0">
-            <DrawerTitle>Modificar tarjetas</DrawerTitle>
-            <DrawerDescription>Campos visibles y densidad de las tarjetas del tablero.</DrawerDescription>
-          </DrawerHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [-webkit-overflow-scrolling:touch]">
-            {fieldsEditor}
-          </div>
-          <DrawerFooter>{footerButtons}</DrawerFooter>
-        </DrawerContent>
-      </Drawer>
+      <AdaptiveDrawer
+        open={open}
+        onOpenChange={onOpenChange}
+        isDirty={isDirty}
+        title="Modificar tarjetas"
+        description="Campos visibles y densidad de las tarjetas del tablero."
+        footer={footerButtons}
+      >
+        {fieldsEditor}
+      </AdaptiveDrawer>
     )
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-5xl overflow-hidden p-0">
+      <DialogContent onRequestClose={guard.requestClose} className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-5xl overflow-hidden p-0">
         <DialogHeader>
           <DialogTitle>Modificar tarjetas</DialogTitle>
           <DialogDescription>Campos visibles y densidad de las tarjetas del tablero.</DialogDescription>

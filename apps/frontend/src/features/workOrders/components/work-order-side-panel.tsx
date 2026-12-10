@@ -113,6 +113,7 @@ export function WorkOrderSidePanel(props: Props) {
       open={open}
       onOpenChange={onOpenChange}
       title="Orden de trabajo"
+      isDirty={false}
       initialSnap="compact"
       contentClassName="p-0"
     >

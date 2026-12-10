@@ -54,6 +54,14 @@ type EntityPickerProps<T> = {
   listFooter?: ReactNode
 }
 
+/**
+ * Elegir una opción no escribe en ningún campo: se avisa con un `input` que burbuja (también por
+ * el portal de React) para que `useDirtyGuard` del modal que lo contiene note el cambio.
+ */
+function announceChange(target: HTMLElement) {
+  target.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
 export function EntityPicker<T>({
   label,
   placeholder,
@@ -272,7 +280,8 @@ export function EntityPicker<T>({
                   'flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-accent',
                   !value && 'bg-accent/60',
                 )}
-                onClick={() => {
+                onClick={(event) => {
+                  announceChange(event.currentTarget)
                   onSelect(null)
                   onClear?.()
                   setOpen(false)
@@ -301,7 +310,8 @@ export function EntityPicker<T>({
                         'flex min-h-[52px] w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-accent',
                         isSelected && 'bg-accent/60',
                       )}
-                      onClick={() => {
+                      onClick={(event) => {
+                        announceChange(event.currentTarget)
                         if (itemId === pendingId) {
                           setPendingId(null)
                           setOpen(false)

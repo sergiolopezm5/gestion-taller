@@ -2,11 +2,17 @@ import * as React from 'react'
 import { Drawer as DrawerPrimitive } from 'vaul'
 import { cn } from '@/lib/utils'
 
+/**
+ * `dismissible={false}` por defecto: ni deslizar hacia abajo ni pulsar el overlay cierran. Vaul
+ * ignora además todo cierre que venga de Radix (Escape, `DrawerClose`), así que se cierra
+ * controlando `open`: la X y «Cancelar» llaman a `onClick → requestClose`.
+ */
 const Drawer = ({
   shouldScaleBackground = true,
+  dismissible = false,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
-  <DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} {...props} />
+  <DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} dismissible={dismissible} {...props} />
 )
 Drawer.displayName = 'Drawer'
 
@@ -27,10 +33,15 @@ const DrawerOverlay = React.forwardRef<
 ))
 DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName
 
-const DrawerContent = React.forwardRef<
-  React.ElementRef<typeof DrawerPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+type DrawerContentProps = React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content> & {
+  /** Escape llama aquí (vaul no cierra con `dismissible={false}`). */
+  onRequestClose?: () => void
+  /** Asa de arrastre. Sin snap points no hace nada: ocúltala. */
+  showHandle?: boolean
+}
+
+const DrawerContent = React.forwardRef<React.ElementRef<typeof DrawerPrimitive.Content>, DrawerContentProps>(
+  ({ className, children, onRequestClose, showHandle = true, onEscapeKeyDown, ...props }, ref) => (
   <DrawerPortal>
     <DrawerOverlay />
     <DrawerPrimitive.Content
@@ -39,13 +50,23 @@ const DrawerContent = React.forwardRef<
         'fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[calc(100dvh-var(--safe-area-top))] flex-col overflow-hidden rounded-t-surface border bg-background shadow-card',
         className,
       )}
+      onEscapeKeyDown={(event) => {
+        onEscapeKeyDown?.(event)
+        if (onRequestClose && !event.defaultPrevented) {
+          event.preventDefault()
+          onRequestClose()
+        }
+      }}
       {...props}
     >
-      <DrawerPrimitive.Handle className="mx-auto mb-1 mt-2 h-1.5 w-12 shrink-0 rounded-full bg-muted-foreground/25" />
+      {showHandle ? (
+        <DrawerPrimitive.Handle className="mx-auto mb-1 mt-2 h-1.5 w-12 shrink-0 rounded-full bg-muted-foreground/25" />
+      ) : null}
       {children}
     </DrawerPrimitive.Content>
   </DrawerPortal>
-))
+  ),
+)
 DrawerContent.displayName = 'DrawerContent'
 
 const DrawerHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

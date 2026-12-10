@@ -1,4 +1,4 @@
-import { CarFront, ChevronDown, ChevronLeft, ChevronUp, Info, KeyRound, Lock, MoreHorizontal, PackagePlus, Receipt, Trash2 } from 'lucide-react'
+import { CarFront, ChevronDown, ChevronLeft, ChevronUp, Info, KeyRound, Lock, EllipsisVertical, PackagePlus, Receipt, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { AssistantOrderButton } from '@/features/assistant/components/assistant-mic-button'
@@ -197,7 +197,7 @@ export function WorkOrderDetailHeader({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="icon" disabled={isDeleting} className="bg-background" aria-label="Más acciones">
-                <MoreHorizontal className="h-4 w-4" />
+                <EllipsisVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">

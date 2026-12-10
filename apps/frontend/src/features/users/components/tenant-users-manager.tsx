@@ -41,6 +41,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/ui/states";
+import { useDirtyGuard } from "@/shared/ui/use-dirty-guard";
 import { Switch } from "@/components/ui/switch";
 import { WeeklyScheduleEditor } from "@/features/planning/components/weekly-schedule-editor";
 import { normalizeWeeklySchedule, validateWeeklySchedule } from "@/features/planning/lib/weekly-schedule";
@@ -204,6 +205,19 @@ export function TenantUsersManager() {
     createUserMutation.reset();
     updateUserMutation.reset();
   };
+
+  const handleDialogOpenChange = (open: boolean) => {
+    setIsDialogOpen(open);
+    if (!open) {
+      setEditingUser(null);
+      resetFormState();
+      if (requested) clear();
+    }
+  };
+  const formGuard = useDirtyGuard({
+    open: isDialogOpen || requested,
+    onOpenChange: handleDialogOpenChange,
+  });
 
   const openCreateDialog = () => {
     setEditingUser(null);
@@ -430,18 +444,12 @@ export function TenantUsersManager() {
         )
       ) : null}
 
-      <Dialog
-        open={isDialogOpen || requested}
-        onOpenChange={(open) => {
-          setIsDialogOpen(open);
-          if (!open) {
-            setEditingUser(null);
-            resetFormState();
-            if (requested) clear();
-          }
-        }}
-      >
-        <DialogContent className="max-w-3xl">
+      <Dialog open={isDialogOpen || requested} onOpenChange={handleDialogOpenChange}>
+        <DialogContent
+          {...formGuard.dirtyProps}
+          onRequestClose={formGuard.requestClose}
+          className="max-w-3xl"
+        >
           <DialogHeader>
             <DialogTitle>{formTitle}</DialogTitle>
             <DialogDescription>{formDescription}</DialogDescription>
@@ -667,12 +675,7 @@ export function TenantUsersManager() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  setIsDialogOpen(false);
-                  setEditingUser(null);
-                  resetFormState();
-                  if (requested) clear();
-                }}
+                onClick={formGuard.requestClose}
               >
                 Cancelar
               </Button>

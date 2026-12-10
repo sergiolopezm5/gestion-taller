@@ -19,6 +19,7 @@ import {
   type WorkOrderDeletionImpact,
 } from '@/features/maintenance/model/types'
 import { getErrorMessage } from '@/shared/api/http-client'
+import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 import { cn } from '@/lib/utils'
 
 type DocumentsChoice = 'delete' | 'keep'
@@ -36,15 +37,16 @@ export function ForceDeleteWorkOrderDialog({
   onOpenChange: (open: boolean) => void
   onDeleted: () => Promise<void> | void
 }) {
+  const guard = useDirtyGuard({ open: Boolean(impact), onOpenChange })
   return (
     <Dialog open={Boolean(impact)} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg p-0">
+      <DialogContent {...guard.dirtyProps} onRequestClose={guard.requestClose} className="max-w-lg p-0">
         {impact ? (
           // Se monta de nuevo con cada orden: el formulario empieza limpio.
           <ForceDeleteForm
             key={impact.id}
             impact={impact}
-            onCancel={() => onOpenChange(false)}
+            onCancel={() => void guard.requestClose()}
             onDeleted={onDeleted}
           />
         ) : null}

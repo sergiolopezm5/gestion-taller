@@ -16,6 +16,7 @@ import { isVisitDayOnly, newVisit, validateVisits, visitFromSlot, visitStartIso,
 import type { WorkSlot } from '@/features/planning/model/types'
 import { getErrorMessage } from '@/shared/api/http-client'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 
 export type SlotPlannerTarget =
   | {
@@ -45,9 +46,14 @@ export function SlotPlannerDialog({
   /** Tras guardar (al cerrar). */
   onSaved?: () => void
 }) {
+  const guard = useDirtyGuard({ open: Boolean(target), onOpenChange })
   return (
     <Dialog open={Boolean(target)} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-5xl overflow-y-auto p-0">
+      <DialogContent
+        {...guard.dirtyProps}
+        onRequestClose={guard.requestClose}
+        className="max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-5xl overflow-y-auto p-0"
+      >
         {target ? (
           <SlotPlannerForm
             key={target.mode === 'edit' ? target.slot.id : 'new'}

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatDurationShort } from '@/shared/lib/date-time'
+import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 import { cn } from '@/lib/utils'
 
 export type ReserveTimeRequest = {
@@ -31,10 +32,14 @@ export function ReserveTimeDialog({
   /** Minutos totales de la visita (lo conocido + lo elegido). */
   onConfirm: (totalMinutes: number) => void
 }) {
+  const guard = useDirtyGuard({
+    open: Boolean(request),
+    onOpenChange: (open) => (!open ? onCancel() : undefined),
+  })
   return (
     <Dialog open={Boolean(request)} onOpenChange={(open) => (!open ? onCancel() : undefined)}>
-      <DialogContent className="max-w-md p-0">
-        {request ? <ReserveTimeForm key={request.context + request.missing.join()} request={request} busy={busy} onCancel={onCancel} onConfirm={onConfirm} /> : null}
+      <DialogContent {...guard.dirtyProps} onRequestClose={guard.requestClose} className="max-w-md p-0">
+        {request ? <ReserveTimeForm key={request.context + request.missing.join()} request={request} busy={busy} onCancel={() => void guard.requestClose()} onConfirm={onConfirm} /> : null}
       </DialogContent>
     </Dialog>
   )

@@ -9,7 +9,7 @@ import {
   type Column,
   type SortingState,
 } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Lock, MoreHorizontal, Search, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Lock, EllipsisVertical, Search, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -168,7 +168,7 @@ export function DocumentsWorkOrdersList({
             onClick={(event) => event.stopPropagation()}
             className="h-11 w-11 lg:h-[30px] lg:w-[30px]"
           >
-            <MoreHorizontal className="h-4 w-4" />
+            <EllipsisVertical className="h-4 w-4" />
             <span className="sr-only">Acciones de la orden</span>
           </Button>
         </DropdownMenuTrigger>

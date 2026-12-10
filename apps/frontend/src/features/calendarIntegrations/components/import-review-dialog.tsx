@@ -30,6 +30,7 @@ import type {
 } from '@/features/calendarIntegrations/model/types'
 import { invalidatePlanning, useCapacityResources } from '@/features/planning/hooks/use-planning'
 import { getErrorMessage } from '@/shared/api/http-client'
+import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 import { queryClient } from '@/shared/api/query-client'
 import { cn } from '@/lib/utils'
 
@@ -161,9 +162,19 @@ export function ImportReviewDialog({
     { value: 'IMPORTED', label: 'Ya en la agenda', count: counts.imported },
   ]
 
+  const guard = useDirtyGuard({
+    open,
+    onOpenChange: (next) => !isImporting && onOpenChange(next),
+    isDirty: result || isImporting ? false : undefined,
+  })
+
   return (
     <Dialog open={open} onOpenChange={(next) => !isImporting && onOpenChange(next)}>
-      <DialogContent className="flex h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden p-0">
+      <DialogContent
+        {...guard.dirtyProps}
+        onRequestClose={guard.requestClose}
+        className="flex h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden p-0"
+      >
         {result ? (
           <ImportResultView
             result={result}

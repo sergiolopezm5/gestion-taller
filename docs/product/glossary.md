@@ -6,14 +6,16 @@
 | OT (orden de trabajo) | `WorkOrder` | `internalNumber` único por tenant |
 | OT abierta | `OPEN_WORK_ORDER_WHERE` | No facturada y no anulada; terminada o entregada, con aviso (`architecture/backend.md`) |
 | Trabajo / servicio | `WorkOrderService` | Desde `ServiceTemplate` o libre |
-| Mano de obra | `WorkOrderServiceLabor` | Asignada a mecánico |
+| Servicio principal | `WorkOrderService.isDefault` | Uno por OT (índice único parcial); nombre opcional (`''`). Destino por defecto de M.O., material y fichajes; no se borra. Si está vacío, una plantilla o un servicio nuevo lo rellenan (D-312) |
+| General de la OT | `serviceId = null` en `WorkOrderServiceLabor` / `WorkOrderPart` | Solo con 2 o más servicios: líneas sin servicio. Sus fichajes van al principal, ligados a la M.O. (D-337). Con 1 servicio no existe: todo va al principal |
+| Mano de obra | `WorkOrderServiceLabor` | Asignada a mecánico; nace como «Mano de obra» (D-344), editable; es tiempo apuntado y necesita tiempo (D-345) |
 | Visita / hueco planificado | `WorkSlot` | Tiempo de un trabajo en el calendario |
 | Elevador / foso | `Bay` (`BayType`) | Recurso de capacidad |
 | Cita | `Appointment` + `AppointmentJob` | La recepción la convierte en OT |
 | Cita de día sin hora | `Appointment`/`WorkSlot` con `scheduledDate` y `timing = DAY_ONLY` | Día fijo, sin hora: cuenta en la carga del día y sale en la franja «Día» del calendario. No es «sin organizar» (backlog, sin día). ADR 0007 |
 | Visita sin organizar (backlog) | `WorkSlot` `UNSCHEDULED`, `timing = UNSCHEDULED` | Sin día ni hora; panel «Por organizar» |
 | Evento de agenda | `AgendaEvent` | Ausencias, cursos, cierres… |
-| Fichaje | `TimeEntry` | Sobre OT/servicio/MO/slot |
+| Fichaje | `TimeEntry` | Sobre OT/servicio/MO/slot; siempre en un servicio (el principal si no se indica) |
 | Pieza de la OT | `WorkOrderPart` | Puede ser placeholder (sin material) |
 | Material / neumático | `Material`, `InventoryItem` (`InventoryItemType`) | Stock en `InventoryMovement` |
 | Solicitud de compra | `PurchaseRequest` | → pedido |

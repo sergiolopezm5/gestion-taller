@@ -14,6 +14,8 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-10 · T-0052 · F-WO · Cabecera de la OT más compacta en móvil y escritorio, con los datos clave a la vista y «Más información» para ver las fichas completas. Facturar y Asistente pasan al menú ⋮ y la flecha de volver al menú superior. El nivel de combustible se marca en amarillo.
 - 2026-12-10 · T-0053 · F-SIGN · La firma pendiente ocupa una sola línea y se despliega al pulsarla. Las fichas de la OT avisan en amarillo de los datos que faltan (cliente, teléfono, vehículo, marca, modelo, VIN, km y firma) y se pueden plegar. La cabecera compacta aprovecha mejor el espacio: cliente y vehículo en la misma línea en escritorio y los tags junto a la fecha de entrega, del mismo tamaño que el resto de botones.
 
+- 2026-12-11 · T-0054 · F-SRV · Cada OT tiene un servicio principal donde va todo por defecto: ya no hace falta elegir servicio para apuntar mano de obra, material o fichajes. Con varios servicios se pueden apuntar líneas generales de la OT. La mano de obra nueva se llama «Mano de obra» (se puede renombrar), necesita tiempo para guardarse y se puede eliminar también desde el móvil.
+
 ### Correcciones
 - 2026-12-10 · T-0051 · F-WO · Una OT facturada queda totalmente bloqueada (también inspecciones, fichajes, estantería y visitas). Al facturar se avisa de los fichajes en marcha y se cierran automáticamente.
 - 2026-12-10 · T-0049 · F-WO · Móvil: la barra superior y la inferior ya no desaparecen ni dejan huecos al escribir o desplazarse, el final de las pantallas ya no queda tapado y los formularios en panel se quedan pegados al teclado.

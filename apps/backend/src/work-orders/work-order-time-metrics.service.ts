@@ -71,9 +71,19 @@ export class WorkOrderTimeMetricsService {
     }
 
     const workOrderMetrics = {
+      // Cada servicio aporta lo mayor entre su estimación y la de sus M.O.: la M.O. que va por
+      // defecto al principal (D-312) no tiene que perderse de la estimación de la OT. La M.O. de
+      // «General de la OT» cuenta solo aquí.
       estimatedMinutes:
-        services.reduce((sum, service) => sum + service.estimatedMinutes, 0) +
-        (laborTotals.get(null)?.estimatedMinutes ?? 0),
+        services.reduce(
+          (sum, service) =>
+            sum +
+            Math.max(
+              service.estimatedMinutes,
+              laborTotals.get(service.id)?.estimatedMinutes ?? 0,
+            ),
+          0,
+        ) + (laborTotals.get(null)?.estimatedMinutes ?? 0),
       billedMinutes: Array.from(laborTotals.values()).reduce(
         (sum, item) => sum + item.billedMinutes,
         0,

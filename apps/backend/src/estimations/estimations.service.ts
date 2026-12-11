@@ -292,6 +292,8 @@ export class EstimationsService {
       where: TenantPrisma.where(tenantId, {
         workedMinutes: { gt: 0 },
         updatedAt: { gte: since },
+        // El principal sin nombre ni plantilla lleva el tiempo de toda la OT: no es un caso comparable.
+        NOT: { name: '', serviceTemplateId: null },
         OR: [
           { status: 'DONE' },
           { workOrder: { status: { in: [WorkOrderStatus.DONE, WorkOrderStatus.DELIVERED] } } },

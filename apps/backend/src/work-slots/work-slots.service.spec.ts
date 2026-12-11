@@ -321,6 +321,53 @@ describe('WorkSlotsService', () => {
       expect(timeMetrics.recalculateForWorkOrder).toHaveBeenCalledWith('t1', 'wo-2', db, expect.any(Date));
     });
 
+    describe('servicio del fichaje al empezar (T-0054)', () => {
+      const slot = {
+        id: 's1',
+        workOrderId: 'wo-1',
+        mechanicId: 'u1',
+        status: WorkSlotStatus.PLANNED,
+        startAt: new Date('2026-11-16T08:00:00Z'),
+        startedAt: null,
+        durationMinutes: 60,
+        workOrder: { id: 'wo-1', status: WorkOrderStatus.IN_PROGRESS, invoicedAt: null },
+      };
+
+      function arrange(visitService: { id: string } | null) {
+        const ctx = setup();
+        withTx(ctx.db);
+        ctx.db.workSlot.findFirst.mockResolvedValue(slot);
+        ctx.db.workOrderService = {
+          findFirst: jest.fn((args: any) => {
+            if (args.where.workSlotId) return Promise.resolve(visitService);
+            return Promise.resolve(args.where.isDefault ? { id: 'srv-main' } : { id: 'srv-first' });
+          }),
+        };
+        ctx.db.workOrder = { findFirst: jest.fn().mockResolvedValue({ status: WorkOrderStatus.IN_PROGRESS }) };
+        jest.spyOn(ctx.service, 'get').mockResolvedValue({} as any);
+        return ctx;
+      }
+
+      it('visita sin servicio ligado -> el principal de la OT (no el primero por position)', async () => {
+        const { service, db } = arrange(null);
+        await service.startSlot('t1', 's1', { userId: 'u1', role: 'MECHANIC' });
+        expect(db.timeEntry.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({ tenantId: 't1', workOrderServiceId: 'srv-main', workSlotId: 's1' }),
+        });
+        for (const [args] of db.workOrderService.findFirst.mock.calls) {
+          expect(args.where.tenantId).toBe('t1');
+        }
+      });
+
+      it('visita con servicio ligado -> ese servicio', async () => {
+        const { service, db } = arrange({ id: 'srv-visit' });
+        await service.startSlot('t1', 's1', { userId: 'u1', role: 'MECHANIC' });
+        expect(db.timeEntry.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({ workOrderServiceId: 'srv-visit' }),
+        });
+      });
+    });
+
     it('does not start a slot of an invoiced work order (T-0051)', async () => {
       const { service, db, timeMetrics } = setup();
       withTx(db);

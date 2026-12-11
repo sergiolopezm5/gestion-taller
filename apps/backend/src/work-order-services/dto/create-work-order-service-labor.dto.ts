@@ -4,7 +4,6 @@ import {
   IsArray,
   IsEnum,
   IsInt,
-  IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
@@ -23,9 +22,10 @@ function transformDecimalInput(value: unknown) {
 }
 
 export class CreateWorkOrderServiceLaborDto {
+  /** Opcional: la M.O. es tiempo apuntado y puede no tener nombre (se guarda `''`). */
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  name: string;
+  name?: string;
 
   @IsOptional()
   @IsString()

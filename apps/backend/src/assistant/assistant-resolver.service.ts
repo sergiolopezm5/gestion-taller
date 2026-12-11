@@ -75,6 +75,8 @@ export interface ClockStartHints {
 interface ServiceCandidate {
   id: string;
   name: string;
+  /** Servicio principal de la OT (D-312). */
+  isDefault?: boolean;
   labors: {
     id: string;
     name: string;
@@ -87,6 +89,8 @@ interface ServiceCandidate {
 interface JobCandidate {
   id: string;
   name: string;
+  /** Servicio principal de la OT (D-312): destino por defecto cuando no hay pista. */
+  isDefault?: boolean;
   status?: WorkOrderServiceStatus;
   serviceTemplateId?: string | null;
 }
@@ -183,7 +187,6 @@ const JOB_MATCH_THRESHOLD = 0.3;
 const MAX_MATERIAL_CANDIDATES = 200;
 const MAX_MATERIAL_OPTIONS = 5;
 const MAX_TEMPLATES = 500;
-const DEFAULT_LABOR_NAME = 'Mano de obra';
 /** Valor del PATCH `serviceId` que deja el material sin trabajo. */
 const NO_SERVICE_ID = 'none';
 const NOTES_MAX = 300;
@@ -256,6 +259,12 @@ function rateString(value: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/** El servicio principal puede no tener nombre (D-312): en dudas y resúmenes se nombra así. */
+const DEFAULT_SERVICE_LABEL = 'Servicio principal';
+function jobLabel(name: string) {
+  return name.trim() || DEFAULT_SERVICE_LABEL;
 }
 
 function isClosedJob(service: { status?: WorkOrderServiceStatus }): boolean {
@@ -505,7 +514,7 @@ export class AssistantResolverService {
     if (job.error) return blocked(job.error, resolved);
     if (job.service) {
       resolved.workOrderServiceId = job.service.id;
-      resolved.workOrderServiceName = job.service.name;
+      resolved.workOrderServiceName = jobLabel(job.service.name);
     }
     if (job.labor) {
       resolved.workOrderServiceLaborId = job.labor.id;
@@ -602,7 +611,13 @@ export class AssistantResolverService {
     const rows: JobCandidate[] = await this.prisma.workOrderService.findMany({
       where: TenantPrisma.where(tenantId, { workOrderId }),
       orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-      select: { id: true, name: true, status: true, serviceTemplateId: true },
+      select: {
+        id: true,
+        name: true,
+        isDefault: true,
+        status: true,
+        serviceTemplateId: true,
+      },
     });
     const rank = (s: JobCandidate) => (isClosedJob(s) ? 1 : 0);
     return [...rows].sort((x, y) => rank(x) - rank(y));
@@ -665,7 +680,7 @@ export class AssistantResolverService {
   private jobOptions(services: JobCandidate[]) {
     return services
       .slice(0, MAX_OPTIONS)
-      .map((s) => ({ id: s.id, label: s.name }));
+      .map((s) => ({ id: s.id, label: jobLabel(s.name) }));
   }
 
   /**
@@ -676,6 +691,11 @@ export class AssistantResolverService {
     const active = services.filter((s) => !isClosedJob(s));
     const pool = active.length > 0 ? active : services;
     return pool.length === 1 ? pool[0] : undefined;
+  }
+
+  /** Servicio principal de la OT, esté abierto o cerrado (el aviso de cerrado ya lo cubre `jobWarning`). */
+  private defaultJob(services: JobCandidate[]): JobCandidate | undefined {
+    return services.find((s) => s.isDefault);
   }
 
   private status(doubts: AssistantDoubt[]): 'READY' | 'NEEDS_INPUT' {
@@ -717,14 +737,14 @@ export class AssistantResolverService {
           'El trabajo indicado no pertenece a esta OT',
         );
       resolved.serviceId = service.id;
-      resolved.serviceName = service.name;
+      resolved.serviceName = jobLabel(service.name);
     } else if (overrides.newServiceName) {
       newServiceName = overrides.newServiceName.trim();
     } else if (hint) {
       const match = this.matchJobs(services, hint);
       if (match.kind === 'one') {
         resolved.serviceId = match.service.id;
-        resolved.serviceName = match.service.name;
+        resolved.serviceName = jobLabel(match.service.name);
       } else if (match.kind === 'many') {
         doubts.push({
           field: 'serviceId',
@@ -735,10 +755,11 @@ export class AssistantResolverService {
         newServiceName = hint;
       }
     } else {
-      const only = this.onlyJob(services);
+      // Sin pista: el servicio principal; solo si no hay ninguno marcado se cae al único o se pregunta.
+      const only = this.defaultJob(services) ?? this.onlyJob(services);
       if (only) {
         resolved.serviceId = only.id;
-        resolved.serviceName = only.name;
+        resolved.serviceName = jobLabel(only.name);
       } else {
         doubts.push({
           field: 'serviceId',
@@ -764,7 +785,8 @@ export class AssistantResolverService {
       if (template) resolved.serviceTemplateId = template.id;
     }
 
-    resolved.name = hint ?? newServiceName ?? DEFAULT_LABOR_NAME;
+    // Sin nombre dictado va vacío y el backend guarda «Mano de obra» (DEFAULT_LABOR_NAME).
+    resolved.name = hint ?? newServiceName ?? '';
     const minutes = overrides.minutes ?? input.minutes ?? null;
     if (minutes === null) doubts.push({ field: 'minutes', kind: 'MISSING' });
     else resolved.minutes = minutes;
@@ -940,6 +962,7 @@ export class AssistantResolverService {
           kind: 'MULTIPLE',
           options: [...this.jobOptions(match.services), NO_SERVICE_OPTION],
         });
+      else if (this.defaultJob(services)) service = this.defaultJob(services);
       else if (this.onlyJob(services)) service = this.onlyJob(services);
       else if (services.length > 1)
         doubts.push({
@@ -953,7 +976,7 @@ export class AssistantResolverService {
     if (woWarning) warnings.push(woWarning);
     if (service) {
       resolved.serviceId = service.id;
-      resolved.serviceName = service.name;
+      resolved.serviceName = jobLabel(service.name);
       const warning = jobWarning(service);
       if (warning) warnings.push(warning);
     }
@@ -1457,6 +1480,7 @@ export class AssistantResolverService {
       select: {
         id: true,
         name: true,
+        isDefault: true,
         labors: {
           where: {
             tenantId,
@@ -1563,6 +1587,9 @@ export class AssistantResolverService {
       return { service: mine[0].service, labor: mine[0].labor, doubts: [] };
     if (candidates.length === 1)
       return this.withLaborOf(candidates[0], mineOf(candidates[0]));
+    // Sin pista y sin una M.O. propia única: el servicio principal, si sigue abierto.
+    const principal = jobHint ? undefined : candidates.find((s) => s.isDefault);
+    if (principal) return this.withLaborOf(principal, mineOf(principal));
     return {
       doubts: [
         {
@@ -1570,7 +1597,7 @@ export class AssistantResolverService {
           kind: 'MULTIPLE',
           options: candidates
             .slice(0, MAX_OPTIONS)
-            .map((s) => ({ id: s.id, label: s.name })),
+            .map((s) => ({ id: s.id, label: jobLabel(s.name) })),
         },
       ],
     };

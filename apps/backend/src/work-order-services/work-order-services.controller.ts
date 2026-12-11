@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { ApplyServiceTemplateDto } from './dto/apply-service-template.dto';
 import { CreateWorkOrderServiceLaborDto } from './dto/create-work-order-service-labor.dto';
+import { DeleteWorkOrderServiceQueryDto } from './dto/delete-work-order-service-query.dto';
 import { CreateWorkOrderServiceDto } from './dto/create-work-order-service.dto';
 import { UpdateWorkOrderServiceLaborDto } from './dto/update-work-order-service-labor.dto';
 import { UpdateWorkOrderServiceDto } from './dto/update-work-order-service.dto';
@@ -90,8 +92,15 @@ export class WorkOrderServicesController {
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
     @Param('serviceId') serviceId: string,
+    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    query: DeleteWorkOrderServiceQueryDto,
   ) {
-    return this.workOrderServicesService.deleteService(tenantId, workOrderId, serviceId);
+    return this.workOrderServicesService.deleteService(
+      tenantId,
+      workOrderId,
+      serviceId,
+      query.moveLinesTo,
+    );
   }
 
   @Post(':serviceId/save-as-template')

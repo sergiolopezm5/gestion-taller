@@ -1224,7 +1224,11 @@ model WorkOrderService {
   id                String                 @id @default(uuid())
   tenantId          String
   workOrderId       String
+  /// Vacío en el servicio principal si no se le ha dado nombre.
   name              String
+  /// Servicio principal de la OT: recibe por defecto M.O., material y fichajes. Exactamente uno por OT
+  /// (índice único parcial en BD: no lo describe Prisma, igual que los de Material).
+  isDefault         Boolean                @default(false)
   description       String?
   note              String?
   status            WorkOrderServiceStatus @default(DRAFT)

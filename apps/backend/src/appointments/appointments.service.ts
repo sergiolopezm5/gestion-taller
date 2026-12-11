@@ -559,11 +559,15 @@ export class AppointmentsService {
                 workSlotId: null as string | null,
               },
             ];
+        // El primer trabajo (menor posición) es el servicio principal de la OT.
+        const principalPosition = Math.min(...jobs.map((job) => job.position));
+        const principalIndex = jobs.findIndex((job) => job.position === principalPosition);
         await tx.workOrderService.createMany({
-          data: jobs.map((job) =>
+          data: jobs.map((job, index) =>
             TenantPrisma.createData(tenantId, {
               workOrderId,
               name: job.name,
+              isDefault: index === principalIndex,
               description: job.description?.trim() || null,
               note: null,
               status: 'DRAFT',

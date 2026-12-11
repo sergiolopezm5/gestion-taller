@@ -31,6 +31,7 @@ function setup(currentMechanic: string | null = null) {
     },
     workOrderService: {
       findFirst: jest.fn().mockResolvedValue({ id: 'srv-1' }),
+      count: jest.fn().mockResolvedValue(1),
     },
     user: { findFirst: jest.fn().mockResolvedValue({ id: 'x' }) },
     workOrderServiceLabor: {

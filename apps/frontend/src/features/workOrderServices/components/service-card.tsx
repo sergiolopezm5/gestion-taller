@@ -74,6 +74,7 @@ import { numberInputNoSpinnerClassName } from "@/shared/lib/input-styles";
 import { useAppAlert } from "@/shared/ui/use-app-alert";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/shared/hooks/use-is-mobile";
+import { DEFAULT_LABOR_NAME } from "@/features/workOrderServices/lib/labor-defaults";
 import {
   calculateDiscountAmountFromPercent,
   calculateGrossFromNet,
@@ -244,6 +245,13 @@ export function ServiceCard({
   const [noteOpen, setNoteOpen] = useState(Boolean(service.note));
   const [noteDraft, setNoteDraft] = useState(service.note ?? "");
   const [draftLabors, setDraftLabors] = useState<LaborDraft[]>([]);
+  // Último estado de las líneas nuevas de M.O. y las que se están guardando: una línea se guarda una
+  // sola vez aunque se confirme el nombre y el tiempo seguidos (T-0054).
+  const draftLaborsRef = useRef<LaborDraft[]>(draftLabors);
+  draftLaborsRef.current = draftLabors;
+  const committingLaborDraftIds = useRef(new Set<string>());
+  // Sube al rechazar un tiempo vacío en una línea guardada: remonta el campo con su valor.
+  const [laborTimeResets, setLaborTimeResets] = useState(0);
   const [draftParts, setDraftParts] = useState<PartDraft[]>([]);
   const [isStartTimerOpen, setIsStartTimerOpen] = useState(false);
   const [pendingFocusLaborDraftId, setPendingFocusLaborDraftId] = useState<
@@ -637,8 +645,9 @@ export function ServiceCard({
           calculateDiscountAmountFromPercent(base, labor.discountPercent),
       };
     });
+    // Una línea nueva cuenta en los totales cuando tiene tiempo (entonces se guarda).
     const draftLines = draftLabors
-      .filter((draft) => draft.name.trim())
+      .filter((draft) => Number(draft.billedMinutes) > 0)
       .map((draft) => {
         const base =
           (toFiniteNumber(draft.billedMinutes) / 60) *
@@ -700,7 +709,7 @@ export function ServiceCard({
       ...prev,
       {
         id: draftId,
-        name: service.name,
+        name: DEFAULT_LABOR_NAME,
         tagsText: "",
         tagColors: {},
         status: "PENDING",
@@ -712,21 +721,54 @@ export function ServiceCard({
     setPendingFocusLaborDraftId(draftId);
   }
 
+  /**
+   * Guarda una línea nueva de M.O. al confirmar su nombre o su tiempo, siempre que tenga tiempo.
+   * Sin nombre se guarda como «Mano de obra». Lo que se escriba en la línea mientras se guarda se
+   * aplica después, para no perderlo.
+   */
   async function commitLaborDraft(draftId: string) {
-    const draft = draftLabors.find((item) => item.id === draftId);
+    if (committingLaborDraftIds.current.has(draftId)) return;
+    const draft = draftLaborsRef.current.find((item) => item.id === draftId);
     if (!draft) return;
-    if (!draft.name.trim()) return;
+    // Sin tiempo la M.O. no sirve: la línea sigue como borrador hasta que lo tenga (T-0054).
+    if (!(Number(draft.billedMinutes) > 0)) return;
 
-    await laborCreateMutation.mutateAsync({
-      name: draft.name.trim(),
-      tagsText: draft.tagsText,
-      tagColors: draft.tagColors,
-      status: draft.status,
-      billedMinutes: draft.billedMinutes,
-      rateSnapshot: draft.rateSnapshot,
-      discountPercent: draft.discountPercent,
-    });
-    setDraftLabors((prev) => prev.filter((item) => item.id !== draftId));
+    committingLaborDraftIds.current.add(draftId);
+    try {
+      const sent = {
+        name: draft.name.trim() || DEFAULT_LABOR_NAME,
+        billedMinutes: draft.billedMinutes,
+        rateSnapshot: draft.rateSnapshot,
+        discountPercent: draft.discountPercent,
+      };
+      const created = await laborCreateMutation.mutateAsync({
+        ...sent,
+        tagsText: draft.tagsText,
+        tagColors: draft.tagColors,
+        status: draft.status,
+      });
+
+      const latest = draftLaborsRef.current.find((item) => item.id === draftId);
+      if (latest && created?.id) {
+        const payload: UpdateWorkOrderServiceLaborDto = {};
+        const latestName = latest.name.trim() || DEFAULT_LABOR_NAME;
+        if (latestName !== sent.name) payload.name = latestName;
+        if (latest.billedMinutes !== sent.billedMinutes)
+          payload.billedMinutes = latest.billedMinutes
+            ? Number(latest.billedMinutes)
+            : null;
+        if (latest.rateSnapshot !== sent.rateSnapshot)
+          payload.rateSnapshot = latest.rateSnapshot || null;
+        if (latest.discountPercent !== sent.discountPercent)
+          payload.discountPercent = latest.discountPercent || null;
+        if (Object.keys(payload).length > 0) {
+          await laborPatchMutation.mutateAsync({ laborId: created.id, payload });
+        }
+      }
+      setDraftLabors((prev) => prev.filter((item) => item.id !== draftId));
+    } finally {
+      committingLaborDraftIds.current.delete(draftId);
+    }
   }
 
   function addPartDraft() {
@@ -795,10 +837,16 @@ export function ServiceCard({
           }}
         />,
         <DurationInput
-          key="hours"
+          key={`hours-${laborTimeResets}`}
           variant="table-clock"
           value={labor.billedMinutes}
           onCommit={(billedMinutes) => {
+            // Una M.O. guardada no se queda sin tiempo: se vuelve al valor anterior (T-0054).
+            if (!(Number(billedMinutes) > 0)) {
+              setLaborTimeResets((count) => count + 1);
+              return;
+            }
+            if (billedMinutes === labor.billedMinutes) return;
             laborPatchMutation.mutate({
               laborId: labor.id,
               payload: {
@@ -878,7 +926,7 @@ export function ServiceCard({
           key="name"
           value={draft.name}
           className={textCellClassName()}
-          placeholder="Enter labor..."
+          placeholder={DEFAULT_LABOR_NAME}
           autoFocus={pendingFocusLaborDraftId === draft.id}
           selectOnFocus={pendingFocusLaborDraftId === draft.id}
           clearOnFirstInputFromSelectedValue={
@@ -897,15 +945,24 @@ export function ServiceCard({
           key="hours"
           variant="table-clock"
           value={draft.billedMinutes}
-          onChange={(minutes) =>
+          label={Number(draft.billedMinutes) > 0 ? "Tiempo facturado" : "Falta el tiempo"}
+          className={cn(
+            !(Number(draft.billedMinutes) > 0) &&
+              "rounded-md ring-1 ring-warning",
+          )}
+          onChange={(minutes) => {
+            const billedMinutes = minutes === null ? "" : String(minutes);
+            // Al instante en el ref: el guardado que llegue justo después ya lo ve.
+            draftLaborsRef.current = draftLaborsRef.current.map((item) =>
+              item.id === draft.id ? { ...item, billedMinutes } : item,
+            );
             setDraftLabors((prev) =>
               prev.map((item) =>
-                item.id === draft.id
-                  ? { ...item, billedMinutes: minutes === null ? "" : String(minutes) }
-                  : item,
+                item.id === draft.id ? { ...item, billedMinutes } : item,
               ),
-            )
-          }
+            );
+          }}
+          onCommit={() => void commitLaborDraft(draft.id)}
         />,
         <input
           key="rate"

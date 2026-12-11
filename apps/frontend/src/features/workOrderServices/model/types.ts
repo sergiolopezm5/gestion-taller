@@ -7,7 +7,10 @@ export type WorkOrderService = {
   id: string
   tenantId: string
   workOrderId: string
+  /** Vacío en el servicio principal si no se le ha puesto nombre. */
   name: string
+  /** Servicio principal de la OT (D-312): uno por OT, no se borra. */
+  isDefault: boolean
   description: string | null
   note: string | null
   status: WorkOrderServiceStatus

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { AppAlertProvider } from '@/shared/ui/app-alert-provider'
@@ -133,5 +133,93 @@ describe('ServiceCard', () => {
     for (const name of names) {
       expect(name).not.toMatch(/Añadir|Eliminar|Reordenar|Acciones|Estado|Quitar|Iniciar|Editar/)
     }
+  })
+})
+
+describe('ServiceCard · líneas de M.O. (T-0054)', () => {
+  async function setup() {
+    const api = await import('@/features/workOrderServices/api/work-order-services-api')
+    vi.mocked(api.createWorkOrderServiceLaborRequest).mockReset()
+    vi.mocked(api.updateWorkOrderServiceLaborRequest).mockReset()
+    vi.mocked(api.updateWorkOrderServiceLaborRequest).mockResolvedValue({} as never)
+    renderCard(false)
+    await screen.findByText('Cambio de aceite')
+    return api
+  }
+
+  async function addLabor() {
+    const api = await setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir M.O.' }))
+    const name = await screen.findByDisplayValue('Mano de obra')
+    // La fila nueva es la última: su tiempo, el último par horas/minutos.
+    const hours = () => screen.getAllByPlaceholderText('h').at(-1)!
+    const minutes = () => screen.getAllByPlaceholderText('min').at(-1)!
+    return { api, name, hours, minutes }
+  }
+
+  it('la línea nueva nace con «Mano de obra» y no se guarda sin tiempo', async () => {
+    const { api, name, hours } = await addLabor()
+    fireEvent.blur(name)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(api.createWorkOrderServiceLaborRequest).not.toHaveBeenCalled()
+    expect(hours().closest('fieldset')?.textContent).toContain('Falta el tiempo')
+  })
+
+  it('se guarda al poner el tiempo, una sola vez y sin tener que escribir un nombre', async () => {
+    const { api, hours } = await addLabor()
+    vi.mocked(api.createWorkOrderServiceLaborRequest).mockResolvedValue({ id: 'l-new' } as never)
+
+    fireEvent.change(hours(), { target: { value: '2' } })
+    fireEvent.blur(hours())
+    fireEvent.blur(hours())
+
+    await waitFor(() => expect(api.createWorkOrderServiceLaborRequest).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(api.createWorkOrderServiceLaborRequest).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(api.createWorkOrderServiceLaborRequest).mock.calls[0][2]).toMatchObject({
+      name: 'Mano de obra',
+      billedMinutes: 120,
+    })
+  })
+
+  it('lo que se escribe mientras se guarda no se pierde', async () => {
+    const { api, hours, minutes } = await addLabor()
+    let resolveCreate: (value: unknown) => void = () => {}
+    vi.mocked(api.createWorkOrderServiceLaborRequest).mockImplementationOnce(
+      () => new Promise((resolve) => (resolveCreate = resolve)) as never,
+    )
+
+    fireEvent.change(hours(), { target: { value: '1' } })
+    fireEvent.blur(hours())
+    await waitFor(() => expect(api.createWorkOrderServiceLaborRequest).toHaveBeenCalledTimes(1))
+    fireEvent.change(minutes(), { target: { value: '30' } })
+    fireEvent.blur(minutes())
+    resolveCreate({ id: 'l-new' })
+
+    await waitFor(() => expect(api.updateWorkOrderServiceLaborRequest).toHaveBeenCalled())
+    expect(api.createWorkOrderServiceLaborRequest).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(api.updateWorkOrderServiceLaborRequest).mock.calls.at(-1)).toEqual([
+      'wo1',
+      's1',
+      'l-new',
+      { billedMinutes: 90 },
+    ])
+  })
+
+  it('una línea guardada no se queda sin tiempo: vaciarlo no la cambia', async () => {
+    const api = await setup()
+    const hours = screen.getAllByPlaceholderText('h')[0]
+    const minutes = screen.getAllByPlaceholderText('min')[0]
+    expect((hours as HTMLInputElement).value).toBe('1')
+
+    fireEvent.change(hours, { target: { value: '' } })
+    fireEvent.change(minutes, { target: { value: '' } })
+    fireEvent.blur(minutes)
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(api.updateWorkOrderServiceLaborRequest).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect((screen.getAllByPlaceholderText('h')[0] as HTMLInputElement).value).toBe('1'),
+    )
   })
 })

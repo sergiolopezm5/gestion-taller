@@ -65,7 +65,7 @@ Esta es la primera iteración: el usuario añadirá más puntos. La vista de tab
 | 3 | T-0051 · OT facturada totalmente bloqueada | Sin ningún control editable en front; 409 en back (inspecciones incluidas); al facturar se cierran los fichajes en marcha | — | hecho |
 | 4 | T-0052 · Cabecera compacta de la OT | Cabecera compacta y ampliada, sin plegado automático, pestañas fijas arriba, flecha atrás en el topbar | T-0049, T-0050 | hecho |
 | 5 | T-0053 · Firma plegable y avisos de información que falta | Tarjeta de firma plegable; tarjetas del panel plegables con aviso amarillo | T-0052 | hecho |
-| 6 | T-0054 · Servicio principal y líneas «General de la OT» (backend) | `isDefault`, reglas con 1 frente a varios servicios, borrar con destino, fichaje sin servicio, M.O. sin nombre, backfill | T-0051 | preparado |
+| 6 | T-0054 · Servicio principal y líneas «General de la OT» (backend) | `isDefault`, reglas con 1 frente a varios servicios, borrar con destino, fichaje sin servicio, M.O. sin nombre, backfill | T-0051 | hecho |
 | 7 | T-0055 · Vista «Trabajo» y totales de la OT | Vista plana, agrupada con General, «Mover a…», líneas incompletas en amarillo, barra de totales, `service-card.tsx` partido | T-0054, T-0052 | preparado |
 
 - Cada tarea tiene su carpeta aquí dentro (`T-NNNN-slug/`) y se lanza sola, en su propia conversación.

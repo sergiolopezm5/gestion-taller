@@ -59,6 +59,7 @@ import { assertDayOnlyInput } from './slot-timing';
 import type { WorkSlotView } from './work-slot-view';
 import { buildJobsLabel, coverJobs, generalVisits, isMissedVisit } from './job-coverage';
 import { loadOwnerJobs, ownerOf, setJobsVisit } from './owner-jobs';
+import { findDefaultService } from '../work-order-services/lib/default-service';
 
 @Injectable()
 export class WorkSlotsService implements OnModuleInit {
@@ -930,18 +931,13 @@ export class WorkSlotsService implements OnModuleInit {
         where: TenantPrisma.where(tenantId, { userId, finishedAt: null }),
         data: { finishedAt: now },
       });
-      // El tiempo va al primer servicio de la visita (o, si no tiene, al primero de la OT).
+      // El tiempo va al primer servicio de la visita (o, si no tiene, al principal de la OT).
       const service =
         (await tx.workOrderService.findFirst({
           where: TenantPrisma.where(tenantId, { workOrderId: slot.workOrder.id, workSlotId: slot.id }),
           orderBy: { position: 'asc' },
           select: { id: true },
-        })) ??
-        (await tx.workOrderService.findFirst({
-          where: TenantPrisma.where(tenantId, { workOrderId: slot.workOrder.id }),
-          orderBy: { position: 'asc' },
-          select: { id: true },
-        }));
+        })) ?? (await findDefaultService(tx, tenantId, slot.workOrder.id));
       await tx.timeEntry.create({
         data: TenantPrisma.createData(tenantId, {
           workOrderId: slot.workOrder.id,

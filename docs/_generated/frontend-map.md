@@ -100,15 +100,15 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **supplierRectificationInvoices** (4 ficheros, 560 líneas) · pages: — · api: 4 fns → /supplier-rectification-invoices · components: 2
 - **supplierReturns** (4 ficheros, 567 líneas) · pages: — · api: 6 fns → /supplier-returns · components: 2
 - **suppliers** (18 ficheros, 1887 líneas) · pages: supplier-goods-receipt-detail-page, supplier-goods-receipts-page, supplier-invoice-detail-page, supplier-invoices-page, supplier-purchase-order-detail-page, supplier-purchase-orders-page, supplier-purchase-request-detail-page, supplier-purchase-requests-page, supplier-rectification-invoices-page, supplier-returns-page, suppliers-create-page, suppliers-list-page, suppliers-page · api: 2 fns → /suppliers · components: 3
-- **timeEntries** (18 ficheros, 2757 líneas) · pages: time-tracking-page · api: 8 fns → /time-entries · components: 12
-- **tv** (12 ficheros, 2202 líneas) · pages: tv-page · api: 7 fns → /display-screens /display · components: 4
+- **timeEntries** (18 ficheros, 2759 líneas) · pages: time-tracking-page · api: 8 fns → /time-entries · components: 12
+- **tv** (13 ficheros, 2247 líneas) · pages: tv-page · api: 7 fns → /display-screens /display · components: 4
 - **users** (3 ficheros, 842 líneas) · pages: — · api: 5 fns → /users · components: 1
 - **vehicles** (9 ficheros, 1520 líneas) · pages: vehicle-detail-page, vehicles-page · api: 6 fns → /vehicles · components: 4
 - **workOrderInspections** (14 ficheros, 1519 líneas) · pages: — · api: 11 fns → /work-orders · components: 11
 - **workOrderParts** (8 ficheros, 1042 líneas) · pages: — · api: 5 fns → /work-orders · components: 6
-- **workOrderServices** (19 ficheros, 5215 líneas) · pages: — · api: 17 fns → /work-orders · components: 16
+- **workOrderServices** (21 ficheros, 5543 líneas) · pages: — · api: 17 fns → /work-orders · components: 17
 - **workOrders** (51 ficheros, 7020 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 30
-- **workflow** (36 ficheros, 6094 líneas) · pages: workflow-page · api: 19 fns → /shop-day /work-slots /appointments /work-orders /users · components: 21
+- **workflow** (36 ficheros, 6099 líneas) · pages: workflow-page · api: 19 fns → /shop-day /work-slots /appointments /work-orders /users · components: 21
 
 ## UI compartida
 

@@ -409,7 +409,8 @@ export class WorkOrdersService {
           })
         : [
             {
-              name: 'Servicio',
+              // Servicio principal sin nombre (D-312): el taller no tiene que nombrarlo.
+              name: '',
               description: null,
               estimatedMinutes: 0,
               position: 0,
@@ -431,6 +432,8 @@ export class WorkOrdersService {
           TenantPrisma.createData(tenantId, {
             workOrderId: workOrder.id,
             name: service.name,
+            // El primero es el servicio principal de la OT.
+            isDefault: service.position === 0,
             description: service.description,
             note: null,
             status: 'DRAFT',

@@ -267,7 +267,9 @@ describe('WorkOrdersService', () => {
         expect.objectContaining({
           tenantId: 'tenant-1',
           workOrderId: 'wo-1',
-          name: 'Servicio',
+          // Servicio principal sin nombre (T-0054).
+          name: '',
+          isDefault: true,
           status: 'DRAFT',
           position: 0,
           estimatedMinutes: 0,
@@ -305,6 +307,32 @@ describe('WorkOrdersService', () => {
       name: 'Frenos',
       serviceTemplateId: 'tpl-1',
     });
+  });
+
+  it('with several services only the first one (position 0) is the main service (T-0054)', async () => {
+    sequence.next.mockResolvedValue('OT-2026-000012');
+    prisma.workOrder.create.mockResolvedValue({ id: 'wo-12' });
+    prisma.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-12',
+      estimatedMinutes: 90,
+      consentGiven: false,
+      consent: null,
+    });
+
+    await service.create('tenant-1', {
+      services: [
+        { name: 'Revisión', estimatedMinutes: 60 },
+        { name: 'Frenos', estimatedMinutes: 30 },
+        { name: 'Aceite', estimatedMinutes: 30 },
+      ],
+    });
+
+    const { data } = prisma.workOrderService.createMany.mock.calls[0][0];
+    expect(data.map((s: any) => [s.name, s.isDefault])).toEqual([
+      ['Revisión', true],
+      ['Frenos', false],
+      ['Aceite', false],
+    ]);
   });
 
   it('creates the requested services in order and stores their total estimated minutes', async () => {

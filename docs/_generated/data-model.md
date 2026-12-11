@@ -38,7 +38,7 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **TenantInventorySettings** [T]: defaultTaxPercent:Dec, defaultMarginPercent:Dec, defaultDiscountPercent:Dec, defaultMinStock:Dec
 - **InventoryCategorySettings** [T]: taxPercent:Dec?, marginPercent:Dec?, discountPercent:Dec?, minStock:Dec?, category→InventoryCategory · @@unique([tenantId,categoryId])
 - **InventorySubcategorySettings** [T]: taxPercent:Dec?, marginPercent:Dec?, discountPercent:Dec?, minStock:Dec?, subcategory→InventorySubcategory · @@unique([tenantId,subcategoryId])
-- **WorkOrderService** [T]: name:Str, description:Str?, note:Str?, status:WorkOrderServiceStatus, tags:Str[], position:Int, estimatedMinutes:Int, workedMinutes:Int, billedMinutes:Int, workOrder→WorkOrder, serviceTemplate→ServiceTemplate?, workSlot→WorkSlot?
+- **WorkOrderService** [T]: name:Str, isDefault:Bool, description:Str?, note:Str?, status:WorkOrderServiceStatus, tags:Str[], position:Int, estimatedMinutes:Int, workedMinutes:Int, billedMinutes:Int, workOrder→WorkOrder, serviceTemplate→ServiceTemplate?, workSlot→WorkSlot?
 - **WorkOrderServiceLabor** [T]: position:Int, plannedDate:Date?, plannedPosition:Int?, name:Str, description:Str?, status:WorkOrderServiceLaborStatus, tags:Str[], tagColors:Json, estimatedMinutes:Int?, billedMinutes:Int?, rateSnapshot:Dec?, discountPercent:Dec?, discountAmount:Dec?, subtotalSnapshot:Dec?, completedAt:Date?, workOrder→WorkOrder, service→WorkOrderService?, mechanic→User?, completedBy(completedByUserId)→User?
 - **WorkshopBoardDay** [T]: date:Date, revision:Int · @@unique([tenantId,date])
 - **StagingSlot** [T]: code:Str, isActive:Bool · @@unique([tenantId,code])

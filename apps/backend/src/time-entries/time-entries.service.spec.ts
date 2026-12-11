@@ -282,12 +282,74 @@ describe('TimeEntriesService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('requires a service for new self-started time entries', async () => {
-    await expect(
-      service.startOwn('tenant-1', 'user-1', {
-        workOrderId: 'wo-1',
-      } as never),
-    ).rejects.toBeInstanceOf(BadRequestException);
+  it('uses the main service when a self-started entry has no service (T-0054)', async () => {
+    const create = jest
+      .fn()
+      .mockResolvedValue({ id: 'te-1', workOrderId: 'wo-1' });
+    prismaMock.$transaction.mockImplementation(async (callback: any) =>
+      callback({
+        workOrder: { findFirst: jest.fn().mockResolvedValue({ id: 'wo-1' }) },
+        workOrderService: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'srv-main' }),
+        },
+        timeEntry: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create,
+          update: jest.fn(),
+        },
+      }),
+    );
+
+    await service.startOwn('tenant-1', 'user-1', { workOrderId: 'wo-1' });
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ workOrderServiceId: 'srv-main' }),
+      }),
+    );
+  });
+
+  it('sends a clock on a General labor to the main service (T-0054)', async () => {
+    const create = jest
+      .fn()
+      .mockResolvedValue({ id: 'te-1', workOrderId: 'wo-1' });
+    prismaMock.$transaction.mockImplementation(async (callback: any) =>
+      callback({
+        workOrder: { findFirst: jest.fn().mockResolvedValue({ id: 'wo-1' }) },
+        workOrderService: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'srv-main' }),
+        },
+        workOrderServiceLabor: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'labor-1',
+            serviceId: null,
+            mechanicId: null,
+            status: 'PENDING',
+            workOrder: { status: 'IN_PROGRESS' },
+          }),
+          updateMany: jest.fn(),
+        },
+        timeEntry: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create,
+          update: jest.fn(),
+        },
+      }),
+    );
+
+    await service.startOwn('tenant-1', 'user-1', {
+      workOrderId: 'wo-1',
+      workOrderServiceLaborId: 'labor-1',
+    });
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          workOrderServiceId: 'srv-main',
+          workOrderServiceLaborId: 'labor-1',
+        }),
+      }),
+    );
   });
 
   it('creates a time entry and recalculates metrics', async () => {
@@ -325,6 +387,7 @@ describe('TimeEntriesService', () => {
   it('validates and stores a labor inside the same tenant, work order and service', async () => {
     const laborFindFirst = jest.fn().mockResolvedValue({
       id: 'labor-1',
+      serviceId: 'srv-1',
       mechanicId: null,
       status: 'PENDING',
       workOrder: { status: 'IN_PROGRESS' },
@@ -360,7 +423,6 @@ describe('TimeEntriesService', () => {
         tenantId: 'tenant-1',
         id: 'labor-1',
         workOrderId: 'wo-1',
-        serviceId: 'srv-1',
       }),
       select: expect.any(Object),
     });
@@ -373,7 +435,7 @@ describe('TimeEntriesService', () => {
     );
   });
 
-  it('allows editing legacy entries without assigning a service', async () => {
+  it('moves a legacy entry without service to the main service on edit', async () => {
     prismaMock.timeEntry.findFirst.mockResolvedValue({
       id: 'te-1',
       workOrderId: 'wo-1',
@@ -387,22 +449,27 @@ describe('TimeEntriesService', () => {
       id: 'wo-1',
       invoicedAt: null,
     });
+    const update = jest
+      .fn()
+      .mockResolvedValue({ id: 'te-1', workOrderServiceId: 'srv-main' });
     prismaMock.$transaction.mockImplementation(async (callback: any) =>
       callback({
         workOrderService: {
-          findFirst: jest.fn(),
+          findFirst: jest.fn().mockResolvedValue({ id: 'srv-main' }),
         },
-        timeEntry: {
-          update: jest
-            .fn()
-            .mockResolvedValue({ id: 'te-1', workOrderServiceId: null }),
-        },
+        timeEntry: { update },
       }),
     );
 
     await service.adminUpdate('tenant-1', 'te-1', Role.ADMIN, {
       workOrderServiceId: null,
     });
+
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ workOrderServiceId: 'srv-main' }),
+      }),
+    );
 
     expect(metricsMock.recalculateForWorkOrder).toHaveBeenCalledWith(
       'tenant-1',

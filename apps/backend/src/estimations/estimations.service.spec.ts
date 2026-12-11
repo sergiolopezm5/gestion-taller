@@ -134,4 +134,15 @@ describe('EstimationsService', () => {
     expect(provider.estimate).not.toHaveBeenCalled();
     expect(result.jobs[0].suggestion?.source).toBe('HISTORY');
   });
+
+  it('leaves the unnamed main service without a template out of the history (T-0054)', async () => {
+    await service.estimate('tenant-1', { ...request, jobs: [request.jobs[0]] });
+
+    const query = prismaMock.workOrderService.findMany.mock.calls[0][0];
+    expect(query.where).toMatchObject({
+      tenantId: 'tenant-1',
+      // Solo se excluye la combinación nombre vacío + sin plantilla: uno con plantilla sí cuenta.
+      NOT: { name: '', serviceTemplateId: null },
+    });
+  });
 });

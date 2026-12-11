@@ -80,6 +80,17 @@ function requiredId(action: AssistantActionV1, field: string): string {
  * pueden registrar un applier ficticio con `register`. Las acciones registradas son las
  * "implementadas" a efectos de política y capacidades.
  */
+/** Estado del servicio principal antes de que el asistente lo rellenara (para deshacerlo). */
+interface FilledDefault {
+  id: string;
+  name: string;
+  description: string | null;
+  note: string | null;
+  tags: string[];
+  serviceTemplateId: string | null;
+  estimatedMinutes: number;
+}
+
 @Injectable()
 export class AssistantApplierRegistry {
   private readonly appliers = new Map<AssistantActionType, ActionApplier>();
@@ -190,6 +201,9 @@ export class AssistantApplierRegistry {
         const existingId = optionalId(action, 'serviceId');
         let serviceId = existingId;
         let isNewService = false;
+        // Si el principal estaba vacío, `createService` lo rellena en vez de crear otro (D-336):
+        // se guarda su estado para deshacerlo si falla la M.O.
+        let filledDefault: FilledDefault | null = null;
         if (serviceId) {
           await this.assertServiceInWorkOrder(
             ctx.tenantId,
@@ -202,6 +216,21 @@ export class AssistantApplierRegistry {
             ctx.tenantId,
             optionalId(action, 'serviceTemplateId'),
           );
+          const defaultBefore = await this.prisma.workOrderService.findFirst({
+            where: TenantPrisma.where(ctx.tenantId, {
+              workOrderId,
+              isDefault: true,
+            }),
+            select: {
+              id: true,
+              name: true,
+              description: true,
+              note: true,
+              tags: true,
+              serviceTemplateId: true,
+              estimatedMinutes: true,
+            },
+          });
           const service = await this.workOrderServices.createService(
             ctx.tenantId,
             workOrderId,
@@ -213,6 +242,8 @@ export class AssistantApplierRegistry {
           );
           serviceId = service.id;
           isNewService = true;
+          if (defaultBefore && defaultBefore.id === service.id)
+            filledDefault = defaultBefore;
         }
 
         try {
@@ -225,7 +256,7 @@ export class AssistantApplierRegistry {
                 typeof action.resolved.name === 'string' &&
                 action.resolved.name.trim()
                   ? action.resolved.name
-                  : 'Mano de obra',
+                  : undefined,
               billedMinutes: minutes,
               // Los minutos estimados solo se fijan si el trabajo lo crea el asistente (D-103).
               ...(isNewService ? { estimatedMinutes: minutes } : {}),
@@ -241,7 +272,8 @@ export class AssistantApplierRegistry {
           };
         } catch (error) {
           // No se deja un trabajo vacío huérfano: un reintento lo volvería a crear.
-          if (isNewService) await this.dropService(ctx, workOrderId, serviceId);
+          if (isNewService)
+            await this.dropService(ctx, workOrderId, serviceId, filledDefault);
           throw error;
         }
       },
@@ -441,8 +473,18 @@ export class AssistantApplierRegistry {
     ctx: ApplyContext,
     workOrderId: string,
     serviceId: string,
+    filledDefault: FilledDefault | null = null,
   ): Promise<void> {
     try {
+      if (filledDefault) {
+        // El principal no se borra: se le devuelve el estado vacío que tenía.
+        await this.workOrderServices.restoreDefaultService(
+          ctx.tenantId,
+          workOrderId,
+          filledDefault,
+        );
+        return;
+      }
       await this.workOrderServices.deleteService(
         ctx.tenantId,
         workOrderId,

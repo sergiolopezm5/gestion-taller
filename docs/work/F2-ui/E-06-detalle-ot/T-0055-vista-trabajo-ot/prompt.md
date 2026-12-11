@@ -52,7 +52,7 @@ Hoy gestionar M.O. y material exige crear servicios, separarlos y fichar por ser
 - `services-tab.tsx`: «Nuevo servicio» con el nombre literal en `:130`, buscador, drag y plantillas.
 - `reorderable-editable-table.tsx`.
 - `labors-tab.tsx`, `workOrderParts/components/materials-tab.tsx`, `work-order-labors-table.tsx` y `work-order-parts-table.tsx`: estas pestañas se eliminan.
-- `labor-editor-dialog.tsx:176-205`: nombre obligatorio y «Extra de OT».
+- `labor-editor-dialog.tsx`: ya rediseñado en T-0054 (ver «M.O.: ya hecho en T-0054»).
 - `part-editor-dialog.tsx`: sin selector de servicio.
 - `timeEntries/components/start-timer-modal.tsx:52,88-94,170-175` y `service-time-entries-section.tsx`.
 - `features/workOrders/components/work-order-pricing-summary.tsx`: existe pero no se usa en ninguna pantalla.
@@ -84,7 +84,7 @@ Hoy gestionar M.O. y material exige crear servicios, separarlos y fichar por ser
 - [ ] Al final, la sección «General de la OT» con su M.O. y su material. No tiene fichaje.
 - [ ] El menú ⋮ de cada línea tiene «Mover a…» (otro servicio o General).
 - [ ] Al iniciar un fichaje se elige el servicio, con el principal preseleccionado.
-- [ ] El estado de cada servicio se muestra como badge con texto. Desaparece en móvil el botón con lápiz.
+- [ ] El estado de cada servicio es el mismo selector propio (primitiva, sin `<select>` nativo) en móvil y escritorio: icono y texto en escritorio, solo icono en móvil. Desaparece en móvil el botón con lápiz. (Pedido del usuario al revisar T-0054; sustituye al «badge con texto».)
 - [ ] El ⋮ del servicio tiene «Guardar plantilla», «Editar» y «Eliminar…». «Eliminar…» pregunta a dónde mover las líneas: al principal o a General. El principal no se puede eliminar.
 
 **Líneas incompletas**
@@ -93,10 +93,10 @@ Hoy gestionar M.O. y material exige crear servicios, separarlos y fichar por ser
 - [ ] Material incompleto: sin cantidad o sin precio.
 - [ ] Impuesto: si `defaultTaxPercent` es nulo.
 
-**M.O. sin nombre**
-- [ ] `addLaborDraft` deja de copiar `service.name`.
-- [ ] La fila muestra el placeholder «Mano de obra».
-- [ ] En el diálogo, el nombre ya no es obligatorio y desaparece «Extra de OT». Si hay 2 o más servicios, el destino se elige entre los servicios o General.
+**M.O.: ya hecho en T-0054 (mantenerlo al partir `service-card.tsx`)**
+- La M.O. nace con el nombre «Mano de obra» (editable; el backend lo guarda si llega sin nombre). `addLaborDraft` ya no copia `service.name`.
+- Tiempo obligatorio: la línea nueva de escritorio es borrador (aviso «Falta el tiempo») hasta tener horas o minutos; una línea guardada no se puede dejar sin tiempo; el diálogo no deja guardar sin tiempo.
+- Diálogo de M.O. rediseñado: nombre → tiempo → tarifa y descuento → servicio (solo con 2 o más: servicios, el principal sin nombre como «Servicio principal», y «General de la OT») → «Más opciones» plegado (descripción, estado, técnico, tags). «Eliminar» con confirmación en el pie (`secondaryAction` de `FormModal`), también en móvil.
 
 **Densidad y estilo**
 - [ ] Sin cabeceras de tabla cuando no hay filas.

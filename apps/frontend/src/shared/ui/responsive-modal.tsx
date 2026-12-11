@@ -37,6 +37,7 @@ export function ResponsiveModal({
   onCancel,
   maxWidthClassName,
   isDirty,
+  secondaryAction,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -53,10 +54,23 @@ export function ResponsiveModal({
   maxWidthClassName?: string
   /** Fuerza el estado «con cambios» (selectores o controles que no emiten `input`/`change`). */
   isDirty?: boolean
+  /** Acción destructiva a la izquierda del pie (p. ej. «Eliminar»). */
+  secondaryAction?: { label: string; onClick: () => void; disabled?: boolean }
 }) {
   const isMobile = useIsMobile()
   const keyboardInset = useKeyboardInset(open && isMobile)
   const { requestClose, dirtyProps } = useDirtyGuard({ open, onOpenChange, isDirty, onCancel })
+  const secondaryButton = secondaryAction ? (
+    <Button
+      type="button"
+      variant="ghost"
+      className="mr-auto text-destructive hover:text-destructive"
+      disabled={Boolean(secondaryAction.disabled || isSubmitting)}
+      onClick={secondaryAction.onClick}
+    >
+      {secondaryAction.label}
+    </Button>
+  ) : null
 
   if (isMobile) {
     return (
@@ -100,6 +114,7 @@ export function ResponsiveModal({
           </div>
 
           <DrawerFooter>
+            {secondaryButton}
             <Button type="button" variant="outline" onClick={requestClose}>
               {cancelLabel}
             </Button>
@@ -129,6 +144,7 @@ export function ResponsiveModal({
         </div>
 
         <DialogFooter>
+          {secondaryButton}
           <Button type="button" variant="outline" onClick={requestClose}>
             {cancelLabel}
           </Button>

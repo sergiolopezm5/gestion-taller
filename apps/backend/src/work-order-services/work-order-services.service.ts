@@ -27,6 +27,19 @@ import { ReorderWorkOrderServicesDto } from './dto/reorder-work-order-services.d
 import { SaveServiceAsTemplateDto } from './dto/save-service-as-template.dto';
 import { UpdateWorkOrderServiceLaborDto } from './dto/update-work-order-service-labor.dto';
 import { UpdateWorkOrderServiceDto } from './dto/update-work-order-service.dto';
+import {
+  findDefaultService,
+  isEmptyDefault,
+  resolveLineServiceId,
+} from './lib/default-service';
+
+export type MoveLinesTo = 'default' | 'general';
+
+/** Nombre de una M.O. que se crea sin nombre (API, asistente o la línea nueva de la interfaz). */
+export const DEFAULT_LABOR_NAME = 'Mano de obra';
+
+export const DEFAULT_SERVICE_NOT_DELETABLE_MESSAGE =
+  'El servicio principal no se puede borrar';
 
 @Injectable()
 export class WorkOrderServicesService {
@@ -75,6 +88,29 @@ export class WorkOrderServicesService {
     await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
 
     return this.prisma.$transaction(async (tx) => {
+      const principal = await findDefaultService(tx, tenantId, workOrderId);
+
+      // Principal sin usar: se rellena en vez de crear un segundo servicio (D-336).
+      if (principal && (await isEmptyDefault(tx, tenantId, workOrderId, principal))) {
+        await tx.workOrderService.updateMany({
+          where: TenantPrisma.where(tenantId, { id: principal.id, workOrderId }),
+          data: {
+            name: dto.name.trim(),
+            description: dto.description?.trim() || null,
+            note: dto.note?.trim() || null,
+            tags: normalizeTags(dto.tags),
+            estimatedMinutes: dto.estimatedMinutes ?? 0,
+            ...(options.serviceTemplateId
+              ? { serviceTemplateId: options.serviceTemplateId }
+              : {}),
+          },
+        });
+        await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId, tx);
+        return tx.workOrderService.findFirstOrThrow({
+          where: TenantPrisma.where(tenantId, { id: principal.id, workOrderId }),
+        });
+      }
+
       const nextPosition =
         dto.position ??
         (await tx.workOrderService.count({
@@ -85,6 +121,8 @@ export class WorkOrderServicesService {
         data: TenantPrisma.createData(tenantId, {
           workOrderId,
           name: dto.name.trim(),
+          // Una OT sin servicios (no debería ocurrir tras T-0054) nace con su principal.
+          isDefault: !principal,
           description: dto.description?.trim() || null,
           note: dto.note?.trim() || null,
           position: nextPosition,
@@ -98,6 +136,44 @@ export class WorkOrderServicesService {
 
       await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId, tx);
       return service;
+    });
+  }
+
+  /**
+   * Devuelve al principal el estado vacío que tenía antes de que un alta (asistente) lo rellenara.
+   * Existe porque el principal no se puede borrar: es el «deshacer» de `createService`.
+   */
+  async restoreDefaultService(
+    tenantId: string,
+    workOrderId: string,
+    snapshot: {
+      id: string;
+      name: string;
+      description: string | null;
+      note: string | null;
+      tags: string[];
+      serviceTemplateId: string | null;
+      estimatedMinutes: number;
+    },
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      await assertWorkOrderEditable(tx, tenantId, workOrderId);
+      await tx.workOrderService.updateMany({
+        where: TenantPrisma.where(tenantId, {
+          id: snapshot.id,
+          workOrderId,
+          isDefault: true,
+        }),
+        data: {
+          name: snapshot.name,
+          description: snapshot.description,
+          note: snapshot.note,
+          tags: snapshot.tags,
+          serviceTemplateId: snapshot.serviceTemplateId,
+          estimatedMinutes: snapshot.estimatedMinutes,
+        },
+      });
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId, tx);
     });
   }
 
@@ -126,26 +202,45 @@ export class WorkOrderServicesService {
         throw new BadRequestException('Archived template cannot be applied');
       }
 
-      const position = await tx.workOrderService.count({
-        where: TenantPrisma.where(tenantId, { workOrderId }),
-      });
+      const estimatedMinutes = template.labors.reduce(
+        (sum, labor) => sum + (labor.estimatedMinutes ?? 0),
+        0,
+      );
+      const principal = await findDefaultService(tx, tenantId, workOrderId);
 
-      const createdService = await tx.workOrderService.create({
-        data: TenantPrisma.createData(tenantId, {
-          workOrderId,
-          name: template.name,
-          description: template.description,
-          note: null,
-          status: 'DRAFT',
-          serviceTemplateId: template.id,
-          tags: [],
-          position,
-          estimatedMinutes: template.labors.reduce(
-            (sum, labor) => sum + (labor.estimatedMinutes ?? 0),
-            0,
-          ),
-        }),
-      });
+      // Principal sin usar: la plantilla lo rellena en vez de crear un segundo servicio (D-336).
+      let createdService: { id: string };
+      if (principal && (await isEmptyDefault(tx, tenantId, workOrderId, principal))) {
+        await tx.workOrderService.updateMany({
+          where: TenantPrisma.where(tenantId, { id: principal.id, workOrderId }),
+          data: {
+            name: template.name,
+            description: template.description,
+            status: 'DRAFT',
+            serviceTemplateId: template.id,
+            estimatedMinutes,
+          },
+        });
+        createdService = { id: principal.id };
+      } else {
+        const position = await tx.workOrderService.count({
+          where: TenantPrisma.where(tenantId, { workOrderId }),
+        });
+        createdService = await tx.workOrderService.create({
+          data: TenantPrisma.createData(tenantId, {
+            workOrderId,
+            name: template.name,
+            isDefault: !principal,
+            description: template.description,
+            note: null,
+            status: 'DRAFT',
+            serviceTemplateId: template.id,
+            tags: [],
+            position,
+            estimatedMinutes,
+          }),
+        });
+      }
 
       for (const [index, labor] of template.labors.entries()) {
         const laborPricing = this.resolveLaborPricing({
@@ -380,7 +475,14 @@ export class WorkOrderServicesService {
     dto: UpdateWorkOrderServiceDto,
   ) {
     await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
-    await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId);
+    const current = await this.prisma.workOrderService.findFirst({
+      where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
+      select: { id: true, isDefault: true },
+    });
+    if (!current) throw new NotFoundException('Work order service not found');
+    if (dto.name !== undefined && dto.name.trim() === '' && !current.isDefault) {
+      throw new BadRequestException('Solo el servicio principal puede quedarse sin nombre');
+    }
 
     await this.prisma.workOrderService.updateMany({
       where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
@@ -404,35 +506,96 @@ export class WorkOrderServicesService {
     });
   }
 
-  async deleteService(tenantId: string, workOrderId: string, serviceId: string) {
-    await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
-    await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId);
+  /**
+   * Borra un servicio sin perder sus líneas: M.O. y material (las piezas siguen a su M.O.) pasan al
+   * principal (`default`) o a «General de la OT» (`general`, solo con 2 o más servicios restantes);
+   * los fichajes van siempre al principal. Si tras borrar queda un único servicio, lo de General
+   * pasa también a él. El principal no se puede borrar.
+   */
+  async deleteService(
+    tenantId: string,
+    workOrderId: string,
+    serviceId: string,
+    moveLinesTo: MoveLinesTo = 'default',
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await assertWorkOrderEditable(tx, tenantId, workOrderId);
 
-    const [laborsCount, partsCount] = await Promise.all([
-      this.prisma.workOrderServiceLabor.count({
-        where: TenantPrisma.where(tenantId, { workOrderId, serviceId }),
-      }),
-      this.prisma.workOrderPart.count({
-        where: TenantPrisma.where(tenantId, { workOrderId, serviceId }),
-      }),
-    ]);
+      const service = await tx.workOrderService.findFirst({
+        where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
+        select: { id: true, isDefault: true },
+      });
+      if (!service) throw new NotFoundException('Work order service not found');
 
-    if (laborsCount > 0 || partsCount > 0) {
-      throw new ConflictException(
-        'Cannot delete service with associated labors or parts',
-      );
-    }
+      const principal = await findDefaultService(tx, tenantId, workOrderId);
+      if (!principal || service.isDefault || principal.id === service.id) {
+        throw new ConflictException(DEFAULT_SERVICE_NOT_DELETABLE_MESSAGE);
+      }
 
-    const result = await this.prisma.workOrderService.deleteMany({
-      where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
+      const remaining =
+        (await tx.workOrderService.count({
+          where: TenantPrisma.where(tenantId, { workOrderId }),
+        })) - 1;
+      // Con un único servicio restante no hay «General»: todo va al principal.
+      const targetId = moveLinesTo === 'general' && remaining >= 2 ? null : principal.id;
+
+      await this.moveLines(tx, tenantId, workOrderId, { serviceId }, targetId);
+      await tx.timeEntry.updateMany({
+        where: TenantPrisma.where(tenantId, { workOrderId, workOrderServiceId: serviceId }),
+        data: { workOrderServiceId: principal.id },
+      });
+
+      const result = await tx.workOrderService.deleteMany({
+        where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
+      });
+      if (result.count === 0) throw new NotFoundException('Work order service not found');
+
+      if (remaining === 1) {
+        await this.moveLines(tx, tenantId, workOrderId, { serviceId: null }, principal.id);
+      }
+
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId, tx);
+      return { success: true };
     });
+  }
 
-    if (result.count === 0) {
-      throw new NotFoundException('Work order service not found');
+  /** Mueve M.O. y material de un ámbito a otro, colocándolos al final del destino. */
+  private async moveLines(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    workOrderId: string,
+    from: { serviceId: string | null },
+    toServiceId: string | null,
+  ) {
+    if (from.serviceId === toServiceId) return;
+
+    const labors = await tx.workOrderServiceLabor.findMany({
+      where: TenantPrisma.where(tenantId, { workOrderId, serviceId: from.serviceId }),
+      select: { id: true },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    });
+    let laborPosition = await this.countLaborsInScope(tenantId, workOrderId, toServiceId, tx);
+    for (const labor of labors) {
+      await tx.workOrderServiceLabor.updateMany({
+        where: TenantPrisma.where(tenantId, { id: labor.id, workOrderId }),
+        data: { serviceId: toServiceId, position: laborPosition++ },
+      });
     }
 
-    await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId);
-    return { success: true };
+    const parts = await tx.workOrderPart.findMany({
+      where: TenantPrisma.where(tenantId, { workOrderId, serviceId: from.serviceId }),
+      select: { id: true },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    });
+    let partPosition = await tx.workOrderPart.count({
+      where: TenantPrisma.where(tenantId, { workOrderId, serviceId: toServiceId }),
+    });
+    for (const part of parts) {
+      await tx.workOrderPart.updateMany({
+        where: TenantPrisma.where(tenantId, { id: part.id, workOrderId }),
+        data: { serviceId: toServiceId, position: partPosition++ },
+      });
+    }
   }
 
   async reorderServices(
@@ -511,16 +674,14 @@ export class WorkOrderServicesService {
     workOrderId: string,
     dto: CreateWorkOrderLaborDto,
   ) {
-    const serviceId = dto.serviceId?.trim() || null;
     await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
-    if (serviceId) {
-      await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId);
-    }
     if (dto.mechanicId) {
       await this.ensureMechanicExistsInTenant(tenantId, dto.mechanicId);
     }
 
     return this.prisma.$transaction(async (tx) => {
+      // Sin servicio: con 1 servicio va al principal; con 2 o más queda en «General de la OT».
+      const serviceId = await resolveLineServiceId(tx, tenantId, workOrderId, dto.serviceId);
       const nextPosition =
         dto.position ??
         (await this.countLaborsInScope(tenantId, workOrderId, serviceId, tx));
@@ -540,7 +701,8 @@ export class WorkOrderServicesService {
           serviceId,
           position: nextPosition,
           mechanicId: dto.mechanicId ?? null,
-          name: dto.name.trim(),
+          // Sin nombre: «Mano de obra», que el taller puede cambiar después.
+          name: dto.name?.trim() || DEFAULT_LABOR_NAME,
           description: dto.description?.trim() || null,
           status: dto.status ?? 'PENDING',
           tags,
@@ -588,12 +750,11 @@ export class WorkOrderServicesService {
       laborId,
     );
 
+    // `serviceId` nulo con un único servicio no deja la línea en «General»: va al principal.
     const nextServiceId =
-      dto.serviceId !== undefined ? dto.serviceId?.trim() || null : currentLabor.serviceId;
-
-    if (nextServiceId) {
-      await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, nextServiceId);
-    }
+      dto.serviceId !== undefined
+        ? await resolveLineServiceId(this.prisma, tenantId, workOrderId, dto.serviceId)
+        : currentLabor.serviceId;
     if (dto.mechanicId) {
       await this.ensureMechanicExistsInTenant(tenantId, dto.mechanicId);
     }
@@ -647,7 +808,7 @@ export class WorkOrderServicesService {
         })
       : null;
 
-    await this.prisma.workOrderServiceLabor.updateMany({
+    const laborUpdate = {
       where: TenantPrisma.where(tenantId, { id: laborId, workOrderId }),
       data: {
         ...(dto.serviceId !== undefined ? { serviceId: nextServiceId } : {}),
@@ -673,7 +834,30 @@ export class WorkOrderServicesService {
             }
           : {}),
       },
-    });
+    };
+
+    if (hasScopeChange) {
+      // El material ligado a la M.O. la sigue: si no, quedaría en un servicio distinto al suyo.
+      await this.prisma.$transaction(async (tx) => {
+        await tx.workOrderServiceLabor.updateMany(laborUpdate);
+        const linked = await tx.workOrderPart.findMany({
+          where: TenantPrisma.where(tenantId, { workOrderId, laborId }),
+          select: { id: true },
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+        });
+        let partPosition = await tx.workOrderPart.count({
+          where: TenantPrisma.where(tenantId, { workOrderId, serviceId: nextServiceId }),
+        });
+        for (const part of linked) {
+          await tx.workOrderPart.updateMany({
+            where: TenantPrisma.where(tenantId, { id: part.id, workOrderId }),
+            data: { serviceId: nextServiceId, position: partPosition++ },
+          });
+        }
+      });
+    } else {
+      await this.prisma.workOrderServiceLabor.updateMany(laborUpdate);
+    }
 
     if (dto.mechanicId !== undefined)
       this.notifyLaborAssignment(
@@ -902,6 +1086,7 @@ export class WorkOrderServicesService {
         select: {
           id: true,
           name: true,
+          isDefault: true,
           position: true,
           status: true,
         },

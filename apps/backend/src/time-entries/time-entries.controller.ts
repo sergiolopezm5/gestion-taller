@@ -100,7 +100,8 @@ export class TimeEntriesController {
   startOwn(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Body() dto: StartOwnEntryDto,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: StartOwnEntryDto,
   ) {
     return this.service.startOwn(
       tenantId,
@@ -125,7 +126,8 @@ export class TimeEntriesController {
   adminCreate(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Body() dto: AdminCreateEntryDto,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: AdminCreateEntryDto,
   ) {
     return this.service.adminCreate(tenantId, user.role as Role, dto);
   }
@@ -135,7 +137,8 @@ export class TimeEntriesController {
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
     @Param('id') id: string,
-    @Body() dto: UpdateEntryDto,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    dto: UpdateEntryDto,
   ) {
     return this.service.adminUpdate(tenantId, id, user.role as Role, dto);
   }

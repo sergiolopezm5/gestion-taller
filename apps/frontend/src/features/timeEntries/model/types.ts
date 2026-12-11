@@ -85,14 +85,16 @@ export type TimeEntryHistoryResponse = {
 
 export type StartOwnEntryPayload = {
   workOrderId: string;
-  workOrderServiceId: string;
+  /** Sin él, el backend usa el servicio principal (D-312). */
+  workOrderServiceId?: string;
   notes?: string;
 };
 
 export type AdminCreateEntryPayload = {
   userId: string;
   workOrderId: string;
-  workOrderServiceId: string;
+  /** Sin él, el backend usa el servicio principal (D-312). */
+  workOrderServiceId?: string;
   startedAt: string;
   finishedAt?: string;
   notes?: string;

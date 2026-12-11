@@ -7,7 +7,7 @@ Formato: `MÉTODO ruta roles handler body:Dto ⚠flags :línea`. Roles: SA=SUPER
 Flags: `PÚBLICO` sin JwtAuthGuard · `sin-Tenant` sin TenantGuard · `cualquier-rol` sin @Roles efectivo · `body-sin-validar` @Body sin ValidationPipe (no hay pipe global).
 Detalle de contratos (payloads/respuestas): `apps/backend/API_REFERENCE.md` (manual, puede ir por detrás) y los DTO en `src/<módulo>/dto/`.
 
-### Resumen de flags (29)
+### Resumen de flags (27)
 
 - GET / → PÚBLICO
 - POST /auth/register → PÚBLICO
@@ -26,10 +26,8 @@ Detalle de contratos (payloads/respuestas): `apps/backend/API_REFERENCE.md` (man
 - GET /time-entries/history/report → cualquier-rol
 - GET /time-entries/history → cualquier-rol
 - GET /time-entries → cualquier-rol
-- POST /time-entries/start → body-sin-validar
 - PATCH /time-entries/:id/stop → cualquier-rol
-- POST /time-entries/admin → body-sin-validar
-- PATCH /time-entries/:id → cualquier-rol, body-sin-validar
+- PATCH /time-entries/:id → cualquier-rol
 - DELETE /time-entries/:id → cualquier-rol
 - GET /work-orders → cualquier-rol
 - GET /work-orders/:id/procurement-summary → cualquier-rol
@@ -400,11 +398,11 @@ DELETE /suppliers/:id                                     A          remove  :54
 GET    /time-entries/history/report                       *          historyReport body:TimeEntryHistoryQueryDto  ⚠ cualquier-rol  :41
 GET    /time-entries/history                              *          history body:TimeEntryHistoryQueryDto  ⚠ cualquier-rol  :65
 GET    /time-entries                                      *          list  ⚠ cualquier-rol  :80
-POST   /time-entries/start                                M,A,SA     startOwn body:StartOwnEntryDto  ⚠ body-sin-validar  :97
-PATCH  /time-entries/:id/stop                             *          stop  ⚠ cualquier-rol  :113
-POST   /time-entries/admin                                R,AD,A,SA  adminCreate body:AdminCreateEntryDto  ⚠ body-sin-validar  :122
-PATCH  /time-entries/:id                                  *          adminUpdate body:UpdateEntryDto  ⚠ cualquier-rol body-sin-validar  :133
-DELETE /time-entries/:id                                  *          adminDelete  ⚠ cualquier-rol  :143
+POST   /time-entries/start                                M,A,SA     startOwn body:StartOwnEntryDto  :97
+PATCH  /time-entries/:id/stop                             *          stop  ⚠ cualquier-rol  :114
+POST   /time-entries/admin                                R,AD,A,SA  adminCreate body:AdminCreateEntryDto  :123
+PATCH  /time-entries/:id                                  *          adminUpdate body:UpdateEntryDto  ⚠ cualquier-rol  :135
+DELETE /time-entries/:id                                  *          adminDelete  ⚠ cualquier-rol  :146
 ```
 
 ## /users/assignable  ·  src/users/users-assignable.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A,M
@@ -459,18 +457,18 @@ DELETE /work-orders/:workOrderId/labors/:laborId          A          remove  :75
 
 ## /work-orders/:workOrderId/services  ·  src/work-order-services/work-order-services.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A
 ```
-GET    /work-orders/:workOrderId/services                 A,M,R,AD   listServices  :33
-POST   /work-orders/:workOrderId/services                 A          createService body:CreateWorkOrderServiceDto  :39
-POST   /work-orders/:workOrderId/services/from-template   A          applyTemplate body:ApplyServiceTemplateDto  :49
-PATCH  /work-orders/:workOrderId/services/reorder         A          reorderServices body:ReorderWorkOrderServicesDto  :63
-PATCH  /work-orders/:workOrderId/services/:serviceId      A          updateService body:UpdateWorkOrderServiceDto  :77
-DELETE /work-orders/:workOrderId/services/:serviceId      A          deleteService  :88
-POST   /work-orders/:workOrderId/services/:serviceId/save-as-template A          saveAsTemplate body:SaveServiceAsTemplateDto  :97
-GET    /work-orders/:workOrderId/services/:serviceId/labors A,M,R,AD   listLabors  :113
-POST   /work-orders/:workOrderId/services/:serviceId/labors A          createLabor body:CreateWorkOrderServiceLaborDto  :123
-PATCH  /work-orders/:workOrderId/services/:serviceId/labors/reorder A          reorderLabors body:ReorderWorkOrderServiceLaborsDto  :134
-PATCH  /work-orders/:workOrderId/services/:serviceId/labors/:laborId A          updateLabor body:UpdateWorkOrderServiceLaborDto  :150
-DELETE /work-orders/:workOrderId/services/:serviceId/labors/:laborId A          deleteLabor  :168
+GET    /work-orders/:workOrderId/services                 A,M,R,AD   listServices  :35
+POST   /work-orders/:workOrderId/services                 A          createService body:CreateWorkOrderServiceDto  :41
+POST   /work-orders/:workOrderId/services/from-template   A          applyTemplate body:ApplyServiceTemplateDto  :51
+PATCH  /work-orders/:workOrderId/services/reorder         A          reorderServices body:ReorderWorkOrderServicesDto  :65
+PATCH  /work-orders/:workOrderId/services/:serviceId      A          updateService body:UpdateWorkOrderServiceDto  :79
+DELETE /work-orders/:workOrderId/services/:serviceId      A          deleteService body:DeleteWorkOrderServiceQueryDto  :90
+POST   /work-orders/:workOrderId/services/:serviceId/save-as-template A          saveAsTemplate body:SaveServiceAsTemplateDto  :106
+GET    /work-orders/:workOrderId/services/:serviceId/labors A,M,R,AD   listLabors  :122
+POST   /work-orders/:workOrderId/services/:serviceId/labors A          createLabor body:CreateWorkOrderServiceLaborDto  :132
+PATCH  /work-orders/:workOrderId/services/:serviceId/labors/reorder A          reorderLabors body:ReorderWorkOrderServiceLaborsDto  :143
+PATCH  /work-orders/:workOrderId/services/:serviceId/labors/:laborId A          updateLabor body:UpdateWorkOrderServiceLaborDto  :159
+DELETE /work-orders/:workOrderId/services/:serviceId/labors/:laborId A          deleteLabor  :177
 ```
 
 ## /work-orders  ·  src/work-orders/work-orders.controller.ts  ·  guards: Jwt+Tenant

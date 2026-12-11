@@ -485,6 +485,60 @@ describe('AppointmentsService', () => {
       ]);
     });
 
+    describe('servicio principal al recibir (T-0054)', () => {
+      const appointmentWith = (jobs: unknown[]) => ({
+        id: 'apt-1',
+        status: AppointmentStatus.SCHEDULED,
+        workOrderId: null,
+        title: 'Cita',
+        notes: null,
+        startAt: new Date('2026-11-16T08:00:00Z'),
+        endAt: new Date('2026-11-16T09:30:00Z'),
+        jobs,
+      });
+
+      it('el trabajo de menor position es el principal, aunque no venga primero', async () => {
+        const { service, prisma } = createMocks();
+        prisma.appointment.findFirst.mockResolvedValue(
+          appointmentWith([
+            { name: 'Frenos', description: null, durationMinutes: 60, position: 2, workSlotId: null },
+            { name: 'Aceite', description: null, durationMinutes: 30, position: 0, workSlotId: null },
+            { name: 'Filtros', description: null, durationMinutes: 30, position: 1, workSlotId: null },
+          ]),
+        );
+        await service.receiveVehicle('t1', 'apt-1', {});
+        const data = prisma.workOrderService.createMany.mock.calls[0][0].data;
+        expect(data.map((s: any) => [s.name, s.isDefault])).toEqual([
+          ['Frenos', false],
+          ['Aceite', true],
+          ['Filtros', false],
+        ]);
+        expect(data.every((s: any) => s.tenantId === 't1')).toBe(true);
+      });
+
+      it('con varios trabajos hay exactamente un principal', async () => {
+        const { service, prisma } = createMocks();
+        prisma.appointment.findFirst.mockResolvedValue(
+          appointmentWith([
+            { name: 'A', description: null, durationMinutes: 30, position: 0, workSlotId: null },
+            { name: 'B', description: null, durationMinutes: 30, position: 0, workSlotId: null },
+          ]),
+        );
+        await service.receiveVehicle('t1', 'apt-1', {});
+        const data = prisma.workOrderService.createMany.mock.calls[0][0].data;
+        expect(data.filter((s: any) => s.isDefault)).toHaveLength(1);
+      });
+
+      it('sin trabajos, el servicio de respaldo (titulo de la cita) es el principal', async () => {
+        const { service, prisma } = createMocks();
+        prisma.appointment.findFirst.mockResolvedValue(appointmentWith([]));
+        await service.receiveVehicle('t1', 'apt-1', {});
+        const data = prisma.workOrderService.createMany.mock.calls[0][0].data;
+        expect(data).toHaveLength(1);
+        expect(data[0]).toMatchObject({ name: 'Cita', isDefault: true, estimatedMinutes: 90 });
+      });
+    });
+
     it('"En otra visita": moves the jobs to a new undated appointment and shortens the general visit', async () => {
       const { service, prisma } = createMocks();
       prisma.appointment.create.mockResolvedValue({ id: 'apt-new' });

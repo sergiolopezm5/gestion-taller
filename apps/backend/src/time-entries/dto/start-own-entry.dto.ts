@@ -4,8 +4,10 @@ export class StartOwnEntryDto {
   @IsUUID()
   workOrderId: string;
 
+  /** Opcional: sin él se usa el servicio de la M.O. o, si no, el principal de la OT. */
+  @IsOptional()
   @IsUUID()
-  workOrderServiceId: string;
+  workOrderServiceId?: string;
 
   @IsOptional()
   @IsUUID()

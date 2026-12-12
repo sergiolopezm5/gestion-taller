@@ -7,8 +7,8 @@ import {
   Patch,
   Post,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -40,7 +40,7 @@ export class SupplierInvoicesController {
   @Roles('ADMIN')
   create(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateSupplierInvoiceDto,
   ) {
     return this.supplierInvoicesService.create(tenantId, dto);
@@ -51,7 +51,7 @@ export class SupplierInvoicesController {
   update(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateSupplierInvoiceDto,
   ) {
     return this.supplierInvoicesService.update(tenantId, id, dto);
@@ -62,7 +62,7 @@ export class SupplierInvoicesController {
   linkReceipts(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: LinkSupplierInvoiceReceiptsDto,
   ) {
     return this.supplierInvoicesService.linkReceipts(tenantId, id, dto);

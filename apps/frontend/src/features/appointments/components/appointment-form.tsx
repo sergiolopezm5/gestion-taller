@@ -1,68 +1,44 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import { Car, Phone, User } from 'lucide-react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm, useWatch } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { FormModal } from '@/shared/ui/form-modal'
+import { Form, TextFormField } from '@/components/ui/form'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { formSubmitHandler } from '@/shared/forms/submit'
 import { AppointmentCustomerPicker } from '@/features/appointments/components/appointment-customer-picker'
+import { AppointmentQuickCreateModals } from '@/features/appointments/components/appointment-quick-create-modals'
 import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
-import { buildAppointmentTitle, sumAppointmentJobMinutes } from '@/features/appointments/lib/appointment-display'
+import {
+  appointmentTitleAndMinutes,
+  buildAppointmentDefaults,
+  buildAppointmentJobs,
+  buildVisitSlots,
+  mapAppointmentServerPath,
+  mergeUniqueById,
+  withDerivedFirstVisitDuration,
+} from '@/features/appointments/lib/appointment-form-model'
+import {
+  APPOINTMENT_LIMITS,
+  appointmentFormSchema,
+  type AppointmentFormValues,
+} from '@/features/appointments/model/appointment-form-schema'
 import { VisitsEditor } from '@/features/planning/components/visits-editor'
 import { useVisitConflicts } from '@/features/planning/hooks/use-visit-conflicts'
+import type { VisitDraft } from '@/features/planning/lib/visits'
 import {
-  isVisitPlaced,
-  newVisit,
-  sortVisits,
-  validateVisits,
-  visitFromSlot,
-  visitToSyncItem,
-  type VisitDraft,
-} from '@/features/planning/lib/visits'
-import { CreateCustomerForm } from '@/features/customers/components/create-customer-form'
-import { CreateVehicleForm } from '@/features/vehicles/components/create-vehicle-form'
-import { PlannedServicesEditor } from '@/features/workOrderServices/components/planned-services-editor'
-import {
-  createPlannedServiceDraft,
-  hasPlannedServiceValidationErrors,
-  normalizePlannedServices,
-  validatePlannedServices,
-} from '@/features/workOrderServices/lib/planned-services'
+  PlannedServicesEditor,
+  type PlannedServiceFieldErrors,
+} from '@/features/workOrderServices/components/planned-services-editor'
 import type { PlannedServiceDraft } from '@/features/workOrderServices/lib/planned-services'
-import type {
-  Appointment,
-  AppointmentJobInput,
-  CreateAppointmentDto,
-  UpdateAppointmentDto,
-} from '@/features/appointments/model/types'
+import type { Appointment, CreateAppointmentDto, UpdateAppointmentDto } from '@/features/appointments/model/types'
 import type { Customer } from '@/features/customers/model/types'
 import type { Vehicle } from '@/features/vehicles/model/types'
 
 type AppointmentFormPayload = CreateAppointmentDto | UpdateAppointmentDto
-
-function diffMinutes(start: string, end: string) {
-  const minutes = Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60000)
-  return Number.isFinite(minutes) && minutes > 0 ? minutes : 60
-}
-
-/** Primera visita de una cita nueva (fecha/hora del hueco elegido en el calendario). */
-function initialCreateVisits(defaultStartLocal?: string, defaultEndLocal?: string, defaultDayOnly = false): VisitDraft[] {
-  return [
-    newVisit({
-      label: '',
-      date: defaultStartLocal ? defaultStartLocal.slice(0, 10) : '',
-      time: !defaultDayOnly && defaultStartLocal && defaultStartLocal.length >= 16 ? defaultStartLocal.slice(11, 16) : '',
-      durationMinutes: defaultStartLocal && defaultEndLocal ? diffMinutes(defaultStartLocal, defaultEndLocal) : 60,
-      durationTouched: false,
-    }),
-  ]
-}
-
-function mergeUniqueById<T extends { id: string }>(base: T[], extra: T[]) {
-  const map = new Map<string, T>()
-  for (const item of base) map.set(item.id, item)
-  for (const item of extra) map.set(item.id, item)
-  return Array.from(map.values())
-}
 
 export function AppointmentForm({
   formId,
@@ -78,6 +54,7 @@ export function AppointmentForm({
   hideSubmitButton,
   isSubmitting,
   onSubmit,
+  onServerError,
   focusSlotId,
 }: {
   formId: string
@@ -93,460 +70,323 @@ export function AppointmentForm({
   vehicles: Vehicle[]
   hideSubmitButton?: boolean
   isSubmitting?: boolean
-  onSubmit: (payload: AppointmentFormPayload) => void
+  /** Guarda la cita. Si la promesa falla, el formulario pinta el error en su campo o lo da a `onServerError`. */
+  onSubmit: (payload: AppointmentFormPayload) => Promise<void>
+  /** Banner con el error del servidor que no cae en ningún campo (`undefined` lo limpia). Sin esto, se pinta en el formulario. */
+  onServerError?: (message?: string) => void
   /** Visita que se pulsó para editar: queda activa y visible al abrir. */
   focusSlotId?: string | null
 }) {
-  const [visits, setVisits] = useState<VisitDraft[]>(() => initialCreateVisits(defaultStartLocal, defaultEndLocal, defaultDayOnly))
-  const [jobs, setJobs] = useState<PlannedServiceDraft[]>([createPlannedServiceDraft()])
-  const [customerId, setCustomerId] = useState('')
-  const [vehicleId, setVehicleId] = useState('')
-  const [customerContactName, setCustomerContactName] = useState('')
-  const [customerContactPhone, setCustomerContactPhone] = useState('')
-  const [vehiclePlateText, setVehiclePlateText] = useState('')
-  const [vehicleBrandText, setVehicleBrandText] = useState('')
-  const [vehicleModelText, setVehicleModelText] = useState('')
-  const [notes, setNotes] = useState('')
-  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false)
+  const defaultsInput = { mode, initialAppointment, defaultStartLocal, defaultEndLocal, defaultDayOnly, defaultTitle, defaultNotes }
+  const form = useForm<AppointmentFormValues>({
+    resolver: zodResolver(appointmentFormSchema),
+    defaultValues: buildAppointmentDefaults(defaultsInput),
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
+  const { errors, isSubmitted } = form.formState
+  const values = useWatch({ control: form.control }) as AppointmentFormValues
+  const { jobs, visits, customerId, vehicleId } = values
 
   const [createdCustomers, setCreatedCustomers] = useState<Customer[]>([])
   const [createdVehicles, setCreatedVehicles] = useState<Vehicle[]>([])
   const [createCustomerModalOpen, setCreateCustomerModalOpen] = useState(false)
   const [createVehicleModalOpen, setCreateVehicleModalOpen] = useState(false)
   const [openVehicleAfterCustomerCreate, setOpenVehicleAfterCustomerCreate] = useState(false)
-  const [createCustomerSubmitting, setCreateCustomerSubmitting] = useState(false)
-  const [createVehicleSubmitting, setCreateVehicleSubmitting] = useState(false)
-  const [createCustomerError, setCreateCustomerError] = useState<string>()
-  const [createVehicleError, setCreateVehicleError] = useState<string>()
+  const [localServerError, setLocalServerError] = useState<string>()
   const { confirm } = useAppAlert()
+  const reportServerError = onServerError ?? setLocalServerError
 
   useEffect(() => {
-    if (mode === 'edit' && initialAppointment) {
-      const initialJobs =
-        initialAppointment.jobs && initialAppointment.jobs.length > 0
-          ? initialAppointment.jobs.map((job) =>
-              createPlannedServiceDraft({
-                sourceId: job.id,
-                name: job.name,
-                durationMinutes: job.durationMinutes,
-                description: job.description ?? '',
-              }),
-            )
-          : [
-              createPlannedServiceDraft({
-                name: initialAppointment.title,
-                durationMinutes: diffMinutes(initialAppointment.startAt, initialAppointment.endAt),
-                description: initialAppointment.notes ?? '',
-              }),
-            ]
+    // El formulario sigue montado mientras cambia la cita o el hueco elegido: se recargan los valores.
+    form.reset(
+      buildAppointmentDefaults({ mode, initialAppointment, defaultStartLocal, defaultEndLocal, defaultDayOnly, defaultTitle, defaultNotes }),
+    )
+  }, [form, mode, initialAppointment, defaultStartLocal, defaultEndLocal, defaultDayOnly, defaultTitle, defaultNotes])
 
-      // The editor remains mounted while its appointment changes; refresh its controlled draft.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setJobs(initialJobs)
-      setVisits(
-        sortVisits((initialAppointment.slots ?? []).filter((slot) => slot.status !== 'CANCELLED')).map(visitFromSlot),
-      )
-      setCustomerId(initialAppointment.customerId ?? '')
-      setVehicleId(initialAppointment.vehicleId ?? '')
-      setCustomerContactName(initialAppointment.customerContactName ?? '')
-      setCustomerContactPhone(initialAppointment.customerContactPhone ?? '')
-      setVehiclePlateText(initialAppointment.vehiclePlateText ?? '')
-      setVehicleBrandText(initialAppointment.vehicleBrandText ?? '')
-      setVehicleModelText(initialAppointment.vehicleModelText ?? '')
-      setNotes(initialAppointment.notes ?? '')
-      setHasAttemptedSubmit(false)
-      return
+  /** Cambia valores; tras el primer intento de guardar, revalida el campo para que el error se vaya al corregirlo. */
+  const setValues = (patch: Partial<AppointmentFormValues>, revalidate?: 'jobs' | 'visits' | 'vehicleId') => {
+    for (const [name, value] of Object.entries(patch)) {
+      form.setValue(name as keyof AppointmentFormValues, value as never, { shouldDirty: true })
     }
+    if (revalidate && isSubmitted) void form.trigger(revalidate)
+  }
+  const setJobs: Dispatch<SetStateAction<PlannedServiceDraft[]>> = (action) => {
+    const current = form.getValues('jobs')
+    setValues({ jobs: typeof action === 'function' ? action(current) : action }, 'jobs')
+  }
+  const setVisits = (action: VisitDraft[] | ((current: VisitDraft[]) => VisitDraft[])) => {
+    const current = form.getValues('visits')
+    setValues({ visits: typeof action === 'function' ? action(current) : action }, 'visits')
+  }
 
-    if (mode === 'create') {
-      const defaultDuration =
-        defaultStartLocal && defaultEndLocal ? diffMinutes(defaultStartLocal, defaultEndLocal) : 60
-      setVisits(initialCreateVisits(defaultStartLocal, defaultEndLocal, defaultDayOnly))
-      setJobs([createPlannedServiceDraft({ name: defaultTitle ?? '', durationMinutes: defaultDuration })])
-      setCustomerId('')
-      setVehicleId('')
-      setCustomerContactName('')
-      setCustomerContactPhone('')
-      setVehiclePlateText('')
-      setVehicleBrandText('')
-      setVehicleModelText('')
-      setNotes(defaultNotes ?? '')
-      setHasAttemptedSubmit(false)
-    }
-  }, [mode, initialAppointment, defaultStartLocal, defaultEndLocal, defaultDayOnly, defaultTitle, defaultNotes])
-
-  const allCustomers = useMemo(
-    () => mergeUniqueById(customers, createdCustomers),
-    [customers, createdCustomers],
-  )
+  const allCustomers = useMemo(() => mergeUniqueById(customers, createdCustomers), [customers, createdCustomers])
   const allVehicles = useMemo(() => mergeUniqueById(vehicles, createdVehicles), [vehicles, createdVehicles])
-
   const filteredVehicles = useMemo(
     () => (customerId ? allVehicles.filter((vehicle) => vehicle.customerId === customerId) : allVehicles),
     [allVehicles, customerId],
   )
 
-  const normalizedJobs = useMemo<AppointmentJobInput[]>(
-    () =>
-      normalizePlannedServices(jobs).map((job, index) => {
-        const estimate = jobs[index]?.estimate
-        return {
-          ...job,
-          position: index,
-          ...(estimate
-            ? {
-                estimateId: estimate.estimateId,
-                // Si se cambió el tiempo sugerido, cuenta como manual.
-                estimateSource: estimate.minutes === job.durationMinutes ? estimate.source : 'MANUAL',
-                estimateConfidence: estimate.confidence,
-                requiresBay: estimate.requiresBay,
-              }
-            : {}),
-        }
-      }),
-    [jobs],
-  )
-  const totalDurationMinutes = useMemo(() => sumAppointmentJobMinutes(normalizedJobs), [normalizedJobs])
-  const title = useMemo(() => buildAppointmentTitle(normalizedJobs), [normalizedJobs])
-  // La primera visita dura lo que suman los servicios, salvo que se cambie a mano.
-  const effectiveVisits = useMemo(
-    () =>
-      visits.map((visit, index) =>
-        index === 0 && !visit.id && !visit.durationTouched
-          ? { ...visit, durationMinutes: Math.max(5, totalDurationMinutes || 60) }
-          : visit,
-      ),
-    [visits, totalDurationMinutes],
-  )
+  const normalizedJobs = useMemo(() => buildAppointmentJobs(jobs), [jobs])
+  const { title, totalDurationMinutes } = useMemo(() => appointmentTitleAndMinutes(normalizedJobs), [normalizedJobs])
+  const effectiveVisits = useMemo(() => withDerivedFirstVisitDuration(visits, totalDurationMinutes), [visits, totalDurationMinutes])
   const existingSlotIds = useMemo(() => (initialAppointment?.slots ?? []).map((slot) => slot.id), [initialAppointment])
   const visitConflicts = useVisitConflicts(effectiveVisits, existingSlotIds, title || 'Cita')
-  const visitErrors = useMemo(() => validateVisits(effectiveVisits, { requireDated: true }), [effectiveVisits])
 
-  const validationErrors = useMemo(
-    () => ({
-      vehicle:
-        !vehicleId && !vehiclePlateText.trim()
-          ? 'Selecciona un vehículo o indica una matrícula temporal.'
-          : undefined,
+  // Errores de react-hook-form (de validación o del servidor) en la forma que leen los editores.
+  const jobErrors = jobs.map((_, index): PlannedServiceFieldErrors => {
+    const error = errors.jobs?.[index] as Record<keyof PlannedServiceFieldErrors, { message?: string } | undefined> | undefined
+    return { name: error?.name?.message, duration: error?.duration?.message, description: error?.description?.message }
+  })
+  const visitErrors = Object.fromEntries(
+    visits.flatMap((visit, index) => {
+      const message = errors.visits?.[index]?.message
+      return message ? [[visit.key, message]] : []
     }),
-    [vehicleId, vehiclePlateText],
   )
-  const serviceValidationErrors = useMemo(() => validatePlannedServices(jobs), [jobs])
-
-  const hasValidationErrors = useMemo(
-    () =>
-      Boolean(
-        validationErrors.vehicle ||
-          Object.keys(visitErrors).length > 0 ||
-          hasPlannedServiceValidationErrors(serviceValidationErrors),
-      ),
-    [serviceValidationErrors, validationErrors, visitErrors],
-  )
+  const vehicleError = errors.vehicleId?.message
+  const customerError = errors.customerId?.message
 
   const handleCustomerSelect = (nextCustomerId: string | null) => {
-    setCustomerId(nextCustomerId ?? '')
-    if (nextCustomerId) {
-      setCustomerContactName('')
-      setCustomerContactPhone('')
-    }
+    const patch: Partial<AppointmentFormValues> = { customerId: nextCustomerId ?? '' }
+    if (nextCustomerId) Object.assign(patch, { customerContactName: '', customerContactPhone: '' })
     if (vehicleId) {
       const selectedVehicle = allVehicles.find((vehicle) => vehicle.id === vehicleId)
-      if (selectedVehicle && selectedVehicle.customerId !== nextCustomerId) {
-        setVehicleId('')
-      }
+      if (selectedVehicle && selectedVehicle.customerId !== nextCustomerId) patch.vehicleId = ''
     }
+    setValues(patch, 'vehicleId')
   }
 
   const handleVehicleSelect = (nextVehicleId: string | null) => {
-    setVehicleId(nextVehicleId ?? '')
-    if (!nextVehicleId) return
-    const selected = allVehicles.find((vehicle) => vehicle.id === nextVehicleId)
-    if (selected) {
-      setVehiclePlateText('')
-      setVehicleBrandText('')
-      setVehicleModelText('')
-      setCustomerId(selected.customerId)
-      setCustomerContactName('')
-      setCustomerContactPhone('')
+    if (!nextVehicleId) {
+      setValues({ vehicleId: '' }, 'vehicleId')
+      return
     }
+    const selected = allVehicles.find((vehicle) => vehicle.id === nextVehicleId)
+    setValues(
+      selected
+        ? {
+            vehicleId: nextVehicleId,
+            vehiclePlateText: '',
+            vehicleBrandText: '',
+            vehicleModelText: '',
+            customerId: selected.customerId,
+            customerContactName: '',
+            customerContactPhone: '',
+          }
+        : { vehicleId: nextVehicleId },
+      'vehicleId',
+    )
   }
 
   const openCreateVehicleFlow = async () => {
-    setCreateVehicleError(undefined)
     if (!customerId) {
       const shouldCreateCustomer = await confirm({
         tone: 'warning',
         title: 'Crear vehículo nuevo',
-        description:
-          'Para crear un vehículo real necesitas un cliente asociado. ¿Quieres crear un cliente rápido ahora?',
-        confirmAction: {
-          label: 'Crear cliente rápido',
-        },
+        description: 'Para crear un vehículo real necesitas un cliente asociado. ¿Quieres crear un cliente rápido ahora?',
+        confirmAction: { label: 'Crear cliente rápido' },
       })
       if (!shouldCreateCustomer) return
       setOpenVehicleAfterCustomerCreate(true)
-      setCreateCustomerError(undefined)
       setCreateCustomerModalOpen(true)
       return
     }
     setCreateVehicleModalOpen(true)
   }
 
+  const submit = formSubmitHandler(form, async (valid) => {
+    reportServerError(undefined)
+    const noCustomerAndNoContact =
+      !valid.customerId && !valid.customerContactName.trim() && !valid.customerContactPhone.trim()
+    if (noCustomerAndNoContact) {
+      const shouldContinue = await confirm({
+        tone: 'warning',
+        title: 'Continuar sin contacto',
+        description: 'Recomendamos añadir nombre o teléfono para identificar la cita. ¿Quieres continuar de todos modos?',
+        confirmAction: { label: 'Continuar' },
+      })
+      if (!shouldContinue) return
+    }
+
+    if (visitConflicts.blocking.length > 0) {
+      const proceed = await confirm({
+        tone: 'warning',
+        title: 'La agenda está ocupada a esa hora',
+        description: [...new Set(visitConflicts.blocking.map((item) => item.conflict.message))].join('\n'),
+        confirmAction: { label: 'Guardar igualmente' },
+      })
+      if (!proceed) return
+    }
+
+    const header = {
+      title,
+      customerId: valid.customerId || null,
+      vehicleId: valid.vehicleId || null,
+      customerContactName: valid.customerContactName.trim() || null,
+      customerContactPhone: valid.customerContactPhone.trim() || null,
+      // Con vehículo definitivo no se envían los datos temporales (el servidor los limpia).
+      ...(valid.vehicleId
+        ? {}
+        : {
+            vehiclePlateText: valid.vehiclePlateText.trim().toUpperCase() || null,
+            vehicleBrandText: valid.vehicleBrandText.trim() || null,
+            vehicleModelText: valid.vehicleModelText.trim() || null,
+          }),
+      notes: valid.notes.trim() || null,
+      jobs: normalizedJobs,
+    }
+    const { slots, originalIndex } = buildVisitSlots(effectiveVisits, title, mode)
+    try {
+      await onSubmit({ ...header, slots })
+    } catch (error) {
+      reportServerError(applyServerErrors(form, error, (path) => mapAppointmentServerPath(path, originalIndex)))
+      void focusFirstError(document.getElementById(formId))
+    }
+  })
+
   return (
     <>
-      <form
-        id={formId}
-        className="space-y-3"
-        onSubmit={async (event) => {
-          event.preventDefault()
-          setHasAttemptedSubmit(true)
-          if (hasValidationErrors) return
-
-          const noCustomerAndNoContact =
-            !customerId && !customerContactName.trim() && !customerContactPhone.trim()
-          if (noCustomerAndNoContact) {
-            const shouldContinue = await confirm({
-              tone: 'warning',
-              title: 'Continuar sin contacto',
-              description:
-                'Recomendamos añadir nombre o teléfono para identificar la cita. ¿Quieres continuar de todos modos?',
-              confirmAction: { label: 'Continuar' },
-            })
-            if (!shouldContinue) return
-          }
-
-          if (visitConflicts.blocking.length > 0) {
-            const proceed = await confirm({
-              tone: 'warning',
-              title: 'La agenda está ocupada a esa hora',
-              description: [...new Set(visitConflicts.blocking.map((item) => item.conflict.message))].join('\n'),
-              confirmAction: { label: 'Guardar igualmente' },
-            })
-            if (!proceed) return
-          }
-
-          const header = {
-            title,
-            customerId: customerId || null,
-            vehicleId: vehicleId || null,
-            customerContactName: customerContactName.trim() || null,
-            customerContactPhone: customerContactPhone.trim() || null,
-            // Con vehículo definitivo no se envían los datos temporales (el servidor los limpia).
-            ...(vehicleId
-              ? {}
-              : {
-                  vehiclePlateText: vehiclePlateText.trim().toUpperCase() || null,
-                  vehicleBrandText: vehicleBrandText.trim() || null,
-                  vehicleModelText: vehicleModelText.trim() || null,
-                }),
-            notes: notes.trim() || null,
-            jobs: normalizedJobs,
-          }
-          const slots = effectiveVisits.map((visit, index) =>
-            visitToSyncItem(visit, index === 0 ? title || 'Cita' : 'Trabajo'),
-          )
-          if (mode === 'edit') {
-            onSubmit({ ...header, slots })
-            return
-          }
-          // La primera visita con fecha (con hora o solo de día) es la de llegada del vehículo.
-          const ordered = slots
-            .map((slot, index) => ({ slot, dated: isVisitPlaced(effectiveVisits[index]) }))
-            .sort((a, b) => Number(b.dated) - Number(a.dated))
-            .map(({ slot }) => slot)
-          onSubmit({ ...header, slots: ordered })
-        }}
-      >
-        <section className="space-y-3 rounded-surface border bg-background p-3">
-          <div className="grid gap-3 lg:grid-cols-2">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-[13px] font-medium text-foreground">
-                <Car className="h-4 w-4 text-muted-foreground" />
-                <span>
-                  Vehículo <span className="text-destructive">*</span>
-                </span>
+      <Form {...form}>
+        <form id={formId} noValidate className="space-y-3" onSubmit={submit}>
+          <section className="space-y-3 rounded-surface border bg-background p-3">
+            <div className="grid gap-3 lg:grid-cols-2">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+                  <Car className="h-4 w-4 text-muted-foreground" />
+                  <span>
+                    Vehículo <span className="text-destructive">*</span>
+                  </span>
+                </div>
+                {vehicleError ? (
+                  <p id={`${formId}-vehicle-error`} className="text-xs text-destructive">
+                    {vehicleError}
+                  </p>
+                ) : null}
+                <VehiclePicker
+                  vehicles={filteredVehicles}
+                  vehicleId={vehicleId || null}
+                  temporaryPlate={values.vehiclePlateText}
+                  temporaryBrand={values.vehicleBrandText}
+                  temporaryModel={values.vehicleModelText}
+                  placeholder="Seleccionar vehículo"
+                  clearOptionLabel="Vehículo temporal"
+                  onSelectVehicle={handleVehicleSelect}
+                  onTemporaryPlateChange={(value) => setValues({ vehiclePlateText: value }, 'vehicleId')}
+                  onTemporaryBrandChange={(value) => setValues({ vehicleBrandText: value })}
+                  onTemporaryModelChange={(value) => setValues({ vehicleModelText: value })}
+                  onCreateNew={openCreateVehicleFlow}
+                  invalid={Boolean(vehicleError)}
+                  ariaDescribedBy={vehicleError ? `${formId}-vehicle-error` : undefined}
+                />
               </div>
-              {hasAttemptedSubmit && validationErrors.vehicle ? (
-                <p id={`${formId}-vehicle-error`} className="text-xs text-destructive">
-                  {validationErrors.vehicle}
-                </p>
-              ) : null}
-              <VehiclePicker
-                vehicles={filteredVehicles}
-                vehicleId={vehicleId || null}
-                temporaryPlate={vehiclePlateText}
-                temporaryBrand={vehicleBrandText}
-                temporaryModel={vehicleModelText}
-                placeholder="Seleccionar vehículo"
-                clearOptionLabel="Vehículo temporal"
-                onSelectVehicle={handleVehicleSelect}
-                onTemporaryPlateChange={setVehiclePlateText}
-                onTemporaryBrandChange={setVehicleBrandText}
-                onTemporaryModelChange={setVehicleModelText}
-                onCreateNew={openCreateVehicleFlow}
-                invalid={Boolean(hasAttemptedSubmit && validationErrors.vehicle)}
-                ariaDescribedBy={
-                  hasAttemptedSubmit && validationErrors.vehicle
-                    ? `${formId}-vehicle-error`
-                    : undefined
-                }
-              />
-            </div>
 
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-[13px] font-medium text-foreground">
-                <User className="h-4 w-4 text-muted-foreground" />
-                Cliente
+              <div className="space-y-2" data-invalid={customerError ? '' : undefined}>
+                <div className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+                  <User className="h-4 w-4 text-muted-foreground" />
+                  Cliente
+                </div>
+                <AppointmentCustomerPicker
+                  customers={allCustomers}
+                  customerId={customerId}
+                  temporaryName={values.customerContactName}
+                  temporaryPhone={values.customerContactPhone}
+                  onSelectCustomer={handleCustomerSelect}
+                  onTemporaryNameChange={(value) => setValues({ customerContactName: value })}
+                  onTemporaryPhoneChange={(value) => setValues({ customerContactPhone: value })}
+                  onCreateNew={() => setCreateCustomerModalOpen(true)}
+                />
+                {customerError ? <p className="text-xs text-destructive">{customerError}</p> : null}
               </div>
-              <AppointmentCustomerPicker
-                customers={allCustomers}
-                customerId={customerId}
-                temporaryName={customerContactName}
-                temporaryPhone={customerContactPhone}
-                onSelectCustomer={handleCustomerSelect}
-                onTemporaryNameChange={setCustomerContactName}
-                onTemporaryPhoneChange={setCustomerContactPhone}
-                onCreateNew={() => {
-                  setCreateCustomerError(undefined)
-                  setCreateCustomerModalOpen(true)
-                }}
-              />
             </div>
-          </div>
-        </section>
+          </section>
 
-        <PlannedServicesEditor
-          formId={`${formId}-services`}
-          rows={jobs}
-          onRowsChange={setJobs}
-          showValidationErrors={hasAttemptedSubmit}
-          estimation={{
-            vehicleId: vehicleId || null,
-            onRequiresBay: (required) => {
-              if (required) setVisits((current) => current.map((visit, index) => (index === 0 ? { ...visit, requiresBay: true } : visit)))
-            },
-          }}
-        />
-
-        <VisitsEditor
-          visits={effectiveVisits}
-          onChange={setVisits}
-          conflicts={visitConflicts}
-          errors={hasAttemptedSubmit ? visitErrors : {}}
-          excludeSlotIds={existingSlotIds}
-          servicesMinutes={totalDurationMinutes || undefined}
-          firstLabelPlaceholder={title || 'Llegada del vehículo'}
-          title="¿Cuándo?"
-          initialActiveKey={focusSlotId}
-        />
-
-        <section className="space-y-3 rounded-surface border bg-background p-3">
-          <Label
-            htmlFor={`${formId}-notes`}
-            className="flex items-center gap-2 text-[13px] font-medium text-foreground"
-          >
-            <Phone className="h-4 w-4 text-muted-foreground" />
-            Notas generales del cliente
-          </Label>
-          <textarea
-            id={`${formId}-notes`}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="min-h-24 w-full rounded-control border bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:text-sm"
-            placeholder="Información general de recepción, contacto o condiciones de la cita..."
+          <PlannedServicesEditor
+            formId={`${formId}-services`}
+            rows={jobs}
+            onRowsChange={setJobs}
+            showValidationErrors={false}
+            errors={jobErrors}
+            onRowBlur={(index) => void form.trigger(`jobs.${index}.name`)}
+            estimation={{
+              vehicleId: vehicleId || null,
+              onRequiresBay: (required) => {
+                if (required) setVisits((current) => current.map((visit, index) => (index === 0 ? { ...visit, requiresBay: true } : visit)))
+              },
+            }}
           />
-        </section>
 
-        <div className="flex justify-end">
-          {!hideSubmitButton ? (
-            <Button type="submit" disabled={Boolean(isSubmitting)}>
-              {isSubmitting ? 'Guardando...' : mode === 'create' ? 'Crear cita' : 'Guardar cambios'}
-            </Button>
+          <VisitsEditor
+            visits={effectiveVisits}
+            onChange={setVisits}
+            conflicts={visitConflicts}
+            errors={visitErrors}
+            excludeSlotIds={existingSlotIds}
+            servicesMinutes={totalDurationMinutes || undefined}
+            firstLabelPlaceholder={title || 'Llegada del vehículo'}
+            title="¿Cuándo?"
+            initialActiveKey={focusSlotId}
+          />
+
+          <section className="space-y-3 rounded-surface border bg-background p-3">
+            <TextFormField
+              name="notes"
+              multiline
+              max={APPOINTMENT_LIMITS.notes}
+              label={
+                <span className="flex items-center gap-2 text-foreground">
+                  <Phone className="h-4 w-4 text-muted-foreground" />
+                  Notas generales del cliente
+                </span>
+              }
+              placeholder="Información general de recepción, contacto o condiciones de la cita..."
+            />
+          </section>
+
+          {localServerError && !onServerError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {localServerError}
+            </p>
           ) : null}
-        </div>
-      </form>
 
-      <FormModal
-        open={createCustomerModalOpen}
-        onOpenChange={(open) => {
-          setCreateCustomerModalOpen(open)
-          if (!open) {
-            setCreateCustomerError(undefined)
-            setCreateCustomerSubmitting(false)
-            setOpenVehicleAfterCustomerCreate(false)
-          }
-        }}
-        title="Nuevo cliente"
-        formId={`${formId}-quick-create-customer`}
-        submitLabel="Crear cliente"
-        isSubmitting={createCustomerSubmitting}
-        errorMessage={createCustomerError}
-        maxWidthClassName="max-w-xl"
-      >
-        <CreateCustomerForm
-          formId={`${formId}-quick-create-customer`}
-          hideSubmitButton
-          onSubmittingChange={setCreateCustomerSubmitting}
-          onErrorMessageChange={setCreateCustomerError}
-          onSuccess={(createdCustomer) => {
-            if (!createdCustomer) return
-            setCreatedCustomers((prev) =>
-              prev.some((item) => item.id === createdCustomer.id) ? prev : [...prev, createdCustomer],
-            )
-            setCustomerId(createdCustomer.id)
-            setCustomerContactName('')
-            setCustomerContactPhone('')
-            setCreateCustomerModalOpen(false)
-            setCreateCustomerError(undefined)
-            if (openVehicleAfterCustomerCreate) {
-              setOpenVehicleAfterCustomerCreate(false)
-              setTimeout(() => setCreateVehicleModalOpen(true), 0)
-            }
-          }}
-        />
-      </FormModal>
+          <div className="flex justify-end">
+            {!hideSubmitButton ? (
+              <Button type="submit" disabled={Boolean(isSubmitting)}>
+                {isSubmitting ? 'Guardando...' : mode === 'create' ? 'Crear cita' : 'Guardar cambios'}
+              </Button>
+            ) : null}
+          </div>
+        </form>
+      </Form>
 
-      <FormModal
-        open={createVehicleModalOpen}
-        onOpenChange={(open) => {
-          setCreateVehicleModalOpen(open)
-          if (!open) {
-            setCreateVehicleError(undefined)
-            setCreateVehicleSubmitting(false)
-          }
+      <AppointmentQuickCreateModals
+        formId={formId}
+        customers={allCustomers}
+        customerId={customerId}
+        customerOpen={createCustomerModalOpen}
+        onCustomerOpenChange={setCreateCustomerModalOpen}
+        vehicleOpen={createVehicleModalOpen}
+        onVehicleOpenChange={setCreateVehicleModalOpen}
+        openVehicleAfterCustomer={openVehicleAfterCustomerCreate}
+        onOpenVehicleAfterCustomerChange={setOpenVehicleAfterCustomerCreate}
+        onCustomerCreated={(created) => {
+          setCreatedCustomers((prev) => (prev.some((item) => item.id === created.id) ? prev : [...prev, created]))
+          setValues({ customerId: created.id, customerContactName: '', customerContactPhone: '' })
         }}
-        title="Nuevo vehículo"
-        formId={`${formId}-quick-create-vehicle`}
-        submitLabel="Crear vehículo"
-        isSubmitting={createVehicleSubmitting}
-        errorMessage={createVehicleError}
-        maxWidthClassName="max-w-xl"
-      >
-        <CreateVehicleForm
-          customers={allCustomers}
-          formId={`${formId}-quick-create-vehicle`}
-          hideSubmitButton
-          initialCustomerId={customerId || undefined}
-          lockCustomer={Boolean(customerId)}
-          onSubmittingChange={setCreateVehicleSubmitting}
-          onErrorMessageChange={setCreateVehicleError}
-          onSuccess={(createdVehicle) => {
-            if (!createdVehicle) return
-            setCreatedVehicles((prev) =>
-              prev.some((item) => item.id === createdVehicle.id) ? prev : [...prev, createdVehicle],
-            )
-            setVehicleId(createdVehicle.id)
-            setVehiclePlateText('')
-            setVehicleBrandText('')
-            setVehicleModelText('')
-            if (!customerId) {
-              setCustomerId(createdVehicle.customerId)
-            }
-            setCreateVehicleModalOpen(false)
-            setCreateVehicleError(undefined)
-          }}
-        />
-      </FormModal>
+        onVehicleCreated={(created) => {
+          setCreatedVehicles((prev) => (prev.some((item) => item.id === created.id) ? prev : [...prev, created]))
+          setValues(
+            {
+              vehicleId: created.id,
+              vehiclePlateText: '',
+              vehicleBrandText: '',
+              vehicleModelText: '',
+              ...(customerId ? {} : { customerId: created.customerId }),
+            },
+            'vehicleId',
+          )
+        }}
+      />
     </>
   )
 }

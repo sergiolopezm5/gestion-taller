@@ -1,8 +1,5 @@
-import {
-  ConflictException,
-  NotFoundException,
-  ValidationPipe,
-} from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Test } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -507,7 +504,7 @@ describe('DTOs de T-0054', () => {
   });
 
   it('el ValidationPipe del controller responde 400 con un valor invalido', async () => {
-    const pipe = new ValidationPipe({ transform: true, whitelist: true });
+    const pipe = createValidationPipe();
     await expect(
       pipe.transform(
         { moveLinesTo: 'nope' },

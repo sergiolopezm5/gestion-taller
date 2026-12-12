@@ -25,9 +25,15 @@ Reglas: una feature no importa `components/` de otra salvo vía `shared/` (si do
 - Auth: `features/auth/model/auth-store.tsx` (contexto de React), valida con `GET /me`. Guards de rutas en `app/route-guards.tsx` (`RequireAuth`, `PublicOnly`, `RequireRole`).
 - **401 = sesión caducada** (T-0056, D-361): `httpRequest`/`httpBlobRequest` recuerdan el token que enviaron. Un 401 con token llama a `expireSession(token)` (`shared/api/session-expiry.ts`), que solo actúa si ese token sigue guardado: así varios 401 a la vez dan un solo aviso y un 401 tardío no cierra una sesión nueva. Borra el token, marca el aviso y avisa al `AuthProvider`, que deja la app sin sesión (`queryClient.clear()`, cierra los avisos en pantalla, pero **no** da de baja el push: D-366). `RequireAuth` guarda la ruta (`rememberAfterLogin`, solo la lista de `safeInternalPath`) y lleva a `/login`, que enseña el banner «Tu sesión ha caducado. Vuelve a entrar.». Lo mismo al arrancar y en `visibilitychange` si el `exp` ya pasó (`shared/lib/jwt.ts`), salvo en `/tv/`. Las peticiones `auth: false` (login, TV, manifiesto) no envían token y tratan su 401 ellas mismas. `getErrorMessage` nunca devuelve «Unauthorized».
 
-## Formularios
+## Formularios (ADR 0009, T-0058)
 
-Hoy: `useState` por campo + `required` HTML + checks ad hoc; error vía `FormModal errorMessage`. Objetivo (ADR pendiente): `FormField` común y, después, react-hook-form + zod. No introducir otra librería sin ADR.
+react-hook-form + zod (`@hookform/resolvers`). Pilotos migrados: cita, cliente y login. El resto, con `useState` a mano, se migra en T-0059 a T-0061 (inventario en el README de E-07). No introducir otra librería sin ADR.
+
+- **Esquema** en `features/<f>/model/<x>-schema.ts`. Los límites son constantes de la feature (`features/customers/model/limits.ts`), iguales al `@MaxLength` del DTO. Si el DTO no tiene límite, se le añade en la misma tarea.
+- **Formulario**: `useForm({ resolver: zodResolver(schema), mode: 'onTouched', shouldFocusError: false })`. `<Form {...form}>` envuelve un `<form noValidate onSubmit={formSubmitHandler(form, onValid)}>` (`shared/forms/submit.ts`): valida y, si falla, `focusFirstError` lleva al primer `[aria-invalid="true"]`/`[data-invalid]` en el orden del DOM y lo centra (D-374).
+- **Campos**: `components/ui/form.tsx` (patrón shadcn: `FormField`, `FormItem`, `FormLabel`, `FormControl`, `FormDescription`, `FormMessage`, `FormCharCount`). Para texto, `TextFormField` (`name`, `label`, `max`, `multiline`…) pone `maxLength`, el contador «N/máx.» y el error. `Input`, `Textarea`, `Select` y `Switch` se pintan en rojo con `aria-invalid`. Los controles propios (pickers, `DurationInput`) reciben `invalid`.
+- **Errores del servidor**: el `onSubmit` de las props devuelve una promesa. En el `catch`, `applyServerErrors(form, error, fieldMap?)` (`shared/forms/server-errors.ts`) pone cada `errors[].field` en su campo y devuelve el texto del banner con lo que no tiene campo. El banner va a `errorMessage` del `ResponsiveModal`/`FormModal`, arriba del cuerpo con `role="alert"`. Los editores de arrays compartidos (`PlannedServicesEditor`, `VisitsEditor`) siguen controlados y reciben sus errores por prop. Ejemplo de `fieldMap` con índices reordenados: `mapAppointmentServerPath`.
+- **Mensajes**: en español y sin el nombre del campo, con el mismo tono en zod (`shared/forms/zod-es.ts`, D-375) y en el backend (`createValidationPipe`). Los formularios sin migrar enseñan con `getErrorMessage` el primer `errors[].message`, más «(y N más)» (D-377).
 
 ## Roles en UI
 
@@ -49,4 +55,4 @@ Pública por token, lazy, polling 20s, wake lock, CSS propio (`tv.css`). Horizon
 
 ## Comandos
 
-`pnpm dev` (5173) · `pnpm build` (tsc + vite, **es el type-check**) · `pnpm lint`. Tests: no hay. Vitest aplazado a F2 (D-132): no se pudo instalar en T-0019a (almacén de pnpm de root); la lógica pura de `features/assistant/lib/` queda lista para probarla.
+`pnpm dev` (5173) · `pnpm build` (tsc + vite, **es el type-check**) · `pnpm lint` · `pnpm test` (Vitest + Testing Library; jsdom por fichero con `// @vitest-environment jsdom`, D-325).

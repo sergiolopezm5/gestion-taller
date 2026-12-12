@@ -7,8 +7,8 @@ import {
   Patch,
   Post,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   CurrentUser,
@@ -36,7 +36,7 @@ export class UsersController {
   @Post()
   create(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateTenantUserDto,
   ) {
     return this.usersService.createTenantUser(tenantId, dto);
@@ -46,7 +46,7 @@ export class UsersController {
   update(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateTenantUserDto,
   ) {
     return this.usersService.updateTenantUser(tenantId, id, dto);

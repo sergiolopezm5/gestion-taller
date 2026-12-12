@@ -21,7 +21,7 @@ Plantilla de controlador:
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 export class RecursoController {
   @Post() @Roles('ADMIN')
-  create(@TenantId() tenantId: string, @Body(new ValidationPipe({ transform: true, whitelist: true })) dto: CreateRecursoDto) {
+  create(@TenantId() tenantId: string, @Body(createValidationPipe()) dto: CreateRecursoDto) {
     return this.service.create(tenantId, dto);
   }
 }
@@ -31,6 +31,7 @@ export class RecursoController {
 
 - **Tenant**: ver invariantes en `security.md`. Patrón: `findFirst({ where: { id, tenantId } })` → 404 si no existe → `update({ where: { id } })`.
 - **Roles**: `SUPERADMIN ADMIN RECEPTIONIST ADMINISTRATION MECHANIC`; SUPERADMIN implica ADMIN. Listas compartidas tipo `READ_ROLES`/`PLANNER_ROLES` se declaran como `const X: Role[]` (el generador las expande).
+- **Validación** (T-0058, ADR 0009, D-373): siempre `createValidationPipe()` (`common/pipes/validation.pipe.ts`), nunca `new ValidationPipe(...)`. Mismas opciones (`transform`, `whitelist`) y un 400 con `message: string[]` (los textos de class-validator, por compatibilidad) más `errors: [{ field: 'slots.0.label', constraint: 'maxLength', message: 'Máximo 200 caracteres' }]`: ruta con puntos y mensaje en español, corto y sin nombre de campo, que el front pinta bajo el campo. Un `message` propio del decorador solo se usa si no nombra la propiedad. Todo `@MaxLength` del DTO tiene su gemelo en el esquema zod del formulario. Hoy es por controller; T-0047 lo hará global.
 - **Errores**: excepciones HTTP de Nest (`NotFoundException`, `BadRequestException`, `ConflictException`, `ForbiddenException`) con mensaje en **español** legible por el usuario. Nunca `throw new Error`.
 - **Transacciones**: `prisma.$transaction(async (tx) => …)` para todo flujo multi-tabla (stock, documentos, numeración). Toda la cadena recibe `tx`.
 - **Decimales**: `Decimal` de Prisma; conversión con `common/utils/decimal.util.ts` (no redefinir `toDecimal`). Importes viajan como `string` en JSON.

@@ -5,8 +5,8 @@ import {
   Patch,
   Post,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -28,7 +28,7 @@ export class InspectionTemplateSectionsController {
   createItem(
     @TenantId() tenantId: string,
     @Param('sectionId') sectionId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateInspectionTemplateItemDto,
   ) {
     return this.inspectionTemplatesService.createItem(tenantId, sectionId, dto);
@@ -38,7 +38,7 @@ export class InspectionTemplateSectionsController {
   reorderItems(
     @TenantId() tenantId: string,
     @Param('sectionId') sectionId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: ReorderEntitiesDto,
   ) {
     return this.inspectionTemplatesService.reorderItems(

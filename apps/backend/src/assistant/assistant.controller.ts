@@ -11,8 +11,8 @@ import {
   UseFilters,
   UseGuards,
   UseInterceptors,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { SafeFileInterceptor } from '../common/http/safe-file-interceptor';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -63,7 +63,7 @@ export const AUDIO_UPLOAD_OPTIONS = {
   },
 };
 
-const pipe = () => new ValidationPipe({ transform: true, whitelist: true });
+const pipe = () => createValidationPipe();
 const actorOf = (user: CurrentUser) => ({
   userId: user.userId,
   role: user.role,

@@ -8,8 +8,8 @@ import {
   Post,
   Query,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
@@ -31,7 +31,7 @@ import { ShelvesService } from './shelves.service';
 
 const READ_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'];
 const MANAGER_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION'];
-const pipe = new ValidationPipe({ transform: true, whitelist: true });
+const pipe = createValidationPipe();
 
 @Controller()
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)

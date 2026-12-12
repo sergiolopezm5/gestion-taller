@@ -605,29 +605,26 @@ export function SchedulePage() {
             focusSlotId={isEditingAppointment ? focusSlotId : null}
             hideSubmitButton
             isSubmitting={submittingAppointment}
+            onServerError={setFormError}
             onSubmit={async (payload) => {
-              setFormError(undefined)
-              try {
-                // Avisos de la agenda al guardar (taller cerrado, día completo, mecánico ausente…).
-                let warnings: string[] | undefined
-                if (editingAppointmentId) {
-                  const saved = await updateAppointment.mutateAsync({ id: editingAppointmentId, payload: payload as UpdateAppointmentDto })
-                  warnings = saved.warnings
-                  setEditingAppointmentId(null)
-                  setFocusSlotId(null)
-                } else {
-                  const saved = await createAppointment.mutateAsync({
-                    ...(payload as CreateAppointmentDto),
-                    sourceCalendarEventId: appointmentDraft?.sourceCalendarEventId,
-                  })
-                  warnings = saved.warnings
-                  setAppointmentDraft(null)
-                  createIntent.clear()
-                }
-                if (warnings?.length) await alert({ tone: 'warning', title: 'Guardada con avisos', description: warnings.join('\n') })
-              } catch (error) {
-                setFormError(getErrorMessage(error))
+              // Si falla, el formulario pinta el error en su campo (o lo devuelve por `onServerError`).
+              // Avisos de la agenda al guardar (taller cerrado, día completo, mecánico ausente…).
+              let warnings: string[] | undefined
+              if (editingAppointmentId) {
+                const saved = await updateAppointment.mutateAsync({ id: editingAppointmentId, payload: payload as UpdateAppointmentDto })
+                warnings = saved.warnings
+                setEditingAppointmentId(null)
+                setFocusSlotId(null)
+              } else {
+                const saved = await createAppointment.mutateAsync({
+                  ...(payload as CreateAppointmentDto),
+                  sourceCalendarEventId: appointmentDraft?.sourceCalendarEventId,
+                })
+                warnings = saved.warnings
+                setAppointmentDraft(null)
+                createIntent.clear()
               }
+              if (warnings?.length) await alert({ tone: 'warning', title: 'Guardada con avisos', description: warnings.join('\n') })
             }}
           />
         )}

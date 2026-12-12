@@ -8,8 +8,8 @@ import {
   Post,
   Query,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -33,7 +33,7 @@ export class ServiceTemplatesController {
   @Get()
   list(
     @TenantId() tenantId: string,
-    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    @Query(createValidationPipe())
     query: ListServiceTemplatesQueryDto,
   ) {
     return this.serviceTemplatesService.list(tenantId, query.archived);
@@ -42,7 +42,7 @@ export class ServiceTemplatesController {
   @Post()
   create(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateServiceTemplateDto,
   ) {
     return this.serviceTemplatesService.create(tenantId, dto);
@@ -57,7 +57,7 @@ export class ServiceTemplatesController {
   update(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateServiceTemplateDto,
   ) {
     return this.serviceTemplatesService.update(tenantId, id, dto);
@@ -87,7 +87,7 @@ export class ServiceTemplatesController {
   createLabor(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateServiceTemplateLaborDto,
   ) {
     return this.serviceTemplatesService.createLabor(tenantId, id, dto);
@@ -98,7 +98,7 @@ export class ServiceTemplatesController {
     @TenantId() tenantId: string,
     @Param('id') id: string,
     @Param('laborId') laborId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateServiceTemplateLaborDto,
   ) {
     return this.serviceTemplatesService.updateLabor(tenantId, id, laborId, dto);
@@ -117,7 +117,7 @@ export class ServiceTemplatesController {
   createPart(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateServiceTemplatePartDto,
   ) {
     return this.serviceTemplatesService.createPart(tenantId, id, dto);
@@ -128,7 +128,7 @@ export class ServiceTemplatesController {
     @TenantId() tenantId: string,
     @Param('id') id: string,
     @Param('partId') partId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateServiceTemplatePartDto,
   ) {
     return this.serviceTemplatesService.updatePart(tenantId, id, partId, dto);

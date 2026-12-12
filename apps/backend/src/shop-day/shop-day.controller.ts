@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards, ValidationPipe } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser, CurrentUserDecorator } from '../common/decorators/current-user.decorator';
@@ -12,7 +13,7 @@ import { ShopDayService } from './shop-day.service';
 
 const READ_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'];
 const PLANNER_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION'];
-const pipe = new ValidationPipe({ transform: true, whitelist: true });
+const pipe = createValidationPipe();
 
 @Controller('shop-day')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)

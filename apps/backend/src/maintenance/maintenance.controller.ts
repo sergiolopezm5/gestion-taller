@@ -5,8 +5,8 @@ import {
   Param,
   Post,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -16,7 +16,7 @@ import { ForceDeleteWorkOrderDto } from './dto/force-delete-work-order.dto';
 import { PurgeDataDto } from './dto/purge-data.dto';
 import { MaintenanceService } from './maintenance.service';
 
-const pipe = new ValidationPipe({ transform: true, whitelist: true });
+const pipe = createValidationPipe();
 
 /** Borrados que saltan las protecciones normales: solo superadministrador. */
 @Controller('maintenance')

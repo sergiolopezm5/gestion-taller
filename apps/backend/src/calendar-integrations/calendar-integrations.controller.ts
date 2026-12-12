@@ -7,8 +7,8 @@ import {
   Patch,
   Post,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { CurrentUser, CurrentUserDecorator } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -38,7 +38,7 @@ export class CalendarIntegrationsController {
   @Post('icloud')
   connectIcloud(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: ConnectIcloudDto,
   ) {
     return this.service.connectIcloud(tenantId, dto);
@@ -48,7 +48,7 @@ export class CalendarIntegrationsController {
   updateCalendar(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateIntegrationCalendarDto,
   ) {
     return this.service.updateCalendar(tenantId, id, dto);
@@ -58,7 +58,7 @@ export class CalendarIntegrationsController {
   @Post('import/preview')
   previewImport(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CalendarImportPreviewDto,
   ) {
     return this.importer.preview(tenantId, dto);
@@ -69,7 +69,7 @@ export class CalendarIntegrationsController {
   applyImport(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CalendarImportApplyDto,
   ) {
     return this.importer.apply(tenantId, user.userId, dto);

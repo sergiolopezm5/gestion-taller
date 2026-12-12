@@ -7,7 +7,7 @@
  * catálogo por acción, dos acciones, contrato de la respuesta, `quote`, `PATCH` por dato
  * (label nuevo + acción aplicada con el dato editado), borradores antiguos y no abiertos.
  */
-import { ValidationPipe } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Role } from '@prisma/client';
 import { UpdateDraftDto } from './dto/assistant.dto';
 import * as entitiesModule from './lib/assistant-entities';
@@ -670,7 +670,7 @@ describe('Contrato de la respuesta', () => {
   });
 
   it('el DTO del PATCH descarta entities, spans y patched (whitelist del ValidationPipe)', async () => {
-    const pipe = new ValidationPipe({ transform: true, whitelist: true });
+    const pipe = createValidationPipe();
     const body = {
       revision: 0,
       entities: [{ id: 'a1.plate', start: 0, end: 3 }],

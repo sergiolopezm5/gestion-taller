@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -21,6 +22,28 @@ import { cn } from '@/lib/utils'
 import { useKeyboardInset } from '@/shared/hooks/use-keyboard-inset'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
+
+/**
+ * Error del servidor que no pertenece a ningún campo: va arriba del cuerpo con scroll, anunciado
+ * (`role="alert"`), y el cuerpo sube hasta él cuando aparece o cambia. Si además hay errores de
+ * campo, `focusFirstError` lleva después al primero.
+ */
+function ModalErrorBanner({ message }: { message?: string }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (message) ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [message])
+  if (!message) return null
+  return (
+    <p
+      ref={ref}
+      role="alert"
+      className="mb-3 rounded-control border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+    >
+      {message}
+    </p>
+  )
+}
 
 export function ResponsiveModal({
   open,
@@ -109,8 +132,8 @@ export function ResponsiveModal({
             {...dirtyProps}
             className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-4 [-webkit-overflow-scrolling:touch]"
           >
+            <ModalErrorBanner message={errorMessage} />
             {children}
-            {errorMessage ? <p className="mt-3 text-sm text-destructive">{errorMessage}</p> : null}
           </div>
 
           <DrawerFooter>
@@ -139,8 +162,8 @@ export function ResponsiveModal({
         </DialogHeader>
 
         <div {...dirtyProps} className="max-h-[calc(92vh-160px)] overflow-y-auto p-4">
+          <ModalErrorBanner message={errorMessage} />
           {children}
-          {errorMessage ? <p className="mt-3 text-sm text-destructive">{errorMessage}</p> : null}
         </div>
 
         <DialogFooter>

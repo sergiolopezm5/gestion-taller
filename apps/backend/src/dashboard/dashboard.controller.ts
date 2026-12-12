@@ -6,8 +6,8 @@ import {
   Put,
   Query,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
@@ -41,7 +41,7 @@ export class DashboardController {
   updateConfig(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateDashboardConfigDto,
   ) {
     return this.dashboardService.updateConfig(
@@ -68,7 +68,7 @@ export class DashboardController {
   getData(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    @Query(createValidationPipe())
     query: GetDashboardDataQueryDto,
   ) {
     return this.dashboardService.getData(

@@ -5,8 +5,8 @@ import {
   Param,
   Patch,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -27,7 +27,7 @@ export class InspectionTemplateItemsController {
   updateItem(
     @TenantId() tenantId: string,
     @Param('itemId') itemId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateInspectionTemplateItemDto,
   ) {
     return this.inspectionTemplatesService.updateItem(tenantId, itemId, dto);

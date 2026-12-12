@@ -130,25 +130,25 @@ GET    /dashboard/data                                    *          getData bod
 
 ## /display-screens  ·  src/display-screens/display-screens.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A
 ```
-GET    /display-screens                                   A          list  :46
-POST   /display-screens                                   A          create body:CreateDisplayScreenDto  :51
-PATCH  /display-screens/:id                               A          update body:UpdateDisplayScreenDto  :57
-POST   /display-screens/:id/regenerate                    A          regenerate  :62
-DELETE /display-screens/:id                               A          revoke  :67
+GET    /display-screens                                   A          list  :47
+POST   /display-screens                                   A          create body:CreateDisplayScreenDto  :52
+PATCH  /display-screens/:id                               A          update body:UpdateDisplayScreenDto  :58
+POST   /display-screens/:id/regenerate                    A          regenerate  :63
+DELETE /display-screens/:id                               A          revoke  :68
 ```
 
 ## /display  ·  src/display-screens/display-screens.controller.ts  ·  guards: —
 ```
-GET    /display/:token/today                              *          today  ⚠ PÚBLICO  :78
-GET    /display/:token/logo.png                           *          logo  ⚠ PÚBLICO  :84
+GET    /display/:token/today                              *          today  ⚠ PÚBLICO  :79
+GET    /display/:token/logo.png                           *          logo  ⚠ PÚBLICO  :85
 ```
 
 ## /  ·  src/estimations/estimations.controller.ts  ·  guards: Jwt+Tenant+Roles
 ```
-POST   /estimations                                       A,R,AD,M   estimate body:EstimateRequestDto  :23
-GET    /ai-settings                                       A          getAiSettings  :32
-PATCH  /ai-settings                                       A          updateAiSettings body:UpdateAiSettingsDto  :38
-POST   /ai-settings/test                                  A          testAiSettings  :47
+POST   /estimations                                       A,R,AD,M   estimate body:EstimateRequestDto  :24
+GET    /ai-settings                                       A          getAiSettings  :33
+PATCH  /ai-settings                                       A          updateAiSettings body:UpdateAiSettingsDto  :39
+POST   /ai-settings/test                                  A          testAiSettings  :48
 ```
 
 ## /goods-receipts  ·  src/goods-receipts/goods-receipts.controller.ts  ·  guards: Jwt+Tenant+Roles
@@ -349,10 +349,10 @@ POST   /work-orders/:workOrderId/shelf/pickup-note        A,R,AD,M   addPickupNo
 
 ## /shop-day  ·  src/shop-day/shop-day.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A,R,AD,M
 ```
-GET    /shop-day                                          A,R,AD,M   getDay body:ShopDayQueryDto  :27
-GET    /shop-day/organizer                                A,R,AD     organizer  :33
-POST   /shop-day/auto-plan                                A,R,AD     autoPlan body:AutoPlanDto  :40
-PATCH  /shop-day/work-orders/:workOrderId/jobs/:serviceId A,R,AD,M   setJobDone body:SetJobDoneDto  :50
+GET    /shop-day                                          A,R,AD,M   getDay body:ShopDayQueryDto  :28
+GET    /shop-day/organizer                                A,R,AD     organizer  :34
+POST   /shop-day/auto-plan                                A,R,AD     autoPlan body:AutoPlanDto  :41
+PATCH  /shop-day/work-orders/:workOrderId/jobs/:serviceId A,R,AD,M   setJobDone body:SetJobDoneDto  :51
 ```
 
 ## /supplier-invoices  ·  src/supplier-invoices/supplier-invoices.controller.ts  ·  guards: Jwt+Tenant+Roles

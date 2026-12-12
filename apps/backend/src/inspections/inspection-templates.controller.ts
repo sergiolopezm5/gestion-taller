@@ -8,8 +8,8 @@ import {
   Post,
   Query,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -36,7 +36,7 @@ export class InspectionTemplatesController {
   @Get()
   list(
     @TenantId() tenantId: string,
-    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    @Query(createValidationPipe())
     query: ListInspectionTemplatesQueryDto,
   ) {
     return this.inspectionTemplatesService.list(tenantId, query.archived);
@@ -45,7 +45,7 @@ export class InspectionTemplatesController {
   @Post()
   create(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateInspectionTemplateDto,
   ) {
     return this.inspectionTemplatesService.create(tenantId, dto);
@@ -60,7 +60,7 @@ export class InspectionTemplatesController {
   update(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateInspectionTemplateDto,
   ) {
     return this.inspectionTemplatesService.update(tenantId, id, dto);
@@ -85,7 +85,7 @@ export class InspectionTemplatesController {
   createSection(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateInspectionTemplateSectionDto,
   ) {
     return this.inspectionTemplatesService.createSection(tenantId, id, dto);
@@ -96,7 +96,7 @@ export class InspectionTemplatesController {
     @TenantId() tenantId: string,
     @Param('id') id: string,
     @Param('sectionId') sectionId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateInspectionTemplateSectionDto,
   ) {
     return this.inspectionTemplatesService.updateSection(
@@ -120,7 +120,7 @@ export class InspectionTemplatesController {
   reorderSections(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: ReorderEntitiesDto,
   ) {
     return this.inspectionTemplatesService.reorderSections(tenantId, id, dto.items);

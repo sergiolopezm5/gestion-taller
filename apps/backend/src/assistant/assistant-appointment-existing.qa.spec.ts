@@ -8,8 +8,8 @@
 import {
   BadRequestException,
   ExecutionContext,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -577,7 +577,7 @@ describe('Aislamiento entre tenants', () => {
   });
 
   it('el DTO real rechaza un appointmentId que no es UUID y descarta campos ajenos', async () => {
-    const pipe = new ValidationPipe({ transform: true, whitelist: true });
+    const pipe = createValidationPipe();
     const meta = { type: 'body', metatype: UpdateDraftDto } as const;
     await expect(
       pipe.transform(
@@ -1420,7 +1420,7 @@ describe('ADD_APPOINTMENT_JOBS · payload a AppointmentsService.update', () => {
   });
 
   it('PATCH jobs inválidos (vacío, cero minutos) → 400 con el DTO real', async () => {
-    const pipe = new ValidationPipe({ transform: true, whitelist: true });
+    const pipe = createValidationPipe();
     const meta = { type: 'body', metatype: UpdateDraftDto } as const;
     for (const job of [
       { name: '', estimatedMinutes: 10 },

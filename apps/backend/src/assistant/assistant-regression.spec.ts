@@ -3,7 +3,7 @@
  * con el LLM simulado (esquema v1), la acción y los datos esperados. Reloj fijo: jueves
  * 3-dic-2026, 10:00 en Madrid. Cada frase nueva va aquí; las anteriores siguen en sus specs.
  */
-import { ValidationPipe } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Role } from '@prisma/client';
 import { CreateDraftDto, RedictateDraftDto } from './dto/assistant.dto';
 import { MECH_JUAN, T, buildHarness, llmJson } from './testing/harness';
@@ -936,7 +936,7 @@ describe('Regresión · abuso del texto y de la respuesta del LLM', () => {
   });
 
   it('texto de 5.000 caracteres: el DTO lo rechaza con 400 (también en redictate) y no hay llamada posible al LLM', async () => {
-    const pipe = new ValidationPipe({ transform: true, whitelist: true });
+    const pipe = createValidationPipe();
     const body = { text: 'a'.repeat(5000) };
     await expect(
       pipe.transform(body, { type: 'body', metatype: CreateDraftDto }),

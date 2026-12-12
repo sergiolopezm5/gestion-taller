@@ -43,7 +43,7 @@ Corregir lo que el usuario encontró usando la app en el taller real: formulario
 | 2 | T-0057 · Citas: hora vacía = sin hora, límites y «slots.0.label» | Sin interruptor, contador 0/200, título y etiqueta dentro del límite | — | hecho |
 | 3 | T-0062 · Asistente: varios trabajos y «sin cliente» | «No tengo cliente asignado» sin Persona; «aceite y pastillas» = 2 trabajos | — | hecho |
 | 4 | T-0063 · ICS: selección explícita y duplicados robustos | Casilla = importar; detecta importados, movidos, manuales y repetidos | — | hecho |
-| 5 | T-0058 · Base de formularios RHF + zod (pilotos: citas, cliente, login) | ADR, `components/ui/form.tsx`, errores del servidor por campo y en español | T-0057 | preparado |
+| 5 | T-0058 · Base de formularios RHF + zod (pilotos: citas, cliente, login) | ADR, `components/ui/form.tsx`, errores del servidor por campo y en español | T-0057 | hecho |
 | 6 | T-0059 · Formularios lote 1: taller diario | Migrados al patrón | T-0058 | borrador |
 | 7 | T-0060 · Formularios lote 2: compras, inventario y plantillas | Migrados al patrón | T-0058 | borrador |
 | 8 | T-0061 · Formularios lote 3: ajustes y resto | Migrados; ningún `<form>` fuera del patrón | T-0058 | borrador |
@@ -56,3 +56,88 @@ Corregir lo que el usuario encontró usando la app en el taller real: formulario
 
 - Las duraciones exactas de la sesión (D-360) se confirman en T-0064.
 - T-0058 decide si el pipe con mensajes estructurados se aplica por controller o ya como pipe global (coordinar con T-0047).
+
+## Formularios por migrar (inventario T-0058)
+
+Recorrido de `apps/frontend/src` el 2026-12-12: todos los `<form>` más los formularios con estado de campos a mano sin `<form>`. Quedan fuera los tres pilotos de T-0058 (`appointment-form.tsx`, `create-customer-form.tsx` y `login-form.tsx`) y los contenedores que solo los envuelven (`schedule-page.tsx`, `receive-vehicle-flow.tsx`, las páginas de clientes y vehículos y `work-order-quick-create-entity-dialog.tsx`). Rutas relativas a `apps/frontend/src/features/`. Patrón y receta: ADR 0009.
+
+«Sin límites» = el DTO no tiene `@MaxLength` en sus textos libres. Según el ADR 0009 § 9, se añade en el backend en la misma tarea del lote. Las reglas numéricas o de formato que ya existen (`@Min`, `@Matches` decimal…) se citan cuando el esquema zod tiene que copiarlas.
+
+### Lote 1 · T-0059 · Taller diario (14 con `<form>` + 6 sin `<form>`)
+
+| Fichero | Endpoint · DTO | Límites en el DTO |
+|---|---|---|
+| `agenda/components/agenda-event-form.tsx` | Eventos de agenda · `CreateAgendaEventDto` / `UpdateAgendaEventDto` | título 200, notas 2000, color 40 (el front ya pone `maxLength` 200 en el título) |
+| `appointments/components/receive-vehicle-dialog.tsx` | Convertir cita en OT · `ConvertToWorkOrderDto` (+ `WorkOrderConsentSignatureDto`) | título 120, firmante 200. Notas y km sin límite de texto |
+| `workflow/components/today/reserve-time-dialog.tsx` | Ninguno (solo calcula minutos para reservar el hueco) | Regla del cliente: de 5 a 1440 min |
+| `vehicles/components/create-vehicle-form.tsx` | Vehículos · `CreateVehicleDto` / `UpdateVehicleDto` | Sin límites. Matrícula `@MinLength(4)` (el front ya la refleja), año ≥ 1886, cc ≥ 1, km ≥ 0 |
+| `workOrders/components/create-work-order-form.tsx` | Crear OT · `CreateWorkOrderDto` | título 120, trabajos: nombre 200 y descripción 2000, marca y modelo 60 |
+| `workOrders/components/invoice-work-order-dialog.tsx` | Facturar OT · sin body | No hay campos que validar; solo el banner del servidor |
+| `workOrderServices/components/service-editor-dialog.tsx` | Servicios de OT · `CreateWorkOrderServiceDto` / `UpdateWorkOrderServiceDto` | Sin límites |
+| `workOrderServices/components/labor-editor-dialog.tsx` | Mano de obra · `Create/UpdateWorkOrderServiceLaborDto` (y `…LaborDto`) | Sin límites de texto. Solo reglas numéricas |
+| `workOrderParts/components/part-editor-dialog.tsx` | Materiales de OT · `CreateWorkOrderPartDto` / `UpdateWorkOrderPartDto` | Sin límites de texto. Importes y cantidades con `@Matches` decimal |
+| `workOrderServices/components/delete-service-dialog.tsx` | Borrar servicio | Sin campos de texto (elección de destino) |
+| `workOrderServices/components/reorder-services-dialog.tsx` | Reordenar · `ReorderWorkOrderServicesDto` | Sin campos de texto |
+| `timeEntries/components/start-timer-modal.tsx` | Fichar · `StartOwnEntryDto` | Sin límites (notas) |
+| `timeEntries/components/admin-create-entry-dialog.tsx` | Fichaje manual · `AdminCreateEntryDto` / `UpdateEntryDto` | Sin límites (notas) |
+| `assistant/components/reject-draft-modal.tsx` | Rechazar borrador · `RejectDraftDto` | motivo `ASSISTANT_LIMITS.MAX_REASON_LENGTH` (el front ya lo pone) |
+| `planning/components/slot-planner-dialog.tsx` *(sin `<form>`)* | Visitas · DTO de `work-slots` | etiqueta 200, notas 1000 |
+| `planning/components/work-order-visits-dialog.tsx` *(sin `<form>`)* | Sincronizar visitas · DTO de `work-slots` | etiqueta 200, notas 1000. Usa `VisitsEditor` (ya preparado en T-0058) |
+| `workOrders/components/work-order-consent-section.tsx` *(sin `<form>`)* | Firma · `WorkOrderConsentSignatureDto` | firmante 200, texto 4000 |
+| `workOrders/components/work-order-title-editor.tsx` *(inline)* | `UpdateWorkOrderDto` | título 120 |
+| `workOrders/components/work-order-info-panel.tsx` *(inline)* | `UpdateWorkOrderDto` | Sin límites en notas y km |
+| `workOrderServices/components/service-note.tsx` *(inline)* | `UpdateWorkOrderServiceDto` | Sin límites |
+
+### Lote 2 · T-0060 · Compras, inventario y plantillas (22 ficheros con `<form>`, 23 formularios)
+
+| Fichero | Endpoint · DTO | Límites en el DTO |
+|---|---|---|
+| `purchaseRequests/components/purchase-request-editor-dialog.tsx` | Solicitudes · `Create/UpdatePurchaseRequestDto` | Sin límites |
+| `suppliers/pages/supplier-purchase-requests-page.tsx` | Convertir solicitud · `ConvertPurchaseRequestDto` | Sin campos de texto (proveedor por línea) |
+| `purchaseOrders/components/purchase-order-editor-dialog.tsx` | Pedidos · `Create/UpdatePurchaseOrderDto` | Sin límites |
+| `goodsReceipts/components/goods-receipt-editor-dialog.tsx` | Albaranes · `Create/UpdateGoodsReceiptDto` | Sin límites |
+| `supplierInvoices/components/supplier-invoice-editor-dialog.tsx` | Facturas de proveedor · `Create/UpdateSupplierInvoiceDto` | Sin límites de texto. Importes con `@Matches` decimal |
+| `supplierInvoices/components/link-receipts-dialog.tsx` | Vincular albaranes · `LinkSupplierInvoiceReceiptsDto` | Sin campos de texto |
+| `supplierRectificationInvoices/components/supplier-rectification-invoice-editor-dialog.tsx` | Rectificativas · `Create/UpdateSupplierRectificationInvoiceDto` | Sin límites de texto |
+| `supplierReturns/components/supplier-return-editor-dialog.tsx` | Devoluciones · `Create/UpdateSupplierReturnDto` | Sin límites |
+| `suppliers/components/create-supplier-form.tsx` | Proveedores · `CreateSupplierDto` / `UpdateSupplierDto` | Sin límites |
+| `materials/components/create-material-form.tsx` | Materiales · `CreateMaterialDto` | Sin límites de texto. Precios y porcentajes con `@Matches` decimal; medidas de neumático ≥ 1 |
+| `materials/components/edit-material-form.tsx` | Materiales · `UpdateMaterialDto` | Igual que el anterior (comparten `material-form-fields.tsx`) |
+| `inventory/components/adjust-stock-form.tsx` | Ajuste de stock · `AdjustInventoryDto` | Sin límites (nota). `delta` con `@Matches` decimal |
+| `inventory/components/inventory-catalog-section.tsx` | Ajuste de stock (modal propio) · `AdjustInventoryDto` | Igual |
+| `inventory/pages/inventory-item-detail-page.tsx` | Ajuste de stock (modal propio) · `AdjustInventoryDto` | Igual |
+| `inventory/components/category-manager.tsx` (2 formularios) | Categorías y subcategorías · `Create/UpdateInventoryCategoryDto`, `…SubcategoryDto` | Sin límites |
+| `inventory/components/supplier-product-panel.tsx` | Producto de proveedor · `Create/UpdateSupplierProductDto` | Sin límites de texto |
+| `shelves/components/shelves-manager.tsx` | Estanterías · `shelves.dto.ts` | código 40 (el front ya lo pone) |
+| `serviceTemplates/components/service-template-editor-dialog.tsx` | Plantillas de servicio · `Create/UpdateServiceTemplateDto` (+ M.O. y materiales) | Sin límites de texto. Reglas numéricas en M.O. y materiales |
+| `serviceTemplates/components/apply-service-template-dialog.tsx` | Aplicar plantilla · `ApplyServiceTemplateDto` | Sin campos de texto |
+| `serviceTemplates/components/save-service-as-template-dialog.tsx` | Guardar como plantilla · `SaveServiceAsTemplateDto` | Sin límites |
+| `inspectionTemplates/components/inspection-template-editor-dialog.tsx` | Plantillas de inspección · DTO de plantilla, sección y punto | Sin límites |
+| `workOrderInspections/components/apply-inspection-template-dialog.tsx` | Aplicar inspección · `ApplyInspectionTemplateDto` | Sin campos de texto. Su `<form>` no envía (la acción va en botones) |
+
+### Lote 3 · T-0061 · Ajustes y resto (12 con `<form>` + 3 sin `<form>`)
+
+| Fichero | Endpoint · DTO | Límites en el DTO |
+|---|---|---|
+| `settings/pages/settings-empresa-page.tsx` | Ajustes · `UpdateTenantSettingsDto` | Sin límites en los datos de empresa (solo `timeZone` 64) |
+| `settings/pages/settings-agenda-page.tsx` | Ajustes · `UpdateTenantSettingsDto` | Reglas numéricas (`@Min`/`@Max`) |
+| `settings/pages/settings-apariencia-page.tsx` | Ajustes · `UpdateTenantSettingsDto` | Sin límites de texto |
+| `settings/pages/settings-cleanup-page.tsx` | Purgar datos · `PurgeDataDto` | confirmación 20 |
+| `settings/components/company-logo-card.tsx` | Marca · `UpdateBrandingDto` | nombre corto 12, con `message` propio en español (sin caracteres de control) |
+| `users/components/tenant-users-manager.tsx` | Usuarios · `CreateTenantUserDto` / `UpdateTenantUserDto` | nombre 120 (el front ya lo pone). Email válido; contraseña `@MinLength(8)` **sin máximo**; productividad 10-100; color `#RRGGBB` |
+| `assistant/components/assistant-settings-manager.tsx` | Ajustes del asistente · `UpdateAssistantSettingsDto` | modelo 120, clave 500 |
+| `estimations/components/ai-settings-manager.tsx` | Ajustes de IA · DTO de `estimations.dto.ts` | modelo 120, URL base 300, clave 400 |
+| `calendarIntegrations/components/calendar-migration-panel.tsx` | Conectar iCloud · `ConnectIcloudDto` | Sin máximos. Usuario email, contraseña de app `@MinLength(8)` |
+| `tv/components/display-screens-manager.tsx` | Pantallas TV · DTO dentro de `display-screens.controller.ts` | nombre 80 |
+| `planning/components/bays-manager.tsx` | Elevadores · `capacity.dto.ts` | nombre 60 (el front ya lo pone) |
+| `maintenance/components/force-delete-work-order-dialog.tsx` | Forzar borrado · `ForceDeleteWorkOrderDto` | Solo un booleano. La palabra de confirmación se valida solo en el cliente |
+| `workflow/components/workflow-columns-dialog.tsx` *(sin `<form>`)* | Columnas · `UpdateWorkOrderColumnDto` | nombre 80 |
+| `workflow/components/card-customize-dialog.tsx` *(sin `<form>`)* | Preferencias de tarjeta · `UpdateWorkOrderCardPrefsDto` | 80 por elemento. Solo casillas: decidir si entra en el patrón |
+| `calendarIntegrations/components/import-review-dialog.tsx` *(sin `<form>`)* | Aplicar importación ICS · `calendar-import.dto.ts` | título 200, notas 4000. Es una selección por casillas: decidir si entra |
+
+### Casos especiales detectados
+
+- **Contraseña de usuario sin máximo**: `CreateTenantUserDto.password` solo tiene `@MinLength(8)`, pero `LoginDto` y `RegisterDto` limitan a 128. Se puede crear un usuario con una contraseña que luego no pasa la validación del login. En T-0061 conviene añadir `@MaxLength(128)` y el mismo límite en el esquema.
+- **Ajuste de stock repetido tres veces** (`adjust-stock-form.tsx` y los modales de `inventory-catalog-section.tsx` y de `inventory-item-detail-page.tsx`), con el mismo DTO y lógica copiada. Los dos modales enseñan `error.message` en crudo. En T-0060, unificarlos en un solo formulario migrado.
+- **Formularios sin DTO de texto o sin envío al backend**: `reserve-time-dialog.tsx` (solo cliente), `invoice-work-order-dialog.tsx` (sin body), `force-delete-work-order-dialog.tsx` (la confirmación no viaja), `apply-inspection-template-dialog.tsx` (el `<form>` no envía). Ganan poco con zod: basta con el banner nuevo y, si acaso, `FormField` para el estado de error.
+- **Muchos DTO sin `@MaxLength`**: compras, materiales, proveedores, vehículos, servicios, plantillas, inspecciones, inventario, fichajes y datos de empresa. Cada lote tendrá que añadir los límites en el backend (ADR 0009 § 9). El lote 2 es el que más trabajo de backend lleva.

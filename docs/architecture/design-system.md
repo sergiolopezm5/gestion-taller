@@ -109,7 +109,7 @@ Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg
 
 ## Componentes que faltan (crear antes de migrar)
 
-`StatusBadge` hecho en `shared/ui/status-badge.tsx` (T-0033; tonos neutral/info/success/warning/danger sobre tokens). Faltan: `DataList` (tarjetas móvil / tabla escritorio) · `FormField` (Label + control + error) · `SectionHeader` · escala tipográfica (`text-2xs`).
+`StatusBadge` hecho en `shared/ui/status-badge.tsx` (T-0033; tonos neutral/info/success/warning/danger sobre tokens). `FormField` hecho en `components/ui/form.tsx` (T-0058, ADR 0009): etiqueta, control, error, descripción y contador enlazados con `aria-describedby`; para texto, `TextFormField`. Error = `border-destructive` y anillo de foco destructive con `aria-invalid`, mensaje `text-xs text-destructive` bajo el campo y error general arriba del modal con `role="alert"`. Faltan: `DataList` (tarjetas móvil / tabla escritorio) · `SectionHeader` · escala tipográfica (`text-2xs`).
 
 ## Deuda medida (2026-11-23) — reducir, nunca aumentar
 

@@ -7,8 +7,8 @@ import {
   Patch,
   Post,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -39,7 +39,7 @@ export class SupplierReturnsController {
   @Roles('ADMIN')
   create(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateSupplierReturnDto,
   ) {
     return this.supplierReturnsService.create(tenantId, dto);
@@ -50,7 +50,7 @@ export class SupplierReturnsController {
   update(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateSupplierReturnDto,
   ) {
     return this.supplierReturnsService.update(tenantId, id, dto);

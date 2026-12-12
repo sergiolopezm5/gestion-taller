@@ -5,8 +5,8 @@ import {
   Post,
   Put,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   CurrentUser,
@@ -38,7 +38,7 @@ export class UsersWorkOrderCardPrefsController {
   update(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkOrderCardPrefsDto,
   ) {
     return this.usersService.updateWorkOrderCardPrefs(tenantId, user.userId, dto);
@@ -56,7 +56,7 @@ export class UsersWorkOrderCardPrefsController {
   updateWorkflowUi(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkflowUiPrefsDto,
   ) {
     return this.usersService.updateWorkflowUiPrefs(tenantId, user.userId, dto);

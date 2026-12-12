@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Res, UseGuards, ValidationPipe } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Res, UseGuards } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import type { Response } from 'express';
 import { DisplayScreenTheme } from '@prisma/client';
 import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
@@ -34,7 +35,7 @@ class UpdateDisplayScreenDto {
   sizeInches?: number | null;
 }
 
-const pipe = new ValidationPipe({ transform: true, whitelist: true });
+const pipe = createValidationPipe();
 
 /** Gestión de pantallas (solo administradores). */
 @Controller('display-screens')

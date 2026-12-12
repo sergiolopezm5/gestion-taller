@@ -185,6 +185,10 @@ export function VisitsEditor({
             const warnings = visitConflicts.filter((conflict) => !conflict.info)
             const id = `${baseId}-${visit.key}`
             const canRemove = allowRemove && !locked && (allowRemoveAll || visits.length > 1)
+            const visitError = errors[visit.key]
+            const durationInvalid = Boolean(visitError) && visit.durationMinutes < 5
+            const dateInvalid = Boolean(visitError) && !durationInvalid
+            const errorId = `${id}-error`
             const unscheduled = !locked && !isVisitPlaced(visit) && !visit.date && !visit.time
             return (
               <div key={visit.key} className="space-y-2" ref={visit.key === initialActiveKey ? focusRef : undefined}>
@@ -256,6 +260,8 @@ export function VisitsEditor({
                       value={visit.date}
                       disabled={locked}
                       aria-label={`Día de la visita ${index + 1}`}
+                      aria-invalid={dateInvalid || undefined}
+                      aria-describedby={dateInvalid ? errorId : undefined}
                       onChange={(event) => update(visit.key, { date: event.target.value })}
                       className="h-9 w-[9.75rem] lg:h-9"
                     />
@@ -273,6 +279,7 @@ export function VisitsEditor({
                       variant="inline"
                       dense
                       label={`Duración de la visita ${index + 1}`}
+                      invalid={durationInvalid}
                       value={visit.durationMinutes}
                       disabled={locked}
                       onChange={(minutes) => update(visit.key, { durationMinutes: minutes ?? 0, durationTouched: true })}
@@ -333,7 +340,7 @@ export function VisitsEditor({
                         <RotateCcw className="h-3 w-3" /> Ajustar a los servicios ({formatDurationShort(servicesMinutes)})
                       </button>
                     ) : null}
-                    {errors[visit.key] ? <p className="text-destructive" role="alert">{errors[visit.key]}</p> : null}
+                    {visitError ? <p id={errorId} className="text-destructive" role="alert">{visitError}</p> : null}
                     {warnings.map((conflict) => (
                       <p key={conflict.code + conflict.message} className="flex items-start gap-1 text-destructive">
                         <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />

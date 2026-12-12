@@ -10,8 +10,8 @@ import {
   Put,
   Query,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
@@ -35,7 +35,7 @@ const PUSH_ROLES: Role[] = [
   Role.MECHANIC,
 ];
 
-const pipe = () => new ValidationPipe({ transform: true, whitelist: true });
+const pipe = () => createValidationPipe();
 
 @Controller('push')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)

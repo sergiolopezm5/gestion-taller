@@ -8,8 +8,8 @@ import {
   Post,
   Query,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -34,7 +34,7 @@ export class MaterialsController {
   @Post()
   create(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateMaterialDto,
   ) {
     return this.materialsService.create(tenantId, dto);
@@ -43,7 +43,7 @@ export class MaterialsController {
   @Post('sku-preview')
   previewSku(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: PreviewMaterialSkuDto,
   ) {
     return this.materialsService.previewSku(tenantId, dto);
@@ -53,7 +53,7 @@ export class MaterialsController {
   update(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateMaterialDto,
   ) {
     return this.materialsService.update(tenantId, id, dto);

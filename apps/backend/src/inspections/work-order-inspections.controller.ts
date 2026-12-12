@@ -7,8 +7,8 @@ import {
   Patch,
   Post,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   CurrentUser,
@@ -44,7 +44,7 @@ export class WorkOrderInspectionsController {
   createFromTemplate(
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: ApplyInspectionTemplateDto,
   ) {
     return this.workOrderInspectionsService.applyTemplate(
@@ -73,7 +73,7 @@ export class WorkOrderInspectionsController {
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
     @Param('inspectionId') inspectionId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkOrderInspectionDto,
   ) {
     return this.workOrderInspectionsService.update(
@@ -92,7 +92,7 @@ export class WorkOrderInspectionsController {
     @Param('inspectionId') inspectionId: string,
     @Param('itemId') itemId: string,
     @CurrentUserDecorator() currentUser: CurrentUser,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkOrderInspectionItemDto,
   ) {
     return this.workOrderInspectionsService.updateItem(

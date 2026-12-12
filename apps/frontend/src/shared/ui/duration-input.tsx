@@ -32,7 +32,7 @@ export function DurationInput({
   compact?: boolean
   /** inline: dos números en línea con su sufijo ("h", "min") dentro del campo. */
   variant?: 'default' | 'table-clock' | 'inline'
-  /** Para el modo inline: marca los campos como inválidos. */
+  /** Marca los campos como inválidos (`aria-invalid`, borde de error). */
   invalid?: boolean
   id?: string
   /** Modo inline más bajo (alineado con campos de 36 px). */
@@ -134,6 +134,7 @@ export function DurationInput({
             step={1}
             placeholder="h"
             value={hours}
+            aria-invalid={invalid || undefined}
             className={cn(
               compact && 'h-8 px-1 text-center text-xs',
               isTableClock && 'h-9 w-12 bg-muted/30 px-1 text-center text-sm tabular-nums',
@@ -160,6 +161,7 @@ export function DurationInput({
             step={1}
             placeholder="min"
             value={minutes}
+            aria-invalid={invalid || undefined}
             className={cn(
               compact && 'h-8 px-1 text-center text-xs',
               isTableClock && 'h-9 w-12 bg-muted/30 px-1 text-center text-sm tabular-nums',

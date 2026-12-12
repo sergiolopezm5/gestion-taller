@@ -1,4 +1,5 @@
-import { ExecutionContext, ValidationPipe } from '@nestjs/common';
+import { ExecutionContext } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -160,7 +161,7 @@ describe('AssistantController · guards y roles', () => {
 });
 
 describe('AssistantController · validación de entrada (400)', () => {
-  const pipe = () => new ValidationPipe({ transform: true, whitelist: true });
+  const pipe = () => createValidationPipe();
   const run = (
     metatype: new () => object,
     value: unknown,

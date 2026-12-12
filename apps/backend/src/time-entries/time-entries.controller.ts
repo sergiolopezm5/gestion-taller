@@ -8,10 +8,10 @@ import {
   Post,
   Query,
   UseGuards,
-  ValidationPipe,
   StreamableFile,
   Res,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import type { Response } from 'express';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -42,7 +42,7 @@ export class TimeEntriesController {
   async historyReport(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    @Query(createValidationPipe())
     query: TimeEntryHistoryQueryDto,
     @Res({ passthrough: true }) response: Response,
   ) {
@@ -66,7 +66,7 @@ export class TimeEntriesController {
   history(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    @Query(createValidationPipe())
     query: TimeEntryHistoryQueryDto,
   ) {
     return this.service.history(
@@ -100,7 +100,7 @@ export class TimeEntriesController {
   startOwn(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: StartOwnEntryDto,
   ) {
     return this.service.startOwn(
@@ -126,7 +126,7 @@ export class TimeEntriesController {
   adminCreate(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: AdminCreateEntryDto,
   ) {
     return this.service.adminCreate(tenantId, user.role as Role, dto);
@@ -137,7 +137,7 @@ export class TimeEntriesController {
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateEntryDto,
   ) {
     return this.service.adminUpdate(tenantId, id, user.role as Role, dto);

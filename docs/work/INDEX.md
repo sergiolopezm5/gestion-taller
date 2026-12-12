@@ -23,7 +23,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
 | T-0064 | 2026-12-12 | F4 | E-07 | security | P1 | Sesión larga con renovación automática y «Recordarme» | preparado | `F4-lanzamiento/E-07-errores-produccion/T-0064-sesion-larga-recordarme/` |
-| T-0063 | 2026-12-12 | F4 | E-07 | feature | P2 | ICS: elegir con casillas qué se importa y duplicados robustos | preparado | `F4-lanzamiento/E-07-errores-produccion/T-0063-ics-seleccion-duplicados/` |
+| T-0063 | 2026-12-12 | F4 | E-07 | feature | P2 | ICS: elegir con casillas qué se importa y duplicados robustos | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0063-ics-seleccion-duplicados/` |
 | T-0062 | 2026-12-12 | F4 | E-07 | bug | P1 | Asistente: separar varios trabajos y no inventar cliente con «no tengo cliente» | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0062-asistente-trabajos-sin-cliente/` |
 | T-0061 | 2026-12-12 | F4 | E-07 | refactor | P2 | Formularios lote 3: ajustes y resto | borrador | `F4-lanzamiento/E-07-errores-produccion/T-0061-formularios-lote-3/` |
 | T-0060 | 2026-12-12 | F4 | E-07 | refactor | P2 | Formularios lote 2: compras, inventario y plantillas | borrador | `F4-lanzamiento/E-07-errores-produccion/T-0060-formularios-lote-2/` |

@@ -1,19 +1,31 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import { FormModal } from "@/shared/ui/form-modal";
-import { EntityPicker } from "@/shared/ui/entity-picker";
+import { FormEntityPicker } from "@/shared/ui/form-entity-picker";
 import { queryKeys } from "@/shared/api/query-keys";
 import { getWorkOrdersRequestWithSearch } from "@/features/workOrders/api/work-orders-api";
 import type { WorkOrderListItem } from "@/features/workOrders/model/types";
 import { getWorkOrderServicesRequest } from "@/features/workOrderServices/api/work-order-services-api";
 import { getServiceDisplayName } from "@/features/workOrderServices/lib/service-labels";
-import { getErrorMessage } from "@/shared/api/http-client";
+import { Form, FormField, FormItem, FormMessage, TextFormField } from "@/components/ui/form";
+import { TIME_ENTRY_LIMITS } from "../model/limits";
+import {
+  mapStartTimerServerPath,
+  startTimerDefaults,
+  startTimerFormSchema,
+  type StartTimerFormValues,
+} from "../model/start-timer-form-schema";
+import { focusFirstError } from "@/shared/forms/focus-first-error";
+import { applyServerErrors } from "@/shared/forms/server-errors";
+import { formSubmitHandler } from "@/shared/forms/submit";
 
 import { startOwnEntryRequest } from "../api/time-entries-api";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { useMyActiveTimeEntry } from "../hooks/use-my-active-time-entry";
+
+const FORM_ID = "start-timer-form";
 
 export function StartTimerModal({
   open,
@@ -28,14 +40,25 @@ export function StartTimerModal({
 }) {
   const qc = useQueryClient();
   const { activeEntry } = useMyActiveTimeEntry();
-  const [workOrderId, setWorkOrderId] = useState<string | null>(
-    prefilledWorkOrderId ?? null,
-  );
-  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(
-    prefilledServiceId ?? null,
-  );
-  const [notes, setNotes] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<string>();
+  const form = useForm<StartTimerFormValues>({
+    resolver: zodResolver(startTimerFormSchema),
+    defaultValues: startTimerDefaults(prefilledWorkOrderId, prefilledServiceId),
+    mode: "onTouched",
+    shouldFocusError: false,
+  });
+  const workOrderId = useWatch({ control: form.control, name: "workOrderId" }) || null;
+  const selectedServiceId = useWatch({ control: form.control, name: "serviceId" }) || null;
+
+  function resetForm() {
+    form.reset(startTimerDefaults(prefilledWorkOrderId, prefilledServiceId));
+    setError(undefined);
+  }
+
+  useEffect(() => {
+    // El modal sigue montado: cada apertura (o cambio de OT/servicio sugeridos) empieza limpia.
+    if (open) form.reset(startTimerDefaults(prefilledWorkOrderId, prefilledServiceId));
+  }, [open, prefilledWorkOrderId, prefilledServiceId, form]);
 
   const woQuery = useQuery({
     queryKey: queryKeys.workOrders(),
@@ -58,13 +81,6 @@ export function StartTimerModal({
     activeEntry && (!serviceId || activeEntry.workOrderServiceId !== serviceId),
   );
 
-  function resetForm() {
-    setWorkOrderId(prefilledWorkOrderId ?? null);
-    setSelectedServiceId(prefilledServiceId ?? null);
-    setNotes("");
-    setError("");
-  }
-
   const startMutation = useMutation({
     mutationFn: startOwnEntryRequest,
     onSuccess: () => {
@@ -74,22 +90,25 @@ export function StartTimerModal({
       onOpenChange(false);
       resetForm();
     },
-    onError: (err) => setError(getErrorMessage(err)),
   });
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!workOrderId) {
-      setError("Selecciona una orden de trabajo");
-      return;
+  const submit = formSubmitHandler(form, async (values) => {
+    setError(undefined);
+    try {
+      await startMutation.mutateAsync({
+        workOrderId: values.workOrderId,
+        ...(serviceId ? { workOrderServiceId: serviceId } : {}),
+        notes: values.notes.trim() || undefined,
+      });
+    } catch (err) {
+      setError(
+        applyServerErrors(form, err, (path) =>
+          mapStartTimerServerPath(path, Boolean(workOrderId && servicesQuery.isSuccess && hasSeveralServices)),
+        ),
+      );
+      void focusFirstError(document.getElementById(FORM_ID));
     }
-    setError("");
-    startMutation.mutate({
-      workOrderId,
-      ...(serviceId ? { workOrderServiceId: serviceId } : {}),
-      notes: notes.trim() || undefined,
-    });
-  }
+  });
 
   const workOrders = (woQuery.data ?? []).filter(
     (wo) => wo.status !== "DONE" && wo.status !== "CANCELLED",
@@ -108,43 +127,48 @@ export function StartTimerModal({
         onOpenChange(nextOpen);
       }}
       title={isSwitchingTimer ? "Cambiar fichaje" : "Iniciar fichaje"}
-      formId="start-timer-form"
+      formId={FORM_ID}
       submitLabel={isSwitchingTimer ? "Parar e iniciar" : "Iniciar"}
       isSubmitting={startMutation.isPending}
-      submitDisabled={!workOrderId || servicesQuery.isLoading}
+      submitDisabled={servicesQuery.isLoading}
       errorMessage={error}
       onCancel={resetForm}
     >
-      <form
-        id="start-timer-form"
-        onSubmit={handleSubmit}
-        className="space-y-4"
-      >
-        <EntityPicker<WorkOrderListItem>
-          label="Orden de trabajo *"
-          placeholder="Selecciona una OT..."
-          value={workOrderId}
-          items={workOrders}
-          getItemId={(wo) => wo.id}
-          getItemLabel={getWoLabel}
-          getItemSearchText={(wo) =>
-            `${wo.vehicle?.plate ?? ""} ${wo.internalNumber} ${wo.customer?.name ?? ""}`
-          }
-          renderItem={(wo) => (
-            <div className="flex flex-col">
-              <span className="font-medium">{wo.vehicle?.plate ?? "—"}</span>
-              <span className="text-xs text-muted-foreground">
-                #{wo.internalNumber}
-                {wo.customer?.name ? ` · ${wo.customer.name}` : ""}
-              </span>
-            </div>
+      <Form {...form}>
+      <form id={FORM_ID} noValidate onSubmit={submit} className="space-y-4">
+        <FormField
+          name="workOrderId"
+          render={({ field }) => (
+            <FormItem>
+            <FormEntityPicker<WorkOrderListItem>
+              label="Orden de trabajo *"
+              placeholder="Selecciona una OT..."
+              value={field.value || null}
+              items={workOrders}
+              getItemId={(wo) => wo.id}
+              getItemLabel={getWoLabel}
+              getItemSearchText={(wo) =>
+                `${wo.vehicle?.plate ?? ""} ${wo.internalNumber} ${wo.customer?.name ?? ""}`
+              }
+              renderItem={(wo) => (
+                <div className="flex flex-col">
+                  <span className="font-medium">{wo.vehicle?.plate ?? "—"}</span>
+                  <span className="text-xs text-muted-foreground">
+                    #{wo.internalNumber}
+                    {wo.customer?.name ? ` · ${wo.customer.name}` : ""}
+                  </span>
+                </div>
+              )}
+              onSelect={(id) => {
+                field.onChange(id ?? "");
+                form.setValue("serviceId", "");
+              }}
+              searchPlaceholder="Buscar por matrícula, nº OT o cliente..."
+              disabled={Boolean(prefilledWorkOrderId)}
+            />
+              <FormMessage />
+            </FormItem>
           )}
-          onSelect={(id) => {
-            setWorkOrderId(id);
-            setSelectedServiceId(null);
-          }}
-          searchPlaceholder="Buscar por matrícula, nº OT o cliente..."
-          disabled={Boolean(prefilledWorkOrderId)}
         />
 
         {workOrderId && servicesQuery.isLoading ? (
@@ -160,16 +184,24 @@ export function StartTimerModal({
         ) : null}
 
         {workOrderId && servicesQuery.isSuccess && hasSeveralServices ? (
-          <EntityPicker
-            label="Servicio"
-            placeholder="Selecciona un servicio..."
-            value={serviceId}
-            items={services}
-            getItemId={(s) => s.id}
-            getItemLabel={getServiceDisplayName}
-            onSelect={setSelectedServiceId}
-            searchPlaceholder="Buscar servicio..."
-            disabled={Boolean(prefilledServiceId)}
+          <FormField
+            name="serviceId"
+            render={({ field }) => (
+              <FormItem>
+                <FormEntityPicker
+                  label="Servicio"
+                  placeholder="Selecciona un servicio..."
+                  value={serviceId}
+                  items={services}
+                  getItemId={(s) => s.id}
+                  getItemLabel={getServiceDisplayName}
+                  onSelect={(id) => field.onChange(id ?? "")}
+                  searchPlaceholder="Buscar servicio..."
+                  disabled={Boolean(prefilledServiceId)}
+                />
+                <FormMessage />
+              </FormItem>
+            )}
           />
         ) : null}
 
@@ -187,18 +219,18 @@ export function StartTimerModal({
           </div>
         ) : null}
 
-        <div className="space-y-1.5">
-          <Label htmlFor="start-timer-notes">Notas (opcional)</Label>
-          <Textarea
-            id="start-timer-notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Observaciones..."
-            rows={2}
-            className="resize-none"
-          />
-        </div>
+        <TextFormField
+          name="notes"
+          label="Notas (opcional)"
+          multiline
+          rows={2}
+          max={TIME_ENTRY_LIMITS.notes}
+          placeholder="Observaciones..."
+          inputClassName="resize-none"
+          className="space-y-1.5"
+        />
       </form>
+      </Form>
     </FormModal>
   );
 }

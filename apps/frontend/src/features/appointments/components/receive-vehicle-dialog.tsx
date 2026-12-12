@@ -1,18 +1,31 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm, useWatch } from 'react-hook-form'
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, TextFormField } from '@/components/ui/form'
+import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { FormModal } from '@/shared/ui/form-modal'
-import { EntityPicker } from '@/shared/ui/entity-picker'
-import type { Appointment, ConvertAppointmentToWorkOrderDto } from '@/features/appointments/model/types'
-import type { WorkOrderPriority } from '@/features/workOrders/model/types'
+import { FormEntityPicker } from '@/shared/ui/form-entity-picker'
+import type { Appointment, ReceiveVehicleDto } from '@/features/appointments/model/types'
+import {
+  mapReceiveServerPath,
+  receiveVehicleDefaults,
+  receiveVehicleFormSchema,
+  receiveVehiclePayload,
+  type ReceiveVehicleFormValues,
+} from '@/features/appointments/model/receive-vehicle-form-schema'
 import {
   WORK_ORDER_PRIORITY_LABELS,
   WORK_ORDER_PRIORITY_ORDER,
 } from '@/features/workOrders/model/status'
-import { fromDateTimeLocalValue } from '@/shared/lib/date-time'
+import { WORK_ORDER_LIMITS } from '@/features/workOrders/model/limits'
 import type { Customer } from '@/features/customers/model/types'
 import type { Vehicle } from '@/features/vehicles/model/types'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { SignaturePadField } from '@/features/workOrders/components/signature-pad-field'
-import { buildConsentSignaturePayload } from '@/features/workOrders/lib/work-order-consent'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
 
 export function ReceiveVehicleDialog({
   open,
@@ -23,50 +36,56 @@ export function ReceiveVehicleDialog({
   errorMessage,
   onOpenChange,
   onSubmit,
+  onServerError,
 }: {
   open: boolean
   appointment?: Appointment
   customers: Customer[]
   vehicles: Vehicle[]
   isSubmitting?: boolean
+  /** Error del servidor que no cae en ningún campo (banner arriba del diálogo). */
   errorMessage?: string
   onOpenChange: (open: boolean) => void
-  onSubmit: (payload: ConvertAppointmentToWorkOrderDto) => void
+  /** Recibe el vehículo. Si la promesa falla, el diálogo pinta el error en su campo o lo da a `onServerError`. */
+  onSubmit: (payload: ReceiveVehicleDto) => Promise<void>
+  onServerError?: (message?: string) => void
 }) {
   const formId = 'convert-appointment-to-work-order-form'
-  const [title, setTitle] = useState('')
-  const [customerId, setCustomerId] = useState('')
-  const [vehicleId, setVehicleId] = useState('')
-  const [km, setKm] = useState('')
-  const [fuelLevel, setFuelLevel] = useState<number | null>(null)
-  const [notes, setNotes] = useState('')
-  const [promisedLocal, setPromisedLocal] = useState('')
-  const [priority, setPriority] = useState<WorkOrderPriority>('NORMAL')
-  const [signerName, setSignerName] = useState('')
-  const [signatureImageDataUrl, setSignatureImageDataUrl] = useState<string | null>(null)
-  const [signatureResetKey, setSignatureResetKey] = useState(0)
+  const form = useForm<ReceiveVehicleFormValues>({
+    resolver: zodResolver(receiveVehicleFormSchema),
+    defaultValues: receiveVehicleDefaults(appointment),
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
+  const customerId = useWatch({ control: form.control, name: 'customerId' })
+  const fuelLevel = useWatch({ control: form.control, name: 'fuelLevel' })
+  // Cada apertura (o cita distinta) reinicia el pad de firma.
+  const signatureResetKey = `${appointment?.id ?? ''}-${open}`
 
   useEffect(() => {
-    if (!open || !appointment) return
     // El diálogo sigue montado entre citas: se reinicia el borrador al abrirlo.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTitle(appointment.title ?? '')
-    setCustomerId(appointment.customerId ?? '')
-    setVehicleId(appointment.vehicleId ?? '')
-    setKm('')
-    setFuelLevel(null)
-    setNotes('')
-    setPromisedLocal('')
-    setPriority('NORMAL')
-    setSignerName(appointment.customer?.name ?? appointment.customerContactName ?? '')
-    setSignatureImageDataUrl(null)
-    setSignatureResetKey((prev) => prev + 1)
-  }, [appointment, open])
+    if (open && appointment) form.reset(receiveVehicleDefaults(appointment))
+  }, [appointment, open, form])
+
+  const setSignature = useCallback(
+    (dataUrl: string | null) => form.setValue('signature', dataUrl ?? '', { shouldDirty: true }),
+    [form],
+  )
 
   const filteredVehicles = useMemo(
     () => (customerId ? vehicles.filter((vehicle) => vehicle.customerId === customerId) : vehicles),
     [customerId, vehicles],
   )
+
+  const submit = formSubmitHandler(form, async (values) => {
+    onServerError?.(undefined)
+    try {
+      await onSubmit(receiveVehiclePayload(values, Boolean(appointment?.workOrderId)))
+    } catch (error) {
+      onServerError?.(applyServerErrors(form, error, mapReceiveServerPath))
+      void focusFirstError(document.getElementById(formId))
+    }
+  })
 
   if (!appointment) return null
 
@@ -84,173 +103,164 @@ export function ReceiveVehicleDialog({
       submitLabel="Recibir vehículo"
       isSubmitting={isSubmitting}
       errorMessage={errorMessage}
+      isDirty={form.formState.isDirty}
       maxWidthClassName="max-w-3xl"
     >
-      <form
-        id={formId}
-        className="grid gap-4 md:grid-cols-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const isContinuation = Boolean(appointment.workOrderId)
-          onSubmit({
-            ...(isContinuation ? {} : { title: title.trim() || null }),
-            customerId: customerId || null,
-            vehicleId: vehicleId || null,
-            km: km ? Number(km) : null,
-            fuelLevel,
-            notes: notes.trim() || null,
-            consentSignature: buildConsentSignaturePayload(signatureImageDataUrl, signerName),
-            priority,
-            promisedAt: promisedLocal ? fromDateTimeLocalValue(promisedLocal) : null,
-          })
-        }}
-      >
-        {!appointment.workOrderId ? (
-          <div className="space-y-1 md:col-span-2">
-            <label className="text-sm font-medium" htmlFor="receive-title">Título de la orden</label>
-            <input
-              id="receive-title"
-              value={title}
-              maxLength={120}
-              onChange={(event) => setTitle(event.target.value)}
+      <Form {...form}>
+        <form id={formId} noValidate className="grid gap-4 md:grid-cols-2" onSubmit={submit}>
+          {!appointment.workOrderId ? (
+            <TextFormField
+              name="title"
+              label="Título de la orden"
+              max={WORK_ORDER_LIMITS.title}
               placeholder="p. ej. Cambio de embrague"
-              className="w-full rounded-control border bg-background px-3 py-2 text-sm"
+              description="Es lo que se ve en la tarjeta del Workflow. Si lo dejas vacío, se muestra la matrícula."
+              className="md:col-span-2"
             />
-            <p className="text-xs text-muted-foreground">Es lo que se ve en la tarjeta del Workflow. Si lo dejas vacío, se muestra la matrícula.</p>
-          </div>
-        ) : null}
-        <EntityPicker<Customer>
-          label="Cliente"
-          placeholder={appointment.customerContactName ?? 'Sin cliente enlazado'}
-          value={customerId || null}
-          items={customers}
-          getItemId={(customer) => customer.id}
-          getItemLabel={(customer) => customer.name}
-          getItemSearchText={(customer) =>
-            [customer.name, customer.phone ?? '', customer.email ?? ''].join(' ')
-          }
-          renderItem={(customer) => (
-            <div className="min-w-0">
-              <div className="truncate font-medium">{customer.name}</div>
-              <div className="truncate text-xs text-muted-foreground">
-                {customer.phone || customer.email || 'Sin teléfono/email'}
-              </div>
-            </div>
-          )}
-          onSelect={(id) => {
-            setCustomerId(id ?? '')
-            const selectedVehicle = vehicles.find((vehicle) => vehicle.id === vehicleId)
-            if (selectedVehicle && selectedVehicle.customerId !== id) setVehicleId('')
-          }}
-          searchPlaceholder="Buscar cliente..."
-          clearOptionLabel="Sin asignar"
-        />
+          ) : null}
 
-        <EntityPicker<Vehicle>
-          label="Vehículo"
-          placeholder={
-            [
-              appointment.vehiclePlateText,
-              [appointment.vehicleBrandText, appointment.vehicleModelText].filter(Boolean).join(' '),
-            ]
-              .filter(Boolean)
-              .join(' · ') || 'Sin vehículo enlazado'
-          }
-          value={vehicleId || null}
-          items={filteredVehicles}
-          getItemId={(vehicle) => vehicle.id}
-          getItemLabel={(vehicle) => vehicle.plate}
-          getItemSearchText={(vehicle) =>
-            [vehicle.plate, vehicle.brand ?? '', vehicle.model ?? '', vehicle.vin ?? ''].join(' ')
-          }
-          renderItem={(vehicle) => (
-            <div className="min-w-0">
-              <div className="truncate font-medium">{vehicle.plate}</div>
-              <div className="truncate text-xs text-muted-foreground">
-                {[vehicle.brand, vehicle.model].filter(Boolean).join(' ') || 'Sin marca/modelo'}
-              </div>
-            </div>
-          )}
-          onSelect={(id) => {
-            setVehicleId(id ?? '')
-            const selected = vehicles.find((vehicle) => vehicle.id === id)
-            if (selected) setCustomerId(selected.customerId)
-          }}
-          searchPlaceholder="Buscar vehículo..."
-          clearOptionLabel="Sin asignar"
-        />
-
-        <div className="space-y-1">
-          <label className="text-sm font-medium" htmlFor="receive-promised">Entrega prometida al cliente</label>
-          <input
-            id="receive-promised"
-            type="datetime-local"
-            value={promisedLocal}
-            onChange={(event) => setPromisedLocal(event.target.value)}
-            className="w-full rounded-control border bg-background px-3 py-2 text-sm"
+          <FormField
+            name="customerId"
+            render={({ field }) => (
+              <FormItem>
+                <FormEntityPicker<Customer>
+                  label="Cliente"
+                  placeholder={appointment.customerContactName ?? 'Sin cliente enlazado'}
+                  value={field.value || null}
+                  items={customers}
+                  getItemId={(customer) => customer.id}
+                  getItemLabel={(customer) => customer.name}
+                  getItemSearchText={(customer) =>
+                    [customer.name, customer.phone ?? '', customer.email ?? ''].join(' ')
+                  }
+                  renderItem={(customer) => (
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{customer.name}</div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {customer.phone || customer.email || 'Sin teléfono/email'}
+                      </div>
+                    </div>
+                  )}
+                  onSelect={(id) => {
+                    field.onChange(id ?? '')
+                    const selectedVehicle = vehicles.find((vehicle) => vehicle.id === form.getValues('vehicleId'))
+                    if (selectedVehicle && selectedVehicle.customerId !== id) {
+                      form.setValue('vehicleId', '', { shouldDirty: true })
+                    }
+                  }}
+                  searchPlaceholder="Buscar cliente..."
+                  clearOptionLabel="Sin asignar"
+                />
+                <FormMessage />
+              </FormItem>
+            )}
           />
-        </div>
-        <div className="space-y-1">
-          <label className="text-sm font-medium" htmlFor="receive-priority">Prioridad</label>
-          <select
-            id="receive-priority"
-            value={priority}
-            onChange={(event) => setPriority(event.target.value as WorkOrderPriority)}
-            className="w-full rounded-control border bg-background px-3 py-2 text-sm"
-          >
-            {WORK_ORDER_PRIORITY_ORDER.map((value) => (
-              <option key={value} value={value}>{WORK_ORDER_PRIORITY_LABELS[value]}</option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-1">
-          <label className="text-sm font-medium">Kilometraje</label>
-          <input
-            type="number"
-            min={0}
-            value={km}
-            onChange={(event) => setKm(event.target.value)}
-            placeholder="KM"
-            className="w-full rounded-control border bg-background px-3 py-2 text-sm"
-          />
-        </div>
 
-        <div className="space-y-1">
-          <label className="text-sm font-medium">Nivel de combustible</label>
-          <FuelLevelSelector
-            value={fuelLevel}
-            onChange={setFuelLevel}
-            disabled={isSubmitting}
+          <FormField
+            name="vehicleId"
+            render={({ field }) => (
+              <FormItem>
+                <FormEntityPicker<Vehicle>
+                  label="Vehículo"
+                  placeholder={
+                    [
+                      appointment.vehiclePlateText,
+                      [appointment.vehicleBrandText, appointment.vehicleModelText].filter(Boolean).join(' '),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'Sin vehículo enlazado'
+                  }
+                  value={field.value || null}
+                  items={filteredVehicles}
+                  getItemId={(vehicle) => vehicle.id}
+                  getItemLabel={(vehicle) => vehicle.plate}
+                  getItemSearchText={(vehicle) =>
+                    [vehicle.plate, vehicle.brand ?? '', vehicle.model ?? '', vehicle.vin ?? ''].join(' ')
+                  }
+                  renderItem={(vehicle) => (
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{vehicle.plate}</div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {[vehicle.brand, vehicle.model].filter(Boolean).join(' ') || 'Sin marca/modelo'}
+                      </div>
+                    </div>
+                  )}
+                  onSelect={(id) => {
+                    field.onChange(id ?? '')
+                    const selected = vehicles.find((vehicle) => vehicle.id === id)
+                    if (selected) form.setValue('customerId', selected.customerId, { shouldDirty: true })
+                  }}
+                  searchPlaceholder="Buscar vehículo..."
+                  clearOptionLabel="Sin asignar"
+                />
+                <FormMessage />
+              </FormItem>
+            )}
           />
-        </div>
 
-        <div className="space-y-1 md:col-span-2">
-          <label className="text-sm font-medium">Notas de recepción</label>
-          <textarea
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
+          <TextFormField name="promisedLocal" label="Entrega prometida al cliente" type="datetime-local" />
+
+          <FormField
+            name="priority"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Prioridad</FormLabel>
+                <FormControl>
+                  <Select {...field}>
+                    {WORK_ORDER_PRIORITY_ORDER.map((value) => (
+                      <option key={value} value={value}>
+                        {WORK_ORDER_PRIORITY_LABELS[value]}
+                      </option>
+                    ))}
+                  </Select>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <TextFormField name="km" label="Kilometraje" type="number" inputMode="numeric" placeholder="KM" />
+
+          <FormField
+            name="fuelLevel"
+            render={() => (
+              <FormItem>
+                <Label>Nivel de combustible</Label>
+                <FuelLevelSelector
+                  value={fuelLevel}
+                  onChange={(value) => form.setValue('fuelLevel', value, { shouldDirty: true })}
+                  disabled={isSubmitting}
+                />
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <TextFormField
+            name="notes"
+            label="Notas de recepción"
+            multiline
+            rows={3}
+            max={WORK_ORDER_LIMITS.notes}
             placeholder="Observaciones adicionales al convertir la cita..."
-            className="min-h-20 w-full rounded-md border px-3 py-2 text-sm"
+            className="md:col-span-2"
           />
-        </div>
 
-        <div className="space-y-3 md:col-span-2">
-          <div className="space-y-1">
-            <label className="text-sm font-medium">Nombre del firmante</label>
-            <input
-              value={signerName}
-              onChange={(event) => setSignerName(event.target.value)}
+          <div className="space-y-3 md:col-span-2">
+            <TextFormField
+              name="signerName"
+              label="Nombre del firmante"
+              max={WORK_ORDER_LIMITS.consentSignerName}
               placeholder="Opcional"
-              className="w-full rounded-control border bg-background px-3 py-2 text-sm"
+            />
+            <SignaturePadField
+              description="Opcional. Si no se firma ahora, la OT quedará con consentimiento pendiente."
+              resetKey={signatureResetKey}
+              onChange={setSignature}
             />
           </div>
-          <SignaturePadField
-            description="Opcional. Si no se firma ahora, la OT quedará con consentimiento pendiente."
-            resetKey={signatureResetKey}
-            onChange={setSignatureImageDataUrl}
-          />
-        </div>
-      </form>
+        </form>
+      </Form>
     </FormModal>
   )
 }

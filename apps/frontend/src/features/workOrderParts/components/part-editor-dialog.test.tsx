@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/shared/api/http-client'
 import { AppAlertProvider } from '@/shared/ui/app-alert-provider'
 import { createWorkOrderPartRequest } from '@/features/workOrderParts/api/work-order-parts-api'
 import type { WorkOrderPart } from '@/features/workOrderParts/model/types'
@@ -102,7 +103,7 @@ describe('PartEditorDialog · orden y «Más opciones»', () => {
     expect(selects).toHaveLength(1)
     // Clases de la primitiva `components/ui/select.tsx`.
     expect(selects[0].className).toMatch(/rounded-control/)
-    expect(selects[0].id).toBe('part-supplier')
+    expect(screen.getByLabelText('Proveedor')).toBe(selects[0])
   })
 })
 
@@ -122,8 +123,13 @@ describe('PartEditorDialog · material de inventario', () => {
     renderDialog()
     const name = await screen.findByLabelText(/^Nombre/)
     expect(name).not.toHaveAttribute('readonly')
-    expect(name).toBeRequired()
     expect(screen.getByLabelText('Referencia')).not.toHaveAttribute('readonly')
+    // Obligatorio: sin nombre no se guarda y el error sale en el campo.
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Crear material' }))
+    expect(await screen.findByText('Obligatorio')).toBeInTheDocument()
+    expect(name).toHaveAttribute('aria-invalid', 'true')
+    expect(createWorkOrderPartRequest).not.toHaveBeenCalled()
   })
 
   it('al editar, «Más opciones» sigue plegado aunque la línea tenga coste y tags', async () => {
@@ -202,5 +208,103 @@ describe('PartEditorDialog · material temporal desde el buscador', () => {
     await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveValue('Filtro de aire'))
     expect(screen.getByLabelText('Referencia')).toHaveValue('A-200')
     expect(screen.getByLabelText('Nombre')).toHaveAttribute('readonly')
+  })
+})
+
+describe('PartEditorDialog · validación y errores del servidor (T-0059)', () => {
+  const badRequest = (errors: Array<{ field: string; message: string }>) =>
+    new ApiError(errors[0].message, 400, { statusCode: 400, errors })
+
+  it('cantidad vacía: «Obligatorio» al salir; negativa: «Mínimo 0»; con coma decimal no válida: «Introduce un número válido»', async () => {
+    renderDialog()
+    const user = userEvent.setup()
+    const quantity = await screen.findByLabelText('Cantidad *')
+    await user.clear(quantity)
+    await user.tab()
+    expect(await screen.findByText('Obligatorio')).toBeInTheDocument()
+    await user.type(quantity, '-2')
+    await user.tab()
+    expect(await screen.findByText('Mínimo 0')).toBeInTheDocument()
+    expect(quantity).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('descuento > 100: «Máximo 100» al salir del campo', async () => {
+    renderDialog()
+    const user = userEvent.setup()
+    const discount = await screen.findByLabelText('Descuento %')
+    await user.type(discount, '101')
+    await user.tab()
+    expect(await screen.findByText('Máximo 100')).toBeInTheDocument()
+  })
+
+  it('enviar con nombre vacío y cantidad mala: foco en el nombre (primero del DOM) y no se envía', async () => {
+    renderDialog()
+    const user = userEvent.setup()
+    const name = await screen.findByLabelText(/^Nombre/)
+    const quantity = screen.getByLabelText('Cantidad *')
+    await user.clear(quantity)
+    await user.click(screen.getByRole('button', { name: 'Crear material' }))
+    await waitFor(() => expect(name).toHaveFocus())
+    expect(quantity).toHaveAttribute('aria-invalid', 'true')
+    expect(createWorkOrderPartRequest).not.toHaveBeenCalled()
+  })
+
+  it('con solo la cantidad mala, el foco va a la cantidad', async () => {
+    renderDialog()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(/^Nombre/), 'Pastillas')
+    const quantity = screen.getByLabelText('Cantidad *')
+    await user.clear(quantity)
+    await user.click(screen.getByRole('button', { name: 'Crear material' }))
+    await waitFor(() => expect(quantity).toHaveFocus())
+  })
+
+  it('maxLength y contador: nombre 200, referencia 60', async () => {
+    renderDialog()
+    const user = userEvent.setup()
+    const name = await screen.findByLabelText(/^Nombre/)
+    const reference = screen.getByLabelText('Referencia')
+    expect(name).toHaveAttribute('maxLength', '200')
+    expect(reference).toHaveAttribute('maxLength', '60')
+    await user.click(reference)
+    await user.paste('r'.repeat(80))
+    expect((reference as HTMLInputElement).value).toHaveLength(60)
+    expect(screen.getByText('60/60')).toBeInTheDocument()
+  })
+
+  it('un 400 con saleUnitPriceSnapshot acaba en el campo «Precio venta» (fieldMap)', async () => {
+    vi.mocked(createWorkOrderPartRequest).mockRejectedValueOnce(
+      badRequest([{ field: 'saleUnitPriceSnapshot', message: 'Precio no válido' }]),
+    )
+    renderDialog()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(/^Nombre/), 'Pastillas')
+    await user.click(screen.getByRole('button', { name: 'Crear material' }))
+    expect(await screen.findByText('Precio no válido')).toBeInTheDocument()
+    expect(screen.getByLabelText('Precio venta')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('un 400 con tags.1 acaba en el campo de tags (fieldMap)', async () => {
+    vi.mocked(createWorkOrderPartRequest).mockRejectedValueOnce(
+      badRequest([{ field: 'tags.1', message: 'Etiqueta demasiado larga' }]),
+    )
+    renderDialog()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(/^Nombre/), 'Pastillas')
+    await user.click(screen.getByRole('button', { name: /Más opciones/ }))
+    await user.click(screen.getByRole('button', { name: 'Crear material' }))
+    expect(await screen.findByText('Etiqueta demasiado larga')).toBeInTheDocument()
+    expect(screen.getByLabelText('Tags (separadas por coma)')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('un 400 sin campo conocido va al banner', async () => {
+    vi.mocked(createWorkOrderPartRequest).mockRejectedValueOnce(badRequest([{ field: 'tenantId', message: 'No permitido' }]))
+    renderDialog()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(/^Nombre/), 'Pastillas')
+    await user.click(screen.getByRole('button', { name: 'Crear material' }))
+    expect(await screen.findByText('No permitido')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Nombre/)).not.toHaveAttribute('aria-invalid')
   })
 })

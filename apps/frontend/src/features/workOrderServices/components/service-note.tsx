@@ -1,5 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { Form, FormCharCount, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
+import { WORK_ORDER_SERVICE_LIMITS } from "@/features/workOrderServices/model/limits";
+import { serviceNoteSchema, type ServiceNoteValues } from "@/features/workOrderServices/model/service-form-schema";
 import { useWorkOrderReadOnly } from "@/features/workOrders/model/work-order-read-only-context";
 import { AddButton } from "@/shared/ui/add-button";
 
@@ -13,14 +18,21 @@ export function ServiceNote({
 }) {
   const readOnly = useWorkOrderReadOnly();
   const [open, setOpen] = useState(Boolean(note));
-  const [draft, setDraft] = useState(note ?? "");
-  // Si la nota cambia desde fuera (otro usuario, recarga), el campo la sigue.
   const [syncedNote, setSyncedNote] = useState(note);
+  const form = useForm<ServiceNoteValues>({
+    resolver: zodResolver(serviceNoteSchema),
+    defaultValues: { note: note ?? "" },
+    mode: "onTouched",
+    shouldFocusError: false,
+  });
+  // Si la nota cambia desde fuera (otro usuario, recarga), el campo la sigue.
   if (note !== syncedNote) {
     setSyncedNote(note);
-    setDraft(note ?? "");
     if (note) setOpen(true);
   }
+  useEffect(() => {
+    form.reset({ note: note ?? "" });
+  }, [form, note]);
 
   if (readOnly) {
     return note ? (
@@ -38,17 +50,39 @@ export function ServiceNote({
     );
   }
 
+  const save = async () => {
+    if (!(await form.trigger("note"))) return;
+    const draft = form.getValues("note");
+    const next = draft.trim() ? draft : null;
+    if (next !== note) onSave(next);
+  };
+
   return (
-    <Textarea
-      className="min-h-16 resize-y"
-      placeholder="Nota del servicio"
-      aria-label="Nota del servicio"
-      value={draft}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => {
-        const next = draft.trim() ? draft : null;
-        if (next !== note) onSave(next);
-      }}
-    />
+    <Form {...form}>
+      <FormField
+        name="note"
+        render={({ field }) => (
+          <FormItem>
+            <FormControl>
+              <Textarea
+                {...field}
+                className="min-h-16 resize-y"
+                placeholder="Nota del servicio"
+                aria-label="Nota del servicio"
+                maxLength={WORK_ORDER_SERVICE_LIMITS.note}
+                onBlur={() => {
+                  field.onBlur();
+                  void save();
+                }}
+              />
+            </FormControl>
+            <div className="flex items-start gap-2 empty:hidden">
+              <FormMessage className="min-w-0 flex-1" />
+              <FormCharCount max={WORK_ORDER_SERVICE_LIMITS.note} className="ml-auto" />
+            </div>
+          </FormItem>
+        )}
+      />
+    </Form>
   );
 }

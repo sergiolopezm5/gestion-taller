@@ -1,9 +1,19 @@
-import { useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm, useWatch } from 'react-hook-form'
 import { Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Form, TextFormField } from '@/components/ui/form'
+import {
+  CUSTOM_CHOICE,
+  RESERVE_TIME_LIMITS,
+  RESERVE_TIME_QUICK_MINUTES,
+  reserveMinutes,
+  reserveTimeDefaults,
+  reserveTimeFormSchema,
+  type ReserveTimeFormValues,
+} from '@/features/workflow/model/reserve-time-form-schema'
+import { formSubmitHandler } from '@/shared/forms/submit'
 import { formatDurationShort } from '@/shared/lib/date-time'
 import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 import { cn } from '@/lib/utils'
@@ -16,8 +26,6 @@ export type ReserveTimeRequest = {
   /** Minutos ya conocidos del resto de trabajos que se planifican a la vez. */
   knownMinutes: number
 }
-
-const QUICK = [30, 60, 120, 180, 240]
 
 /** "¿Cuánto tiempo reservamos?": solo para reservar el hueco en la agenda. */
 export function ReserveTimeDialog({
@@ -56,23 +64,23 @@ function ReserveTimeForm({
   onCancel: () => void
   onConfirm: (totalMinutes: number) => void
 }) {
-  const [minutes, setMinutes] = useState<number | null>(60)
-  const [custom, setCustom] = useState(false)
-  const [hours, setHours] = useState('1')
-  const [mins, setMins] = useState('0')
-  const customMinutes = (Number(hours) || 0) * 60 + (Number(mins) || 0)
-  const chosen = custom ? customMinutes : (minutes ?? 0)
-  const valid = chosen >= 5 && chosen <= 24 * 60
+  const form = useForm<ReserveTimeFormValues>({
+    resolver: zodResolver(reserveTimeFormSchema),
+    defaultValues: reserveTimeDefaults,
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
+  const values = useWatch({ control: form.control }) as ReserveTimeFormValues
+  const custom = values.choice === CUSTOM_CHOICE
+  const chosen = reserveMinutes(values)
+  const valid = chosen >= RESERVE_TIME_LIMITS.minMinutes && chosen <= RESERVE_TIME_LIMITS.maxMinutes
+  const submit = formSubmitHandler(form, (parsed) => onConfirm(request.knownMinutes + reserveMinutes(parsed)))
   const subject =
     request.missing.length === 1 ? `«${request.missing[0]}»` : `${request.missing.length} trabajos sin tiempo (${request.missing.join(', ')})`
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (valid) onConfirm(request.knownMinutes + chosen)
-      }}
-    >
+    <Form {...form}>
+    <form noValidate onSubmit={submit}>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <Clock className="h-4 w-4 text-primary" aria-hidden="true" /> ¿Cuánto tiempo reservamos?
@@ -83,20 +91,17 @@ function ReserveTimeForm({
       </DialogHeader>
       <div className="space-y-3 p-4">
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tiempo">
-          {QUICK.map((value) => (
+          {RESERVE_TIME_QUICK_MINUTES.map((value) => (
             <button
               key={value}
               type="button"
               role="radio"
-              aria-checked={!custom && minutes === value}
+              aria-checked={!custom && values.choice === String(value)}
               className={cn(
                 'rounded-control border px-2 py-2 text-sm font-medium',
-                !custom && minutes === value ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-muted',
+                !custom && values.choice === String(value) ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-muted',
               )}
-              onClick={() => {
-                setCustom(false)
-                setMinutes(value)
-              }}
+              onClick={() => form.setValue('choice', String(value), { shouldDirty: true })}
             >
               {formatDurationShort(value)}
             </button>
@@ -109,21 +114,15 @@ function ReserveTimeForm({
               'rounded-control border px-2 py-2 text-sm font-medium',
               custom ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-muted',
             )}
-            onClick={() => setCustom(true)}
+            onClick={() => form.setValue('choice', CUSTOM_CHOICE, { shouldDirty: true })}
           >
             Otro
           </button>
         </div>
         {custom ? (
-          <div className="flex items-end gap-2">
-            <div className="w-24 space-y-1">
-              <Label htmlFor="reserve-hours">Horas</Label>
-              <Input id="reserve-hours" type="number" min={0} max={24} value={hours} onChange={(event) => setHours(event.target.value)} />
-            </div>
-            <div className="w-24 space-y-1">
-              <Label htmlFor="reserve-minutes">Minutos</Label>
-              <Input id="reserve-minutes" type="number" min={0} max={59} step={5} value={mins} onChange={(event) => setMins(event.target.value)} />
-            </div>
+          <div className="flex items-start gap-2">
+            <TextFormField name="hours" label="Horas" type="number" inputMode="numeric" className="w-24" />
+            <TextFormField name="mins" label="Minutos" type="number" inputMode="numeric" className="w-24" />
           </div>
         ) : null}
         {request.knownMinutes > 0 ? (
@@ -138,10 +137,11 @@ function ReserveTimeForm({
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={!valid || busy}>
+        <Button type="submit" disabled={busy}>
           Reservar {valid ? formatDurationShort(request.knownMinutes + chosen) : ''}
         </Button>
       </DialogFooter>
     </form>
+    </Form>
   )
 }

@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
+import { Form } from '@/components/ui/form'
 import {
   Dialog,
   DialogContent,
@@ -12,9 +15,16 @@ import { VisitOwnerContext, type VisitOwnerInfo } from '@/features/planning/comp
 import { VisitsEditor } from '@/features/planning/components/visits-editor'
 import { useCreateWorkSlot, useUpdateWorkSlot } from '@/features/planning/hooks/use-planning'
 import { useVisitConflicts } from '@/features/planning/hooks/use-visit-conflicts'
-import { isVisitDayOnly, newVisit, validateVisits, visitFromSlot, visitStartIso, type VisitDraft } from '@/features/planning/lib/visits'
+import { isVisitDayOnly, newVisit, visitFromSlot, visitStartIso } from '@/features/planning/lib/visits'
+import {
+  mapVisitsServerPath,
+  visitEditorErrors,
+  visitsFormSchema,
+  type VisitsFormValues,
+} from '@/features/planning/model/visits-form-schema'
 import type { WorkSlot } from '@/features/planning/model/types'
-import { getErrorMessage } from '@/shared/api/http-client'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 
@@ -46,58 +56,72 @@ export function SlotPlannerDialog({
   /** Tras guardar (al cerrar). */
   onSaved?: () => void
 }) {
-  const guard = useDirtyGuard({ open: Boolean(target), onOpenChange })
   return (
     <Dialog open={Boolean(target)} onOpenChange={onOpenChange}>
-      <DialogContent
-        {...guard.dirtyProps}
-        onRequestClose={guard.requestClose}
-        className="max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-5xl overflow-y-auto p-0"
-      >
-        {target ? (
-          <SlotPlannerForm
-            key={target.mode === 'edit' ? target.slot.id : 'new'}
-            target={target}
-            title={title}
-            onDone={(saved) => {
-              onOpenChange(false)
-              if (saved) onSaved?.()
-            }}
-          />
-        ) : null}
-      </DialogContent>
+      {target ? (
+        <SlotPlannerForm
+          key={target.mode === 'edit' ? target.slot.id : 'new'}
+          target={target}
+          title={title}
+          onOpenChange={onOpenChange}
+          onDone={(saved) => {
+            onOpenChange(false)
+            if (saved) onSaved?.()
+          }}
+        />
+      ) : null}
     </Dialog>
   )
 }
 
-function SlotPlannerForm({ target, title, onDone }: { target: SlotPlannerTarget; title?: string; onDone: (saved: boolean) => void }) {
+const SLOT_FORM_ID = 'slot-planner-form'
+const slotPlannerSchema = visitsFormSchema({ requireLabel: true })
+
+function SlotPlannerForm({
+  target,
+  title,
+  onOpenChange,
+  onDone,
+}: {
+  target: SlotPlannerTarget
+  title?: string
+  onOpenChange: (open: boolean) => void
+  onDone: (saved: boolean) => void
+}) {
   const { alert, confirm } = useAppAlert()
   const editing = target.mode === 'edit' ? target.slot : null
-  const [visits, setVisits] = useState<VisitDraft[]>(() => [
-    editing
-      ? visitFromSlot(editing)
-      : newVisit({
-          label: target.mode === 'create' ? (target.label ?? 'Reparación') : 'Reparación',
-          durationMinutes: target.mode === 'create' ? (target.durationMinutes ?? 60) : 60,
-          requiresBay: target.mode === 'create' ? Boolean(target.requiresBay) : false,
-          durationTouched: true,
-        }),
-  ])
-  const [error, setError] = useState<string | null>(null)
-  const [attempted, setAttempted] = useState(false)
+  const form = useForm<VisitsFormValues>({
+    resolver: zodResolver(slotPlannerSchema),
+    defaultValues: {
+      visits: [
+        editing
+          ? visitFromSlot(editing)
+          : newVisit({
+              label: target.mode === 'create' ? (target.label ?? 'Reparación') : 'Reparación',
+              durationMinutes: target.mode === 'create' ? (target.durationMinutes ?? 60) : 60,
+              requiresBay: target.mode === 'create' ? Boolean(target.requiresBay) : false,
+              durationTouched: true,
+            }),
+      ],
+    },
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
+  const [error, setError] = useState<string>()
+  // «Sucio» = el formulario ha cambiado respecto a sus valores iniciales (también al elegir un hueco en la agenda).
+  const guard = useDirtyGuard({ open: true, onOpenChange, isDirty: form.formState.isDirty })
+  const visits = useWatch({ control: form.control, name: 'visits' })
   const excludeSlotIds = useMemo(() => (editing ? [editing.id] : []), [editing])
   const conflicts = useVisitConflicts(visits, excludeSlotIds, editing?.label ?? 'Esta visita')
-  const errors = validateVisits(visits)
+  const { errors, labelErrors } = visitEditorErrors(visits, form.formState.errors)
   const create = useCreateWorkSlot()
   const update = useUpdateWorkSlot()
   const busy = create.isPending || update.isPending
   const visit = visits[0]
 
-  async function save(options: { unscheduled?: boolean } = {}) {
-    setAttempted(true)
-    setError(null)
-    if (!visit.label.trim()) return setError('Ponle un nombre (p. ej. "Reparación").')
-    if (!options.unscheduled && Object.keys(errors).length > 0) return
+  async function persist(values: VisitsFormValues, options: { unscheduled?: boolean }) {
+    setError(undefined)
+    const [visit] = values.visits
     if (!options.unscheduled && conflicts.blocking.length > 0) {
       const proceed = await confirm({
         tone: 'warning',
@@ -133,21 +157,35 @@ function SlotPlannerForm({ target, title, onDone }: { target: SlotPlannerTarget;
       await alert({ tone: 'warning', title: 'Guardado con avisos', description: result.warnings.join('\n') })
       onDone(true)
     } catch (nextError) {
-      setError(getErrorMessage(nextError))
+      setError(applyServerErrors(form, nextError, (path) => mapVisitsServerPath(path, { single: true })))
+      void focusFirstError(document.getElementById(SLOT_FORM_ID))
     }
+  }
+
+  function save(options: { unscheduled?: boolean } = {}) {
+    // «Dejar sin fecha» ignora la hora suelta: no debe bloquearse por «Falta la fecha».
+    if (options.unscheduled && visit.time && !visit.date) form.setValue('visits.0.time', '')
+    return form.handleSubmit(
+      (values) => persist(values, options),
+      () => void focusFirstError(document.getElementById(SLOT_FORM_ID)),
+    )()
   }
 
   const isEditingDated = Boolean(editing?.startAt || editing?.scheduledDate)
   const verb = isEditingDated ? 'Reprogramar' : 'Planificar'
   return (
-    <>
+    <DialogContent
+      onRequestClose={guard.requestClose}
+      className="max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-5xl overflow-y-auto p-0"
+    >
       <DialogHeader>
         <DialogTitle className="break-words">{title ?? (editing ? `${verb} «${editing.label}»` : 'Planificar visita')}</DialogTitle>
         <DialogDescription>
           Elige un hueco libre en la agenda del día o pon día y hora a mano; sin hora queda para ese día. Si no se sabe aún, déjala sin fecha.
         </DialogDescription>
       </DialogHeader>
-      <div className="space-y-3 p-4">
+      <Form {...form}>
+      <div id={SLOT_FORM_ID} className="space-y-3 p-4">
         {editing ? (
           <VisitOwnerContext slot={editing} />
         ) : target.mode === 'create' && target.context ? (
@@ -155,11 +193,17 @@ function SlotPlannerForm({ target, title, onDone }: { target: SlotPlannerTarget;
             owner={{ workOrderId: target.workOrderId, appointmentId: target.appointmentId, ...target.context }}
           />
         ) : null}
+        <Controller
+          control={form.control}
+          name="visits"
+          render={({ field }) => (
         <VisitsEditor
-          visits={visits}
-          onChange={setVisits}
+          visits={field.value}
+          onChange={field.onChange}
           conflicts={conflicts}
-          errors={attempted ? errors : {}}
+          errors={errors}
+          labelErrors={labelErrors}
+          onRowBlur={(index) => void form.trigger([`visits.${index}`, `visits.${index}.label`])}
           excludeSlotIds={excludeSlotIds}
           allowAdd={false}
           allowRemove={false}
@@ -168,14 +212,17 @@ function SlotPlannerForm({ target, title, onDone }: { target: SlotPlannerTarget;
           title="Visita"
           description="Arrastrar al calendario también funciona: aquí ves el día con sus huecos libres y lo que ya hay reservado."
         />
+          )}
+        />
         {error ? (
           <p className="text-sm text-destructive" role="alert">
             {error}
           </p>
         ) : null}
       </div>
+      </Form>
       <DialogFooter className="flex-wrap gap-2">
-        <Button type="button" variant="ghost" onClick={() => onDone(false)} disabled={busy}>
+        <Button type="button" variant="ghost" onClick={() => void guard.requestClose()} disabled={busy}>
           Cancelar
         </Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => void save({ unscheduled: true })}>
@@ -185,6 +232,6 @@ function SlotPlannerForm({ target, title, onDone }: { target: SlotPlannerTarget;
           {busy ? 'Guardando…' : 'Guardar'}
         </Button>
       </DialogFooter>
-    </>
+    </DialogContent>
   )
 }

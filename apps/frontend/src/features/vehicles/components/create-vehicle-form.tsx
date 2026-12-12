@@ -1,36 +1,41 @@
-import { useMemo, useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm, useWatch } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
+import {
+  Form,
+  FormCharCount,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  TextFormField,
+} from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import type { Customer } from '@/features/customers/model/types'
 import { WorkOrderQuickCreateEntityDialog } from '@/features/workOrders/components/work-order-quick-create-entity-dialog'
-import { EntityPicker } from '@/shared/ui/entity-picker'
+import { FormEntityPicker } from '@/shared/ui/form-entity-picker'
 import {
   createVehicleRequest,
   lookupVehiclePlateRequest,
   updateVehicleRequest,
 } from '@/features/vehicles/api/vehicles-api'
+import { VEHICLE_LIMITS as L } from '@/features/vehicles/model/limits'
 import type { FuelType, Vehicle } from '@/features/vehicles/model/types'
+import {
+  vehicleFormDefaults,
+  vehicleFormPayload,
+  vehicleFormSchema,
+  type VehicleFormValues,
+} from '@/features/vehicles/model/vehicle-form-schema'
 import { getSettingsRequest } from '@/features/settings/api/settings-api'
 import { queryKeys } from '@/shared/api/query-keys'
-
-const INPUT_CLS = 'min-h-11 w-full rounded-control border bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:min-h-[30px] lg:text-sm'
-
-function FormField({
-  label,
-  children,
-  className,
-}: {
-  label: string
-  children: React.ReactNode
-  className?: string
-}) {
-  return (
-    <div className={`space-y-1 ${className ?? ''}`}>
-      <label className="text-[13px] font-medium">{label}</label>
-      {children}
-    </div>
-  )
-}
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
@@ -70,33 +75,21 @@ export function CreateVehicleForm({
   lockCustomer?: boolean
   onSuccess?: (vehicle?: Vehicle) => void
   onSubmittingChange?: (isSubmitting: boolean) => void
+  /** Error del servidor que no cae en ningún campo (banner del modal); `undefined` lo limpia. */
   onErrorMessageChange?: (message?: string) => void
 }) {
   const queryClient = useQueryClient()
   const isEditMode = !!initialData
+  const [serverMessage, setServerMessage] = useState<string>()
 
-  const [customerId, setCustomerId] = useState(
-    initialData?.customerId ?? initialCustomerId ?? '',
-  )
-  const [plate, setPlate] = useState(initialData?.plate ?? initialPlate ?? '')
-  const [brand, setBrand] = useState(initialData?.brand ?? '')
-  const [model, setModel] = useState(initialData?.model ?? '')
-  const [vin, setVin] = useState(initialData?.vin ?? '')
-  const [year, setYear] = useState(initialData?.year ? String(initialData.year) : '')
-  const [color, setColor] = useState(initialData?.color ?? '')
-  const [fuelType, setFuelType] = useState<FuelType | ''>(initialData?.fuelType ?? '')
-  const [engineCc, setEngineCc] = useState(initialData?.engineCc ? String(initialData.engineCc) : '')
-  const [engineType, setEngineType] = useState(initialData?.engineType ?? '')
-  const [notes, setNotes] = useState(initialData?.notes ?? '')
-  const [itvExpiryDate, setItvExpiryDate] = useState(
-    initialData?.itvExpiryDate ? initialData.itvExpiryDate.slice(0, 10) : '',
-  )
-  const [insuranceExpiryDate, setInsuranceExpiryDate] = useState(
-    initialData?.insuranceExpiryDate ? initialData.insuranceExpiryDate.slice(0, 10) : '',
-  )
-  const [currentKm, setCurrentKm] = useState(
-    initialData?.currentKm != null ? String(initialData.currentKm) : '',
-  )
+  const schema = useMemo(() => vehicleFormSchema(!isEditMode), [isEditMode])
+  const form = useForm<VehicleFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: vehicleFormDefaults({ initialData, initialCustomerId, initialPlate }),
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
+  const plate = useWatch({ control: form.control, name: 'plate' })
 
   const [isLookingUp, setIsLookingUp] = useState(false)
   const [lookupStatus, setLookupStatus] = useState<'idle' | 'found' | 'not_found'>('idle')
@@ -121,28 +114,33 @@ export function CreateVehicleForm({
     !!settings?.plateLookupEnabled
 
   useEffect(() => {
-    if (!isEditMode) setCustomerId(initialCustomerId ?? '')
-  }, [initialCustomerId, isEditMode])
+    // El alta rápida puede mandar otro cliente o matrícula sugeridos con el modal montado.
+    if (!isEditMode) form.setValue('customerId', initialCustomerId ?? '')
+  }, [form, initialCustomerId, isEditMode])
 
   useEffect(() => {
-    if (!isEditMode) setPlate(initialPlate ?? '')
-  }, [initialPlate, isEditMode])
+    if (!isEditMode) form.setValue('plate', initialPlate ?? '')
+  }, [form, initialPlate, isEditMode])
 
   const handleLookup = async () => {
-    if (!plate || plate.length < 4 || isLookingUp) return
+    const currentPlate = form.getValues('plate')
+    if (!currentPlate || currentPlate.length < L.plateMin || isLookingUp) return
     setIsLookingUp(true)
     setLookupStatus('idle')
     try {
-      const data = await lookupVehiclePlateRequest(plate)
+      const data = await lookupVehiclePlateRequest(currentPlate)
       if (data && typeof data === 'object' && Object.keys(data).length > 0) {
-        if (!brand && data.brand)       setBrand(String(data.brand))
-        if (!model && data.model)       setModel(String(data.model))
-        if (!year && data.year)         setYear(String(data.year))
-        if (!color && data.color)       setColor(String(data.color))
-        if (!vin && data.vin)           setVin(String(data.vin))
-        if (!engineCc && data.engineCc) setEngineCc(String(data.engineCc))
-        if (!engineType && data.engineType) setEngineType(String(data.engineType))
-        if (!fuelType && data.fuelType) setFuelType(data.fuelType as FuelType)
+        const fill = (name: keyof VehicleFormValues, value: unknown) => {
+          if (!form.getValues(name) && value) form.setValue(name, String(value), { shouldDirty: true })
+        }
+        fill('brand', data.brand)
+        fill('model', data.model)
+        fill('year', data.year)
+        fill('color', data.color)
+        fill('vin', data.vin)
+        fill('engineCc', data.engineCc)
+        fill('engineType', data.engineType)
+        fill('fuelType', data.fuelType)
         setLookupStatus('found')
       } else {
         setLookupStatus('not_found')
@@ -182,232 +180,172 @@ export function CreateVehicleForm({
     onSubmittingChange?.(mutation.isPending)
   }, [mutation.isPending, onSubmittingChange])
 
-  useEffect(() => {
-    onErrorMessageChange?.(mutation.error?.message)
-  }, [mutation.error, onErrorMessageChange])
-
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault()
-    const payload = {
-      plate,
-      brand: brand || undefined,
-      model: model || undefined,
-      vin: vin || undefined,
-      year: year ? Number(year) : undefined,
-      color: color || undefined,
-      fuelType: fuelType || undefined,
-      engineCc: engineCc ? Number(engineCc) : undefined,
-      engineType: engineType || undefined,
-      notes: notes || undefined,
-      itvExpiryDate: itvExpiryDate || undefined,
-      insuranceExpiryDate: insuranceExpiryDate || undefined,
-      currentKm: currentKm ? Number(currentKm) : undefined,
-    }
-    if (isEditMode) {
-      updateMutation.mutate(payload)
-    } else {
-      createMutation.mutate({ customerId, ...payload })
-    }
+  const showServerMessage = (message?: string) => {
+    setServerMessage(message)
+    onErrorMessageChange?.(message)
   }
+
+  const submit = formSubmitHandler(form, async (values) => {
+    showServerMessage(undefined)
+    const payload = vehicleFormPayload(values)
+    try {
+      if (isEditMode) await updateMutation.mutateAsync(payload)
+      else await createMutation.mutateAsync({ customerId: values.customerId, ...payload })
+    } catch (error) {
+      showServerMessage(applyServerErrors(form, error))
+      void focusFirstError(document.getElementById(formId))
+    }
+  })
 
   return (
     <>
-    <form id={formId} className="grid gap-3 md:grid-cols-2" onSubmit={handleSubmit}>
+    <Form {...form}>
+    <form id={formId} noValidate className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
       {!isEditMode ? (
         <>
           <SectionTitle>Propietario</SectionTitle>
-          <div className="md:col-span-2">
-            <EntityPicker<Customer>
-              label="Cliente"
-              placeholder="Seleccionar cliente"
-              value={customerId || null}
-              items={allCustomers}
-              getItemId={(c) => c.id}
-              getItemLabel={(c) => c.name}
-              getItemSearchText={(c) => [c.name, c.phone ?? '', c.email ?? ''].join(' ')}
-              renderItem={(c) => (
-                <div className="min-w-0">
-                  <div className="truncate font-medium">{c.name}</div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    {c.phone || c.email || 'Sin teléfono/email'}
-                  </div>
-                </div>
-              )}
-              onSelect={(id) => setCustomerId(id ?? '')}
-              searchPlaceholder="Buscar cliente..."
-              disabled={lockCustomer}
-              createLabel={(search) => (search ? `Nuevo cliente "${search}"` : 'Nuevo cliente')}
-              onCreateNew={(search) => setQuickCreateCustomer(search ?? '')}
-              createDisabled={lockCustomer}
-              autoFocusSearch
-              inlineCreate
-            />
-          </div>
+          <FormField
+            name="customerId"
+            render={({ field }) => (
+              <FormItem className="md:col-span-2">
+                <FormEntityPicker<Customer>
+                  label="Cliente"
+                  placeholder="Seleccionar cliente"
+                  value={field.value || null}
+                  items={allCustomers}
+                  getItemId={(c) => c.id}
+                  getItemLabel={(c) => c.name}
+                  getItemSearchText={(c) => [c.name, c.phone ?? '', c.email ?? ''].join(' ')}
+                  renderItem={(c) => (
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{c.name}</div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {c.phone || c.email || 'Sin teléfono/email'}
+                      </div>
+                    </div>
+                  )}
+                  onSelect={(id) => field.onChange(id ?? '')}
+                  searchPlaceholder="Buscar cliente..."
+                  disabled={lockCustomer}
+                  createLabel={(search) => (search ? `Nuevo cliente "${search}"` : 'Nuevo cliente')}
+                  onCreateNew={(search) => setQuickCreateCustomer(search ?? '')}
+                  createDisabled={lockCustomer}
+                  autoFocusSearch
+                  inlineCreate
+                />
+                <FormMessage />
+              </FormItem>
+            )}
+          />
         </>
       ) : null}
 
       <SectionTitle>Identificación del vehículo</SectionTitle>
 
       {/* Matrícula ocupa toda la fila cuando hay botón de consulta */}
-      <FormField label="Matrícula" className={showLookupButton ? 'md:col-span-2' : ''}>
-        <div className="flex gap-2">
-          <input
-            required
-            minLength={4}
-            value={plate}
-            onChange={(e) => {
-              setPlate(e.target.value.toUpperCase())
-              setLookupStatus('idle')
-            }}
-            placeholder="1234ABC"
-            className={`${INPUT_CLS} flex-1`}
-          />
-          {showLookupButton ? (
-            <button
-              type="button"
-              disabled={plate.length < 4 || isLookingUp}
-              onClick={handleLookup}
-              className="shrink-0 rounded-md border bg-background px-3 py-2 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isLookingUp ? 'Consultando...' : 'Consultar DGT'}
-            </button>
-          ) : null}
-        </div>
-        {lookupStatus === 'found' && (
-          <p className="text-xs text-emerald-600 mt-1">✓ Datos obtenidos correctamente</p>
+      <FormField
+        name="plate"
+        render={({ field }) => (
+          <FormItem className={showLookupButton ? 'md:col-span-2' : ''}>
+            <FormLabel required>Matrícula</FormLabel>
+            <div className="flex gap-2">
+              <FormControl>
+                <Input
+                  name={field.name}
+                  ref={field.ref}
+                  value={field.value}
+                  onChange={(e) => {
+                    field.onChange(e.target.value.toUpperCase())
+                    setLookupStatus('idle')
+                  }}
+                  onBlur={field.onBlur}
+                  maxLength={L.plate}
+                  placeholder="1234ABC"
+                  className="flex-1"
+                />
+              </FormControl>
+              {showLookupButton ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={plate.length < L.plateMin || isLookingUp}
+                  onClick={handleLookup}
+                  className="shrink-0"
+                >
+                  {isLookingUp ? 'Consultando...' : 'Consultar DGT'}
+                </Button>
+              ) : null}
+            </div>
+            <div className="flex items-start gap-2 empty:hidden">
+              <FormMessage className="min-w-0 flex-1" />
+              <FormCharCount max={L.plate} className="ml-auto" />
+            </div>
+            {lookupStatus === 'found' && (
+              <p className="text-xs text-success mt-1">✓ Datos obtenidos correctamente</p>
+            )}
+            {lookupStatus === 'not_found' && (
+              <p className="text-xs text-muted-foreground mt-1">Sin datos para esta matrícula — rellena manualmente</p>
+            )}
+          </FormItem>
         )}
-        {lookupStatus === 'not_found' && (
-          <p className="text-xs text-muted-foreground mt-1">Sin datos para esta matrícula — rellena manualmente</p>
-        )}
-      </FormField>
+      />
 
-      <FormField label="Bastidor (VIN)">
-        <input
-          value={vin}
-          onChange={(e) => setVin(e.target.value)}
-          placeholder="Número de bastidor"
-          className={INPUT_CLS}
-        />
-      </FormField>
-
-      <FormField label="Marca">
-        <input
-          value={brand}
-          onChange={(e) => setBrand(e.target.value)}
-          placeholder="Marca"
-          className={INPUT_CLS}
-        />
-      </FormField>
-
-      <FormField label="Modelo">
-        <input
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-          placeholder="Modelo"
-          className={INPUT_CLS}
-        />
-      </FormField>
-
-      <FormField label="Año">
-        <input
-          type="number"
-          min={1886}
-          max={new Date().getFullYear() + 1}
-          value={year}
-          onChange={(e) => setYear(e.target.value)}
-          placeholder="2020"
-          className={INPUT_CLS}
-        />
-      </FormField>
-
-      <FormField label="Color">
-        <input
-          value={color}
-          onChange={(e) => setColor(e.target.value)}
-          placeholder="Blanco, negro..."
-          className={INPUT_CLS}
-        />
-      </FormField>
+      <TextFormField name="vin" label="Bastidor (VIN)" max={L.vin} placeholder="Número de bastidor" />
+      <TextFormField name="brand" label="Marca" max={L.brand} placeholder="Marca" />
+      <TextFormField name="model" label="Modelo" max={L.model} placeholder="Modelo" />
+      <TextFormField name="year" label="Año" type="number" inputMode="numeric" placeholder="2020" />
+      <TextFormField name="color" label="Color" max={L.color} placeholder="Blanco, negro..." />
 
       <SectionTitle>Motor</SectionTitle>
 
-      <FormField label="Combustible">
-        <select
-          value={fuelType}
-          onChange={(e) => setFuelType(e.target.value as FuelType | '')}
-          className={INPUT_CLS}
-        >
-          <option value="">Seleccionar</option>
-          {(Object.keys(FUEL_LABELS) as FuelType[]).map((ft) => (
-            <option key={ft} value={ft}>
-              {FUEL_LABELS[ft]}
-            </option>
-          ))}
-        </select>
-      </FormField>
+      <FormField
+        name="fuelType"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Combustible</FormLabel>
+            <FormControl>
+              <Select {...field}>
+                <option value="">Seleccionar</option>
+                {(Object.keys(FUEL_LABELS) as FuelType[]).map((ft) => (
+                  <option key={ft} value={ft}>
+                    {FUEL_LABELS[ft]}
+                  </option>
+                ))}
+              </Select>
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
 
-      <FormField label="Cilindrada (cc)">
-        <input
-          type="number"
-          min={1}
-          value={engineCc}
-          onChange={(e) => setEngineCc(e.target.value)}
-          placeholder="1600"
-          className={INPUT_CLS}
-        />
-      </FormField>
-
-      <FormField label="Tipo/Clave motor" className="md:col-span-2">
-        <input
-          value={engineType}
-          onChange={(e) => setEngineType(e.target.value)}
-          placeholder="Ej: N47D20C, 1.6 TDI, D4D..."
-          className={INPUT_CLS}
-        />
-      </FormField>
+      <TextFormField name="engineCc" label="Cilindrada (cc)" type="number" inputMode="numeric" placeholder="1600" />
+      <TextFormField
+        name="engineType"
+        label="Tipo/Clave motor"
+        max={L.engineType}
+        placeholder="Ej: N47D20C, 1.6 TDI, D4D..."
+        className="md:col-span-2"
+      />
 
       <SectionTitle>Documentación</SectionTitle>
 
-      <FormField label="ITV — Fecha vencimiento">
-        <input
-          type="date"
-          value={itvExpiryDate}
-          onChange={(e) => setItvExpiryDate(e.target.value)}
-          className={INPUT_CLS}
-        />
-      </FormField>
-
-      <FormField label="Seguro — Fecha vencimiento">
-        <input
-          type="date"
-          value={insuranceExpiryDate}
-          onChange={(e) => setInsuranceExpiryDate(e.target.value)}
-          className={INPUT_CLS}
-        />
-      </FormField>
+      <TextFormField name="itvExpiryDate" label="ITV — Fecha vencimiento" type="date" />
+      <TextFormField name="insuranceExpiryDate" label="Seguro — Fecha vencimiento" type="date" />
 
       <SectionTitle>Estado</SectionTitle>
 
-      <FormField label="Km actuales">
-        <input
-          type="number"
-          min={0}
-          value={currentKm}
-          onChange={(e) => setCurrentKm(e.target.value)}
-          placeholder="50000"
-          className={INPUT_CLS}
-        />
-      </FormField>
+      <TextFormField name="currentKm" label="Km actuales" type="number" inputMode="numeric" placeholder="50000" />
 
-      <FormField label="Observaciones" className="md:col-span-2">
-        <textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Notas internas sobre el vehículo..."
-          rows={3}
-          className={`${INPUT_CLS} resize-none`}
-        />
-      </FormField>
+      <TextFormField
+        name="notes"
+        label="Observaciones"
+        multiline
+        rows={3}
+        max={L.notes}
+        placeholder="Notas internas sobre el vehículo..."
+        inputClassName="resize-none"
+        className="md:col-span-2"
+      />
 
       {!hideSubmitButton ? (
         <Button type="submit" disabled={mutation.isPending} className="md:col-span-2">
@@ -419,10 +357,11 @@ export function CreateVehicleForm({
         </Button>
       ) : null}
 
-      {!hideSubmitButton && mutation.error ? (
-        <p className="text-sm text-destructive md:col-span-2">{mutation.error.message}</p>
+      {!hideSubmitButton && serverMessage ? (
+        <p role="alert" className="text-sm text-destructive md:col-span-2">{serverMessage}</p>
       ) : null}
     </form>
+    </Form>
 
       {quickCreateCustomer !== null ? (
         <WorkOrderQuickCreateEntityDialog
@@ -432,7 +371,7 @@ export function CreateVehicleForm({
           onOpenChange={(open) => { if (!open) setQuickCreateCustomer(null) }}
           onCustomerCreated={(customer) => {
             setCreatedCustomers((prev) => [customer, ...prev])
-            setCustomerId(customer.id)
+            form.setValue('customerId', customer.id, { shouldDirty: true, shouldValidate: true })
             setQuickCreateCustomer(null)
           }}
         />

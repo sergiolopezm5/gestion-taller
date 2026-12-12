@@ -10,7 +10,6 @@ import { getCustomersRequest } from '@/features/customers/api/customers-api'
 import { invalidatePlanning } from '@/features/planning/hooks/use-planning'
 import { getVehiclesRequest } from '@/features/vehicles/api/vehicles-api'
 import { invalidateWorkOrderLifecycle } from '@/features/workOrders/hooks/use-work-order-lifecycle'
-import { getErrorMessage } from '@/shared/api/http-client'
 import { queryKeys } from '@/shared/api/query-keys'
 
 /** Recibir el vehículo de una cita (carga lo necesario y muestra el diálogo). */
@@ -53,15 +52,12 @@ export function ReceiveVehicleFlow({
           onClose()
         }
       }}
+      onServerError={setError}
       onSubmit={async (payload) => {
-        setError(undefined)
-        try {
-          const result = await mutation.mutateAsync(payload)
-          onReceived?.(result.workOrderId)
-          onClose()
-        } catch (nextError) {
-          setError(getErrorMessage(nextError))
-        }
+        // Si falla, el diálogo pinta el error en su campo (o lo devuelve por `onServerError`).
+        const result = await mutation.mutateAsync(payload)
+        onReceived?.(result.workOrderId)
+        onClose()
       }}
     />
   )

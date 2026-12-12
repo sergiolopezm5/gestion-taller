@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -25,10 +26,12 @@ export class CreateWorkOrderServiceLaborDto {
   /** Opcional: la M.O. es tiempo apuntado y puede no tener nombre (se guarda `''`). */
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   name?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   description?: string;
 
   @IsOptional()

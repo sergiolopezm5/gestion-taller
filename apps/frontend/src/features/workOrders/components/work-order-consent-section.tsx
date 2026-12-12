@@ -1,15 +1,23 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm, useWatch } from 'react-hook-form'
 import { CheckCircle2, FileSignature } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Form, TextFormField } from '@/components/ui/form'
 import { captureWorkOrderConsentRequest } from '@/features/workOrders/api/work-orders-api'
 import { SignaturePadField } from '@/features/workOrders/components/signature-pad-field'
 import { buildConsentSignaturePayload } from '@/features/workOrders/lib/work-order-consent'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
 import { getWorkOrderCustomerName } from '@/features/workOrders/lib/work-order-display'
+import { WORK_ORDER_LIMITS } from '@/features/workOrders/model/limits'
+import {
+  workOrderConsentSchema,
+  type WorkOrderConsentValues,
+} from '@/features/workOrders/model/work-order-inline-schemas'
 import { queryKeys } from '@/shared/api/query-keys'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
 import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 import { CollapsibleSection } from '@/shared/ui/collapsible-section'
 
@@ -24,19 +32,29 @@ function formatSignedAt(value?: string | null) {
 export function WorkOrderConsentSection({ order }: { order: WorkOrderDetail }) {
   const queryClient = useQueryClient()
   const readOnly = useWorkOrderReadOnly()
-  const [signatureImageDataUrl, setSignatureImageDataUrl] = useState<string | null>(null)
-  const [signerName, setSignerName] = useState(getWorkOrderCustomerName(order) ?? '')
   const [signatureResetKey, setSignatureResetKey] = useState(0)
+  const [serverMessage, setServerMessage] = useState<string>()
   const consent = order.consent ?? null
+  const form = useForm<WorkOrderConsentValues>({
+    resolver: zodResolver(workOrderConsentSchema),
+    defaultValues: { signerName: getWorkOrderCustomerName(order) ?? '', signatureImageDataUrl: null },
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
+  const signatureImageDataUrl = useWatch({ control: form.control, name: 'signatureImageDataUrl' })
+  const setSignatureImage = useCallback(
+    (dataUrl: string | null) => form.setValue('signatureImageDataUrl', dataUrl),
+    [form],
+  )
 
   const mutation = useMutation({
-    mutationFn: () => {
-      const payload = buildConsentSignaturePayload(signatureImageDataUrl, signerName)
+    mutationFn: (values: WorkOrderConsentValues) => {
+      const payload = buildConsentSignaturePayload(values.signatureImageDataUrl, values.signerName)
       if (!payload) throw new Error('La firma está vacía.')
       return captureWorkOrderConsentRequest(order.id, payload)
     },
     onSuccess: async () => {
-      setSignatureImageDataUrl(null)
+      form.setValue('signatureImageDataUrl', null)
       setSignatureResetKey((prev) => prev + 1)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.workOrderDetail(order.id) }),
@@ -45,6 +63,21 @@ export function WorkOrderConsentSection({ order }: { order: WorkOrderDetail }) {
       ])
     },
   })
+
+  const formId = `consent-form-${order.id}`
+  // Sin <form>: el botón valida y envía. Los errores del servidor van a su campo o al aviso de abajo.
+  const save = form.handleSubmit(
+    async (values) => {
+      setServerMessage(undefined)
+      try {
+        await mutation.mutateAsync(values)
+      } catch (error) {
+        setServerMessage(applyServerErrors(form, error, (path) => (path.startsWith('signerName') ? 'signerName' : undefined)))
+        void focusFirstError(document.getElementById(formId))
+      }
+    },
+    () => void focusFirstError(document.getElementById(formId)),
+  )
 
   // OT facturada: la firma pendiente ya no se puede recoger.
   if (readOnly && !consent) return null
@@ -85,27 +118,32 @@ export function WorkOrderConsentSection({ order }: { order: WorkOrderDetail }) {
       warning="Pulsa para recoger la firma del cliente"
       className="border-warning/30"
     >
-      <div className="space-y-1">
-        <Label htmlFor={`consent-signer-${order.id}`}>Nombre del firmante</Label>
-        <Input
-          id={`consent-signer-${order.id}`}
-          value={signerName}
-          onChange={(event) => setSignerName(event.target.value)}
-          placeholder="Opcional"
-        />
-      </div>
+      <Form {...form}>
+        <div id={formId} className="space-y-4">
+          <TextFormField
+            name="signerName"
+            label="Nombre del firmante"
+            max={WORK_ORDER_LIMITS.consentSignerName}
+            placeholder="Opcional"
+          />
 
-      <SignaturePadField resetKey={signatureResetKey} onChange={setSignatureImageDataUrl} />
+          <SignaturePadField resetKey={signatureResetKey} onChange={setSignatureImage} />
 
-      {mutation.error ? <p className="text-sm text-destructive">{mutation.error.message}</p> : null}
+          {serverMessage ? (
+            <p role="alert" className="text-sm text-destructive">
+              {serverMessage}
+            </p>
+          ) : null}
 
-      <Button
-        type="button"
-        onClick={() => mutation.mutate()}
-        disabled={mutation.isPending || !signatureImageDataUrl}
-      >
-        {mutation.isPending ? 'Guardando firma...' : 'Guardar firma'}
-      </Button>
+          <Button
+            type="button"
+            onClick={() => void save()}
+            disabled={mutation.isPending || !signatureImageDataUrl}
+          >
+            {mutation.isPending ? 'Guardando firma...' : 'Guardar firma'}
+          </Button>
+        </div>
+      </Form>
     </CollapsibleSection>
   )
 }

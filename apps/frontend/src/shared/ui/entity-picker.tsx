@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
-type EntityPickerProps<T> = {
+export type EntityPickerProps<T> = {
   label?: string
   placeholder: string
   value: string | null

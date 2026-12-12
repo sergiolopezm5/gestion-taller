@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  MaxLength,
   Min,
   ValidateIf,
 } from 'class-validator';
@@ -40,10 +41,12 @@ export class UpdateWorkOrderPartDto {
 
   @ValidateIf((value: UpdateWorkOrderPartDto) => value.isPlaceholder === true)
   @IsString()
+  @MaxLength(200)
   placeholderLabel?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   placeholderCategory?: string | null;
 
   @IsOptional()
@@ -52,14 +55,17 @@ export class UpdateWorkOrderPartDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   nameSnapshot?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   referenceSnapshot?: string | null;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   unit?: string | null;
 
   @IsOptional()

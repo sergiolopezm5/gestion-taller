@@ -13,6 +13,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-12 · T-0055 · F-SRV · Nueva pestaña «Trabajos» en la OT: los fichajes, las inspecciones y el material van primero. Con un solo servicio la tarjeta no se pliega y el título es opcional; con varios servicios hay además líneas generales de la OT, se pueden mover entre servicios y reordenar desde el menú. Las líneas sin precio, tiempo o cantidad se marcan en amarillo y los totales de la OT salen arriba. Se quitan las pestañas M.O. y Materiales.
 
 ### Mejoras
+- 2026-12-12 · T-0063 · F-CAL · Importar calendario: eliges con una casilla qué eventos importar y se detectan los ya importados, los movidos y los que ya tenías en la agenda.
 - 2026-12-12 · T-0055 · F-PARTS · El formulario de material pone primero la venta y deja la compra y los tags en «Más opciones». Si buscas un material que no está en el inventario, el texto se usa como nombre del material sin inventariar.
 - 2026-12-12 · T-0055 · F-WO · Al pulsar un selector (material, cliente, vehículo…) se escribe directamente en la búsqueda.
 - 2026-12-12 · T-0055 · F-TIME · El término «Ticajes» pasa a «Fichajes» en toda la app.

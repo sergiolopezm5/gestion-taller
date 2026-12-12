@@ -4,10 +4,12 @@ import type {
   CalendarImportPreviewRow,
 } from '@/features/calendarIntegrations/model/types'
 
-/** Qué se hace con cada evento: cita de taller, evento de un tipo o no importarlo. */
-export type ImportChoice = 'SKIP' | 'APPOINTMENT' | `EVENT:${AgendaEventType}`
+/** Como qué se importa cada evento: cita de taller o evento de un tipo. */
+export type ImportChoice = 'APPOINTMENT' | `EVENT:${AgendaEventType}`
 
 export type ImportRowState = {
+  /** La casilla: solo se importa lo marcado. */
+  checked: boolean
   choice: ImportChoice
   /** Matrícula de la cita cuando no se ha encontrado el vehículo. */
   plateText: string
@@ -26,7 +28,6 @@ export const IMPORT_CHOICE_OPTIONS: Array<{ value: ImportChoice; label: string }
   { value: 'EVENT:CLOSURE', label: 'Taller cerrado / festivo' },
   { value: 'EVENT:WORK', label: 'Otro de trabajo' },
   { value: 'EVENT:OTHER', label: 'Otro' },
-  { value: 'SKIP', label: 'No importar' },
 ]
 
 export function choiceEventType(choice: ImportChoice): AgendaEventType | null {
@@ -38,13 +39,16 @@ export function defaultBlocksCapacity(choice: ImportChoice, userId: string | nul
   return eventType === 'CLOSURE' || (eventType === 'ABSENCE' && Boolean(userId))
 }
 
+/** Se puede marcar todo menos lo que ya está en la agenda. */
+export function isSelectable(row: CalendarImportPreviewRow) {
+  return !row.alreadyImported
+}
+
+/** Marcados por defecto: los nuevos. Los posibles duplicados empiezan sin marcar. */
 export function initialRowState(row: CalendarImportPreviewRow): ImportRowState {
-  const choice: ImportChoice = row.alreadyImported
-    ? 'SKIP'
-    : row.suggestion.kind === 'APPOINTMENT'
-      ? 'APPOINTMENT'
-      : `EVENT:${row.suggestion.eventType}`
+  const choice: ImportChoice = row.suggestion.kind === 'APPOINTMENT' ? 'APPOINTMENT' : `EVENT:${row.suggestion.eventType}`
   return {
+    checked: isSelectable(row) && !row.possibleDuplicateOf,
     choice,
     plateText: row.vehicle?.plate ?? row.plate ?? '',
     userId: null,
@@ -58,6 +62,10 @@ export function withChoice(state: ImportRowState, choice: ImportChoice): ImportR
   return { ...state, choice, userId, blocksCapacity: defaultBlocksCapacity(choice, userId) }
 }
 
+export function withChecked(row: CalendarImportPreviewRow, state: ImportRowState, checked: boolean): ImportRowState {
+  return { ...state, checked: checked && isSelectable(row) }
+}
+
 export function withMechanic(state: ImportRowState, userId: string | null): ImportRowState {
   return { ...state, userId, blocksCapacity: defaultBlocksCapacity(state.choice, userId) }
 }
@@ -69,7 +77,7 @@ function joinNotes(row: CalendarImportPreviewRow) {
 }
 
 export function toApplyRow(row: CalendarImportPreviewRow, state: ImportRowState): CalendarImportApplyRow | null {
-  if (row.alreadyImported || state.choice === 'SKIP') return null
+  if (!isSelectable(row) || !state.checked) return null
   const base = {
     key: row.key,
     uid: row.uid,
@@ -78,6 +86,7 @@ export function toApplyRow(row: CalendarImportPreviewRow, state: ImportRowState)
     startAt: row.startAt,
     endAt: row.endAt,
     allDay: row.allDay,
+    isRecurring: row.isRecurring,
   }
   if (state.choice === 'APPOINTMENT') {
     const plate = state.plateText.trim().toUpperCase()

@@ -46,7 +46,7 @@ Corregir lo que el usuario encontró usando la app en el taller real: formulario
 | 5 | T-0058 · Base de formularios RHF + zod (pilotos: citas, cliente, login) | ADR, `components/ui/form.tsx`, errores del servidor por campo y en español | T-0057 | hecho |
 | 6 | T-0059 · Formularios lote 1: taller diario | 20 formularios migrados al patrón y `@MaxLength` en 16 DTO | T-0058 | hecho |
 | 7 | T-0060 · Formularios lote 2: compras, inventario y plantillas | 23 formularios migrados, ajuste de stock unificado y `@MaxLength` en 38 DTO | T-0058, T-0059 | hecho |
-| 8 | T-0061 · Formularios lote 3: ajustes y resto | Migrados; ningún `<form>` fuera del patrón | T-0058 | borrador |
+| 8 | T-0061 · Formularios lote 3: ajustes, usuarios, integraciones y resto | Migrados; ningún `<form>` fuera del patrón (salvo excepciones documentadas) y límites en los DTO que faltan | T-0058, T-0059, T-0060 | preparado |
 | 9 | T-0064 · Sesión larga con renovación automática y «Recordarme» | Refresh rotativo, duración según casilla y PWA, logout en servidor | T-0046, T-0056 | preparado |
 
 - `borrador` = depende del diseño de T-0058. Antes de lanzarla, se afina con `/nuevo-prompt T-NNNN`.

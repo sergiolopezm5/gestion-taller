@@ -77,7 +77,7 @@ Referencia: `features/workOrders/components/work-order-detail-header.tsx`. Móvi
 - **Fila 2, controles:**
   - Escritorio: todos siempre, en una línea, con texto («Sin estantería», «Sin fecha de entrega» si faltan).
   - Móvil: triggers `compact` en **una línea** a 390 px: estado con texto recortado, prioridad solo con la bandera de color (sin estantería ni fecha, con su texto si cabe y no le quita el sitio a los tags), estantería con icono y código (sin recortar) y entrega con icono + hora (hoy) o día (`formatShortDeadline`). Sin chevrons. En compacta, los opcionales vacíos no se pintan; en ampliada salen todos.
-  - Todos `size="sm"` (44 px en móvil, 30 px desde `lg`), y «+ Nuevo tag» con el mismo tamaño pero estilo de «añadir»: borde discontinuo primario y fondo `primary/5` (`AddTagMenu size="control"`).
+  - Todos `size="sm"` (44 px en móvil, 30 px desde `lg`), y «+ Nuevo tag» con el mismo tamaño pero estilo de «añadir»: borde discontinuo primario y fondo `primary/5` (`AddTagMenu size="control"`). Los botones «+ Añadir …» de listas y tablas usan `AddButton` (`shared/ui/add-button.tsx`), con ese mismo estilo (T-0055).
 - **Tags:** en escritorio y en móvil ampliado van en la **misma fila que los controles**, detrás de la entrega, y saltan de línea si no caben (`WorkOrderTagsBar variant="flow"`). En móvil compacto (D-335) se mide la línea de estado antes de pintar (`useCompactHeaderLayout` + `computeCompactHeaderLayout`, en `features/workOrders/hooks` y `lib`). Las reglas, por orden de preferencia:
   - **Tags:** chips de solo lectura (se borran en la ampliada). Sin fecha, suben a la línea de estado si caben todos; si no caben, o si hay fecha, van en su propia línea, que salta si hace falta.
   - **Texto de la prioridad:** solo si cabe después de los tags.
@@ -115,12 +115,12 @@ Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg
 
 | Métrica | Valor | Comando de recuento |
 |---|---|---|
-| Colores de paleta en features | 326 en 48 ficheros (T-0053; antes 360; T-0022: 372 en 53) | `grep -rEo "(slate|gray|zinc|emerald|amber|red|blue|rose|green)-[0-9]{2,3}" apps/frontend/src/features \| wc -l` |
+| Colores de paleta en features | 298 (T-0055; T-0053: 326 en 48 ficheros; T-0022: 372 en 53) | `grep -rEo "(slate|gray|zinc|emerald|amber|red|blue|rose|green)-[0-9]{2,3}" apps/frontend/src/features \| wc -l` |
 | `<table>` nativas | 31 | `grep -rc "<table" apps/frontend/src/features` |
 | `<button>` nativos | 84 | `grep -rc "<button" apps/frontend/src/features` |
 | `text-[Npx]` | 86 | `grep -rEo "text-\[[0-9]+px\]" apps/frontend/src \| wc -l` |
 | `DialogContent`/`DrawerContent`/`SheetContent` crudo en features | 14 ficheros (T-0050; todos cierran sin perder datos: los formularios con `useDirtyGuard`, el resto sin campos) | `grep -rlE "<DialogContent\|<DrawerContent\|<SheetContent" apps/frontend/src/features` |
 | Estados vacíos/carga a mano | ~25 / 9 ficheros | — |
-| Ficheros >600 líneas | 9 (peor: `service-card.tsx` 1798) | — |
+| Ficheros >600 líneas | 7 (T-0055: `service-card.tsx` partido; peores `schedule-page.tsx` 738 y `tenant-users-manager.tsx` 733) | — |
 
-Peores ficheros por colores: `workOrderInspections/model/ui.ts`, `workflow/model/tag-colors.ts`, `workOrderServices/components/service-card.tsx`, `purchaseRequests/model/status.ts`, `inventory/pages/inventory-item-detail-page.tsx`.
+Peores ficheros por colores: `workOrderInspections/model/ui.ts`, `workflow/model/tag-colors.ts`, `purchaseRequests/model/status.ts`, `inventory/pages/inventory-item-detail-page.tsx`.

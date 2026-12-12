@@ -38,7 +38,7 @@ export class TimeEntryHistoryPdfService {
       margins: { top: 42, right: 42, bottom: 42, left: 42 },
       bufferPages: true,
       info: {
-        Title: `Histórico de ticajes ${query.date ?? ''}`.trim(),
+        Title: `Histórico de fichajes ${query.date ?? ''}`.trim(),
         Author:
           tenant?.settings?.companyName ?? tenant?.name ?? 'Gestión Taller',
       },
@@ -92,7 +92,7 @@ export class TimeEntryHistoryPdfService {
       .font('Helvetica-Bold')
       .fontSize(15)
       .fillColor('#0f172a')
-      .text('Histórico diario de ticajes');
+      .text('Histórico diario de fichajes');
     doc
       .font('Helvetica')
       .fontSize(10)
@@ -119,7 +119,7 @@ export class TimeEntryHistoryPdfService {
         .font('Helvetica')
         .fontSize(11)
         .fillColor('#64748b')
-        .text('No hay ticajes para la fecha y los filtros seleccionados.');
+        .text('No hay fichajes para la fecha y los filtros seleccionados.');
     } else {
       this.renderWorkOrderGroups(doc, history, timeZone);
       this.renderMechanicSummary(doc, history);

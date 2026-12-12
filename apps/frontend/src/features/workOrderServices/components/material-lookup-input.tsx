@@ -195,7 +195,7 @@ export function MaterialLookupInput({
     value: query,
     placeholder,
     className: cn(
-      'w-full rounded-md border border-transparent bg-transparent px-2 text-sm hover:border-border focus:border-primary focus:bg-white focus:outline-none',
+      'w-full rounded-md border border-transparent bg-transparent px-2 text-sm hover:border-border focus:border-primary focus:bg-card focus:outline-none',
       multiline ? 'min-h-8 resize-none py-1 leading-tight' : 'h-8',
       className,
     ),
@@ -327,7 +327,7 @@ export function MaterialLookupInput({
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => selectItem(item)}
               >
-                <span className="font-medium text-slate-900">
+                <span className="font-medium text-foreground">
                   {item.sku?.trim() ? item.sku : 'Sin referencia'} · {item.name}
                 </span>
                 <span className="text-muted-foreground">

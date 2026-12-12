@@ -79,3 +79,38 @@ export function calculatePricingTotals(
     total: subtotal + tax,
   }
 }
+
+type Money = string | number | null | undefined
+
+/** Línea de totales de una M.O. guardada (neto y descuento). */
+export function laborPricingLine(labor: {
+  billedMinutes: Money
+  rateSnapshot: Money
+  discountPercent: Money
+  discountAmount?: Money
+  subtotalSnapshot: Money
+}): PricingLineSnapshot {
+  const base = (toFiniteNumber(labor.billedMinutes) / 60) * toFiniteNumber(labor.rateSnapshot)
+  return {
+    subtotal: labor.subtotalSnapshot,
+    discount: labor.discountAmount ?? calculateDiscountAmountFromPercent(base, labor.discountPercent),
+  }
+}
+
+/** Línea de totales de un material guardado (neto y descuento). */
+export function partPricingLine(part: {
+  quantity: Money
+  unitPriceSnapshot: Money
+  saleUnitPriceSnapshot?: Money
+  saleDiscountAmount?: Money
+  discountAmount?: Money
+  subtotalSnapshot: Money
+}): PricingLineSnapshot {
+  const base =
+    toFiniteNumber(part.quantity) * toFiniteNumber(part.saleUnitPriceSnapshot ?? part.unitPriceSnapshot)
+  return {
+    subtotal: part.subtotalSnapshot,
+    discount:
+      part.saleDiscountAmount ?? part.discountAmount ?? Math.max(0, base - toFiniteNumber(part.subtotalSnapshot)),
+  }
+}

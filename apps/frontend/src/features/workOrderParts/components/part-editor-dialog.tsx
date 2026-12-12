@@ -3,6 +3,8 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { FormModal } from '@/shared/ui/form-modal'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { CollapsibleSection } from '@/shared/ui/collapsible-section'
 import {
   getInventoryRequest,
   getSuggestedSalePriceRequest,
@@ -236,110 +238,44 @@ export function PartEditorDialog({
             items={inventoryQuery.data ?? []}
             value={form.inventoryItemId}
             onSelect={handleSelectInventoryItem}
+            temporaryName={form.inventoryItemId ? undefined : form.nameSnapshot}
+            onTemporaryName={(name) =>
+              setForm((prev) => ({
+                ...prev,
+                inventoryItemId: '',
+                nameSnapshot: name,
+                // Venía de un material del inventario: su referencia ya no aplica.
+                referenceSnapshot: prev.inventoryItemId ? '' : prev.referenceSnapshot,
+              }))
+            }
           />
         </div>
 
-        {!form.inventoryItemId ? (
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="part-name">Nombre *</Label>
-              <Input
-                id="part-name"
-                value={form.nameSnapshot}
-                onChange={(event) => setForm((prev) => ({ ...prev, nameSnapshot: event.target.value }))}
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="part-reference">Referencia</Label>
-              <Input
-                id="part-reference"
-                value={form.referenceSnapshot}
-                onChange={(event) =>
-                  setForm((prev) => ({ ...prev, referenceSnapshot: event.target.value }))
-                }
-              />
-            </div>
-          </div>
-        ) : null}
-
-        <div className="space-y-3 rounded-lg border bg-muted/10 p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Compra
-          </p>
+        <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label htmlFor="part-supplier">Proveedor</Label>
-            <select
-              id="part-supplier"
-              className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
-              value={form.supplierIdSnapshot}
-              onChange={(event) => {
-                const supplierIdSnapshot = event.target.value
-                const selectedSupplier = (supplierProductsQuery.data ?? []).find(
-                  (item) => item.supplierId === supplierIdSnapshot,
-                )
-                setForm((prev) => ({
-                  ...prev,
-                  supplierIdSnapshot,
-                  costSnapshot: supplierIdSnapshot
-                    ? selectedSupplier?.lastCost != null
-                      ? String(selectedSupplier.lastCost)
-                      : prev.costSnapshot
-                    : '',
-                  supplierDiscountSnapshotPercent: supplierIdSnapshot
-                    ? selectedSupplier?.lastDiscountPercent != null
-                      ? String(selectedSupplier.lastDiscountPercent)
-                      : prev.supplierDiscountSnapshotPercent
-                    : '',
-                }))
-              }}
-            >
-              <option value="">Sin proveedor</option>
-              {(supplierProductsQuery.data ?? []).map((item) => (
-                <option key={item.id} value={item.supplierId}>
-                  {item.supplier?.name ?? item.supplierId}
-                </option>
-              ))}
-            </select>
+            <Label htmlFor="part-name">Nombre{form.inventoryItemId ? '' : ' *'}</Label>
+            <Input
+              id="part-name"
+              value={form.nameSnapshot}
+              readOnly={Boolean(form.inventoryItemId)}
+              onChange={(event) => setForm((prev) => ({ ...prev, nameSnapshot: event.target.value }))}
+              required={!form.inventoryItemId}
+            />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="part-cost">Coste</Label>
-              <Input
-                id="part-cost"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="any"
-                value={form.costSnapshot}
-                onChange={(event) => setForm((prev) => ({ ...prev, costSnapshot: event.target.value }))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="part-supplier-discount">Dto. proveedor %</Label>
-              <Input
-                id="part-supplier-discount"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                max={100}
-                step="0.01"
-                value={form.supplierDiscountSnapshotPercent}
-                onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    supplierDiscountSnapshotPercent: event.target.value,
-                  }))
-                }
-              />
-            </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="part-reference">Referencia</Label>
+            <Input
+              id="part-reference"
+              value={form.referenceSnapshot}
+              readOnly={Boolean(form.inventoryItemId)}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, referenceSnapshot: event.target.value }))
+              }
+            />
           </div>
         </div>
 
-        <div className="space-y-3 rounded-lg border bg-muted/10 p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Venta
-          </p>
+        <div className="space-y-2">
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="part-quantity">Cantidad *</Label>
@@ -400,44 +336,94 @@ export function PartEditorDialog({
           ) : null}
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="part-tags">Tags (separadas por coma)</Label>
-          <Input
-            id="part-tags"
-            value={form.tagsText}
-            onChange={(event) => setForm((prev) => ({ ...prev, tagsText: event.target.value }))}
-          />
-        </div>
-
         {part ? (
-          <div className="grid grid-cols-3 gap-3 rounded-lg border bg-muted/20 p-3">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Subtotal actual
-              </span>
-              <span className="text-sm font-medium text-foreground">
-                {formatCurrency(part.subtotalSnapshot)}
-              </span>
+          <p className="text-xs text-muted-foreground">
+            Stock: {part.stockEffect} · Subtotal actual: {formatCurrency(part.subtotalSnapshot)} ·
+            Proveedor:{' '}
+            {part.supplierSnapshot?.name ??
+              suppliersQuery.data?.find((supplier) => supplier.id === part.supplierIdSnapshot)?.name ??
+              '-'}
+          </p>
+        ) : null}
+
+        <CollapsibleSection title="Más opciones" description="Compra (proveedor y coste) y tags">
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="part-supplier">Proveedor</Label>
+              <Select
+                id="part-supplier"
+                value={form.supplierIdSnapshot}
+                onChange={(event) => {
+                  const supplierIdSnapshot = event.target.value
+                  const selectedSupplier = (supplierProductsQuery.data ?? []).find(
+                    (item) => item.supplierId === supplierIdSnapshot,
+                  )
+                  setForm((prev) => ({
+                    ...prev,
+                    supplierIdSnapshot,
+                    costSnapshot: supplierIdSnapshot
+                      ? selectedSupplier?.lastCost != null
+                        ? String(selectedSupplier.lastCost)
+                        : prev.costSnapshot
+                      : '',
+                    supplierDiscountSnapshotPercent: supplierIdSnapshot
+                      ? selectedSupplier?.lastDiscountPercent != null
+                        ? String(selectedSupplier.lastDiscountPercent)
+                        : prev.supplierDiscountSnapshotPercent
+                      : '',
+                  }))
+                }}
+              >
+                <option value="">Sin proveedor</option>
+                {(supplierProductsQuery.data ?? []).map((item) => (
+                  <option key={item.id} value={item.supplierId}>
+                    {item.supplier?.name ?? item.supplierId}
+                  </option>
+                ))}
+              </Select>
             </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Stock
-              </span>
-              <span className="text-sm font-medium text-foreground">{part.stockEffect}</span>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="part-cost">Coste</Label>
+                <Input
+                  id="part-cost"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="any"
+                  value={form.costSnapshot}
+                  onChange={(event) => setForm((prev) => ({ ...prev, costSnapshot: event.target.value }))}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="part-supplier-discount">Dto. proveedor %</Label>
+                <Input
+                  id="part-supplier-discount"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  value={form.supplierDiscountSnapshotPercent}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      supplierDiscountSnapshotPercent: event.target.value,
+                    }))
+                  }
+                />
+              </div>
             </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Proveedor
-              </span>
-              <span className="truncate text-sm font-medium text-foreground">
-                {part.supplierSnapshot?.name ??
-                  suppliersQuery.data?.find((supplier) => supplier.id === part.supplierIdSnapshot)
-                    ?.name ??
-                  '-'}
-              </span>
+            <div className="space-y-1.5">
+              <Label htmlFor="part-tags">Tags (separadas por coma)</Label>
+              <Input
+                id="part-tags"
+                value={form.tagsText}
+                onChange={(event) => setForm((prev) => ({ ...prev, tagsText: event.target.value }))}
+              />
             </div>
           </div>
-        ) : null}
+        </CollapsibleSection>
       </form>
     </FormModal>
   )

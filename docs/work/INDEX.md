@@ -8,7 +8,7 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
-| E-06 | 2026-12-10 | F2 | Detalle de OT usable en móvil y escritorio (shell fijo, modales seguros, OT facturada bloqueada, cabecera compacta, trabajo simplificado) | T-0049 a T-0055 | en-curso | `F2-ui/E-06-detalle-ot/` |
+| E-06 | 2026-12-10 | F2 | Detalle de OT usable en móvil y escritorio (shell fijo, modales seguros, OT facturada bloqueada, cabecera compacta, trabajo simplificado) | T-0049 a T-0055 | hecho | `F2-ui/E-06-detalle-ot/` |
 | E-05 | 2026-12-06 | F4 | Gate de release en verde y riesgos abiertos de la app del taller (deuda de v0.5.0) | T-0040 a T-0048 | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/` |
 | E-04 | 2026-12-05 | F5 | App instalable (PWA) por taller | T-0034 a T-0039 | hecho | `F5-features/E-04-pwa-por-taller/` |
 | E-03 | 2026-12-04 | F5 | Citas de día sin hora | T-0030 a T-0032 | hecho | `F5-features/E-03-citas-dia-sin-hora/` |
@@ -21,7 +21,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
-| T-0055 | 2026-12-10 | F2 | E-06 | ui | P1 | Vista «Trabajo» de la OT (plana con un servicio, agrupada con General) y totales | preparado | `F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/` |
+| T-0055 | 2026-12-12 | F2 | E-06 | ui | P1 | Vista «Trabajo» de la OT (plana con un servicio, agrupada con General) y totales | hecho | `F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/` |
 | T-0054 | 2026-12-10 | F2 | E-06 | feature | P1 | Servicio principal por defecto, líneas «General de la OT» y M.O. sin nombre (backend) | hecho | `F2-ui/E-06-detalle-ot/T-0054-servicio-principal/` |
 | T-0053 | 2026-12-10 | F2 | E-06 | ui | P2 | Firma plegable y avisos en amarillo de información que falta en la OT | hecho | `F2-ui/E-06-detalle-ot/T-0053-firma-y-avisos-ot/` |
 | T-0052 | 2026-12-10 | F2 | E-06 | ui | P1 | Cabecera compacta de la OT (móvil y escritorio) con «+ información» | hecho | `F2-ui/E-06-detalle-ot/T-0052-cabecera-compacta-ot/` |

@@ -23,7 +23,7 @@ export function ActiveEntriesList({
   if (entries.length === 0) {
     return (
       <div className="rounded-xl border bg-white p-6 text-center">
-        <p className="text-sm text-muted-foreground">No hay ticajes activos ahora mismo</p>
+        <p className="text-sm text-muted-foreground">No hay fichajes activos ahora mismo</p>
       </div>
     );
   }

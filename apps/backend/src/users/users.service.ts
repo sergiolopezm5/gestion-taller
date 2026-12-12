@@ -69,7 +69,7 @@ const HISTORICAL_USER_REFERENCE_MESSAGES = {
   appointmentsCreated:
     'No se puede eliminar el usuario porque tiene citas creadas.',
   timeEntries:
-    'No se puede eliminar el usuario porque tiene ticajes registrados.',
+    'No se puede eliminar el usuario porque tiene fichajes registrados.',
   workOrderServiceLabors:
     'No se puede eliminar el usuario porque tiene mano de obra asignada.',
   completedInspections:

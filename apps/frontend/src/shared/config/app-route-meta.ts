@@ -31,7 +31,7 @@ const ROUTE_META: RouteMeta[] = [
   { match: exact('/asistente/por-aprobar'), title: 'Por aprobar' },
   { match: exact('/workflow'), title: 'Workflow', createIntent: 'work-order' },
   { match: exact('/schedule'), title: 'Agenda', createIntent: 'appointment' },
-  { match: exact('/time-tracking'), title: 'Ticajes', createIntent: 'time-entry' },
+  { match: exact('/time-tracking'), title: 'Fichajes', createIntent: 'time-entry' },
   { match: exact('/customers'), title: 'Clientes', createIntent: 'customer' },
   {
     match: startsWith('/customers/'),

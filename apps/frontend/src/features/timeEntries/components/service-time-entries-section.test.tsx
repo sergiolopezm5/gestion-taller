@@ -45,17 +45,17 @@ function renderSection(readOnly: boolean) {
 }
 
 describe('ServiceTimeEntriesSection', () => {
-  it('editable: permite iniciar ticaje y editar filas', async () => {
+  it('editable: permite iniciar fichaje y editar filas', async () => {
     renderSection(false)
     await screen.findByText('Ana')
-    expect(screen.getByRole('button', { name: 'Iniciar ticaje' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Iniciar fichaje' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /Editar|Eliminar/ }).length).toBeGreaterThan(0)
   })
 
   it('facturada: lista los fichajes sin iniciar, editar ni borrar', async () => {
     renderSection(true)
     await screen.findByText('Ana')
-    expect(screen.queryByRole('button', { name: /Iniciar ticaje|Detener ticaje/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Iniciar fichaje|Detener fichaje/ })).toBeNull()
     expect(screen.queryAllByRole('button', { name: /Editar|Eliminar|Parar/ })).toHaveLength(0)
   })
 })

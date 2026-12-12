@@ -63,7 +63,7 @@ export type InventorySubcategory = {
 
 export type TenantInventorySettings = {
   tenantId: string
-  defaultTaxPercent: string | number
+  defaultTaxPercent: string | number | null
   defaultMarginPercent: string | number
   defaultDiscountPercent: string | number
   defaultMinStock: string | number

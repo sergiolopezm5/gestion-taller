@@ -7,6 +7,7 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { getWorkOrdersRequestWithSearch } from "@/features/workOrders/api/work-orders-api";
 import type { WorkOrderListItem } from "@/features/workOrders/model/types";
 import { getWorkOrderServicesRequest } from "@/features/workOrderServices/api/work-order-services-api";
+import { getServiceDisplayName } from "@/features/workOrderServices/lib/service-labels";
 import { getErrorMessage } from "@/shared/api/http-client";
 
 import { startOwnEntryRequest } from "../api/time-entries-api";
@@ -48,13 +49,13 @@ export function StartTimerModal({
   });
 
   const services = servicesQuery.data ?? [];
-  const hasSingleService = servicesQuery.isSuccess && services.length === 1;
-  const serviceId =
-    selectedServiceId ?? (hasSingleService ? services[0].id : null);
+  // Con varios servicios se propone el principal; con uno solo no hay nada que elegir. Sin servicios
+  // (OT antigua) el fichaje se envía sin `workOrderServiceId`.
+  const hasSeveralServices = services.length >= 2;
+  const defaultService = services.find((s) => s.isDefault) ?? services[0] ?? null;
+  const serviceId = selectedServiceId ?? defaultService?.id ?? null;
   const isSwitchingTimer = Boolean(
-    activeEntry &&
-      serviceId &&
-      activeEntry.workOrderServiceId !== serviceId,
+    activeEntry && (!serviceId || activeEntry.workOrderServiceId !== serviceId),
   );
 
   function resetForm() {
@@ -82,14 +83,10 @@ export function StartTimerModal({
       setError("Selecciona una orden de trabajo");
       return;
     }
-    if (!serviceId) {
-      setError("Selecciona un servicio");
-      return;
-    }
     setError("");
     startMutation.mutate({
       workOrderId,
-      workOrderServiceId: serviceId,
+      ...(serviceId ? { workOrderServiceId: serviceId } : {}),
       notes: notes.trim() || undefined,
     });
   }
@@ -110,16 +107,11 @@ export function StartTimerModal({
         if (!nextOpen) resetForm();
         onOpenChange(nextOpen);
       }}
-      title={isSwitchingTimer ? "Cambiar ticaje" : "Iniciar ticaje"}
+      title={isSwitchingTimer ? "Cambiar fichaje" : "Iniciar fichaje"}
       formId="start-timer-form"
       submitLabel={isSwitchingTimer ? "Parar e iniciar" : "Iniciar"}
       isSubmitting={startMutation.isPending}
-      submitDisabled={
-        !workOrderId ||
-        !serviceId ||
-        servicesQuery.isLoading ||
-        services.length === 0
-      }
+      submitDisabled={!workOrderId || servicesQuery.isLoading}
       errorMessage={error}
       onCancel={resetForm}
     >
@@ -167,43 +159,27 @@ export function StartTimerModal({
           </p>
         ) : null}
 
-        {workOrderId && servicesQuery.isSuccess && services.length === 0 ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            Esta OT no tiene servicios disponibles. Añade un servicio antes de
-            iniciar el ticaje.
-          </div>
-        ) : null}
-
-        {workOrderId && servicesQuery.isSuccess && !hasSingleService ? (
+        {workOrderId && servicesQuery.isSuccess && hasSeveralServices ? (
           <EntityPicker
-            label="Servicio *"
+            label="Servicio"
             placeholder="Selecciona un servicio..."
             value={serviceId}
-            items={servicesQuery.data ?? []}
+            items={services}
             getItemId={(s) => s.id}
-            getItemLabel={(s) => s.name}
+            getItemLabel={getServiceDisplayName}
             onSelect={setSelectedServiceId}
             searchPlaceholder="Buscar servicio..."
             disabled={Boolean(prefilledServiceId)}
           />
         ) : null}
 
-        {hasSingleService ? (
-          <div className="rounded-lg border bg-muted/30 px-3 py-2">
-            <p className="text-xs font-medium text-muted-foreground">
-              Servicio
-            </p>
-            <p className="text-sm font-medium">{services[0].name}</p>
-          </div>
-        ) : null}
-
         {isSwitchingTimer ? (
-          <div className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-950">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <div className="flex gap-3 rounded-lg border border-warning/30 bg-warning/10 p-3 text-foreground">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
             <div className="space-y-1 text-sm">
-              <p className="font-medium">Ya tienes un ticaje activo.</p>
+              <p className="font-medium">Ya tienes un fichaje activo.</p>
               <p>
-                Se detendrá el ticaje de “
+                Se detendrá el fichaje de “
                 {activeEntry?.workOrderService?.name ?? "servicio actual"}” y
                 comenzará uno nuevo en el servicio seleccionado.
               </p>

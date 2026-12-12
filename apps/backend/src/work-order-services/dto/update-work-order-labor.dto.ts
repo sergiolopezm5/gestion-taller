@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { WorkOrderServiceLaborStatus } from '@prisma/client';
@@ -28,10 +29,12 @@ export class UpdateWorkOrderLaborDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   name?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   description?: string | null;
 
   @IsOptional()

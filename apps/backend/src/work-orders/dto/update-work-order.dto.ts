@@ -28,14 +28,17 @@ export class UpdateWorkOrderDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   customerContactName?: string | null;
 
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   customerContactPhone?: string | null;
 
   @IsOptional()
   @IsString()
+  @MaxLength(20)
   vehiclePlateText?: string | null;
 
   @IsOptional()
@@ -63,6 +66,7 @@ export class UpdateWorkOrderDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string | null;
 
   @IsOptional()

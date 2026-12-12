@@ -1,10 +1,11 @@
 import { FuelType } from '@prisma/client';
 import {
   IsEnum,
-  IsISO8601,
   IsInt,
+  IsISO8601,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
@@ -15,18 +16,22 @@ export class CreateVehicleDto {
 
   @IsString()
   @MinLength(4)
+  @MaxLength(20)
   plate: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   brand?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   model?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(40)
   vin?: string;
 
   @IsOptional()
@@ -36,6 +41,7 @@ export class CreateVehicleDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(40)
   color?: string;
 
   @IsOptional()
@@ -49,10 +55,12 @@ export class CreateVehicleDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   engineType?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string;
 
   @IsOptional()

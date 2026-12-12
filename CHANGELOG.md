@@ -13,6 +13,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-12 · T-0055 · F-SRV · Nueva pestaña «Trabajos» en la OT: los fichajes, las inspecciones y el material van primero. Con un solo servicio la tarjeta no se pliega y el título es opcional; con varios servicios hay además líneas generales de la OT, se pueden mover entre servicios y reordenar desde el menú. Las líneas sin precio, tiempo o cantidad se marcan en amarillo y los totales de la OT salen arriba. Se quitan las pestañas M.O. y Materiales.
 
 ### Mejoras
+- 2026-12-12 · T-0059 · F-CFG · Los formularios de órdenes, vehículos, agenda y fichajes marcan el error en el campo, enseñan los caracteres que quedan y te llevan al primer error al guardar.
 - 2026-12-12 · T-0058 · F-CFG · Formularios: cada campo marca su error en el momento, y al guardar te lleva al primero que falla.
 - 2026-12-12 · T-0063 · F-CAL · Importar calendario: eliges con una casilla qué eventos importar y se detectan los ya importados, los movidos y los que ya tenías en la agenda.
 - 2026-12-12 · T-0055 · F-PARTS · El formulario de material pone primero la venta y deja la compra y los tags en «Más opciones». Si buscas un material que no está en el inventario, el texto se usa como nombre del material sin inventariar.
@@ -25,6 +26,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-11 · T-0054 · F-SRV · Cada OT tiene un servicio principal donde va todo por defecto: ya no hace falta elegir servicio para apuntar mano de obra, material o fichajes. Con varios servicios se pueden apuntar líneas generales de la OT. La mano de obra nueva se llama «Mano de obra» (se puede renombrar), necesita tiempo para guardarse y se puede eliminar también desde el móvil.
 
 ### Correcciones
+- 2026-12-12 · T-0059 · F-WO · Pulsar Esc al editar el título de una orden ya no lo guarda; al fichar, un error en el servicio elegido ahora se ve.
 - 2026-12-12 · T-0062 · F-VOICE · Asistente: separa varios trabajos dictados juntos y ya no inventa un cliente cuando dices que no lo tienes.
 - 2026-12-12 · T-0057 · F-APPT · Citas: si no pones hora se guarda como cita del día sin hora, el nombre del servicio enseña cuántos caracteres quedan y ya no sale el error "slots.0.label".
 - 2026-12-12 · T-0056 · F-AUTH · Cuando la sesión caduca, la app te lleva a la pantalla de entrada y, al volver a entrar, te devuelve donde estabas.
@@ -32,6 +34,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-10 · T-0049 · F-WO · Móvil: la barra superior y la inferior ya no desaparecen ni dejan huecos al escribir o desplazarse, el final de las pantallas ya no queda tapado y los formularios en panel se quedan pegados al teclado.
 
 ### Interno
+- 2026-12-12 · T-0059 · F-CFG · Formularios del taller diario (órdenes de trabajo, vehículos, agenda, recepción, fichajes y visitas) migrados al patrón común; límites de texto en sus DTO (D-380).
 - 2026-12-10 · T-0050 · — · Tests de componentes con jsdom y Testing Library en el frontend del taller; icono ⋮ para «más acciones».
 
 ## v0.5.0 · 2026-12-06

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
 import {
   DndContext,
   PointerSensor,
@@ -13,9 +15,15 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { GripVertical } from "lucide-react";
+import { Form, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { getServiceDisplayName } from "@/features/workOrderServices/lib/service-labels";
+import {
+  reorderServicesFormSchema,
+  type ReorderServicesFormValues,
+} from "@/features/workOrderServices/model/service-dialogs-schema";
 import type { WorkOrderService } from "@/features/workOrderServices/model/types";
 import { cn } from "@/lib/utils";
+import { formSubmitHandler } from "@/shared/forms/submit";
 import { FormModal } from "@/shared/ui/form-modal";
 
 function ServiceRow({
@@ -65,6 +73,8 @@ function ServiceRow({
   );
 }
 
+const FORM_ID = "reorder-services-form";
+
 /** Reordenar los servicios de la OT: el principal va fijo arriba y el resto se arrastra. */
 export function ReorderServicesDialog({
   open,
@@ -88,12 +98,20 @@ export function ReorderServicesDialog({
   );
   const principal = services.find((service) => service.isDefault);
   const others = services.filter((service) => !service.isDefault);
-  const [order, setOrder] = useState<string[]>([]);
-  const [wasOpen, setWasOpen] = useState(false);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setOrder(others.map((service) => service.id));
-  }
+  const othersKey = others.map((service) => service.id).join("|");
+  const schema = reorderServicesFormSchema(othersKey ? othersKey.split("|") : []);
+  const form = useForm<ReorderServicesFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { order: others.map((service) => service.id) },
+    mode: "onTouched",
+    shouldFocusError: false,
+  });
+  const order = useWatch({ control: form.control, name: "order" }) ?? [];
+
+  useEffect(() => {
+    // Cada apertura parte del orden actual de los servicios.
+    if (open) form.reset({ order: othersKey ? othersKey.split("|") : [] });
+  }, [form, open, othersKey]);
 
   const byId = new Map(others.map((service) => [service.id, service]));
   const sorted = order
@@ -109,8 +127,12 @@ export function ReorderServicesDialog({
     const next = [...order];
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
-    setOrder(next);
+    form.setValue("order", next, { shouldDirty: true, shouldValidate: true });
   };
+
+  const submit = formSubmitHandler(form, (values) => {
+    onSave([...(principal ? [principal.id] : []), ...values.order]);
+  });
 
   return (
     <FormModal
@@ -120,34 +142,38 @@ export function ReorderServicesDialog({
       }}
       title="Reordenar servicios"
       description="Arrastra los servicios para cambiar su orden. El principal siempre va primero."
-      formId="reorder-services-form"
+      formId={FORM_ID}
       submitLabel="Guardar"
       isSubmitting={isSubmitting}
       errorMessage={errorMessage}
       isDirty={false}
     >
-      <form
-        id="reorder-services-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSave([...(principal ? [principal.id] : []), ...order]);
-        }}
-      >
-        <ul className="space-y-2">
-          {principal ? <ServiceRow service={principal} fixed /> : null}
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            onDragEnd={handleDragEnd}
-          >
-            <SortableContext items={order} strategy={verticalListSortingStrategy}>
-              {sorted.map((service) => (
-                <ServiceRow key={service.id} service={service} />
-              ))}
-            </SortableContext>
-          </DndContext>
-        </ul>
-      </form>
+      <Form {...form}>
+        <form id={FORM_ID} noValidate onSubmit={submit}>
+          <FormField
+            name="order"
+            render={() => (
+              <FormItem>
+                <ul className="space-y-2">
+                  {principal ? <ServiceRow service={principal} fixed /> : null}
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragEnd={handleDragEnd}
+                  >
+                    <SortableContext items={order} strategy={verticalListSortingStrategy}>
+                      {sorted.map((service) => (
+                        <ServiceRow key={service.id} service={service} />
+                      ))}
+                    </SortableContext>
+                  </DndContext>
+                </ul>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </form>
+      </Form>
     </FormModal>
   );
 }

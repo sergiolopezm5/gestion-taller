@@ -1,14 +1,23 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
 import { Pencil } from 'lucide-react'
+import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { useUpdateWorkOrderPlanningInfo } from '@/features/workOrders/hooks/use-work-order-lifecycle'
 import { getWorkOrderTitle } from '@/features/workOrders/lib/work-order-display'
+import { WORK_ORDER_LIMITS } from '@/features/workOrders/model/limits'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
-import { getErrorMessage } from '@/shared/api/http-client'
+import {
+  workOrderTitleSchema,
+  type WorkOrderTitleValues,
+} from '@/features/workOrders/model/work-order-inline-schemas'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { cn } from '@/lib/utils'
 
-const MAX_LENGTH = 120
+const MAX_LENGTH = WORK_ORDER_LIMITS.title
 
 /**
  * Título de la OT (lo que se ve en el kanban). Se edita pulsándolo: Enter o
@@ -26,8 +35,15 @@ export function WorkOrderTitleEditor({
   const { alert } = useAppAlert()
   const mutation = useUpdateWorkOrderPlanningInfo()
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState('')
+  const form = useForm<WorkOrderTitleValues>({
+    resolver: zodResolver(workOrderTitleSchema),
+    defaultValues: { title: '' },
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
   const [pending, setPending] = useState<string | null>(null)
+  // Esc desmonta el campo y algunos navegadores disparan el blur al quitarlo: así no guarda.
+  const cancelledRef = useRef(false)
   const current = order.title?.trim() ?? ''
   // Mientras se guarda se enseña lo escrito, para que no "salte" al valor anterior.
   const shown = mutation.isPending && pending !== null ? pending : current
@@ -38,19 +54,29 @@ export function WorkOrderTitleEditor({
   }
 
   function startEditing() {
-    setDraft(current)
+    cancelledRef.current = false
+    form.reset({ title: current })
     setEditing(true)
   }
 
   async function commit() {
+    if (cancelledRef.current) return
+    const next = form.getValues('title').trim().slice(0, MAX_LENGTH)
+    if (!(await form.trigger('title'))) return
     setEditing(false)
-    const next = draft.trim().slice(0, MAX_LENGTH)
     if (next === current) return
     setPending(next)
     try {
       await mutation.mutateAsync({ id: order.id, payload: { title: next || null } })
     } catch (error) {
-      await alert({ tone: 'danger', title: 'No se pudo cambiar el título', description: getErrorMessage(error) })
+      const banner = applyServerErrors(form, error)
+      if (banner) {
+        await alert({ tone: 'danger', title: 'No se pudo cambiar el título', description: banner })
+      } else {
+        // El servidor rechazó el título: se vuelve al campo con su error.
+        setEditing(true)
+        void focusFirstError()
+      }
     } finally {
       setPending(null)
     }
@@ -58,26 +84,41 @@ export function WorkOrderTitleEditor({
 
   if (editing) {
     return (
-      <Input
-        autoFocus
-        value={draft}
-        maxLength={MAX_LENGTH}
-        placeholder="Título de la orden (p. ej. Cambio de embrague)"
-        aria-label="Título de la orden"
-        onChange={(event) => setDraft(event.target.value)}
-        onFocus={(event) => event.currentTarget.select()}
-        onBlur={() => void commit()}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            event.currentTarget.blur()
-          } else if (event.key === 'Escape') {
-            event.preventDefault()
-            setEditing(false)
-          }
-        }}
-        className={cn('h-11 min-w-0 text-base font-semibold md:text-lg lg:h-9', className)}
-      />
+      <Form {...form}>
+        <FormField
+          name="title"
+          render={({ field }) => (
+            <FormItem className={cn('min-w-0', className)}>
+              <FormControl>
+                <Input
+                  {...field}
+                  autoFocus
+                  maxLength={MAX_LENGTH}
+                  placeholder="Título de la orden (p. ej. Cambio de embrague)"
+                  aria-label="Título de la orden"
+                  onFocus={(event) => event.currentTarget.select()}
+                  onBlur={() => {
+                    field.onBlur()
+                    void commit()
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      event.currentTarget.blur()
+                    } else if (event.key === 'Escape') {
+                      event.preventDefault()
+                      cancelledRef.current = true
+                      setEditing(false)
+                    }
+                  }}
+                  className="h-11 min-w-0 text-base font-semibold md:text-lg lg:h-9"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </Form>
     )
   }
 

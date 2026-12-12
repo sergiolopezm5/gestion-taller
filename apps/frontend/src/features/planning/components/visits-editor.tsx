@@ -20,6 +20,7 @@ import {
   type VisitDraft,
 } from '@/features/planning/lib/visits'
 import type { PlacementConflict } from '@/features/planning/model/types'
+import { CharCount } from '@/shared/ui/char-count'
 import { DurationInput } from '@/shared/ui/duration-input'
 import { TimeInput } from '@/shared/ui/time-input'
 import { formatDurationShort } from '@/shared/lib/date-time'
@@ -39,6 +40,8 @@ export function VisitsEditor({
   onChange,
   conflicts,
   errors = {},
+  labelErrors = {},
+  onRowBlur,
   excludeSlotIds,
   servicesMinutes,
   firstLabelPlaceholder = 'Visita',
@@ -56,6 +59,10 @@ export function VisitsEditor({
   onChange: (next: VisitDraft[]) => void
   conflicts: ConflictsApi
   errors?: Record<string, string>
+  /** Errores del nombre de cada visita (clave → mensaje): marcan el nombre y salen bajo la visita. */
+  labelErrors?: Record<string, string>
+  /** Se llama al salir del nombre, el día o la hora de una visita (para validar al salir del campo). */
+  onRowBlur?: (index: number) => void
   /** Slots guardados que se están editando (no cuentan como ocupados en la agenda). */
   excludeSlotIds?: string[]
   /** Duración total de los servicios (resumen y duración por defecto de la primera visita). */
@@ -189,6 +196,8 @@ export function VisitsEditor({
             const durationInvalid = Boolean(visitError) && visit.durationMinutes < 5
             const dateInvalid = Boolean(visitError) && !durationInvalid
             const errorId = `${id}-error`
+            const labelError = labelErrors[visit.key]
+            const labelErrorId = `${id}-label-error`
             const unscheduled = !locked && !isVisitPlaced(visit) && !visit.date && !visit.time
             return (
               <div key={visit.key} className="space-y-2" ref={visit.key === initialActiveKey ? focusRef : undefined}>
@@ -218,7 +227,10 @@ export function VisitsEditor({
                       disabled={locked}
                       placeholder={index === 0 ? firstLabelPlaceholder : 'Reparación, diagnosis…'}
                       aria-label={`Nombre de la visita ${index + 1}`}
+                      aria-invalid={Boolean(labelError) || undefined}
+                      aria-describedby={labelError ? labelErrorId : undefined}
                       onChange={(event) => update(visit.key, { label: event.target.value })}
+                      onBlur={() => onRowBlur?.(index)}
                       className="h-10 min-w-0 flex-1 lg:h-10"
                     />
                     {unscheduled ? (
@@ -263,6 +275,7 @@ export function VisitsEditor({
                       aria-invalid={dateInvalid || undefined}
                       aria-describedby={dateInvalid ? errorId : undefined}
                       onChange={(event) => update(visit.key, { date: event.target.value })}
+                      onBlur={() => onRowBlur?.(index)}
                       className="h-9 w-[9.75rem] lg:h-9"
                     />
                     <TimeInput
@@ -322,6 +335,18 @@ export function VisitsEditor({
                   </div>
 
                   <div className="space-y-0.5 text-xs sm:pl-8">
+                    {!locked ? (
+                      <div className="flex items-start gap-2">
+                        {labelError ? (
+                          <p id={labelErrorId} className="min-w-0 flex-1 text-destructive">
+                            {labelError}
+                          </p>
+                        ) : (
+                          <span className="flex-1" />
+                        )}
+                        <CharCount value={visit.label} max={VISIT_LABEL_MAX} />
+                      </div>
+                    ) : null}
                     {locked ? (
                       <p className="font-medium text-muted-foreground">Ya empezada: no se puede reprogramar.</p>
                     ) : isVisitDayOnly(visit) ? (

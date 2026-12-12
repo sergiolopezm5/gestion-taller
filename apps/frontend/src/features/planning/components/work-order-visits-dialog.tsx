@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
+import { Form } from '@/components/ui/form'
 import {
   Dialog,
   DialogContent,
@@ -11,9 +14,17 @@ import {
 import { VisitsEditor } from '@/features/planning/components/visits-editor'
 import { useSyncWorkOrderSlots, useWorkOrderSlots } from '@/features/planning/hooks/use-planning'
 import { useVisitConflicts } from '@/features/planning/hooks/use-visit-conflicts'
-import { sortVisits, validateVisits, visitFromSlot, visitToSyncItem, type VisitDraft } from '@/features/planning/lib/visits'
+import { sortVisits, visitFromSlot, visitToSyncItem } from '@/features/planning/lib/visits'
+import {
+  mapVisitsServerPath,
+  visitEditorErrors,
+  visitsFormSchema,
+  type VisitsFormValues,
+} from '@/features/planning/model/visits-form-schema'
 import type { WorkSlot } from '@/features/planning/model/types'
 import { getErrorMessage } from '@/shared/api/http-client'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
 import { LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
@@ -31,72 +42,81 @@ export function WorkOrderVisitsDialog({
   focusSlotId?: string | null
   onOpenChange: (open: boolean) => void
 }) {
-  const guard = useDirtyGuard({ open: Boolean(workOrderId), onOpenChange })
   return (
     <Dialog open={Boolean(workOrderId)} onOpenChange={onOpenChange}>
-      <DialogContent
-        {...guard.dirtyProps}
-        onRequestClose={guard.requestClose}
-        className="max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-5xl overflow-y-auto p-0"
-      >
-        {workOrderId ? (
-          <VisitsLoader workOrderId={workOrderId} title={title} focusSlotId={focusSlotId} onDone={() => onOpenChange(false)} />
-        ) : null}
-      </DialogContent>
+      {workOrderId ? (
+        <VisitsLoader
+          workOrderId={workOrderId}
+          title={title}
+          focusSlotId={focusSlotId}
+          onOpenChange={onOpenChange}
+        />
+      ) : null}
     </Dialog>
   )
 }
+
+const CONTENT_CLASS = 'max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-5xl overflow-y-auto p-0'
 
 function VisitsLoader({
   workOrderId,
   title,
   focusSlotId,
-  onDone,
+  onOpenChange,
 }: {
   workOrderId: string
   title?: string
   focusSlotId?: string | null
-  onDone: () => void
+  onOpenChange: (open: boolean) => void
 }) {
   const slotsQuery = useWorkOrderSlots(workOrderId)
   if (!slotsQuery.data) {
     return (
-      <div className="p-6">
-        {slotsQuery.error ? <p className="text-sm text-destructive">{getErrorMessage(slotsQuery.error)}</p> : <LoadingState label="Cargando visitas…" />}
-      </div>
+      <DialogContent className={CONTENT_CLASS}>
+        <div className="p-6">
+          {slotsQuery.error ? <p className="text-sm text-destructive">{getErrorMessage(slotsQuery.error)}</p> : <LoadingState label="Cargando visitas…" />}
+        </div>
+      </DialogContent>
     )
   }
-  return <VisitsForm workOrderId={workOrderId} slots={slotsQuery.data} title={title} focusSlotId={focusSlotId} onDone={onDone} />
+  return <VisitsForm workOrderId={workOrderId} slots={slotsQuery.data} title={title} focusSlotId={focusSlotId} onOpenChange={onOpenChange} />
 }
+
+const VISITS_FORM_ID = 'work-order-visits-form'
+const visitsSchema = visitsFormSchema()
 
 function VisitsForm({
   workOrderId,
   slots,
   title,
   focusSlotId,
-  onDone,
+  onOpenChange,
 }: {
   workOrderId: string
   slots: WorkSlot[]
   title?: string
   focusSlotId?: string | null
-  onDone: () => void
+  onOpenChange: (open: boolean) => void
 }) {
+  const onDone = () => onOpenChange(false)
   const { confirm, alert } = useAppAlert()
-  const [visits, setVisits] = useState<VisitDraft[]>(() =>
-    sortVisits(slots.filter((slot) => slot.status !== 'CANCELLED')).map(visitFromSlot),
-  )
-  const [attempted, setAttempted] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const form = useForm<VisitsFormValues>({
+    resolver: zodResolver(visitsSchema),
+    defaultValues: { visits: sortVisits(slots.filter((slot) => slot.status !== 'CANCELLED')).map(visitFromSlot) },
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
+  const [error, setError] = useState<string>()
+  // «Sucio» = el formulario ha cambiado respecto a sus valores iniciales.
+  const guard = useDirtyGuard({ open: true, onOpenChange, isDirty: form.formState.isDirty })
+  const visits = useWatch({ control: form.control, name: 'visits' })
   const excludeSlotIds = useMemo(() => slots.map((slot) => slot.id), [slots])
   const conflicts = useVisitConflicts(visits, excludeSlotIds, 'Visita')
-  const errors = validateVisits(visits)
+  const { errors, labelErrors } = visitEditorErrors(visits, form.formState.errors)
   const sync = useSyncWorkOrderSlots()
 
-  async function save() {
-    setAttempted(true)
-    setError(null)
-    if (Object.keys(errors).length > 0) return
+  async function persist(values: VisitsFormValues) {
+    setError(undefined)
     if (conflicts.blocking.length > 0) {
       const proceed = await confirm({
         tone: 'warning',
@@ -107,28 +127,39 @@ function VisitsForm({
       if (!proceed) return
     }
     try {
-      const result = await sync.mutateAsync({ workOrderId, slots: visits.map((visit) => visitToSyncItem(visit, 'Trabajo')) })
+      const result = await sync.mutateAsync({ workOrderId, slots: values.visits.map((visit) => visitToSyncItem(visit, 'Trabajo')) })
       if (conflicts.blocking.length === 0 && result.warnings.length > 0) {
         await alert({ tone: 'warning', title: 'Guardado con avisos', description: result.warnings.join('\n') })
       }
       onDone()
     } catch (nextError) {
-      setError(getErrorMessage(nextError))
+      // `slots.i.*` del servidor es `visits.i` en el formulario (mismo orden que se envió).
+      setError(applyServerErrors(form, nextError, (path) => mapVisitsServerPath(path)))
+      void focusFirstError(document.getElementById(VISITS_FORM_ID))
     }
   }
 
+  const save = form.handleSubmit(persist, () => void focusFirstError(document.getElementById(VISITS_FORM_ID)))
+
   return (
-    <>
+    <DialogContent onRequestClose={guard.requestClose} className={CONTENT_CLASS}>
       <DialogHeader>
         <DialogTitle>{title ?? 'Visitas de la orden'}</DialogTitle>
         <DialogDescription>Mueve, añade o quita visitas. Las que ya están en curso o hechas no se pueden reprogramar.</DialogDescription>
       </DialogHeader>
-      <div className="space-y-3 p-4">
+      <Form {...form}>
+      <div id={VISITS_FORM_ID} className="space-y-3 p-4">
+        <Controller
+          control={form.control}
+          name="visits"
+          render={({ field }) => (
         <VisitsEditor
-          visits={visits}
-          onChange={setVisits}
+          visits={field.value}
+          onChange={field.onChange}
           conflicts={conflicts}
-          errors={attempted ? errors : {}}
+          errors={errors}
+          labelErrors={labelErrors}
+          onRowBlur={(index) => void form.trigger([`visits.${index}`, `visits.${index}.label`])}
           excludeSlotIds={excludeSlotIds}
           allowRemoveAll
           allowUnscheduledFirst
@@ -137,20 +168,23 @@ function VisitsForm({
           firstLabelPlaceholder="Reparación"
           initialActiveKey={focusSlotId}
         />
+          )}
+        />
         {error ? (
           <p className="text-sm text-destructive" role="alert">
             {error}
           </p>
         ) : null}
       </div>
+      </Form>
       <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onDone} disabled={sync.isPending}>
+        <Button type="button" variant="ghost" onClick={() => void guard.requestClose()} disabled={sync.isPending}>
           Cancelar
         </Button>
         <Button type="button" onClick={() => void save()} disabled={sync.isPending}>
           {sync.isPending ? 'Guardando…' : 'Guardar visitas'}
         </Button>
       </DialogFooter>
-    </>
+    </DialogContent>
   )
 }

@@ -1,4 +1,10 @@
-import { IsDateString, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsDateString,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 
 export class UpdateEntryDto {
   @IsOptional()
@@ -19,5 +25,6 @@ export class UpdateEntryDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string | null;
 }

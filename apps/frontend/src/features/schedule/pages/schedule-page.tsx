@@ -672,14 +672,11 @@ export function SchedulePage() {
             defaultEndLocal={eventDraft.mode === 'create' ? eventDraft.end : undefined}
             metadataOnly={eventDraft.mode === 'edit' && eventDraft.event.source !== 'INTERNAL'}
             isSubmitting={saveEvent.isPending || deleteEvent.isPending}
+            onServerError={setFormError}
             onSubmit={async (payload) => {
-              setFormError(undefined)
-              try {
-                await saveEvent.mutateAsync({ draft: eventDraft, payload })
-                setEventDraft(null)
-              } catch (error) {
-                setFormError(getErrorMessage(error))
-              }
+              // Si falla, el formulario pinta el error en su campo (o lo devuelve por `onServerError`).
+              await saveEvent.mutateAsync({ draft: eventDraft, payload })
+              setEventDraft(null)
             }}
             onDelete={
               eventDraft.mode === 'edit'

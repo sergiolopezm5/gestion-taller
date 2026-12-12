@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { ApiError } from '@/shared/api/http-client'
+import { invoiceWorkOrderRequest } from '@/features/workOrders/api/work-orders-api'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { AppAlertProvider } from '@/shared/ui/app-alert-provider'
@@ -64,3 +67,17 @@ describe('InvoiceWorkOrderDialog', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
+
+describe('InvoiceWorkOrderDialog · error del servidor (T-0059)', () => {
+  it('un fallo al facturar sale en el banner del diálogo, también si el 400 trae errors[] sin campo', async () => {
+    vi.mocked(getTimeEntriesRequest).mockResolvedValue([] as never)
+    vi.mocked(invoiceWorkOrderRequest).mockRejectedValue(
+      new ApiError('La orden no está terminada', 400, { statusCode: 400, errors: [{ field: 'status', message: 'La orden no está terminada' }] }),
+    )
+    renderDialog()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Facturar orden' }))
+    await waitFor(() => expect(screen.getByText('La orden no está terminada')).toBeInTheDocument())
+  })
+})
+

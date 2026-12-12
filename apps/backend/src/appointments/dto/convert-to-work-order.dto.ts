@@ -43,6 +43,7 @@ export class ConvertAppointmentToWorkOrderDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string | null;
 
   @IsOptional()

@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { WorkOrderServiceLaborStatus } from '@prisma/client';
@@ -29,10 +30,12 @@ export class CreateWorkOrderLaborDto {
   /** Opcional: la M.O. es tiempo apuntado y puede no tener nombre (se guarda `''`). */
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   name?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   description?: string;
 
   @IsOptional()

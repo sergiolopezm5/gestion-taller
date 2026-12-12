@@ -10,10 +10,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  adjustInventoryRequest,
-  getInventoryRequest,
-} from "@/features/inventory/api/inventory-api";
+import { getInventoryRequest } from "@/features/inventory/api/inventory-api";
+import { AdjustStockForm } from "@/features/inventory/components/adjust-stock-form";
 import { PriceHistoryChart } from "@/features/inventory/components/price-history-chart";
 import { SupplierProductPanel } from "@/features/inventory/components/supplier-product-panel";
 import { InventoryTabShell } from "@/features/inventory/components/inventory-tab-shell";
@@ -32,6 +30,7 @@ import { PageContainer } from "@/shared/ui/page-container";
 import { FormModal } from "@/shared/ui/form-modal";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useMobileDetailTopbar } from "@/shared/ui/app-shell/mobile-detail-topbar";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 const SEASON_LABELS: Record<string, string> = {
   SUMMER: "Verano",
@@ -40,9 +39,9 @@ const SEASON_LABELS: Record<string, string> = {
 };
 
 const SEASON_CLASSES: Record<string, string> = {
-  SUMMER: "bg-orange-100 text-orange-700",
-  WINTER: "bg-blue-100 text-blue-700",
-  ALL_SEASON: "bg-teal-100 text-teal-700",
+  SUMMER: "bg-warning/15 text-warning",
+  WINTER: "bg-info/15 text-info",
+  ALL_SEASON: "bg-success/15 text-success",
 };
 
 export function InventoryItemDetailPage() {
@@ -56,9 +55,10 @@ export function InventoryItemDetailPage() {
   const [editError, setEditError] = useState<string>();
 
   const [isAdjustOpen, setIsAdjustOpen] = useState(false);
-  const [adjustTarget, setAdjustTarget] = useState("");
-  const [adjustNote, setAdjustNote] = useState("");
+  const [adjustIsSubmitting, setAdjustIsSubmitting] = useState(false);
   const [adjustError, setAdjustError] = useState<string>();
+  const [adjustDirty, setAdjustDirty] = useState(false);
+  const [editDirty, setEditDirty] = useState(false);
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteMaterialRequest(id),
@@ -88,7 +88,7 @@ export function InventoryItemDetailPage() {
   if (inventoryQuery.error) {
     return (
       <PageContainer>
-        <ErrorState message={inventoryQuery.error.message} />
+        <ErrorState message={getErrorMessage(inventoryQuery.error)} />
       </PageContainer>
     );
   }
@@ -123,8 +123,8 @@ export function InventoryItemDetailPage() {
                 <span
                   className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
                     isTire
-                      ? "bg-blue-100 text-blue-700"
-                      : "bg-slate-100 text-slate-700"
+                      ? "bg-info/15 text-info"
+                      : "bg-muted text-muted-foreground"
                   }`}
                 >
                   {isTire ? "Neumático" : "Material"}
@@ -132,8 +132,8 @@ export function InventoryItemDetailPage() {
                 <span
                   className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
                     m.isActive
-                      ? "bg-emerald-100 text-emerald-700"
-                      : "bg-slate-200 text-slate-600"
+                      ? "bg-success/15 text-success"
+                      : "bg-muted text-muted-foreground"
                   }`}
                 >
                   {m.isActive ? "Activo" : "Inactivo"}
@@ -150,10 +150,7 @@ export function InventoryItemDetailPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setAdjustTarget(String(onHand));
-                  setIsAdjustOpen(true);
-                }}
+                onClick={() => setIsAdjustOpen(true)}
               >
                 Ajustar stock
               </Button>
@@ -278,7 +275,7 @@ export function InventoryItemDetailPage() {
                   <span
                     className={`inline-flex w-fit rounded-full px-2 py-0.5 text-xs font-medium ${
                       SEASON_CLASSES[m.tireSeason] ??
-                      "bg-slate-100 text-slate-700"
+                      "bg-muted text-muted-foreground"
                     }`}
                   >
                     {SEASON_LABELS[m.tireSeason] ?? m.tireSeason}
@@ -358,6 +355,7 @@ export function InventoryItemDetailPage() {
           if (!open) {
             setEditIsSubmitting(false);
             setEditError(undefined);
+            setEditDirty(false);
           }
         }}
         title={isTire ? "Editar neumático" : "Editar material"}
@@ -366,6 +364,7 @@ export function InventoryItemDetailPage() {
         submitLabel="Guardar cambios"
         isSubmitting={editIsSubmitting}
         errorMessage={editError}
+        isDirty={editDirty}
         maxWidthClassName="sm:max-w-5xl"
       >
         <EditMaterialForm
@@ -378,6 +377,7 @@ export function InventoryItemDetailPage() {
           }}
           onSubmittingChange={setEditIsSubmitting}
           onErrorMessageChange={setEditError}
+          onDirtyChange={setEditDirty}
         />
       </FormModal>
 
@@ -387,76 +387,34 @@ export function InventoryItemDetailPage() {
         onOpenChange={(open) => {
           setIsAdjustOpen(open);
           if (!open) {
-            setAdjustTarget("");
-            setAdjustNote("");
+            setAdjustIsSubmitting(false);
             setAdjustError(undefined);
+            setAdjustDirty(false);
           }
         }}
         title="Ajustar stock"
-        description="Indica la nueva cantidad total y el sistema calculará el delta."
+        description="Indica el total nuevo y el sistema calculará la diferencia."
         formId="detail-adjust-stock-modal-form"
         submitLabel="Aplicar ajuste"
+        isSubmitting={adjustIsSubmitting}
         errorMessage={adjustError}
+        isDirty={adjustDirty}
       >
-        <form
-          id="detail-adjust-stock-modal-form"
-          className="space-y-4"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            setAdjustError(undefined);
-            try {
-              const current = onHand;
-              const target = Number(adjustTarget);
-              const delta = target - current;
-              await adjustInventoryRequest(item.materialId, {
-                delta,
-                note: adjustNote || undefined,
-              });
-              await Promise.all([
-                queryClient.invalidateQueries({
-                  queryKey: queryKeys.inventory,
-                }),
-                queryClient.invalidateQueries({
-                  queryKey: queryKeys.inventoryLowStock,
-                }),
-              ]);
+        {isAdjustOpen ? (
+          <AdjustStockForm
+            item={item}
+            formId="detail-adjust-stock-modal-form"
+            hideSubmitButton
+            onSuccess={() => {
               setIsAdjustOpen(false);
-              setAdjustTarget("");
-              setAdjustNote("");
-            } catch (error) {
-              setAdjustError(
-                error instanceof Error
-                  ? error.message
-                  : "No se pudo ajustar el stock",
-              );
-            }
-          }}
-        >
-          <div className="rounded-xl border bg-muted/20 p-4 text-sm">
-            <p className="font-medium">{m.name}</p>
-            <p className="text-muted-foreground">
-              Stock actual: {formatDecimal(onHand, 3)} {m.unit}
-            </p>
-          </div>
-          <div className="space-y-1">
-            <label className="text-sm font-medium">Nueva cantidad total</label>
-            <input
-              inputMode="decimal"
-              value={adjustTarget}
-              onChange={(event) => setAdjustTarget(event.target.value)}
-              className="w-full rounded-md border px-3 py-2 text-sm"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-sm font-medium">Nota (opcional)</label>
-            <textarea
-              rows={3}
-              value={adjustNote}
-              onChange={(event) => setAdjustNote(event.target.value)}
-              className="w-full rounded-md border px-3 py-2 text-sm"
-            />
-          </div>
-        </form>
+              setAdjustError(undefined);
+              setAdjustDirty(false);
+            }}
+            onSubmittingChange={setAdjustIsSubmitting}
+            onErrorMessageChange={setAdjustError}
+            onDirtyChange={setAdjustDirty}
+          />
+        ) : null}
       </FormModal>
     </PageContainer>
   );
@@ -475,9 +433,9 @@ function KpiCard({
 }) {
   const borderCls =
     highlight === "danger"
-      ? "border-red-200 bg-red-50"
+      ? "border-destructive/30 bg-destructive/5"
       : highlight === "warning"
-        ? "border-amber-200 bg-amber-50"
+        ? "border-warning/30 bg-warning/10"
         : "bg-card";
 
   return (

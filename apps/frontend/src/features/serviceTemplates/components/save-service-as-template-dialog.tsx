@@ -1,11 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { useForm } from 'react-hook-form'
+import { Form, TextFormField } from '@/components/ui/form'
+import { SERVICE_TEMPLATE_LIMITS as L } from '@/features/serviceTemplates/model/limits'
+import {
+  saveServiceAsTemplateSchema,
+  serviceTemplateBasePayload,
+  type ServiceTemplateBaseValues,
+} from '@/features/serviceTemplates/model/service-template-form-schema'
 import { saveServiceAsTemplateRequest } from '@/features/workOrderServices/api/work-order-services-api'
 import type { WorkOrderService } from '@/features/workOrderServices/model/types'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
 import { FormModal } from '@/shared/ui/form-modal'
 
 export function SaveServiceAsTemplateDialog({
@@ -19,26 +28,39 @@ export function SaveServiceAsTemplateDialog({
   workOrderId: string
   service: WorkOrderService | null
 }) {
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-
-  useEffect(() => {
-    if (!service || !open) return
-    setName(service.name)
-    setDescription(service.description ?? '')
-  }, [open, service])
+  const [serverError, setServerError] = useState<string>()
+  const form = useForm<ServiceTemplateBaseValues>({
+    resolver: zodResolver(saveServiceAsTemplateSchema),
+    mode: 'onTouched',
+    shouldFocusError: false,
+    // Cada vez que cambia el servicio, el formulario arranca con sus datos.
+    values: { name: service?.name ?? '', description: service?.description ?? '' },
+  })
 
   const saveMutation = useMutation({
-    mutationFn: () =>
-      saveServiceAsTemplateRequest(workOrderId, service!.id, {
-        name: name.trim() || undefined,
-        description: description.trim() || null,
-      }),
+    mutationFn: (values: ServiceTemplateBaseValues) =>
+      saveServiceAsTemplateRequest(workOrderId, service!.id, serviceTemplateBasePayload(values)),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.serviceTemplates('false') })
-      onOpenChange(false)
     },
   })
+
+  function reset() {
+    form.reset()
+    setServerError(undefined)
+  }
+
+  async function save(values: ServiceTemplateBaseValues) {
+    if (!service) return
+    setServerError(undefined)
+    try {
+      await saveMutation.mutateAsync(values)
+      reset()
+      onOpenChange(false)
+    } catch (error) {
+      setServerError(applyServerErrors(form, error))
+    }
+  }
 
   return (
     <FormModal
@@ -49,32 +71,21 @@ export function SaveServiceAsTemplateDialog({
       formId="save-service-as-template-form"
       submitLabel="Guardar plantilla"
       isSubmitting={saveMutation.isPending}
-      submitDisabled={!service || !name.trim()}
-      errorMessage={saveMutation.error?.message}
+      isDirty={form.formState.isDirty}
+      onCancel={reset}
+      errorMessage={serverError}
     >
-      <form
-        id="save-service-as-template-form"
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!service || !name.trim()) return
-          saveMutation.mutate()
-        }}
-      >
-        <div className="space-y-2">
-          <Label htmlFor="template-name">Nombre</Label>
-          <Input id="template-name" value={name} onChange={(event) => setName(event.target.value)} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="template-description">Descripción</Label>
-          <textarea
-            id="template-description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            className="min-h-24 w-full rounded-md border px-3 py-2 text-sm"
-          />
-        </div>
-      </form>
+      <Form {...form}>
+        <form
+          id="save-service-as-template-form"
+          noValidate
+          className="space-y-4"
+          onSubmit={formSubmitHandler(form, save)}
+        >
+          <TextFormField name="name" label="Nombre" max={L.name} required />
+          <TextFormField name="description" label="Descripción" max={L.description} multiline rows={4} />
+        </form>
+      </Form>
     </FormModal>
   )
 }

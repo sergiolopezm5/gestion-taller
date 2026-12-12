@@ -52,6 +52,10 @@ export function MaterialLookupInput({
   dropdownWidth,
   align = 'start',
   multiline = false,
+  id,
+  maxLength,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
 }: {
   value: string
   searchBy: 'sku' | 'name'
@@ -64,6 +68,11 @@ export function MaterialLookupInput({
   dropdownWidth?: number | string
   align?: 'start' | 'end'
   multiline?: boolean
+  /** Para colgarlo de un `FormControl`: id, estado de error y descripción se pasan al input. */
+  id?: string
+  maxLength?: number
+  'aria-invalid'?: boolean
+  'aria-describedby'?: string
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState(value)
@@ -194,6 +203,10 @@ export function MaterialLookupInput({
   const sharedProps = {
     value: query,
     placeholder,
+    id,
+    maxLength,
+    'aria-invalid': ariaInvalid,
+    'aria-describedby': ariaDescribedBy,
     className: cn(
       'w-full rounded-md border border-transparent bg-transparent px-2 text-sm hover:border-border focus:border-primary focus:bg-card focus:outline-none',
       multiline ? 'min-h-8 resize-none py-1 leading-tight' : 'h-8',

@@ -11,6 +11,7 @@ import {
 } from '../inventory/lib/inventory-stock.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
+import { duplicateName } from './lib/duplicate-name';
 import { CreateServiceTemplateDto } from './dto/create-service-template.dto';
 import { CreateServiceTemplateLaborDto } from './dto/create-service-template-labor.dto';
 import { CreateServiceTemplatePartDto } from './dto/create-service-template-part.dto';
@@ -85,7 +86,7 @@ export class ServiceTemplatesService {
 
       const duplicated = await txDb.serviceTemplate.create({
         data: TenantPrisma.createData(tenantId, {
-          name: `${template.name} (copy)`,
+          name: duplicateName(template.name),
           description: template.description,
           isArchived: false,
           archivedAt: null,

@@ -25,6 +25,8 @@ export const queryKeys = {
   vehicleDetail: (id: string) => ["vehicle-detail", id] as const,
   materials: (active?: "true" | "false" | "all") =>
     ["materials", { active: active ?? null }] as const,
+  materialSkuPreview: (payload: object) =>
+    ["materials-sku-preview", payload] as const,
   inventory: ["inventory"] as const,
   inventoryLowStock: ["inventory-low-stock"] as const,
   inventoryCategories: ["inventory-categories"] as const,

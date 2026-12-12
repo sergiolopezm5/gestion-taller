@@ -1,5 +1,11 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsString, Matches } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 
 const DECIMAL_INPUT_REGEX = /^-?\d+(\.\d+)?$/;
 
@@ -14,6 +20,7 @@ export class CreateSupplierProductDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   supplierReference?: string;
 
   @IsOptional()

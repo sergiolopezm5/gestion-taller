@@ -9,6 +9,7 @@ import { queryKeys } from '@/shared/api/query-keys'
 import { formatCurrency, formatDateOnly, formatDecimal } from '@/shared/lib/format'
 import { useMobileDetailTopbar } from '@/shared/ui/app-shell/mobile-detail-topbar'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 export function SupplierInvoiceDetailPage() {
   const navigate = useNavigate()
@@ -50,7 +51,7 @@ export function SupplierInvoiceDetailPage() {
   }
 
   if (detailQuery.error || !detailQuery.data) {
-    return <ErrorState message={detailQuery.error?.message ?? 'No se pudo cargar la factura.'} />
+    return <ErrorState message={(detailQuery.error ? getErrorMessage(detailQuery.error) : undefined) ?? 'No se pudo cargar la factura.'} />
   }
 
   const invoice = detailQuery.data

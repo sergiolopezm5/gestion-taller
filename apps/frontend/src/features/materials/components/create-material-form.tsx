@@ -1,6 +1,9 @@
 import { useDeferredValue, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm, useWatch } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
+import { Form } from '@/components/ui/form'
 import { adjustInventoryRequest } from '@/features/inventory/api/inventory-api'
 import {
   getInventoryCategoriesRequest,
@@ -11,16 +14,26 @@ import {
   previewMaterialSkuRequest,
 } from '@/features/materials/api/materials-api'
 import {
-  createEmptyMaterialFormState,
   getSkuPreviewPlaceholder,
   getSkuPreviewRequestPayload,
-  materialFormStateToPayload,
+  materialFormPayload,
   type MaterialFormMode,
-  type MaterialFormState,
 } from '@/features/materials/lib/material-form'
 import { MaterialFormFields } from '@/features/materials/components/material-form-fields'
+import {
+  materialFormDefaults,
+  materialFormSchema,
+  type MaterialFormValues,
+} from '@/features/materials/model/material-form-schema'
 import type { Material } from '@/features/materials/model/types'
+import { getErrorMessage } from '@/shared/api/http-client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
+
+/** El material se creó pero el ajuste del stock inicial falló: no hay campo al que culpar. */
+class InitialStockError extends Error {}
 
 export function CreateMaterialForm({
   formId = 'create-material-form',
@@ -30,6 +43,7 @@ export function CreateMaterialForm({
   onSuccess,
   onSubmittingChange,
   onErrorMessageChange,
+  onDirtyChange,
 }: {
   formId?: string
   hideSubmitButton?: boolean
@@ -37,17 +51,27 @@ export function CreateMaterialForm({
   initialName?: string
   onSuccess?: (material: Material) => void
   onSubmittingChange?: (isSubmitting: boolean) => void
+  /** Error del servidor que no cae en ningún campo (banner del modal); `undefined` lo limpia. */
   onErrorMessageChange?: (message?: string) => void
+  /** Si hay cambios sin guardar, para el «¿Descartar cambios?» del modal. */
+  onDirtyChange?: (isDirty: boolean) => void
 }) {
   const queryClient = useQueryClient()
-  const [form, setForm] = useState<MaterialFormState>(() => ({
-    ...createEmptyMaterialFormState(mode),
-    name: initialName ?? '',
-  }))
-  const [initialStock, setInitialStock] = useState('0')
-  const previewPayload = getSkuPreviewRequestPayload(form)
+  const [serverMessage, setServerMessage] = useState<string>()
+  const form = useForm<MaterialFormValues>({
+    resolver: zodResolver(materialFormSchema),
+    defaultValues: materialFormDefaults(undefined, initialName),
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
+
+  const [brand, categoryId, subcategoryId] = useWatch({
+    control: form.control,
+    name: ['brand', 'categoryId', 'subcategoryId'],
+  })
+  const previewPayload = getSkuPreviewRequestPayload({ brand, categoryId, subcategoryId }, mode)
   const deferredPreviewPayload = {
-    type: useDeferredValue(previewPayload.type),
+    type: previewPayload.type,
     brand: useDeferredValue(previewPayload.brand),
     categoryId: useDeferredValue(previewPayload.categoryId),
     subcategoryId: useDeferredValue(previewPayload.subcategoryId),
@@ -62,92 +86,105 @@ export function CreateMaterialForm({
     queryFn: () => getInventorySubcategoriesRequest(),
   })
   const skuPreviewQuery = useQuery({
-    queryKey: ['materials-sku-preview', deferredPreviewPayload],
+    queryKey: queryKeys.materialSkuPreview(deferredPreviewPayload),
     queryFn: () => previewMaterialSkuRequest(deferredPreviewPayload),
   })
 
   const mutation = useMutation({
-    mutationFn: async () => {
-      const parsedInitialStock = parseInitialStock(initialStock)
-      const material = await createMaterialRequest(materialFormStateToPayload(form))
+    mutationFn: async (values: MaterialFormValues) => {
+      const initialStock = values.initialStock.trim() ? Number(values.initialStock) : 0
+      const material = await createMaterialRequest(materialFormPayload(values, mode))
 
-      if (parsedInitialStock !== 0) {
+      if (initialStock !== 0) {
         try {
           await adjustInventoryRequest(material.id, {
-            delta: parsedInitialStock,
-            note: 'Stock inicial en creacion',
+            delta: initialStock,
+            note: 'Stock inicial en creación',
           })
         } catch (error) {
-          setForm(createEmptyMaterialFormState(mode))
-          setInitialStock('0')
+          // El material ya existe: se limpia el formulario para no duplicarlo al reintentar.
+          form.reset(materialFormDefaults(undefined, initialName))
           await invalidateMaterialQueries(queryClient)
-          const message = error instanceof Error ? error.message : 'No se pudo aplicar el stock inicial'
-          throw new Error(`Material creado, pero no se pudo aplicar el stock inicial: ${message}`)
+          throw new InitialStockError(
+            `Material creado, pero no se pudo aplicar el stock inicial: ${getErrorMessage(error)} Ajusta el stock desde su ficha.`,
+          )
         }
       }
 
       return material
     },
     onSuccess: async (material) => {
-      setForm(createEmptyMaterialFormState(mode))
-      setInitialStock('0')
+      form.reset(materialFormDefaults(undefined, initialName))
       await invalidateMaterialQueries(queryClient)
       onSuccess?.(material)
     },
   })
 
+  const { isDirty } = form.formState
   useEffect(() => {
     onSubmittingChange?.(mutation.isPending)
   }, [mutation.isPending, onSubmittingChange])
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
 
   useEffect(() => {
-    onErrorMessageChange?.(mutation.error?.message)
-  }, [mutation.error, onErrorMessageChange])
+    // El alta rápida puede cambiar el nombre sugerido (u otro modo) con el modal montado.
+    form.reset(materialFormDefaults(undefined, initialName))
+  }, [form, mode, initialName])
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setForm({ ...createEmptyMaterialFormState(mode), name: initialName ?? '' })
-    setInitialStock('0')
-  }, [mode, initialName])
+  const showServerMessage = (message?: string) => {
+    setServerMessage(message)
+    onErrorMessageChange?.(message)
+  }
+
+  const submit = formSubmitHandler(form, async (values) => {
+    if (mutation.isPending) return
+    showServerMessage(undefined)
+    try {
+      await mutation.mutateAsync(values)
+    } catch (error) {
+      if (error instanceof InitialStockError) {
+        showServerMessage(error.message)
+        return
+      }
+      showServerMessage(applyServerErrors(form, error))
+      void focusFirstError(document.getElementById(formId))
+    }
+  })
 
   const skuValue = skuPreviewQuery.data?.sku ?? getSkuPreviewPlaceholder(mode)
   const skuHelperText = skuPreviewQuery.isFetching
     ? 'Calculando siguiente SKU disponible...'
     : skuPreviewQuery.error
-      ? 'No se pudo calcular el preview. El backend generara el SKU al guardar.'
+      ? 'No se pudo calcular el SKU previsto. El servidor lo generará al guardar.'
       : undefined
 
   return (
-    <form
-      id={formId}
-      className="space-y-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-        mutation.mutate()
-      }}
-    >
-      <MaterialFormFields
-        mode={mode}
-        value={form}
-        skuValue={skuValue}
-        skuHelperText={skuHelperText}
-        categories={categoriesQuery.data ?? []}
-        subcategories={subcategoriesQuery.data ?? []}
-        initialStock={initialStock}
-        onInitialStockChange={setInitialStock}
-        onChange={(patch) => setForm((prev) => ({ ...prev, ...patch } as MaterialFormState))}
-      />
+    <Form {...form}>
+      <form id={formId} noValidate className="space-y-3" onSubmit={submit}>
+        <MaterialFormFields
+          mode={mode}
+          skuValue={skuValue}
+          skuHelperText={skuHelperText}
+          categories={categoriesQuery.data ?? []}
+          subcategories={subcategoriesQuery.data ?? []}
+          showInitialStock
+        />
 
-      {!hideSubmitButton ? (
-        <Button type="submit" disabled={mutation.isPending || !form.name.trim() || !form.brand.trim()} className="w-full">
-          {mutation.isPending ? 'Guardando...' : mode === 'TIRE' ? 'Crear neumatico' : 'Crear material'}
-        </Button>
-      ) : null}
+        {!hideSubmitButton ? (
+          <Button type="submit" disabled={mutation.isPending} className="w-full">
+            {mutation.isPending ? 'Guardando...' : mode === 'TIRE' ? 'Crear neumático' : 'Crear material'}
+          </Button>
+        ) : null}
 
-      {!hideSubmitButton && mutation.error ? (
-        <p className="text-sm text-destructive">{mutation.error.message}</p>
-      ) : null}
-    </form>
+        {!hideSubmitButton && serverMessage ? (
+          <p role="alert" className="text-sm text-destructive">
+            {serverMessage}
+          </p>
+        ) : null}
+      </form>
+    </Form>
   )
 }
 
@@ -158,20 +195,4 @@ async function invalidateMaterialQueries(queryClient: ReturnType<typeof useQuery
     queryClient.invalidateQueries({ queryKey: ['inventory-search'] }),
     queryClient.invalidateQueries({ queryKey: queryKeys.materials() }),
   ])
-}
-
-function parseInitialStock(value: string) {
-  const trimmed = value.trim()
-  if (!trimmed) return 0
-
-  const parsed = Number(trimmed)
-  if (!Number.isFinite(parsed)) {
-    throw new Error('El stock inicial debe ser un numero valido')
-  }
-
-  if (parsed < 0) {
-    throw new Error('El stock inicial no puede ser negativo')
-  }
-
-  return parsed
 }

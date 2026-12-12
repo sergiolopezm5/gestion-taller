@@ -1,10 +1,17 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
 import { Archive, Pencil, Plus, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Form, TextFormField } from '@/components/ui/form'
 import { useCreateShelf, useShelves, useUpdateShelf } from '@/features/shelves/hooks/use-shelves'
+import { shelfFormSchema, type ShelfFormValues } from '@/features/shelves/model/shelf-form-schema'
+import { SHELF_LIMITS } from '@/features/shelves/model/limits'
 import { getWorkOrderVehicleBrandModel } from '@/features/workOrders/lib/work-order-display'
 import { getErrorMessage } from '@/shared/api/http-client'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { cn } from '@/lib/utils'
@@ -15,22 +22,26 @@ export function ShelvesManager() {
   const shelvesQuery = useShelves(false)
   const createMutation = useCreateShelf()
   const updateMutation = useUpdateShelf()
-  const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
   const busy = createMutation.isPending || updateMutation.isPending
+  const form = useForm<ShelfFormValues>({
+    resolver: zodResolver(shelfFormSchema),
+    defaultValues: { code: '' },
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
 
-  async function create(event: FormEvent) {
-    event.preventDefault()
-    const value = code.trim()
-    if (!value) return
+  const create = formSubmitHandler(form, async (values) => {
+    if (busy) return
     setError(null)
     try {
-      await createMutation.mutateAsync(value)
-      setCode('')
+      await createMutation.mutateAsync(values.code)
+      form.reset({ code: '' })
     } catch (nextError) {
-      setError(getErrorMessage(nextError))
+      setError(applyServerErrors(form, nextError) ?? null)
+      void focusFirstError(document.getElementById('create-shelf-form'))
     }
-  }
+  })
 
   async function rename(id: string, current: string) {
     const next = await prompt({
@@ -77,23 +88,25 @@ export function ShelvesManager() {
         </p>
       </header>
 
-      <form onSubmit={create} className="flex max-w-md gap-2">
-        <Input
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-          placeholder="Código, p. ej. E-01"
-          maxLength={40}
-          aria-label="Código de la nueva estantería"
-        />
-        <Button type="submit" disabled={!code.trim() || busy} className="shrink-0 gap-1.5">
-          <Plus className="h-4 w-4" />
-          Añadir
-        </Button>
-      </form>
+      <Form {...form}>
+        <form id="create-shelf-form" noValidate onSubmit={create} className="flex max-w-md items-start gap-2">
+          <TextFormField
+            name="code"
+            label={<span className="sr-only">Código de la nueva estantería</span>}
+            max={SHELF_LIMITS.code}
+            placeholder="Código, p. ej. E-01"
+            className="min-w-0 flex-1"
+          />
+          <Button type="submit" disabled={busy} className="shrink-0 gap-1.5">
+            <Plus className="h-4 w-4" />
+            Añadir
+          </Button>
+        </form>
+      </Form>
       {error ? <ErrorState message={error} /> : null}
 
       {shelvesQuery.isLoading ? <LoadingState label="Cargando estanterías…" /> : null}
-      {shelvesQuery.error ? <ErrorState message={shelvesQuery.error.message} /> : null}
+      {shelvesQuery.error ? <ErrorState message={getErrorMessage(shelvesQuery.error)} /> : null}
       {shelvesQuery.data && shelves.length === 0 ? (
         <EmptyState title="Todavía no hay estanterías" subtitle="Añade la primera con su código (E-01, A3…)." />
       ) : null}

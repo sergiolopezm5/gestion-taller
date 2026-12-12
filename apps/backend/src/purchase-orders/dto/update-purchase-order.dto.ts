@@ -7,6 +7,7 @@ import {
   IsString,
   Matches,
   ValidateNested,
+  MaxLength,
 } from 'class-validator';
 import { PurchaseOrderStatusDto } from './create-purchase-order.dto';
 
@@ -64,18 +65,22 @@ export class UpdatePurchaseOrderLineInputDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   supplierReferenceSnapshot?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   oemReferenceSnapshot?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   estimatedReferenceSnapshot?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   nameSnapshot?: string;
 }
 
@@ -94,6 +99,7 @@ export class UpdatePurchaseOrderDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   supplierOrderNumber?: string | null;
 
   @IsOptional()
@@ -106,6 +112,7 @@ export class UpdatePurchaseOrderDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string | null;
 
   @IsOptional()

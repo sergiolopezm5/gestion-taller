@@ -6,6 +6,7 @@ import {
   IsString,
   Matches,
   ValidateNested,
+  MaxLength,
 } from 'class-validator';
 import { PurchaseRequestStatusDto } from './create-purchase-request.dto';
 
@@ -23,10 +24,12 @@ export class UpdatePurchaseRequestLineDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   description?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   estimatedReference?: string;
 
   @IsOptional()
@@ -49,6 +52,7 @@ export class UpdatePurchaseRequestLineDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string;
 
   @IsOptional()
@@ -67,6 +71,7 @@ export class UpdatePurchaseRequestDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string | null;
 
   @IsOptional()

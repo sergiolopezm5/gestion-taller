@@ -15,6 +15,7 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useDocumentDeletion } from "@/features/maintenance/hooks/use-document-deletion";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 export function SupplierGoodsReceiptsPage() {
   const { user } = useAuth();
@@ -37,7 +38,7 @@ export function SupplierGoodsReceiptsPage() {
   }
 
   if (goodsReceiptsQuery.error) {
-    return <ErrorState message={goodsReceiptsQuery.error.message} />;
+    return <ErrorState message={getErrorMessage(goodsReceiptsQuery.error)} />;
   }
 
   return (

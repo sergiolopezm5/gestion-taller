@@ -1,47 +1,59 @@
-import type { ReactNode } from 'react'
+import { useMemo } from 'react'
+import { useFormContext, useWatch } from 'react-hook-form'
 import { FolderOpen, Info, Package, Tag } from 'lucide-react'
-import { Select } from '@/components/ui/select'
-import { Input } from '@/components/ui/input'
-import type { InventoryCategory, InventorySubcategory } from '@/features/inventory/model/types'
 import {
-  getScopedSubcategories,
-  UNIT_OPTIONS,
-  type MaterialFormMode,
-  type MaterialFormState,
-  type TireMaterialFormState,
-} from '@/features/materials/lib/material-form'
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  TextFormField,
+} from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
+import type { InventoryCategory, InventorySubcategory } from '@/features/inventory/model/types'
+import { getScopedSubcategories, UNIT_OPTIONS, type MaterialFormMode } from '@/features/materials/lib/material-form'
 import { MaterialTypeFields } from '@/features/materials/components/material-type-fields'
+import { MATERIAL_LIMITS as L } from '@/features/materials/model/limits'
+import type { MaterialFormValues } from '@/features/materials/model/material-form-schema'
 import { formatCurrency } from '@/shared/lib/format'
+import { NumberFormField } from '@/shared/ui/number-form-field'
 
+const OTHER_UNIT = '__other__'
+
+/**
+ * Campos del formulario de material y de neumático (alta y edición). Va dentro de un `<Form>` con
+ * `MaterialFormValues`: cada campo lee su valor y su error del formulario.
+ */
 export function MaterialFormFields({
   mode,
-  value,
   skuValue,
   skuHelperText,
   categories,
   subcategories,
-  initialStock,
-  onInitialStockChange,
-  onChange,
+  showInitialStock,
 }: {
   mode: MaterialFormMode
-  value: MaterialFormState
   skuValue: string
   skuHelperText?: string
   categories: InventoryCategory[]
   subcategories: InventorySubcategory[]
-  initialStock?: string
-  onInitialStockChange?: (value: string) => void
-  onChange: (patch: Partial<MaterialFormState>) => void
+  /** Solo en el alta: stock con el que nace el material. */
+  showInitialStock?: boolean
 }) {
-  const scopedSubcategories = getScopedSubcategories(subcategories, value.categoryId)
-  const isKnownUnit = UNIT_OPTIONS.some((o) => o.value === value.unit)
+  const { control, setValue } = useFormContext<MaterialFormValues>()
+  const categoryId = useWatch({ control, name: 'categoryId' })
+  const scopedSubcategories = useMemo(() => getScopedSubcategories(subcategories, categoryId), [subcategories, categoryId])
 
-  // Real-time sale price preview (client-side approximation)
+  const salePriceBase = useWatch({ control, name: 'salePriceBase' })
+  const marginOverridePercent = useWatch({ control, name: 'marginOverridePercent' })
+  // Vista previa del PVP en el cliente (aproximación, sin IVA).
   const previewSalePrice = (() => {
-    const base = Number(value.salePriceBase)
-    const margin = Number(value.marginOverridePercent)
-    if (!value.salePriceBase || !base || Number.isNaN(base)) return null
+    const base = Number(salePriceBase)
+    const margin = Number(marginOverridePercent)
+    if (!salePriceBase || !base || Number.isNaN(base)) return null
     return margin && !Number.isNaN(margin) ? base * (1 + margin / 100) : base
   })()
 
@@ -60,88 +72,78 @@ export function MaterialFormFields({
         </div>
 
         <div className="grid gap-3 md:grid-cols-2">
-          <Field label="SKU previsto">
-            <Input value={skuValue} readOnly />
+          <div className="space-y-1">
+            <Label htmlFor="material-sku-preview">SKU previsto</Label>
+            <Input id="material-sku-preview" value={skuValue} readOnly />
             {skuHelperText ? <p className="text-xs text-muted-foreground">{skuHelperText}</p> : null}
-          </Field>
-          <Field label="EAN">
-            <Input value={value.ean} onChange={(event) => onChange({ ean: event.target.value })} />
-          </Field>
-          <Field label="Ref. fabricante">
-            <Input
-              value={value.manufacturerRef}
-              onChange={(event) => onChange({ manufacturerRef: event.target.value })}
-            />
-          </Field>
-          <Field label="Unidad" helperText="Tipo de unidad de medida del producto">
-            <Select
-              value={isKnownUnit ? value.unit : '__other__'}
-              onChange={(event) => {
-                if (event.target.value === '__other__') {
-                  onChange({ unit: '' })
-                } else {
-                  onChange({ unit: event.target.value })
-                }
-              }}
-            >
-              {UNIT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-              <option value="__other__">Otra unidad...</option>
-            </Select>
-            {!isKnownUnit ? (
-              <Input
-                placeholder="Escribe la unidad"
-                value={value.unit}
-                onChange={(event) => onChange({ unit: event.target.value })}
-                className="mt-1"
-              />
-            ) : null}
-          </Field>
-          <Field label="Nombre" className="md:col-span-2">
-            <Input
-              required
-              value={value.name}
-              onChange={(event) => onChange({ name: event.target.value })}
-            />
-          </Field>
-          <Field label="Marca" className="md:col-span-2">
-            <Input
-              required
-              value={value.brand}
-              onChange={(event) => onChange({ brand: event.target.value })}
-            />
-          </Field>
+          </div>
+          <TextFormField name="ean" label="EAN" max={L.ean} />
+          <TextFormField name="manufacturerRef" label="Ref. fabricante" max={L.manufacturerRef} />
+          <FormField
+            name="unit"
+            render={({ field, fieldState }) => {
+              const isKnownUnit = UNIT_OPTIONS.some((option) => option.value === field.value)
+              return (
+                <FormItem>
+                  <FormLabel required>Unidad</FormLabel>
+                  <FormControl>
+                    <Select
+                      name={field.name}
+                      ref={field.ref}
+                      value={isKnownUnit ? field.value : OTHER_UNIT}
+                      onChange={(event) => field.onChange(event.target.value === OTHER_UNIT ? '' : event.target.value)}
+                      onBlur={field.onBlur}
+                      // En «Otra unidad» el error es del texto de debajo, no del selector.
+                      aria-invalid={isKnownUnit ? undefined : false}
+                    >
+                      {UNIT_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                      <option value={OTHER_UNIT}>Otra unidad...</option>
+                    </Select>
+                  </FormControl>
+                  {!isKnownUnit ? (
+                    <Input
+                      aria-label="Otra unidad"
+                      placeholder="Escribe la unidad"
+                      value={field.value}
+                      onChange={(event) => field.onChange(event.target.value)}
+                      onBlur={field.onBlur}
+                      maxLength={L.unit}
+                      aria-invalid={fieldState.error ? true : undefined}
+                      className="mt-1"
+                    />
+                  ) : null}
+                  <FormDescription>Tipo de unidad de medida del producto</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )
+            }}
+          />
+          <TextFormField name="name" label="Nombre" required max={L.name} className="md:col-span-2" />
+          <TextFormField name="brand" label="Marca" required max={L.brand} className="md:col-span-2" />
 
-          {/* Tire dimensions inline in Identidad for TIRE mode */}
+          {/* Medidas del neumático dentro de Identidad */}
           {mode === 'TIRE' ? (
             <div className="md:col-span-2">
-              <MaterialTypeFields
-                value={value as TireMaterialFormState}
-                onChange={(patch) => onChange(patch as Partial<MaterialFormState>)}
-              />
+              <MaterialTypeFields />
             </div>
           ) : null}
 
-          {typeof initialStock === 'string' ? (
-            <Field label="Stock inicial" className="md:col-span-2">
-              <Input
-                inputMode="decimal"
-                min="0"
-                value={initialStock}
-                onChange={(event) => onInitialStockChange?.(event.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Si informas una cantidad distinta de 0, se aplicará un ajuste automático al crear.
-              </p>
-            </Field>
+          {showInitialStock ? (
+            <NumberFormField
+              name="initialStock"
+              label="Stock inicial"
+              description="Si informas una cantidad distinta de 0, se aplicará un ajuste automático al crear."
+              className="md:col-span-2"
+            />
           ) : null}
         </div>
       </section>
 
-      {/* Clasificacion */}
+      {/* Clasificación */}
       <section className="space-y-3 rounded-surface border bg-card p-3">
         <div className="flex items-center gap-2">
           <FolderOpen className="h-4 w-4 text-muted-foreground" />
@@ -149,39 +151,61 @@ export function MaterialFormFields({
         </div>
 
         <div className="grid gap-3 md:grid-cols-2">
-          <Field label="Categoría">
-            <Select
-              value={value.categoryId}
-              onChange={(event) =>
-                onChange({
-                  categoryId: event.target.value,
-                  subcategoryId:
-                    event.target.value && event.target.value === value.categoryId ? value.subcategoryId : '',
-                })
-              }
-            >
-              <option value="">Sin categoría</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Subcategoría">
-            <Select
-              value={value.subcategoryId}
-              onChange={(event) => onChange({ subcategoryId: event.target.value })}
-              disabled={!value.categoryId}
-            >
-              <option value="">Sin subcategoría</option>
-              {scopedSubcategories.map((subcategory) => (
-                <option key={subcategory.id} value={subcategory.id}>
-                  {subcategory.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <FormField
+            name="categoryId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Categoría</FormLabel>
+                <FormControl>
+                  <Select
+                    name={field.name}
+                    ref={field.ref}
+                    value={field.value}
+                    onChange={(event) => {
+                      field.onChange(event.target.value)
+                      // La subcategoría pertenece a su categoría: al cambiarla se reinicia.
+                      setValue('subcategoryId', '', { shouldDirty: true })
+                    }}
+                    onBlur={field.onBlur}
+                  >
+                    <option value="">Sin categoría</option>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            name="subcategoryId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Subcategoría</FormLabel>
+                <FormControl>
+                  <Select
+                    name={field.name}
+                    ref={field.ref}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    disabled={!categoryId}
+                  >
+                    <option value="">Sin subcategoría</option>
+                    {scopedSubcategories.map((subcategory) => (
+                      <option key={subcategory.id} value={subcategory.id}>
+                        {subcategory.name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
         </div>
       </section>
 
@@ -193,106 +217,67 @@ export function MaterialFormFields({
         </div>
 
         <div className="grid gap-3 md:grid-cols-2">
-          <Field label="Ubicación" helperText="Ej: Estantería A3, Almacén B">
-            <Input value={value.location} onChange={(event) => onChange({ location: event.target.value })} />
-          </Field>
-          <Field label="Descripción" className="md:col-span-2">
-            <textarea
-              value={value.description}
-              onChange={(event) => onChange({ description: event.target.value })}
-              rows={3}
-              className="min-h-20 w-full rounded-control border border-input bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:text-sm"
-            />
-          </Field>
+          <TextFormField
+            name="location"
+            label="Ubicación"
+            max={L.location}
+            description="Ej: Estantería A3, Almacén B"
+          />
+          <TextFormField
+            name="description"
+            label="Descripción"
+            multiline
+            rows={3}
+            max={L.description}
+            className="md:col-span-2"
+          />
         </div>
       </section>
 
-      {/* Pricing */}
+      {/* Precios y stock */}
       <section className="space-y-3 rounded-surface border bg-card p-3">
         <div className="flex items-center gap-2">
           <Tag className="h-4 w-4 text-muted-foreground" />
           <div>
-            <h3 className="text-sm font-semibold">Pricing y stock</h3>
+            <h3 className="text-sm font-semibold">Precios y stock</h3>
             <p className="text-xs text-muted-foreground">
-              Los overrides anulan la configuración global y por categoría.
+              Los valores propios anulan la configuración global y por categoría.
             </p>
           </div>
         </div>
 
         <div className="grid gap-3 md:grid-cols-3">
-          <Field
+          <NumberFormField
+            name="salePriceBase"
             label="Precio base venta"
-            helperText="Precio manual; si se deja vacío se calcula con coste + margen"
-          >
-            <Input
-              inputMode="decimal"
-              value={value.salePriceBase}
-              onChange={(event) => onChange({ salePriceBase: event.target.value })}
-            />
-          </Field>
-          <Field label="Margen % override" helperText="Anula el margen configurado en la categoría">
-            <Input
-              inputMode="decimal"
-              value={value.marginOverridePercent}
-              onChange={(event) => onChange({ marginOverridePercent: event.target.value })}
-            />
-          </Field>
-          <Field label="IVA % override" helperText="Anula el IVA de la categoría (defecto 21%)">
-            <Input
-              inputMode="decimal"
-              value={value.taxOverridePercent}
-              onChange={(event) => onChange({ taxOverridePercent: event.target.value })}
-            />
-          </Field>
-          <Field label="Descuento % override">
-            <Input
-              inputMode="decimal"
-              value={value.discountOverridePercent}
-              onChange={(event) => onChange({ discountOverridePercent: event.target.value })}
-            />
-          </Field>
-          <Field label="Descuento € fijo">
-            <Input
-              inputMode="decimal"
-              value={value.discountOverrideAmount}
-              onChange={(event) => onChange({ discountOverrideAmount: event.target.value })}
-            />
-          </Field>
-          <Field label="Stock mínimo override" helperText="Anula el mínimo global/categoría">
-            <Input
-              inputMode="decimal"
-              value={value.minStockOverride}
-              onChange={(event) => onChange({ minStockOverride: event.target.value })}
-            />
-          </Field>
+            description="Precio manual; si se deja vacío se calcula con coste + margen"
+          />
+          <NumberFormField
+            name="marginOverridePercent"
+            label="Margen % propio"
+            description="Anula el margen configurado en la categoría"
+          />
+          <NumberFormField
+            name="taxOverridePercent"
+            label="IVA % propio"
+            max={100}
+            description="Anula el IVA de la categoría (defecto 21%)"
+          />
+          <NumberFormField name="discountOverridePercent" label="Descuento % propio" max={100} />
+          <NumberFormField name="discountOverrideAmount" label="Descuento € fijo" />
+          <NumberFormField
+            name="minStockOverride"
+            label="Stock mínimo propio"
+            description="Anula el mínimo global/categoría"
+          />
         </div>
 
         {previewSalePrice !== null ? (
-          <p className="text-xs font-medium text-emerald-700">
-            Preview PVP ≈ {formatCurrency(previewSalePrice)} (sin IVA aplicado)
+          <p className="text-xs font-medium text-success">
+            PVP previsto ≈ {formatCurrency(previewSalePrice)} (sin IVA aplicado)
           </p>
         ) : null}
       </section>
-    </div>
-  )
-}
-
-function Field({
-  label,
-  helperText,
-  className,
-  children,
-}: {
-  label: string
-  helperText?: string
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <div className={className ? `space-y-1 ${className}` : 'space-y-1'}>
-      <label className="text-[13px] font-medium">{label}</label>
-      {children}
-      {helperText ? <p className="text-xs text-muted-foreground">{helperText}</p> : null}
     </div>
   )
 }

@@ -48,7 +48,7 @@ export function DayPlanner({
   drafts = [],
   onPick,
   onPickDay,
-  dayOnly = false,
+  dayPicked = false,
   onSplit,
   className,
 }: {
@@ -60,10 +60,10 @@ export function DayPlanner({
   excludeSlotIds?: string[]
   drafts?: PlannerDraft[]
   onPick?: (pick: PlannerPick) => void
-  /** La visita es de solo día (sin hora): no se elige hueco, se elige el día. */
-  dayOnly?: boolean
-  /** Elegir el día que se está viendo (solo con `dayOnly`). */
+  /** Elegir el día que se está viendo, sin hora (visita de solo día, D-362). */
   onPickDay?: (date: string) => void
+  /** La visita ya es de solo día (sin hora) en `date`. */
+  dayPicked?: boolean
   /** La visita no cabe en una jornada: ofrecer dividirla. */
   onSplit?: (maxMinutes: number) => void
   className?: string
@@ -179,36 +179,33 @@ export function DayPlanner({
       {plan ? <LoadSummary plan={plan} /> : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        {dayOnly ? (
-          onPickDay ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              disabled={date === viewDate}
-              onClick={() => onPickDay(viewDate)}
-            >
-              <CalendarCheck className="h-3.5 w-3.5" />
-              {date === viewDate ? 'Día elegido' : 'Elegir este día'}
-            </Button>
-          ) : null
-        ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          disabled={findFirst.isPending}
+          onClick={() => findFirst.mutate()}
+        >
+          <Search className="h-3.5 w-3.5" />
+          {findFirst.isPending ? 'Buscando…' : 'Buscar primer hueco'}
+        </Button>
+        {onPickDay ? (
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
             className="gap-1.5"
-            disabled={findFirst.isPending}
-            onClick={() => findFirst.mutate()}
+            disabled={dayPicked && date === viewDate}
+            onClick={() => onPickDay(viewDate)}
           >
-            <Search className="h-3.5 w-3.5" />
-            {findFirst.isPending ? 'Buscando…' : 'Buscar primer hueco'}
+            <CalendarCheck className="h-3.5 w-3.5" />
+            {dayPicked && date === viewDate ? 'Día elegido, sin hora' : 'Solo este día (sin hora)'}
           </Button>
-        )}
+        ) : null}
         <span className="text-xs text-muted-foreground">
           Para {formatDurationShort(durationMinutes)}
-          {dayOnly ? ' sin hora' : requiresBay ? ' con elevador' : ''}
+          {requiresBay ? ' con elevador' : ''}
         </span>
       </div>
       {searchMessage ? <p className="text-xs text-muted-foreground">{searchMessage}</p> : null}

@@ -14,10 +14,8 @@ export type VisitDraft = {
   requiresBay: boolean
   /** YYYY-MM-DD (vacío = sin fecha). */
   date: string
-  /** HH:mm (vacío = sin hora). Con `dayOnly` siempre vacío. */
+  /** HH:mm. Vacío con `date` = visita de solo día (se manda como `scheduledDate`, D-362). */
   time: string
-  /** Cita de solo día: lleva `date` pero no hora (se manda como `scheduledDate`). */
-  dayOnly?: boolean
   mechanicId: string | null
   bayId: string | null
   status?: WorkSlotStatus
@@ -25,6 +23,9 @@ export type VisitDraft = {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
+
+/** Límite del nombre de una visita (`WorkSlotInputDto.label`, D-363). */
+export const VISIT_LABEL_MAX = 200
 
 export function newVisitKey() {
   return `visit-${Date.now()}-${Math.random().toString(16).slice(2)}`
@@ -56,7 +57,7 @@ export function newVisit(partial: Partial<VisitDraft> = {}): VisitDraft {
 }
 
 export function visitFromSlot(slot: WorkSlot): VisitDraft {
-  const dayOnlyParts = isDayOnly(slot) && slot.scheduledDate ? { date: slot.scheduledDate, time: '', dayOnly: true } : null
+  const dayOnlyParts = isDayOnly(slot) && slot.scheduledDate ? { date: slot.scheduledDate, time: '' } : null
   return {
     key: slot.id,
     id: slot.id,
@@ -78,18 +79,23 @@ export function isVisitLocked(visit: Pick<VisitDraft, 'status'>) {
 }
 
 /** Visita con día y hora (la única que se comprueba contra la agenda). */
-export function isVisitDated(visit: Pick<VisitDraft, 'date' | 'time' | 'dayOnly'>) {
-  return !visit.dayOnly && Boolean(visit.date && visit.time)
+export function isVisitDated(visit: Pick<VisitDraft, 'date' | 'time'>) {
+  return Boolean(visit.date && visit.time)
 }
 
-/** Visita con día de solo día. */
-export function isVisitDayOnly(visit: Pick<VisitDraft, 'date' | 'dayOnly'>) {
-  return Boolean(visit.dayOnly && visit.date)
+/** Visita de solo día: tiene fecha y no tiene hora (no hay interruptor, D-362). */
+export function isVisitDayOnly(visit: Pick<VisitDraft, 'date' | 'time'>) {
+  return Boolean(visit.date && !visit.time)
 }
 
 /** Visita colocada en la agenda: con hora o solo con día. */
-export function isVisitPlaced(visit: Pick<VisitDraft, 'date' | 'time' | 'dayOnly'>) {
-  return isVisitDated(visit) || isVisitDayOnly(visit)
+export function isVisitPlaced(visit: Pick<VisitDraft, 'date' | 'time'>) {
+  return Boolean(visit.date)
+}
+
+/** Cambios al borrar la hora: queda de solo día y sin elevador asignado (la necesidad de elevador se conserva para cuando tenga hora). */
+export function clearVisitTime(): Pick<VisitDraft, 'time' | 'bayId'> {
+  return { time: '', bayId: null }
 }
 
 /** Instante ISO (UTC) de la fecha y hora locales de la visita. */
@@ -122,12 +128,10 @@ export function validateVisits(visits: VisitDraft[], options: { requireDated?: b
   const errors: Record<string, string> = {}
   for (const visit of visits) {
     if (visit.durationMinutes < 5) errors[visit.key] = 'La duración mínima es de 5 minutos.'
-    else if (visit.dayOnly && !visit.date) errors[visit.key] = 'Elige el día de la cita sin hora.'
-    else if (!visit.dayOnly && visit.date && !visit.time) errors[visit.key] = 'Elige la hora o pulsa un hueco libre en la agenda del día.'
-    else if (!visit.dayOnly && !visit.date && visit.time) errors[visit.key] = 'Falta la fecha.'
+    else if (!visit.date && visit.time) errors[visit.key] = 'Falta la fecha.'
   }
   if (options.requireDated && visits.length > 0 && !visits.some((visit) => isVisitPlaced(visit) || isVisitLocked(visit))) {
-    errors[visits[0].key] = errors[visits[0].key] ?? 'Indica el día y la hora de la primera visita (o márcala «Sin hora» y elige solo el día).'
+    errors[visits[0].key] = errors[visits[0].key] ?? 'Indica al menos el día de la primera visita (la hora es opcional).'
   }
   return errors
 }
@@ -137,19 +141,20 @@ export function splitVisit(visit: VisitDraft, maxMinutes: number): VisitDraft[] 
   const parts = Math.max(2, Math.ceil(visit.durationMinutes / Math.max(30, maxMinutes)))
   const base = Math.floor(visit.durationMinutes / parts / 5) * 5
   const label = visit.label.trim() || 'Trabajo'
-  return Array.from({ length: parts }, (_, index) =>
-    newVisit({
+  return Array.from({ length: parts }, (_, index) => {
+    const suffix = ` (${index + 1}/${parts})`
+    const room = VISIT_LABEL_MAX - suffix.length
+    return newVisit({
       ...visit,
       key: index === 0 ? visit.key : newVisitKey(),
       id: index === 0 ? visit.id : undefined,
-      label: `${label} (${index + 1}/${parts})`,
+      label: `${label.length > room ? `${label.slice(0, room - 1)}…` : label}${suffix}`,
       durationMinutes: index === parts - 1 ? visit.durationMinutes - base * (parts - 1) : base,
       durationTouched: true,
       date: index === 0 ? visit.date : '',
       time: index === 0 ? visit.time : '',
-      dayOnly: index === 0 ? visit.dayOnly : false,
-    }),
-  )
+    })
+  })
 }
 
 /** "jue 13 nov · 10:00–12:00", "jue 13 nov · sin hora" o "Sin fecha". */

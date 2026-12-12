@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { DurationInput } from '@/shared/ui/duration-input'
+import { CharCount } from '@/shared/ui/char-count'
 import { queryKeys } from '@/shared/api/query-keys'
 import { getServiceTemplatesRequest } from '@/features/serviceTemplates/api/service-templates-api'
 import { calculateTemplateEstimatedMinutes } from '@/features/serviceTemplates/lib/template-calculations'
@@ -20,6 +21,9 @@ import {
   validatePlannedServices,
 } from '@/features/workOrderServices/lib/planned-services'
 import type { PlannedServiceDraft } from '@/features/workOrderServices/lib/planned-services'
+
+/** Límite del nombre del servicio (`name @MaxLength(200)` en cita y OT). */
+const SERVICE_NAME_MAX = 200
 
 /** Mismo estilo que "+ Nueva etiqueta". */
 const DASHED_CHIP_CLASS =
@@ -162,6 +166,7 @@ export function PlannedServicesEditor({
           const durationError = showValidationErrors ? validationErrors[row.rowId]?.duration : undefined
           const nameId = `${formId}-service-${row.rowId}-name`
           const errorId = `${formId}-service-${row.rowId}-error`
+          const countId = `${formId}-service-${row.rowId}-count`
           const descriptionId = `${formId}-service-${row.rowId}-description`
           const job = estimateFor(row)
           const totalMinutes =
@@ -174,11 +179,12 @@ export function PlannedServicesEditor({
                 <Input
                   id={nameId}
                   value={row.name}
+                  maxLength={SERVICE_NAME_MAX}
                   onChange={(event) => handleNameChange(row.rowId, event.target.value)}
                   placeholder="Ej. Revisión pre ITV / Sustituir pastillas delanteras"
                   aria-label={`Servicio ${index + 1}`}
                   aria-invalid={Boolean(nameError) || undefined}
-                  aria-describedby={nameError || durationError ? errorId : undefined}
+                  aria-describedby={[nameError || durationError ? errorId : null, countId].filter(Boolean).join(' ')}
                   className="h-10 min-w-0 flex-1 basis-full sm:basis-0 lg:h-10"
                 />
                 <div className="ml-auto flex items-center gap-1 sm:ml-0">
@@ -204,11 +210,14 @@ export function PlannedServicesEditor({
                 </div>
               </div>
 
-              {nameError || durationError ? (
-                <p id={errorId} className="mt-1.5 text-xs text-destructive">
-                  {[nameError, durationError].filter(Boolean).join(' ')}
-                </p>
-              ) : null}
+              <div className="mt-1 flex items-start gap-2">
+                {nameError || durationError ? (
+                  <p id={errorId} className="min-w-0 flex-1 text-xs text-destructive">
+                    {[nameError, durationError].filter(Boolean).join(' ')}
+                  </p>
+                ) : null}
+                <CharCount id={countId} value={row.name} max={SERVICE_NAME_MAX} className="ml-auto" />
+              </div>
 
               {matchedTemplate || job || !showDescription(row) ? (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">

@@ -29,7 +29,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0060 | 2026-12-12 | F4 | E-07 | refactor | P2 | Formularios lote 2: compras, inventario y plantillas | borrador | `F4-lanzamiento/E-07-errores-produccion/T-0060-formularios-lote-2/` |
 | T-0059 | 2026-12-12 | F4 | E-07 | refactor | P2 | Formularios lote 1: taller diario | borrador | `F4-lanzamiento/E-07-errores-produccion/T-0059-formularios-lote-1/` |
 | T-0058 | 2026-12-12 | F4 | E-07 | refactor | P1 | Base de formularios RHF + zod, FormField y errores del servidor por campo (pilotos) | preparado | `F4-lanzamiento/E-07-errores-produccion/T-0058-base-formularios/` |
-| T-0057 | 2026-12-12 | F4 | E-07 | bug | P1 | Citas: hora vacía = sin hora, límites de texto y error «slots.0.label» | preparado | `F4-lanzamiento/E-07-errores-produccion/T-0057-citas-sin-hora-limites/` |
+| T-0057 | 2026-12-12 | F4 | E-07 | bug | P1 | Citas: hora vacía = sin hora, límites de texto y error «slots.0.label» | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0057-citas-sin-hora-limites/` |
 | T-0056 | 2026-12-12 | F4 | E-07 | bug | P1 | Sesión caducada → volver al login automáticamente | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0056-sesion-caducada-login/` |
 | T-0055 | 2026-12-12 | F2 | E-06 | ui | P1 | Vista «Trabajo» de la OT (plana con un servicio, agrupada con General) y totales | hecho | `F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/` |
 | T-0054 | 2026-12-10 | F2 | E-06 | feature | P1 | Servicio principal por defecto, líneas «General de la OT» y M.O. sin nombre (backend) | hecho | `F2-ui/E-06-detalle-ot/T-0054-servicio-principal/` |

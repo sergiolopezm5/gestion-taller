@@ -22,7 +22,7 @@ import { WorkSlotWaitingReason } from '@prisma/client';
 export class WorkSlotInputDto {
   @IsString()
   @MinLength(1)
-  @MaxLength(120)
+  @MaxLength(200)
   label!: string;
 
   @Type(() => Number)
@@ -97,7 +97,7 @@ export class UpdateWorkSlotDto {
   @IsOptional()
   @IsString()
   @MinLength(1)
-  @MaxLength(120)
+  @MaxLength(200)
   label?: string;
 
   @IsOptional()

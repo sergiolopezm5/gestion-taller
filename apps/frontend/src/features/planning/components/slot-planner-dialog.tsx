@@ -144,7 +144,7 @@ function SlotPlannerForm({ target, title, onDone }: { target: SlotPlannerTarget;
       <DialogHeader>
         <DialogTitle className="break-words">{title ?? (editing ? `${verb} «${editing.label}»` : 'Planificar visita')}</DialogTitle>
         <DialogDescription>
-          Elige un hueco libre en la agenda del día (o pon día y hora a mano). Si no se sabe aún, déjala sin fecha.
+          Elige un hueco libre en la agenda del día o pon día y hora a mano; sin hora queda para ese día. Si no se sabe aún, déjala sin fecha.
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-3 p-4">
@@ -181,7 +181,7 @@ function SlotPlannerForm({ target, title, onDone }: { target: SlotPlannerTarget;
         <Button type="button" variant="outline" disabled={busy} onClick={() => void save({ unscheduled: true })}>
           Dejar sin fecha
         </Button>
-        <Button type="button" disabled={busy || !visit.date || (!visit.time && !visit.dayOnly)} onClick={() => void save()}>
+        <Button type="button" disabled={busy || !visit.date} onClick={() => void save()}>
           {busy ? 'Guardando…' : 'Guardar'}
         </Button>
       </DialogFooter>

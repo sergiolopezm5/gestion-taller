@@ -8,16 +8,20 @@ import { DayPlanner, type PlannerDraft } from '@/features/planning/components/da
 import { useCapacityResources } from '@/features/planning/hooks/use-planning'
 import { WORK_SLOT_STATUS_LABELS } from '@/features/planning/model/labels'
 import {
+  clearVisitTime,
   isVisitDated,
+  isVisitDayOnly,
   isVisitLocked,
   isVisitPlaced,
   newVisit,
   splitVisit,
+  VISIT_LABEL_MAX,
   visitStartIso,
   type VisitDraft,
 } from '@/features/planning/lib/visits'
 import type { PlacementConflict } from '@/features/planning/model/types'
 import { DurationInput } from '@/shared/ui/duration-input'
+import { TimeInput } from '@/shared/ui/time-input'
 import { formatDurationShort } from '@/shared/lib/date-time'
 import { cn } from '@/lib/utils'
 
@@ -134,10 +138,10 @@ export function VisitsEditor({
       mechanicId={usesMechanics ? active.mechanicId : null}
       excludeSlotIds={excludeSlotIds}
       drafts={drafts}
-      dayOnly={Boolean(active.dayOnly)}
-      onPickDay={active.dayOnly && !isVisitLocked(active) ? (date) => update(active.key, { date }) : undefined}
+      onPickDay={isVisitLocked(active) ? undefined : (date) => update(active.key, { date, ...clearVisitTime() })}
+      dayPicked={isVisitDayOnly(active)}
       onPick={
-        isVisitLocked(active) || active.dayOnly
+        isVisitLocked(active)
           ? undefined
           : (pick) =>
               update(active.key, {
@@ -161,7 +165,7 @@ export function VisitsEditor({
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {description ??
-              'Elige día y hora o pulsa un hueco libre de la agenda; si el cliente no sabe la hora, marca «Sin hora» y elige solo el día. Si el trabajo necesita más de un día, añade otra visita; puedes dejarla sin fecha y organizarla cuando se sepa.'}
+              'Elige día y hora o pulsa un hueco libre de la agenda; si el cliente no sabe la hora, pon solo el día. Si el trabajo necesita más de un día, añade otra visita; puedes dejarla sin fecha y organizarla cuando se sepa.'}
           </p>
         </div>
         {showSummary && servicesMinutes ? (
@@ -206,7 +210,7 @@ export function VisitsEditor({
                     <Input
                       id={`${id}-label`}
                       value={visit.label}
-                      maxLength={120}
+                      maxLength={VISIT_LABEL_MAX}
                       disabled={locked}
                       placeholder={index === 0 ? firstLabelPlaceholder : 'Reparación, diagnosis…'}
                       aria-label={`Nombre de la visita ${index + 1}`}
@@ -217,7 +221,7 @@ export function VisitsEditor({
                       <span className="shrink-0 rounded-full border border-dashed border-warning/60 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
                         Sin fecha
                       </span>
-                    ) : visit.dayOnly && !locked ? (
+                    ) : isVisitDayOnly(visit) && !locked ? (
                       <span className="shrink-0 rounded-full border border-dashed border-primary/60 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                         Sin hora
                       </span>
@@ -255,18 +259,16 @@ export function VisitsEditor({
                       onChange={(event) => update(visit.key, { date: event.target.value })}
                       className="h-9 w-[9.75rem] lg:h-9"
                     />
-                    {visit.dayOnly ? null : (
-                      <Input
-                        id={`${id}-time`}
-                        type="time"
-                        step={900}
-                        value={visit.time}
-                        disabled={locked}
-                        aria-label={`Hora de la visita ${index + 1}`}
-                        onChange={(event) => update(visit.key, { time: event.target.value })}
-                        className="h-9 w-[6.75rem] lg:h-9"
-                      />
-                    )}
+                    <TimeInput
+                      id={`${id}-time`}
+                      step={900}
+                      value={visit.time}
+                      disabled={locked}
+                      label={`Hora de la visita ${index + 1}`}
+                      // Sin hora = visita de solo día: sin elevador asignado (D-362).
+                      onChange={(time) => update(visit.key, time ? { time } : clearVisitTime())}
+                      inputClassName="h-9 w-[6.75rem] lg:h-9"
+                    />
                     <DurationInput
                       variant="inline"
                       dense
@@ -293,20 +295,9 @@ export function VisitsEditor({
                     ) : null}
                     <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Switch
-                        checked={Boolean(visit.dayOnly)}
-                        disabled={locked}
-                        onCheckedChange={(dayOnly) =>
-                          // Sin hora no lleva elevador asignado (la necesidad de elevador se conserva para cuando tenga hora).
-                          update(visit.key, dayOnly ? { dayOnly: true, time: '', bayId: null } : { dayOnly: false })
-                        }
-                        aria-label={`La visita ${index + 1} no tiene hora`}
-                      />
-                      Sin hora
-                    </label>
-                    <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Switch
                         checked={visit.requiresBay}
-                        disabled={locked || Boolean(visit.dayOnly)}
+                        // El elevador solo se pide si hay hora (D-362).
+                        disabled={locked || !visit.time}
                         onCheckedChange={(requiresBay) => update(visit.key, { requiresBay })}
                         aria-label={`La visita ${index + 1} necesita elevador`}
                       />
@@ -316,7 +307,7 @@ export function VisitsEditor({
                       <button
                         type="button"
                         className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                        onClick={() => update(visit.key, { date: '', time: '', dayOnly: false })}
+                        onClick={() => update(visit.key, { date: '', ...clearVisitTime() })}
                       >
                         Dejar sin fecha
                       </button>
@@ -326,9 +317,9 @@ export function VisitsEditor({
                   <div className="space-y-0.5 text-xs sm:pl-8">
                     {locked ? (
                       <p className="font-medium text-muted-foreground">Ya empezada: no se puede reprogramar.</p>
-                    ) : visit.dayOnly ? (
+                    ) : isVisitDayOnly(visit) ? (
                       <p className="text-muted-foreground">
-                        Sin hora: cuenta en la carga del día. Podrás darle hora arrastrándola en la agenda o desde su ficha.
+                        Sin hora: cuenta en la carga del día. Podrás darle hora aquí, arrastrándola en la agenda o desde su ficha.
                       </p>
                     ) : !visit.date && !visit.time ? (
                       <p className="text-muted-foreground">Sin fecha: quedará en “Por organizar” hasta que la coloques.</p>

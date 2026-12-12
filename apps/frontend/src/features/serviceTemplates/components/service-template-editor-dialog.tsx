@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
+import { Form, TextFormField } from '@/components/ui/form'
 import {
   createServiceTemplateLaborRequest,
   createServiceTemplatePartRequest,
@@ -23,8 +24,19 @@ import type {
   UpdateServiceTemplateLaborDto,
   UpdateServiceTemplatePartDto,
 } from '@/features/serviceTemplates/model/types'
+import {
+  serviceTemplateBaseDefaults,
+  serviceTemplateBasePayload,
+  serviceTemplateBaseSchema,
+  type ServiceTemplateBaseValues,
+} from '@/features/serviceTemplates/model/service-template-form-schema'
+import { SERVICE_TEMPLATE_LIMITS as L } from '@/features/serviceTemplates/model/limits'
+import { getErrorMessage } from '@/shared/api/http-client'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
+import { useDirtyRows } from '@/shared/forms/use-dirty-rows'
 import { FormModal } from '@/shared/ui/form-modal'
 import { LoadingState } from '@/shared/ui/states'
 
@@ -53,8 +65,14 @@ function ServiceTemplateEditorDialogContent({
   template: ServiceTemplate | null
 }) {
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(template?.id ?? null)
-  const [name, setName] = useState(template?.name ?? '')
-  const [description, setDescription] = useState(template?.description ?? '')
+  const [actionError, setActionError] = useState<string>()
+  const { hasDirtyRows, report } = useDirtyRows()
+  const form = useForm<ServiceTemplateBaseValues>({
+    resolver: zodResolver(serviceTemplateBaseSchema),
+    mode: 'onTouched',
+    shouldFocusError: false,
+    defaultValues: serviceTemplateBaseDefaults(template),
+  })
 
   const isCreateMode = !activeTemplateId
 
@@ -65,21 +83,10 @@ function ServiceTemplateEditorDialogContent({
   })
 
   const saveBaseMutation = useMutation({
-    mutationFn: async () => {
-      if (!activeTemplateId) {
-        const created = await createServiceTemplateRequest({
-          name: name.trim(),
-          description: description.trim() || null,
-        })
-        return created
-      }
-
-      const updated = await updateServiceTemplateRequest(activeTemplateId, {
-        name: name.trim(),
-        description: description.trim() || null,
-      })
-      return updated
-    },
+    mutationFn: (values: ServiceTemplateBaseValues) =>
+      activeTemplateId
+        ? updateServiceTemplateRequest(activeTemplateId, serviceTemplateBasePayload(values))
+        : createServiceTemplateRequest(serviceTemplateBasePayload(values)),
     onSuccess: async (saved) => {
       const created = !activeTemplateId
       setActiveTemplateId(saved.id)
@@ -93,50 +100,40 @@ function ServiceTemplateEditorDialogContent({
     },
   })
 
+  const refreshDetail = () => queryClient.invalidateQueries({ queryKey: queryKeys.serviceTemplateDetail(activeTemplateId!) })
+
   const createLaborMutation = useMutation({
     mutationFn: (payload: CreateServiceTemplateLaborDto) =>
       createServiceTemplateLaborRequest(activeTemplateId!, payload),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.serviceTemplateDetail(activeTemplateId!) })
-    },
+    onSuccess: refreshDetail,
   })
 
   const updateLaborMutation = useMutation({
     mutationFn: ({ laborId, payload }: { laborId: string; payload: UpdateServiceTemplateLaborDto }) =>
       updateServiceTemplateLaborRequest(activeTemplateId!, laborId, payload),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.serviceTemplateDetail(activeTemplateId!) })
-    },
+    onSuccess: refreshDetail,
   })
 
   const deleteLaborMutation = useMutation({
     mutationFn: (laborId: string) => deleteServiceTemplateLaborRequest(activeTemplateId!, laborId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.serviceTemplateDetail(activeTemplateId!) })
-    },
+    onSuccess: refreshDetail,
   })
 
   const createPartMutation = useMutation({
     mutationFn: (payload: CreateServiceTemplatePartDto) =>
       createServiceTemplatePartRequest(activeTemplateId!, payload),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.serviceTemplateDetail(activeTemplateId!) })
-    },
+    onSuccess: refreshDetail,
   })
 
   const updatePartMutation = useMutation({
     mutationFn: ({ partId, payload }: { partId: string; payload: UpdateServiceTemplatePartDto }) =>
       updateServiceTemplatePartRequest(activeTemplateId!, partId, payload),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.serviceTemplateDetail(activeTemplateId!) })
-    },
+    onSuccess: refreshDetail,
   })
 
   const deletePartMutation = useMutation({
     mutationFn: (partId: string) => deleteServiceTemplatePartRequest(activeTemplateId!, partId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.serviceTemplateDetail(activeTemplateId!) })
-    },
+    onSuccess: refreshDetail,
   })
 
   const currentTemplate = useMemo(() => {
@@ -147,6 +144,27 @@ function ServiceTemplateEditorDialogContent({
 
   const nestedDisabled = !activeTemplateId
 
+  /** Limpia el aviso y lanza la acción: los errores de campo los gestiona quien llama y el resto va al aviso. */
+  function start<T>(action: () => Promise<T>) {
+    setActionError(undefined)
+    return action()
+  }
+
+  function removeWith(action: () => Promise<unknown>) {
+    setActionError(undefined)
+    action().catch((error) => setActionError(getErrorMessage(error)))
+  }
+
+  async function saveBase(values: ServiceTemplateBaseValues) {
+    setActionError(undefined)
+    try {
+      const saved = await saveBaseMutation.mutateAsync(values)
+      form.reset({ name: saved.name, description: saved.description ?? '' })
+    } catch (error) {
+      setActionError(applyServerErrors(form, error))
+    }
+  }
+
   return (
     <FormModal
       open={open}
@@ -156,45 +174,22 @@ function ServiceTemplateEditorDialogContent({
       formId="service-template-editor-form"
       submitLabel={isCreateMode ? 'Crear plantilla' : 'Guardar datos base'}
       isSubmitting={saveBaseMutation.isPending}
-      submitDisabled={!name.trim()}
-      errorMessage={
-        saveBaseMutation.error?.message ||
-        createLaborMutation.error?.message ||
-        updateLaborMutation.error?.message ||
-        deleteLaborMutation.error?.message ||
-        createPartMutation.error?.message ||
-        updatePartMutation.error?.message ||
-        deletePartMutation.error?.message
-      }
+      isDirty={form.formState.isDirty || hasDirtyRows}
+      errorMessage={actionError}
       maxWidthClassName="max-w-5xl"
     >
-      <form
-        id="service-template-editor-form"
-        className="space-y-5"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!name.trim()) return
-          saveBaseMutation.mutate()
-        }}
-      >
-        <div className="grid gap-4 rounded-xl border p-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="service-template-name">Nombre</Label>
-            <Input
-              id="service-template-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="service-template-description">Descripción</Label>
-            <Input
-              id="service-template-description"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </div>
-        </div>
+      <div className="space-y-5">
+        <Form {...form}>
+          <form
+            id="service-template-editor-form"
+            noValidate
+            className="grid items-start gap-4 rounded-xl border p-4 md:grid-cols-2"
+            onSubmit={formSubmitHandler(form, saveBase)}
+          >
+            <TextFormField name="name" label="Nombre" max={L.name} required />
+            <TextFormField name="description" label="Descripción" max={L.description} multiline rows={2} />
+          </form>
+        </Form>
 
         {activeTemplateId && detailQuery.isLoading ? <LoadingState label="Cargando plantilla..." /> : null}
 
@@ -208,19 +203,23 @@ function ServiceTemplateEditorDialogContent({
         <ServiceTemplateLaborsEditor
           labors={currentTemplate?.labors ?? []}
           disabled={nestedDisabled}
-          onCreate={(payload) => createLaborMutation.mutate(payload)}
-          onUpdate={(laborId, payload) => updateLaborMutation.mutate({ laborId, payload })}
-          onDelete={(laborId) => deleteLaborMutation.mutate(laborId)}
+          onCreate={(payload) => start(() => createLaborMutation.mutateAsync(payload))}
+          onUpdate={(laborId, payload) => start(() => updateLaborMutation.mutateAsync({ laborId, payload }))}
+          onDelete={(laborId) => removeWith(() => deleteLaborMutation.mutateAsync(laborId))}
+          onError={setActionError}
+          onDirtyChange={report}
         />
 
         <ServiceTemplatePartsEditor
           parts={currentTemplate?.parts ?? []}
           disabled={nestedDisabled}
-          onCreate={(payload) => createPartMutation.mutate(payload)}
-          onUpdate={(partId, payload) => updatePartMutation.mutate({ partId, payload })}
-          onDelete={(partId) => deletePartMutation.mutate(partId)}
+          onCreate={(payload) => start(() => createPartMutation.mutateAsync(payload))}
+          onUpdate={(partId, payload) => start(() => updatePartMutation.mutateAsync({ partId, payload }))}
+          onDelete={(partId) => removeWith(() => deletePartMutation.mutateAsync(partId))}
+          onError={setActionError}
+          onDirtyChange={report}
         />
-      </form>
+      </div>
     </FormModal>
   )
 }

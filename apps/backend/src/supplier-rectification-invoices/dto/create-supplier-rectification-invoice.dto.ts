@@ -6,6 +6,7 @@ import {
   IsString,
   Matches,
   ValidateNested,
+  MaxLength,
 } from 'class-validator';
 
 const DECIMAL_INPUT_REGEX = /^-?\d+(\.\d+)?$/;
@@ -63,6 +64,7 @@ export class CreateSupplierRectificationInvoiceLineDto {
   totalNet?: string;
 
   @IsString()
+  @MaxLength(200)
   nameSnapshot: string;
 }
 
@@ -79,10 +81,12 @@ export class CreateSupplierRectificationInvoiceDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   internalNumber?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   supplierRectificationNumber?: string;
 
   @IsOptional()
@@ -112,6 +116,7 @@ export class CreateSupplierRectificationInvoiceDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string;
 
   @IsOptional()

@@ -1,10 +1,29 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
+import { Form, TextFormField } from '@/components/ui/form'
 import { adjustInventoryRequest } from '@/features/inventory/api/inventory-api'
+import {
+  adjustStockFormSchema,
+  adjustStockPayload,
+  currentStockOf,
+  type AdjustStockFormValues,
+} from '@/features/inventory/model/adjust-stock-form-schema'
+import { INVENTORY_LIMITS } from '@/features/inventory/model/limits'
 import type { InventoryItem } from '@/features/inventory/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
+import { formatDecimal } from '@/shared/lib/format'
+import { NumberFormField } from '@/shared/ui/number-form-field'
 
+/**
+ * Ajuste de stock: se indica el total nuevo y el delta se calcula contra el stock actual.
+ * Lo usan el catálogo y la ficha del artículo dentro de su `FormModal`.
+ */
 export function AdjustStockForm({
   item,
   formId = 'adjust-stock-form',
@@ -12,101 +31,97 @@ export function AdjustStockForm({
   onSuccess,
   onSubmittingChange,
   onErrorMessageChange,
+  onDirtyChange,
 }: {
   item: InventoryItem
   formId?: string
   hideSubmitButton?: boolean
   onSuccess?: () => void
   onSubmittingChange?: (isSubmitting: boolean) => void
+  /** Error del servidor que no cae en ningún campo (banner del modal); `undefined` lo limpia. */
   onErrorMessageChange?: (message?: string) => void
+  /** Si hay cambios sin guardar, para el «¿Descartar cambios?» del modal. */
+  onDirtyChange?: (isDirty: boolean) => void
 }) {
   const queryClient = useQueryClient()
-  const [quantity, setQuantity] = useState(String(item.quantity))
-  const [note, setNote] = useState('')
+  const current = currentStockOf(item)
+  const [serverMessage, setServerMessage] = useState<string>()
+
+  const schema = useMemo(() => adjustStockFormSchema(current), [current])
+  const form = useForm<AdjustStockFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { total: String(current), note: '' },
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
 
   const mutation = useMutation({
-    mutationFn: () =>
-      adjustInventoryRequest(item.materialId, {
-        delta: Number(quantity) - item.quantity,
-        note: note || undefined,
-      }),
+    mutationFn: (payload: ReturnType<typeof adjustStockPayload>) => adjustInventoryRequest(item.materialId, payload),
     onSuccess: async () => {
-      setQuantity(String(item.quantity))
-      setNote('')
-      await queryClient.invalidateQueries({ queryKey: queryKeys.inventory })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.inventory }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.inventoryLowStock }),
+      ])
       onSuccess?.()
     },
   })
 
-  const numericQuantity = Number(quantity)
-  const delta = numericQuantity - item.quantity
-  const isQuantityInvalid =
-    !Number.isInteger(numericQuantity) || numericQuantity < 0 || delta === 0
-
+  const { isDirty } = form.formState
   useEffect(() => {
     onSubmittingChange?.(mutation.isPending)
   }, [mutation.isPending, onSubmittingChange])
-
   useEffect(() => {
-    onErrorMessageChange?.(mutation.error?.message)
-  }, [mutation.error, onErrorMessageChange])
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
+
+  const showServerMessage = (message?: string) => {
+    setServerMessage(message)
+    onErrorMessageChange?.(message)
+  }
+
+  const submit = formSubmitHandler(form, async (values) => {
+    if (mutation.isPending) return
+    showServerMessage(undefined)
+    try {
+      await mutation.mutateAsync(adjustStockPayload(values, current))
+    } catch (error) {
+      showServerMessage(applyServerErrors(form, error, { delta: 'total' }))
+      void focusFirstError(document.getElementById(formId))
+    }
+  })
 
   return (
-    <form
-      id={formId}
-      className="space-y-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (isQuantityInvalid) return
-        mutation.mutate()
-      }}
-    >
-      <div className="rounded-control border bg-muted/30 p-3 text-sm">
-        <p className="font-medium">{item.material.name}</p>
-        <p className="text-muted-foreground">
-          SKU {item.material.sku} | cantidad actual: {item.quantity}
-        </p>
-      </div>
+    <Form {...form}>
+      <form id={formId} noValidate className="space-y-4" onSubmit={submit}>
+        <div className="rounded-surface border bg-muted/30 p-3 text-sm">
+          <p className="font-medium">{item.material.name}</p>
+          <p className="text-muted-foreground">
+            SKU {item.material.sku} · Stock actual: {formatDecimal(current, 3)} {item.material.unit}
+          </p>
+        </div>
 
-      <div className="space-y-1">
-        <label className="text-[13px] font-medium">Nueva cantidad total</label>
-        <input
-          required
-          type="number"
-          step={1}
-          min={0}
-          value={quantity}
-          onChange={(event) => setQuantity(event.target.value)}
-          placeholder="Ejemplo: 12"
-          className="min-h-11 w-full rounded-control border px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:min-h-[30px] lg:text-sm"
-        />
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-[13px] font-medium">Nota (opcional)</label>
-        <textarea
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
+        <NumberFormField name="total" label="Nuevo total" required />
+        <TextFormField
+          name="note"
+          label="Nota (opcional)"
+          multiline
+          rows={3}
+          max={INVENTORY_LIMITS.adjustNote}
           placeholder="Motivo del ajuste"
-          className="min-h-20 w-full rounded-control border px-3 py-2 text-base focus-visible:outline-none focus-visible:shadow-focus lg:text-sm"
         />
-      </div>
 
-      {isQuantityInvalid ? (
-        <p className="text-sm text-destructive">
-          La cantidad debe ser entera, mayor o igual a 0 y distinta de la actual.
-        </p>
-      ) : null}
+        {!hideSubmitButton ? (
+          <Button type="submit" disabled={mutation.isPending}>
+            {mutation.isPending ? 'Guardando...' : 'Aplicar ajuste'}
+          </Button>
+        ) : null}
 
-      {!hideSubmitButton ? (
-        <Button type="submit" disabled={mutation.isPending || isQuantityInvalid}>
-          {mutation.isPending ? 'Guardando...' : 'Aplicar ajuste'}
-        </Button>
-      ) : null}
-
-      {!hideSubmitButton && mutation.error ? (
-        <p className="text-sm text-destructive">{mutation.error.message}</p>
-      ) : null}
-    </form>
+        {!hideSubmitButton && serverMessage ? (
+          <p role="alert" className="text-sm text-destructive">
+            {serverMessage}
+          </p>
+        ) : null}
+      </form>
+    </Form>
   )
 }

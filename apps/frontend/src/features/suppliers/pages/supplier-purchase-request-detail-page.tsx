@@ -9,6 +9,7 @@ import { formatDateOnly, formatDecimal } from '@/shared/lib/format'
 import { formatVehicleDisplay, formatWorkOrderDisplay } from '@/shared/lib/procurement-display'
 import { useMobileDetailTopbar } from '@/shared/ui/app-shell/mobile-detail-topbar'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 function getLineStatus(ordered: number, received: number, requested: number) {
   if (received >= requested) return { label: 'recibido', className: 'bg-emerald-100 text-emerald-800' }
@@ -41,7 +42,7 @@ export function SupplierPurchaseRequestDetailPage() {
   }
 
   if (detailQuery.error || !detailQuery.data) {
-    return <ErrorState message={detailQuery.error?.message ?? 'No se pudo cargar la solicitud.'} />
+    return <ErrorState message={(detailQuery.error ? getErrorMessage(detailQuery.error) : undefined) ?? 'No se pudo cargar la solicitud.'} />
   }
 
   const request = detailQuery.data

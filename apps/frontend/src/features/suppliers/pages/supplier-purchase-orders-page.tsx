@@ -16,6 +16,7 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useDocumentDeletion } from "@/features/maintenance/hooks/use-document-deletion";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 export function SupplierPurchaseOrdersPage() {
   const queryClient = useQueryClient();
@@ -68,7 +69,7 @@ export function SupplierPurchaseOrdersPage() {
   }
 
   if (purchaseOrdersQuery.error) {
-    return <ErrorState message={purchaseOrdersQuery.error.message} />;
+    return <ErrorState message={getErrorMessage(purchaseOrdersQuery.error)} />;
   }
 
   return (
@@ -105,7 +106,7 @@ export function SupplierPurchaseOrdersPage() {
         />
         {confirmMutation.error ? (
           <p className="text-sm text-destructive">
-            {confirmMutation.error.message}
+            {getErrorMessage(confirmMutation.error)}
           </p>
         ) : null}
       </InventoryTabShell>

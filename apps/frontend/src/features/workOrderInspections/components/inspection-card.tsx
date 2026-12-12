@@ -33,6 +33,7 @@ import {
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 import { cn } from '@/lib/utils'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 export function InspectionCard({
   workOrderId,
@@ -116,11 +117,11 @@ export function InspectionCard({
   }, [activeFilter, inspection.sections])
 
   const errorMessage =
-    updateInspectionMutation.error?.message ||
-    updateItemMutation.error?.message ||
-    resetItemMutation.error?.message ||
-    statusMutation.error?.message ||
-    deleteMutation.error?.message
+    (updateInspectionMutation.error ? getErrorMessage(updateInspectionMutation.error) : undefined) ||
+    (updateItemMutation.error ? getErrorMessage(updateItemMutation.error) : undefined) ||
+    (resetItemMutation.error ? getErrorMessage(resetItemMutation.error) : undefined) ||
+    (statusMutation.error ? getErrorMessage(statusMutation.error) : undefined) ||
+    (deleteMutation.error ? getErrorMessage(deleteMutation.error) : undefined)
 
   async function commitInspectionField(
     key: 'note' | 'internalNote',

@@ -13,6 +13,7 @@ import type { Material } from '@/features/materials/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
 import { FormModal } from '@/shared/ui/form-modal'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 export function InventoryLowStockSection({ canWrite }: { canWrite: boolean }) {
   const navigate = useNavigate()
@@ -101,7 +102,7 @@ export function InventoryLowStockSection({ canWrite }: { canWrite: boolean }) {
       </FormModal>
 
       {isLoading ? <LoadingState label="Cargando alertas de stock..." /> : null}
-      {error ? <ErrorState message={error.message} /> : null}
+      {error ? <ErrorState message={getErrorMessage(error)} /> : null}
 
       {!isLoading && !error ? (
         <InventoryTabShell

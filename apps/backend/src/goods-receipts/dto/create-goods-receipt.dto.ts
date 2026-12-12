@@ -6,6 +6,7 @@ import {
   IsString,
   Matches,
   ValidateNested,
+  MaxLength,
 } from 'class-validator';
 
 const DECIMAL_INPUT_REGEX = /^-?\d+(\.\d+)?$/;
@@ -38,14 +39,17 @@ export class CreateGoodsReceiptLineDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   materialName?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   materialBrand?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   materialUnit?: string;
 
   @Transform(({ value }) => transformDecimalInput(value))
@@ -72,13 +76,16 @@ export class CreateGoodsReceiptLineDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   supplierReferenceSnapshot?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   oemReferenceSnapshot?: string;
 
   @IsString()
+  @MaxLength(200)
   nameSnapshot: string;
 
   @IsOptional()
@@ -105,18 +112,22 @@ export class CreateGoodsReceiptDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   internalNumber?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   supplierDeliveryNoteNumber?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   receiptNumber?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string;
 
   @IsOptional()

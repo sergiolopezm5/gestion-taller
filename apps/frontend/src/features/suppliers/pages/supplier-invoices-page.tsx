@@ -18,6 +18,7 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useDocumentDeletion } from "@/features/maintenance/hooks/use-document-deletion";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 export function SupplierInvoicesPage() {
   const queryClient = useQueryClient();
@@ -59,7 +60,7 @@ export function SupplierInvoicesPage() {
   }
 
   if (invoicesQuery.error) {
-    return <ErrorState message={invoicesQuery.error.message} />;
+    return <ErrorState message={getErrorMessage(invoicesQuery.error)} />;
   }
 
   return (
@@ -109,7 +110,7 @@ export function SupplierInvoicesPage() {
         />
         {reconcileMutation.error ? (
           <p className="text-sm text-destructive">
-            {reconcileMutation.error.message}
+            {getErrorMessage(reconcileMutation.error)}
           </p>
         ) : null}
       </InventoryTabShell>

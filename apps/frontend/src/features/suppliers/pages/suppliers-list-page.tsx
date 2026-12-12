@@ -10,6 +10,7 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { FormModal } from "@/shared/ui/form-modal";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 export function SuppliersListPage() {
   const { user } = useAuth();
@@ -17,7 +18,7 @@ export function SuppliersListPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>();
-  const [submitDisabled, setSubmitDisabled] = useState(true);
+  const [isDirty, setIsDirty] = useState(false);
   const { requested: createRequested, clear: clearCreateIntent } =
     useCreateIntent("supplier");
 
@@ -31,7 +32,7 @@ export function SuppliersListPage() {
   }
 
   if (suppliersQuery.error) {
-    return <ErrorState message={suppliersQuery.error.message} />;
+    return <ErrorState message={getErrorMessage(suppliersQuery.error)} />;
   }
 
   return (
@@ -48,6 +49,7 @@ export function SuppliersListPage() {
             clearCreateIntent();
             setErrorMessage(undefined);
             setIsSubmitting(false);
+            setIsDirty(false);
           }
         }}
         title="Nuevo proveedor"
@@ -55,7 +57,7 @@ export function SuppliersListPage() {
         formId="create-supplier-modal-form"
         submitLabel="Crear proveedor"
         isSubmitting={isSubmitting}
-        submitDisabled={submitDisabled}
+        isDirty={isDirty}
         errorMessage={errorMessage}
         onCancel={() => {
           setErrorMessage(undefined);
@@ -74,7 +76,7 @@ export function SuppliersListPage() {
             }}
             onSubmittingChange={setIsSubmitting}
             onErrorMessageChange={setErrorMessage}
-            onSubmitDisabledChange={setSubmitDisabled}
+            onDirtyChange={setIsDirty}
           />
         ) : null}
       </FormModal>

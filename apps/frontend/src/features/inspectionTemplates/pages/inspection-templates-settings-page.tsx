@@ -16,6 +16,7 @@ import { queryKeys } from '@/shared/api/query-keys'
 import { useCreateIntent } from '@/shared/hooks/use-create-intent'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 export function InspectionTemplatesSettingsPage() {
   const { confirm } = useAppAlert()
@@ -99,9 +100,9 @@ export function InspectionTemplatesSettingsPage() {
       </div>
 
       {templatesQuery.isLoading ? <LoadingState label="Cargando plantillas de inspección..." /> : null}
-      {templatesQuery.error ? <ErrorState message={templatesQuery.error.message} /> : null}
-      {archiveMutation.error ? <ErrorState message={archiveMutation.error.message} /> : null}
-      {deleteMutation.error ? <ErrorState message={deleteMutation.error.message} /> : null}
+      {templatesQuery.error ? <ErrorState message={getErrorMessage(templatesQuery.error)} /> : null}
+      {archiveMutation.error ? <ErrorState message={getErrorMessage(archiveMutation.error)} /> : null}
+      {deleteMutation.error ? <ErrorState message={getErrorMessage(deleteMutation.error)} /> : null}
 
       {templatesQuery.data && filteredTemplates.length === 0 ? (
         <EmptyState

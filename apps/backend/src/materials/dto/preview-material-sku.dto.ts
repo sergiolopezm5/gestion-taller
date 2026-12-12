@@ -1,4 +1,10 @@
-import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import {
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { MaterialTypeDto } from './create-material.dto';
 
@@ -9,6 +15,7 @@ export class PreviewMaterialSkuDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   brand?: string;
 
   @IsOptional()

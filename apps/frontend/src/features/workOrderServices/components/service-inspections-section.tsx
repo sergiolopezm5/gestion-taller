@@ -10,6 +10,7 @@ import {
 } from "@/features/workOrderInspections/api/work-order-inspections-api";
 import { ApplyInspectionTemplateDialog } from "@/features/workOrderInspections/components/apply-inspection-template-dialog";
 import { useWorkOrderReadOnly } from "@/features/workOrders/model/work-order-read-only-context";
+import { getErrorMessage } from "@/shared/api/http-client";
 import { queryClient } from "@/shared/api/query-client";
 import { queryKeys } from "@/shared/api/query-keys";
 import { useServiceInspections } from "@/features/workOrderServices/hooks/use-service-inspections";
@@ -59,10 +60,8 @@ export function ServiceInspectionsSection({
   });
 
   const open = openState ?? linked.length > 0;
-  const errorMessage =
-    applyMutation.error?.message ||
-    unlinkMutation.error?.message ||
-    inspectionsQuery.error?.message;
+  const firstError = applyMutation.error ?? unlinkMutation.error ?? inspectionsQuery.error;
+  const errorMessage = firstError ? getErrorMessage(firstError) : undefined;
 
   // Sin inspecciones y sin permiso para añadirlas no hay nada que mostrar.
   if (linked.length === 0 && !canEdit && !inspectionsQuery.isLoading) return null;
@@ -173,7 +172,7 @@ export function ServiceInspectionsSection({
         serviceId={serviceId}
         onApply={(templateId) => applyMutation.mutate(templateId)}
         isSubmitting={applyMutation.isPending}
-        errorMessage={applyMutation.error?.message}
+        errorMessage={applyMutation.error ? getErrorMessage(applyMutation.error) : undefined}
       />
     </section>
   );

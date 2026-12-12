@@ -56,7 +56,7 @@ export function ServiceTemplatePickerCard({
           <span className="text-sm font-semibold text-slate-900">
             {total == null ? 'Sin precio' : formatCurrency(total)}
           </span>
-          <Button size="sm" onClick={() => onApply(template)} disabled={isApplying}>
+          <Button type="button" size="sm" onClick={() => onApply(template)} disabled={isApplying}>
             {isApplying ? 'Añadiendo...' : 'Añadir a la OT'}
           </Button>
         </div>

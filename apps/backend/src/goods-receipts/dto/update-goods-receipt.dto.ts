@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   ValidateNested,
+  MaxLength,
 } from 'class-validator';
 import { CreateGoodsReceiptLineDto } from './create-goods-receipt.dto';
 
@@ -27,14 +28,17 @@ export class UpdateGoodsReceiptDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   supplierDeliveryNoteNumber?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   receiptNumber?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string;
 
   @IsOptional()

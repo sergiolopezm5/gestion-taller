@@ -1,80 +1,50 @@
-import type { ReactNode } from 'react'
-import { Package, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { getInventoryRequest } from '@/features/inventory/api/inventory-api'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { Form, TextFormField } from '@/components/ui/form'
 import {
   createPurchaseRequestRequest,
   updatePurchaseRequestRequest,
 } from '@/features/purchaseRequests/api/purchase-requests-api'
+import {
+  LINE_DRAWER_FIELDS,
+  PurchaseRequestLineDrawer,
+} from '@/features/purchaseRequests/components/purchase-request-line-drawer'
+import { PurchaseRequestLinesMobile } from '@/features/purchaseRequests/components/purchase-request-lines-mobile'
+import { PurchaseRequestLinesTable } from '@/features/purchaseRequests/components/purchase-request-lines-table'
+import {
+  emptyPurchaseRequestLine,
+  mapPurchaseRequestServerPath,
+  purchaseRequestFormDefaults,
+  purchaseRequestFormSchema,
+  purchaseRequestPayload,
+  type PurchaseRequestFormValues,
+  type PurchaseRequestLineValues,
+} from '@/features/purchaseRequests/model/purchase-request-form-schema'
 import type { PurchaseRequest } from '@/features/purchaseRequests/model/types'
-import { WorkOrderMaterialPicker } from '@/features/workOrders/components/work-order-material-picker'
-import { MaterialLookupInput } from '@/features/workOrderServices/components/material-lookup-input'
-import { ReorderableEditableTable } from '@/features/workOrderServices/components/reorderable-editable-table'
+import { PURCHASING_LIMITS as L } from '@/features/purchaseOrders/model/limits'
 import { queryKeys } from '@/shared/api/query-keys'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
-import { AdaptiveDrawer } from '@/shared/ui/adaptive-drawer'
 import { FormModal } from '@/shared/ui/form-modal'
 
-type FormState = {
-  workOrderId: string
-  vehicleId: string
-  notes: string
-  lines: Array<{
-    id?: string
-    description: string
-    estimatedReference: string
-    materialId: string
-    quantity: string
-    notes: string
-  }>
-}
+const FORM_ID = 'purchase-request-form'
 
-type PurchaseRequestLineForm = FormState['lines'][number]
+/** Panel de línea abierto en móvil: la línea nueva se quita al cerrar sin guardar, la existente se restaura. */
+type LineEditor = { index: number; isNew: boolean; snapshot: PurchaseRequestLineValues | null } | null
 
-type LineEditorState =
-  | { mode: 'create'; draft: PurchaseRequestLineForm }
-  | { mode: 'edit'; index: number; draft: PurchaseRequestLineForm }
-  | null
-
-function createEmptyLine(): PurchaseRequestLineForm {
-  return {
-    description: '',
-    estimatedReference: '',
-    materialId: '',
-    quantity: '1',
-    notes: '',
-  }
-}
-
-function createEmptyForm(): FormState {
-  return {
-    workOrderId: '',
-    vehicleId: '',
-    notes: '',
-    lines: [],
-  }
-}
-
-function toFormState(request: PurchaseRequest): FormState {
-  return {
-    workOrderId: request.workOrderId ?? '',
-    vehicleId: request.vehicleId ?? '',
-    notes: request.notes ?? '',
-    lines:
-      request.lines.length > 0
-        ? request.lines.map((line) => ({
-            id: line.id,
-            description: line.description,
-            estimatedReference: line.estimatedReference ?? '',
-            materialId: line.materialId ?? '',
-            quantity: String(line.quantity),
-            notes: line.notes ?? '',
-          }))
-        : [],
-  }
+/** Traduce el nuevo orden de ids de la tabla en un único `move` de `useFieldArray` (así se marca sucio). */
+function applyRowOrder(currentIds: string[], nextIds: string[], move: (from: number, to: number) => void) {
+  const first = currentIds.findIndex((id, index) => id !== nextIds[index])
+  if (first < 0) return
+  const from = currentIds.indexOf(nextIds[first])
+  const attempt = [...currentIds]
+  attempt.splice(first, 0, ...attempt.splice(from, 1))
+  if (attempt.every((id, index) => id === nextIds[index])) move(from, first)
+  else move(first, nextIds.indexOf(currentIds[first]))
 }
 
 export function PurchaseRequestEditorDialog({
@@ -94,100 +64,33 @@ export function PurchaseRequestEditorDialog({
 }) {
   const isMobile = useIsMobile()
   const queryClient = useQueryClient()
-  const [form, setForm] = useState<FormState>(createEmptyForm())
-  const [lineEditor, setLineEditor] = useState<LineEditorState>(null)
+  const form = useForm<PurchaseRequestFormValues>({
+    resolver: zodResolver(purchaseRequestFormSchema),
+    defaultValues: purchaseRequestFormDefaults({}),
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
+  const { fields, append, remove, move } = useFieldArray({ control: form.control, name: 'lines' })
+  const lines = useWatch({ control: form.control, name: 'lines' })
+  const { errors, isDirty } = form.formState
+  const [serverMessage, setServerMessage] = useState<string>()
+  const [lineEditor, setLineEditor] = useState<LineEditor>(null)
 
   useEffect(() => {
     if (!open) return
-    if (request) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setForm(toFormState(request))
-      return
-    }
-    const next = createEmptyForm()
-    if (initialWorkOrderId) next.workOrderId = initialWorkOrderId
-    if (initialVehicleId) next.vehicleId = initialVehicleId
-    setForm(next)
-  }, [open, request, initialVehicleId, initialWorkOrderId])
-
-  useEffect(() => {
+    form.reset(purchaseRequestFormDefaults({ request, initialWorkOrderId, initialVehicleId }))
+    // Cada apertura empieza sin avisos ni panel de línea abiertos.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!open) setLineEditor(null)
-  }, [open])
-
-  function openCreateLineDrawer() {
-    setLineEditor({ mode: 'create', draft: createEmptyLine() })
-  }
-
-  function openEditLineDrawer(index: number) {
-    const line = form.lines[index]
-    if (!line) return
-    setLineEditor({ mode: 'edit', index, draft: { ...line } })
-  }
-
-  function updateLineDraft(patch: Partial<PurchaseRequestLineForm>) {
-    setLineEditor((current) =>
-      current ? { ...current, draft: { ...current.draft, ...patch } } : current,
-    )
-  }
-
-  function saveLineDraft() {
-    if (!lineEditor || !lineEditor.draft.description.trim()) return
-    const normalizedLine = {
-      ...lineEditor.draft,
-      description: lineEditor.draft.description.trim(),
-      estimatedReference: lineEditor.draft.estimatedReference.trim(),
-      quantity: lineEditor.draft.quantity.trim() || '1',
-      notes: lineEditor.draft.notes.trim(),
-    }
-
-    setForm((prev) => ({
-      ...prev,
-      lines:
-        lineEditor.mode === 'create'
-          ? [...prev.lines, normalizedLine]
-          : prev.lines.map((line, index) =>
-              index === lineEditor.index ? normalizedLine : line,
-            ),
-    }))
+    setServerMessage(undefined)
     setLineEditor(null)
-  }
-
-  function deleteLine(index: number) {
-    setForm((prev) => ({
-      ...prev,
-      lines: prev.lines.filter((_, currentIndex) => currentIndex !== index),
-    }))
-  }
-
-  function deleteEditingLine() {
-    if (!lineEditor || lineEditor.mode !== 'edit') return
-    deleteLine(lineEditor.index)
-    setLineEditor(null)
-  }
+  }, [form, open, request, initialWorkOrderId, initialVehicleId])
 
   const mutation = useMutation({
-    mutationFn: async () => {
-      const payload = {
-        workOrderId: form.workOrderId || undefined,
-        vehicleId: form.vehicleId || undefined,
-        notes: form.notes || undefined,
-        ...(request ? {} : { status: 'REQUESTED' }),
-        lines: form.lines.map((line) => ({
-          ...(line.id ? { id: line.id } : {}),
-          description: line.description,
-          estimatedReference: line.estimatedReference || undefined,
-          materialId: line.materialId || undefined,
-          quantity: line.quantity,
-          notes: line.notes || undefined,
-        })),
-      }
-      if (request) {
-        return updatePurchaseRequestRequest(request.id, payload)
-      }
-      return createPurchaseRequestRequest(payload)
+    mutationFn: (values: PurchaseRequestFormValues) => {
+      const payload = purchaseRequestPayload(values, !request)
+      return request ? updatePurchaseRequestRequest(request.id, payload) : createPurchaseRequestRequest(payload)
     },
-    onSuccess: async (savedRequest) => {
+    onSuccess: async (savedRequest, values) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.purchaseRequests })
       await queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders })
       const workOrderIds = Array.from(
@@ -195,21 +98,69 @@ export function PurchaseRequestEditorDialog({
           [
             savedRequest.workOrderId ?? undefined,
             request?.workOrderId ?? undefined,
-            form.workOrderId || undefined,
+            values.workOrderId || undefined,
             initialWorkOrderId ?? undefined,
           ].filter((value): value is string => Boolean(value)),
         ),
       )
       await Promise.all(
         workOrderIds.map((workOrderId) =>
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.workOrderProcurementSummary(workOrderId),
-          }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.workOrderProcurementSummary(workOrderId) }),
         ),
       )
       onOpenChange(false)
     },
   })
+
+  const submit = formSubmitHandler(form, async (values) => {
+    setServerMessage(undefined)
+    try {
+      await mutation.mutateAsync(values)
+    } catch (error) {
+      setServerMessage(applyServerErrors(form, error, mapPurchaseRequestServerPath))
+      void focusFirstError(document.getElementById(FORM_ID))
+    }
+  })
+
+  // Panel de línea (móvil): edita la línea del formulario en su sitio.
+  const openCreateLine = () => {
+    append(emptyPurchaseRequestLine(), { shouldFocus: false })
+    setLineEditor({ index: lines.length, isNew: true, snapshot: null })
+  }
+  const openEditLine = (index: number) => {
+    const line = form.getValues(`lines.${index}`)
+    if (line) setLineEditor({ index, isNew: false, snapshot: { ...line } })
+  }
+  const saveLine = async () => {
+    if (!lineEditor) return
+    const paths = LINE_DRAWER_FIELDS.map((field) => `lines.${lineEditor.index}.${field}` as const)
+    if (await form.trigger(paths)) {
+      setLineEditor(null)
+      return
+    }
+    const dialogs = document.querySelectorAll('[role="dialog"]')
+    void focusFirstError(dialogs[dialogs.length - 1])
+  }
+  const closeLineEditor = () => {
+    if (!lineEditor) return
+    const { index, isNew, snapshot } = lineEditor
+    setLineEditor(null)
+    if (isNew) {
+      remove(index)
+      return
+    }
+    if (snapshot) {
+      form.setValue(`lines.${index}`, snapshot, { shouldDirty: true })
+      void form.trigger(LINE_DRAWER_FIELDS.map((field) => `lines.${index}.${field}` as const))
+    }
+  }
+  const deleteEditingLine = () => {
+    if (!lineEditor) return
+    remove(lineEditor.index)
+    setLineEditor(null)
+  }
+
+  const linesError = errors.lines?.root?.message ?? errors.lines?.message
 
   return (
     <FormModal
@@ -217,409 +168,60 @@ export function PurchaseRequestEditorDialog({
       onOpenChange={onOpenChange}
       title={request ? 'Editar solicitud de compra' : 'Nueva solicitud de compra'}
       description="Crea solicitudes de material para convertirlas luego en pedidos."
-      formId="purchase-request-form"
+      formId={FORM_ID}
       submitLabel={request ? 'Guardar cambios' : 'Crear solicitud'}
       isSubmitting={mutation.isPending}
-      submitDisabled={!canWrite || form.lines.length === 0 || form.lines.some((line) => !line.description.trim())}
-      errorMessage={mutation.error?.message}
+      submitDisabled={!canWrite}
+      errorMessage={serverMessage}
+      isDirty={isDirty}
       maxWidthClassName="sm:max-w-5xl"
     >
-      <form
-        id="purchase-request-form"
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          mutation.mutate()
-        }}
-      >
-        <div className="grid gap-3 md:grid-cols-4">
-          <Field label="Notas" className="md:col-span-4">
-            <textarea
-              rows={3}
-              value={form.notes}
-              onChange={(event) => setForm((prev) => ({ ...prev, notes: event.target.value }))}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
-          </Field>
-        </div>
+      <Form {...form}>
+        <form id={FORM_ID} noValidate className="space-y-4" onSubmit={submit}>
+          <TextFormField name="notes" label="Notas" multiline rows={3} max={L.notes} />
 
-        <div className="space-y-2">
-          {isMobile ? (
-            <PurchaseRequestLines
-              lines={form.lines}
-              onAdd={openCreateLineDrawer}
-              onEdit={openEditLineDrawer}
-              onDelete={deleteLine}
-            />
-          ) : (
-            <ReorderableEditableTable
-              icon={<Package className="h-4 w-4" />}
-              columns={[
-                { key: 'ref', header: 'Referencia', width: '20%', minWidthPx: 160 },
-                {
-                  key: 'name',
-                  header: 'Material',
-                  width: '34%',
-                  minWidthPx: 240,
-                  multiline: true,
-                  cellClassName: 'min-w-0',
-                },
-                { key: 'qty', header: 'Cantidad', width: '12%', minWidthPx: 88 },
-                {
-                  key: 'notes',
-                  header: 'Notas',
-                  width: '34%',
-                  minWidthPx: 240,
-                  multiline: true,
-                  cellClassName: 'min-w-0',
-                },
-              ]}
-              rows={form.lines.map((line, index) => ({
-                id: line.id ?? `line-${index}`,
-                onDelete: () => deleteLine(index),
-                cells: [
-                  <MaterialLookupInput
-                    key={`ref-${line.id ?? index}`}
-                    value={line.estimatedReference}
-                    searchBy="sku"
-                    dropdownWidth={360}
-                    onInputChange={(value) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        lines: prev.lines.map((current, currentIndex) =>
-                          currentIndex === index
-                            ? { ...current, estimatedReference: value }
-                            : current,
-                        ),
-                      }))
-                    }
-                    onFreeTextChange={(value) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        lines: prev.lines.map((current, currentIndex) =>
-                          currentIndex === index
-                            ? { ...current, estimatedReference: value }
-                            : current,
-                        ),
-                      }))
-                    }
-                    onPick={(item) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        lines: prev.lines.map((current, currentIndex) =>
-                          currentIndex === index
-                            ? {
-                                ...current,
-                                materialId: item.materialId,
-                                estimatedReference: item.sku,
-                                description: current.description || item.name,
-                              }
-                            : current,
-                        ),
-                      }))
-                    }
-                  />,
-                  <MaterialLookupInput
-                    key={`name-${line.id ?? index}`}
-                    value={line.description}
-                    searchBy="name"
-                    multiline
-                    dropdownWidth={420}
-                    onInputChange={(value) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        lines: prev.lines.map((current, currentIndex) =>
-                          currentIndex === index ? { ...current, description: value } : current,
-                        ),
-                      }))
-                    }
-                    onFreeTextChange={(value) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        lines: prev.lines.map((current, currentIndex) =>
-                          currentIndex === index ? { ...current, description: value } : current,
-                        ),
-                      }))
-                    }
-                    onPick={(item) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        lines: prev.lines.map((current, currentIndex) =>
-                          currentIndex === index
-                            ? {
-                                ...current,
-                                materialId: item.materialId,
-                                estimatedReference: item.sku,
-                                description: item.name,
-                              }
-                            : current,
-                        ),
-                      }))
-                    }
-                  />,
-                  <Input
-                    key={`qty-${line.id ?? index}`}
-                    value={line.quantity}
-                    onChange={(event) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        lines: prev.lines.map((current, currentIndex) =>
-                          currentIndex === index
-                            ? { ...current, quantity: event.target.value }
-                            : current,
-                        ),
-                      }))
-                    }
-                  />,
-                  <Input
-                    key={`notes-${line.id ?? index}`}
-                    value={line.notes}
-                    onChange={(event) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        lines: prev.lines.map((current, currentIndex) =>
-                          currentIndex === index ? { ...current, notes: event.target.value } : current,
-                        ),
-                      }))
-                    }
-                  />,
-                ],
-              }))}
-              onReorder={(orderedIds) =>
-                setForm((prev) => ({
-                  ...prev,
-                  lines: orderedIds
-                    .map((id) => {
-                      const index = prev.lines.findIndex(
-                        (line, lineIndex) => (line.id ?? `line-${lineIndex}`) === id,
-                      )
-                      return index >= 0 ? prev.lines[index] : null
-                    })
-                    .filter((line): line is PurchaseRequestLineForm => Boolean(line)),
-                }))
-              }
-              addLabel="Añadir Material"
-              onAdd={() =>
-                setForm((prev) => ({
-                  ...prev,
-                  lines: [...prev.lines, createEmptyLine()],
-                }))
-              }
-            />
-          )}
-        </div>
-
-        <PurchaseRequestLineDrawer
-          editor={lineEditor}
-          canWrite={canWrite}
-          canDelete={lineEditor?.mode === 'edit'}
-          onDraftChange={updateLineDraft}
-          onDelete={deleteEditingLine}
-          onSave={saveLineDraft}
-          onOpenChange={(nextOpen) => {
-            if (!nextOpen) setLineEditor(null)
-          }}
-        />
-      </form>
-    </FormModal>
-  )
-}
-
-function Field({
-  label,
-  className,
-  children,
-}: {
-  label: string
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <div className={className ? `space-y-1 ${className}` : 'space-y-1'}>
-      <label className="text-sm font-medium">{label}</label>
-      {children}
-    </div>
-  )
-}
-
-function PurchaseRequestLines({
-  lines,
-  onAdd,
-  onEdit,
-  onDelete,
-}: {
-  lines: PurchaseRequestLineForm[]
-  onAdd: () => void
-  onEdit: (index: number) => void
-  onDelete: (index: number) => void
-}) {
-  return (
-    <div className="overflow-hidden rounded-xl border bg-white">
-      <div className="divide-y">
-        {lines.map((line, index) => {
-          const reference = line.estimatedReference.trim() || 'Sin referencia'
-          const description = line.description.trim() || 'Sin descripción'
-          const notes = line.notes.trim()
-
-          return (
-            <div key={line.id ?? `mobile-line-${index}`} className="flex min-w-0 items-stretch">
-              <button
-                type="button"
-                className="min-w-0 flex-1 px-3 py-3 text-left active:bg-muted/60"
-                onClick={() => onEdit(index)}
-              >
-                <div className="flex min-w-0 items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      {reference}
-                    </p>
-                    <p className="mt-0.5 line-clamp-2 text-sm font-medium text-foreground">
-                      {description}
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                    x {line.quantity || '—'}
-                  </span>
-                </div>
-                {notes ? (
-                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{notes}</p>
-                ) : null}
-              </button>
-              {lines.length > 1 ? (
-                <button
-                  type="button"
-                  className="grid w-11 shrink-0 place-items-center border-l text-muted-foreground active:bg-destructive/10 active:text-destructive"
-                  aria-label="Eliminar material"
-                  onClick={() => onDelete(index)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              ) : null}
-            </div>
-          )
-        })}
-      </div>
-
-      <button
-        type="button"
-        className="flex min-h-11 w-full items-center justify-center gap-2 border-t px-3 py-3 text-sm font-medium text-primary active:bg-primary/5"
-        onClick={onAdd}
-      >
-        <Plus className="h-4 w-4" />
-        Añadir material
-      </button>
-    </div>
-  )
-}
-
-function PurchaseRequestLineDrawer({
-  editor,
-  canWrite,
-  canDelete,
-  onDraftChange,
-  onDelete,
-  onSave,
-  onOpenChange,
-}: {
-  editor: LineEditorState
-  canWrite: boolean
-  canDelete: boolean
-  onDraftChange: (patch: Partial<PurchaseRequestLineForm>) => void
-  onDelete: () => void
-  onSave: () => void
-  onOpenChange: (open: boolean) => void
-}) {
-  const inventoryQuery = useQuery({
-    queryKey: queryKeys.inventory,
-    queryFn: getInventoryRequest,
-    enabled: Boolean(editor),
-  })
-  const draft = editor?.draft ?? createEmptyLine()
-  const isEditing = editor?.mode === 'edit'
-  const canSave = canWrite && draft.description.trim().length > 0
-  const inventoryItems = inventoryQuery.data ?? []
-  const selectedInventoryItemId =
-    inventoryItems.find((item) => item.materialId === draft.materialId)?.id ?? ''
-
-  return (
-    <AdaptiveDrawer
-      open={Boolean(editor)}
-      onOpenChange={onOpenChange}
-      title={isEditing ? 'Editar material' : 'Añadir material'}
-      description="Material solicitado para esta orden."
-      initialSnap="expanded"
-      contentClassName="space-y-4"
-      footer={
-        isEditing ? (
-          <div className="flex gap-2">
-            {canDelete ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="shrink-0 text-destructive"
-                disabled={!canWrite}
-                onClick={onDelete}
-              >
-                Eliminar
-              </Button>
+          <div className="space-y-2">
+            {isMobile ? (
+              <PurchaseRequestLinesMobile
+                lines={lines}
+                errors={errors.lines}
+                onAdd={openCreateLine}
+                onEdit={openEditLine}
+                onDelete={(index) => remove(index)}
+              />
+            ) : (
+              <PurchaseRequestLinesTable
+                rowIds={fields.map((field) => field.id)}
+                onAppend={(line) => append(line, { shouldFocus: false })}
+                onRemove={(index) => remove(index)}
+                onReorder={(orderedIds) =>
+                  applyRowOrder(
+                    fields.map((field) => field.id),
+                    orderedIds,
+                    move,
+                  )
+                }
+              />
+            )}
+            {linesError ? (
+              <p data-invalid role="alert" className="text-xs text-destructive">
+                {linesError}
+              </p>
             ) : null}
-            <Button type="button" className="flex-1" disabled={!canSave} onClick={onSave}>
-              Guardar
-            </Button>
           </div>
-        ) : (
-          <Button type="button" className="w-full" disabled={!canSave} onClick={onSave}>
-            Añadir
-          </Button>
-        )
-      }
-    >
-      <Field label="Material de inventario">
-        <WorkOrderMaterialPicker
-          items={inventoryItems}
-          value={selectedInventoryItemId}
-          allowCreate={false}
-          disabled={inventoryQuery.isLoading || !canWrite}
-          onSelect={(inventoryItemId) => {
-            const item = inventoryItems.find((current) => current.id === inventoryItemId)
-            if (!item) {
-              onDraftChange({ materialId: '', estimatedReference: '' })
-              return
-            }
-            onDraftChange({
-              materialId: item.materialId,
-              estimatedReference: item.material.sku ?? '',
-              description: item.material.name,
-            })
-          }}
-        />
-      </Field>
 
-      <Field label="Material / descripción">
-        <textarea
-          rows={3}
-          value={draft.description}
-          onChange={(event) => onDraftChange({ description: event.target.value })}
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm"
-        />
-      </Field>
-
-      <Field label="Cantidad">
-        <Input
-          inputMode="decimal"
-          value={draft.quantity}
-          onChange={(event) => onDraftChange({ quantity: event.target.value })}
-        />
-      </Field>
-
-      <Field label="Notas">
-        <textarea
-          rows={3}
-          value={draft.notes}
-          onChange={(event) => onDraftChange({ notes: event.target.value })}
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm"
-        />
-      </Field>
-    </AdaptiveDrawer>
+          <PurchaseRequestLineDrawer
+            index={lineEditor?.index ?? null}
+            isNew={lineEditor?.isNew ?? false}
+            canWrite={canWrite}
+            onSave={() => void saveLine()}
+            onDelete={deleteEditingLine}
+            onOpenChange={(nextOpen) => {
+              if (!nextOpen) closeLineEditor()
+            }}
+          />
+        </form>
+      </Form>
+    </FormModal>
   )
 }

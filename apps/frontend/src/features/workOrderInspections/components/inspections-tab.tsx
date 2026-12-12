@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { applyInspectionTemplateToWorkOrderRequest, getWorkOrderInspectionsRequest } from '@/features/workOrderInspections/api/work-order-inspections-api'
 import { ApplyInspectionTemplateDialog } from '@/features/workOrderInspections/components/apply-inspection-template-dialog'
 import { InspectionCard } from '@/features/workOrderInspections/components/inspection-card'
+import { getErrorMessage } from '@/shared/api/http-client'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
@@ -49,8 +50,8 @@ export function InspectionsTab({ workOrderId }: { workOrderId: string }) {
       />
 
       {inspectionsQuery.isLoading ? <LoadingState label="Cargando inspecciones..." /> : null}
-      {inspectionsQuery.error ? <ErrorState message={inspectionsQuery.error.message} /> : null}
-      {applyMutation.error ? <ErrorState message={applyMutation.error.message} /> : null}
+      {inspectionsQuery.error ? <ErrorState message={getErrorMessage(inspectionsQuery.error)} /> : null}
+      {applyMutation.error ? <ErrorState message={getErrorMessage(applyMutation.error)} /> : null}
 
       {inspectionsQuery.data && inspections.length === 0 ? (
         <EmptyState
@@ -73,7 +74,7 @@ export function InspectionsTab({ workOrderId }: { workOrderId: string }) {
         workOrderId={workOrderId}
         onApply={(templateId) => applyMutation.mutate(templateId)}
         isSubmitting={applyMutation.isPending}
-        errorMessage={applyMutation.error?.message}
+        errorMessage={applyMutation.error ? getErrorMessage(applyMutation.error) : undefined}
       />
     </section>
   )

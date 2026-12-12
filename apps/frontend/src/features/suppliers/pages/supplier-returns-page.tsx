@@ -15,6 +15,7 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useDocumentDeletion } from "@/features/maintenance/hooks/use-document-deletion";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 export function SupplierReturnsPage() {
   const { user } = useAuth();
@@ -51,7 +52,7 @@ export function SupplierReturnsPage() {
   }
 
   if (returnsQuery.error) {
-    return <ErrorState message={returnsQuery.error.message} />;
+    return <ErrorState message={getErrorMessage(returnsQuery.error)} />;
   }
 
   return (
@@ -90,7 +91,7 @@ export function SupplierReturnsPage() {
         />
         {confirmMutation.error ? (
           <p className="text-sm text-destructive">
-            {confirmMutation.error.message}
+            {getErrorMessage(confirmMutation.error)}
           </p>
         ) : null}
       </InventoryTabShell>

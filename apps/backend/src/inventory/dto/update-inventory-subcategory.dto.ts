@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Min, MaxLength } from 'class-validator';
 
 export class UpdateInventorySubcategoryDto {
   @IsOptional()
@@ -7,6 +7,7 @@ export class UpdateInventorySubcategoryDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   name?: string;
 
   @IsOptional()

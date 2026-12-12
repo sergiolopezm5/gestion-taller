@@ -18,6 +18,7 @@ import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { useCreateIntent } from '@/shared/hooks/use-create-intent'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 export function ServiceTemplatesSettingsPage() {
   const { confirm } = useAppAlert()
@@ -105,10 +106,10 @@ export function ServiceTemplatesSettingsPage() {
       </div>
 
       {templatesQuery.isLoading ? <LoadingState label="Cargando servicios predeterminados..." /> : null}
-      {templatesQuery.error ? <ErrorState message={templatesQuery.error.message} /> : null}
-      {duplicateMutation.error ? <ErrorState message={duplicateMutation.error.message} /> : null}
-      {archiveMutation.error ? <ErrorState message={archiveMutation.error.message} /> : null}
-      {deleteMutation.error ? <ErrorState message={deleteMutation.error.message} /> : null}
+      {templatesQuery.error ? <ErrorState message={getErrorMessage(templatesQuery.error)} /> : null}
+      {duplicateMutation.error ? <ErrorState message={getErrorMessage(duplicateMutation.error)} /> : null}
+      {archiveMutation.error ? <ErrorState message={getErrorMessage(archiveMutation.error)} /> : null}
+      {deleteMutation.error ? <ErrorState message={getErrorMessage(deleteMutation.error)} /> : null}
 
       {templatesQuery.data && filteredTemplates.length === 0 ? (
         <EmptyState

@@ -34,6 +34,10 @@ Las líneas de solicitudes de compra, recepciones y facturas de proveedor acepta
 - `docs/architecture/security.md` SEC-04 y la regla «todo id que llegue del cliente se verifica contra el tenant».
 - `apps/backend/src/purchase-requests/purchase-requests.service.ts:147,219,256`, `src/goods-receipts/goods-receipts.service.ts:273,552`, `src/supplier-invoices/supplier-invoices.service.ts:226,505` (líneas de `security.md`; pueden haberse movido).
 - Revisar también rectificativas y devoluciones de proveedor y pedidos de compra, que comparten forma de línea.
+- Hallado en la revisión de seguridad de T-0060 (2026-12-12), que hay que cubrir aquí:
+  - `supplier-rectification-invoices.service.ts:137-138` (create) y `:203-205` (update): `supplierInvoiceLineId` y `supplierReturnLineId` se guardan sin comprobar el tenant, y en el update tampoco se comprueba `materialId`. Además, `getOne` incluye `supplierInvoiceLine` y `supplierReturnLine` (`:24-32`, `:44-52`), así que se lee la línea de otro taller.
+  - `supplier-returns.service.ts:134-143` y `:250-256`: `workOrderId` y `vehicleId` de línea sin verificar.
+  - `purchase-requests.service.ts`: `vehicleId` y `materialId` de línea sin verificar (`:154-155`, `:253-260`, `:293-297`).
 - `apps/backend/src/security/tenant-isolation.spec.ts` como patrón de test con guards reales.
 
 ## Requisitos / criterios de aceptación

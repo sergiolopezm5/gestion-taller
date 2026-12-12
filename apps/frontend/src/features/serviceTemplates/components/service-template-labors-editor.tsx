@@ -1,195 +1,125 @@
-import { useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { DurationInput } from '@/shared/ui/duration-input'
+import { Form, FormField, FormItem, FormLabel, FormMessage, TextFormField } from '@/components/ui/form'
+import { ServiceTemplateLaborRow } from '@/features/serviceTemplates/components/service-template-labor-row'
+import { SERVICE_TEMPLATE_LIMITS as L } from '@/features/serviceTemplates/model/limits'
+import {
+  emptyLaborValues,
+  laborValuesToPayload,
+  serviceTemplateLaborSchema,
+  type ServiceTemplateLaborValues,
+} from '@/features/serviceTemplates/model/service-template-form-schema'
 import type {
   CreateServiceTemplateLaborDto,
   ServiceTemplateLabor,
   UpdateServiceTemplateLaborDto,
 } from '@/features/serviceTemplates/model/types'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { useReportRowDirty, type ReportRowDirty } from '@/shared/forms/use-dirty-rows'
+import { DurationInput } from '@/shared/ui/duration-input'
+import { NumberFormField } from '@/shared/ui/number-form-field'
 
-type Draft = {
-  name: string
-  description: string
-  estimatedMinutes: string
-  billedMinutes: string
-  rateSnapshot: string
-  discountPercent: string
-}
-
-const emptyDraft: Draft = {
-  name: '',
-  description: '',
-  estimatedMinutes: '',
-  billedMinutes: '',
-  rateSnapshot: '',
-  discountPercent: '',
-}
-
-function toPayload(draft: Draft): CreateServiceTemplateLaborDto {
-  return {
-    name: draft.name.trim(),
-    description: draft.description.trim() || null,
-    estimatedMinutes: draft.estimatedMinutes ? Number(draft.estimatedMinutes) : null,
-    billedMinutes: draft.billedMinutes ? Number(draft.billedMinutes) : null,
-    rateSnapshot: draft.rateSnapshot || null,
-    discountPercent: draft.discountPercent || null,
-  }
-}
-
+/** Mano de obra de la plantilla: filas que guardan al salir del campo y una fila de borrador para añadir. */
 export function ServiceTemplateLaborsEditor({
   labors,
   disabled,
   onCreate,
   onUpdate,
   onDelete,
+  onError,
+  onDirtyChange,
 }: {
   labors: ServiceTemplateLabor[]
   disabled?: boolean
-  onCreate: (payload: CreateServiceTemplateLaborDto) => void
-  onUpdate: (laborId: string, payload: UpdateServiceTemplateLaborDto) => void
+  onCreate: (payload: CreateServiceTemplateLaborDto) => Promise<unknown>
+  onUpdate: (laborId: string, payload: UpdateServiceTemplateLaborDto) => Promise<ServiceTemplateLabor>
   onDelete: (laborId: string) => void
+  onError: (message: string) => void
+  onDirtyChange: ReportRowDirty
 }) {
-  const [draft, setDraft] = useState<Draft>(emptyDraft)
+  const form = useForm<ServiceTemplateLaborValues>({
+    resolver: zodResolver(serviceTemplateLaborSchema),
+    mode: 'onTouched',
+    shouldFocusError: false,
+    defaultValues: emptyLaborValues,
+  })
+  useReportRowDirty(onDirtyChange, 'labor-draft', form.formState.isDirty)
+
+  const add = form.handleSubmit(
+    async (values) => {
+      if (disabled) return
+      try {
+        await onCreate(laborValuesToPayload(values))
+        form.reset(emptyLaborValues)
+      } catch (error) {
+        const banner = applyServerErrors(form, error)
+        if (banner) onError(banner)
+        else void focusFirstError()
+      }
+    },
+    () => void focusFirstError(),
+  )
 
   return (
     <section className="space-y-3 rounded-xl border p-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900">Labores</h3>
-          <p className="text-xs text-muted-foreground">Gestiona mano de obra incluida en la plantilla.</p>
-        </div>
+      <div>
+        <h3 className="text-sm font-semibold text-foreground">Labores</h3>
+        <p className="text-xs text-muted-foreground">Gestiona mano de obra incluida en la plantilla.</p>
       </div>
 
       <div className="space-y-3">
         {labors.map((labor) => (
-          <div key={labor.id} className="grid gap-3 rounded-lg border bg-slate-50 p-3 md:grid-cols-6">
-            <InlineField
-              label="Nombre"
-              defaultValue={labor.name}
-              onCommit={(value) => value.trim() && value !== labor.name && onUpdate(labor.id, { name: value.trim() })}
-            />
-            <InlineField
-              label="Descripción"
-              defaultValue={labor.description ?? ''}
-              onCommit={(value) => onUpdate(labor.id, { description: value.trim() || null })}
-            />
-            <InlineField
-              label="Est. min"
-              type="number"
-              defaultValue={labor.estimatedMinutes != null ? String(labor.estimatedMinutes) : ''}
-              onCommit={(value) => onUpdate(labor.id, { estimatedMinutes: value ? Number(value) : null })}
-            />
-            <DurationInput
-              compact
-              value={labor.billedMinutes}
-              onCommit={(minutes) => onUpdate(labor.id, { billedMinutes: minutes })}
-            />
-            <InlineField
-              label="Tarifa"
-              defaultValue={labor.rateSnapshot != null ? String(labor.rateSnapshot) : ''}
-              onCommit={(value) => onUpdate(labor.id, { rateSnapshot: value || null })}
-            />
-            <div className="space-y-1">
-              <Label className="text-xs">Descuento %</Label>
-              <div className="flex gap-2">
-                <Input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step="0.01"
-                  defaultValue={labor.discountPercent != null ? String(labor.discountPercent) : ''}
-                  onBlur={(event) => onUpdate(labor.id, { discountPercent: event.target.value || null })}
-                />
-                <Button variant="outline" size="sm" type="button" onClick={() => onDelete(labor.id)}>
-                  Eliminar
-                </Button>
-              </div>
-            </div>
-          </div>
+          <ServiceTemplateLaborRow
+            key={labor.id}
+            labor={labor}
+            onUpdate={onUpdate}
+            onDelete={onDelete}
+            onError={onError}
+            onDirtyChange={onDirtyChange}
+          />
         ))}
       </div>
 
-      <div className="grid gap-3 rounded-lg border border-dashed p-3 md:grid-cols-6">
-        <Field label="Nombre" value={draft.name} onChange={(value) => setDraft((prev) => ({ ...prev, name: value }))} />
-        <Field label="Descripción" value={draft.description} onChange={(value) => setDraft((prev) => ({ ...prev, description: value }))} />
-        <Field label="Est. min" type="number" value={draft.estimatedMinutes} onChange={(value) => setDraft((prev) => ({ ...prev, estimatedMinutes: value }))} />
-        <DurationInput
-          compact
-          value={draft.billedMinutes}
-          onChange={(minutes) =>
-            setDraft((prev) => ({
-              ...prev,
-              billedMinutes: minutes === null ? '' : String(minutes),
-            }))
-          }
-        />
-        <Field label="Tarifa" value={draft.rateSnapshot} onChange={(value) => setDraft((prev) => ({ ...prev, rateSnapshot: value }))} />
-        <div className="space-y-1">
-          <Label className="text-xs">Descuento %</Label>
-          <div className="flex gap-2">
-            <Input
-              value={draft.discountPercent}
-              type="number"
-              min={0}
-              max={100}
-              step="0.01"
-              onChange={(event) => setDraft((prev) => ({ ...prev, discountPercent: event.target.value }))}
-            />
-            <Button
-              type="button"
-              size="sm"
-              disabled={disabled || !draft.name.trim()}
-              onClick={() => {
-                if (!draft.name.trim()) return
-                onCreate(toPayload(draft))
-                setDraft(emptyDraft)
-              }}
-            >
+      <Form {...form}>
+        <div
+          className="grid items-start gap-3 rounded-lg border border-dashed p-3 md:grid-cols-6"
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && (event.target as HTMLElement).tagName === 'INPUT') {
+              event.preventDefault()
+              void add()
+            }
+          }}
+        >
+          <TextFormField name="name" label="Nombre" max={L.laborName} />
+          <TextFormField name="description" label="Descripción" max={L.laborDescription} />
+          <NumberFormField name="estimatedMinutes" label="Est. min" integer step="1" />
+          <FormField
+            name="billedMinutes"
+            render={({ field, fieldState }) => (
+              <FormItem>
+                <FormLabel>Tiempo facturado</FormLabel>
+                <DurationInput
+                  compact
+                  value={field.value}
+                  invalid={Boolean(fieldState.error)}
+                  onChange={(minutes) => field.onChange(minutes === null ? '' : String(minutes))}
+                  onCommit={() => field.onBlur()}
+                />
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <NumberFormField name="rateSnapshot" label="Tarifa" />
+          <div className="space-y-2">
+            <NumberFormField name="discountPercent" label="Descuento %" max={100} />
+            <Button type="button" size="sm" disabled={disabled || form.formState.isSubmitting} onClick={() => void add()}>
               Añadir
             </Button>
           </div>
         </div>
-      </div>
+      </Form>
     </section>
-  )
-}
-
-function InlineField({
-  label,
-  defaultValue,
-  onCommit,
-  type = 'text',
-}: {
-  label: string
-  defaultValue: string
-  onCommit: (value: string) => void
-  type?: string
-}) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs">{label}</Label>
-      <Input type={type} defaultValue={defaultValue} onBlur={(event) => onCommit(event.target.value)} />
-    </div>
-  )
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  type = 'text',
-}: {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  type?: string
-}) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs">{label}</Label>
-      <Input type={type} value={value} onChange={(event) => onChange(event.target.value)} />
-    </div>
   )
 }

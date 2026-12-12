@@ -8,6 +8,7 @@ import {
   IsString,
   Matches,
   Min,
+  MaxLength,
 } from 'class-validator';
 
 const DECIMAL_INPUT_REGEX = /^-?\d+(\.\d+)?$/;
@@ -31,26 +32,32 @@ export enum TireSeasonDto {
 export class CreateMaterialDto {
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   sku?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   ean?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   manufacturerRef?: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(200)
   name: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(60)
   brand: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(60)
   unit: string;
 
   @IsOptional()
@@ -63,10 +70,12 @@ export class CreateMaterialDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   location?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   description?: string;
 
   @IsOptional()
@@ -131,6 +140,7 @@ export class CreateMaterialDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(10)
   tireSpeedIndex?: string;
 
   @IsOptional()

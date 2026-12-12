@@ -1,15 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Select } from '@/components/ui/select'
 import {
-  createSupplierProductRequest,
   deleteSupplierProductRequest,
   getSupplierProductsRequest,
-  updateSupplierProductRequest,
 } from '@/features/inventory/api/inventory-api'
-import { createEmptySupplierProductForm, supplierProductToFormState } from '@/features/inventory/lib/ui'
+import { SupplierProductForm } from '@/features/inventory/components/supplier-product-form'
 import type { InventoryItem } from '@/features/inventory/model/types'
 import { getSuppliersRequest } from '@/features/suppliers/api/suppliers-api'
 import { queryKeys } from '@/shared/api/query-keys'
@@ -25,13 +21,6 @@ export function SupplierProductPanel({
 }) {
   const queryClient = useQueryClient()
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [form, setForm] = useState(() => createEmptySupplierProductForm(''))
-
-  useEffect(() => {
-    if (!item) return
-    setForm(createEmptySupplierProductForm(item.materialId))
-    setEditingId(null)
-  }, [item])
 
   const supplierLinksQuery = useQuery({
     queryKey: item ? queryKeys.inventoryItemSupplierLinks(item.materialId) : ['inventory-item-suppliers-disabled'],
@@ -43,32 +32,6 @@ export function SupplierProductPanel({
     queryKey: queryKeys.suppliers('true'),
     queryFn: () => getSuppliersRequest('true'),
     enabled: canWrite,
-  })
-
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      if (!item) throw new Error('No material selected')
-      const payload = {
-        supplierId: form.supplierId,
-        supplierReference: form.supplierReference || undefined,
-        lastCost: form.lastCost || undefined,
-        lastDiscountPercent: form.lastDiscountPercent || undefined,
-        preferred: form.preferred,
-      }
-      if (editingId) {
-        return updateSupplierProductRequest(item.materialId, editingId, payload)
-      }
-      return createSupplierProductRequest(item.materialId, payload)
-    },
-    onSuccess: async () => {
-      if (!item) return
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.inventoryItemSupplierLinks(item.materialId) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.inventory }),
-      ])
-      setEditingId(null)
-      setForm(createEmptySupplierProductForm(item.materialId))
-    },
   })
 
   const deleteMutation = useMutation({
@@ -95,6 +58,7 @@ export function SupplierProductPanel({
   }
 
   const links = supplierLinksQuery.data ?? []
+  const editingLink = links.find((link) => link.id === editingId) ?? null
 
   return (
     <div className="space-y-4">
@@ -132,10 +96,7 @@ export function SupplierProductPanel({
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => {
-                            setEditingId(link.id)
-                            setForm(supplierProductToFormState(link))
-                          }}
+                          onClick={() => setEditingId(link.id)}
                         >
                           Editar
                         </Button>
@@ -164,86 +125,13 @@ export function SupplierProductPanel({
       </div>
 
       {canWrite ? (
-        <form
-          className="space-y-3 rounded-xl border bg-card p-4"
-          onSubmit={(event) => {
-            event.preventDefault()
-            saveMutation.mutate()
-          }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">
-              {editingId ? 'Editar proveedor del producto' : 'Nuevo proveedor del producto'}
-            </h3>
-            {editingId ? (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setEditingId(null)
-                  setForm(createEmptySupplierProductForm(item.materialId))
-                }}
-              >
-                Cancelar
-              </Button>
-            ) : null}
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-2">
-            <div className="space-y-1">
-              <label className="text-sm font-medium">Proveedor</label>
-              <Select
-                value={form.supplierId}
-                onChange={(event) => setForm((prev) => ({ ...prev, supplierId: event.target.value }))}
-                disabled={Boolean(editingId)}
-              >
-                <option value="">Seleccionar</option>
-                {(suppliersQuery.data ?? []).map((supplier) => (
-                  <option key={supplier.id} value={supplier.id}>
-                    {supplier.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <label className="text-sm font-medium">Referencia proveedor</label>
-              <Input
-                value={form.supplierReference}
-                onChange={(event) => setForm((prev) => ({ ...prev, supplierReference: event.target.value }))}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-sm font-medium">Ultimo coste</label>
-              <Input
-                inputMode="decimal"
-                value={form.lastCost}
-                onChange={(event) => setForm((prev) => ({ ...prev, lastCost: event.target.value }))}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-sm font-medium">Descuento %</label>
-              <Input
-                inputMode="decimal"
-                value={form.lastDiscountPercent}
-                onChange={(event) => setForm((prev) => ({ ...prev, lastDiscountPercent: event.target.value }))}
-              />
-            </div>
-          </div>
-
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={form.preferred}
-              onChange={(event) => setForm((prev) => ({ ...prev, preferred: event.target.checked }))}
-            />
-            Marcar como proveedor preferido
-          </label>
-
-          <Button type="submit" disabled={saveMutation.isPending || !form.supplierId}>
-            {saveMutation.isPending ? 'Guardando...' : editingId ? 'Guardar cambios' : 'Agregar proveedor'}
-          </Button>
-          {saveMutation.error ? <p className="text-sm text-destructive">{saveMutation.error.message}</p> : null}
-        </form>
+        <SupplierProductForm
+          key={`${item.materialId}:${editingLink?.id ?? 'new'}`}
+          materialId={item.materialId}
+          editing={editingLink}
+          suppliers={suppliersQuery.data ?? []}
+          onDone={() => setEditingId(null)}
+        />
       ) : null}
     </div>
   )

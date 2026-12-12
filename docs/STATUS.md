@@ -15,6 +15,7 @@
 ## Siguiente (por orden)
 
 00. Usuario: empujar `main`, `dev` y el tag `v0.5.0`, lanzar `release.yml` y desplegar (con backup). Después, E-05 (T-0040 y T-0041 primero; T-0042 es el P0 SEC-02, aceptado solo para v0.5.0, D-309)
+0. E-07 (errores vistos en producción, preparada; D-357 a D-365): lanzar en orden T-0056 (sesión caducada → login), T-0057 (citas sin hora y límites), T-0062 (asistente) y T-0063 (ICS); después T-0058 (base de formularios RHF + zod) y sus lotes T-0059 a T-0061 (borrador); T-0064 (sesión larga) detrás de T-0046
 0a. E-06 (detalle de OT, F2-ui) **hecha** con T-0055 (vista «Trabajos», totales y «General de la OT»; D-346 a D-356; T-0049 a T-0055). Pendiente del usuario: probar en iPhone el teclado del EntityPicker y el arrastre del diálogo de reordenar. Commit y merge de T-0055 pendientes. Preguntas abiertas: ninguna. Riesgos en `work/F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/log.md`
 0. Usuario: desplegar v0.4.1 y probar en iPhone (Chrome) el aviso y el panel (pendiente de T-0028)
 0b. T-0029 en `dev` (publicar con la próxima versión). Riesgo: marca fuera de `CAR_BRANDS` (p. ej. Lancia) se pierde sin aviso (`estimations/lib/job-text.ts`)

@@ -3,7 +3,7 @@ id: E-07
 titulo: Errores vistos en producción (formularios, citas, sesión, asistente e ICS)
 fase: F4-lanzamiento
 features: [F-APPT, F-AUTH, F-VOICE, F-CAL, F-CFG]
-estado: preparado
+estado: en-curso
 creado: 2026-12-12
 ---
 
@@ -39,7 +39,7 @@ Corregir lo que el usuario encontró usando la app en el taller real: formulario
 
 | Orden | Tarea | Qué entrega | Depende de | Estado |
 |---|---|---|---|---|
-| 1 | T-0056 · Sesión caducada → login automático | 401 → limpiar sesión, ir a `/login` con aviso y volver a la página | — | preparado |
+| 1 | T-0056 · Sesión caducada → login automático | 401 → limpiar sesión, ir a `/login` con aviso y volver a la página | — | hecho |
 | 2 | T-0057 · Citas: hora vacía = sin hora, límites y «slots.0.label» | Sin interruptor, contador 0/200, título y etiqueta dentro del límite | — | preparado |
 | 3 | T-0062 · Asistente: varios trabajos y «sin cliente» | «No tengo cliente asignado» sin Persona; «aceite y pastillas» = 2 trabajos | — | preparado |
 | 4 | T-0063 · ICS: selección explícita y duplicados robustos | Casilla = importar; detecta importados, movidos, manuales y repetidos | — | preparado |

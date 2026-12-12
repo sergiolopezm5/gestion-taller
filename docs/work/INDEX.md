@@ -8,7 +8,7 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
-| E-07 | 2026-12-12 | F4 | Errores vistos en producción (sesión caducada, citas sin hora y límites, base de formularios RHF + zod, asistente, ICS, sesión larga) | T-0056 a T-0064 | preparado | `F4-lanzamiento/E-07-errores-produccion/` |
+| E-07 | 2026-12-12 | F4 | Errores vistos en producción (sesión caducada, citas sin hora y límites, base de formularios RHF + zod, asistente, ICS, sesión larga) | T-0056 a T-0064 | en-curso | `F4-lanzamiento/E-07-errores-produccion/` |
 | E-06 | 2026-12-10 | F2 | Detalle de OT usable en móvil y escritorio (shell fijo, modales seguros, OT facturada bloqueada, cabecera compacta, trabajo simplificado) | T-0049 a T-0055 | hecho | `F2-ui/E-06-detalle-ot/` |
 | E-05 | 2026-12-06 | F4 | Gate de release en verde y riesgos abiertos de la app del taller (deuda de v0.5.0) | T-0040 a T-0048 | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/` |
 | E-04 | 2026-12-05 | F5 | App instalable (PWA) por taller | T-0034 a T-0039 | hecho | `F5-features/E-04-pwa-por-taller/` |
@@ -30,7 +30,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0059 | 2026-12-12 | F4 | E-07 | refactor | P2 | Formularios lote 1: taller diario | borrador | `F4-lanzamiento/E-07-errores-produccion/T-0059-formularios-lote-1/` |
 | T-0058 | 2026-12-12 | F4 | E-07 | refactor | P1 | Base de formularios RHF + zod, FormField y errores del servidor por campo (pilotos) | preparado | `F4-lanzamiento/E-07-errores-produccion/T-0058-base-formularios/` |
 | T-0057 | 2026-12-12 | F4 | E-07 | bug | P1 | Citas: hora vacía = sin hora, límites de texto y error «slots.0.label» | preparado | `F4-lanzamiento/E-07-errores-produccion/T-0057-citas-sin-hora-limites/` |
-| T-0056 | 2026-12-12 | F4 | E-07 | bug | P1 | Sesión caducada → volver al login automáticamente | preparado | `F4-lanzamiento/E-07-errores-produccion/T-0056-sesion-caducada-login/` |
+| T-0056 | 2026-12-12 | F4 | E-07 | bug | P1 | Sesión caducada → volver al login automáticamente | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0056-sesion-caducada-login/` |
 | T-0055 | 2026-12-12 | F2 | E-06 | ui | P1 | Vista «Trabajo» de la OT (plana con un servicio, agrupada con General) y totales | hecho | `F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/` |
 | T-0054 | 2026-12-10 | F2 | E-06 | feature | P1 | Servicio principal por defecto, líneas «General de la OT» y M.O. sin nombre (backend) | hecho | `F2-ui/E-06-detalle-ot/T-0054-servicio-principal/` |
 | T-0053 | 2026-12-10 | F2 | E-06 | ui | P2 | Firma plegable y avisos en amarillo de información que falta en la OT | hecho | `F2-ui/E-06-detalle-ot/T-0053-firma-y-avisos-ot/` |

@@ -41,7 +41,7 @@ Corregir lo que el usuario encontró usando la app en el taller real: formulario
 |---|---|---|---|---|
 | 1 | T-0056 · Sesión caducada → login automático | 401 → limpiar sesión, ir a `/login` con aviso y volver a la página | — | hecho |
 | 2 | T-0057 · Citas: hora vacía = sin hora, límites y «slots.0.label» | Sin interruptor, contador 0/200, título y etiqueta dentro del límite | — | hecho |
-| 3 | T-0062 · Asistente: varios trabajos y «sin cliente» | «No tengo cliente asignado» sin Persona; «aceite y pastillas» = 2 trabajos | — | preparado |
+| 3 | T-0062 · Asistente: varios trabajos y «sin cliente» | «No tengo cliente asignado» sin Persona; «aceite y pastillas» = 2 trabajos | — | hecho |
 | 4 | T-0063 · ICS: selección explícita y duplicados robustos | Casilla = importar; detecta importados, movidos, manuales y repetidos | — | preparado |
 | 5 | T-0058 · Base de formularios RHF + zod (pilotos: citas, cliente, login) | ADR, `components/ui/form.tsx`, errores del servidor por campo y en español | T-0057 | preparado |
 | 6 | T-0059 · Formularios lote 1: taller diario | Migrados al patrón | T-0058 | borrador |

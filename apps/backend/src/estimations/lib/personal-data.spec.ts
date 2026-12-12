@@ -166,6 +166,32 @@ describe('tokenizePersonalData · [NOMBRE_n]', () => {
     ['doña', 'cita para doña Carmen', 'cita para doña [NOMBRE_1]', 'Carmen'],
     ['apunta a (mayúscula)', 'apunta a Luis García para el jueves', 'apunta a [NOMBRE_1] para el jueves', 'Luis García'],
     ['llamar a (mayúscula)', 'hay que llamar a Pedro mañana', 'hay que llamar a [NOMBRE_1] mañana', 'Pedro'],
+    // T-0062: los positivos siguen funcionando junto a la detección de negaciones.
+    [
+      'cliente se llama',
+      'el cliente se llama Juan Pérez',
+      'el cliente se llama [NOMBRE_1]',
+      'Juan Pérez',
+    ],
+    [
+      'cliente Pepe',
+      'cliente Pepe, cambio de aceite',
+      'cliente [NOMBRE_1], cambio de aceite',
+      'Pepe',
+    ],
+    [
+      'a nombre de María',
+      'a nombre de María',
+      'a nombre de [NOMBRE_1]',
+      'María',
+    ],
+    ['para Luis', 'cita para Luis', 'cita para [NOMBRE_1]', 'Luis'],
+    [
+      'negación lejos del disparador',
+      'no tengo los datos del cliente Juan',
+      'no tengo los datos del cliente [NOMBRE_1]',
+      'Juan',
+    ],
   ])('detecta: %s', (_n, input, expected, name) => {
     const { text, map } = tokenizeName(input);
     expect(text).toBe(expected);
@@ -206,6 +232,24 @@ describe('tokenizePersonalData · [NOMBRE_n]', () => {
     'cliente',
     'a nombre de',
     '',
+    // T-0062: el cliente negado o sin asignar no es un nombre.
+    'No tengo cliente asignado y el trabajo es revisar los frenos',
+    'no tengo cliente asignado',
+    'sin cliente asignado',
+    'sin cliente, cambio de aceite',
+    'no hay cliente todavía',
+    'no hay ningún cliente',
+    'no tengo ningún cliente asignado',
+    'ningún cliente asignado',
+    'ninguna cliente',
+    'todavía no tengo cliente asignado',
+    'aún no tengo cliente asignado',
+    'cliente sin asignar',
+    'cliente asignado ninguno',
+    'cliente desconocido',
+    'el cliente no lo sé',
+    'sin contacto asignado',
+    'no tiene cliente asignado',
   ])('no toca: %p', (input) => {
     const { text, map } = tokenizeName(input);
     expect(text.replace(/\[MATRICULA_1\]/, '1234 BCD')).toBe(input);
@@ -253,6 +297,16 @@ describe('tokenizePersonalData · [NOMBRE_n]', () => {
       expect(text).not.toContain(secret);
     }
     expect(map['[TELEFONO_1]']).toBe('600123456');
+  });
+
+  it('la frase de producción (T-0062) solo tokeniza la matrícula', () => {
+    const input =
+      'Crear una orden de reparación a la matrícula 7874JZV. No tengo cliente asignado y el trabajo es revisar los frenos';
+    const { text, map } = tokenizeName(input);
+    expect(text).toBe(
+      'Crear una orden de reparación a la matrícula [MATRICULA_1]. No tengo cliente asignado y el trabajo es revisar los frenos',
+    );
+    expect(Object.keys(map)).toEqual(['[MATRICULA_1]']);
   });
 
   it('un nombre dicho sin disparador no se detecta (riesgo residual conocido)', () => {

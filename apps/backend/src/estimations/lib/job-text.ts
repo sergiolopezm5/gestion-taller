@@ -185,9 +185,25 @@ const NOT_NAME = new Set(
     'aceite filtro filtros freno frenos pastillas discos neumaticos ruedas embrague correa distribucion bateria ' +
     'alineado equilibrado aire acondicionado escape amortiguadores luces ' +
     'viene vendra trae llega llamo llama dice quiere pide necesita deja pasa pasara vuelve volvera ' +
-    'urgente favor ya tambien'
+    'urgente favor ya tambien ' +
+    // T-0062: "cliente asignado", "cliente sin asignar", "cliente desconocido", "cliente todavía no"…
+    'no sin asignado asignada asignar desconocido desconocida ninguno ninguna todavia aun'
   ).split(' '),
 );
+
+/**
+ * El disparador va negado ("no tengo cliente", "sin cliente", "no hay ningún cliente"…): lo que
+ * sigue no es un nombre (T-0062). Se mira solo el final del texto anterior al disparador.
+ */
+const NEGATED_BEFORE =
+  /(?<![\p{L}\p{N}])(?:sin|ning[uú]n[oa]?|no(?:\s+(?:tengo|tiene|tenemos|tienen|hay|tenéis|teneis))?)(?:\s+(?:el|la|un|una|ning[uú]n[oa]?))?\s+$/iu;
+const NEGATION_WINDOW = 40;
+
+function isNegated(text: string, triggerAt: number): boolean {
+  return NEGATED_BEFORE.test(
+    text.slice(Math.max(0, triggerAt - NEGATION_WINDOW), triggerAt),
+  );
+}
 
 /** Marcas de coche frecuentes: "para Seat Ibiza" es un vehículo, no una persona (solo con "para"). */
 const CAR_BRANDS = new Set(
@@ -247,6 +263,7 @@ function replaceNames(text: string, tokenize: (raw: string) => string): string {
   for (const m of text.matchAll(NAME_TRIGGER)) {
     const from = m.index + m[0].length;
     if (from < last) continue;
+    if (isNegated(text, m.index)) continue;
     const span = captureName(text, from, !m[1]);
     if (!span) continue;
     edits.push(span);

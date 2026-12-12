@@ -26,7 +26,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0063 | 2026-12-12 | F4 | E-07 | feature | P2 | ICS: elegir con casillas qué se importa y duplicados robustos | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0063-ics-seleccion-duplicados/` |
 | T-0062 | 2026-12-12 | F4 | E-07 | bug | P1 | Asistente: separar varios trabajos y no inventar cliente con «no tengo cliente» | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0062-asistente-trabajos-sin-cliente/` |
 | T-0061 | 2026-12-12 | F4 | E-07 | refactor | P2 | Formularios lote 3: ajustes y resto | borrador | `F4-lanzamiento/E-07-errores-produccion/T-0061-formularios-lote-3/` |
-| T-0060 | 2026-12-12 | F4 | E-07 | refactor | P2 | Formularios lote 2: compras, inventario y plantillas | borrador | `F4-lanzamiento/E-07-errores-produccion/T-0060-formularios-lote-2/` |
+| T-0060 | 2026-12-12 | F4 | E-07 | refactor | P2 | Formularios lote 2: compras, inventario, materiales, proveedores y plantillas (23 formularios + límites en ~50 DTO) | preparado | `F4-lanzamiento/E-07-errores-produccion/T-0060-formularios-lote-2/` |
 | T-0059 | 2026-12-12 | F4 | E-07 | refactor | P2 | Formularios lote 1: taller diario (20 formularios + límites en 16 DTO) | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0059-formularios-lote-1/` |
 | T-0058 | 2026-12-12 | F4 | E-07 | refactor | P1 | Base de formularios RHF + zod, FormField y errores del servidor por campo (pilotos) | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0058-base-formularios/` |
 | T-0057 | 2026-12-12 | F4 | E-07 | bug | P1 | Citas: hora vacía = sin hora, límites de texto y error «slots.0.label» | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0057-citas-sin-hora-limites/` |

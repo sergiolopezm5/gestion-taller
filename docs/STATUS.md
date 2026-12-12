@@ -6,7 +6,7 @@
 
 ## En curso
 
-- Épica E-07 (errores de producción) en curso: T-0056, T-0057, T-0058, T-0059, T-0062 y T-0063 hechas; pendientes T-0060 y T-0061 (lotes, borrador) y T-0064 (sesión larga, preparada). Decisiones: T-0058 en D-373 a D-377; T-0059 en D-378 a D-381
+- Épica E-07 (errores de producción) en curso: T-0056, T-0057, T-0058, T-0059, T-0062 y T-0063 hechas; pendientes T-0060 (lote 2, preparada), T-0061 (lote 3, borrador) y T-0064 (sesión larga, preparada). Decisiones: T-0058 en D-373 a D-377; T-0059 en D-378 a D-381
 - Épica E-02 (asistente de voz) **hecha** (D-090; T-0017 a T-0025 y T-0020, D-092 a D-183). Pendiente del usuario: prueba con IA real y en móvil (guion F en `work/F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/log.md`), que exige HTTPS en el VPS (`deployment-vps.md` §10).
 - Épica E-03 (citas de día sin hora) **hecha** (D-199 a D-215; T-0030 backend y ADR 0007, T-0031 frontend, T-0032 asistente). Pendiente del usuario: recorrido manual de T-0031 y T-0032 en Docker local y prueba de voz con IA real. Commits y merge de T-0032 en su rama, a cargo del usuario.
 - T-0027 (F-VOICE, datos extraídos) **hecha**: a (D-225 a D-230) y b (D-231 a D-236), en `feat/T-0027b-asistente-badges-editables`, sin commit ni merge (usuario).
@@ -16,7 +16,7 @@
 ## Siguiente (por orden)
 
 00. Usuario: empujar `main`, `dev` y el tag `v0.5.0`, lanzar `release.yml` y desplegar (con backup). Después, E-05 (T-0040 y T-0041 primero; T-0042 es el P0 SEC-02, aceptado solo para v0.5.0, D-309)
-0. E-07 (errores vistos en producción, en curso; D-357 a D-381): T-0056, T-0057, T-0058, T-0059, T-0062 y T-0063 hechas. T-0059 (lote 1, formularios del taller diario, D-380 y D-381) hecha en `feat/T-0059-formularios-lote-1`, sin commit: pendiente tu prueba manual y el commit. Siguiente: afinar T-0060 (lote 2, el de más backend) con `/nuevo-prompt T-0060`, luego T-0061; T-0064 (sesión larga, preparada) detrás de T-0046. Pendiente del usuario: T-0062 sin prueba con IA real y T-0063 sin prueba manual
+0. E-07 (errores vistos en producción, en curso; D-357 a D-381): T-0056, T-0057, T-0058, T-0059, T-0062 y T-0063 hechas. T-0059 (lote 1, formularios del taller diario, D-380 y D-381) hecha y mergeada en `dev` (pendiente tu prueba manual en Docker). Siguiente: lanzar T-0060 (lote 2, el de más backend: ~50 DTO sin límites; `claude --model opus --effort high --permission-mode plan`) y afinar T-0061 con `/nuevo-prompt T-0061`; T-0064 (sesión larga, preparada) detrás de T-0046. Pendiente del usuario: T-0062 sin prueba con IA real y T-0063 sin prueba manual
 0a. E-06 (detalle de OT, F2-ui) **hecha** con T-0055 (vista «Trabajos», totales y «General de la OT»; D-346 a D-356; T-0049 a T-0055). Pendiente del usuario: probar en iPhone el teclado del EntityPicker y el arrastre del diálogo de reordenar. Commit y merge de T-0055 pendientes. Preguntas abiertas: ninguna. Riesgos en `work/F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/log.md`
 0. Usuario: desplegar v0.4.1 y probar en iPhone (Chrome) el aviso y el panel (pendiente de T-0028)
 0b. T-0029 en `dev` (publicar con la próxima versión). Riesgo: marca fuera de `CAR_BRANDS` (p. ej. Lancia) se pierde sin aviso (`estimations/lib/job-text.ts`)

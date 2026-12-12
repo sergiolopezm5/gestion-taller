@@ -973,7 +973,7 @@ export class WorkSlotsService implements OnModuleInit {
         },
       });
       await this.markWorkOrderInProgress(tx, tenantId, slot.workOrder.id, actor.userId);
-      // Tiempo trabajado de la OT (y de la que tuviera el cronómetro parado), como en Ticajes.
+      // Tiempo trabajado de la OT (y de la que tuviera el cronómetro parado), como en Fichajes.
       const touched = new Set([slot.workOrder.id, ...stopped.map((entry) => entry.workOrderId).filter(Boolean)]);
       for (const workOrderId of touched) {
         await this.timeMetrics.recalculateForWorkOrder(tenantId, workOrderId as string, tx, now);

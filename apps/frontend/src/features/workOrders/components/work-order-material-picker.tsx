@@ -18,12 +18,22 @@ export function WorkOrderMaterialPicker({
   onSelect,
   disabled,
   allowCreate = true,
+  temporaryName,
+  onTemporaryName,
 }: {
   items: InventoryItem[]
   value: string
   onSelect: (inventoryItemId: string | null) => void
   disabled?: boolean
   allowCreate?: boolean
+  /** Nombre del material sin inventariar (se muestra en el selector si no hay material elegido). */
+  temporaryName?: string
+  /**
+   * Al cerrar o pulsar Enter con un texto que no coincide con ningún material del inventario, ese
+   * texto pasa a ser el nombre de un material temporal (sin inventariar), como la matrícula
+   * temporal del selector de vehículos.
+   */
+  onTemporaryName?: (name: string) => void
 }) {
   const [createOpen, setCreateOpen] = useState(false)
   const [createName, setCreateName] = useState('')
@@ -42,6 +52,21 @@ export function WorkOrderMaterialPicker({
       onSelect(match.id)
     }
   }, [items, onSelect])
+
+  const handleCloseWithSearch = (text: string) => {
+    const normalized = text.trim().toLowerCase()
+    const exactMatch = items.find(
+      (item) =>
+        item.material.name.toLowerCase() === normalized ||
+        (item.material.sku ?? '').toLowerCase() === normalized,
+    )
+    if (exactMatch) {
+      onSelect(exactMatch.id)
+      return
+    }
+    onSelect(null)
+    onTemporaryName?.(text.trim())
+  }
 
   return (
     <>
@@ -72,6 +97,8 @@ export function WorkOrderMaterialPicker({
           </span>
         )}
         onSelect={(id) => onSelect(id)}
+        displayValue={!value && temporaryName ? temporaryName : undefined}
+        onCloseWithSearch={onTemporaryName ? handleCloseWithSearch : undefined}
         clearOptionLabel={allowCreate ? 'Material sin inventariar' : undefined}
         inlineCreate={allowCreate}
         createLabel={allowCreate ? (search) => (search ? `Crear "${search}"` : 'Crear material nuevo') : undefined}

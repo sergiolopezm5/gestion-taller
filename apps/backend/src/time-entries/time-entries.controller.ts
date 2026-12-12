@@ -57,7 +57,7 @@ export class TimeEntriesController {
     response.setHeader('Content-Type', 'application/pdf');
     response.setHeader(
       'Content-Disposition',
-      `attachment; filename="ticajes-${date}.pdf"`,
+      `attachment; filename="fichajes-${date}.pdf"`,
     );
     return new StreamableFile(pdf);
   }

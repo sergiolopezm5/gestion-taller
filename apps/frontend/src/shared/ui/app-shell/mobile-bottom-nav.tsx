@@ -38,7 +38,7 @@ const BOTTOM_NAV_ITEMS: BottomNavItem[] = [
   },
   {
     to: '/time-tracking',
-    label: 'Ticajes',
+    label: 'Fichajes',
     icon: Timer,
     requiredRoles: ['SUPERADMIN', 'ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'],
   },

@@ -9,7 +9,13 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+### Novedades
+- 2026-12-12 · T-0055 · F-SRV · Nueva pestaña «Trabajos» en la OT: los fichajes, las inspecciones y el material van primero. Con un solo servicio la tarjeta no se pliega y el título es opcional; con varios servicios hay además líneas generales de la OT, se pueden mover entre servicios y reordenar desde el menú. Las líneas sin precio, tiempo o cantidad se marcan en amarillo y los totales de la OT salen arriba. Se quitan las pestañas M.O. y Materiales.
+
 ### Mejoras
+- 2026-12-12 · T-0055 · F-PARTS · El formulario de material pone primero la venta y deja la compra y los tags en «Más opciones». Si buscas un material que no está en el inventario, el texto se usa como nombre del material sin inventariar.
+- 2026-12-12 · T-0055 · F-WO · Al pulsar un selector (material, cliente, vehículo…) se escribe directamente en la búsqueda.
+- 2026-12-12 · T-0055 · F-TIME · El término «Ticajes» pasa a «Fichajes» en toda la app.
 - 2026-12-10 · T-0050 · F-WO · Los formularios y paneles ya no se cierran al deslizar ni al pulsar fuera: solo con la X o con sus botones. Si has cambiado algo, se pide confirmación antes de descartar.
 - 2026-12-10 · T-0052 · F-WO · Cabecera de la OT más compacta en móvil y escritorio, con los datos clave a la vista y «Más información» para ver las fichas completas. Facturar y Asistente pasan al menú ⋮ y la flecha de volver al menú superior. El nivel de combustible se marca en amarillo.
 - 2026-12-10 · T-0053 · F-SIGN · La firma pendiente ocupa una sola línea y se despliega al pulsarla. Las fichas de la OT avisan en amarillo de los datos que faltan (cliente, teléfono, vehículo, marca, modelo, VIN, km y firma) y se pueden plegar. La cabecera compacta aprovecha mejor el espacio: cliente y vehículo en la misma línea en escritorio y los tags junto a la fecha de entrega, del mismo tamaño que el resto de botones.

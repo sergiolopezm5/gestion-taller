@@ -12,7 +12,7 @@ export const WORK_ORDER_INVOICED_MESSAGE =
  * Garantiza que una orden de trabajo existe para el tenant y que es editable
  * (no facturada). Lanza NotFoundException si no existe y ConflictException si
  * ya está facturada. Llamar al inicio de toda operación mutadora sobre una OT o
- * sus sub-recursos (piezas, servicios, manos de obra, inspecciones, ticajes).
+ * sus sub-recursos (piezas, servicios, manos de obra, inspecciones, fichajes).
  */
 export async function assertWorkOrderEditable(
   db: DbClient,

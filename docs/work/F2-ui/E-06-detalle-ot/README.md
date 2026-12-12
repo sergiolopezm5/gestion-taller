@@ -3,7 +3,7 @@ id: E-06
 titulo: Detalle de OT usable en móvil y escritorio (shell fijo, modales seguros, cabecera compacta y trabajo simplificado)
 fase: F2-ui
 features: [F-WO, F-SRV, F-PARTS, F-TIME, F-INSP, F-SIGN]
-estado: en-curso
+estado: hecho
 creado: 2026-12-10
 ---
 
@@ -66,7 +66,7 @@ Esta es la primera iteración: el usuario añadirá más puntos. La vista de tab
 | 4 | T-0052 · Cabecera compacta de la OT | Cabecera compacta y ampliada, sin plegado automático, pestañas fijas arriba, flecha atrás en el topbar | T-0049, T-0050 | hecho |
 | 5 | T-0053 · Firma plegable y avisos de información que falta | Tarjeta de firma plegable; tarjetas del panel plegables con aviso amarillo | T-0052 | hecho |
 | 6 | T-0054 · Servicio principal y líneas «General de la OT» (backend) | `isDefault`, reglas con 1 frente a varios servicios, borrar con destino, fichaje sin servicio, M.O. sin nombre, backfill | T-0051 | hecho |
-| 7 | T-0055 · Vista «Trabajo» y totales de la OT | Vista plana, agrupada con General, «Mover a…», líneas incompletas en amarillo, barra de totales, `service-card.tsx` partido | T-0054, T-0052 | preparado |
+| 7 | T-0055 · Vista «Trabajo» y totales de la OT | Vista plana, agrupada con General, «Mover a…», líneas incompletas en amarillo, barra de totales, `service-card.tsx` partido | T-0054, T-0052 | hecho |
 
 - Cada tarea tiene su carpeta aquí dentro (`T-NNNN-slug/`) y se lanza sola, en su propia conversación.
 - T-0054 (backend) puede ir en paralelo a T-0052 y T-0053, en un worktree aparte.
@@ -76,9 +76,4 @@ Esta es la primera iteración: el usuario añadirá más puntos. La vista de tab
 
 - La vista de tablet (768–1279 px): cuando haya capturas.
 - La factura y el PDF de OT (roadmap, backlog). D-313 solo fija cómo mostrarán las líneas.
-- Renombrar «Ticajes» → «Fichajes» en el menú y el resto de la app (D-004 sin aplicar): queda como pregunta abierta.
 
-## Preguntas abiertas de la épica
-
-- ¿Aplicar D-004 en toda la app (menú inferior «Ticajes» → «Fichajes») dentro de T-0055 o en una tarea aparte?
-- Nombre del grupo sin servicio: «General de la OT» es una propuesta; confirmar con el usuario al lanzar T-0055.

@@ -4,6 +4,7 @@ import type { WorkOrderPart } from '@/features/workOrderParts/model/types'
 import type { WorkOrderServiceLabor } from '@/features/workOrderServices/model/types'
 import { formatCurrency, formatDecimal } from '@/shared/lib/format'
 import { formatDurationShort } from '@/shared/lib/date-time'
+import { formatTaxPercent } from '@/features/workOrderServices/lib/line-completeness'
 
 function textCell(key: string, children: ReactNode, align: 'left' | 'right' = 'left') {
   return (
@@ -34,9 +35,9 @@ export function laborReadOnlyCells(labor: WorkOrderServiceLabor, taxPercent: str
   return [
     textCell('name', labor.name),
     textCell('hours', minutes == null || !Number.isFinite(minutes) ? '—' : formatDurationShort(minutes)),
-    textCell('rate', money(labor.rateSnapshot), 'right'),
+    textCell('rate', labor.rateSnapshot == null || labor.rateSnapshot === '' ? '—' : `${formatCurrency(labor.rateSnapshot)}/h`, 'right'),
     textCell('discount', percent(labor.discountPercent), 'right'),
-    textCell('tax', <>{formatDecimal(taxPercent)} %</>, 'right'),
+    textCell('tax', formatTaxPercent(taxPercent), 'right'),
     textCell('total', formatCurrency(calculateGrossFromNet(labor.subtotalSnapshot, taxPercent)), 'right'),
   ]
 }
@@ -54,7 +55,7 @@ export function partReadOnlyCells(
     textCell('qty', formatDecimal(part.quantity), 'right'),
     textCell('price', money(unitPrice), 'right'),
     textCell('discount', percent(discountPercent ?? 0), 'right'),
-    textCell('tax', <>{formatDecimal(taxPercent)} %</>, 'right'),
+    textCell('tax', formatTaxPercent(taxPercent), 'right'),
     textCell('total', formatCurrency(calculateGrossFromNet(part.subtotalSnapshot, taxPercent)), 'right'),
   ]
 }

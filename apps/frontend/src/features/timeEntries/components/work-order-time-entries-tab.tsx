@@ -84,8 +84,8 @@ export function WorkOrderTimeEntriesTab({
   async function handleStop(entry: TimeEntry) {
     const accepted = await confirm({
       tone: "warning",
-      title: "Parar ticaje",
-      description: `¿Confirmas que quieres parar el ticaje de ${getTimeEntryUserLabel(entry)}?`,
+      title: "Parar fichaje",
+      description: `¿Confirmas que quieres parar el fichaje de ${getTimeEntryUserLabel(entry)}?`,
       confirmAction: { label: "Parar" },
     });
     if (accepted) stopMutation.mutate(entry.id);
@@ -94,7 +94,7 @@ export function WorkOrderTimeEntriesTab({
   async function handleDelete(entry: TimeEntry) {
     const accepted = await confirm({
       tone: "danger",
-      title: "Eliminar ticaje",
+      title: "Eliminar fichaje",
       description: "¿Eliminar este registro de tiempo? Esta acción no se puede deshacer.",
       confirmAction: { label: "Eliminar", variant: "destructive" },
     });
@@ -110,7 +110,7 @@ export function WorkOrderTimeEntriesTab({
       <div className="rounded-2xl border bg-white p-3 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
-            {entries.length} ticaje{entries.length !== 1 ? "s" : ""} registrado
+            {entries.length} fichaje{entries.length !== 1 ? "s" : ""} registrado
             {entries.length !== 1 ? "s" : ""}
           </p>
           <div className="flex gap-2">
@@ -122,7 +122,7 @@ export function WorkOrderTimeEntriesTab({
                 onClick={() => setEditingEntry({} as TimeEntry)}
               >
                 <Plus className="h-3.5 w-3.5" />
-                Crear ticaje
+                Crear fichaje
               </Button>
             )}
             {canClockIn && (
@@ -132,7 +132,7 @@ export function WorkOrderTimeEntriesTab({
                 onClick={() => setStartModalOpen(true)}
               >
                 <Plus className="h-3.5 w-3.5" />
-                Iniciar ticaje
+                Iniciar fichaje
               </Button>
             )}
           </div>
@@ -189,7 +189,7 @@ export function WorkOrderTimeEntriesTab({
                 className="h-11 w-11 shrink-0"
                 disabled={deleteMutation.isPending}
                 onClick={() => handleDelete(selectedEntry)}
-                aria-label="Eliminar ticaje"
+                aria-label="Eliminar fichaje"
               >
                 <Trash2 className="h-4 w-4" />
               </Button>

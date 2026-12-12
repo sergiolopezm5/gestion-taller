@@ -225,7 +225,7 @@ function MyActiveTimer({
   data: AnyRecord | null;
   widget: DashboardWidgetDefinition;
 }) {
-  if (!data) return <WidgetState label="No hay ticaje activo." />;
+  if (!data) return <WidgetState label="No hay fichaje activo." />;
   return (
     <ContentWithAction widget={widget}>
       <div className="space-y-2">
@@ -328,7 +328,7 @@ function AppointmentList({ data }: { data: AnyRecord }) {
 
 function TimerList({ data }: { data: AnyRecord }) {
   return (
-    <ListShell count={data.count} empty="Sin ticajes activos.">
+    <ListShell count={data.count} empty="Sin fichajes activos.">
       {(data.items ?? []).map((item: AnyRecord) => (
         <ListRow
           key={item.id}

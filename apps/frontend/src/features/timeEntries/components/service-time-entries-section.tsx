@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Clock, Pencil, Square, Timer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,8 +38,8 @@ function formatSignedMinutes(minutes: number) {
 }
 
 function getDeviationTone(minutes: number) {
-  if (minutes > 0) return "text-red-700";
-  if (minutes < 0) return "text-emerald-700";
+  if (minutes > 0) return "text-destructive";
+  if (minutes < 0) return "text-success";
   return "text-muted-foreground";
 }
 
@@ -52,7 +53,7 @@ function MetricPill({
   className?: string;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md bg-white px-2 py-1 text-xs text-muted-foreground ring-1 ring-border">
+    <span className="inline-flex items-center gap-1.5 rounded-md bg-card px-2 py-1 text-xs text-muted-foreground ring-1 ring-border">
       <span>{label}</span>
       <strong className={className ?? "text-foreground"}>{value}</strong>
     </span>
@@ -74,12 +75,15 @@ export function ServiceTimeEntriesSection({
   defaultOpen = false,
   onStartTimer,
   canStartTimer = true,
+  title = "Fichajes del servicio",
 }: {
   workOrderServiceId: string;
   service?: WorkOrderService;
   defaultOpen?: boolean;
   onStartTimer?: () => void;
   canStartTimer?: boolean;
+  /** Título en escritorio (en la vista plana no hay «servicio»). */
+  title?: string;
 }) {
   const { user } = useAuth();
   const isMobile = useIsMobile();
@@ -120,7 +124,7 @@ export function ServiceTimeEntriesSection({
     onError: async (error) => {
       await alert({
         tone: "danger",
-        title: "No se pudo detener el ticaje",
+        title: "No se pudo detener el fichaje",
         description: getErrorMessage(error),
       });
     },
@@ -147,8 +151,8 @@ export function ServiceTimeEntriesSection({
   async function handleStop(entry: TimeEntry) {
     const accepted = await confirm({
       tone: "warning",
-      title: "Detener ticaje",
-      description: "¿Confirmas que quieres detener el ticaje activo?",
+      title: "Detener fichaje",
+      description: "¿Confirmas que quieres detener el fichaje activo?",
       confirmAction: { label: "Detener" },
     });
     if (accepted) stopMutation.mutate(entry.id);
@@ -157,7 +161,7 @@ export function ServiceTimeEntriesSection({
   async function handleDelete(entry: TimeEntry) {
     const accepted = await confirm({
       tone: "danger",
-      title: "Eliminar ticaje",
+      title: "Eliminar fichaje",
       description: "¿Eliminar este registro de tiempo? Esta acción no se puede deshacer.",
       confirmAction: { label: "Eliminar", variant: "destructive" },
     });
@@ -166,8 +170,8 @@ export function ServiceTimeEntriesSection({
 
   return (
     <>
-      <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
-        <div className="flex w-full items-center justify-between gap-3 border-b bg-white px-3 py-3 text-left md:px-4">
+      <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
+        <div className={cn("flex w-full items-center justify-between gap-3 bg-card p-2 text-left", open && "border-b")}>
           <div className="flex min-w-0 items-center gap-2">
             {isActiveService ? (
               <RunningTimerIcon className="h-4 w-4 shrink-0 text-primary" />
@@ -176,7 +180,7 @@ export function ServiceTimeEntriesSection({
             )}
             <p className="truncate text-sm font-semibold text-foreground">
               <span className="md:hidden">Fichajes</span>
-              <span className="hidden md:inline">Fichajes del servicio</span>
+              <span className="hidden md:inline">{title}</span>
             </p>
           </div>
 
@@ -191,7 +195,7 @@ export function ServiceTimeEntriesSection({
                 type="button"
                 size="icon"
                 variant={isActiveService ? "destructive" : "default"}
-                className="h-11 w-11 lg:h-[30px] lg:w-auto lg:px-3"
+                className="md:w-auto md:px-3 lg:w-auto lg:px-3"
                 onClick={() => {
                   if (isActiveService && activeEntry) {
                     void handleStop(activeEntry);
@@ -201,7 +205,7 @@ export function ServiceTimeEntriesSection({
                 }}
                 disabled={stopMutation.isPending}
                 aria-label={
-                  isActiveService ? "Detener ticaje" : "Iniciar ticaje"
+                  isActiveService ? "Detener fichaje" : "Iniciar fichaje"
                 }
               >
                 {isActiveService ? (
@@ -210,28 +214,31 @@ export function ServiceTimeEntriesSection({
                   <Timer className="h-4 w-4" />
                 )}
                 <span className="hidden md:inline">
-                  {isActiveService ? "Detener ticaje" : "Iniciar ticaje"}
+                  {isActiveService ? "Detener fichaje" : "Iniciar fichaje"}
                 </span>
               </Button>
             ) : null}
-            <button
+            <Button
               type="button"
-              className="grid h-11 w-11 touch-manipulation place-items-center rounded-md text-muted-foreground hover:bg-muted/30 hover:text-foreground active:bg-muted/40 lg:h-[30px] lg:w-[30px]"
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground"
               onClick={() => setOpen((value) => !value)}
               aria-label={open ? "Contraer fichajes" : "Expandir fichajes"}
+              aria-expanded={open}
             >
               {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-            </button>
+            </Button>
           </div>
         </div>
 
         {open ? (
           <div>
             {metrics.length > 0 ? (
-              <div className="grid grid-cols-3 border-b bg-white text-center md:hidden">
+              <div className="grid grid-cols-3 border-b bg-card text-center md:hidden">
                 {metrics.map((metric) => (
                   <div key={metric.label} className="min-w-0 px-1 py-2">
-                    <p className="text-[11px] font-medium text-muted-foreground">{metric.label}</p>
+                    <p className="text-xs font-medium text-muted-foreground">{metric.label}</p>
                     <p className={`truncate text-xs font-semibold ${metric.className ?? "text-foreground"}`}>
                       {metric.value}
                     </p>
@@ -241,7 +248,7 @@ export function ServiceTimeEntriesSection({
             ) : null}
 
             {isLoading ? (
-              <p className="px-4 py-6 text-center text-sm text-muted-foreground">Cargando ticajes...</p>
+              <p className="px-4 py-6 text-center text-sm text-muted-foreground">Cargando fichajes...</p>
             ) : (
               <TimeEntriesTable
                 entries={entries}
@@ -276,7 +283,7 @@ export function ServiceTimeEntriesSection({
                   disabled={stopMutation.isPending}
                   onClick={() => handleStop(selectedEntry)}
                 >
-                  <Square className="h-4 w-4 fill-current text-amber-600" />
+                  <Square className="h-4 w-4 fill-current text-warning" />
                   Parar
                 </Button>
               ) : null}
@@ -299,7 +306,7 @@ export function ServiceTimeEntriesSection({
                 className="h-11 w-11 shrink-0"
                 disabled={deleteMutation.isPending}
                 onClick={() => handleDelete(selectedEntry)}
-                aria-label="Eliminar ticaje"
+                aria-label="Eliminar fichaje"
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
@@ -311,7 +318,7 @@ export function ServiceTimeEntriesSection({
           <div className="grid grid-cols-2 gap-4">
             <DetailField label="Mecánico">{getTimeEntryUserLabel(selectedEntry)}</DetailField>
             <DetailField label="Estado">
-              {selectedEntry.finishedAt ? "Finalizado" : <span className="text-emerald-700">Activo</span>}
+              {selectedEntry.finishedAt ? "Finalizado" : <span className="text-success">Activo</span>}
             </DetailField>
             <DetailField label="Inicio">{formatDateTime(selectedEntry.startedAt)}</DetailField>
             <DetailField label="Fin">

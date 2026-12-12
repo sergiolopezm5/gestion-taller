@@ -8,16 +8,14 @@ import {
   getWorkOrderVehiclePlate,
 } from "@/features/workOrders/lib/work-order-display";
 import { getWorkOrderPartsRequest } from "@/features/workOrderParts/api/work-order-parts-api";
-import { MaterialsTab } from "@/features/workOrderParts/components/materials-tab";
 import type { WorkOrderPart } from "@/features/workOrderParts/model/types";
 import { getWorkOrderInspectionsRequest } from "@/features/workOrderInspections/api/work-order-inspections-api";
 import { InspectionsTab } from "@/features/workOrderInspections/components/inspections-tab";
 import { getWorkOrderLaborsRequest } from "@/features/workOrderServices/api/work-order-services-api";
-import { LaborsTab } from "@/features/workOrderServices/components/labors-tab";
 import { getWorkOrderServicesRequest } from "@/features/workOrderServices/api/work-order-services-api";
 import { LaborEditorDialog } from "@/features/workOrderServices/components/labor-editor-dialog";
 import { ServiceEditorDialog } from "@/features/workOrderServices/components/service-editor-dialog";
-import { ServicesTab } from "@/features/workOrderServices/components/services-tab";
+import { WorkTab } from "@/features/workOrderServices/components/work-tab";
 import type {
   WorkOrderService,
   WorkOrderServiceLabor,
@@ -32,7 +30,10 @@ import { InvoiceWorkOrderDialog } from "@/features/workOrders/components/invoice
 import { WorkOrderProcurementTab } from "@/features/workOrders/components/work-order-procurement-tab";
 import { WorkOrderSidePanel } from "@/features/workOrders/components/work-order-side-panel";
 import { PurchaseRequestEditorDialog } from "@/features/purchaseRequests/components/purchase-request-editor-dialog";
-import type { WorkOrderDetailTab } from "@/features/workOrders/model/work-order-detail-ui";
+import {
+  getWorkTabCount,
+  type WorkOrderDetailTab,
+} from "@/features/workOrders/model/work-order-detail-ui";
 import { WorkOrderHistoryTab } from "@/features/workOrders/components/work-order-history-tab";
 import { WorkOrderPlanningTab } from "@/features/workOrders/components/work-order-planning-tab";
 import { getWorkOrderDetailRequest } from "@/features/workOrders/api/work-orders-api";
@@ -40,7 +41,6 @@ import { useWorkOrderDeletion } from "@/features/maintenance/hooks/use-work-orde
 import { queryKeys } from "@/shared/api/query-keys";
 import { WorkOrderTimeEntriesTab } from "@/features/timeEntries/components/work-order-time-entries-tab";
 import { getTimeEntriesRequest } from "@/features/timeEntries/api/time-entries-api";
-import { getInventorySettingsRequest } from "@/features/inventory/api/inventory-api";
 import { PageContainer } from "@/shared/ui/page-container";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useNavigate, useParams } from "react-router-dom";
@@ -81,7 +81,7 @@ function Counter({ value }: { value: number }) {
   if (value <= 0) return null;
 
   return (
-    <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-muted px-1 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground group-data-[state=active]:bg-primary/10 group-data-[state=active]:text-primary">
+    <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-muted px-1 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground group-data-[state=active]:bg-primary/10 group-data-[state=active]:text-primary">
       {value}
     </span>
   );
@@ -93,7 +93,7 @@ export function WorkOrderDetailPage() {
   const canCreatePurchaseRequestForUser = canCreatePurchaseRequest(user?.role);
   const params = useParams<{ id: string }>();
   const workOrderId = params.id ?? "";
-  const [activeTab, setActiveTab] = useState<WorkOrderDetailTab>("services");
+  const [activeTab, setActiveTab] = useState<WorkOrderDetailTab>("work");
   const [editorDialog, setEditorDialog] = useState<EditorDialogState | null>(
     null,
   );
@@ -151,11 +151,6 @@ export function WorkOrderDetailPage() {
     enabled: Boolean(workOrderId),
   });
 
-  const inventorySettingsQuery = useQuery({
-    queryKey: queryKeys.inventorySettings,
-    queryFn: getInventorySettingsRequest,
-  });
-
   const workOrderDeletion = useWorkOrderDeletion({
     onDeleted: () => navigate("/workflow", { replace: true }),
   });
@@ -165,7 +160,6 @@ export function WorkOrderDetailPage() {
   const inspections = inspectionsQuery.data ?? [];
   const labors = laborsQuery.data ?? [];
   const timeEntries = timeEntriesQuery.data ?? [];
-  const defaultTaxPercent = inventorySettingsQuery.data?.defaultTaxPercent ?? 0;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -297,11 +291,11 @@ export function WorkOrderDetailPage() {
                   <div className="pointer-events-none absolute right-4 top-0 z-10 h-full w-8 bg-gradient-to-l from-background md:right-6 xl:hidden" />
                   <TabsList className="scrollbar-hide h-auto w-full justify-start gap-0 overflow-x-auto rounded-none border-0 bg-transparent p-0 shadow-none">
                     <TabsTrigger
-                      value="services"
+                      value="work"
                       className={TAB_TRIGGER_CLASS}
                     >
-                      Servicios
-                      <Counter value={services.length} />
+                      Trabajos
+                      <Counter value={getWorkTabCount(services)} />
                     </TabsTrigger>
                     <TabsTrigger
                       value="planning"
@@ -315,20 +309,6 @@ export function WorkOrderDetailPage() {
                     >
                       Inspecciones
                       <Counter value={inspections.length} />
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="materials"
-                      className={TAB_TRIGGER_CLASS}
-                    >
-                      Materiales
-                      <Counter value={parts.length} />
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="labors"
-                      className={TAB_TRIGGER_CLASS}
-                    >
-                      M.O.
-                      <Counter value={labors.length} />
                     </TabsTrigger>
                     <TabsTrigger
                       value="procurement"
@@ -354,8 +334,8 @@ export function WorkOrderDetailPage() {
               </div>
 
               <div className="px-3 py-3 md:px-6 md:py-6 xl:px-4 xl:py-4">
-                <TabsContent value="services" className="mt-0 space-y-0">
-                  <ServicesTab
+                <TabsContent value="work" className="mt-0 space-y-0">
+                  <WorkTab
                     workOrderId={workOrderId}
                     onOpenServicePanel={(service) =>
                       openEditor({
@@ -401,45 +381,6 @@ export function WorkOrderDetailPage() {
 
                 <TabsContent value="inspections" className="mt-0">
                   <InspectionsTab workOrderId={workOrderId} />
-                </TabsContent>
-
-                <TabsContent value="materials" className="mt-0">
-                  <MaterialsTab
-                    workOrderId={workOrderId}
-                    taxPercent={defaultTaxPercent}
-                    onCreatePart={() =>
-                      openEditor({
-                        kind: "part",
-                        part: null,
-                      })
-                    }
-                    onEditPart={(part: WorkOrderPart) =>
-                      openEditor({
-                        kind: "part",
-                        part,
-                      })
-                    }
-                  />
-                </TabsContent>
-
-                <TabsContent value="labors" className="mt-0">
-                  <LaborsTab
-                    workOrderId={workOrderId}
-                    taxPercent={defaultTaxPercent}
-                    onCreateLabor={() =>
-                      openEditor({
-                        kind: "labor",
-                        labor: null,
-                      })
-                    }
-                    onEditLabor={(labor: WorkOrderServiceLabor) =>
-                      openEditor({
-                        kind: "labor",
-                        labor,
-                        presetServiceId: labor.serviceId ?? null,
-                      })
-                    }
-                  />
                 </TabsContent>
 
                 <TabsContent value="procurement" className="mt-0">

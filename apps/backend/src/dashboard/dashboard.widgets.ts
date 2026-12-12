@@ -270,7 +270,7 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
   },
   {
     id: 'my-active-timer',
-    title: 'Mi ticaje activo',
+    title: 'Mi fichaje activo',
     description: 'Cronómetro actual del usuario.',
     category: 'time',
     allowedRoles: TIME_ROLES,
@@ -285,7 +285,7 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     refreshIntervalMs: 30_000,
     actions: [
       {
-        label: 'Ir a ticajes',
+        label: 'Ir a fichajes',
         to: '/time-tracking',
         requiredRoles: TIME_ROLES,
       },
@@ -293,7 +293,7 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
   },
   {
     id: 'team-active-timers',
-    title: 'Ticajes activos',
+    title: 'Fichajes activos',
     description: 'Usuarios con trabajo en curso.',
     category: 'time',
     allowedRoles: TEAM_TIME_ROLES,
@@ -303,7 +303,7 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     dataKey: 'teamActiveTimers',
     refreshIntervalMs: 30_000,
     actions: [
-      { label: 'Ver ticajes', to: '/time-tracking', requiredRoles: TIME_ROLES },
+      { label: 'Ver fichajes', to: '/time-tracking', requiredRoles: TIME_ROLES },
     ],
   },
   {

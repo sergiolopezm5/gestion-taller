@@ -5,9 +5,10 @@
 | Taller | `Tenant` | Unidad de aislamiento |
 | OT (orden de trabajo) | `WorkOrder` | `internalNumber` único por tenant |
 | OT abierta | `OPEN_WORK_ORDER_WHERE` | No facturada y no anulada; terminada o entregada, con aviso (`architecture/backend.md`) |
-| Trabajo / servicio | `WorkOrderService` | Desde `ServiceTemplate` o libre |
-| Servicio principal | `WorkOrderService.isDefault` | Uno por OT (índice único parcial); nombre opcional (`''`). Destino por defecto de M.O., material y fichajes; no se borra. Si está vacío, una plantilla o un servicio nuevo lo rellenan (D-312) |
-| General de la OT | `serviceId = null` en `WorkOrderServiceLabor` / `WorkOrderPart` | Solo con 2 o más servicios: líneas sin servicio. Sus fichajes van al principal, ligados a la M.O. (D-337). Con 1 servicio no existe: todo va al principal |
+| Trabajos (pestaña de la OT) | `WorkTab` (`workOrderServices`) | Fichajes, inspecciones, material, M.O. y nota de la OT, en ese orden (la inspección baja tras la M.O. si no hay ninguna). Con 1 servicio, una tarjeta no plegable y sin estado; con 2 o más, tarjetas plegables con estado y «General de la OT». Totales de la OT en la barra superior (T-0055) |
+| Servicio | `WorkOrderService` | Desde `ServiceTemplate` o libre. Solo se ven como tarjetas con 2 o más servicios |
+| Servicio principal | `WorkOrderService.isDefault` | Uno por OT (índice único parcial); nombre opcional (`''`). Destino por defecto de M.O., material y fichajes; no se borra. Si está vacío, una plantilla o un servicio nuevo lo rellenan (D-312). Con un solo servicio su nombre es el «Título del trabajo (opcional)»; con varios servicios va primero y, sin nombre, se muestra «Servicio principal» |
+| General de la OT | `serviceId = null` en `WorkOrderServiceLabor` / `WorkOrderPart` | Solo con 2 o más servicios: líneas sin servicio. Sus fichajes van al principal, ligados a la M.O. (D-337). Con 1 servicio no existe: todo va al principal. Sale al final de la pestaña Trabajo, sin fichaje ni estado; las líneas llegan con «Mover a…» o al borrar un servicio |
 | Mano de obra | `WorkOrderServiceLabor` | Asignada a mecánico; nace como «Mano de obra» (D-344), editable; es tiempo apuntado y necesita tiempo (D-345) |
 | Visita / hueco planificado | `WorkSlot` | Tiempo de un trabajo en el calendario |
 | Elevador / foso | `Bay` (`BayType`) | Recurso de capacidad |

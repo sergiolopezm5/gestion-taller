@@ -4,6 +4,7 @@ import { FormModal } from '@/shared/ui/form-modal'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { Select } from '@/components/ui/select'
 import { ServiceTimeEntriesSection } from '@/features/timeEntries/components/service-time-entries-section'
 import {
   createWorkOrderServiceRequest,
@@ -161,9 +162,8 @@ export function ServiceEditorDialog({
         <div className="grid grid-cols-3 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="service-status">Estado</Label>
-            <select
+            <Select
               id="service-status"
-              className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
               value={form.status}
               onChange={(event) =>
                 setForm((prev) => ({
@@ -177,7 +177,7 @@ export function ServiceEditorDialog({
                   {option.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="service-position">Posición</Label>

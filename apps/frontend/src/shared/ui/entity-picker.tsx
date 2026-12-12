@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Check, ChevronDown, Plus, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -86,7 +86,7 @@ export function EntityPicker<T>({
   onSelectMaybePending,
   onPendingClose,
   onOpenChange,
-  autoFocusSearch,
+  autoFocusSearch = true,
   inlineCreate,
   displayValue,
   initialSearch,
@@ -101,7 +101,20 @@ export function EntityPicker<T>({
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [pendingId, setPendingId] = useState<string | null>(null)
-  const searchInputRef = useRef<HTMLInputElement>(null)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+  // Input «proxy»: en iOS el teclado solo se abre si se enfoca un campo dentro del propio gesto. Se enfoca
+  // al pulsar el selector y, al montarse el buscador real, el foco pasa a él sin cerrar el teclado.
+  const proxyInputRef = useRef<HTMLInputElement | null>(null)
+  const setSearchInput = useCallback(
+    (node: HTMLInputElement | null) => {
+      searchInputRef.current = node
+      if (node && autoFocusSearch) node.focus({ preventScroll: true })
+    },
+    [autoFocusSearch],
+  )
+  const focusProxy = () => {
+    if (autoFocusSearch && !disabled && !open) proxyInputRef.current?.focus({ preventScroll: true })
+  }
   const contentRef = useRef<HTMLDivElement>(null)
   const [lockedSide, setLockedSide] = useState<'top' | 'bottom'>('bottom')
   const [sideLocked, setSideLocked] = useState(false)
@@ -125,7 +138,12 @@ export function EntityPicker<T>({
 
   useEffect(() => {
     if (open && autoFocusSearch) {
-      const timer = setTimeout(() => searchInputRef.current?.focus(), 0)
+      // Respaldo (apertura con teclado): si el foco no llegó al buscador, se le da aquí.
+      const timer = setTimeout(() => {
+        if (document.activeElement !== searchInputRef.current) {
+          searchInputRef.current?.focus({ preventScroll: true })
+        }
+      }, 0)
       return () => clearTimeout(timer)
     }
   }, [open, autoFocusSearch])
@@ -160,8 +178,37 @@ export function EntityPicker<T>({
   const resolvedCreateLabel =
     typeof createLabel === 'function' ? createLabel(search.trim()) : createLabel
 
+  // Flechas: del buscador a la lista y entre opciones; Enter/Espacio eligen (son botones).
+  const moveFocus = (event: React.KeyboardEvent, from: 'input' | 'item') => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    const itemNodes = Array.from(
+      contentRef.current?.querySelectorAll<HTMLButtonElement>('[data-entity-item]') ?? [],
+    )
+    if (itemNodes.length === 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (from === 'input') {
+      if (event.key === 'ArrowDown') itemNodes[0].focus()
+      return
+    }
+    const index = itemNodes.indexOf(document.activeElement as HTMLButtonElement)
+    if (event.key === 'ArrowDown') itemNodes[Math.min(itemNodes.length - 1, index + 1)]?.focus()
+    else if (index <= 0) searchInputRef.current?.focus()
+    else itemNodes[index - 1]?.focus()
+  }
+
   return (
     <div className="space-y-2">
+      {autoFocusSearch ? (
+        <input
+          ref={proxyInputRef}
+          aria-hidden="true"
+          tabIndex={-1}
+          readOnly
+          className="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0"
+          style={{ fontSize: 16 }}
+        />
+      ) : null}
       {label ? <p className="text-sm font-medium">{label}</p> : null}
 
       <DropdownMenu
@@ -191,6 +238,7 @@ export function EntityPicker<T>({
             disabled={disabled}
             aria-invalid={invalid || undefined}
             aria-describedby={ariaDescribedBy}
+            onPointerDown={focusProxy}
             className={cn(
               'h-10 w-full justify-between px-3 font-normal',
               !selectedItem && !displayValue && 'text-muted-foreground',
@@ -209,6 +257,13 @@ export function EntityPicker<T>({
           side={lockedSide}
           avoidCollisions={!sideLocked}
           align="start"
+          onFocus={(event) => {
+            // Radix enfoca el propio menú al abrirlo: el foco vuelve al buscador en el acto, sin esperas
+            // (en iOS un `focus()` diferido no abriría el teclado).
+            if (autoFocusSearch && event.target === event.currentTarget) {
+              searchInputRef.current?.focus({ preventScroll: true })
+            }
+          }}
           className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-[240px] p-0"
         >
           <div className="border-b p-2">
@@ -216,12 +271,13 @@ export function EntityPicker<T>({
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  ref={searchInputRef}
+                  ref={setSearchInput}
                   value={search}
                   placeholder={searchPlaceholder}
                   onChange={(event) => setSearch(event.target.value)}
                   onKeyDown={(event) => {
                     event.stopPropagation()
+                    moveFocus(event, 'input')
                     if (event.key === 'Enter' && search.trim()) {
                       event.preventDefault()
                       onCloseWithSearch?.(search.trim())
@@ -295,6 +351,7 @@ export function EntityPicker<T>({
             ) : null}
 
             <div
+              onKeyDown={(event) => moveFocus(event, 'item')}
               className="touch-pan-y overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
               style={{ maxHeight: `${maxListHeight}px` }}
             >
@@ -306,6 +363,7 @@ export function EntityPicker<T>({
                     <button
                       key={itemId}
                       type="button"
+                      data-entity-item
                       className={cn(
                         'flex min-h-[52px] w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-accent',
                         isSelected && 'bg-accent/60',

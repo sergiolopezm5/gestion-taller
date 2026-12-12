@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,12 +15,17 @@ export function ServiceListToolbar({
   onCreateEmpty,
   onOpenTemplatePicker,
   canUseTemplates = true,
+  showSearch = true,
+  footer,
 }: {
   search: string
   onSearchChange: (value: string) => void
   onCreateEmpty: () => void
   onOpenTemplatePicker: () => void
   canUseTemplates?: boolean
+  /** El buscador solo se ofrece con 2 o más servicios. */
+  showSearch?: boolean
+  footer?: ReactNode
 }) {
   const action = canUseTemplates ? (
     <DropdownMenu>
@@ -54,6 +60,8 @@ export function ServiceListToolbar({
       onSearchChange={onSearchChange}
       placeholder="Buscar servicios..."
       action={action}
+      showSearch={showSearch}
+      footer={footer}
     />
   )
 }

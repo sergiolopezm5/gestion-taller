@@ -147,9 +147,9 @@ export function AdminCreateEntryDialog({
     <FormModal
       open={open}
       onOpenChange={onOpenChange}
-      title={isEditing ? "Editar ticaje" : "Crear ticaje"}
+      title={isEditing ? "Editar fichaje" : "Crear fichaje"}
       formId="admin-entry-form"
-      submitLabel={isEditing ? "Guardar" : "Crear ticaje"}
+      submitLabel={isEditing ? "Guardar" : "Crear fichaje"}
       isSubmitting={isPending}
       errorMessage={error}
     >

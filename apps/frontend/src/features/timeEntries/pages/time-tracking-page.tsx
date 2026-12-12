@@ -94,13 +94,13 @@ export function TimeTrackingPage() {
   const isError = myEntriesQuery.isError;
 
   if (isLoading) return <LoadingState />;
-  if (isError) return <ErrorState message="Error al cargar los ticajes" />;
+  if (isError) return <ErrorState message="Error al cargar los fichajes" />;
 
   return (
     <PageContainer>
       <div className="space-y-4">
         <ListPageHeader
-          title="Ticajes"
+          title="Fichajes"
           description="Registro de tiempo en vehículos"
           desktopAction={
             <div className="flex gap-2">
@@ -111,7 +111,7 @@ export function TimeTrackingPage() {
                   onClick={() => createIntent.request({ mode: "manual" })}
                 >
                   <Plus className="h-4 w-4" />
-                  Crear ticaje
+                  Crear fichaje
                 </Button>
               )}
               {canClockIn(role) && !myActiveEntry && (
@@ -120,7 +120,7 @@ export function TimeTrackingPage() {
                   onClick={() => createIntent.request({ mode: "start" })}
                 >
                   <Plus className="h-4 w-4" />
-                  Iniciar ticaje
+                  Iniciar fichaje
                 </Button>
               )}
             </div>
@@ -141,7 +141,7 @@ export function TimeTrackingPage() {
             ) : (
               <div className="rounded-surface border border-dashed p-4 text-center">
                 <p className="text-sm text-muted-foreground">
-                  No tienes ningún ticaje activo
+                  No tienes ningún fichaje activo
                 </p>
                 <Button
                   variant="outline"
@@ -149,7 +149,7 @@ export function TimeTrackingPage() {
                   onClick={() => setStartModalOpen(true)}
                 >
                   <Plus className="h-4 w-4" />
-                  Iniciar ticaje
+                  Iniciar fichaje
                 </Button>
               </div>
             )}
@@ -159,7 +159,7 @@ export function TimeTrackingPage() {
         {/* Active timers list - for management roles */}
         {canManage(role) && (
           <section className="space-y-3">
-            <h2 className="text-base font-semibold">Ticajes activos ahora</h2>
+            <h2 className="text-base font-semibold">Fichajes activos ahora</h2>
             <ActiveEntriesList onEdit={(e) => setEditingEntry(e)} />
           </section>
         )}

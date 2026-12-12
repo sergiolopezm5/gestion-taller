@@ -152,7 +152,7 @@ export const CREATE_ACTIONS: Record<CreateIntent, CreateActionDefinition> = {
     isAllowed: isSuperAdmin,
   },
   'time-entry': {
-    label: 'Nuevo ticaje',
+    label: 'Nuevo fichaje',
     path: '/time-tracking',
     icon: Clock3,
     isAllowed: (role) =>

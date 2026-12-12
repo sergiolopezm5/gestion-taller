@@ -71,7 +71,7 @@ export function InlineMultilineTextField({
           setEditing(true)
         }}
         className={cn(
-          'block min-h-8 w-full rounded-md border border-transparent px-2 py-1 text-left text-sm leading-tight text-slate-900 hover:border-border hover:bg-white',
+          'block min-h-8 w-full rounded-md border border-transparent px-2 py-1 text-left text-sm leading-tight text-foreground hover:border-border hover:bg-card',
           !draft && 'text-muted-foreground',
           className,
         )}
@@ -89,7 +89,7 @@ export function InlineMultilineTextField({
       value={draft}
       placeholder={placeholder}
       className={cn(
-        'block min-h-8 w-full resize-none rounded-md border border-transparent bg-transparent px-2 py-1 text-sm leading-tight hover:border-border focus:border-primary focus:bg-white focus:outline-none',
+        'block min-h-8 w-full resize-none rounded-md border border-transparent bg-transparent px-2 py-1 text-sm leading-tight hover:border-border focus:border-primary focus:bg-card focus:outline-none',
         className,
       )}
       onClick={(event) => event.stopPropagation()}

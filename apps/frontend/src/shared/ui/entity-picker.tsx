@@ -22,6 +22,8 @@ type EntityPickerProps<T> = {
   renderItem?: (item: T) => ReactNode
   onSelect: (id: string | null) => void
   searchPlaceholder?: string
+  /** `maxLength` de la búsqueda (cuando su texto se guarda, p. ej. como nombre de un contacto temporal). */
+  searchMaxLength?: number
   emptyLabel?: string
   disabled?: boolean
   maxVisibleItems?: number
@@ -73,6 +75,7 @@ export function EntityPicker<T>({
   renderItem,
   onSelect,
   searchPlaceholder = 'Buscar...',
+  searchMaxLength,
   emptyLabel = 'Sin resultados',
   disabled,
   maxVisibleItems = 4,
@@ -274,6 +277,7 @@ export function EntityPicker<T>({
                   ref={setSearchInput}
                   value={search}
                   placeholder={searchPlaceholder}
+                  maxLength={searchMaxLength}
                   onChange={(event) => setSearch(event.target.value)}
                   onKeyDown={(event) => {
                     event.stopPropagation()

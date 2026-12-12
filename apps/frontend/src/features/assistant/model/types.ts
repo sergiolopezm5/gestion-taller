@@ -231,7 +231,7 @@ export interface ResolvedPatch {
   slotId?: string
   /** «Otra hora»: ISO 8601 con zona, no pasada. No va con `slotId`. */
   startAt?: string
-  /** «Otra hora» con «Sin hora»: día `AAAA-MM-DD` no pasado (crear y mover). No va con `slotId` ni `startAt`. */
+  /** «Otra hora» sin hora: día `AAAA-MM-DD` no pasado (crear y mover). No va con `slotId` ni `startAt`. */
   scheduledDate?: string
   /** Mecánico planificable. `null` = sin mecánico (crear y mover); en ASSIGN_APPOINTMENT_MECHANIC es obligatorio. */
   mechanicId?: string | null

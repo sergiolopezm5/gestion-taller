@@ -7,7 +7,7 @@ import type { PlacementCheckItem, PlacementConflict } from '@/features/planning/
 /**
  * Avisos de las visitas que se están editando (solapes, fuera de horario,
  * ausencias…), comprobadas contra la agenda y entre sí. No bloquea nada.
- * Las visitas de solo día (`dayOnly`) no se comprueban: no ocupan un tramo de hora ni un elevador.
+ * Las visitas de solo día (con fecha y sin hora) no se comprueban: no ocupan un tramo de hora ni un elevador.
  */
 export function useVisitConflicts(visits: VisitDraft[], excludeSlotIds: string[] = [], fallbackLabel = 'Esta visita') {
   const items = useMemo<PlacementCheckItem[]>(

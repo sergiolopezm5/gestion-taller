@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkSlot } from '@/features/planning/model/types'
 import {
+  clearVisitTime,
   formatVisitWhen,
   isVisitDated,
   isVisitDayOnly,
   isVisitPlaced,
   newVisit,
   sortVisits,
+  splitVisit,
   validateVisits,
+  VISIT_LABEL_MAX,
   visitFromSlot,
   visitToSyncItem,
 } from './visits'
@@ -29,19 +32,9 @@ const slot = (over: Partial<WorkSlot>) =>
     ...over,
   }) as WorkSlot
 
-describe('validateVisits', () => {
-  it('día sin hora con dayOnly es válido', () => {
-    const v = newVisit({ key: 'a', date: '2026-11-13', dayOnly: true })
-    expect(validateVisits([v])).toEqual({})
-  })
-
-  it('día sin hora y sin dayOnly es un error', () => {
-    const v = newVisit({ key: 'a', date: '2026-11-13' })
-    expect(validateVisits([v]).a).toMatch(/hora/)
-  })
-
-  it('dayOnly sin día es un error', () => {
-    expect(validateVisits([newVisit({ key: 'a', dayOnly: true })]).a).toMatch(/día/)
+describe('validateVisits (hora vacía = solo día, D-362)', () => {
+  it('fecha sin hora es válida: visita de solo día, sin interruptor', () => {
+    expect(validateVisits([newVisit({ key: 'a', date: '2026-11-13' })])).toEqual({})
   })
 
   it('hora sin fecha es un error', () => {
@@ -52,15 +45,13 @@ describe('validateVisits', () => {
     expect(validateVisits([newVisit({ key: 'a', durationMinutes: 4 })]).a).toMatch(/mínima/)
   })
 
-  it('requireDated admite una visita dayOnly', () => {
-    const v = newVisit({ key: 'a', date: '2026-11-13', dayOnly: true })
-    expect(validateVisits([v], { requireDated: true })).toEqual({})
+  it('requireDated admite una visita solo con día', () => {
+    expect(validateVisits([newVisit({ key: 'a', date: '2026-11-13' })], { requireDated: true })).toEqual({})
   })
 
-  it('requireDated exige colocar alguna visita; con visita completa con hora también pasa', () => {
-    expect(validateVisits([newVisit({ key: 'a' })], { requireDated: true }).a).toBeDefined()
+  it('requireDated exige al menos la fecha; con visita completa con hora también pasa', () => {
+    expect(validateVisits([newVisit({ key: 'a' })], { requireDated: true }).a).toMatch(/día/)
     expect(validateVisits([newVisit({ key: 'a', date: '2026-11-13', time: '10:00' })], { requireDated: true })).toEqual({})
-    expect(validateVisits([], { requireDated: true })).toEqual({})
   })
 
   it('requireDated admite una visita ya empezada aunque no tenga día', () => {
@@ -69,23 +60,44 @@ describe('validateVisits', () => {
 })
 
 describe('isVisitDated / isVisitDayOnly / isVisitPlaced', () => {
-  it('dayOnly no cuenta como visita con hora aunque lleve time', () => {
-    const v = { date: '2026-11-13', time: '10:00', dayOnly: true }
+  it('con fecha y hora: con hora', () => {
+    const v = { date: '2026-11-13', time: '10:00' }
+    expect(isVisitDated(v)).toBe(true)
+    expect(isVisitDayOnly(v)).toBe(false)
+    expect(isVisitPlaced(v)).toBe(true)
+  })
+
+  it('con fecha y sin hora: solo día', () => {
+    const v = { date: '2026-11-13', time: '' }
     expect(isVisitDated(v)).toBe(false)
     expect(isVisitDayOnly(v)).toBe(true)
     expect(isVisitPlaced(v)).toBe(true)
   })
 
   it('sin nada no está colocada', () => {
-    expect(isVisitPlaced({ date: '', time: '' })).toBe(false)
+    const v = { date: '', time: '' }
+    expect(isVisitPlaced(v)).toBe(false)
+    expect(isVisitDayOnly(v)).toBe(false)
+  })
+})
+
+describe('clearVisitTime', () => {
+  it('borrar la hora quita la hora y el elevador asignado', () => {
+    const visit = newVisit({ date: '2026-11-13', time: '10:00', bayId: 'b1', requiresBay: true })
+    const cleared = { ...visit, ...clearVisitTime() }
+    expect(cleared).toMatchObject({ date: '2026-11-13', time: '', bayId: null })
+    expect(isVisitDayOnly(cleared)).toBe(true)
+    const out = visitToSyncItem(cleared)
+    expect(out.scheduledDate).toBe('2026-11-13')
+    expect('bayId' in out).toBe(false)
   })
 })
 
 describe('visitToSyncItem', () => {
   const base = { key: 'a', id: 'x', label: ' Frenos ', requiresBay: true, mechanicId: 'm1', bayId: 'b1', durationMinutes: 90 }
 
-  it('dayOnly: scheduledDate, sin startAt, sin bayId, sin autoPlace', () => {
-    const out = visitToSyncItem(newVisit({ ...base, date: '2026-11-13', dayOnly: true }))
+  it('fecha sin hora: scheduledDate, sin startAt, sin bayId, sin autoPlace', () => {
+    const out = visitToSyncItem(newVisit({ ...base, date: '2026-11-13' }))
     expect(out.scheduledDate).toBe('2026-11-13')
     expect('startAt' in out).toBe(false)
     expect('bayId' in out).toBe(false)
@@ -100,8 +112,10 @@ describe('visitToSyncItem', () => {
     expect('scheduledDate' in out).toBe(false)
   })
 
-  it('sin fecha: startAt null', () => {
-    expect(visitToSyncItem(newVisit({ ...base })).startAt).toBeNull()
+  it('sin fecha: startAt null y sin scheduledDate', () => {
+    const out = visitToSyncItem(newVisit({ ...base }))
+    expect(out.startAt).toBeNull()
+    expect('scheduledDate' in out).toBe(false)
   })
 
   it('etiqueta vacía usa el fallback y la duración se redondea con mínimo de 5', () => {
@@ -109,23 +123,19 @@ describe('visitToSyncItem', () => {
     expect(out.label).toBe('Cita')
     expect(out.durationMinutes).toBe(5)
   })
-
-  it('dayOnly sin fecha no se manda como día', () => {
-    const out = visitToSyncItem(newVisit({ dayOnly: true }))
-    expect('scheduledDate' in out).toBe(false)
-  })
 })
 
 describe('visitFromSlot', () => {
-  it('slot DAY_ONLY con scheduledDate: dayOnly, date y time vacío', () => {
+  it('slot DAY_ONLY con scheduledDate: date y time vacío', () => {
     const v = visitFromSlot(slot({ timing: 'DAY_ONLY', scheduledDate: '2026-11-13' }))
-    expect(v).toMatchObject({ dayOnly: true, date: '2026-11-13', time: '', id: 's1', bayId: 'b1', mechanicId: 'm1' })
+    expect(v).toMatchObject({ date: '2026-11-13', time: '', id: 's1', bayId: 'b1', mechanicId: 'm1' })
+    expect(isVisitDayOnly(v)).toBe(true)
   })
 
-  it('slot con hora: fecha y hora locales, sin dayOnly', () => {
+  it('slot con hora: fecha y hora locales', () => {
     const v = visitFromSlot(slot({ timing: 'TIMED', startAt: '2026-11-13T09:00:00.000Z', endAt: '2026-11-13T10:00:00.000Z' }))
     expect(v).toMatchObject({ date: '2026-11-13', time: '10:00' })
-    expect(v.dayOnly).toBeUndefined()
+    expect(isVisitDated(v)).toBe(true)
   })
 
   it('slot sin fecha: date y time vacíos', () => {
@@ -136,6 +146,20 @@ describe('visitFromSlot', () => {
     const out = visitToSyncItem(visitFromSlot(slot({ timing: 'DAY_ONLY', scheduledDate: '2026-11-13' })))
     expect(out.scheduledDate).toBe('2026-11-13')
     expect('startAt' in out).toBe(false)
+  })
+})
+
+describe('splitVisit', () => {
+  it('con un nombre de 200 caracteres, cada parte (con «(1/2)») sigue dentro del límite', () => {
+    const parts = splitVisit(newVisit({ label: 'a'.repeat(VISIT_LABEL_MAX), durationMinutes: 600, date: '2026-11-13' }), 480)
+    expect(parts.length).toBeGreaterThan(1)
+    for (const part of parts) expect(part.label.length).toBeLessThanOrEqual(VISIT_LABEL_MAX)
+    expect(parts[0].label).toMatch(/… \(1\/\d\)$/)
+  })
+
+  it('con un nombre corto lo deja tal cual con el sufijo', () => {
+    const parts = splitVisit(newVisit({ label: 'Motor', durationMinutes: 600 }), 480)
+    expect(parts[0].label).toBe(`Motor (1/${parts.length})`)
   })
 })
 

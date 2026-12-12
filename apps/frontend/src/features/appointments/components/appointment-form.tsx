@@ -51,7 +51,6 @@ function initialCreateVisits(defaultStartLocal?: string, defaultEndLocal?: strin
       label: '',
       date: defaultStartLocal ? defaultStartLocal.slice(0, 10) : '',
       time: !defaultDayOnly && defaultStartLocal && defaultStartLocal.length >= 16 ? defaultStartLocal.slice(11, 16) : '',
-      dayOnly: defaultDayOnly,
       durationMinutes: defaultStartLocal && defaultEndLocal ? diffMinutes(defaultStartLocal, defaultEndLocal) : 60,
       durationTouched: false,
     }),
@@ -86,7 +85,7 @@ export function AppointmentForm({
   initialAppointment?: Appointment
   defaultStartLocal?: string
   defaultEndLocal?: string
-  /** Abre la primera visita como «Sin hora» (solo el día de `defaultStartLocal`). */
+  /** Abre la primera visita sin hora (solo el día de `defaultStartLocal`). */
   defaultDayOnly?: boolean
   defaultTitle?: string
   defaultNotes?: string

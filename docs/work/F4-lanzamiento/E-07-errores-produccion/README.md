@@ -44,7 +44,7 @@ Corregir lo que el usuario encontró usando la app en el taller real: formulario
 | 3 | T-0062 · Asistente: varios trabajos y «sin cliente» | «No tengo cliente asignado» sin Persona; «aceite y pastillas» = 2 trabajos | — | hecho |
 | 4 | T-0063 · ICS: selección explícita y duplicados robustos | Casilla = importar; detecta importados, movidos, manuales y repetidos | — | hecho |
 | 5 | T-0058 · Base de formularios RHF + zod (pilotos: citas, cliente, login) | ADR, `components/ui/form.tsx`, errores del servidor por campo y en español | T-0057 | hecho |
-| 6 | T-0059 · Formularios lote 1: taller diario | Migrados al patrón | T-0058 | borrador |
+| 6 | T-0059 · Formularios lote 1: taller diario | 20 formularios migrados al patrón y `@MaxLength` en 8 DTO | T-0058 | preparado |
 | 7 | T-0060 · Formularios lote 2: compras, inventario y plantillas | Migrados al patrón | T-0058 | borrador |
 | 8 | T-0061 · Formularios lote 3: ajustes y resto | Migrados; ningún `<form>` fuera del patrón | T-0058 | borrador |
 | 9 | T-0064 · Sesión larga con renovación automática y «Recordarme» | Refresh rotativo, duración según casilla y PWA, logout en servidor | T-0046, T-0056 | preparado |

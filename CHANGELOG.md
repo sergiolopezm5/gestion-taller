@@ -23,6 +23,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-11 · T-0054 · F-SRV · Cada OT tiene un servicio principal donde va todo por defecto: ya no hace falta elegir servicio para apuntar mano de obra, material o fichajes. Con varios servicios se pueden apuntar líneas generales de la OT. La mano de obra nueva se llama «Mano de obra» (se puede renombrar), necesita tiempo para guardarse y se puede eliminar también desde el móvil.
 
 ### Correcciones
+- 2026-12-12 · T-0062 · F-VOICE · Asistente: separa varios trabajos dictados juntos y ya no inventa un cliente cuando dices que no lo tienes.
 - 2026-12-12 · T-0057 · F-APPT · Citas: si no pones hora se guarda como cita del día sin hora, el nombre del servicio enseña cuántos caracteres quedan y ya no sale el error "slots.0.label".
 - 2026-12-12 · T-0056 · F-AUTH · Cuando la sesión caduca, la app te lleva a la pantalla de entrada y, al volver a entrar, te devuelve donde estabas.
 - 2026-12-10 · T-0051 · F-WO · Una OT facturada queda totalmente bloqueada (también inspecciones, fichajes, estantería y visitas). Al facturar se avisa de los fichajes en marcha y se cierran automáticamente.

@@ -20,7 +20,7 @@ El aislamiento es por convención (no hay extensión Prisma que lo fuerce): **ca
 
 ## Auth
 
-JWT `{sub, tenantId, role}` HS, expira `JWT_EXPIRES_IN` (def. 1d), sin refresh ni revocación; `jwt.strategy.ts` no consulta la BD. bcryptjs coste 10. Pantallas TV: token 192 bits, hash sha256, revocable, 120 req/min por token.
+JWT `{sub, tenantId, role}` HS, expira `JWT_EXPIRES_IN` (def. 1d), sin refresh ni revocación; `jwt.strategy.ts` no consulta la BD. En el cliente (T-0056), un 401 con token o un `exp` pasado borran el token de localStorage y llevan al login; la suscripción push del dispositivo se conserva hasta «Cerrar sesión» (D-366) y la vuelta tras entrar sigue limitada a `safeInternalPath` (D-304). bcryptjs coste 10. Pantallas TV: token 192 bits, hash sha256, revocable, 120 req/min por token.
 
 ## Riesgos abiertos
 

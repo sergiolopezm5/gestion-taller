@@ -4,7 +4,8 @@ import { useAuth } from '@/features/auth/model/auth-store'
 import { afterLoginTarget, clearAfterLogin } from '@/features/auth/lib/after-login'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Eye, EyeOff } from 'lucide-react'
+import { AlertTriangle, Eye, EyeOff } from 'lucide-react'
+import { SESSION_EXPIRED_MESSAGE, hasSessionExpiredNotice } from '@/shared/api/session-expiry'
 
 export function LoginForm() {
   const navigate = useNavigate()
@@ -15,6 +16,8 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  // Se lee al montar: el aviso se borra al entrar (o al cerrar sesión).
+  const [sessionExpired] = useState(hasSessionExpiredNotice)
   const errorRef = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {
@@ -41,6 +44,16 @@ export function LoginForm() {
 
   return (
     <form className="min-w-0 space-y-5" onSubmit={handleSubmit}>
+      {sessionExpired ? (
+        <p
+          className="flex items-start gap-2 rounded-control border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground"
+          role="status"
+        >
+          <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+          {SESSION_EXPIRED_MESSAGE}
+        </p>
+      ) : null}
+
       <div className="space-y-1.5">
         <label className="text-[13px] font-medium" htmlFor="email">
           Correo electrónico

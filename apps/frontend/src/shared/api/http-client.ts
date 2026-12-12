@@ -1,5 +1,6 @@
 import { env } from '@/shared/config/env'
 import { getToken } from '@/shared/lib/storage'
+import { SESSION_EXPIRED_MESSAGE, expireSession } from '@/shared/api/session-expiry'
 
 export class ApiError extends Error {
   status: number
@@ -19,29 +20,39 @@ type RequestOptions = Omit<RequestInit, 'body'> & {
 }
 
 export async function httpRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const response = await performRequest(path, options)
+  const { response, sentToken } = await performRequest(path, options)
   const text = await response.text()
   const payload = text ? (safeJsonParse(text) ?? text) : undefined
 
-  if (!response.ok) {
-    const message = extractPayloadMessage(payload) || `Request failed with status ${response.status}`
-    throw new ApiError(message, response.status, payload)
-  }
+  if (!response.ok) throw toApiError(response.status, payload, sentToken)
 
   return (payload as T) ?? ({} as T)
 }
 
 export async function httpBlobRequest(path: string, options: RequestOptions = {}): Promise<Blob> {
-  const response = await performRequest(path, options)
+  const { response, sentToken } = await performRequest(path, options)
 
   if (!response.ok) {
     const text = await response.text()
     const payload = text ? (safeJsonParse(text) ?? text) : undefined
-    const message = extractPayloadMessage(payload) || `Request failed with status ${response.status}`
-    throw new ApiError(message, response.status, payload)
+    throw toApiError(response.status, payload, sentToken)
   }
 
   return response.blob()
+}
+
+/**
+ * Un 401 con sesión (se envió token) es una sesión caducada o revocada: se cierra (una sola vez) y
+ * el error lleva el aviso en español. Sin token (`auth: false`: login, TV, manifiesto) un 401 es
+ * otra cosa (credenciales malas, pantalla revocada) y lo trata quien llama.
+ */
+function toApiError(status: number, payload: unknown, sentToken: string | null) {
+  if (status === 401 && sentToken) {
+    expireSession(sentToken)
+    return new ApiError(SESSION_EXPIRED_MESSAGE, status, payload)
+  }
+  const message = extractPayloadMessage(payload) || `Request failed with status ${status}`
+  return new ApiError(message, status, payload)
 }
 
 async function performRequest(path: string, options: RequestOptions) {
@@ -54,18 +65,17 @@ async function performRequest(path: string, options: RequestOptions) {
     requestHeaders.set('Content-Type', 'application/json')
   }
 
-  if (auth) {
-    const token = getToken()
-    if (token) {
-      requestHeaders.set('Authorization', `Bearer ${token}`)
-    }
+  const sentToken = auth ? getToken() : null
+  if (sentToken) {
+    requestHeaders.set('Authorization', `Bearer ${sentToken}`)
   }
 
-  return fetch(`${env.apiBaseUrl}${path}`, {
+  const response = await fetch(`${env.apiBaseUrl}${path}`, {
     ...rest,
     headers: requestHeaders,
     body: body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
   })
+  return { response, sentToken }
 }
 
 function safeJsonParse(value: string) {
@@ -77,6 +87,8 @@ function safeJsonParse(value: string) {
 }
 
 export function getErrorMessage(error: unknown): string {
+  // Nunca el «Unauthorized» del servidor (T-0056).
+  if (error instanceof ApiError && error.status === 401) return SESSION_EXPIRED_MESSAGE
   if (error instanceof ApiError) return extractPayloadMessage(error.payload) || error.message
   if (error instanceof Error) return error.message
   return extractPayloadMessage(error) || 'Error desconocido'

@@ -184,6 +184,19 @@ export async function cleanupPushOnLogout(): Promise<void> {
     }
   }
   await subscription?.unsubscribe().catch(() => false)
+  await closeNotifications(registration)
+}
+
+/**
+ * Sesión caducada (T-0056): solo se cierran los avisos en pantalla. La suscripción se queda para
+ * que la resincronización la reenvíe al volver a entrar (sin ella no se vuelve a suscribir). Nunca lanza.
+ */
+export async function closeShownNotifications(): Promise<void> {
+  const registration = await getPushRegistration().catch(() => null)
+  if (registration) await closeNotifications(registration)
+}
+
+async function closeNotifications(registration: ServiceWorkerRegistration) {
   const notifications = await registration.getNotifications().catch(() => [] as Notification[])
   notifications.forEach((notification) => notification.close())
 }

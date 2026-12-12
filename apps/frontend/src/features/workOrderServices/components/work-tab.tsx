@@ -30,6 +30,7 @@ import { useWorkOrderReadOnly } from "@/features/workOrders/model/work-order-rea
 import { queryClient } from "@/shared/api/query-client";
 import { queryKeys } from "@/shared/api/query-keys";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/ui/states";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 type Props = {
   workOrderId: string;
@@ -239,7 +240,7 @@ export function WorkTab({
         }
       />
 
-      {combinedError ? <ErrorState message={combinedError.message} /> : null}
+      {combinedError ? <ErrorState message={getErrorMessage(combinedError)} /> : null}
       {isLoading ? <LoadingState label="Cargando trabajo..." /> : null}
 
       {servicesQuery.data && services.length === 0 ? (
@@ -283,7 +284,7 @@ export function WorkTab({
         open={isReorderOpen}
         services={orderedServices}
         isSubmitting={reorderServicesMutation.isPending}
-        errorMessage={reorderServicesMutation.error?.message}
+        errorMessage={reorderServicesMutation.error ? getErrorMessage(reorderServicesMutation.error) : undefined}
         onClose={() => setIsReorderOpen(false)}
         onSave={(orderedIds) =>
           reorderServicesMutation.mutate(orderedIds, {
@@ -295,7 +296,7 @@ export function WorkTab({
         service={serviceToDelete}
         serviceCount={services.length}
         isSubmitting={deleteServiceMutation.isPending}
-        errorMessage={deleteServiceMutation.error?.message}
+        errorMessage={deleteServiceMutation.error ? getErrorMessage(deleteServiceMutation.error) : undefined}
         onClose={() => setServiceToDelete(null)}
         onConfirm={(service, moveLinesTo) =>
           deleteServiceMutation.mutate({ serviceId: service.id, moveLinesTo })

@@ -1,7 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Copy, ExternalLink, Monitor, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Form, TextFormField } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
@@ -16,10 +19,15 @@ import {
   updateDisplayScreenRequest,
 } from '@/features/tv/api/tv-api'
 import { TV_SIZE_TIERS, tierForInches, tierLabel } from '@/features/tv/lib/tv-size'
+import { displayScreenFormSchema, type DisplayScreenFormValues } from '@/features/tv/model/display-screen-form-schema'
+import { DISPLAY_SCREEN_LIMITS } from '@/features/tv/model/limits'
 import type { DisplayScreen, DisplayScreenTheme } from '@/features/tv/model/types'
 import { getErrorMessage } from '@/shared/api/http-client'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
 import { formatRelativeDateTime } from '@/shared/lib/date-time'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
@@ -76,10 +84,15 @@ function ScreenSizeField({
 /** Ajustes → Pantallas TV: enlaces de solo lectura para la TV del taller. */
 export function DisplayScreensManager() {
   const { confirm } = useAppAlert()
-  const [name, setName] = useState('TV del taller')
   const [revealed, setRevealed] = useState<DisplayScreen | null>(null)
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const createForm = useForm<DisplayScreenFormValues>({
+    resolver: zodResolver(displayScreenFormSchema),
+    defaultValues: { name: 'TV del taller' },
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
   const screensQuery = useQuery({ queryKey: SCREENS_KEY, queryFn: getDisplayScreensRequest })
   const settingsQuery = useQuery({ queryKey: queryKeys.settings, queryFn: getSettingsRequest })
   const invalidate = () => queryClient.invalidateQueries({ queryKey: SCREENS_KEY })
@@ -106,14 +119,18 @@ export function DisplayScreensManager() {
     }
   }
 
-  async function onCreate(event: FormEvent) {
-    event.preventDefault()
-    const screen = await run(() => create.mutateAsync(name))
-    if (screen) {
+  const onCreate = formSubmitHandler(createForm, async (values) => {
+    if (create.isPending) return
+    setError(null)
+    try {
+      const screen = await create.mutateAsync(values.name)
       setCopied(false)
       setRevealed(screen)
+    } catch (nextError) {
+      setError(applyServerErrors(createForm, nextError) ?? null)
+      void focusFirstError(document.getElementById('create-screen-form'))
     }
-  }
+  })
 
   async function copy(url: string) {
     try {
@@ -137,12 +154,19 @@ export function DisplayScreensManager() {
         </p>
       </header>
 
-      <form onSubmit={onCreate} className="flex max-w-lg gap-2">
-        <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} aria-label="Nombre de la pantalla" />
-        <Button type="submit" disabled={create.isPending} className="shrink-0 gap-1.5">
-          <Plus className="h-4 w-4" /> Crear enlace
-        </Button>
-      </form>
+      <Form {...createForm}>
+        <form id="create-screen-form" noValidate onSubmit={onCreate} className="flex max-w-lg items-start gap-2">
+          <TextFormField
+            name="name"
+            label={<span className="sr-only">Nombre de la pantalla</span>}
+            max={DISPLAY_SCREEN_LIMITS.name}
+            className="min-w-0 flex-1"
+          />
+          <Button type="submit" disabled={create.isPending} className="shrink-0 gap-1.5">
+            <Plus className="h-4 w-4" /> Crear enlace
+          </Button>
+        </form>
+      </Form>
 
       {revealedUrl ? (
         <div className="space-y-2 rounded-surface border border-primary/30 bg-primary/5 p-4">

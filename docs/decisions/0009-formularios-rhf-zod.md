@@ -57,7 +57,7 @@
 - (+) `message[]` se mantiene: ningún cliente actual se rompe.
 - (−) Tres dependencias nuevas en el front.
 - (−) Añadir `@MaxLength` donde faltaba puede impedir guardar registros antiguos más largos hasta que se acorten. El error sale en su campo y los límites se ponen con holgura.
-- (−) Hasta terminar T-0061 conviven los dos patrones. Los formularios sin migrar mejoran solo por D-377.
+- (−) Hasta terminar T-0061 convivieron los dos patrones. Desde T-0061 todos los formularios siguen este, salvo la revisión de importación ICS (D-385).
 - (−) Los formularios con estado derivado (la cita: duración de la primera visita, título calculado) necesitan `watch`/`setValue` con cuidado. El primer piloto es la cita precisamente por eso.
 
 ## Migración por lotes

@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm, useWatch } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -8,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Form } from '@/components/ui/form'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -17,7 +20,14 @@ import {
   resolveVisibleFieldKeys,
   workflowCardFieldCatalog,
 } from '@/features/workflow/model/card-fields-catalog'
+import {
+  cardCustomizeFormSchema,
+  type CardCustomizeFormValues,
+} from '@/features/workflow/model/card-customize-form-schema'
 import type { WorkflowCard, WorkflowCardMode, WorkflowCardPrefs } from '@/features/workflow/model/types'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
+import { getErrorMessage } from '@/shared/api/http-client'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { AdaptiveDrawer } from '@/shared/ui/adaptive-drawer'
 import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
@@ -55,8 +65,19 @@ function CardCustomizeDialogContent({
   isResetting = false,
 }: CardCustomizeDialogProps) {
   const isMobile = useIsMobile()
-  const [mode, setMode] = useState<WorkflowCardMode>(() => prefs?.mode ?? 'STANDARD')
-  const [visibleFields, setVisibleFields] = useState<string[]>(() => visibleList(prefs, prefs?.mode ?? 'STANDARD'))
+  const formId = useId()
+  const [serverMessage, setServerMessage] = useState<string>()
+  const form = useForm<CardCustomizeFormValues>({
+    resolver: zodResolver(cardCustomizeFormSchema),
+    defaultValues: {
+      mode: prefs?.mode ?? 'STANDARD',
+      visibleFields: visibleList(prefs, prefs?.mode ?? 'STANDARD'),
+      fieldOrder: ALL_WORKFLOW_CARD_FIELD_KEYS,
+    },
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
+  const [mode, visibleFields] = useWatch({ control: form.control, name: ['mode', 'visibleFields'] })
   // Se monta al abrir: lo guardado es el punto de partida contra el que se compara.
   const [initial] = useState(() => ({
     mode: prefs?.mode ?? 'STANDARD',
@@ -66,17 +87,27 @@ function CardCustomizeDialogContent({
   const guard = useDirtyGuard({ open, onOpenChange, isDirty })
 
   async function handleReset() {
-    const resetPrefs = await onReset()
-    if (resetPrefs) {
-      setMode(resetPrefs.mode)
-      setVisibleFields(visibleList(resetPrefs, resetPrefs.mode))
+    setServerMessage(undefined)
+    try {
+      const resetPrefs = await onReset()
+      if (resetPrefs) {
+        form.setValue('mode', resetPrefs.mode)
+        form.setValue('visibleFields', visibleList(resetPrefs, resetPrefs.mode))
+      }
+    } catch (error) {
+      setServerMessage(getErrorMessage(error))
     }
   }
 
-  function save() {
-    // Todas las claves quedan "decididas": las que no están en visibleFields se ocultan.
-    void onSave({ mode, visibleFields, fieldOrder: ALL_WORKFLOW_CARD_FIELD_KEYS })
-  }
+  const save = formSubmitHandler(form, async (values) => {
+    setServerMessage(undefined)
+    try {
+      // Todas las claves quedan "decididas": las que no están en visibleFields se ocultan.
+      await onSave({ mode: values.mode, visibleFields: values.visibleFields, fieldOrder: ALL_WORKFLOW_CARD_FIELD_KEYS })
+    } catch (error) {
+      setServerMessage(applyServerErrors(form, error, () => null))
+    }
+  })
 
   const groupedFields = useMemo(() => {
     const groups = new Map<string, typeof workflowCardFieldCatalog>()
@@ -92,49 +123,61 @@ function CardCustomizeDialogContent({
   const canSave = visibleFields.length > 0 && !isSaving && !isResetting
 
   const fieldsEditor = (
-    <Tabs value={mode} onValueChange={(value) => setMode(value as WorkflowCardMode)}>
-      <TabsList className="w-full">
-        <TabsTrigger value="STANDARD" className="flex-1">
-          Estándar
-        </TabsTrigger>
-        <TabsTrigger value="CONDENSED" className="flex-1">
-          Condensado
-        </TabsTrigger>
-      </TabsList>
+    <Form {...form}>
+      <form id={formId} noValidate onSubmit={save} className="space-y-4">
+        {serverMessage ? (
+          <p role="alert" className="text-sm text-destructive">
+            {serverMessage}
+          </p>
+        ) : null}
+        <Tabs value={mode} onValueChange={(value) => form.setValue('mode', value as WorkflowCardMode)}>
+          <TabsList className="w-full">
+            <TabsTrigger value="STANDARD" className="flex-1">
+              Estándar
+            </TabsTrigger>
+            <TabsTrigger value="CONDENSED" className="flex-1">
+              Condensado
+            </TabsTrigger>
+          </TabsList>
 
-      <TabsContent value={mode} className="space-y-5">
-        {groupedFields.map(([group, fields]) => (
-          <section key={group} className="space-y-2">
-            <h4 className="text-sm font-semibold text-foreground">{group}</h4>
-            <div className="space-y-1 rounded-lg border p-2 md:space-y-2 md:p-3">
-              {fields.map((field) => {
-                const checked = visibleFields.includes(field.key)
-                return (
-                  <div
-                    key={field.key}
-                    className="flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-2 hover:bg-muted lg:min-h-[30px] lg:py-1"
-                  >
-                    <Label htmlFor={`wf-field-${field.key}`} className="text-sm font-medium">
-                      {field.label}
-                    </Label>
-                    <Switch
-                      id={`wf-field-${field.key}`}
-                      checked={checked}
-                      onCheckedChange={(next) => {
-                        setVisibleFields((prev) => {
-                          if (next) return prev.includes(field.key) ? prev : [...prev, field.key]
-                          return prev.filter((key) => key !== field.key)
-                        })
-                      }}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        ))}
-      </TabsContent>
-    </Tabs>
+          <TabsContent value={mode} className="space-y-5">
+            {groupedFields.map(([group, fields]) => (
+              <section key={group} className="space-y-2">
+                <h4 className="text-sm font-semibold text-foreground">{group}</h4>
+                <div className="space-y-1 rounded-lg border p-2 md:space-y-2 md:p-3">
+                  {fields.map((field) => {
+                    const checked = visibleFields.includes(field.key)
+                    return (
+                      <div
+                        key={field.key}
+                        className="flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-2 hover:bg-muted lg:min-h-[30px] lg:py-1"
+                      >
+                        <Label htmlFor={`wf-field-${field.key}`} className="text-sm font-medium">
+                          {field.label}
+                        </Label>
+                        <Switch
+                          id={`wf-field-${field.key}`}
+                          checked={checked}
+                          onCheckedChange={(next) => {
+                            const current = form.getValues('visibleFields')
+                            const updated = next
+                              ? current.includes(field.key)
+                                ? current
+                                : [...current, field.key]
+                              : current.filter((key) => key !== field.key)
+                            form.setValue('visibleFields', updated, { shouldValidate: true })
+                          }}
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+            ))}
+          </TabsContent>
+        </Tabs>
+      </form>
+    </Form>
   )
 
   const footerButtons = (
@@ -142,7 +185,7 @@ function CardCustomizeDialogContent({
       <Button type="button" variant="outline" onClick={() => void handleReset()} disabled={isSaving || isResetting}>
         {isResetting ? 'Restableciendo…' : 'Restablecer'}
       </Button>
-      <Button type="button" onClick={save} disabled={!canSave}>
+      <Button type="submit" form={formId} disabled={!canSave}>
         {isSaving ? 'Guardando…' : 'Guardar'}
       </Button>
     </>

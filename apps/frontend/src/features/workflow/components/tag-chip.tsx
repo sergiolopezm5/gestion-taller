@@ -26,6 +26,7 @@ import {
   WORKFLOW_TAG_COLORS,
 } from '@/features/workflow/model/tag-colors'
 import type { WorkflowTagColorKey } from '@/features/workflow/model/types'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 function stopCardPropagation(event: { stopPropagation: () => void }) {
   event.stopPropagation()
@@ -62,7 +63,7 @@ function DeleteTagConfirmMenu({
     try {
       await onConfirm()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo eliminar la etiqueta')
+      setError(err ? getErrorMessage(err) : 'No se pudo eliminar la etiqueta')
     } finally {
       setIsDeleting(false)
     }
@@ -168,7 +169,7 @@ export function AddTagMenu({
       setSelectedColor(WORKFLOW_TAG_COLOR_FALLBACK)
       setOpen(false)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo añadir la etiqueta')
+      setError(err ? getErrorMessage(err) : 'No se pudo añadir la etiqueta')
     } finally {
       setIsSaving(false)
     }

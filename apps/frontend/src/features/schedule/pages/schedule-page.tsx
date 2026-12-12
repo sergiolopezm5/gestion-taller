@@ -411,7 +411,7 @@ export function SchedulePage() {
       {toolbar}
       {itemsQuery.error && !itemsQuery.data ? (
         <div className="p-4">
-          <ErrorState message={itemsQuery.error.message} />
+          <ErrorState message={getErrorMessage(itemsQuery.error)} />
         </div>
       ) : isMobile ? (
         <MobileAgendaView

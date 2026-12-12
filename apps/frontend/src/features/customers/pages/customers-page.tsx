@@ -17,6 +17,7 @@ import { PageContainer } from "@/shared/ui/page-container";
 import { ListPageHeader } from "@/shared/ui/list-page-header";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 export function CustomersPage() {
   const { user } = useAuth();
@@ -168,7 +169,7 @@ export function CustomersPage() {
         <LoadingState label="Cargando clientes..." />
       ) : null}
       {customersQuery.error ? (
-        <ErrorState message={customersQuery.error.message} />
+        <ErrorState message={getErrorMessage(customersQuery.error)} />
       ) : null}
       {customersQuery.data ? (
         <CustomerList

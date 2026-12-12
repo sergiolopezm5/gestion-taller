@@ -16,6 +16,7 @@ import { PageContainer } from "@/shared/ui/page-container";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useMobileDetailTopbar } from "@/shared/ui/app-shell/mobile-detail-topbar";
 import { WorkOrderStatusBadge } from "@/features/workOrders/components/work-order-status-badge";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 const FUEL_LABELS: Record<string, string> = {
   GASOLINE: "Gasolina",
@@ -140,7 +141,7 @@ export function VehicleDetailPage() {
       navigate("/vehicles");
     },
     onError: (err: Error) => {
-      setDeleteError(err.message);
+      setDeleteError(getErrorMessage(err));
     },
   });
 
@@ -157,7 +158,7 @@ export function VehicleDetailPage() {
   if (vehicleQuery.error) {
     return (
       <PageContainer>
-        <ErrorState message={vehicleQuery.error.message} />
+        <ErrorState message={getErrorMessage(vehicleQuery.error)} />
       </PageContainer>
     );
   }

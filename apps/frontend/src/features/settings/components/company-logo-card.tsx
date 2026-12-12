@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { ImageIcon } from 'lucide-react'
+import { useForm, useWatch } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
+import { Form, TextFormField } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -10,18 +13,25 @@ import {
   uploadLogoRequest,
 } from '@/features/settings/api/settings-api'
 import { useTenantBranding } from '@/features/settings/hooks/use-tenant-branding'
+import { SETTINGS_LIMITS } from '@/features/settings/model/limits'
+import { shortNameFormSchema, type ShortNameFormValues } from '@/features/settings/model/short-name-form-schema'
 import { useAuth } from '@/features/auth/model/auth-store'
+import { getErrorMessage } from '@/shared/api/http-client'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
 import {
   LOGO_ACCEPTED_TYPES,
   SHORT_NAME_MAX_LENGTH,
   normalizeShortName,
   validateLogoFile,
-  validateShortName,
 } from '@/shared/lib/app-branding'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { useToast } from '@/shared/ui/use-toast'
+
+const SHORT_NAME_FORM_ID = 'company-short-name-form'
 
 /** Logo del taller y nombre corto de la app (Ajustes > Empresa). */
 export function CompanyLogoCard() {
@@ -36,28 +46,40 @@ export function CompanyLogoCard() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
-  const [shortName, setShortName] = useState('')
+  const [shortNameMessage, setShortNameMessage] = useState<string>()
 
-  useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null)
-      return
-    }
-    const url = URL.createObjectURL(file)
-    setPreviewUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [file])
+  // La vista previa se crea al elegir el archivo (no en un efecto) y se libera al cambiarlo o salir.
+  const previewRef = useRef<string | null>(null)
+  const setPreview = (next: File | null) => {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current)
+    previewRef.current = next ? URL.createObjectURL(next) : null
+    setPreviewUrl(previewRef.current)
+  }
+  useEffect(
+    () => () => {
+      if (previewRef.current) URL.revokeObjectURL(previewRef.current)
+    },
+    [],
+  )
 
   const savedShortName = branding?.appShortName ?? ''
+  const shortNameForm = useForm<ShortNameFormValues>({
+    resolver: zodResolver(shortNameFormSchema),
+    defaultValues: { shortName: savedShortName },
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
   useEffect(() => {
-    setShortName(savedShortName)
-  }, [savedShortName])
+    shortNameForm.reset({ shortName: savedShortName }, { keepDirtyValues: true })
+  }, [savedShortName, shortNameForm])
+  const shortName = useWatch({ control: shortNameForm.control, name: 'shortName' })
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.settingsAppearance(tenantId) })
 
   const resetFile = () => {
     setFile(null)
+    setPreview(null)
     if (inputRef.current) inputRef.current.value = ''
   }
 
@@ -101,6 +123,7 @@ export function CompanyLogoCard() {
       return
     }
     setFile(selected)
+    setPreview(selected)
   }
 
   const handleRemove = async () => {
@@ -113,7 +136,17 @@ export function CompanyLogoCard() {
     if (accepted) deleteMutation.mutate()
   }
 
-  const shortNameError = validateShortName(shortName)
+  const onShortNameValid = async (values: ShortNameFormValues) => {
+    if (brandingMutation.isPending) return
+    setShortNameMessage(undefined)
+    try {
+      await brandingMutation.mutateAsync(normalizeShortName(values.shortName))
+    } catch (error) {
+      setShortNameMessage(applyServerErrors(shortNameForm, error, { appShortName: 'shortName' }))
+      void focusFirstError(document.getElementById(SHORT_NAME_FORM_ID))
+    }
+  }
+
   const shortNameChanged = (normalizeShortName(shortName) ?? '') !== savedShortName
   const placeholder = Array.from(branding?.appName ?? 'Gestión Taller')
     .slice(0, SHORT_NAME_MAX_LENGTH)
@@ -174,49 +207,45 @@ export function CompanyLogoCard() {
           </div>
           {fileError ? <p className="text-sm text-destructive">{fileError}</p> : null}
           {uploadMutation.error ? (
-            <p className="text-sm text-destructive">{uploadMutation.error.message}</p>
+            <p className="text-sm text-destructive">{getErrorMessage(uploadMutation.error)}</p>
           ) : null}
           {deleteMutation.error ? (
-            <p className="text-sm text-destructive">{deleteMutation.error.message}</p>
+            <p className="text-sm text-destructive">{getErrorMessage(deleteMutation.error)}</p>
           ) : null}
         </div>
       </div>
 
-      <form
-        className="max-w-sm space-y-1"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (shortNameError) return
-          brandingMutation.mutate(normalizeShortName(shortName))
-        }}
-      >
-        <Label htmlFor="company-app-short-name" className="text-sm font-medium">
-          Nombre corto de la app
-        </Label>
-        <p className="text-xs text-muted-foreground">Es el nombre que sale bajo el icono del móvil.</p>
-        <div className="flex gap-2">
-          <Input
-            id="company-app-short-name"
-            value={shortName}
-            onChange={(event) => {
-              brandingMutation.reset()
-              setShortName(event.target.value)
-            }}
-            placeholder={placeholder}
-            aria-invalid={shortNameError ? true : undefined}
-          />
-          <Button
-            type="submit"
-            disabled={!shortNameChanged || Boolean(shortNameError) || brandingMutation.isPending}
-          >
-            {brandingMutation.isPending ? 'Guardando...' : 'Guardar nombre'}
-          </Button>
-        </div>
-        {shortNameError ? <p className="text-sm text-destructive">{shortNameError}</p> : null}
-        {brandingMutation.error ? (
-          <p className="text-sm text-destructive">{brandingMutation.error.message}</p>
-        ) : null}
-      </form>
+      <Form {...shortNameForm}>
+        <form
+          id={SHORT_NAME_FORM_ID}
+          noValidate
+          className="max-w-sm space-y-1"
+          onSubmit={formSubmitHandler(shortNameForm, onShortNameValid)}
+        >
+          <div className="flex items-start gap-2">
+            <TextFormField
+              name="shortName"
+              label="Nombre corto de la app"
+              description="Es el nombre que sale bajo el icono del móvil."
+              max={SETTINGS_LIMITS.shortName}
+              placeholder={placeholder}
+              className="min-w-0 flex-1"
+            />
+            <Button
+              type="submit"
+              className="mt-auto self-start"
+              disabled={!shortNameChanged || brandingMutation.isPending}
+            >
+              {brandingMutation.isPending ? 'Guardando...' : 'Guardar nombre'}
+            </Button>
+          </div>
+          {shortNameMessage ? (
+            <p role="alert" className="text-sm text-destructive">
+              {shortNameMessage}
+            </p>
+          ) : null}
+        </form>
+      </Form>
     </section>
   )
 }

@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/shared/api/http-client'
+import { SESSION_EXPIRED_MESSAGE } from '@/shared/api/session-expiry'
 import { queryClient } from '@/shared/api/query-client'
 import { setMobileViewport } from '@/test/setup'
 import { AppAlertProvider } from '@/shared/ui/app-alert-provider'
@@ -144,10 +146,12 @@ type Data = {
   labors?: WorkOrderServiceLabor[]
   parts?: WorkOrderPart[]
   tax?: number | null
+  servicesError?: Error
 }
 
 function renderTab(data: Data, readOnly = false) {
-  vi.mocked(servicesApi.getWorkOrderServicesRequest).mockResolvedValue(data.services)
+  if (data.servicesError) vi.mocked(servicesApi.getWorkOrderServicesRequest).mockRejectedValue(data.servicesError)
+  else vi.mocked(servicesApi.getWorkOrderServicesRequest).mockResolvedValue(data.services)
   vi.mocked(servicesApi.getWorkOrderLaborsRequest).mockResolvedValue(data.labors ?? [])
   vi.mocked(partsApi.getWorkOrderPartsRequest).mockResolvedValue(data.parts ?? [])
   vi.mocked(inventoryApi.getInventorySettingsRequest).mockResolvedValue({
@@ -180,6 +184,14 @@ beforeEach(() => {
   vi.mocked(servicesApi.reorderWorkOrderServicesRequest).mockReset().mockResolvedValue({} as never)
   vi.mocked(inspectionsApi.getWorkOrderInspectionsRequest).mockReset().mockResolvedValue([])
   vi.mocked(servicesApi.createWorkOrderLaborRequest).mockReset()
+})
+
+describe('WorkTab · error de carga (T-0061)', () => {
+  it('un 401 al cargar no enseña el «Unauthorized» crudo del servidor sino el mensaje de sesión', async () => {
+    renderTab({ services: [], servicesError: new ApiError('Unauthorized', 401, {}) })
+    await screen.findByText(SESSION_EXPIRED_MESSAGE)
+    expect(screen.queryByText('Unauthorized')).toBeNull()
+  })
 })
 
 describe('WorkTab · vista plana frente a agrupada', () => {

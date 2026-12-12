@@ -130,17 +130,17 @@ GET    /dashboard/data                                    *          getData bod
 
 ## /display-screens  ·  src/display-screens/display-screens.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A
 ```
-GET    /display-screens                                   A          list  :47
-POST   /display-screens                                   A          create body:CreateDisplayScreenDto  :52
-PATCH  /display-screens/:id                               A          update body:UpdateDisplayScreenDto  :58
-POST   /display-screens/:id/regenerate                    A          regenerate  :63
-DELETE /display-screens/:id                               A          revoke  :68
+GET    /display-screens                                   A          list  :21
+POST   /display-screens                                   A          create body:CreateDisplayScreenDto  :26
+PATCH  /display-screens/:id                               A          update body:UpdateDisplayScreenDto  :32
+POST   /display-screens/:id/regenerate                    A          regenerate  :37
+DELETE /display-screens/:id                               A          revoke  :42
 ```
 
 ## /display  ·  src/display-screens/display-screens.controller.ts  ·  guards: —
 ```
-GET    /display/:token/today                              *          today  ⚠ PÚBLICO  :79
-GET    /display/:token/logo.png                           *          logo  ⚠ PÚBLICO  :85
+GET    /display/:token/today                              *          today  ⚠ PÚBLICO  :53
+GET    /display/:token/logo.png                           *          logo  ⚠ PÚBLICO  :59
 ```
 
 ## /  ·  src/estimations/estimations.controller.ts  ·  guards: Jwt+Tenant+Roles

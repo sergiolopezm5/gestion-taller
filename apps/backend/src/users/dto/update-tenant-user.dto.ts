@@ -22,6 +22,7 @@ export class UpdateTenantUserDto {
 
   @IsOptional()
   @IsEmail()
+  @MaxLength(254)
   email?: string;
 
   @IsOptional()

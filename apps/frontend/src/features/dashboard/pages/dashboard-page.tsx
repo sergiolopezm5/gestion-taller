@@ -42,6 +42,7 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { PageContainer } from "@/shared/ui/page-container";
 import { ErrorState } from "@/shared/ui/states";
 import { cn } from "@/lib/utils";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 const RANGE_OPTIONS: Array<{ value: DashboardRange; label: string }> = [
   { value: "today", label: "Hoy" },
@@ -216,9 +217,9 @@ export function DashboardPage() {
       </div>
 
       {configQuery.isLoading ? <DashboardSkeleton /> : null}
-      {configQuery.error ? <ErrorState message={configQuery.error.message} /> : null}
-      {saveMutation.error ? <ErrorState message={saveMutation.error.message} /> : null}
-      {resetMutation.error ? <ErrorState message={resetMutation.error.message} /> : null}
+      {configQuery.error ? <ErrorState message={getErrorMessage(configQuery.error)} /> : null}
+      {saveMutation.error ? <ErrorState message={getErrorMessage(saveMutation.error)} /> : null}
+      {resetMutation.error ? <ErrorState message={getErrorMessage(resetMutation.error)} /> : null}
 
       {editing && activeLayout ? (
         <WidgetVisibilityPanel

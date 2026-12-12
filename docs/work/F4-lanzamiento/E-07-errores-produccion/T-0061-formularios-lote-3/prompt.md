@@ -5,7 +5,7 @@ fase: F4-lanzamiento
 tipo: refactor
 feature: F-CFG
 prioridad: P2
-estado: preparado
+estado: hecho
 creado: 2026-12-12
 epica: E-07
 lanzar:

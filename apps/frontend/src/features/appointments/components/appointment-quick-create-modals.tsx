@@ -6,7 +6,7 @@ import type { Vehicle } from '@/features/vehicles/model/types'
 import { FormModal } from '@/shared/ui/form-modal'
 
 /**
- * Alta rápida de cliente y de vehículo desde la cita. Son modales hermanos del `<form>` de la
+ * Alta rápida de cliente y de vehículo desde la cita. Son modales hermanos del formulario de la
  * cita (no anidados): cada uno lleva su propio formulario y su propio banner de error.
  */
 export function AppointmentQuickCreateModals({

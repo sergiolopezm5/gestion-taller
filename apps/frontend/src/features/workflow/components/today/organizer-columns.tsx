@@ -7,6 +7,7 @@ import type { OrganizerCard as OrganizerCardData } from '@/features/workflow/mod
 import { useMediaQuery } from '@/shared/hooks/use-media-query'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 /** Id de la zona donde soltar un bloque de la línea de tiempo para dejarlo sin fecha. */
 export const ORGANIZER_DROP_ID = 'organizer'
@@ -99,7 +100,7 @@ export function OrganizerColumns({ handlers, className }: { handlers: OrganizerC
     query.isLoading ? (
       <LoadingState label="Cargando…" />
     ) : query.error ? (
-      <ErrorState message={query.error.message} />
+      <ErrorState message={getErrorMessage(query.error)} />
     ) : which === 'onSite' ? (
       <OnSiteList cards={onSite} handlers={handlers} />
     ) : (

@@ -13,6 +13,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-12 · T-0055 · F-SRV · Nueva pestaña «Trabajos» en la OT: los fichajes, las inspecciones y el material van primero. Con un solo servicio la tarjeta no se pliega y el título es opcional; con varios servicios hay además líneas generales de la OT, se pueden mover entre servicios y reordenar desde el menú. Las líneas sin precio, tiempo o cantidad se marcan en amarillo y los totales de la OT salen arriba. Se quitan las pestañas M.O. y Materiales.
 
 ### Mejoras
+- 2026-12-12 · T-0061 · F-CFG · Ajustes del taller, usuarios, integraciones, pantallas TV y elevadores marcan el error en el campo, enseñan los caracteres que quedan y te llevan al primer error al guardar. Todos los formularios de la app siguen ya el mismo comportamiento.
 - 2026-12-12 · T-0060 · F-PROC · Los formularios de compras, facturas de proveedor, inventario, materiales, proveedores y plantillas marcan el error en el campo, enseñan los caracteres que quedan y te llevan al primer error al guardar.
 - 2026-12-12 · T-0059 · F-CFG · Los formularios de órdenes, vehículos, agenda y fichajes marcan el error en el campo, enseñan los caracteres que quedan y te llevan al primer error al guardar.
 - 2026-12-12 · T-0058 · F-CFG · Formularios: cada campo marca su error en el momento, y al guardar te lleva al primero que falla.
@@ -35,6 +36,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-10 · T-0049 · F-WO · Móvil: la barra superior y la inferior ya no desaparecen ni dejan huecos al escribir o desplazarse, el final de las pantallas ya no queda tapado y los formularios en panel se quedan pegados al teclado.
 
 ### Interno
+- 2026-12-12 · T-0061 · F-CFG · Contraseña de usuario limitada a 128 caracteres, igual que el login.
 - 2026-12-12 · T-0060 · F-PROC · Ajuste de stock unificado en un solo formulario.
 - 2026-12-12 · T-0059 · F-CFG · Formularios del taller diario (órdenes de trabajo, vehículos, agenda, recepción, fichajes y visitas) migrados al patrón común; límites de texto en sus DTO (D-380).
 - 2026-12-10 · T-0050 · — · Tests de componentes con jsdom y Testing Library en el frontend del taller; icono ⋮ para «más acciones».

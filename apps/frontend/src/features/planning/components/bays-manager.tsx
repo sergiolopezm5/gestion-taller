@@ -1,12 +1,19 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
 import { Archive, Pencil, Plus, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Form, FormControl, FormField, FormItem, TextFormField } from '@/components/ui/form'
 import { Select } from '@/components/ui/select'
 import { useBays, useCreateBay, useUpdateBay } from '@/features/planning/hooks/use-planning'
+import { bayFormSchema, type BayFormValues } from '@/features/planning/model/bay-form-schema'
+import { BAY_LIMITS } from '@/features/planning/model/limits'
 import { BAY_TYPE_LABELS } from '@/features/planning/model/labels'
 import type { BayType } from '@/features/planning/model/types'
 import { getErrorMessage } from '@/shared/api/http-client'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { cn } from '@/lib/utils'
@@ -16,10 +23,14 @@ export function BaysManager() {
   const baysQuery = useBays()
   const createMutation = useCreateBay()
   const updateMutation = useUpdateBay()
-  const [name, setName] = useState('')
-  const [type, setType] = useState<BayType>('LIFT')
   const [error, setError] = useState<string | null>(null)
   const busy = createMutation.isPending || updateMutation.isPending
+  const form = useForm<BayFormValues>({
+    resolver: zodResolver(bayFormSchema),
+    defaultValues: { name: '', type: 'LIFT' },
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
 
   async function run(action: () => Promise<unknown>) {
     setError(null)
@@ -30,14 +41,17 @@ export function BaysManager() {
     }
   }
 
-  async function create(event: FormEvent) {
-    event.preventDefault()
-    if (!name.trim()) return
-    await run(async () => {
-      await createMutation.mutateAsync({ name: name.trim(), type })
-      setName('')
-    })
-  }
+  const create = formSubmitHandler(form, async (values) => {
+    if (busy) return
+    setError(null)
+    try {
+      await createMutation.mutateAsync({ name: values.name, type: values.type })
+      form.reset({ name: '', type: values.type })
+    } catch (nextError) {
+      setError(applyServerErrors(form, nextError) ?? null)
+      void focusFirstError(document.getElementById('create-bay-form'))
+    }
+  })
 
   async function rename(id: string, current: string) {
     const next = await prompt({
@@ -53,26 +67,45 @@ export function BaysManager() {
 
   return (
     <div className="space-y-3">
-      <form onSubmit={create} className="flex flex-wrap gap-2">
-        <Input
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Nombre, p. ej. Elevador 1"
-          maxLength={60}
-          className="max-w-xs"
-          aria-label="Nombre del elevador o puesto"
-        />
-        <Select value={type} onChange={(event) => setType(event.target.value as BayType)} className="w-40" aria-label="Tipo">
-          {(Object.keys(BAY_TYPE_LABELS) as BayType[]).map((value) => (
-            <option key={value} value={value}>
-              {BAY_TYPE_LABELS[value]}
-            </option>
-          ))}
-        </Select>
-        <Button type="submit" disabled={!name.trim() || busy} className="gap-1.5">
-          <Plus className="h-4 w-4" /> Añadir
-        </Button>
-      </form>
+      <Form {...form}>
+        <form id="create-bay-form" noValidate onSubmit={create} className="flex flex-wrap items-start gap-2">
+          <TextFormField
+            name="name"
+            label={<span className="sr-only">Nombre del elevador o puesto</span>}
+            max={BAY_LIMITS.name}
+            placeholder="Nombre, p. ej. Elevador 1"
+            className="min-w-0 max-w-xs flex-1"
+          />
+          <FormField
+            control={form.control}
+            name="type"
+            render={({ field }) => (
+              <FormItem>
+                <FormControl>
+                  <Select
+                    name={field.name}
+                    ref={field.ref}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    className="w-40"
+                    aria-label="Tipo"
+                  >
+                    {(Object.keys(BAY_TYPE_LABELS) as BayType[]).map((value) => (
+                      <option key={value} value={value}>
+                        {BAY_TYPE_LABELS[value]}
+                      </option>
+                    ))}
+                  </Select>
+                </FormControl>
+              </FormItem>
+            )}
+          />
+          <Button type="submit" disabled={busy} className="gap-1.5">
+            <Plus className="h-4 w-4" /> Añadir
+          </Button>
+        </form>
+      </Form>
       {error ? <ErrorState message={error} /> : null}
       {baysQuery.isLoading ? <LoadingState label="Cargando…" /> : null}
       {baysQuery.data && bays.length === 0 ? (

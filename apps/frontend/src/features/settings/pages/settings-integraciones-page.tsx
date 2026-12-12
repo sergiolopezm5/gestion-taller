@@ -3,6 +3,7 @@ import {
   getSettingsRequest,
   updateIntegrationSettingsRequest,
 } from '@/features/settings/api/settings-api'
+import { getErrorMessage } from '@/shared/api/http-client'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
@@ -34,7 +35,7 @@ export function SettingsIntegracionesPage() {
 
       <div className="rounded-2xl border bg-white p-5 shadow-sm">
         {settingsQuery.isLoading ? <LoadingState label="Cargando configuración..." /> : null}
-        {settingsQuery.error ? <ErrorState message={settingsQuery.error.message} /> : null}
+        {settingsQuery.error ? <ErrorState message={getErrorMessage(settingsQuery.error)} /> : null}
 
         {settings ? (
           <div className="space-y-6">

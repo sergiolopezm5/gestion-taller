@@ -41,6 +41,7 @@ import { FormModal } from '@/shared/ui/form-modal'
 import { PageContainer } from '@/shared/ui/page-container'
 import { PageToolbar } from '@/shared/ui/page-toolbar'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 const VIEW_TO_PREF: Record<WorkflowViewSwitchValue, WorkflowViewMode> = {
   today: 'TODAY',
@@ -204,7 +205,7 @@ export function WorkflowPage() {
   } else if (!boardQuery.data && boardQuery.error) {
     content = (
       <div className="flex flex-1 items-center justify-center p-4">
-        <ErrorState message={boardQuery.error.message} />
+        <ErrorState message={getErrorMessage(boardQuery.error)} />
       </div>
     )
   } else if (boardQuery.data) {

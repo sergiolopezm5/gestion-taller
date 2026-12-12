@@ -2,32 +2,18 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { useAuth } from "@/features/auth/model/auth-store";
+import { TenantUserFormDialog } from "@/features/users/components/tenant-user-form-dialog";
 import {
-  createTenantUserRequest,
   deleteTenantUserRequest,
   getTenantUsersRequest,
-  updateTenantUserRequest,
 } from "@/features/users/api/users-api";
 import {
-  TENANT_USER_ROLE_OPTIONS,
   USER_ROLE_LABELS,
-  type CreateTenantUserDto,
   type TenantUser,
-  type UpdateTenantUserDto,
 } from "@/features/users/model/types";
 import { queryKeys } from "@/shared/api/query-keys";
-import { ApiError } from "@/shared/api/http-client";
+import { ApiError, getErrorMessage as sharedErrorMessage } from "@/shared/api/http-client";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { useIsMobile } from "@/shared/hooks/use-is-mobile";
 import {
@@ -41,38 +27,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/ui/states";
-import { useDirtyGuard } from "@/shared/ui/use-dirty-guard";
-import { Switch } from "@/components/ui/switch";
-import { WeeklyScheduleEditor } from "@/features/planning/components/weekly-schedule-editor";
-import { normalizeWeeklySchedule, validateWeeklySchedule } from "@/features/planning/lib/weekly-schedule";
 import { useCapacityResources } from "@/features/planning/hooks/use-planning";
-import { MECHANIC_COLORS } from "@/features/planning/model/labels";
-import type { WeeklySchedule } from "@/features/planning/model/types";
 import { cn } from "@/lib/utils";
-
-type UserFormState = {
-  displayName: string;
-  email: string;
-  password: string;
-  role: CreateTenantUserDto["role"];
-  isSchedulable: boolean;
-  calendarColor: string | null;
-  productivityPercent: number;
-  ownSchedule: boolean;
-  weeklySchedule: WeeklySchedule;
-};
-
-const DEFAULT_FORM: UserFormState = {
-  displayName: "",
-  email: "",
-  password: "",
-  role: "MECHANIC",
-  isSchedulable: true,
-  calendarColor: null,
-  productivityPercent: 100,
-  ownSchedule: false,
-  weeklySchedule: normalizeWeeklySchedule(null),
-};
 
 function formatCreatedAt(value: string) {
   return new Intl.DateTimeFormat("es-ES", {
@@ -86,7 +42,7 @@ function getErrorMessage(error: Error | null | undefined, fallback: string) {
     return "No tienes permiso para gestionar usuarios de este taller.";
   }
 
-  return error?.message ?? fallback;
+  return error ? sharedErrorMessage(error) : fallback;
 }
 
 function roleBadgeClassName(role: TenantUser["role"]) {
@@ -106,24 +62,6 @@ function roleBadgeClassName(role: TenantUser["role"]) {
   }
 }
 
-type FormErrors = Partial<Record<"email" | "password" | "schedule", string>>;
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 8;
-
-function validateUserForm(
-  values: { email: string; password: string },
-  isEditing: boolean,
-): FormErrors {
-  const errors: FormErrors = {};
-  if (!values.email.trim()) errors.email = "Indica el email del usuario.";
-  else if (!EMAIL_PATTERN.test(values.email.trim()))
-    errors.email = "El email no tiene un formato válido.";
-  if (!isEditing && values.password.length < MIN_PASSWORD_LENGTH)
-    errors.password = `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres (ahora tiene ${values.password.length}).`;
-  return errors;
-}
-
 export function TenantUsersManager() {
   const { user } = useAuth();
   const { requested, clear } = useCreateIntent("tenant-user");
@@ -132,8 +70,6 @@ export function TenantUsersManager() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<TenantUser | null>(null);
   const [userToDelete, setUserToDelete] = useState<TenantUser | null>(null);
-  const [form, setForm] = useState<UserFormState>(DEFAULT_FORM);
-  const [formErrors, setFormErrors] = useState<FormErrors>({});
 
   const usersQuery = useQuery({
     queryKey: queryKeys.tenantUsers,
@@ -142,163 +78,41 @@ export function TenantUsersManager() {
   const resourcesQuery = useCapacityResources();
   const shopSchedule = resourcesQuery.data?.shopSchedule;
 
-  const invalidateUsers = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.tenantUsers }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.me }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.usersAssignable }),
-    ]);
-  };
-
-  const createUserMutation = useMutation({
-    mutationFn: (payload: CreateTenantUserDto) =>
-      createTenantUserRequest(payload),
-    onSuccess: async () => {
-      await invalidateUsers();
-      setIsDialogOpen(false);
-      setForm(DEFAULT_FORM);
-      setFormErrors({});
-      if (requested) clear();
-    },
-  });
-
-  const updateUserMutation = useMutation({
-    mutationFn: ({
-      userId,
-      payload,
-    }: {
-      userId: string;
-      payload: UpdateTenantUserDto;
-    }) => updateTenantUserRequest(userId, payload),
-    onSuccess: async () => {
-      await invalidateUsers();
-      setIsDialogOpen(false);
-      setEditingUser(null);
-      setForm(DEFAULT_FORM);
-    },
-  });
-
   const deleteUserMutation = useMutation({
     mutationFn: (userId: string) => deleteTenantUserRequest(userId),
     onSuccess: async () => {
-      await invalidateUsers();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.tenantUsers }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.me }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.usersAssignable }),
+      ]);
       setUserToDelete(null);
     },
   });
 
-  // Errores de crear/editar se muestran dentro del modal; el de borrar, en la página.
-  const formMutationError = createUserMutation.error ?? updateUserMutation.error;
   const activeMutationError = deleteUserMutation.error;
   const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
-  const formTitle = editingUser ? "Editar usuario" : "Nuevo usuario";
-  const formDescription = editingUser
-    ? "Actualiza el email o el rol del usuario seleccionado."
-    : "Crea un usuario para el taller con email, contraseña y rol.";
   const sortedUsers = useMemo(
     () => [...users].sort((a, b) => a.email.localeCompare(b.email)),
     [users],
   );
 
-  const resetFormState = () => {
-    setForm(DEFAULT_FORM);
-    setFormErrors({});
-    createUserMutation.reset();
-    updateUserMutation.reset();
-  };
-
   const handleDialogOpenChange = (open: boolean) => {
     setIsDialogOpen(open);
     if (!open) {
       setEditingUser(null);
-      resetFormState();
       if (requested) clear();
     }
   };
-  const formGuard = useDirtyGuard({
-    open: isDialogOpen || requested,
-    onOpenChange: handleDialogOpenChange,
-  });
 
   const openCreateDialog = () => {
     setEditingUser(null);
-    resetFormState();
     setIsDialogOpen(true);
   };
 
   const openEditDialog = (selectedUser: TenantUser) => {
     setEditingUser(selectedUser);
-    resetFormState();
-    setForm({
-      displayName: selectedUser.displayName ?? "",
-      email: selectedUser.email,
-      password: "",
-      role: selectedUser.role,
-      isSchedulable: selectedUser.isSchedulable,
-      calendarColor: selectedUser.calendarColor,
-      productivityPercent: selectedUser.productivityPercent ?? 100,
-      ownSchedule: Boolean(selectedUser.weeklySchedule),
-      weeklySchedule: normalizeWeeklySchedule(selectedUser.weeklySchedule, shopSchedule),
-    });
     setIsDialogOpen(true);
-  };
-
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    // El autorrelleno del navegador (p. ej. Llavero de iCloud en Safari) puede
-    // rellenar los campos sin disparar onChange: leemos el valor real del DOM.
-    const data = new FormData(event.currentTarget);
-    const values: UserFormState = {
-      ...form,
-      displayName: String(data.get("displayName") ?? form.displayName),
-      email: String(data.get("email") ?? form.email),
-      password: String(data.get("password") ?? form.password),
-      role: (String(data.get("role") ?? form.role) ||
-        form.role) as UserFormState["role"],
-    };
-    setForm(values);
-    const planning = {
-      isSchedulable: values.isSchedulable,
-      calendarColor: values.calendarColor,
-      productivityPercent: values.productivityPercent,
-      weeklySchedule: values.ownSchedule ? values.weeklySchedule : null,
-    };
-    if (values.isSchedulable && values.ownSchedule) {
-      const scheduleError = validateWeeklySchedule(values.weeklySchedule);
-      if (scheduleError) {
-        setFormErrors({ schedule: scheduleError });
-        return;
-      }
-    }
-
-    const errors = validateUserForm(values, Boolean(editingUser));
-    setFormErrors(errors);
-    if (Object.keys(errors).length > 0) {
-      const firstInvalid = errors.email ? "tenant-user-email" : "tenant-user-password";
-      document.getElementById(firstInvalid)?.focus();
-      return;
-    }
-
-    if (editingUser) {
-      updateUserMutation.mutate({
-        userId: editingUser.id,
-        payload: {
-          displayName: values.displayName.trim(),
-          email: values.email.trim(),
-          role: values.role,
-          ...planning,
-        },
-      });
-      return;
-    }
-
-    createUserMutation.mutate({
-      displayName: values.displayName.trim() || undefined,
-      email: values.email.trim(),
-      password: values.password,
-      role: values.role,
-      ...planning,
-    });
   };
 
   return (
@@ -444,259 +258,12 @@ export function TenantUsersManager() {
         )
       ) : null}
 
-      <Dialog open={isDialogOpen || requested} onOpenChange={handleDialogOpenChange}>
-        <DialogContent
-          {...formGuard.dirtyProps}
-          onRequestClose={formGuard.requestClose}
-          className="max-w-3xl"
-        >
-          <DialogHeader>
-            <DialogTitle>{formTitle}</DialogTitle>
-            <DialogDescription>{formDescription}</DialogDescription>
-          </DialogHeader>
-
-          <form className="space-y-4 px-6 py-5" onSubmit={handleSubmit} noValidate>
-            {formMutationError ? (
-              <ErrorState
-                message={getErrorMessage(
-                  formMutationError,
-                  "No se pudo guardar el usuario.",
-                )}
-              />
-            ) : null}
-            <div className="space-y-1">
-              <label
-                className="text-sm font-medium"
-                htmlFor="tenant-user-display-name"
-              >
-                Nombre visible (opcional)
-              </label>
-              <Input
-                id="tenant-user-display-name"
-                name="displayName"
-                autoComplete="off"
-                value={form.displayName}
-                maxLength={120}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    displayName: event.target.value,
-                  }))
-                }
-                placeholder="Nombre y apellidos"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label
-                className="text-sm font-medium"
-                htmlFor="tenant-user-email"
-              >
-                Email
-              </label>
-              <Input
-                id="tenant-user-email"
-                name="email"
-                type="email"
-                autoComplete="off"
-                aria-invalid={Boolean(formErrors.email)}
-                aria-describedby={formErrors.email ? "tenant-user-email-error" : undefined}
-                className={formErrors.email ? "border-destructive" : undefined}
-                value={form.email}
-                onChange={(event) => {
-                  setForm((current) => ({
-                    ...current,
-                    email: event.target.value,
-                  }));
-                  if (formErrors.email) setFormErrors((current) => ({ ...current, email: undefined }));
-                }}
-                placeholder="usuario@taller.com"
-              />
-              {formErrors.email ? (
-                <p id="tenant-user-email-error" className="text-xs text-destructive" role="alert">
-                  {formErrors.email}
-                </p>
-              ) : null}
-            </div>
-
-            {!editingUser ? (
-              <div className="space-y-1">
-                <label
-                  className="text-sm font-medium"
-                  htmlFor="tenant-user-password"
-                >
-                  Contraseña
-                </label>
-                <Input
-                  id="tenant-user-password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  aria-invalid={Boolean(formErrors.password)}
-                  aria-describedby="tenant-user-password-help"
-                  className={formErrors.password ? "border-destructive" : undefined}
-                  value={form.password}
-                  onChange={(event) => {
-                    setForm((current) => ({
-                      ...current,
-                      password: event.target.value,
-                    }));
-                    if (formErrors.password) setFormErrors((current) => ({ ...current, password: undefined }));
-                  }}
-                  placeholder="Mínimo 8 caracteres"
-                />
-                <p
-                  id="tenant-user-password-help"
-                  className={cn(
-                    "text-xs",
-                    formErrors.password
-                      ? "text-destructive"
-                      : form.password.length >= MIN_PASSWORD_LENGTH
-                        ? "text-success"
-                        : "text-muted-foreground",
-                  )}
-                  role={formErrors.password ? "alert" : undefined}
-                >
-                  {formErrors.password ??
-                    `Mínimo ${MIN_PASSWORD_LENGTH} caracteres · ${form.password.length}/${MIN_PASSWORD_LENGTH}`}
-                </p>
-              </div>
-            ) : null}
-
-            <div className="space-y-1">
-              <label className="text-sm font-medium" htmlFor="tenant-user-role">
-                Rol
-              </label>
-              <Select
-                id="tenant-user-role"
-                name="role"
-                value={form.role}
-                onChange={(event) => {
-                  const role = event.target.value as UserFormState["role"];
-                  setForm((current) => ({
-                    ...current,
-                    role,
-                    // Al crear, los mecánicos reciben trabajo por defecto.
-                    isSchedulable: editingUser ? current.isSchedulable : role === "MECHANIC",
-                  }));
-                }}
-              >
-                {TENANT_USER_ROLE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            <fieldset className="space-y-3 rounded-control border p-3">
-              <legend className="px-1 text-sm font-medium">Planificación</legend>
-              <label className="flex items-start justify-between gap-3">
-                <span>
-                  <span className="block text-sm">Recibe trabajo en la agenda</span>
-                  <span className="block text-xs text-muted-foreground">
-                    Aparece como fila en la vista Hoy y suma capacidad al taller.
-                  </span>
-                </span>
-                <Switch
-                  checked={form.isSchedulable}
-                  onCheckedChange={(isSchedulable) => setForm((current) => ({ ...current, isSchedulable }))}
-                />
-              </label>
-              {form.isSchedulable ? (
-                <>
-                  <div className="space-y-1.5">
-                    <span className="text-sm">Color en el calendario</span>
-                    <div className="flex flex-wrap gap-2">
-                      {MECHANIC_COLORS.map((color) => (
-                        <button
-                          key={color}
-                          type="button"
-                          onClick={() => setForm((current) => ({ ...current, calendarColor: color }))}
-                          className={cn(
-                            "h-7 w-7 rounded-full border-2",
-                            form.calendarColor === color ? "border-foreground" : "border-transparent",
-                          )}
-                          style={{ backgroundColor: color }}
-                          aria-label={`Color ${color}`}
-                          aria-pressed={form.calendarColor === color}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-sm" htmlFor="tenant-user-productivity">
-                      Rendimiento: {form.productivityPercent}% de su jornada es trabajo facturable
-                    </label>
-                    <input
-                      id="tenant-user-productivity"
-                      type="range"
-                      min={50}
-                      max={100}
-                      step={5}
-                      value={form.productivityPercent}
-                      onChange={(event) =>
-                        setForm((current) => ({ ...current, productivityPercent: Number(event.target.value) }))
-                      }
-                      className="w-full accent-[hsl(var(--primary))]"
-                    />
-                  </div>
-                  <label className="flex items-center justify-between gap-3">
-                    <span className="text-sm">Horario propio (si no, usa el del taller)</span>
-                    <Switch
-                      checked={form.ownSchedule}
-                      onCheckedChange={(ownSchedule) =>
-                        setForm((current) => ({
-                          ...current,
-                          ownSchedule,
-                          weeklySchedule: ownSchedule
-                            ? normalizeWeeklySchedule(null, shopSchedule)
-                            : current.weeklySchedule,
-                        }))
-                      }
-                    />
-                  </label>
-                  {form.ownSchedule ? (
-                    <WeeklyScheduleEditor
-                      value={form.weeklySchedule}
-                      onChange={(weeklySchedule) => setForm((current) => ({ ...current, weeklySchedule }))}
-                    />
-                  ) : null}
-                  {formErrors.schedule ? (
-                    <p className="text-xs text-destructive" role="alert">
-                      {formErrors.schedule}
-                    </p>
-                  ) : null}
-                </>
-              ) : null}
-            </fieldset>
-
-            <DialogFooter className="px-0 pb-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={formGuard.requestClose}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={
-                  createUserMutation.isPending || updateUserMutation.isPending
-                }
-              >
-                {editingUser
-                  ? updateUserMutation.isPending
-                    ? "Guardando..."
-                    : "Guardar cambios"
-                  : createUserMutation.isPending
-                    ? "Creando..."
-                    : "Crear usuario"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <TenantUserFormDialog
+        open={isDialogOpen || requested}
+        editingUser={editingUser}
+        shopSchedule={shopSchedule}
+        onOpenChange={handleDialogOpenChange}
+      />
 
       <AlertDialog
         open={Boolean(userToDelete)}

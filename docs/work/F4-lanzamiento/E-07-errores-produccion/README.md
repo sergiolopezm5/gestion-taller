@@ -46,7 +46,7 @@ Corregir lo que el usuario encontró usando la app en el taller real: formulario
 | 5 | T-0058 · Base de formularios RHF + zod (pilotos: citas, cliente, login) | ADR, `components/ui/form.tsx`, errores del servidor por campo y en español | T-0057 | hecho |
 | 6 | T-0059 · Formularios lote 1: taller diario | 20 formularios migrados al patrón y `@MaxLength` en 16 DTO | T-0058 | hecho |
 | 7 | T-0060 · Formularios lote 2: compras, inventario y plantillas | 23 formularios migrados, ajuste de stock unificado y `@MaxLength` en 38 DTO | T-0058, T-0059 | hecho |
-| 8 | T-0061 · Formularios lote 3: ajustes, usuarios, integraciones y resto | Migrados; ningún `<form>` fuera del patrón (salvo excepciones documentadas) y límites en los DTO que faltan | T-0058, T-0059, T-0060 | preparado |
+| 8 | T-0061 · Formularios lote 3: ajustes, usuarios, integraciones y resto | Migrados; ningún `<form>` fuera del patrón (salvo excepciones documentadas) y límites en los DTO que faltan | T-0058, T-0059, T-0060 | hecho |
 | 9 | T-0064 · Sesión larga con renovación automática y «Recordarme» | Refresh rotativo, duración según casilla y PWA, logout en servidor | T-0046, T-0056 | preparado |
 
 - `borrador` = depende del diseño de T-0058. Antes de lanzarla, se afina con `/nuevo-prompt T-NNNN`.
@@ -115,7 +115,7 @@ Recorrido de `apps/frontend/src` el 2026-12-12: todos los `<form>` más los form
 | `inspectionTemplates/components/inspection-template-editor-dialog.tsx` | Plantillas de inspección · DTO de plantilla, sección y punto | Sin límites |
 | `workOrderInspections/components/apply-inspection-template-dialog.tsx` | Aplicar inspección · `ApplyInspectionTemplateDto` | Sin campos de texto. Su `<form>` no envía (la acción va en botones) |
 
-### Lote 3 · T-0061 · Ajustes y resto (12 con `<form>` + 3 sin `<form>`)
+### Lote 3 · T-0061 · Ajustes y resto (12 con `<form>` + 3 sin `<form>`) — hecho (T-0061)
 
 | Fichero | Endpoint · DTO | Límites en el DTO |
 |---|---|---|
@@ -134,6 +134,13 @@ Recorrido de `apps/frontend/src` el 2026-12-12: todos los `<form>` más los form
 | `workflow/components/workflow-columns-dialog.tsx` *(sin `<form>`)* | Columnas · `UpdateWorkOrderColumnDto` | nombre 80 |
 | `workflow/components/card-customize-dialog.tsx` *(sin `<form>`)* | Preferencias de tarjeta · `UpdateWorkOrderCardPrefsDto` | 80 por elemento. Solo casillas: decidir si entra en el patrón |
 | `calendarIntegrations/components/import-review-dialog.tsx` *(sin `<form>`)* | Aplicar importación ICS · `calendar-import.dto.ts` | título 200, notas 4000. Es una selección por casillas: decidir si entra |
+
+### Cierre de la migración (T-0061)
+
+- **Lote 1** (T-0059): 20 formularios y `@MaxLength` en 16 DTO. **Lote 2** (T-0060): 23 formularios, ajuste de stock unificado y `@MaxLength` en 38 DTO. **Lote 3** (T-0061): 14 formularios (15 menos la excepción), `@MaxLength` en datos de empresa, pie de factura, iCloud, email y contraseña de usuario (128) y DTO de pantallas TV en `dto/`.
+- Barrido final: ningún `hasAttemptedSubmit`, ningún `<form>` de `src/features` fuera de `Form` y ningún `error.message` en crudo (todo con `getErrorMessage`, D-388).
+- **Excepción** (D-385): `calendarIntegrations/components/import-review-dialog.tsx`, revisión de importación ICS. Es una selección por casillas de hasta 3000 filas sin envío con validación; usa `getErrorMessage` y `maxLength` en la matrícula.
+- Fuera del patrón por no ser formularios con envío: el selector de fechas del panel de iCloud y los editores de pulgadas de las pantallas TV (validación propia).
 
 ### Casos especiales detectados
 

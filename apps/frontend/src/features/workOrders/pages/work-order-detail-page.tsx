@@ -46,6 +46,7 @@ import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useNavigate, useParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/shared/hooks/use-media-query";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 const RIGHT_PANEL_WIDTH_KEY = "gt:work-order-detail:right-panel-width";
 const RIGHT_PANEL_WIDTH_DEFAULT = 380;
@@ -226,7 +227,7 @@ export function WorkOrderDetailPage() {
     return (
       <PageContainer>
         <ErrorState
-          message={error?.message ?? "No se pudo cargar la orden de trabajo."}
+          message={error ? getErrorMessage(error) : "No se pudo cargar la orden de trabajo."}
         />
       </PageContainer>
     );

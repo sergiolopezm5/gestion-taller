@@ -19,6 +19,7 @@ import { PageContainer } from "@/shared/ui/page-container";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useMobileDetailTopbar } from "@/shared/ui/app-shell/mobile-detail-topbar";
 import { WorkOrderStatusBadge } from "@/features/workOrders/components/work-order-status-badge";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 
 function InfoRow({
@@ -115,7 +116,7 @@ export function CustomerDetailPage() {
   if (customerQuery.error) {
     return (
       <PageContainer>
-        <ErrorState message={customerQuery.error.message} />
+        <ErrorState message={getErrorMessage(customerQuery.error)} />
       </PageContainer>
     );
   }

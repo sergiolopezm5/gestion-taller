@@ -5,12 +5,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
-  connectIcloudRequest,
   disconnectCalendarIntegrationRequest,
   getCalendarIntegrationsRequest,
   previewCalendarImportRequest,
   updateIntegrationCalendarRequest,
 } from '@/features/calendarIntegrations/api/calendar-integrations-api'
+import { IcloudConnectForm } from '@/features/calendarIntegrations/components/icloud-connect-form'
 import { ImportReviewDialog } from '@/features/calendarIntegrations/components/import-review-dialog'
 import type { CalendarImportPreview, CalendarImportSource } from '@/features/calendarIntegrations/model/types'
 import { invalidatePlanning } from '@/features/planning/hooks/use-planning'
@@ -51,13 +51,11 @@ function Step({ number, title, children }: { number: number; title: string; chil
  */
 export function CalendarMigrationPanel() {
   const { alert, confirm } = useAppAlert()
-  const ids = { file: useId(), from: useId(), to: useId(), user: useId(), password: useId() }
+  const ids = { file: useId(), from: useId(), to: useId() }
   const [source, setSource] = useState<CalendarImportSource>('FILE')
   const [file, setFile] = useState<{ name: string; text: string } | null>(null)
   const [from, setFrom] = useState(() => toDateOnly())
   const [to, setTo] = useState(() => toDateOnly(addMonths(new Date(), 12)))
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
   const [preview, setPreview] = useState<CalendarImportPreview | null>(null)
   const [previewVersion, setPreviewVersion] = useState(0)
   const [reviewOpen, setReviewOpen] = useState(false)
@@ -69,14 +67,6 @@ export function CalendarMigrationPanel() {
   const icloud = integrationsQuery.data?.find((integration) => integration.provider === 'ICLOUD')
 
   const refreshIntegrations = () => queryClient.invalidateQueries({ queryKey: queryKeys.calendarIntegrations })
-
-  const connectMutation = useMutation({
-    mutationFn: connectIcloudRequest,
-    onSuccess: async () => {
-      setPassword('')
-      await refreshIntegrations()
-    },
-  })
 
   const calendarMutation = useMutation({
     mutationFn: ({ id, isEnabled }: { id: string; isEnabled: boolean }) => updateIntegrationCalendarRequest(id, { isEnabled }),
@@ -176,7 +166,7 @@ export function CalendarMigrationPanel() {
 
       <div className="space-y-6 border-t bg-muted/20 p-5">
         {integrationsQuery.isLoading ? <LoadingState label="Cargando…" /> : null}
-        {integrationsQuery.error ? <ErrorState message={integrationsQuery.error.message} /> : null}
+        {integrationsQuery.error ? <ErrorState message={getErrorMessage(integrationsQuery.error)} /> : null}
 
         <Step number={1} title="¿De dónde lo traemos?">
           <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Origen">
@@ -250,47 +240,7 @@ export function CalendarMigrationPanel() {
                   {icloud.lastError ? <p className="text-sm text-destructive">{icloud.lastError}</p> : null}
                 </>
               ) : (
-                <form
-                  className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    connectMutation.mutate({ username: username.trim(), appSpecificPassword: password })
-                  }}
-                >
-                  <div className="space-y-1.5">
-                    <Label htmlFor={ids.user}>Apple ID</Label>
-                    <Input
-                      id={ids.user}
-                      type="email"
-                      autoComplete="username"
-                      placeholder="tu-correo@icloud.com"
-                      value={username}
-                      onChange={(event) => setUsername(event.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor={ids.password}>Contraseña de app</Label>
-                    <Input
-                      id={ids.password}
-                      type="password"
-                      autoComplete="off"
-                      placeholder="xxxx-xxxx-xxxx-xxxx"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                    />
-                  </div>
-                  <Button type="submit" disabled={connectMutation.isPending || !username.trim() || !password}>
-                    <Cloud className="h-4 w-4" />
-                    {connectMutation.isPending ? 'Conectando…' : 'Conectar'}
-                  </Button>
-                  <p className="text-xs text-muted-foreground md:col-span-3">
-                    No es tu contraseña de Apple: créala en appleid.apple.com → Inicio de sesión y seguridad → Contraseñas de apps. Se
-                    guarda cifrada y se borra al finalizar la migración.
-                  </p>
-                  {connectMutation.error ? (
-                    <p className="text-sm text-destructive md:col-span-3">{getErrorMessage(connectMutation.error)}</p>
-                  ) : null}
-                </form>
+                <IcloudConnectForm />
               )}
             </div>
           )}

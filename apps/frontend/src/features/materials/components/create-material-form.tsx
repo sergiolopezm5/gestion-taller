@@ -145,7 +145,7 @@ export function CreateMaterialForm({
       await mutation.mutateAsync(values)
     } catch (error) {
       if (error instanceof InitialStockError) {
-        showServerMessage(error.message)
+        showServerMessage(getErrorMessage(error))
         return
       }
       showServerMessage(applyServerErrors(form, error))

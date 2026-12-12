@@ -391,7 +391,7 @@ export function TodayView({
   } else if (!day || !board) {
     body = (
       <div className="p-4">
-        <ErrorState message={dayQuery.error?.message ?? 'No se pudo cargar el día'} />
+        <ErrorState message={dayQuery.error ? getErrorMessage(dayQuery.error) : 'No se pudo cargar el día'} />
       </div>
     )
   } else if (mode === 'mine' && user) {

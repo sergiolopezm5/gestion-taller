@@ -159,6 +159,7 @@ export const queryKeys = {
   shopDayAll: ["shop-day"] as const,
   assistantCapabilities: ["assistant", "capabilities"] as const,
   assistantSettings: ["assistant", "settings"] as const,
+  aiSettings: ["ai-settings"] as const,
   assistantDraft: (id: string) => ["assistant", "draft", id] as const,
   // Bandeja: el prefijo invalida todas las listas; el contador es una consulta aparte.
   assistantDraftsAll: ["assistant", "drafts"] as const,

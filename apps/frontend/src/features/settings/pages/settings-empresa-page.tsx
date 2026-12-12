@@ -1,35 +1,27 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { Form, TextFormField } from '@/components/ui/form'
 import { getSettingsRequest, updateSettingsRequest } from '@/features/settings/api/settings-api'
-import type { UpdateCompanySettingsDto } from '@/features/settings/model/types'
+import { CompanyLogoCard } from '@/features/settings/components/company-logo-card'
+import { useUnsavedChangesGuard } from '@/features/settings/hooks/use-unsaved-changes-guard'
+import {
+  companySettingsFormSchema,
+  companySettingsFormValues,
+  companySettingsPayload,
+  type CompanySettingsFormValues,
+} from '@/features/settings/model/company-settings-form-schema'
+import { SETTINGS_LIMITS as L } from '@/features/settings/model/limits'
+import { getErrorMessage } from '@/shared/api/http-client'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
-import { CompanyLogoCard } from '@/features/settings/components/company-logo-card'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
+import { NumberFormField } from '@/shared/ui/number-form-field'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
-
-function FormField({
-  label,
-  hint,
-  children,
-  className,
-}: {
-  label: string
-  hint?: string
-  children: React.ReactNode
-  className?: string
-}) {
-  return (
-    <div className={`space-y-1 ${className ?? ''}`}>
-      <Label className="text-sm font-medium">{label}</Label>
-      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-      {children}
-    </div>
-  )
-}
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
@@ -39,14 +31,38 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   )
 }
 
+const FORM_ID = 'company-settings-form'
+
+const EMPTY_VALUES: CompanySettingsFormValues = {
+  companyName: '',
+  companyCif: '',
+  companyAddress: '',
+  companyCity: '',
+  companyPostalCode: '',
+  companyProvince: '',
+  companyPhone: '',
+  companyEmail: '',
+  defaultIvaPercent: '21',
+  defaultLaborRate: '',
+  invoiceFooterText: '',
+}
+
 export function SettingsEmpresaPage() {
+  const [serverMessage, setServerMessage] = useState<string>()
   const settingsQuery = useQuery({
     queryKey: queryKeys.settings,
     queryFn: getSettingsRequest,
   })
 
+  const form = useForm<CompanySettingsFormValues>({
+    resolver: zodResolver(companySettingsFormSchema),
+    defaultValues: EMPTY_VALUES,
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
+
   const settingsMutation = useMutation({
-    mutationFn: (payload: UpdateCompanySettingsDto) => updateSettingsRequest(payload),
+    mutationFn: updateSettingsRequest,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.settings })
       await queryClient.invalidateQueries({ queryKey: queryKeys.laborDefaults })
@@ -54,49 +70,23 @@ export function SettingsEmpresaPage() {
   })
 
   const s = settingsQuery.data
-
-  const [companyName, setCompanyName] = useState('')
-  const [companyCif, setCompanyCif] = useState('')
-  const [companyAddress, setCompanyAddress] = useState('')
-  const [companyCity, setCompanyCity] = useState('')
-  const [companyPostalCode, setCompanyPostalCode] = useState('')
-  const [companyProvince, setCompanyProvince] = useState('')
-  const [companyPhone, setCompanyPhone] = useState('')
-  const [companyEmail, setCompanyEmail] = useState('')
-  const [defaultIvaPercent, setDefaultIvaPercent] = useState('21')
-  const [defaultLaborRate, setDefaultLaborRate] = useState('')
-  const [invoiceFooterText, setInvoiceFooterText] = useState('')
-
   useEffect(() => {
-    if (!s) return
-    setCompanyName(s.companyName ?? '')
-    setCompanyCif(s.companyCif ?? '')
-    setCompanyAddress(s.companyAddress ?? '')
-    setCompanyCity(s.companyCity ?? '')
-    setCompanyPostalCode(s.companyPostalCode ?? '')
-    setCompanyProvince(s.companyProvince ?? '')
-    setCompanyPhone(s.companyPhone ?? '')
-    setCompanyEmail(s.companyEmail ?? '')
-    setDefaultIvaPercent(s.defaultIvaPercent ? String(parseFloat(s.defaultIvaPercent)) : '21')
-    setDefaultLaborRate(s.defaultLaborRate ? String(parseFloat(s.defaultLaborRate)) : '')
-    setInvoiceFooterText(s.invoiceFooterText ?? '')
-  }, [s])
+    // Una recarga de los ajustes no pisa lo que se está escribiendo.
+    if (s) form.reset(companySettingsFormValues(s), { keepDirtyValues: true })
+  }, [s, form])
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault()
-    settingsMutation.mutate({
-      companyName: companyName || undefined,
-      companyCif: companyCif || undefined,
-      companyAddress: companyAddress || undefined,
-      companyCity: companyCity || undefined,
-      companyPostalCode: companyPostalCode || undefined,
-      companyProvince: companyProvince || undefined,
-      companyPhone: companyPhone || undefined,
-      companyEmail: companyEmail || undefined,
-      defaultIvaPercent: defaultIvaPercent ? parseFloat(defaultIvaPercent) : undefined,
-      defaultLaborRate: defaultLaborRate.trim() ? parseFloat(defaultLaborRate.replace(',', '.')) : null,
-      invoiceFooterText: invoiceFooterText || undefined,
-    })
+  useUnsavedChangesGuard(form.formState.isDirty)
+
+  const onValid = async (values: CompanySettingsFormValues) => {
+    if (settingsMutation.isPending) return
+    setServerMessage(undefined)
+    try {
+      await settingsMutation.mutateAsync(companySettingsPayload(values))
+      form.reset(values)
+    } catch (error) {
+      setServerMessage(applyServerErrors(form, error))
+      void focusFirstError(document.getElementById(FORM_ID))
+    }
   }
 
   return (
@@ -112,142 +102,114 @@ export function SettingsEmpresaPage() {
 
       <div className="rounded-surface border bg-card p-5 shadow-card">
         {settingsQuery.isLoading ? <LoadingState label="Cargando ajustes..." /> : null}
-        {settingsQuery.error ? <ErrorState message={settingsQuery.error.message} /> : null}
+        {settingsQuery.error ? <ErrorState message={getErrorMessage(settingsQuery.error)} /> : null}
 
-        {settingsQuery.data ? (
-          <form className="grid gap-4 md:grid-cols-2" onSubmit={handleSubmit}>
-            <SectionTitle>Identificación fiscal</SectionTitle>
+        {s ? (
+          <Form {...form}>
+            <form
+              id={FORM_ID}
+              noValidate
+              className="grid gap-4 md:grid-cols-2"
+              onSubmit={formSubmitHandler(form, onValid)}
+            >
+              <SectionTitle>Identificación fiscal</SectionTitle>
 
-            <FormField label="Razón social">
-              <Input
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="Taller Mecánico S.L."
-              />
-            </FormField>
+              <TextFormField name="companyName" label="Razón social" max={L.companyName} placeholder="Taller Mecánico S.L." />
+              <TextFormField name="companyCif" label="CIF / NIF" max={L.companyCif} placeholder="B12345678" />
 
-            <FormField label="CIF / NIF">
-              <Input
-                value={companyCif}
-                onChange={(e) => setCompanyCif(e.target.value)}
-                placeholder="B12345678"
-              />
-            </FormField>
+              <SectionTitle>Dirección</SectionTitle>
 
-            <SectionTitle>Dirección</SectionTitle>
-
-            <FormField label="Dirección" className="md:col-span-2">
-              <Input
-                value={companyAddress}
-                onChange={(e) => setCompanyAddress(e.target.value)}
+              <TextFormField
+                name="companyAddress"
+                label="Dirección"
+                max={L.companyAddress}
                 placeholder="Calle, número..."
+                className="md:col-span-2"
               />
-            </FormField>
-
-            <FormField label="Ciudad">
-              <Input
-                value={companyCity}
-                onChange={(e) => setCompanyCity(e.target.value)}
-                placeholder="Madrid"
-              />
-            </FormField>
-
-            <FormField label="Código postal">
-              <Input
-                value={companyPostalCode}
-                onChange={(e) => setCompanyPostalCode(e.target.value)}
+              <TextFormField name="companyCity" label="Ciudad" max={L.companyCity} placeholder="Madrid" />
+              <TextFormField
+                name="companyPostalCode"
+                label="Código postal"
+                max={L.companyPostalCode}
+                inputMode="numeric"
                 placeholder="28001"
               />
-            </FormField>
-
-            <FormField label="Provincia" className="md:col-span-2">
-              <Input
-                value={companyProvince}
-                onChange={(e) => setCompanyProvince(e.target.value)}
+              <TextFormField
+                name="companyProvince"
+                label="Provincia"
+                max={L.companyProvince}
                 placeholder="Madrid"
+                className="md:col-span-2"
               />
-            </FormField>
 
-            <SectionTitle>Contacto</SectionTitle>
+              <SectionTitle>Contacto</SectionTitle>
 
-            <FormField label="Teléfono">
-              <Input
-                value={companyPhone}
-                onChange={(e) => setCompanyPhone(e.target.value)}
+              <TextFormField
+                name="companyPhone"
+                label="Teléfono"
+                type="tel"
+                inputMode="tel"
+                max={L.companyPhone}
                 placeholder="91 000 00 00"
               />
-            </FormField>
-
-            <FormField label="Email">
-              <Input
+              <TextFormField
+                name="companyEmail"
+                label="Email"
                 type="email"
-                value={companyEmail}
-                onChange={(e) => setCompanyEmail(e.target.value)}
+                inputMode="email"
+                max={L.companyEmail}
                 placeholder="info@taller.com"
               />
-            </FormField>
 
-            <SectionTitle>Facturación</SectionTitle>
+              <SectionTitle>Facturación</SectionTitle>
 
-            <FormField
-              label="IVA por defecto (%)"
-              hint="Tipo impositivo general. Se puede cambiar por línea en la factura."
-            >
-              <Input
-                type="number"
+              <NumberFormField
+                name="defaultIvaPercent"
+                label="IVA por defecto (%)"
+                description="Tipo impositivo general. Se puede cambiar por línea en la factura."
                 min={0}
                 max={100}
-                step={0.01}
-                value={defaultIvaPercent}
-                onChange={(e) => setDefaultIvaPercent(e.target.value)}
+                step="0.01"
                 placeholder="21"
               />
-            </FormField>
-
-            <FormField
-              label="Tarifa de mano de obra por defecto (€/h)"
-              hint="Opcional. Se propone al apuntar mano de obra, a mano o con el asistente. Déjalo vacío si no quieres tarifa por defecto."
-            >
-              <Input
-                type="number"
-                inputMode="decimal"
+              <NumberFormField
+                name="defaultLaborRate"
+                label="Tarifa de mano de obra por defecto (€/h)"
+                description="Opcional. Se propone al apuntar mano de obra, a mano o con el asistente. Déjalo vacío si no quieres tarifa por defecto."
                 min={0}
                 max={9999.99}
-                step={0.01}
-                value={defaultLaborRate}
-                onChange={(e) => setDefaultLaborRate(e.target.value)}
+                step="0.01"
                 placeholder="45"
               />
-            </FormField>
-
-            <FormField
-              label="Pie de factura"
-              hint="Texto legal que aparecerá al pie de las facturas y órdenes."
-              className="md:col-span-2"
-            >
-              <Textarea
-                value={invoiceFooterText}
-                onChange={(e) => setInvoiceFooterText(e.target.value)}
-                placeholder="Registro mercantil de Madrid, tomo XX, folio XX..."
+              <TextFormField
+                name="invoiceFooterText"
+                label="Pie de factura"
+                description="Texto legal que aparecerá al pie de las facturas y órdenes."
+                multiline
                 rows={3}
-                className="resize-none"
+                max={L.invoiceFooterText}
+                placeholder="Registro mercantil de Madrid, tomo XX, folio XX..."
+                inputClassName="resize-none"
+                className="md:col-span-2"
               />
-            </FormField>
 
-            <div className="md:col-span-2 flex flex-col gap-2">
-              <div className="flex items-center gap-3">
-                <Button type="submit" disabled={settingsMutation.isPending}>
-                  {settingsMutation.isPending ? 'Guardando...' : 'Guardar cambios'}
-                </Button>
-                {settingsMutation.isSuccess ? (
-                  <span className="text-sm text-success">Cambios guardados</span>
+              <div className="flex flex-col gap-2 md:col-span-2">
+                {serverMessage ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {serverMessage}
+                  </p>
                 ) : null}
+                <div className="flex items-center gap-3">
+                  <Button type="submit" disabled={settingsMutation.isPending}>
+                    {settingsMutation.isPending ? 'Guardando...' : 'Guardar cambios'}
+                  </Button>
+                  {settingsMutation.isSuccess && !form.formState.isDirty ? (
+                    <span className="text-sm text-success">Cambios guardados</span>
+                  ) : null}
+                </div>
               </div>
-              {settingsMutation.error ? (
-                <p className="text-sm text-destructive">{settingsMutation.error.message}</p>
-              ) : null}
-            </div>
-          </form>
+            </form>
+          </Form>
         ) : null}
       </div>
     </div>

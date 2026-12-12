@@ -7,6 +7,7 @@ import { queryKeys } from '@/shared/api/query-keys'
 import { cn } from '@/lib/utils'
 import type { WorkflowTagColorKey } from '@/features/workflow/model/types'
 import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 export function WorkOrderTagsBar({
   order,
@@ -87,10 +88,10 @@ export function WorkOrderTagsBar({
       </div>
 
       {addTagMutation.error ? (
-        <p className={cn('text-xs text-destructive', isFlow ? 'basis-full' : 'mt-2')}>{addTagMutation.error.message}</p>
+        <p className={cn('text-xs text-destructive', isFlow ? 'basis-full' : 'mt-2')}>{getErrorMessage(addTagMutation.error)}</p>
       ) : null}
       {removeTagMutation.error ? (
-        <p className={cn('text-xs text-destructive', isFlow ? 'basis-full' : 'mt-2')}>{removeTagMutation.error.message}</p>
+        <p className={cn('text-xs text-destructive', isFlow ? 'basis-full' : 'mt-2')}>{getErrorMessage(removeTagMutation.error)}</p>
       ) : null}
     </section>
   )

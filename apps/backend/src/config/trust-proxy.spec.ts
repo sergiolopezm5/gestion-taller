@@ -39,7 +39,7 @@ describe('trust proxy (HTTP)', () => {
     }).compile();
     const nest = moduleRef.createNestApplication<NestExpressApplication>();
     configureHttp(nest, { TRUST_PROXY: trustProxy });
-    await nest.init();
+    await nest.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
     return nest;
   }
 

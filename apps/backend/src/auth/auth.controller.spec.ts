@@ -23,7 +23,7 @@ describe('AuthController (HTTP)', () => {
       providers: [{ provide: AuthService, useValue: authService }],
     }).compile();
     app = moduleRef.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
   });
 
   afterEach(async () => {

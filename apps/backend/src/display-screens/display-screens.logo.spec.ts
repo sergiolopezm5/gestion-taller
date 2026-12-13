@@ -198,7 +198,7 @@ describe('TV: GET /display/:token/logo.png', () => {
         providers: [{ provide: DisplayScreensService, useValue: service }],
       }).compile();
       app = module.createNestApplication();
-      await app.init();
+      await app.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
     });
     afterAll(() => app.close());
 

@@ -36,6 +36,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-10 · T-0049 · F-WO · Móvil: la barra superior y la inferior ya no desaparecen ni dejan huecos al escribir o desplazarse, el final de las pantallas ya no queda tapado y los formularios en panel se quedan pegados al teclado.
 
 ### Interno
+- 2026-12-13 · T-0041 · F-SAAS · Tests del backend en verde (aislamiento entre talleres, capacidad, clientes, vehículos y avisos).
 - 2026-12-13 · T-0040 · F-SAAS · Lint de backend y frontend en verde; `pnpm lint` ya no reformatea; notas de release con ids de subtarea.
 - 2026-12-12 · T-0061 · F-CFG · Contraseña de usuario limitada a 128 caracteres, igual que el login.
 - 2026-12-12 · T-0060 · F-PROC · Ajuste de stock unificado en un solo formulario.

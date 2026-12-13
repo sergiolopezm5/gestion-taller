@@ -103,7 +103,7 @@ describe('cors (HTTP)', () => {
       CORS_ALLOWED_ORIGINS: 'https://taller.example.com',
       CORS_ALLOW_PRIVATE_NETWORKS: 'false',
     });
-    await nest.init();
+    await nest.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
     app = nest;
   });
 

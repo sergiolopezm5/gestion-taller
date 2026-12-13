@@ -23,7 +23,7 @@ Resolver todo lo que `/release-check` de v0.5.0 marcó y el usuario aceptó solo
 | Orden | Tarea | Qué entrega | Depende de | Estado |
 |---|---|---|---|---|
 | 1 | T-0040 · Lint en verde y herramientas de release | `pnpm lint` de back y front en verde, `lint` sin `--fix`, `changelog-notes` acepta `T-NNNNx` | — | hecho |
-| 2 | T-0041 · Tests del backend en verde | 0 suites en rojo, sin tests dependientes de la fecha, `push-http` estable | — | preparado |
+| 2 | T-0041 · Tests del backend en verde | 0 suites en rojo, sin tests dependientes de la fecha, `push-http` estable | — | hecho |
 | 3 | T-0042 · Límite de intentos en el login (SEC-02, P0) | Rate limit por IP y por cuenta en `/auth/login` con espera creciente; SEC-14 de paso | T-0040, T-0041 | preparado |
 | 4 | T-0043 · Node LTS y dependencias (SEC-45) | Imágenes en Node 22/24 LTS por digest, `react-router` ≥ 7.18.3, avisos moderate del audit resueltos | T-0041 | preparado |
 | 5 | T-0044 · P3 de la revisión de v0.5.0 | `workflow-alerts` con `take`, marca/modelo sin caracteres de control, `mechanicName` en SEC-37 | T-0041 | preparado |

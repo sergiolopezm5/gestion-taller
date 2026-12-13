@@ -90,6 +90,9 @@
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
+    "setupFiles": [
+      "<rootDir>/testing/listen-on-loopback.ts"
+    ],
     "collectCoverageFrom": [
       "**/*.(t|j)s"
     ],

@@ -411,7 +411,7 @@ export function SchedulePage() {
       {toolbar}
       {itemsQuery.error && !itemsQuery.data ? (
         <div className="p-4">
-          <ErrorState message={itemsQuery.error.message} />
+          <ErrorState message={getErrorMessage(itemsQuery.error)} />
         </div>
       ) : isMobile ? (
         <MobileAgendaView
@@ -605,29 +605,26 @@ export function SchedulePage() {
             focusSlotId={isEditingAppointment ? focusSlotId : null}
             hideSubmitButton
             isSubmitting={submittingAppointment}
+            onServerError={setFormError}
             onSubmit={async (payload) => {
-              setFormError(undefined)
-              try {
-                // Avisos de la agenda al guardar (taller cerrado, día completo, mecánico ausente…).
-                let warnings: string[] | undefined
-                if (editingAppointmentId) {
-                  const saved = await updateAppointment.mutateAsync({ id: editingAppointmentId, payload: payload as UpdateAppointmentDto })
-                  warnings = saved.warnings
-                  setEditingAppointmentId(null)
-                  setFocusSlotId(null)
-                } else {
-                  const saved = await createAppointment.mutateAsync({
-                    ...(payload as CreateAppointmentDto),
-                    sourceCalendarEventId: appointmentDraft?.sourceCalendarEventId,
-                  })
-                  warnings = saved.warnings
-                  setAppointmentDraft(null)
-                  createIntent.clear()
-                }
-                if (warnings?.length) await alert({ tone: 'warning', title: 'Guardada con avisos', description: warnings.join('\n') })
-              } catch (error) {
-                setFormError(getErrorMessage(error))
+              // Si falla, el formulario pinta el error en su campo (o lo devuelve por `onServerError`).
+              // Avisos de la agenda al guardar (taller cerrado, día completo, mecánico ausente…).
+              let warnings: string[] | undefined
+              if (editingAppointmentId) {
+                const saved = await updateAppointment.mutateAsync({ id: editingAppointmentId, payload: payload as UpdateAppointmentDto })
+                warnings = saved.warnings
+                setEditingAppointmentId(null)
+                setFocusSlotId(null)
+              } else {
+                const saved = await createAppointment.mutateAsync({
+                  ...(payload as CreateAppointmentDto),
+                  sourceCalendarEventId: appointmentDraft?.sourceCalendarEventId,
+                })
+                warnings = saved.warnings
+                setAppointmentDraft(null)
+                createIntent.clear()
               }
+              if (warnings?.length) await alert({ tone: 'warning', title: 'Guardada con avisos', description: warnings.join('\n') })
             }}
           />
         )}
@@ -675,14 +672,11 @@ export function SchedulePage() {
             defaultEndLocal={eventDraft.mode === 'create' ? eventDraft.end : undefined}
             metadataOnly={eventDraft.mode === 'edit' && eventDraft.event.source !== 'INTERNAL'}
             isSubmitting={saveEvent.isPending || deleteEvent.isPending}
+            onServerError={setFormError}
             onSubmit={async (payload) => {
-              setFormError(undefined)
-              try {
-                await saveEvent.mutateAsync({ draft: eventDraft, payload })
-                setEventDraft(null)
-              } catch (error) {
-                setFormError(getErrorMessage(error))
-              }
+              // Si falla, el formulario pinta el error en su campo (o lo devuelve por `onServerError`).
+              await saveEvent.mutateAsync({ draft: eventDraft, payload })
+              setEventDraft(null)
             }}
             onDelete={
               eventDraft.mode === 'edit'

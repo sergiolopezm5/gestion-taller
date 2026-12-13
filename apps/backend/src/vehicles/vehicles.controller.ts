@@ -8,8 +8,8 @@ import {
   Post,
   Query,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -38,7 +38,10 @@ export class VehiclesController {
   @Roles('ADMIN', 'MECHANIC')
   lookupPlate(@TenantId() tenantId: string, @Query('plate') plate: string) {
     if (!plate || plate.length < 4) return null;
-    return this.vehiclesService.lookupPlate(tenantId, plate.toUpperCase().trim());
+    return this.vehiclesService.lookupPlate(
+      tenantId,
+      plate.toUpperCase().trim(),
+    );
   }
 
   @Get(':id')
@@ -51,7 +54,7 @@ export class VehiclesController {
   @Roles('ADMIN')
   create(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateVehicleDto,
   ) {
     return this.vehiclesService.create(tenantId, dto);
@@ -62,7 +65,7 @@ export class VehiclesController {
   update(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateVehicleDto,
   ) {
     return this.vehiclesService.update(tenantId, id, dto);

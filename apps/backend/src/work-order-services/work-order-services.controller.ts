@@ -6,9 +6,10 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -16,6 +17,7 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { ApplyServiceTemplateDto } from './dto/apply-service-template.dto';
 import { CreateWorkOrderServiceLaborDto } from './dto/create-work-order-service-labor.dto';
+import { DeleteWorkOrderServiceQueryDto } from './dto/delete-work-order-service-query.dto';
 import { CreateWorkOrderServiceDto } from './dto/create-work-order-service.dto';
 import { UpdateWorkOrderServiceLaborDto } from './dto/update-work-order-service-labor.dto';
 import { UpdateWorkOrderServiceDto } from './dto/update-work-order-service.dto';
@@ -28,11 +30,16 @@ import { WorkOrderServicesService } from './work-order-services.service';
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 @Roles('ADMIN')
 export class WorkOrderServicesController {
-  constructor(private readonly workOrderServicesService: WorkOrderServicesService) {}
+  constructor(
+    private readonly workOrderServicesService: WorkOrderServicesService,
+  ) {}
 
   @Get()
   @Roles('ADMIN', 'MECHANIC', 'RECEPTIONIST', 'ADMINISTRATION')
-  listServices(@TenantId() tenantId: string, @Param('workOrderId') workOrderId: string) {
+  listServices(
+    @TenantId() tenantId: string,
+    @Param('workOrderId') workOrderId: string,
+  ) {
     return this.workOrderServicesService.listServices(tenantId, workOrderId);
   }
 
@@ -40,17 +47,21 @@ export class WorkOrderServicesController {
   createService(
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateWorkOrderServiceDto,
   ) {
-    return this.workOrderServicesService.createService(tenantId, workOrderId, dto);
+    return this.workOrderServicesService.createService(
+      tenantId,
+      workOrderId,
+      dto,
+    );
   }
 
   @Post('from-template')
   applyTemplate(
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: ApplyServiceTemplateDto,
   ) {
     return this.workOrderServicesService.applyTemplate(
@@ -64,7 +75,7 @@ export class WorkOrderServicesController {
   reorderServices(
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: ReorderWorkOrderServicesDto,
   ) {
     return this.workOrderServicesService.reorderServices(
@@ -79,10 +90,15 @@ export class WorkOrderServicesController {
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
     @Param('serviceId') serviceId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkOrderServiceDto,
   ) {
-    return this.workOrderServicesService.updateService(tenantId, workOrderId, serviceId, dto);
+    return this.workOrderServicesService.updateService(
+      tenantId,
+      workOrderId,
+      serviceId,
+      dto,
+    );
   }
 
   @Delete(':serviceId')
@@ -90,8 +106,15 @@ export class WorkOrderServicesController {
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
     @Param('serviceId') serviceId: string,
+    @Query(createValidationPipe())
+    query: DeleteWorkOrderServiceQueryDto,
   ) {
-    return this.workOrderServicesService.deleteService(tenantId, workOrderId, serviceId);
+    return this.workOrderServicesService.deleteService(
+      tenantId,
+      workOrderId,
+      serviceId,
+      query.moveLinesTo,
+    );
   }
 
   @Post(':serviceId/save-as-template')
@@ -99,7 +122,7 @@ export class WorkOrderServicesController {
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
     @Param('serviceId') serviceId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: SaveServiceAsTemplateDto,
   ) {
     return this.workOrderServicesService.saveAsTemplate(
@@ -117,7 +140,11 @@ export class WorkOrderServicesController {
     @Param('workOrderId') workOrderId: string,
     @Param('serviceId') serviceId: string,
   ) {
-    return this.workOrderServicesService.listLabors(tenantId, workOrderId, serviceId);
+    return this.workOrderServicesService.listLabors(
+      tenantId,
+      workOrderId,
+      serviceId,
+    );
   }
 
   @Post(':serviceId/labors')
@@ -125,10 +152,15 @@ export class WorkOrderServicesController {
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
     @Param('serviceId') serviceId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateWorkOrderServiceLaborDto,
   ) {
-    return this.workOrderServicesService.createLabor(tenantId, workOrderId, serviceId, dto);
+    return this.workOrderServicesService.createLabor(
+      tenantId,
+      workOrderId,
+      serviceId,
+      dto,
+    );
   }
 
   @Patch(':serviceId/labors/reorder')
@@ -136,7 +168,7 @@ export class WorkOrderServicesController {
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
     @Param('serviceId') serviceId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: ReorderWorkOrderServiceLaborsDto,
   ) {
     return this.workOrderServicesService.reorderLabors(
@@ -153,7 +185,7 @@ export class WorkOrderServicesController {
     @Param('workOrderId') workOrderId: string,
     @Param('serviceId') serviceId: string,
     @Param('laborId') laborId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkOrderServiceLaborDto,
   ) {
     return this.workOrderServicesService.updateLabor(

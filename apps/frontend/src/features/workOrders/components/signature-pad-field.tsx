@@ -19,6 +19,13 @@ export function SignaturePadField({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const signaturePadRef = useRef<SignaturePad | null>(null)
   const [isSigned, setIsSigned] = useState(false)
+  const [prevResetKey, setPrevResetKey] = useState(resetKey)
+
+  // Al cambiar resetKey, la etiqueta vuelve a «Pendiente» en el mismo render (sin setState en el efecto).
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    setIsSigned(false)
+  }
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -58,9 +65,9 @@ export function SignaturePadField({
     }
   }, [])
 
+  // Lo externo (canvas y el formulario del padre) se sincroniza en el efecto.
   useEffect(() => {
     signaturePadRef.current?.clear()
-    setIsSigned(false)
     onChange(null)
   }, [onChange, resetKey])
 

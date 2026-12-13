@@ -4,13 +4,14 @@ import { useWorkOrderStatusHistory } from '@/features/workOrders/hooks/use-work-
 import { STATUS_CHANGE_SOURCE_LABELS } from '@/features/workOrders/model/status'
 import { formatDurationShort, formatRelativeDateTime } from '@/shared/lib/date-time'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 /** Línea de tiempo de los cambios de estado de la OT, con el tiempo en cada fase. */
 export function WorkOrderHistoryTab({ workOrderId }: { workOrderId: string }) {
   const query = useWorkOrderStatusHistory(workOrderId)
 
   if (query.isLoading) return <LoadingState label="Cargando historial…" />
-  if (query.error) return <ErrorState message={query.error.message} />
+  if (query.error) return <ErrorState message={getErrorMessage(query.error)} />
   const entries = query.data ?? []
   if (entries.length === 0) {
     return <EmptyState title="Sin cambios registrados" subtitle="Los cambios de estado aparecerán aquí." />

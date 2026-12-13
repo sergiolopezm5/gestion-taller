@@ -9,6 +9,7 @@ import { WorkOrderPriorityBadge, WorkOrderStatusBadge } from '@/features/workOrd
 import { formatDurationShort, formatRelativeDateTime } from '@/shared/lib/date-time'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 function minutesToDuration(minutes: number) {
   const safe = Math.max(5, Math.round(minutes))
@@ -103,7 +104,7 @@ export function BacklogPanel({
       ) : null}
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
         {backlogQuery.isLoading ? <LoadingState label="Cargando…" /> : null}
-        {backlogQuery.error ? <ErrorState message={backlogQuery.error.message} /> : null}
+        {backlogQuery.error ? <ErrorState message={getErrorMessage(backlogQuery.error)} /> : null}
         {backlogQuery.data && groups.length === 0 && workOrders.length === 0 ? (
           <EmptyState title="Todo organizado" subtitle="No hay trabajo pendiente de fecha." />
         ) : null}

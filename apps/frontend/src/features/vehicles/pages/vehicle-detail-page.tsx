@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   deleteVehicleRequest,
@@ -17,6 +16,7 @@ import { PageContainer } from "@/shared/ui/page-container";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useMobileDetailTopbar } from "@/shared/ui/app-shell/mobile-detail-topbar";
 import { WorkOrderStatusBadge } from "@/features/workOrders/components/work-order-status-badge";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 const FUEL_LABELS: Record<string, string> = {
   GASOLINE: "Gasolina",
@@ -141,7 +141,7 @@ export function VehicleDetailPage() {
       navigate("/vehicles");
     },
     onError: (err: Error) => {
-      setDeleteError(err.message);
+      setDeleteError(getErrorMessage(err));
     },
   });
 
@@ -158,7 +158,7 @@ export function VehicleDetailPage() {
   if (vehicleQuery.error) {
     return (
       <PageContainer>
-        <ErrorState message={vehicleQuery.error.message} />
+        <ErrorState message={getErrorMessage(vehicleQuery.error)} />
       </PageContainer>
     );
   }
@@ -183,15 +183,6 @@ export function VehicleDetailPage() {
       <div className="space-y-4">
         <div className="flex flex-col gap-3 rounded-surface border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate("/vehicles")}
-              className="hidden shrink-0 md:inline-flex"
-            >
-              <ArrowLeft className="mr-1 h-4 w-4" />
-              Vehículos
-            </Button>
             <div className="min-w-0">
               {titleParts ? (
                 <p className="truncate text-sm text-muted-foreground">

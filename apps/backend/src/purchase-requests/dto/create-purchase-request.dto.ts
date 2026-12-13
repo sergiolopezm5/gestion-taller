@@ -6,6 +6,7 @@ import {
   IsString,
   Matches,
   ValidateNested,
+  MaxLength,
 } from 'class-validator';
 
 const DECIMAL_INPUT_REGEX = /^-?\d+(\.\d+)?$/;
@@ -27,10 +28,12 @@ export enum PurchaseRequestStatusDto {
 
 export class CreatePurchaseRequestLineDto {
   @IsString()
+  @MaxLength(200)
   description: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   estimatedReference?: string;
 
   @IsOptional()
@@ -52,6 +55,7 @@ export class CreatePurchaseRequestLineDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string;
 }
 
@@ -66,6 +70,7 @@ export class CreatePurchaseRequestDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string;
 
   @IsOptional()

@@ -1,8 +1,5 @@
-import {
-  BadRequestException,
-  ExecutionContext,
-  ValidationPipe,
-} from '@nestjs/common';
+import { BadRequestException, ExecutionContext } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';
 import { AppointmentsController } from '../appointments/appointments.controller';
@@ -13,7 +10,7 @@ import { SyncWorkSlotsDto, UpdateWorkSlotDto } from './dto/work-slots.dto';
 import { WorkSlotsController } from './work-slots.controller';
 
 // El pipe es el mismo que usan los controladores (no hay pipe global).
-const pipe = new ValidationPipe({ transform: true, whitelist: true });
+const pipe = createValidationPipe();
 const body = <T>(metatype: new () => T, value: unknown) =>
   pipe.transform(value, { type: 'body', metatype });
 

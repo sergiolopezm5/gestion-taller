@@ -10,6 +10,7 @@ import {
   Min,
 } from 'class-validator';
 import { WorkOrderPriority } from '@prisma/client';
+import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 export class UpdateWorkOrderDto {
   /** Título de la OT. Vacío o null lo quita. */
@@ -28,24 +29,29 @@ export class UpdateWorkOrderDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   customerContactName?: string | null;
 
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   customerContactPhone?: string | null;
 
   @IsOptional()
   @IsString()
+  @MaxLength(20)
   vehiclePlateText?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(60)
+  @IsSingleLineText()
   vehicleBrandText?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(60)
+  @IsSingleLineText()
   vehicleModelText?: string | null;
 
   @IsOptional()
@@ -63,6 +69,7 @@ export class UpdateWorkOrderDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string | null;
 
   @IsOptional()

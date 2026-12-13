@@ -14,7 +14,10 @@ export function assertDateOnly(value: string, field = 'date'): string {
     throw new BadRequestException(`${field} debe tener formato AAAA-MM-DD`);
   }
   const date = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== value
+  ) {
     throw new BadRequestException(`${field} no es una fecha válida`);
   }
   return value;
@@ -41,13 +44,19 @@ export function addDaysToDateOnly(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function eachDateOnly(from: string, to: string, maxDays = 370): string[] {
+export function eachDateOnly(
+  from: string,
+  to: string,
+  maxDays = 370,
+): string[] {
   const out: string[] = [];
   let cursor = from;
   while (cursor <= to) {
     out.push(cursor);
     if (out.length > maxDays) {
-      throw new BadRequestException(`El rango no puede superar ${maxDays} días`);
+      throw new BadRequestException(
+        `El rango no puede superar ${maxDays} días`,
+      );
     }
     cursor = addDaysToDateOnly(cursor, 1);
   }
@@ -100,13 +109,24 @@ function zonedParts(instant: Date, timeZone: string) {
 }
 
 /** Instante UTC que corresponde a `date` + `minutes` (hora local del taller). */
-export function zonedToUtc(date: string, minutes: number, timeZone: string): Date {
+export function zonedToUtc(
+  date: string,
+  minutes: number,
+  timeZone: string,
+): Date {
   const [year, month, day] = date.split('-').map(Number);
   const target = Date.UTC(year, month - 1, day, 0, 0, 0) + minutes * 60_000;
   let guess = target;
   for (let i = 0; i < 3; i += 1) {
     const p = zonedParts(new Date(guess), timeZone);
-    const rendered = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+    const rendered = Date.UTC(
+      p.year,
+      p.month - 1,
+      p.day,
+      p.hour,
+      p.minute,
+      p.second,
+    );
     const diff = target - rendered;
     if (diff === 0) break;
     guess += diff;

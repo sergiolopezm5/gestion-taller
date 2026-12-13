@@ -7,6 +7,7 @@ import {
   IsString,
   Matches,
   ValidateNested,
+  MaxLength,
 } from 'class-validator';
 
 const DECIMAL_INPUT_REGEX = /^-?\d+(\.\d+)?$/;
@@ -66,17 +67,21 @@ export class PurchaseOrderLineInputDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   supplierReferenceSnapshot?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   oemReferenceSnapshot?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   estimatedReferenceSnapshot?: string;
 
   @IsString()
+  @MaxLength(200)
   nameSnapshot: string;
 }
 
@@ -95,10 +100,12 @@ export class CreatePurchaseOrderDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   internalNumber?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   supplierOrderNumber?: string;
 
   @IsOptional()
@@ -111,6 +118,7 @@ export class CreatePurchaseOrderDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string;
 
   @IsOptional()

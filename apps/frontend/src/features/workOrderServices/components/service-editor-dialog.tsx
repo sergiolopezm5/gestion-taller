@@ -1,19 +1,37 @@
 import { useEffect, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
 import { FormModal } from '@/shared/ui/form-modal'
-import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
+import { Select } from '@/components/ui/select'
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  TextFormField,
+} from '@/components/ui/form'
 import { ServiceTimeEntriesSection } from '@/features/timeEntries/components/service-time-entries-section'
 import {
   createWorkOrderServiceRequest,
   updateWorkOrderServiceRequest,
 } from '@/features/workOrderServices/api/work-order-services-api'
+import { WORK_ORDER_SERVICE_LIMITS as L } from '@/features/workOrderServices/model/limits'
+import {
+  serviceFormDefaults,
+  serviceFormSchema,
+  type ServiceFormValues,
+} from '@/features/workOrderServices/model/service-form-schema'
 import type { WorkOrderService } from '@/features/workOrderServices/model/types'
 import { parseTagsInput } from '@/features/workOrders/lib/parse-tags-input'
-import { getErrorMessage } from '@/shared/api/http-client'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { formSubmitHandler } from '@/shared/forms/submit'
+import { applyServerErrors } from '@/shared/forms/server-errors'
 
 const FORM_ID = 'service-editor-form'
 
@@ -38,50 +56,38 @@ export function ServiceEditorDialog({
   servicesCount: number
 }) {
   const isEditing = Boolean(service)
-
-  const [form, setForm] = useState({
-    name: '',
-    description: '',
-    note: '',
-    status: 'DRAFT' as WorkOrderService['status'],
-    tagsText: '',
-    position: '0',
-    estimatedMinutes: '',
+  const form = useForm<ServiceFormValues>({
+    resolver: zodResolver(serviceFormSchema),
+    defaultValues: serviceFormDefaults(service, servicesCount),
+    mode: 'onTouched',
+    shouldFocusError: false,
   })
-  const [errorMessage, setErrorMessage] = useState('')
+  const [errorMessage, setErrorMessage] = useState<string>()
 
   useEffect(() => {
-    // The modal intentionally snapshots the selected service whenever it opens.
+    // El diálogo toma una copia del servicio elegido cada vez que se abre.
+    form.reset(serviceFormDefaults(service, servicesCount))
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setForm({
-      name: service?.name ?? '',
-      description: service?.description ?? '',
-      note: service?.note ?? '',
-      status: (service?.status ?? 'DRAFT') as WorkOrderService['status'],
-      tagsText: (service?.tags ?? []).join(', '),
-      position: String(service?.position ?? servicesCount),
-      estimatedMinutes: String(service?.estimatedMinutes ?? 0),
-    })
-    setErrorMessage('')
-  }, [service, servicesCount, open])
+    setErrorMessage(undefined)
+  }, [form, service, servicesCount, open])
 
   const saveMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (values: ServiceFormValues) => {
       const payload = {
-        name: form.name,
-        description: form.description || undefined,
-        note: form.note || undefined,
-        status: form.status,
-        tags: parseTagsInput(form.tagsText),
-        position: Number(form.position || 0),
-        estimatedMinutes: Number(form.estimatedMinutes || 0),
+        name: values.name,
+        description: values.description || undefined,
+        note: values.note || undefined,
+        status: values.status,
+        tags: parseTagsInput(values.tagsText),
+        position: Number(values.position || 0),
+        estimatedMinutes: Number(values.estimatedMinutes || 0),
       }
       if (service) {
         return updateWorkOrderServiceRequest(workOrderId, service.id, payload)
       }
       return createWorkOrderServiceRequest(workOrderId, payload)
     },
-    onMutate: async () => {
+    onMutate: async (values) => {
       if (!service) return undefined
       const key = queryKeys.workOrderServices(workOrderId)
       const previous = queryClient.getQueryData<WorkOrderService[]>(key)
@@ -90,13 +96,13 @@ export function ServiceEditorDialog({
           item.id === service.id
             ? {
                 ...item,
-                name: form.name,
-                description: form.description || null,
-                note: form.note || null,
-                status: form.status,
-                tags: parseTagsInput(form.tagsText),
-                position: Number(form.position || 0),
-                estimatedMinutes: Number(form.estimatedMinutes || 0),
+                name: values.name,
+                description: values.description || null,
+                note: values.note || null,
+                status: values.status,
+                tags: parseTagsInput(values.tagsText),
+                position: Number(values.position || 0),
+                estimatedMinutes: Number(values.estimatedMinutes || 0),
               }
             : item,
         ),
@@ -105,7 +111,8 @@ export function ServiceEditorDialog({
     },
     onError: (error, _vars, context) => {
       if (context?.previous) queryClient.setQueryData(context.key, context.previous)
-      setErrorMessage(getErrorMessage(error))
+      setErrorMessage(applyServerErrors(form, error))
+      void focusFirstError(document.getElementById(FORM_ID))
     },
     onSuccess: async () => {
       await Promise.all([
@@ -117,6 +124,11 @@ export function ServiceEditorDialog({
     },
   })
 
+  const submit = formSubmitHandler(form, async (values) => {
+      setErrorMessage(undefined)
+      await saveMutation.mutateAsync(values).catch(() => undefined)
+  })
+
   return (
     <FormModal
       open={open}
@@ -126,103 +138,84 @@ export function ServiceEditorDialog({
       submitLabel={isEditing ? 'Guardar' : 'Crear servicio'}
       isSubmitting={saveMutation.isPending}
       errorMessage={errorMessage}
+      isDirty={form.formState.isDirty}
       maxWidthClassName="sm:max-w-2xl"
     >
-      <form
-        id={FORM_ID}
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          setErrorMessage('')
-          saveMutation.mutate()
-        }}
-      >
-        <div className="space-y-1.5">
-          <Label htmlFor="service-name">Nombre *</Label>
-          <Input
-            id="service-name"
-            value={form.name}
-            onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
-            required
-          />
-        </div>
+      <Form {...form}>
+        <form
+          id={FORM_ID}
+          noValidate
+          className="space-y-4"
+          onSubmit={submit}
+        >
+          <TextFormField name="name" label="Nombre" required max={L.name} />
 
-        <div className="space-y-1.5">
-          <Label htmlFor="service-description">Descripción</Label>
-          <Textarea
-            id="service-description"
-            value={form.description}
-            onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
+          <TextFormField
+            name="description"
+            label="Descripción"
+            multiline
             rows={3}
-            className="resize-none"
+            max={L.description}
+            inputClassName="resize-none"
           />
-        </div>
 
-        <div className="grid grid-cols-3 gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="service-status">Estado</Label>
-            <select
-              id="service-status"
-              className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
-              value={form.status}
-              onChange={(event) =>
-                setForm((prev) => ({
-                  ...prev,
-                  status: event.target.value as WorkOrderService['status'],
-                }))
-              }
-            >
-              {SERVICE_STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="service-position">Posición</Label>
-            <Input
-              id="service-position"
-              type="number"
-              min={0}
-              value={form.position}
-              onChange={(event) => setForm((prev) => ({ ...prev, position: event.target.value }))}
+          <div className="grid grid-cols-3 gap-3">
+            <FormField
+              name="status"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Estado</FormLabel>
+                  <FormControl>
+                    <Select {...field}>
+                      {SERVICE_STATUS_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              name="position"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Posición</FormLabel>
+                  <FormControl>
+                    <Input {...field} type="number" min={0} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              name="estimatedMinutes"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Min. estimados</FormLabel>
+                  <FormControl>
+                    <Input {...field} type="number" min={0} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="service-estimated">Min. estimados</Label>
-            <Input
-              id="service-estimated"
-              type="number"
-              min={0}
-              value={form.estimatedMinutes}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, estimatedMinutes: event.target.value }))
-              }
-            />
-          </div>
-        </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="service-note">Nota</Label>
-          <Textarea
-            id="service-note"
-            value={form.note}
-            onChange={(event) => setForm((prev) => ({ ...prev, note: event.target.value }))}
+          <TextFormField
+            name="note"
+            label="Nota"
+            multiline
             rows={2}
-            className="resize-none"
+            max={L.note}
+            inputClassName="resize-none"
           />
-        </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="service-tags">Tags (separadas por coma)</Label>
-          <Input
-            id="service-tags"
-            value={form.tagsText}
-            onChange={(event) => setForm((prev) => ({ ...prev, tagsText: event.target.value }))}
-          />
-        </div>
-      </form>
+          <TextFormField name="tagsText" label="Tags (separadas por coma)" />
+        </form>
+      </Form>
 
       {service ? (
         <div className="mt-4 border-t pt-4">

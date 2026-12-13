@@ -1,9 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { RotateCcw } from 'lucide-react'
+import { useForm, useWatch } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { useAuth } from '@/features/auth/model/auth-store'
 import {
   getAppearanceSettingsRequest,
@@ -17,10 +19,17 @@ import {
   normalizeAppearance,
   normalizeHexColor,
 } from '@/features/settings/lib/appearance-theme'
+import { useUnsavedChangesGuard } from '@/features/settings/hooks/use-unsaved-changes-guard'
+import { appearanceFormSchema, type AppearanceFormValues } from '@/features/settings/model/appearance-form-schema'
 import type { TenantAppearance } from '@/features/settings/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
 import { PageSurface } from '@/shared/ui/page-surface'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
+
+const FORM_ID = 'appearance-settings-form'
 
 export function SettingsAparienciaPage() {
   const { user } = useAuth()
@@ -76,9 +85,14 @@ function AppearanceForm({
   initialAppearance: TenantAppearance
 }) {
   const queryClient = useQueryClient()
-  const [brandColor, setBrandColor] = useState(initialAppearance.brandColor)
-  const [ctaColor, setCtaColor] = useState(initialAppearance.ctaColor)
+  const [serverMessage, setServerMessage] = useState<string>()
   const [savedAppearance, setSavedAppearance] = useState(initialAppearance)
+  const form = useForm<AppearanceFormValues>({
+    resolver: zodResolver(appearanceFormSchema),
+    defaultValues: { brandColor: initialAppearance.brandColor, ctaColor: initialAppearance.ctaColor },
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
   const mutation = useMutation({
     mutationFn: updateSettingsRequest,
     onSuccess: async (settings) => {
@@ -87,8 +101,7 @@ function AppearanceForm({
         ctaColor: settings.ctaColor,
       })
 
-      setBrandColor(appearance.brandColor)
-      setCtaColor(appearance.ctaColor)
+      form.reset(appearance)
       setSavedAppearance(appearance)
       queryClient.setQueryData(queryKeys.settingsAppearance(tenantId), appearance)
       applyAppearanceTheme(appearance)
@@ -96,10 +109,11 @@ function AppearanceForm({
       await queryClient.invalidateQueries({ queryKey: queryKeys.settings })
     },
   })
+  const { isDirty } = form.formState
+  useUnsavedChangesGuard(isDirty)
+  const [brandColor, ctaColor] = useWatch({ control: form.control, name: ['brandColor', 'ctaColor'] })
   const normalizedBrand = normalizeHexColor(brandColor)
   const normalizedCta = normalizeHexColor(ctaColor)
-  const brandError = normalizedBrand ? null : 'Introduce un color HEX válido, por ejemplo #2575FF.'
-  const ctaError = normalizedCta ? null : 'Introduce un color HEX válido, por ejemplo #2575FF.'
   const externalChangeAvailable =
     initialAppearance.brandColor !== savedAppearance.brandColor ||
     initialAppearance.ctaColor !== savedAppearance.ctaColor
@@ -110,225 +124,219 @@ function AppearanceForm({
     ctaColor: normalizedCta ?? DEFAULT_APPEARANCE.ctaColor,
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!normalizedBrand || !normalizedCta) return
-
-    mutation.mutate({
-      brandColor: normalizedBrand,
-      ctaColor: normalizedCta,
-    })
+  const onValid = async (values: AppearanceFormValues) => {
+    if (mutation.isPending) return
+    setServerMessage(undefined)
+    try {
+      await mutation.mutateAsync({
+        brandColor: normalizeHexColor(values.brandColor) ?? values.brandColor,
+        ctaColor: normalizeHexColor(values.ctaColor) ?? values.ctaColor,
+      })
+    } catch (error) {
+      setServerMessage(applyServerErrors(form, error))
+      void focusFirstError(document.getElementById(FORM_ID))
+    }
   }
 
   const restoreDefaults = () => {
-    setBrandColor(DEFAULT_APPEARANCE.brandColor)
-    setCtaColor(DEFAULT_APPEARANCE.ctaColor)
+    form.setValue('brandColor', DEFAULT_APPEARANCE.brandColor, { shouldDirty: true, shouldValidate: true })
+    form.setValue('ctaColor', DEFAULT_APPEARANCE.ctaColor, { shouldDirty: true, shouldValidate: true })
     mutation.reset()
+    setServerMessage(undefined)
   }
 
   const loadCurrentAppearance = () => {
-    setBrandColor(initialAppearance.brandColor)
-    setCtaColor(initialAppearance.ctaColor)
+    form.reset({ brandColor: initialAppearance.brandColor, ctaColor: initialAppearance.ctaColor })
     setSavedAppearance(initialAppearance)
     mutation.reset()
+    setServerMessage(undefined)
   }
 
   return (
-    <form
-      className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,0.7fr)]"
-      onSubmit={handleSubmit}
-    >
-      <PageSurface className="space-y-5">
-        {externalChangeAvailable ? (
-          <div className="rounded-control border border-info/30 bg-info/5 p-3 text-sm">
-            <p className="font-medium">La apariencia ha cambiado en otra sesión.</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Carga la configuración actual antes de seguir editando para evitar sobrescribirla.
-            </p>
+    <Form {...form}>
+      <form
+        id={FORM_ID}
+        noValidate
+        className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,0.7fr)]"
+        onSubmit={formSubmitHandler(form, onValid)}
+      >
+        <PageSurface className="space-y-5">
+          {externalChangeAvailable ? (
+            <div className="rounded-control border border-info/30 bg-info/5 p-3 text-sm">
+              <p className="font-medium">La apariencia ha cambiado en otra sesión.</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Carga la configuración actual antes de seguir editando para evitar sobrescribirla.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                onClick={loadCurrentAppearance}
+              >
+                Cargar configuración actual
+              </Button>
+            </div>
+          ) : null}
+          <ColorField
+            name="brandColor"
+            label="Color de marca"
+            description="Identifica al taller en el logotipo, avatar y elementos de marca."
+            onEdit={() => mutation.reset()}
+          />
+          <ColorField
+            name="ctaColor"
+            label="Color de acciones"
+            description="Se aplica a botones principales, selecciones y gráficos destacados."
+            onEdit={() => mutation.reset()}
+          />
+
+          <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center">
             <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mt-3"
-              onClick={loadCurrentAppearance}
+              type="submit"
+              disabled={mutation.isPending || !hasChanges || externalChangeAvailable}
             >
-              Cargar configuración actual
+              {mutation.isPending ? 'Guardando...' : 'Guardar cambios'}
+            </Button>
+            <Button type="button" variant="outline" onClick={restoreDefaults}>
+              <RotateCcw aria-hidden="true" />
+              Restaurar valores predeterminados
             </Button>
           </div>
-        ) : null}
-        <ColorField
-          id="brand-color"
-          label="Color de marca"
-          description="Identifica al taller en el logotipo, avatar y elementos de marca."
-          value={brandColor}
-          error={brandError}
-          onChange={(value) => {
-            setBrandColor(value.toUpperCase())
-            mutation.reset()
-          }}
-        />
-        <ColorField
-          id="cta-color"
-          label="Color de acciones"
-          description="Se aplica a botones principales, selecciones y gráficos destacados."
-          value={ctaColor}
-          error={ctaError}
-          onChange={(value) => {
-            setCtaColor(value.toUpperCase())
-            mutation.reset()
-          }}
-        />
 
-        <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center">
-          <Button
-            type="submit"
-            disabled={
-              Boolean(brandError || ctaError) ||
-              mutation.isPending ||
-              !hasChanges ||
-              externalChangeAvailable
-            }
-          >
-            {mutation.isPending ? 'Guardando...' : 'Guardar cambios'}
-          </Button>
-          <Button type="button" variant="outline" onClick={restoreDefaults}>
-            <RotateCcw aria-hidden="true" />
-            Restaurar valores predeterminados
-          </Button>
-        </div>
+          {mutation.isSuccess && !hasChanges ? (
+            <p role="status" className="text-sm text-success">
+              Apariencia actualizada para todo el taller.
+            </p>
+          ) : null}
+          {serverMessage ? (
+            <p role="alert" className="text-sm text-destructive">
+              {serverMessage}
+            </p>
+          ) : null}
+        </PageSurface>
 
-        {mutation.isSuccess && !hasChanges ? (
-          <p role="status" className="text-sm text-emerald-700">
-            Apariencia actualizada para todo el taller.
-          </p>
-        ) : null}
-        {mutation.error ? (
-          <p role="alert" className="text-sm text-destructive">
-            No hemos podido guardar la apariencia. Inténtalo de nuevo.
-          </p>
-        ) : null}
-      </PageSurface>
-
-      <PageSurface className="space-y-4 self-start" aria-label="Vista previa de apariencia">
-        <div>
-          <p className="text-[13px] font-semibold">Vista previa</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Los cambios se aplicarán a la aplicación después de guardarlos.
-          </p>
-        </div>
-
-        <div className="rounded-surface border bg-background p-4 shadow-card">
-          <div className="flex items-center gap-3">
-            <span
-              className="flex size-10 items-center justify-center rounded-control text-sm font-bold"
-              style={{
-                backgroundColor: preview.brandColor,
-                color: getContrastingForeground(preview.brandColor),
-              }}
-            >
-              GT
-            </span>
-            <div>
-              <p className="text-sm font-semibold">Gestión Taller</p>
-              <p className="text-xs text-muted-foreground">Identidad de marca</p>
-            </div>
+        <PageSurface className="space-y-4 self-start" aria-label="Vista previa de apariencia">
+          <div>
+            <p className="text-sm font-semibold">Vista previa</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Los cambios se aplicarán a la aplicación después de guardarlos.
+            </p>
           </div>
 
-          <div className="mt-5 flex items-center justify-between gap-3 border-t pt-4">
-            <div>
-              <p className="text-sm font-medium">Orden preparada</p>
-              <p className="text-xs text-muted-foreground">Acción principal</p>
+          <div className="rounded-surface border bg-background p-4 shadow-card">
+            <div className="flex items-center gap-3">
+              <span
+                className="flex size-10 items-center justify-center rounded-control text-sm font-bold"
+                style={{
+                  backgroundColor: preview.brandColor,
+                  color: getContrastingForeground(preview.brandColor),
+                }}
+              >
+                GT
+              </span>
+              <div>
+                <p className="text-sm font-semibold">Gestión Taller</p>
+                <p className="text-xs text-muted-foreground">Identidad de marca</p>
+              </div>
             </div>
-            <span
-              className="inline-flex min-h-11 items-center rounded-control px-4 text-sm font-medium shadow-control lg:min-h-[30px] lg:px-3"
-              style={{
-                backgroundColor: preview.ctaColor,
-                color: getContrastingForeground(preview.ctaColor),
-              }}
-            >
-              Nueva OT
-            </span>
-          </div>
 
-          <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] items-end gap-4 border-t pt-4">
-            <span
-              className="rounded-control px-3 py-1.5 text-xs font-medium"
-              style={{
-                backgroundColor: preview.ctaColor,
-                color: getContrastingForeground(preview.ctaColor),
-              }}
-            >
-              Vista activa
-            </span>
-            <div aria-label="Ejemplo de gráfico" className="flex h-12 items-end gap-1.5">
-              {[45, 75, 58, 100].map((height) => (
-                <span
-                  key={height}
-                  className="min-w-0 flex-1 rounded-t-sm"
-                  style={{ backgroundColor: preview.ctaColor, height: `${height}%` }}
-                />
-              ))}
+            <div className="mt-5 flex items-center justify-between gap-3 border-t pt-4">
+              <div>
+                <p className="text-sm font-medium">Orden preparada</p>
+                <p className="text-xs text-muted-foreground">Acción principal</p>
+              </div>
+              <span
+                className="inline-flex min-h-11 items-center rounded-control px-4 text-sm font-medium shadow-control lg:min-h-[30px] lg:px-3"
+                style={{
+                  backgroundColor: preview.ctaColor,
+                  color: getContrastingForeground(preview.ctaColor),
+                }}
+              >
+                Nueva OT
+              </span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] items-end gap-4 border-t pt-4">
+              <span
+                className="rounded-control px-3 py-1.5 text-xs font-medium"
+                style={{
+                  backgroundColor: preview.ctaColor,
+                  color: getContrastingForeground(preview.ctaColor),
+                }}
+              >
+                Vista activa
+              </span>
+              <div aria-label="Ejemplo de gráfico" className="flex h-12 items-end gap-1.5">
+                {[45, 75, 58, 100].map((height) => (
+                  <span
+                    key={height}
+                    className="min-w-0 flex-1 rounded-t-sm"
+                    style={{ backgroundColor: preview.ctaColor, height: `${height}%` }}
+                  />
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-      </PageSurface>
-    </form>
+        </PageSurface>
+      </form>
+    </Form>
   )
 }
 
 function ColorField({
-  id,
+  name,
   label,
   description,
-  value,
-  error,
-  onChange,
+  onEdit,
 }: {
-  id: string
+  name: 'brandColor' | 'ctaColor'
   label: string
   description: string
-  value: string
-  error: string | null
-  onChange: (value: string) => void
+  onEdit: () => void
 }) {
-  const descriptionId = `${id}-description`
-  const errorId = `${id}-error`
-  const pickerValue = normalizeHexColor(value) ?? DEFAULT_APPEARANCE.ctaColor
-
   return (
-    <div className="space-y-2">
-      <div className="space-y-1">
-        <Label htmlFor={id}>{label}</Label>
-        <p id={descriptionId} className="text-xs text-muted-foreground">
-          {description}
-        </p>
-      </div>
-      <div className="flex items-center gap-2">
-        <input
-          type="color"
-          value={pickerValue}
-          onChange={(event) => onChange(event.target.value)}
-          aria-label={`Seleccionar ${label.toLocaleLowerCase('es')}`}
-          className="h-11 w-14 cursor-pointer rounded-control border border-input bg-background p-1 shadow-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-[30px]"
-        />
-        <Input
-          id={id}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          aria-describedby={`${descriptionId}${error ? ` ${errorId}` : ''}`}
-          aria-invalid={Boolean(error)}
-          autoComplete="off"
-          maxLength={7}
-          placeholder="#2575FF"
-          spellCheck={false}
-          className="max-w-40 font-mono uppercase"
-        />
-      </div>
-      {error ? (
-        <p id={errorId} role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <FormField
+      name={name}
+      render={({ field }) => {
+        const pickerValue = normalizeHexColor(field.value) ?? DEFAULT_APPEARANCE.ctaColor
+        const change = (value: string) => {
+          field.onChange(value.toUpperCase())
+          onEdit()
+        }
+        return (
+          <FormItem className="space-y-2">
+            <div className="space-y-1">
+              <FormLabel>{label}</FormLabel>
+              <FormDescription>{description}</FormDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={pickerValue}
+                onChange={(event) => change(event.target.value)}
+                aria-label={`Seleccionar ${label.toLocaleLowerCase('es')}`}
+                className="h-11 w-14 cursor-pointer rounded-control border border-input bg-background p-1 shadow-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-[30px]"
+              />
+              <FormControl>
+                <Input
+                  name={field.name}
+                  ref={field.ref}
+                  value={field.value}
+                  onChange={(event) => change(event.target.value)}
+                  onBlur={field.onBlur}
+                  autoComplete="off"
+                  maxLength={7}
+                  placeholder="#2575FF"
+                  spellCheck={false}
+                  className="max-w-40 font-mono uppercase"
+                />
+              </FormControl>
+            </div>
+            <FormMessage />
+          </FormItem>
+        )
+      }}
+    />
   )
 }

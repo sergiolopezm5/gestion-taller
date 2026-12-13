@@ -28,14 +28,22 @@ export type JobState =
   | 'UNPLANNED';
 
 /** Lo que se puede arrastrar desde el organizador a la línea de tiempo. */
-export const DRAGGABLE_JOB_STATES: JobState[] = ['MISSED', 'UNSCHEDULED', 'VISIT_DONE', 'UNPLANNED'];
+export const DRAGGABLE_JOB_STATES: JobState[] = [
+  'MISSED',
+  'UNSCHEDULED',
+  'VISIT_DONE',
+  'UNPLANNED',
+];
 
 const OPEN_VISIT_STATUSES: WorkSlotStatus[] = [
   WorkSlotStatus.PLANNED,
   WorkSlotStatus.IN_PROGRESS,
   WorkSlotStatus.UNSCHEDULED,
 ];
-const PENDING_VISIT_STATUSES: WorkSlotStatus[] = [WorkSlotStatus.PLANNED, WorkSlotStatus.UNSCHEDULED];
+const PENDING_VISIT_STATUSES: WorkSlotStatus[] = [
+  WorkSlotStatus.PLANNED,
+  WorkSlotStatus.UNSCHEDULED,
+];
 
 export type CoverageVisit = {
   id: string;
@@ -60,7 +68,10 @@ export type CoverageJob = {
   createdAt: Date;
 };
 
-export type CoveredJob<J extends CoverageJob = CoverageJob, V extends CoverageVisit = CoverageVisit> = J & {
+export type CoveredJob<
+  J extends CoverageJob = CoverageJob,
+  V extends CoverageVisit = CoverageVisit,
+> = J & {
   state: JobState;
   /** Visita que lo cubre (la enlazada o la general). */
   visit: V | null;
@@ -90,13 +101,17 @@ export function isServiceDone(service: {
     service.labors.length > 0 &&
     service.labors.every(
       (labor) =>
-        labor.status === WorkOrderServiceLaborStatus.DONE || labor.status === WorkOrderServiceLaborStatus.CANCELLED,
+        labor.status === WorkOrderServiceLaborStatus.DONE ||
+        labor.status === WorkOrderServiceLaborStatus.CANCELLED,
     )
   );
 }
 
 /** Tiempo pendiente: lo estimado menos lo trabajado (null si no queda o no hay estimación). */
-export function remainingMinutes(estimatedMinutes: number, workedMinutes: number) {
+export function remainingMinutes(
+  estimatedMinutes: number,
+  workedMinutes: number,
+) {
   const remaining = estimatedMinutes - workedMinutes;
   return remaining > 0 ? remaining : null;
 }
@@ -151,9 +166,15 @@ export function visitState(
 }
 
 /** Visitas sin ningún trabajo enlazado (cubren lo que no está enlazado a otra). */
-export function generalVisits<V extends CoverageVisit>(jobs: Array<Pick<CoverageJob, 'workSlotId'>>, visits: V[]) {
+export function generalVisits<V extends CoverageVisit>(
+  jobs: Array<Pick<CoverageJob, 'workSlotId'>>,
+  visits: V[],
+) {
   const linked = new Set(jobs.map((job) => job.workSlotId).filter(Boolean));
-  return visits.filter((visit) => visit.status !== WorkSlotStatus.CANCELLED && !linked.has(visit.id));
+  return visits.filter(
+    (visit) =>
+      visit.status !== WorkSlotStatus.CANCELLED && !linked.has(visit.id),
+  );
 }
 
 /** La visita general de referencia: la abierta más próxima o, si no hay, la última terminada. */
@@ -175,8 +196,13 @@ export function referenceGeneralVisit<V extends CoverageVisit>(
     .filter((visit) => OPEN_VISIT_STATUSES.includes(visit.status))
     .sort((a, b) => rank(a) - rank(b) || when(a) - when(b));
   if (open.length > 0) return open[0];
-  const doneAt = (visit: V) => (visit.completedAt ?? visit.endAt)?.getTime() ?? 0;
-  return general.filter((visit) => visit.status === WorkSlotStatus.DONE).sort((a, b) => doneAt(b) - doneAt(a))[0] ?? null;
+  const doneAt = (visit: V) =>
+    (visit.completedAt ?? visit.endAt)?.getTime() ?? 0;
+  return (
+    general
+      .filter((visit) => visit.status === WorkSlotStatus.DONE)
+      .sort((a, b) => doneAt(b) - doneAt(a))[0] ?? null
+  );
 }
 
 export function coverJobs<J extends CoverageJob, V extends CoverageVisit>(
@@ -206,7 +232,12 @@ export function coverJobs<J extends CoverageJob, V extends CoverageVisit>(
   );
   return jobs.map((job) => {
     if (job.done) {
-      return { ...job, state: 'DONE' as const, visit: job.workSlotId ? (byId.get(job.workSlotId) ?? null) : null, viaGeneral: false };
+      return {
+        ...job,
+        state: 'DONE' as const,
+        visit: job.workSlotId ? (byId.get(job.workSlotId) ?? null) : null,
+        viaGeneral: false,
+      };
     }
     if (job.workSlotId) {
       const visit = byId.get(job.workSlotId) ?? null;
@@ -240,7 +271,12 @@ export function coverJobs<J extends CoverageJob, V extends CoverageVisit>(
           viaGeneral: true,
         };
     }
-    return { ...job, state: 'UNPLANNED' as const, visit: null, viaGeneral: false };
+    return {
+      ...job,
+      state: 'UNPLANNED' as const,
+      visit: null,
+      viaGeneral: false,
+    };
   });
 }
 
@@ -267,27 +303,46 @@ export function planAction<J extends CoverageJob, V extends CoverageVisit>(
   all: Array<CoveredJob<J, V>>,
   fallbackLabel: string,
 ): PlanAction | null {
-  const draggable = selected.filter((job) => DRAGGABLE_JOB_STATES.includes(job.state));
+  const draggable = selected.filter((job) =>
+    DRAGGABLE_JOB_STATES.includes(job.state),
+  );
   if (draggable.length === 0) return null;
 
   const visit = draggable[0].visit;
   if (
     visit &&
     PENDING_VISIT_STATUSES.includes(visit.status) &&
-    draggable.every((job) => job.visit?.id === visit.id && (job.state === 'UNSCHEDULED' || job.state === 'MISSED'))
+    draggable.every(
+      (job) =>
+        job.visit?.id === visit.id &&
+        (job.state === 'UNSCHEDULED' || job.state === 'MISSED'),
+    )
   ) {
-    const coveredByVisit = all.filter((job) => !job.done && job.visit?.id === visit.id);
+    const coveredByVisit = all.filter(
+      (job) => !job.done && job.visit?.id === visit.id,
+    );
     if (coveredByVisit.length === draggable.length) {
-      return { kind: 'MOVE', slotId: visit.id, durationMinutes: visit.durationMinutes };
+      return {
+        kind: 'MOVE',
+        slotId: visit.id,
+        durationMinutes: visit.durationMinutes,
+      };
     }
   }
 
   const missing = draggable.filter((job) => job.remainingMinutes == null);
-  const knownMinutes = draggable.reduce((sum, job) => sum + (job.remainingMinutes ?? 0), 0);
+  const knownMinutes = draggable.reduce(
+    (sum, job) => sum + (job.remainingMinutes ?? 0),
+    0,
+  );
   return {
     kind: 'CREATE',
-    jobIds: draggable.map((job) => job.id).filter((id): id is string => Boolean(id)),
-    label: draggable.some((job) => job.id) ? buildJobsLabel(draggable.map((job) => job.name)) : fallbackLabel,
+    jobIds: draggable
+      .map((job) => job.id)
+      .filter((id): id is string => Boolean(id)),
+    label: draggable.some((job) => job.id)
+      ? buildJobsLabel(draggable.map((job) => job.name))
+      : fallbackLabel,
     durationMinutes: missing.length > 0 ? null : knownMinutes,
     knownMinutes,
     missingTime: missing.map((job) => job.name),

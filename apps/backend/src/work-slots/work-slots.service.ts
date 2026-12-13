@@ -33,6 +33,7 @@ import {
   utcToZoned,
 } from '../common/time/zoned-time';
 import { FINISHED_WORK_ORDER_STATUSES } from '../work-orders/lib/work-order-status';
+import { WORK_ORDER_INVOICED_MESSAGE } from '../work-orders/lib/work-order-edit-guard';
 import { WorkOrderStatusService } from '../work-orders/work-order-status.service';
 import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
 import {
@@ -51,12 +52,22 @@ export {
   toWorkSlotView,
 } from './work-slot-view';
 export type { WorkSlotView, WorkSlotWithRelations } from './work-slot-view';
-import { ACTIVE_SLOT_STATUSES, WORK_SLOT_INCLUDE, toWorkSlotView } from './work-slot-view';
+import {
+  ACTIVE_SLOT_STATUSES,
+  WORK_SLOT_INCLUDE,
+  toWorkSlotView,
+} from './work-slot-view';
 import { syncAppointmentWindow } from './appointment-window';
+import { closeWorkOrderSlots } from './close-work-order-slots';
 import { assertDayOnlyInput } from './slot-timing';
-import type { WorkSlotView } from './work-slot-view';
-import { buildJobsLabel, coverJobs, generalVisits, isMissedVisit } from './job-coverage';
+import {
+  buildJobsLabel,
+  coverJobs,
+  generalVisits,
+  isMissedVisit,
+} from './job-coverage';
 import { loadOwnerJobs, ownerOf, setJobsVisit } from './owner-jobs';
+import { findDefaultService } from '../work-order-services/lib/default-service';
 
 @Injectable()
 export class WorkSlotsService implements OnModuleInit {
@@ -72,7 +83,13 @@ export class WorkSlotsService implements OnModuleInit {
   onModuleInit() {
     // Los cambios de estado de la OT mueven sus slots (misma transacción).
     this.statusService.registerHook(async (db, event) => {
-      await this.onWorkOrderStatusChange(db, event.tenantId, event.workOrderId, event.toStatus, event.fromStatus);
+      await this.onWorkOrderStatusChange(
+        db,
+        event.tenantId,
+        event.workOrderId,
+        event.toStatus,
+        event.fromStatus,
+      );
     });
   }
 
@@ -112,7 +129,10 @@ export class WorkSlotsService implements OnModuleInit {
     const slots = await this.prisma.workSlot.findMany({
       where: TenantPrisma.where(tenantId, { workOrderId }),
       include: WORK_SLOT_INCLUDE,
-      orderBy: [{ startAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
+      orderBy: [
+        { startAt: { sort: 'asc', nulls: 'last' } },
+        { createdAt: 'asc' },
+      ],
     });
     return slots.map(toWorkSlotView);
   }
@@ -127,11 +147,25 @@ export class WorkSlotsService implements OnModuleInit {
         where: TenantPrisma.where(tenantId, {
           status: WorkSlotStatus.UNSCHEDULED,
           OR: [
-            { workOrder: { is: { invoicedAt: null, status: { notIn: FINISHED_WORK_ORDER_STATUSES } } } },
+            {
+              workOrder: {
+                is: {
+                  invoicedAt: null,
+                  status: { notIn: FINISHED_WORK_ORDER_STATUSES },
+                },
+              },
+            },
             {
               workOrderId: null,
               appointment: {
-                is: { status: { in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED] } },
+                is: {
+                  status: {
+                    in: [
+                      AppointmentStatus.SCHEDULED,
+                      AppointmentStatus.CONFIRMED,
+                    ],
+                  },
+                },
               },
             },
           ],
@@ -143,11 +177,21 @@ export class WorkSlotsService implements OnModuleInit {
         where: TenantPrisma.where(tenantId, {
           invoicedAt: null,
           status: {
-            in: [WorkOrderStatus.RECEIVED, WorkOrderStatus.PENDING_REPAIR, WorkOrderStatus.IN_PROGRESS],
+            in: [
+              WorkOrderStatus.RECEIVED,
+              WorkOrderStatus.PENDING_REPAIR,
+              WorkOrderStatus.IN_PROGRESS,
+            ],
           },
           workSlots: {
             none: {
-              status: { in: [WorkSlotStatus.PLANNED, WorkSlotStatus.IN_PROGRESS, WorkSlotStatus.UNSCHEDULED] },
+              status: {
+                in: [
+                  WorkSlotStatus.PLANNED,
+                  WorkSlotStatus.IN_PROGRESS,
+                  WorkSlotStatus.UNSCHEDULED,
+                ],
+              },
             },
           },
         }),
@@ -175,18 +219,19 @@ export class WorkSlotsService implements OnModuleInit {
       unplannedWorkOrders: workOrders
         .filter((wo) => wo.estimatedMinutes - wo.workedMinutes > 0)
         .map((wo) => ({
-        id: wo.id,
-        internalNumber: wo.internalNumber,
-        status: wo.status,
-        priority: wo.priority,
-        promisedAt: wo.promisedAt,
-        plate: wo.vehicle?.plate ?? wo.vehiclePlateText ?? null,
-        vehicleLabel: wo.vehicle
-          ? [wo.vehicle.brand, wo.vehicle.model].filter(Boolean).join(' ') || null
-          : temporaryVehicleLabel(wo.vehicleBrandText, wo.vehicleModelText),
-        customerName: wo.customer?.name ?? wo.customerContactName ?? null,
-        remainingMinutes: Math.max(0, wo.estimatedMinutes - wo.workedMinutes),
-      })),
+          id: wo.id,
+          internalNumber: wo.internalNumber,
+          status: wo.status,
+          priority: wo.priority,
+          promisedAt: wo.promisedAt,
+          plate: wo.vehicle?.plate ?? wo.vehiclePlateText ?? null,
+          vehicleLabel: wo.vehicle
+            ? [wo.vehicle.brand, wo.vehicle.model].filter(Boolean).join(' ') ||
+              null
+            : temporaryVehicleLabel(wo.vehicleBrandText, wo.vehicleModelText),
+          customerName: wo.customer?.name ?? wo.customerContactName ?? null,
+          remainingMinutes: Math.max(0, wo.estimatedMinutes - wo.workedMinutes),
+        })),
     };
   }
 
@@ -203,7 +248,9 @@ export class WorkSlotsService implements OnModuleInit {
 
   async create(tenantId: string, userId: string, dto: CreateWorkSlotDto) {
     if (!dto.workOrderId && !dto.appointmentId) {
-      throw new BadRequestException('El slot debe pertenecer a una orden o a una cita');
+      throw new BadRequestException(
+        'El slot debe pertenecer a una orden o a una cita',
+      );
     }
     const created = await this.prisma.$transaction(async (tx) => {
       let workOrderId = dto.workOrderId ?? null;
@@ -215,13 +262,15 @@ export class WorkSlotsService implements OnModuleInit {
         if (!appointment) throw new NotFoundException('Cita no encontrada');
         workOrderId = workOrderId ?? appointment.workOrderId;
       }
-      if (workOrderId) await this.assertWorkOrderPlannable(tx, tenantId, workOrderId);
+      if (workOrderId)
+        await this.assertWorkOrderPlannable(tx, tenantId, workOrderId);
       const slot = await this.createInTx(tx, tenantId, userId, {
         ...dto,
         workOrderId,
         appointmentId: dto.appointmentId ?? null,
       });
-      if (dto.jobIds !== undefined) await this.linkJobs(tx, tenantId, slot, dto.jobIds);
+      if (dto.jobIds !== undefined)
+        await this.linkJobs(tx, tenantId, slot, dto.jobIds);
       return slot;
     });
     return this.afterWrite(tenantId, created.id);
@@ -238,7 +287,11 @@ export class WorkSlotsService implements OnModuleInit {
   private async linkJobs(
     tx: Prisma.TransactionClient,
     tenantId: string,
-    slot: { id: string; appointmentId: string | null; workOrderId: string | null },
+    slot: {
+      id: string;
+      appointmentId: string | null;
+      workOrderId: string | null;
+    },
     jobIds: string[],
   ) {
     const owner = ownerOf(slot);
@@ -254,9 +307,12 @@ export class WorkSlotsService implements OnModuleInit {
     const before = coverJobs(loaded.jobs, visits, dayStart, coverOptions);
     const selected = before.filter((job) => job.id && ids.includes(job.id));
     if (selected.length !== ids.length) {
-      throw new BadRequestException('Algún trabajo no pertenece a esta orden o cita');
+      throw new BadRequestException(
+        'Algún trabajo no pertenece a esta orden o cita',
+      );
     }
-    if (selected.some((job) => job.done)) throw new ConflictException('Algún trabajo ya está hecho');
+    if (selected.some((job) => job.done))
+      throw new ConflictException('Algún trabajo ya está hecho');
 
     const now = new Date();
     const closeIfMissed = async (visit: (typeof visits)[number]) => {
@@ -274,26 +330,45 @@ export class WorkSlotsService implements OnModuleInit {
 
     if (ids.length === 0) {
       // La OT o cita entera: lo que quedó a medias en días anteriores se cierra.
-      for (const visit of generalVisits(loaded.jobs, visits)) await closeIfMissed(visit);
+      for (const visit of generalVisits(loaded.jobs, visits))
+        await closeIfMissed(visit);
       return;
     }
 
     await setJobsVisit(tx, tenantId, owner, ids, slot.id);
-    const afterJobs = loaded.jobs.map((job) => (job.id && ids.includes(job.id) ? { ...job, workSlotId: slot.id } : job));
+    const afterJobs = loaded.jobs.map((job) =>
+      job.id && ids.includes(job.id) ? { ...job, workSlotId: slot.id } : job,
+    );
     const after = coverJobs(afterJobs, loaded.visits, dayStart, coverOptions);
     const general = generalVisits(loaded.jobs, visits).filter(
-      (visit) => visit.status === WorkSlotStatus.PLANNED || visit.status === WorkSlotStatus.UNSCHEDULED,
+      (visit) =>
+        visit.status === WorkSlotStatus.PLANNED ||
+        visit.status === WorkSlotStatus.UNSCHEDULED,
     );
-    const sources = new Map(selected.filter((job) => job.visit).map((job) => [job.visit!.id, job.visit!]));
-    const touchedAppointments = new Set<string>(slot.appointmentId ? [slot.appointmentId] : []);
+    const sources = new Map(
+      selected
+        .filter((job) => job.visit)
+        .map((job) => [job.visit!.id, job.visit!]),
+    );
+    const touchedAppointments = new Set<string>(
+      slot.appointmentId ? [slot.appointmentId] : [],
+    );
 
     for (const source of sources.values()) {
       if (await closeIfMissed(source)) continue;
-      if (source.status !== WorkSlotStatus.PLANNED && source.status !== WorkSlotStatus.UNSCHEDULED) continue;
-      const isGeneral = selected.some((job) => job.visit?.id === source.id && job.viaGeneral);
+      if (
+        source.status !== WorkSlotStatus.PLANNED &&
+        source.status !== WorkSlotStatus.UNSCHEDULED
+      )
+        continue;
+      const isGeneral = selected.some(
+        (job) => job.visit?.id === source.id && job.viaGeneral,
+      );
       // Con varias visitas generales no se sabe cuál cubría qué: no se tocan.
       if (isGeneral && general.length !== 1) continue;
-      const stillCovered = after.filter((job) => !job.done && job.id && job.visit?.id === source.id);
+      const stillCovered = after.filter(
+        (job) => !job.done && job.id && job.visit?.id === source.id,
+      );
       if (source.appointmentId) touchedAppointments.add(source.appointmentId);
       if (stillCovered.length === 0) {
         await tx.workSlot.delete({ where: { id: source.id } });
@@ -302,11 +377,16 @@ export class WorkSlotsService implements OnModuleInit {
       const moved = selected
         .filter((job) => job.visit?.id === source.id)
         .reduce((sum, job) => sum + (job.remainingMinutes ?? 0), 0);
-      const allKnown = stillCovered.every((job) => job.remainingMinutes != null);
+      const allKnown = stillCovered.every(
+        (job) => job.remainingMinutes != null,
+      );
       const durationMinutes = Math.max(
         15,
         allKnown
-          ? stillCovered.reduce((sum, job) => sum + (job.remainingMinutes ?? 0), 0)
+          ? stillCovered.reduce(
+              (sum, job) => sum + (job.remainingMinutes ?? 0),
+              0,
+            )
           : source.durationMinutes - moved,
       );
       const relabel = !isGeneral || owner.kind === 'APPOINTMENT';
@@ -314,14 +394,26 @@ export class WorkSlotsService implements OnModuleInit {
         where: { id: source.id },
         data: {
           durationMinutes,
-          label: relabel ? buildJobsLabel(stillCovered.map((job) => job.name), source.label) : undefined,
+          label: relabel
+            ? buildJobsLabel(
+                stillCovered.map((job) => job.name),
+                source.label,
+              )
+            : undefined,
           endAt: source.startAt
-            ? await this.capacity.computeEnd(tenantId, source.startAt, durationMinutes, source.mechanicId, tx)
+            ? await this.capacity.computeEnd(
+                tenantId,
+                source.startAt,
+                durationMinutes,
+                source.mechanicId,
+                tx,
+              )
             : null,
         },
       });
     }
-    for (const appointmentId of touchedAppointments) await syncAppointmentWindow(tx, tenantId, appointmentId);
+    for (const appointmentId of touchedAppointments)
+      await syncAppointmentWindow(tx, tenantId, appointmentId);
   }
 
   /**
@@ -332,23 +424,46 @@ export class WorkSlotsService implements OnModuleInit {
   async split(tenantId: string, userId: string, id: string) {
     const createdIds = await this.prisma.$transaction(
       async (tx) => {
-        const slot = await tx.workSlot.findFirst({ where: TenantPrisma.where(tenantId, { id }) });
+        const slot = await tx.workSlot.findFirst({
+          where: TenantPrisma.where(tenantId, { id }),
+        });
         if (!slot) throw new NotFoundException('Visita no encontrada');
-        if (slot.status !== WorkSlotStatus.PLANNED && slot.status !== WorkSlotStatus.UNSCHEDULED) {
-          throw new ConflictException('Solo se puede separar una visita pendiente');
+        if (
+          slot.status !== WorkSlotStatus.PLANNED &&
+          slot.status !== WorkSlotStatus.UNSCHEDULED
+        ) {
+          throw new ConflictException(
+            'Solo se puede separar una visita pendiente',
+          );
         }
-        if (slot.workOrderId) await this.assertWorkOrderPlannable(tx, tenantId, slot.workOrderId);
+        if (slot.workOrderId)
+          await this.assertWorkOrderPlannable(tx, tenantId, slot.workOrderId);
         const owner = ownerOf(slot);
         const loaded = await loadOwnerJobs(tx, tenantId, owner);
         if (!loaded) throw new NotFoundException('Orden o cita no encontrada');
         const pending = loaded.jobs.filter((job) => job.id && !job.done);
         const linked = pending.filter((job) => job.workSlotId === slot.id);
-        const covered = linked.length > 0 ? linked : pending.filter((job) => !job.workSlotId);
-        if (covered.length < 2) throw new BadRequestException('Esta visita no tiene varios trabajos que separar');
+        const covered =
+          linked.length > 0 ? linked : pending.filter((job) => !job.workSlotId);
+        if (covered.length < 2)
+          throw new BadRequestException(
+            'Esta visita no tiene varios trabajos que separar',
+          );
 
-        const known = covered.reduce((sum, job) => sum + (job.remainingMinutes ?? 0), 0);
-        const unknown = covered.filter((job) => job.remainingMinutes == null).length;
-        const share = unknown > 0 ? Math.max(15, Math.round(Math.max(0, slot.durationMinutes - known) / unknown)) : 0;
+        const known = covered.reduce(
+          (sum, job) => sum + (job.remainingMinutes ?? 0),
+          0,
+        );
+        const unknown = covered.filter(
+          (job) => job.remainingMinutes == null,
+        ).length;
+        const share =
+          unknown > 0
+            ? Math.max(
+                15,
+                Math.round(Math.max(0, slot.durationMinutes - known) / unknown),
+              )
+            : 0;
 
         await tx.workSlot.delete({ where: { id: slot.id } });
         const ids: string[] = [];
@@ -356,27 +471,39 @@ export class WorkSlotsService implements OnModuleInit {
         for (const job of covered) {
           // Cada trabajo empieza en el siguiente momento de trabajo (no en un descanso).
           if (cursor && job !== covered[0]) {
-            cursor = await this.capacity.workingStartFrom(tenantId, cursor, slot.mechanicId, tx);
+            cursor = await this.capacity.workingStartFrom(
+              tenantId,
+              cursor,
+              slot.mechanicId,
+              tx,
+            );
           }
-          const created = await this.createInTx(tx, tenantId, userId, {
-            label: job.name.slice(0, 120),
-            durationMinutes: job.remainingMinutes ?? share,
-            startAt: cursor ? cursor.toISOString() : null,
-            scheduledDate: slot.scheduledDate
-              ? dbToDateOnly(slot.scheduledDate)
-              : null,
-            mechanicId: slot.mechanicId,
-            bayId: slot.bayId,
-            requiresBay: slot.requiresBay,
-            notes: slot.notes,
-            workOrderId: slot.workOrderId,
-            appointmentId: slot.appointmentId,
-          }, { silent: true });
+          const created = await this.createInTx(
+            tx,
+            tenantId,
+            userId,
+            {
+              label: job.name.slice(0, 120),
+              durationMinutes: job.remainingMinutes ?? share,
+              startAt: cursor ? cursor.toISOString() : null,
+              scheduledDate: slot.scheduledDate
+                ? dbToDateOnly(slot.scheduledDate)
+                : null,
+              mechanicId: slot.mechanicId,
+              bayId: slot.bayId,
+              requiresBay: slot.requiresBay,
+              notes: slot.notes,
+              workOrderId: slot.workOrderId,
+              appointmentId: slot.appointmentId,
+            },
+            { silent: true },
+          );
           await setJobsVisit(tx, tenantId, owner, [job.id!], created.id);
           ids.push(created.id);
           cursor = created.endAt ?? cursor;
         }
-        if (slot.appointmentId) await syncAppointmentWindow(tx, tenantId, slot.appointmentId);
+        if (slot.appointmentId)
+          await syncAppointmentWindow(tx, tenantId, slot.appointmentId);
         return ids;
       },
       { timeout: 20_000 },
@@ -387,7 +514,10 @@ export class WorkSlotsService implements OnModuleInit {
     ]);
     return {
       slots,
-      warnings: [...conflicts.values()].flat().filter((c) => !c.info).map((c) => c.message),
+      warnings: [...conflicts.values()]
+        .flat()
+        .filter((c) => !c.info)
+        .map((c) => c.message),
     };
   }
 
@@ -412,7 +542,10 @@ export class WorkSlotsService implements OnModuleInit {
     tx: Prisma.TransactionClient,
     tenantId: string,
     userId: string | null,
-    input: WorkSlotInputDto & { workOrderId?: string | null; appointmentId?: string | null },
+    input: WorkSlotInputDto & {
+      workOrderId?: string | null;
+      appointmentId?: string | null;
+    },
     // `silent`: la visita ya existía con ese mecánico (separar una visita), no es una asignación.
     options: { notBefore?: Date; silent?: boolean } = {},
   ) {
@@ -471,10 +604,20 @@ export class WorkSlotsService implements OnModuleInit {
       where: TenantPrisma.where(tenantId, { id }),
     });
     if (!slot) throw new NotFoundException('Slot no encontrado');
-    if (slot.status === WorkSlotStatus.DONE || slot.status === WorkSlotStatus.CANCELLED) {
-      throw new ConflictException('Un slot terminado o cancelado no se puede modificar');
+    if (
+      slot.status === WorkSlotStatus.DONE ||
+      slot.status === WorkSlotStatus.CANCELLED
+    ) {
+      throw new ConflictException(
+        'Un slot terminado o cancelado no se puede modificar',
+      );
     }
-    if (slot.workOrderId) await this.assertWorkOrderPlannable(this.prisma, tenantId, slot.workOrderId);
+    if (slot.workOrderId)
+      await this.assertWorkOrderPlannable(
+        this.prisma,
+        tenantId,
+        slot.workOrderId,
+      );
 
     const hasMechanic = Object.prototype.hasOwnProperty.call(dto, 'mechanicId');
     const hasBay = Object.prototype.hasOwnProperty.call(dto, 'bayId');
@@ -526,14 +669,25 @@ export class WorkSlotsService implements OnModuleInit {
     if (startAt) {
       if (dto.endAt) {
         endAt = new Date(dto.endAt);
-        if (endAt <= startAt) throw new BadRequestException('El fin debe ser posterior al inicio');
+        if (endAt <= startAt)
+          throw new BadRequestException('El fin debe ser posterior al inicio');
         // Redimensionar cambia la duración prevista (solo tiempo de trabajo, sin descansos).
         finalDuration = Math.max(
           5,
-          await this.capacity.workingMinutesBetween(tenantId, startAt, endAt, mechanicId),
+          await this.capacity.workingMinutesBetween(
+            tenantId,
+            startAt,
+            endAt,
+            mechanicId,
+          ),
         );
       } else {
-        endAt = await this.capacity.computeEnd(tenantId, startAt, durationMinutes, mechanicId);
+        endAt = await this.capacity.computeEnd(
+          tenantId,
+          startAt,
+          durationMinutes,
+          mechanicId,
+        );
       }
     }
 
@@ -570,7 +724,12 @@ export class WorkSlotsService implements OnModuleInit {
             (timingChanged ? Boolean(startAt) : slot.isPinned)),
       },
     });
-    if (slot.appointmentId) await this.syncAppointmentWindow(this.prisma, tenantId, slot.appointmentId);
+    if (slot.appointmentId)
+      await this.syncAppointmentWindow(
+        this.prisma,
+        tenantId,
+        slot.appointmentId,
+      );
     await this.notifyMechanicChange(tenantId, slot.mechanicId, mechanicId, {
       workOrderId: slot.workOrderId,
       startAt,
@@ -584,11 +743,24 @@ export class WorkSlotsService implements OnModuleInit {
    * Una visita sin hora busca hueco solo dentro de su día.
    */
   async autoPlace(tenantId: string, id: string) {
-    const slot = await this.prisma.workSlot.findFirst({ where: TenantPrisma.where(tenantId, { id }) });
+    const slot = await this.prisma.workSlot.findFirst({
+      where: TenantPrisma.where(tenantId, { id }),
+    });
     if (!slot) throw new NotFoundException('Slot no encontrado');
-    if (slot.status === WorkSlotStatus.DONE || slot.status === WorkSlotStatus.CANCELLED) {
-      throw new ConflictException('Un slot terminado o cancelado no se puede colocar');
+    if (
+      slot.status === WorkSlotStatus.DONE ||
+      slot.status === WorkSlotStatus.CANCELLED
+    ) {
+      throw new ConflictException(
+        'Un slot terminado o cancelado no se puede colocar',
+      );
     }
+    if (slot.workOrderId)
+      await this.assertWorkOrderPlannable(
+        this.prisma,
+        tenantId,
+        slot.workOrderId,
+      );
     const onlyDate =
       !slot.startAt && slot.scheduledDate
         ? dbToDateOnly(slot.scheduledDate)
@@ -613,19 +785,40 @@ export class WorkSlotsService implements OnModuleInit {
         isPinned: false,
       },
     });
-    if (slot.appointmentId) await this.syncAppointmentWindow(this.prisma, tenantId, slot.appointmentId);
-    await this.notifyMechanicChange(tenantId, slot.mechanicId, placement.mechanicId, {
-      workOrderId: slot.workOrderId,
-      startAt: placement.startAt,
-    });
+    if (slot.appointmentId)
+      await this.syncAppointmentWindow(
+        this.prisma,
+        tenantId,
+        slot.appointmentId,
+      );
+    await this.notifyMechanicChange(
+      tenantId,
+      slot.mechanicId,
+      placement.mechanicId,
+      {
+        workOrderId: slot.workOrderId,
+        startAt: placement.startAt,
+      },
+    );
     return this.afterWrite(tenantId, id);
   }
 
-  async unschedule(tenantId: string, id: string, waitingReason?: WorkSlotWaitingReason) {
-    const slot = await this.prisma.workSlot.findFirst({ where: TenantPrisma.where(tenantId, { id }) });
+  async unschedule(
+    tenantId: string,
+    id: string,
+    waitingReason?: WorkSlotWaitingReason,
+  ) {
+    const slot = await this.prisma.workSlot.findFirst({
+      where: TenantPrisma.where(tenantId, { id }),
+    });
     if (!slot) throw new NotFoundException('Slot no encontrado');
-    if (slot.status !== WorkSlotStatus.PLANNED && slot.status !== WorkSlotStatus.UNSCHEDULED) {
-      throw new ConflictException('Solo se pueden desplanificar slots pendientes');
+    if (
+      slot.status !== WorkSlotStatus.PLANNED &&
+      slot.status !== WorkSlotStatus.UNSCHEDULED
+    ) {
+      throw new ConflictException(
+        'Solo se pueden desplanificar slots pendientes',
+      );
     }
     await this.prisma.workSlot.update({
       where: { id },
@@ -649,10 +842,17 @@ export class WorkSlotsService implements OnModuleInit {
   }
 
   async remove(tenantId: string, id: string) {
-    const slot = await this.prisma.workSlot.findFirst({ where: TenantPrisma.where(tenantId, { id }) });
+    const slot = await this.prisma.workSlot.findFirst({
+      where: TenantPrisma.where(tenantId, { id }),
+    });
     if (!slot) throw new NotFoundException('Slot no encontrado');
-    if (slot.status === WorkSlotStatus.IN_PROGRESS || slot.status === WorkSlotStatus.DONE) {
-      throw new ConflictException('No se puede borrar un slot que ya se ha empezado');
+    if (
+      slot.status === WorkSlotStatus.IN_PROGRESS ||
+      slot.status === WorkSlotStatus.DONE
+    ) {
+      throw new ConflictException(
+        'No se puede borrar un slot que ya se ha empezado',
+      );
     }
     if (slot.appointmentId) {
       const siblings = await this.prisma.workSlot.count({
@@ -663,11 +863,18 @@ export class WorkSlotsService implements OnModuleInit {
         }),
       });
       if (siblings === 0 && !slot.workOrderId) {
-        throw new ConflictException('La cita necesita al menos un slot. Cancela la cita si ya no se hará.');
+        throw new ConflictException(
+          'La cita necesita al menos un slot. Cancela la cita si ya no se hará.',
+        );
       }
     }
     await this.prisma.workSlot.delete({ where: { id } });
-    if (slot.appointmentId) await this.syncAppointmentWindow(this.prisma, tenantId, slot.appointmentId);
+    if (slot.appointmentId)
+      await this.syncAppointmentWindow(
+        this.prisma,
+        tenantId,
+        slot.appointmentId,
+      );
     return { success: true };
   }
 
@@ -688,11 +895,15 @@ export class WorkSlotsService implements OnModuleInit {
     options: { userId: string | null; requireDated?: boolean },
   ) {
     if (!owner.appointmentId && !owner.workOrderId) {
-      throw new BadRequestException('Las visitas deben pertenecer a una cita o a una orden');
+      throw new BadRequestException(
+        'Las visitas deben pertenecer a una cita o a una orden',
+      );
     }
     const existing = await tx.workSlot.findMany({
       where: TenantPrisma.where(tenantId, {
-        ...(owner.appointmentId ? { appointmentId: owner.appointmentId } : { workOrderId: owner.workOrderId! }),
+        ...(owner.appointmentId
+          ? { appointmentId: owner.appointmentId }
+          : { workOrderId: owner.workOrderId! }),
         status: { not: WorkSlotStatus.CANCELLED },
       }),
     });
@@ -700,8 +911,12 @@ export class WorkSlotsService implements OnModuleInit {
     const seen = new Set<string>();
     for (const input of inputs) {
       if (!input.id) continue;
-      if (seen.has(input.id)) throw new BadRequestException('Hay una visita repetida');
-      if (!byId.has(input.id)) throw new NotFoundException('Una de las visitas no pertenece a esta cita u orden');
+      if (seen.has(input.id))
+        throw new BadRequestException('Hay una visita repetida');
+      if (!byId.has(input.id))
+        throw new NotFoundException(
+          'Una de las visitas no pertenece a esta cita u orden',
+        );
       seen.add(input.id);
     }
     for (const input of inputs) {
@@ -710,9 +925,14 @@ export class WorkSlotsService implements OnModuleInit {
     }
 
     const isLocked = (slot: { status: WorkSlotStatus }) =>
-      slot.status === WorkSlotStatus.IN_PROGRESS || slot.status === WorkSlotStatus.DONE;
-    const keptLocked = existing.filter((slot) => !seen.has(slot.id) && isLocked(slot));
-    const toDelete = existing.filter((slot) => !seen.has(slot.id) && !isLocked(slot));
+      slot.status === WorkSlotStatus.IN_PROGRESS ||
+      slot.status === WorkSlotStatus.DONE;
+    const keptLocked = existing.filter(
+      (slot) => !seen.has(slot.id) && isLocked(slot),
+    );
+    const toDelete = existing.filter(
+      (slot) => !seen.has(slot.id) && !isLocked(slot),
+    );
 
     if (options.requireDated) {
       const hasDated =
@@ -725,23 +945,32 @@ export class WorkSlotsService implements OnModuleInit {
             (input.id && isLocked(byId.get(input.id)!)),
         );
       if (!hasDated) {
-        throw new BadRequestException('La cita necesita al menos una visita con fecha. Si ya no se hará, anúlala.');
+        throw new BadRequestException(
+          'La cita necesita al menos una visita con fecha. Si ya no se hará, anúlala.',
+        );
       }
     }
 
     if (toDelete.length > 0) {
       await tx.workSlot.deleteMany({
-        where: TenantPrisma.where(tenantId, { id: { in: toDelete.map((slot) => slot.id) } }),
+        where: TenantPrisma.where(tenantId, {
+          id: { in: toDelete.map((slot) => slot.id) },
+        }),
       });
     }
 
     // Las automáticas se colocan detrás de la última visita con fecha.
     const datedEnds = [
       ...keptLocked.map((slot) => slot.endAt?.getTime() ?? 0),
-      ...existing.filter((slot) => seen.has(slot.id) && isLocked(slot)).map((slot) => slot.endAt?.getTime() ?? 0),
+      ...existing
+        .filter((slot) => seen.has(slot.id) && isLocked(slot))
+        .map((slot) => slot.endAt?.getTime() ?? 0),
     ];
     const touched: string[] = [];
-    const ordered = [...inputs.filter((input) => input.startAt), ...inputs.filter((input) => !input.startAt)];
+    const ordered = [
+      ...inputs.filter((input) => input.startAt),
+      ...inputs.filter((input) => !input.startAt),
+    ];
     let notBefore = new Date();
 
     for (const input of ordered) {
@@ -752,7 +981,10 @@ export class WorkSlotsService implements OnModuleInit {
       const bayId = input.bayId ?? null;
       const requiresBay = input.requiresBay ?? false;
       const label = input.label.trim() || 'Trabajo';
-      const notes = input.notes !== undefined ? input.notes?.trim() || null : (current?.notes ?? null);
+      const notes =
+        input.notes !== undefined
+          ? input.notes?.trim() || null
+          : (current?.notes ?? null);
 
       if (!startAt && input.autoPlace && datedEnds.length > 0) {
         notBefore = new Date(Math.max(notBefore.getTime(), ...datedEnds));
@@ -767,9 +999,14 @@ export class WorkSlotsService implements OnModuleInit {
           mechanicId !== current.mechanicId ||
           bayId !== current.bayId;
         if (timingChanged) {
-          throw new ConflictException(`«${current.label}» ya está empezada: no se puede reprogramar`);
+          throw new ConflictException(
+            `«${current.label}» ya está empezada: no se puede reprogramar`,
+          );
         }
-        await tx.workSlot.update({ where: { id: current.id }, data: { label, notes } });
+        await tx.workSlot.update({
+          where: { id: current.id },
+          data: { label, notes },
+        });
         touched.push(current.id);
         continue;
       }
@@ -779,7 +1016,12 @@ export class WorkSlotsService implements OnModuleInit {
           tx,
           tenantId,
           options.userId,
-          { ...input, label, workOrderId: owner.workOrderId ?? null, appointmentId: owner.appointmentId ?? null },
+          {
+            ...input,
+            label,
+            workOrderId: owner.workOrderId ?? null,
+            appointmentId: owner.appointmentId ?? null,
+          },
           { notBefore },
         );
         touched.push(created.id);
@@ -795,7 +1037,12 @@ export class WorkSlotsService implements OnModuleInit {
         input.durationMinutes !== current.durationMinutes ||
         mechanicId !== current.mechanicId ||
         bayId !== current.bayId;
-      let placement: { startAt: Date | null; endAt: Date | null; mechanicId: string | null; bayId: string | null } = {
+      let placement: {
+        startAt: Date | null;
+        endAt: Date | null;
+        mechanicId: string | null;
+        bayId: string | null;
+      } = {
         startAt: current.startAt,
         endAt: current.endAt,
         mechanicId,
@@ -806,7 +1053,13 @@ export class WorkSlotsService implements OnModuleInit {
         if (timingChanged || !current.endAt) {
           placement = {
             startAt,
-            endAt: await this.capacity.computeEnd(tenantId, startAt, input.durationMinutes, mechanicId, tx),
+            endAt: await this.capacity.computeEnd(
+              tenantId,
+              startAt,
+              input.durationMinutes,
+              mechanicId,
+              tx,
+            ),
             mechanicId,
             bayId,
           };
@@ -817,7 +1070,13 @@ export class WorkSlotsService implements OnModuleInit {
         const found = await this.findPlacement(
           tx,
           tenantId,
-          { id: current.id, durationMinutes: input.durationMinutes, mechanicId, bayId, requiresBay },
+          {
+            id: current.id,
+            durationMinutes: input.durationMinutes,
+            mechanicId,
+            bayId,
+            requiresBay,
+          },
           { notBefore },
         );
         placement = found ?? { startAt: null, endAt: null, mechanicId, bayId };
@@ -852,27 +1111,43 @@ export class WorkSlotsService implements OnModuleInit {
           isPinned,
         },
       });
-      await this.notifyMechanicChange(tenantId, current.mechanicId, placement.mechanicId, {
-        workOrderId: current.workOrderId,
-        startAt: placement.startAt,
-        date: !placement.startAt ? dayOnly : null,
-      });
+      await this.notifyMechanicChange(
+        tenantId,
+        current.mechanicId,
+        placement.mechanicId,
+        {
+          workOrderId: current.workOrderId,
+          startAt: placement.startAt,
+          date: !placement.startAt ? dayOnly : null,
+        },
+      );
       touched.push(current.id);
     }
 
     const appointmentIds = new Set(
-      [owner.appointmentId, ...existing.map((slot) => slot.appointmentId)].filter((id): id is string => Boolean(id)),
+      [
+        owner.appointmentId,
+        ...existing.map((slot) => slot.appointmentId),
+      ].filter((id): id is string => Boolean(id)),
     );
-    for (const appointmentId of appointmentIds) await syncAppointmentWindow(tx, tenantId, appointmentId);
+    for (const appointmentId of appointmentIds)
+      await syncAppointmentWindow(tx, tenantId, appointmentId);
     return touched;
   }
 
   /** "Editar visitas" de una OT. */
-  async syncWorkOrderSlots(tenantId: string, userId: string, workOrderId: string, inputs: SlotSyncItemDto[]) {
+  async syncWorkOrderSlots(
+    tenantId: string,
+    userId: string,
+    workOrderId: string,
+    inputs: SlotSyncItemDto[],
+  ) {
     const touched = await this.prisma.$transaction(
       async (tx) => {
         await this.assertWorkOrderPlannable(tx, tenantId, workOrderId);
-        return this.syncOwnerSlots(tx, tenantId, { workOrderId }, inputs, { userId });
+        return this.syncOwnerSlots(tx, tenantId, { workOrderId }, inputs, {
+          userId,
+        });
       },
       { timeout: 20_000 },
     );
@@ -883,7 +1158,10 @@ export class WorkSlotsService implements OnModuleInit {
     return {
       slots,
       conflicts: Object.fromEntries(conflicts),
-      warnings: [...conflicts.values()].flat().filter((c) => !c.info).map((c) => c.message),
+      warnings: [...conflicts.values()]
+        .flat()
+        .filter((c) => !c.info)
+        .map((c) => c.message),
     };
   }
 
@@ -893,26 +1171,44 @@ export class WorkSlotsService implements OnModuleInit {
    * Empezar a trabajar en un slot: abre el cronómetro del mecánico, marca el
    * slot en curso y la OT pasa a "En curso".
    */
-  async startSlot(tenantId: string, id: string, actor: { userId: string; role: string }) {
+  async startSlot(
+    tenantId: string,
+    id: string,
+    actor: { userId: string; role: string },
+  ) {
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
       const slot = await tx.workSlot.findFirst({
         where: TenantPrisma.where(tenantId, { id }),
-        include: { workOrder: { select: { id: true, status: true, invoicedAt: true } } },
+        include: {
+          workOrder: { select: { id: true, status: true, invoicedAt: true } },
+        },
       });
       if (!slot) throw new NotFoundException('Slot no encontrado');
       if (!slot.workOrder) {
-        throw new ConflictException('Recibe primero el vehículo: la cita todavía no tiene orden de trabajo');
+        throw new ConflictException(
+          'Recibe primero el vehículo: la cita todavía no tiene orden de trabajo',
+        );
+      }
+      if (slot.workOrder.invoicedAt) {
+        throw new ConflictException(WORK_ORDER_INVOICED_MESSAGE);
       }
       this.assertCanExecute(slot, actor);
-      if (slot.status === WorkSlotStatus.DONE || slot.status === WorkSlotStatus.CANCELLED) {
+      if (
+        slot.status === WorkSlotStatus.DONE ||
+        slot.status === WorkSlotStatus.CANCELLED
+      ) {
         throw new ConflictException('Este trabajo ya está cerrado');
       }
       if (slot.workOrder.status === WorkOrderStatus.WAITING_PARTS) {
-        throw new ConflictException('La orden está esperando piezas: no se puede empezar');
+        throw new ConflictException(
+          'La orden está esperando piezas: no se puede empezar',
+        );
       }
       if (slot.workOrder.status === WorkOrderStatus.PENDING_APPROVAL) {
-        throw new ConflictException('La orden está pendiente de aprobación del cliente');
+        throw new ConflictException(
+          'La orden está pendiente de aprobación del cliente',
+        );
       }
       const userId = slot.mechanicId ?? actor.userId;
       // Un mecánico solo tiene un cronómetro en marcha.
@@ -924,18 +1220,16 @@ export class WorkSlotsService implements OnModuleInit {
         where: TenantPrisma.where(tenantId, { userId, finishedAt: null }),
         data: { finishedAt: now },
       });
-      // El tiempo va al primer servicio de la visita (o, si no tiene, al primero de la OT).
+      // El tiempo va al primer servicio de la visita (o, si no tiene, al principal de la OT).
       const service =
         (await tx.workOrderService.findFirst({
-          where: TenantPrisma.where(tenantId, { workOrderId: slot.workOrder.id, workSlotId: slot.id }),
+          where: TenantPrisma.where(tenantId, {
+            workOrderId: slot.workOrder.id,
+            workSlotId: slot.id,
+          }),
           orderBy: { position: 'asc' },
           select: { id: true },
-        })) ??
-        (await tx.workOrderService.findFirst({
-          where: TenantPrisma.where(tenantId, { workOrderId: slot.workOrder.id }),
-          orderBy: { position: 'asc' },
-          select: { id: true },
-        }));
+        })) ?? (await findDefaultService(tx, tenantId, slot.workOrder.id));
       await tx.timeEntry.create({
         data: TenantPrisma.createData(tenantId, {
           workOrderId: slot.workOrder.id,
@@ -970,28 +1264,56 @@ export class WorkSlotsService implements OnModuleInit {
           ...timing,
         },
       });
-      await this.markWorkOrderInProgress(tx, tenantId, slot.workOrder.id, actor.userId);
-      // Tiempo trabajado de la OT (y de la que tuviera el cronómetro parado), como en Ticajes.
-      const touched = new Set([slot.workOrder.id, ...stopped.map((entry) => entry.workOrderId).filter(Boolean)]);
+      await this.markWorkOrderInProgress(
+        tx,
+        tenantId,
+        slot.workOrder.id,
+        actor.userId,
+      );
+      // Tiempo trabajado de la OT (y de la que tuviera el cronómetro parado), como en Fichajes.
+      const touched = new Set([
+        slot.workOrder.id,
+        ...stopped.map((entry) => entry.workOrderId).filter(Boolean),
+      ]);
       for (const workOrderId of touched) {
-        await this.timeMetrics.recalculateForWorkOrder(tenantId, workOrderId as string, tx, now);
+        await this.timeMetrics.recalculateForWorkOrder(
+          tenantId,
+          workOrderId as string,
+          tx,
+          now,
+        );
       }
     });
     return this.get(tenantId, id);
   }
 
   /** Parar el cronómetro sin cerrar el trabajo (descanso, otra urgencia…). */
-  async pauseSlot(tenantId: string, id: string, actor: { userId: string; role: string }) {
-    const slot = await this.prisma.workSlot.findFirst({ where: TenantPrisma.where(tenantId, { id }) });
+  async pauseSlot(
+    tenantId: string,
+    id: string,
+    actor: { userId: string; role: string },
+  ) {
+    const slot = await this.prisma.workSlot.findFirst({
+      where: TenantPrisma.where(tenantId, { id }),
+    });
     if (!slot) throw new NotFoundException('Slot no encontrado');
     this.assertCanExecute(slot, actor);
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
       await tx.timeEntry.updateMany({
-        where: TenantPrisma.where(tenantId, { workSlotId: id, finishedAt: null }),
+        where: TenantPrisma.where(tenantId, {
+          workSlotId: id,
+          finishedAt: null,
+        }),
         data: { finishedAt: now },
       });
-      if (slot.workOrderId) await this.timeMetrics.recalculateForWorkOrder(tenantId, slot.workOrderId, tx, now);
+      if (slot.workOrderId)
+        await this.timeMetrics.recalculateForWorkOrder(
+          tenantId,
+          slot.workOrderId,
+          tx,
+          now,
+        );
     });
     return this.get(tenantId, id);
   }
@@ -1000,15 +1322,25 @@ export class WorkSlotsService implements OnModuleInit {
    * Terminar el slot. Si era el último trabajo pendiente de la OT se indica
    * para que la interfaz proponga pasarla a "Lista para entregar".
    */
-  async completeSlot(tenantId: string, id: string, actor: { userId: string; role: string }) {
+  async completeSlot(
+    tenantId: string,
+    id: string,
+    actor: { userId: string; role: string },
+  ) {
     const now = new Date();
-    const slot = await this.prisma.workSlot.findFirst({ where: TenantPrisma.where(tenantId, { id }) });
+    const slot = await this.prisma.workSlot.findFirst({
+      where: TenantPrisma.where(tenantId, { id }),
+    });
     if (!slot) throw new NotFoundException('Slot no encontrado');
     this.assertCanExecute(slot, actor);
-    if (slot.status === WorkSlotStatus.CANCELLED) throw new ConflictException('Este trabajo está cancelado');
+    if (slot.status === WorkSlotStatus.CANCELLED)
+      throw new ConflictException('Este trabajo está cancelado');
     await this.prisma.$transaction(async (tx) => {
       await tx.timeEntry.updateMany({
-        where: TenantPrisma.where(tenantId, { workSlotId: id, finishedAt: null }),
+        where: TenantPrisma.where(tenantId, {
+          workSlotId: id,
+          finishedAt: null,
+        }),
         data: { finishedAt: now },
       });
       await tx.workSlot.update({
@@ -1019,14 +1351,26 @@ export class WorkSlotsService implements OnModuleInit {
           startedAt: slot.startedAt ?? slot.startAt ?? now,
         },
       });
-      if (slot.workOrderId) await this.timeMetrics.recalculateForWorkOrder(tenantId, slot.workOrderId, tx, now);
+      if (slot.workOrderId)
+        await this.timeMetrics.recalculateForWorkOrder(
+          tenantId,
+          slot.workOrderId,
+          tx,
+          now,
+        );
     });
     let isLastPending = false;
     if (slot.workOrderId) {
       const pending = await this.prisma.workSlot.count({
         where: TenantPrisma.where(tenantId, {
           workOrderId: slot.workOrderId,
-          status: { in: [WorkSlotStatus.PLANNED, WorkSlotStatus.IN_PROGRESS, WorkSlotStatus.UNSCHEDULED] },
+          status: {
+            in: [
+              WorkSlotStatus.PLANNED,
+              WorkSlotStatus.IN_PROGRESS,
+              WorkSlotStatus.UNSCHEDULED,
+            ],
+          },
         }),
       });
       isLastPending = pending === 0;
@@ -1065,7 +1409,10 @@ export class WorkSlotsService implements OnModuleInit {
           mechanicId: slot.mechanicId ?? userId,
         },
       });
-      await db.timeEntry.update({ where: { id: timeEntryId }, data: { workSlotId: slot.id } });
+      await db.timeEntry.update({
+        where: { id: timeEntryId },
+        data: { workSlotId: slot.id },
+      });
     }
     await this.markWorkOrderInProgress(db, tenantId, workOrderId, userId);
   }
@@ -1082,7 +1429,8 @@ export class WorkSlotsService implements OnModuleInit {
     });
     if (
       workOrder &&
-      (workOrder.status === WorkOrderStatus.RECEIVED || workOrder.status === WorkOrderStatus.PENDING_REPAIR)
+      (workOrder.status === WorkOrderStatus.RECEIVED ||
+        workOrder.status === WorkOrderStatus.PENDING_REPAIR)
     ) {
       await this.statusService.changeStatus(
         {
@@ -1098,9 +1446,18 @@ export class WorkSlotsService implements OnModuleInit {
     }
   }
 
-  private assertCanExecute(slot: { mechanicId: string | null }, actor: { userId: string; role: string }) {
-    if (actor.role === 'MECHANIC' && slot.mechanicId && slot.mechanicId !== actor.userId) {
-      throw new ForbiddenException('Este trabajo está asignado a otro mecánico');
+  private assertCanExecute(
+    slot: { mechanicId: string | null },
+    actor: { userId: string; role: string },
+  ) {
+    if (
+      actor.role === 'MECHANIC' &&
+      slot.mechanicId &&
+      slot.mechanicId !== actor.userId
+    ) {
+      throw new ForbiddenException(
+        'Este trabajo está asignado a otro mecánico',
+      );
     }
   }
 
@@ -1149,11 +1506,15 @@ export class WorkSlotsService implements OnModuleInit {
 
     if (
       toStatus === WorkOrderStatus.PENDING_REPAIR &&
-      (fromStatus === WorkOrderStatus.WAITING_PARTS || fromStatus === WorkOrderStatus.PENDING_APPROVAL)
+      (fromStatus === WorkOrderStatus.WAITING_PARTS ||
+        fromStatus === WorkOrderStatus.PENDING_APPROVAL)
     ) {
       // Desbloqueada: lo pendiente queda listo para organizar (y se coloca solo si está activado).
       await db.workSlot.updateMany({
-        where: TenantPrisma.where(tenantId, { workOrderId, status: WorkSlotStatus.UNSCHEDULED }),
+        where: TenantPrisma.where(tenantId, {
+          workOrderId,
+          status: WorkSlotStatus.UNSCHEDULED,
+        }),
         data: { waitingReason: null },
       });
       const settings = await db.tenantSettings.findUnique({
@@ -1162,24 +1523,38 @@ export class WorkSlotsService implements OnModuleInit {
       });
       if (settings?.autoPlanEnabled ?? true) {
         const pending = await db.workSlot.findMany({
-          where: TenantPrisma.where(tenantId, { workOrderId, status: WorkSlotStatus.UNSCHEDULED }),
+          where: TenantPrisma.where(tenantId, {
+            workOrderId,
+            status: WorkSlotStatus.UNSCHEDULED,
+          }),
           orderBy: { createdAt: 'asc' },
         });
         // Se colocan en orden, uno detrás de otro (es el mismo vehículo). La
         // búsqueda lee dentro de la transacción, así que ve lo ya colocado.
         let notBefore = now;
         for (const slot of pending) {
-          const placement = await this.findPlacement(db, tenantId, slot, { notBefore });
+          const placement = await this.findPlacement(db, tenantId, slot, {
+            notBefore,
+          });
           if (!placement) continue;
           notBefore = placement.endAt;
           await db.workSlot.update({
             where: { id: slot.id },
-            data: { ...placement, status: WorkSlotStatus.PLANNED, isPinned: false },
+            data: {
+              ...placement,
+              status: WorkSlotStatus.PLANNED,
+              isPinned: false,
+            },
           });
-          await this.notifyMechanicChange(tenantId, slot.mechanicId, placement.mechanicId, {
-            workOrderId: slot.workOrderId,
-            startAt: placement.startAt,
-          });
+          await this.notifyMechanicChange(
+            tenantId,
+            slot.mechanicId,
+            placement.mechanicId,
+            {
+              workOrderId: slot.workOrderId,
+              startAt: placement.startAt,
+            },
+          );
         }
       }
       return;
@@ -1196,42 +1571,12 @@ export class WorkSlotsService implements OnModuleInit {
       return;
     }
 
-    if (toStatus === WorkOrderStatus.DONE || toStatus === WorkOrderStatus.DELIVERED) {
+    if (
+      toStatus === WorkOrderStatus.DONE ||
+      toStatus === WorkOrderStatus.DELIVERED
+    ) {
       // Terminada: lo que estaba en curso se cierra y lo futuro libera su hueco.
-      const today = await this.todayDb(db, tenantId);
-      await db.workSlot.updateMany({
-        where: TenantPrisma.where(tenantId, { workOrderId, status: WorkSlotStatus.IN_PROGRESS }),
-        data: { status: WorkSlotStatus.DONE, completedAt: now },
-      });
-      await db.workSlot.updateMany({
-        where: TenantPrisma.where(tenantId, {
-          workOrderId,
-          OR: [
-            { status: WorkSlotStatus.UNSCHEDULED },
-            { status: WorkSlotStatus.PLANNED, startAt: { gte: now } },
-            {
-              status: WorkSlotStatus.PLANNED,
-              startAt: null,
-              scheduledDate: { gte: today },
-            },
-          ],
-        }),
-        data: { status: WorkSlotStatus.CANCELLED },
-      });
-      await db.workSlot.updateMany({
-        where: TenantPrisma.where(tenantId, {
-          workOrderId,
-          OR: [
-            { status: WorkSlotStatus.PLANNED, startAt: { lt: now } },
-            {
-              status: WorkSlotStatus.PLANNED,
-              startAt: null,
-              scheduledDate: { lt: today },
-            },
-          ],
-        }),
-        data: { status: WorkSlotStatus.DONE, completedAt: now },
-      });
+      await closeWorkOrderSlots(db, tenantId, workOrderId, now);
     }
   }
 
@@ -1251,7 +1596,11 @@ export class WorkSlotsService implements OnModuleInit {
     tenantId: string,
     before: string | null,
     after: string | null | undefined,
-    where: { workOrderId?: string | null; startAt?: Date | null; date?: string | null },
+    where: {
+      workOrderId?: string | null;
+      startAt?: Date | null;
+      date?: string | null;
+    },
   ) {
     if (!this.push?.enabled || !after || after === before) return;
     let target: PushTarget | undefined;
@@ -1285,16 +1634,29 @@ export class WorkSlotsService implements OnModuleInit {
     if (input.startAt) {
       return {
         startAt: input.startAt,
-        endAt: await this.capacity.computeEnd(tenantId, input.startAt, input.durationMinutes, input.mechanicId, db),
+        endAt: await this.capacity.computeEnd(
+          tenantId,
+          input.startAt,
+          input.durationMinutes,
+          input.mechanicId,
+          db,
+        ),
         mechanicId: input.mechanicId,
         bayId: input.bayId,
       };
     }
     if (input.autoPlace) {
-      const placement = await this.findPlacement(db, tenantId, input, { notBefore: input.notBefore });
+      const placement = await this.findPlacement(db, tenantId, input, {
+        notBefore: input.notBefore,
+      });
       if (placement) return placement;
     }
-    return { startAt: null, endAt: null, mechanicId: input.mechanicId, bayId: input.bayId };
+    return {
+      startAt: null,
+      endAt: null,
+      mechanicId: input.mechanicId,
+      bayId: input.bayId,
+    };
   }
 
   private async findPlacement(
@@ -1339,7 +1701,10 @@ export class WorkSlotsService implements OnModuleInit {
     bayId: string | null | undefined,
   ) {
     if (mechanicId) {
-      const user = await db.user.findFirst({ where: { tenantId, id: mechanicId }, select: { id: true } });
+      const user = await db.user.findFirst({
+        where: { tenantId, id: mechanicId },
+        select: { id: true },
+      });
       if (!user) throw new NotFoundException('Mecánico no encontrado');
     }
     if (bayId) {
@@ -1347,18 +1712,28 @@ export class WorkSlotsService implements OnModuleInit {
         where: TenantPrisma.where(tenantId, { id: bayId, isActive: true }),
         select: { id: true },
       });
-      if (!bay) throw new NotFoundException('Elevador no encontrado o inactivo');
+      if (!bay)
+        throw new NotFoundException('Elevador no encontrado o inactivo');
     }
   }
 
-  private async assertWorkOrderPlannable(db: Db, tenantId: string, workOrderId: string) {
+  private async assertWorkOrderPlannable(
+    db: Db,
+    tenantId: string,
+    workOrderId: string,
+  ) {
     const workOrder = await db.workOrder.findFirst({
       where: TenantPrisma.where(tenantId, { id: workOrderId }),
       select: { id: true, invoicedAt: true, status: true },
     });
-    if (!workOrder) throw new NotFoundException('Orden de trabajo no encontrada');
-    if (workOrder.invoicedAt) throw new ConflictException('La orden está facturada');
-    if (workOrder.status === WorkOrderStatus.CANCELLED || workOrder.status === WorkOrderStatus.DELIVERED) {
+    if (!workOrder)
+      throw new NotFoundException('Orden de trabajo no encontrada');
+    if (workOrder.invoicedAt)
+      throw new ConflictException('La orden está facturada');
+    if (
+      workOrder.status === WorkOrderStatus.CANCELLED ||
+      workOrder.status === WorkOrderStatus.DELIVERED
+    ) {
       throw new ConflictException('La orden está cerrada');
     }
   }

@@ -1,4 +1,11 @@
-import { IsInt, IsNotEmpty, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Min,
+  MaxLength,
+} from 'class-validator';
 
 export class CreateInventorySubcategoryDto {
   @IsString()
@@ -7,6 +14,7 @@ export class CreateInventorySubcategoryDto {
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(60)
   name: string;
 
   @IsOptional()

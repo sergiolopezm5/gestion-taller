@@ -17,6 +17,10 @@ import { ShelvesModule } from '../shelves/shelves.module';
     WorkOrderTimeMetricsService,
     WorkOrderStatusService,
   ],
-  exports: [WorkOrdersService, WorkOrderTimeMetricsService, WorkOrderStatusService],
+  exports: [
+    WorkOrdersService,
+    WorkOrderTimeMetricsService,
+    WorkOrderStatusService,
+  ],
 })
 export class WorkOrdersModule {}

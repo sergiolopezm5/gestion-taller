@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Form, TextFormField } from '@/components/ui/form'
 import {
   createInspectionTemplateItemRequest,
   createInspectionTemplateRequest,
@@ -16,13 +17,26 @@ import {
   updateInspectionTemplateRequest,
   updateInspectionTemplateSectionRequest,
 } from '@/features/inspectionTemplates/api/inspection-templates-api'
+import { InspectionTemplateSectionRow } from '@/features/inspectionTemplates/components/inspection-template-section-row'
+import { INSPECTION_TEMPLATE_LIMITS as L } from '@/features/inspectionTemplates/model/limits'
+import {
+  inspectionTemplateBaseDefaults,
+  inspectionTemplateBasePayload,
+  inspectionTemplateBaseSchema,
+  type InspectionTemplateBaseValues,
+} from '@/features/inspectionTemplates/model/inspection-template-form-schema'
 import type {
   InspectionTemplate,
-  InspectionTemplateItem,
   InspectionTemplateSection,
+  UpdateInspectionTemplateItemDto,
+  UpdateInspectionTemplateSectionDto,
 } from '@/features/inspectionTemplates/model/types'
+import { getErrorMessage } from '@/shared/api/http-client'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
+import { useDirtyRows } from '@/shared/forms/use-dirty-rows'
 import { FormModal } from '@/shared/ui/form-modal'
 import { LoadingState } from '@/shared/ui/states'
 
@@ -51,8 +65,14 @@ function InspectionTemplateEditorDialogContent({
   template: InspectionTemplate | null
 }) {
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(template?.id ?? null)
-  const [name, setName] = useState(template?.name ?? '')
-  const [description, setDescription] = useState(template?.description ?? '')
+  const [actionError, setActionError] = useState<string>()
+  const { hasDirtyRows, report } = useDirtyRows()
+  const form = useForm<InspectionTemplateBaseValues>({
+    resolver: zodResolver(inspectionTemplateBaseSchema),
+    mode: 'onTouched',
+    shouldFocusError: false,
+    defaultValues: inspectionTemplateBaseDefaults(template),
+  })
 
   const detailQuery = useQuery({
     queryKey: activeTemplateId
@@ -70,21 +90,13 @@ function InspectionTemplateEditorDialogContent({
       ...(id ? [queryClient.invalidateQueries({ queryKey: queryKeys.inspectionTemplateDetail(id) })] : []),
     ])
   }
+  const refreshCurrent = () => refreshTemplates(activeTemplateId!)
 
   const saveBaseMutation = useMutation({
-    mutationFn: async () => {
-      if (!activeTemplateId) {
-        return createInspectionTemplateRequest({
-          name: name.trim(),
-          description: description.trim() || null,
-        })
-      }
-
-      return updateInspectionTemplateRequest(activeTemplateId, {
-        name: name.trim(),
-        description: description.trim() || null,
-      })
-    },
+    mutationFn: (values: InspectionTemplateBaseValues) =>
+      activeTemplateId
+        ? updateInspectionTemplateRequest(activeTemplateId, inspectionTemplateBasePayload(values))
+        : createInspectionTemplateRequest(inspectionTemplateBasePayload(values)),
     onSuccess: async (saved) => {
       const created = !activeTemplateId
       setActiveTemplateId(saved.id)
@@ -96,24 +108,18 @@ function InspectionTemplateEditorDialogContent({
   const createSectionMutation = useMutation({
     mutationFn: (payload: { title: string; description?: string | null }) =>
       createInspectionTemplateSectionRequest(activeTemplateId!, payload),
-    onSuccess: async () => {
-      await refreshTemplates(activeTemplateId!)
-    },
+    onSuccess: refreshCurrent,
   })
 
   const updateSectionMutation = useMutation({
-    mutationFn: ({ sectionId, payload }: { sectionId: string; payload: Partial<InspectionTemplateSection> }) =>
+    mutationFn: ({ sectionId, payload }: { sectionId: string; payload: UpdateInspectionTemplateSectionDto }) =>
       updateInspectionTemplateSectionRequest(activeTemplateId!, sectionId, payload),
-    onSuccess: async () => {
-      await refreshTemplates(activeTemplateId!)
-    },
+    onSuccess: refreshCurrent,
   })
 
   const deleteSectionMutation = useMutation({
     mutationFn: (sectionId: string) => deleteInspectionTemplateSectionRequest(activeTemplateId!, sectionId),
-    onSuccess: async () => {
-      await refreshTemplates(activeTemplateId!)
-    },
+    onSuccess: refreshCurrent,
   })
 
   const reorderSectionsMutation = useMutation({
@@ -122,32 +128,24 @@ function InspectionTemplateEditorDialogContent({
         activeTemplateId!,
         sections.map((section, index) => ({ id: section.id, position: index })),
       ),
-    onSuccess: async () => {
-      await refreshTemplates(activeTemplateId!)
-    },
+    onSuccess: refreshCurrent,
   })
 
   const createItemMutation = useMutation({
     mutationFn: ({ sectionId, title }: { sectionId: string; title: string }) =>
       createInspectionTemplateItemRequest(sectionId, { title }),
-    onSuccess: async () => {
-      await refreshTemplates(activeTemplateId!)
-    },
+    onSuccess: refreshCurrent,
   })
 
   const updateItemMutation = useMutation({
-    mutationFn: ({ itemId, payload }: { itemId: string; payload: Partial<InspectionTemplateItem> }) =>
+    mutationFn: ({ itemId, payload }: { itemId: string; payload: UpdateInspectionTemplateItemDto }) =>
       updateInspectionTemplateItemRequest(itemId, payload),
-    onSuccess: async () => {
-      await refreshTemplates(activeTemplateId!)
-    },
+    onSuccess: refreshCurrent,
   })
 
   const deleteItemMutation = useMutation({
     mutationFn: (itemId: string) => deleteInspectionTemplateItemRequest(itemId),
-    onSuccess: async () => {
-      await refreshTemplates(activeTemplateId!)
-    },
+    onSuccess: refreshCurrent,
   })
 
   const reorderItemsMutation = useMutation({
@@ -156,9 +154,7 @@ function InspectionTemplateEditorDialogContent({
         section.id,
         (section.items ?? []).map((item, index) => ({ id: item.id, position: index })),
       ),
-    onSuccess: async () => {
-      await refreshTemplates(activeTemplateId!)
-    },
+    onSuccess: refreshCurrent,
   })
 
   const currentTemplate = useMemo(() => {
@@ -168,16 +164,36 @@ function InspectionTemplateEditorDialogContent({
   }, [activeTemplateId, detailQuery.data, template])
 
   const nestedDisabled = !activeTemplateId
-  const errorMessage =
-    saveBaseMutation.error?.message ||
-    createSectionMutation.error?.message ||
-    updateSectionMutation.error?.message ||
-    deleteSectionMutation.error?.message ||
-    reorderSectionsMutation.error?.message ||
-    createItemMutation.error?.message ||
-    updateItemMutation.error?.message ||
-    deleteItemMutation.error?.message ||
-    reorderItemsMutation.error?.message
+  const sections = currentTemplate?.sections ?? []
+  const reordering = reorderSectionsMutation.isPending || reorderItemsMutation.isPending
+
+  /** Lanza una acción de la estructura (alta, baja, orden): sus errores van al aviso del modal, en español. */
+  function run(action: () => Promise<unknown>) {
+    setActionError(undefined)
+    action().catch((error) => setActionError(getErrorMessage(error)))
+  }
+
+  /** Edición de una fila: el error lo recoge la fila (su campo o el aviso). */
+  function startUpdate<T>(action: () => Promise<T>) {
+    setActionError(undefined)
+    return action()
+  }
+
+  function swap<T>(list: T[], index: number, direction: -1 | 1) {
+    const next = [...list]
+    ;[next[index + direction], next[index]] = [next[index], next[index + direction]]
+    return next
+  }
+
+  async function saveBase(values: InspectionTemplateBaseValues) {
+    setActionError(undefined)
+    try {
+      const saved = await saveBaseMutation.mutateAsync(values)
+      form.reset({ name: saved.name, description: saved.description ?? '' })
+    } catch (error) {
+      setActionError(applyServerErrors(form, error))
+    }
+  }
 
   return (
     <FormModal
@@ -188,33 +204,22 @@ function InspectionTemplateEditorDialogContent({
       formId="inspection-template-editor-form"
       submitLabel={activeTemplateId ? 'Guardar base' : 'Crear plantilla'}
       isSubmitting={saveBaseMutation.isPending}
-      submitDisabled={!name.trim()}
-      errorMessage={errorMessage}
+      isDirty={form.formState.isDirty || hasDirtyRows}
+      errorMessage={actionError}
       maxWidthClassName="max-w-5xl"
     >
-      <form
-        id="inspection-template-editor-form"
-        className="space-y-5"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!name.trim()) return
-          saveBaseMutation.mutate()
-        }}
-      >
-        <div className="grid gap-4 rounded-xl border p-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="inspection-template-name">Nombre</Label>
-            <Input id="inspection-template-name" value={name} onChange={(event) => setName(event.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="inspection-template-description">Descripción</Label>
-            <Input
-              id="inspection-template-description"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </div>
-        </div>
+      <div className="space-y-5">
+        <Form {...form}>
+          <form
+            id="inspection-template-editor-form"
+            noValidate
+            className="grid items-start gap-4 rounded-xl border p-4 md:grid-cols-2"
+            onSubmit={formSubmitHandler(form, saveBase)}
+          >
+            <TextFormField name="name" label="Nombre" max={L.name} required />
+            <TextFormField name="description" label="Descripción" max={L.description} multiline rows={2} />
+          </form>
+        </Form>
 
         {activeTemplateId && detailQuery.isLoading ? <LoadingState label="Cargando plantilla..." /> : null}
 
@@ -228,166 +233,47 @@ function InspectionTemplateEditorDialogContent({
               type="button"
               variant="outline"
               disabled={nestedDisabled}
-              onClick={() => createSectionMutation.mutate({ title: `Sección ${(currentTemplate?.sections?.length ?? 0) + 1}` })}
+              onClick={() =>
+                run(() => createSectionMutation.mutateAsync({ title: `Sección ${sections.length + 1}` }))
+              }
             >
               Añadir sección
             </Button>
           </div>
 
-          {currentTemplate?.sections?.map((section, sectionIndex) => (
-            <div key={section.id} className="rounded-xl border p-4">
-              <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
-                <Input
-                  value={section.title}
-                  onChange={(event) =>
-                    updateSectionMutation.mutate({
-                      sectionId: section.id,
-                      payload: { title: event.target.value },
-                    })
-                  }
-                  disabled={nestedDisabled}
-                />
-                <Input
-                  value={section.description ?? ''}
-                  onChange={(event) =>
-                    updateSectionMutation.mutate({
-                      sectionId: section.id,
-                      payload: { description: event.target.value || null },
-                    })
-                  }
-                  disabled={nestedDisabled}
-                  placeholder="Descripción"
-                />
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={nestedDisabled || sectionIndex === 0 || reorderSectionsMutation.isPending}
-                    onClick={() => {
-                      const sections = [...(currentTemplate?.sections ?? [])]
-                      ;[sections[sectionIndex - 1], sections[sectionIndex]] = [sections[sectionIndex], sections[sectionIndex - 1]]
-                      reorderSectionsMutation.mutate(sections)
-                    }}
-                  >
-                    Subir
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={
-                      nestedDisabled ||
-                      sectionIndex === (currentTemplate.sections?.length ?? 0) - 1 ||
-                      reorderSectionsMutation.isPending
-                    }
-                    onClick={() => {
-                      const sections = [...(currentTemplate?.sections ?? [])]
-                      ;[sections[sectionIndex + 1], sections[sectionIndex]] = [sections[sectionIndex], sections[sectionIndex + 1]]
-                      reorderSectionsMutation.mutate(sections)
-                    }}
-                  >
-                    Bajar
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="destructive"
-                    disabled={nestedDisabled}
-                    onClick={() => deleteSectionMutation.mutate(section.id)}
-                  >
-                    Eliminar
-                  </Button>
-                </div>
-              </div>
-
-              <div className="mt-4 space-y-3">
-                {(section.items ?? []).map((item, itemIndex) => (
-                  <div key={item.id} className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
-                    <Input
-                      value={item.title}
-                      onChange={(event) =>
-                        updateItemMutation.mutate({
-                          itemId: item.id,
-                          payload: { title: event.target.value },
-                        })
-                      }
-                      disabled={nestedDisabled}
-                    />
-                    <Input
-                      value={item.description ?? ''}
-                      onChange={(event) =>
-                        updateItemMutation.mutate({
-                          itemId: item.id,
-                          payload: { description: event.target.value || null },
-                        })
-                      }
-                      disabled={nestedDisabled}
-                      placeholder="Descripción"
-                    />
-                    <div className="flex gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={nestedDisabled || itemIndex === 0 || reorderItemsMutation.isPending}
-                        onClick={() => {
-                          const items = [...(section.items ?? [])]
-                          ;[items[itemIndex - 1], items[itemIndex]] = [items[itemIndex], items[itemIndex - 1]]
-                          reorderItemsMutation.mutate({ ...section, items })
-                        }}
-                      >
-                        Subir
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={
-                          nestedDisabled ||
-                          itemIndex === (section.items?.length ?? 0) - 1 ||
-                          reorderItemsMutation.isPending
-                        }
-                        onClick={() => {
-                          const items = [...(section.items ?? [])]
-                          ;[items[itemIndex + 1], items[itemIndex]] = [items[itemIndex], items[itemIndex + 1]]
-                          reorderItemsMutation.mutate({ ...section, items })
-                        }}
-                      >
-                        Bajar
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="destructive"
-                        disabled={nestedDisabled}
-                        onClick={() => deleteItemMutation.mutate(item.id)}
-                      >
-                        Eliminar
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={nestedDisabled}
-                  onClick={() =>
-                    createItemMutation.mutate({
-                      sectionId: section.id,
-                      title: `Ítem ${(section.items?.length ?? 0) + 1}`,
-                    })
-                  }
-                >
-                  Añadir ítem
-                </Button>
-              </div>
-            </div>
+          {sections.map((section, sectionIndex) => (
+            <InspectionTemplateSectionRow
+              key={section.id}
+              section={section}
+              index={sectionIndex}
+              count={sections.length}
+              busy={reordering}
+              onUpdateSection={(sectionId, payload) =>
+                startUpdate(() => updateSectionMutation.mutateAsync({ sectionId, payload }))
+              }
+              onMoveSection={(index, direction) => run(() => reorderSectionsMutation.mutateAsync(swap(sections, index, direction)))}
+              onDeleteSection={(sectionId) => run(() => deleteSectionMutation.mutateAsync(sectionId))}
+              onUpdateItem={(itemId, payload) => startUpdate(() => updateItemMutation.mutateAsync({ itemId, payload }))}
+              onMoveItem={(parent, index, direction) =>
+                run(() =>
+                  reorderItemsMutation.mutateAsync({ ...parent, items: swap(parent.items ?? [], index, direction) }),
+                )
+              }
+              onDeleteItem={(itemId) => run(() => deleteItemMutation.mutateAsync(itemId))}
+              onCreateItem={(parent) =>
+                run(() =>
+                  createItemMutation.mutateAsync({
+                    sectionId: parent.id,
+                    title: `Ítem ${(parent.items?.length ?? 0) + 1}`,
+                  }),
+                )
+              }
+              onError={setActionError}
+              onDirtyChange={report}
+            />
           ))}
         </div>
-      </form>
+      </div>
     </FormModal>
   )
 }

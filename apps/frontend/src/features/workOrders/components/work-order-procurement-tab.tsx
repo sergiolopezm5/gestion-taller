@@ -8,7 +8,9 @@ import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { formatDateOnly, formatDecimal } from '@/shared/lib/format'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states'
 import { WorkOrderTabToolbar } from '@/features/workOrders/components/work-order-tab-toolbar'
+import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 import { formatPurchaseRequestStatus } from '@/features/purchaseRequests/model/status'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 function lineStatusBadge(status: string) {
   switch (status) {
@@ -51,6 +53,7 @@ export function WorkOrderProcurementTab({
   onCreatePurchaseRequest: () => void
 }) {
   const isMobile = useIsMobile()
+  const readOnly = useWorkOrderReadOnly()
   const [search, setSearch] = useState('')
 
   const summaryQuery = useQuery({
@@ -127,7 +130,7 @@ export function WorkOrderProcurementTab({
   }
 
   if (summaryQuery.error) {
-    return <ErrorState message={summaryQuery.error.message} />
+    return <ErrorState message={getErrorMessage(summaryQuery.error)} />
   }
 
   const { purchaseRequests, orphanOrders } = filteredData
@@ -149,7 +152,7 @@ export function WorkOrderProcurementTab({
               : 'Cuando esta OT tenga solicitudes o pedidos, aparecerán aquí.'
           }
           action={
-            canCreatePurchaseRequest ? (
+            canCreatePurchaseRequest && !readOnly ? (
               <Button className="hidden md:inline-flex" onClick={onCreatePurchaseRequest}>
                 <Plus className="h-4 w-4" />
                 Solicitud de compra

@@ -4,7 +4,9 @@ export function normalizeString(value: unknown): string {
   return String(value ?? '').trim();
 }
 
-export function normalizeNullableString(value: unknown): string | null | undefined {
+export function normalizeNullableString(
+  value: unknown,
+): string | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
 

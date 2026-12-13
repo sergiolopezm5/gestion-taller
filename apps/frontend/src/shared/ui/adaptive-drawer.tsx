@@ -3,7 +3,6 @@ import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Drawer,
-  DrawerClose,
   DrawerContent,
   DrawerDescription,
   DrawerFooter,
@@ -12,6 +11,8 @@ import {
   DrawerTitle,
 } from '@/components/ui/drawer'
 import { cn } from '@/lib/utils'
+import { useKeyboardInset } from '@/shared/hooks/use-keyboard-inset'
+import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 
 const COMPACT_SNAP = 0.45
 const EXPANDED_SNAP = 1
@@ -29,6 +30,7 @@ export function AdaptiveDrawer({
   initialSnap = 'expanded',
   contentClassName,
   onRequestClose,
+  isDirty,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -38,12 +40,18 @@ export function AdaptiveDrawer({
   footer?: ReactNode
   initialSnap?: 'compact' | 'expanded'
   contentClassName?: string
+  /**
+   * Cierre propio: si viene, manda sobre «¿Descartar cambios?» (el llamador confirma por su cuenta).
+   * Devuelve `true` para cerrar.
+   */
   onRequestClose?: () => boolean | Promise<boolean>
+  /** Fuerza el estado «con cambios»; `false` en paneles con autoguardado. */
+  isDirty?: boolean
 }) {
   const initialPoint = initialSnap === 'compact' ? COMPACT_SNAP : EXPANDED_SNAP
   const [activeSnapPoint, setActiveSnapPoint] = useState<number | string | null>(initialPoint)
   const [footerHeight, setFooterHeight] = useState(0)
-  const [keyboardInset, setKeyboardInset] = useState(0)
+  const keyboardInset = useKeyboardInset(open)
   // Estado y no `useRef`: el pie vive en un portal que se monta después del primer render, y solo
   // un callback ref nos avisa cuando el nodo existe para engancharle el ResizeObserver.
   const [footerNode, setFooterNode] = useState<HTMLDivElement | null>(null)
@@ -70,32 +78,10 @@ export function AdaptiveDrawer({
   }, [footerNode])
 
   useEffect(() => {
-    if (!open || typeof window === 'undefined' || !window.visualViewport) {
-      return
-    }
-
-    const viewport = window.visualViewport
-    const updateKeyboardInset = () => {
-      const obscuredHeight = Math.max(
-        0,
-        window.innerHeight - viewport.height - viewport.offsetTop,
-      )
-      const nextInset = obscuredHeight > 80 ? Math.round(obscuredHeight) : 0
-      setKeyboardInset(nextInset)
-      // While the keyboard is open we need the whole sheet on screen so the footer
-      // can sit right above it; the compact detent would push content behind the keyboard.
-      if (nextInset > 0) setActiveSnapPoint(EXPANDED_SNAP)
-    }
-
-    updateKeyboardInset()
-    viewport.addEventListener('resize', updateKeyboardInset)
-    viewport.addEventListener('scroll', updateKeyboardInset)
-
-    return () => {
-      viewport.removeEventListener('resize', updateKeyboardInset)
-      viewport.removeEventListener('scroll', updateKeyboardInset)
-    }
-  }, [open])
+    // Con el teclado abierto hace falta la hoja entera para que el pie quede sobre él.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (keyboardInset > 0) setActiveSnapPoint(EXPANDED_SNAP)
+  }, [keyboardInset])
 
   function handleBodyScroll(event: UIEvent<HTMLDivElement>) {
     if (activeSnapPoint === COMPACT_SNAP && event.currentTarget.scrollTop > 0) {
@@ -105,13 +91,15 @@ export function AdaptiveDrawer({
 
   const bottomClearance = `calc(max(${footerHeight}px, ${FOOTER_FLOOR}) + ${keyboardInset}px + ${FOOTER_GAP})`
 
-  async function handleOpenChange(nextOpen: boolean) {
-    if (nextOpen) {
-      onOpenChange(true)
+  const guard = useDirtyGuard({ open, onOpenChange, isDirty })
+
+  // Con `dismissible={false}` vaul solo cierra controlando `open`: la X y Escape llaman aquí.
+  async function requestClose() {
+    if (onRequestClose) {
+      if (await onRequestClose()) onOpenChange(false)
       return
     }
-    const canClose = (await onRequestClose?.()) ?? true
-    if (canClose) onOpenChange(false)
+    await guard.requestClose()
   }
 
   function keepFooterInteractionInsideDrawer(event: Event) {
@@ -127,35 +115,38 @@ export function AdaptiveDrawer({
   return (
     <Drawer
       open={open}
-      onOpenChange={handleOpenChange}
+      onOpenChange={onOpenChange}
       snapPoints={[COMPACT_SNAP, EXPANDED_SNAP]}
       activeSnapPoint={activeSnapPoint}
       setActiveSnapPoint={setActiveSnapPoint}
       fadeFromIndex={1}
       snapToSequentialPoint
       repositionInputs={false}
+      noBodyStyles
       shouldScaleBackground={false}
     >
       <DrawerContent
         className="h-[calc(100dvh-var(--safe-area-top))] max-h-[calc(100dvh-var(--safe-area-top))]"
         onInteractOutside={keepFooterInteractionInsideDrawer}
+        onRequestClose={requestClose}
+        showHandle
       >
         <DrawerHeader className="relative shrink-0 border-b p-4 pr-16">
           <DrawerTitle>{title}</DrawerTitle>
           {description ? <DrawerDescription>{description}</DrawerDescription> : null}
-          <DrawerClose asChild>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="absolute right-2 top-1 h-11 w-11"
-            >
-              <X className="h-5 w-5" />
-              <span className="sr-only">Cerrar</span>
-            </Button>
-          </DrawerClose>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="absolute right-2 top-1 h-11 w-11"
+            onClick={requestClose}
+          >
+            <X className="h-5 w-5" />
+            <span className="sr-only">Cerrar</span>
+          </Button>
         </DrawerHeader>
         <div
+          {...guard.dirtyProps}
           className={cn(
             'min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [-webkit-overflow-scrolling:touch]',
             contentClassName,

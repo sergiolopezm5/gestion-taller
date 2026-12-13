@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { CurrentUser } from '@/features/auth/model/types'
+import { decodeJwtPayload } from '@/shared/lib/jwt'
 import { useAssistantEnabled } from '@/features/assistant/hooks/use-assistant'
 import { CreateActionButton } from '@/shared/ui/app-shell/create-action-button'
 import { getRouteMeta } from '@/shared/config/app-route-meta'
@@ -18,21 +19,6 @@ import {
   useCanGoBackWithinApp,
   useRegisteredMobileDetailTitle,
 } from '@/shared/ui/app-shell/mobile-detail-topbar'
-
-function decodeJwtPayload(token: string | null): Record<string, unknown> | null {
-  if (!token) return null
-
-  const parts = token.split('.')
-  if (parts.length < 2) return null
-
-  try {
-    const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/')
-    const decoded = JSON.parse(atob(payload)) as Record<string, unknown>
-    return decoded
-  } catch {
-    return null
-  }
-}
 
 function getAvatarInitials(user: CurrentUser | null, token: string | null) {
   const payload = decodeJwtPayload(token)
@@ -84,10 +70,11 @@ export function Topbar({
     <header className="mobile-safe-top safe-x sticky top-0 z-20 shrink-0 border-b bg-background/95 backdrop-blur">
       <div className="flex h-14 items-center justify-between gap-3 px-3 lg:h-[62px] lg:px-4">
         <div className="flex min-w-0 items-center gap-2">
+          {/* En detalle, la flecha de volver también en escritorio (D-315). */}
           <Button
             variant="ghost"
             size="icon"
-            className="lg:hidden"
+            className={routeMeta.isDetail ? undefined : 'lg:hidden'}
             onClick={routeMeta.isDetail ? goBack : onOpenMobileMenu}
           >
             {routeMeta.isDetail ? (

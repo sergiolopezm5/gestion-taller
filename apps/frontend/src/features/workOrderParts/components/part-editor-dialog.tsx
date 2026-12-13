@@ -1,8 +1,23 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm, useWatch } from 'react-hook-form'
 import { FormModal } from '@/shared/ui/form-modal'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import {
+  Form,
+  FormCharCount,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  TextFormField,
+} from '@/components/ui/form'
+import { NumberFormField } from '@/shared/ui/number-form-field'
+import { CollapsibleSection } from '@/shared/ui/collapsible-section'
 import {
   getInventoryRequest,
   getSuggestedSalePriceRequest,
@@ -14,11 +29,20 @@ import {
   createWorkOrderPartRequest,
   updateWorkOrderPartRequest,
 } from '@/features/workOrderParts/api/work-order-parts-api'
+import { WORK_ORDER_PART_LIMITS as L } from '@/features/workOrderParts/model/limits'
+import {
+  mapPartServerPath,
+  partFormDefaults,
+  partFormSchema,
+  type PartFormValues,
+} from '@/features/workOrderParts/model/part-form-schema'
 import type { WorkOrderPart } from '@/features/workOrderParts/model/types'
 import { parseTagsInput } from '@/features/workOrders/lib/parse-tags-input'
-import { getErrorMessage } from '@/shared/api/http-client'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { formSubmitHandler } from '@/shared/forms/submit'
+import { applyServerErrors } from '@/shared/forms/server-errors'
 import { formatCurrency } from '@/shared/lib/format'
 
 const FORM_ID = 'part-editor-form'
@@ -40,50 +64,24 @@ export function PartEditorDialog({
 }) {
   const isEditing = Boolean(part)
 
-  const [form, setForm] = useState({
-    serviceId: '',
-    laborId: '',
-    inventoryItemId: '',
-    supplierIdSnapshot: '',
-    nameSnapshot: '',
-    referenceSnapshot: '',
-    quantity: '1',
-    unitPriceSnapshot: '',
-    costSnapshot: '',
-    supplierDiscountSnapshotPercent: '',
-    saleDiscountPercent: '',
-    tagsText: '',
+  const form = useForm<PartFormValues>({
+    resolver: zodResolver(partFormSchema),
+    defaultValues: partFormDefaults(part, presetServiceId, presetLaborId),
+    mode: 'onTouched',
+    shouldFocusError: false,
   })
-  const [errorMessage, setErrorMessage] = useState('')
+  const [errorMessage, setErrorMessage] = useState<string>()
+  const [inventoryItemId, supplierIdSnapshot, nameSnapshot] = useWatch({
+    control: form.control,
+    name: ['inventoryItemId', 'supplierIdSnapshot', 'nameSnapshot'],
+  })
 
   useEffect(() => {
-    // The modal intentionally snapshots the selected part whenever it opens.
+    // El diálogo toma una copia del material elegido cada vez que se abre.
+    form.reset(partFormDefaults(part, presetServiceId, presetLaborId))
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setForm({
-      serviceId: part?.serviceId ?? presetServiceId ?? '',
-      laborId: part?.laborId ?? presetLaborId ?? '',
-      inventoryItemId: part?.inventoryItemId ?? '',
-      supplierIdSnapshot: part?.supplierIdSnapshot ?? '',
-      nameSnapshot: part?.nameSnapshot ?? '',
-      referenceSnapshot: part?.referenceSnapshot ?? '',
-      quantity: part ? String(part.quantity) : '1',
-      unitPriceSnapshot:
-        part?.saleUnitPriceSnapshot != null
-          ? String(part.saleUnitPriceSnapshot)
-          : part?.unitPriceSnapshot != null
-            ? String(part.unitPriceSnapshot)
-            : '',
-      costSnapshot: part?.costSnapshot != null ? String(part.costSnapshot) : '',
-      supplierDiscountSnapshotPercent:
-        part?.supplierDiscountSnapshotPercent != null
-          ? String(part.supplierDiscountSnapshotPercent)
-          : '',
-      saleDiscountPercent:
-        part?.saleDiscountPercent != null ? String(part.saleDiscountPercent) : '',
-      tagsText: (part?.tags ?? []).join(', '),
-    })
-    setErrorMessage('')
-  }, [part, presetServiceId, presetLaborId, open])
+    setErrorMessage(undefined)
+  }, [form, part, presetServiceId, presetLaborId, open])
 
   const inventoryQuery = useQuery({
     queryKey: queryKeys.inventory,
@@ -97,8 +95,8 @@ export function PartEditorDialog({
     enabled: open,
   })
 
-  const selectedInventoryItem = form.inventoryItemId
-    ? (inventoryQuery.data ?? []).find((item) => item.id === form.inventoryItemId) ?? null
+  const selectedInventoryItem = inventoryItemId
+    ? (inventoryQuery.data ?? []).find((item) => item.id === inventoryItemId) ?? null
     : null
 
   const partMaterialId =
@@ -114,60 +112,65 @@ export function PartEditorDialog({
 
   const suggestedSalePriceQuery = useQuery({
     queryKey: partMaterialId
-      ? queryKeys.inventorySuggestedSalePrice(partMaterialId, form.supplierIdSnapshot || undefined)
+      ? queryKeys.inventorySuggestedSalePrice(partMaterialId, supplierIdSnapshot || undefined)
       : ['inventory-suggested-sale-price-disabled'],
-    queryFn: () => getSuggestedSalePriceRequest(partMaterialId, form.supplierIdSnapshot || undefined),
+    queryFn: () => getSuggestedSalePriceRequest(partMaterialId, supplierIdSnapshot || undefined),
     enabled: open && Boolean(partMaterialId),
   })
 
-  const handleSelectInventoryItem = (inventoryItemId: string | null) => {
-    const id = inventoryItemId ?? ''
+  /** Cambia varios campos a la vez desde un selector (no desde un campo escrito). */
+  const setValues = (patch: Partial<PartFormValues>) => {
+    for (const [name, value] of Object.entries(patch)) {
+      form.setValue(name as keyof PartFormValues, value as never, { shouldDirty: true })
+    }
+  }
+
+  const handleSelectInventoryItem = (selectedId: string | null) => {
+    const id = selectedId ?? ''
     const selected = (inventoryQuery.data ?? []).find((item) => item.id === id)
-    setForm((prev) => ({
-      ...prev,
+    const current = form.getValues()
+    setValues({
       inventoryItemId: id,
       supplierIdSnapshot: '',
       costSnapshot: '',
       supplierDiscountSnapshotPercent: '',
-      nameSnapshot: id ? (selected?.material.name ?? prev.nameSnapshot) : prev.nameSnapshot,
-      referenceSnapshot: id
-        ? (selected?.material.sku ?? prev.referenceSnapshot)
-        : prev.referenceSnapshot,
-    }))
+      nameSnapshot: id ? (selected?.material.name ?? current.nameSnapshot) : current.nameSnapshot,
+      referenceSnapshot: id ? (selected?.material.sku ?? current.referenceSnapshot) : current.referenceSnapshot,
+    })
   }
 
   const saveMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (values: PartFormValues) => {
       const payload = {
-        serviceId: form.serviceId || null,
-        laborId: form.laborId || null,
-        nameSnapshot: form.nameSnapshot || undefined,
-        referenceSnapshot: form.referenceSnapshot || null,
-        quantity: form.quantity,
-        unitPriceSnapshot: form.unitPriceSnapshot || null,
-        supplierIdSnapshot: form.supplierIdSnapshot || null,
-        costSnapshot: form.costSnapshot || null,
-        supplierDiscountSnapshotPercent: form.supplierDiscountSnapshotPercent || null,
-        saleUnitPriceSnapshot: form.unitPriceSnapshot || null,
-        saleDiscountPercent: form.saleDiscountPercent || null,
-        tags: parseTagsInput(form.tagsText),
+        serviceId: values.serviceId || null,
+        laborId: values.laborId || null,
+        nameSnapshot: values.nameSnapshot || undefined,
+        referenceSnapshot: values.referenceSnapshot || null,
+        quantity: values.quantity,
+        unitPriceSnapshot: values.unitPriceSnapshot || null,
+        supplierIdSnapshot: values.supplierIdSnapshot || null,
+        costSnapshot: values.costSnapshot || null,
+        supplierDiscountSnapshotPercent: values.supplierDiscountSnapshotPercent || null,
+        saleUnitPriceSnapshot: values.unitPriceSnapshot || null,
+        saleDiscountPercent: values.saleDiscountPercent || null,
+        tags: parseTagsInput(values.tagsText),
       }
 
       if (part) {
         return updateWorkOrderPartRequest(workOrderId, part.id, {
           ...payload,
-          inventoryItemId: form.inventoryItemId || null,
+          inventoryItemId: values.inventoryItemId || null,
         })
       }
 
       return createWorkOrderPartRequest(workOrderId, {
         ...payload,
-        inventoryItemId: form.inventoryItemId || null,
-        nameSnapshot: form.inventoryItemId ? undefined : form.nameSnapshot,
-        referenceSnapshot: form.inventoryItemId ? undefined : form.referenceSnapshot || null,
+        inventoryItemId: values.inventoryItemId || null,
+        nameSnapshot: values.inventoryItemId ? undefined : values.nameSnapshot,
+        referenceSnapshot: values.inventoryItemId ? undefined : values.referenceSnapshot || null,
       })
     },
-    onMutate: async () => {
+    onMutate: async (values) => {
       if (!part) return undefined
       const key = queryKeys.workOrderParts(workOrderId)
       const previous = queryClient.getQueryData<WorkOrderPart[]>(key)
@@ -176,18 +179,18 @@ export function PartEditorDialog({
           item.id === part.id
             ? {
                 ...item,
-                serviceId: form.serviceId || null,
-                laborId: form.laborId || null,
-                nameSnapshot: form.nameSnapshot || item.nameSnapshot,
-                referenceSnapshot: form.referenceSnapshot || null,
-                quantity: form.quantity,
-                unitPriceSnapshot: form.unitPriceSnapshot || null,
-                supplierIdSnapshot: form.supplierIdSnapshot || null,
-                costSnapshot: form.costSnapshot || null,
-                supplierDiscountSnapshotPercent: form.supplierDiscountSnapshotPercent || null,
-                saleUnitPriceSnapshot: form.unitPriceSnapshot || null,
-                saleDiscountPercent: form.saleDiscountPercent || null,
-                tags: parseTagsInput(form.tagsText),
+                serviceId: values.serviceId || null,
+                laborId: values.laborId || null,
+                nameSnapshot: values.nameSnapshot || item.nameSnapshot,
+                referenceSnapshot: values.referenceSnapshot || null,
+                quantity: values.quantity,
+                unitPriceSnapshot: values.unitPriceSnapshot || null,
+                supplierIdSnapshot: values.supplierIdSnapshot || null,
+                costSnapshot: values.costSnapshot || null,
+                supplierDiscountSnapshotPercent: values.supplierDiscountSnapshotPercent || null,
+                saleUnitPriceSnapshot: values.unitPriceSnapshot || null,
+                saleDiscountPercent: values.saleDiscountPercent || null,
+                tags: parseTagsInput(values.tagsText),
               }
             : item,
         ),
@@ -196,7 +199,8 @@ export function PartEditorDialog({
     },
     onError: (error, _vars, context) => {
       if (context?.previous) queryClient.setQueryData(context.key, context.previous)
-      setErrorMessage(getErrorMessage(error))
+      setErrorMessage(applyServerErrors(form, error, mapPartServerPath))
+      void focusFirstError(document.getElementById(FORM_ID))
     },
     onSuccess: async () => {
       await Promise.all([
@@ -207,6 +211,11 @@ export function PartEditorDialog({
       ])
       onOpenChange(false)
     },
+  })
+
+  const submit = formSubmitHandler(form, async (values) => {
+      setErrorMessage(undefined)
+      await saveMutation.mutateAsync(values).catch(() => undefined)
   })
 
   const suggestedNetUnitPrice = suggestedSalePriceQuery.data?.suggestedNetUnitPrice ?? null
@@ -220,225 +229,150 @@ export function PartEditorDialog({
       submitLabel={isEditing ? 'Guardar' : 'Crear material'}
       isSubmitting={saveMutation.isPending}
       errorMessage={errorMessage}
+      isDirty={form.formState.isDirty}
     >
-      <form
-        id={FORM_ID}
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          setErrorMessage('')
-          saveMutation.mutate()
-        }}
-      >
-        <div className="space-y-1.5">
-          <Label>Material</Label>
-          <WorkOrderMaterialPicker
-            items={inventoryQuery.data ?? []}
-            value={form.inventoryItemId}
-            onSelect={handleSelectInventoryItem}
-          />
-        </div>
-
-        {!form.inventoryItemId ? (
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="part-name">Nombre *</Label>
-              <Input
-                id="part-name"
-                value={form.nameSnapshot}
-                onChange={(event) => setForm((prev) => ({ ...prev, nameSnapshot: event.target.value }))}
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="part-reference">Referencia</Label>
-              <Input
-                id="part-reference"
-                value={form.referenceSnapshot}
-                onChange={(event) =>
-                  setForm((prev) => ({ ...prev, referenceSnapshot: event.target.value }))
-                }
-              />
-            </div>
-          </div>
-        ) : null}
-
-        <div className="space-y-3 rounded-lg border bg-muted/10 p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Compra
-          </p>
+      <Form {...form}>
+        <form
+          id={FORM_ID}
+          noValidate
+          className="space-y-4"
+          onSubmit={submit}
+        >
           <div className="space-y-1.5">
-            <Label htmlFor="part-supplier">Proveedor</Label>
-            <select
-              id="part-supplier"
-              className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
-              value={form.supplierIdSnapshot}
-              onChange={(event) => {
-                const supplierIdSnapshot = event.target.value
-                const selectedSupplier = (supplierProductsQuery.data ?? []).find(
-                  (item) => item.supplierId === supplierIdSnapshot,
-                )
-                setForm((prev) => ({
-                  ...prev,
-                  supplierIdSnapshot,
-                  costSnapshot: supplierIdSnapshot
-                    ? selectedSupplier?.lastCost != null
-                      ? String(selectedSupplier.lastCost)
-                      : prev.costSnapshot
-                    : '',
-                  supplierDiscountSnapshotPercent: supplierIdSnapshot
-                    ? selectedSupplier?.lastDiscountPercent != null
-                      ? String(selectedSupplier.lastDiscountPercent)
-                      : prev.supplierDiscountSnapshotPercent
-                    : '',
-                }))
-              }}
-            >
-              <option value="">Sin proveedor</option>
-              {(supplierProductsQuery.data ?? []).map((item) => (
-                <option key={item.id} value={item.supplierId}>
-                  {item.supplier?.name ?? item.supplierId}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="part-cost">Coste</Label>
-              <Input
-                id="part-cost"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="any"
-                value={form.costSnapshot}
-                onChange={(event) => setForm((prev) => ({ ...prev, costSnapshot: event.target.value }))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="part-supplier-discount">Dto. proveedor %</Label>
-              <Input
-                id="part-supplier-discount"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                max={100}
-                step="0.01"
-                value={form.supplierDiscountSnapshotPercent}
-                onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    supplierDiscountSnapshotPercent: event.target.value,
-                  }))
-                }
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-3 rounded-lg border bg-muted/10 p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Venta
-          </p>
-          <div className="grid grid-cols-3 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="part-quantity">Cantidad *</Label>
-              <Input
-                id="part-quantity"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="any"
-                value={form.quantity}
-                onChange={(event) => setForm((prev) => ({ ...prev, quantity: event.target.value }))}
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="part-price">Precio venta</Label>
-              <Input
-                id="part-price"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="any"
-                value={form.unitPriceSnapshot}
-                onChange={(event) =>
-                  setForm((prev) => ({ ...prev, unitPriceSnapshot: event.target.value }))
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="part-discount">Descuento %</Label>
-              <Input
-                id="part-discount"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                max={100}
-                step="0.01"
-                value={form.saleDiscountPercent}
-                onChange={(event) =>
-                  setForm((prev) => ({ ...prev, saleDiscountPercent: event.target.value }))
-                }
-              />
-            </div>
-          </div>
-          {suggestedNetUnitPrice != null ? (
-            <button
-              type="button"
-              className="text-xs font-medium text-primary hover:underline"
-              onClick={() =>
-                setForm((prev) => ({
-                  ...prev,
-                  unitPriceSnapshot: String(suggestedNetUnitPrice),
-                }))
+            <Label>Material</Label>
+            <WorkOrderMaterialPicker
+              items={inventoryQuery.data ?? []}
+              value={inventoryItemId}
+              onSelect={handleSelectInventoryItem}
+              temporaryName={inventoryItemId ? undefined : nameSnapshot}
+              onTemporaryName={(name) =>
+                setValues({
+                  inventoryItemId: '',
+                  nameSnapshot: name,
+                  // Venía de un material del inventario: su referencia ya no aplica.
+                  ...(inventoryItemId ? { referenceSnapshot: '' } : {}),
+                })
               }
-            >
-              Usar sugerido neto: {formatCurrency(suggestedNetUnitPrice)}
-            </button>
-          ) : null}
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="part-tags">Tags (separadas por coma)</Label>
-          <Input
-            id="part-tags"
-            value={form.tagsText}
-            onChange={(event) => setForm((prev) => ({ ...prev, tagsText: event.target.value }))}
-          />
-        </div>
-
-        {part ? (
-          <div className="grid grid-cols-3 gap-3 rounded-lg border bg-muted/20 p-3">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Subtotal actual
-              </span>
-              <span className="text-sm font-medium text-foreground">
-                {formatCurrency(part.subtotalSnapshot)}
-              </span>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Stock
-              </span>
-              <span className="text-sm font-medium text-foreground">{part.stockEffect}</span>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Proveedor
-              </span>
-              <span className="truncate text-sm font-medium text-foreground">
-                {part.supplierSnapshot?.name ??
-                  suppliersQuery.data?.find((supplier) => supplier.id === part.supplierIdSnapshot)
-                    ?.name ??
-                  '-'}
-              </span>
-            </div>
+            />
           </div>
-        ) : null}
-      </form>
+
+          <div className="grid grid-cols-2 gap-3">
+            <FormField
+              name="nameSnapshot"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel required={!inventoryItemId}>Nombre</FormLabel>
+                  <FormControl>
+                    <Input {...field} readOnly={Boolean(inventoryItemId)} maxLength={L.name} />
+                  </FormControl>
+                  <div className="flex items-start gap-2 empty:hidden">
+                    <FormMessage className="min-w-0 flex-1" />
+                    <FormCharCount max={L.name} className="ml-auto" />
+                  </div>
+                </FormItem>
+              )}
+            />
+            <FormField
+              name="referenceSnapshot"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Referencia</FormLabel>
+                  <FormControl>
+                    <Input {...field} readOnly={Boolean(inventoryItemId)} maxLength={L.reference} />
+                  </FormControl>
+                  <div className="flex items-start gap-2 empty:hidden">
+                    <FormMessage className="min-w-0 flex-1" />
+                    <FormCharCount max={L.reference} className="ml-auto" />
+                  </div>
+                </FormItem>
+              )}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="grid grid-cols-3 gap-3">
+              <NumberFormField name="quantity" label="Cantidad" required />
+              <NumberFormField name="unitPriceSnapshot" label="Precio venta" />
+              <NumberFormField name="saleDiscountPercent" label="Descuento %" max={100} step="0.01" />
+            </div>
+            {suggestedNetUnitPrice != null ? (
+              <button
+                type="button"
+                className="text-xs font-medium text-primary hover:underline"
+                onClick={() => setValues({ unitPriceSnapshot: String(suggestedNetUnitPrice) })}
+              >
+                Usar sugerido neto: {formatCurrency(suggestedNetUnitPrice)}
+              </button>
+            ) : null}
+          </div>
+
+          {part ? (
+            <p className="text-xs text-muted-foreground">
+              Stock: {part.stockEffect} · Subtotal actual: {formatCurrency(part.subtotalSnapshot)} ·
+              Proveedor:{' '}
+              {part.supplierSnapshot?.name ??
+                suppliersQuery.data?.find((supplier) => supplier.id === part.supplierIdSnapshot)?.name ??
+                '-'}
+            </p>
+          ) : null}
+
+          <CollapsibleSection title="Más opciones" description="Compra (proveedor y coste) y tags">
+            <div className="space-y-4">
+              <FormField
+                name="supplierIdSnapshot"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Proveedor</FormLabel>
+                    <FormControl>
+                      <Select
+                        {...field}
+                        onChange={(event) => {
+                          const nextSupplierId = event.target.value
+                          const selectedSupplier = (supplierProductsQuery.data ?? []).find(
+                            (item) => item.supplierId === nextSupplierId,
+                          )
+                          const current = form.getValues()
+                          setValues({
+                            supplierIdSnapshot: nextSupplierId,
+                            costSnapshot: nextSupplierId
+                              ? selectedSupplier?.lastCost != null
+                                ? String(selectedSupplier.lastCost)
+                                : current.costSnapshot
+                              : '',
+                            supplierDiscountSnapshotPercent: nextSupplierId
+                              ? selectedSupplier?.lastDiscountPercent != null
+                                ? String(selectedSupplier.lastDiscountPercent)
+                                : current.supplierDiscountSnapshotPercent
+                              : '',
+                          })
+                        }}
+                      >
+                        <option value="">Sin proveedor</option>
+                        {(supplierProductsQuery.data ?? []).map((item) => (
+                          <option key={item.id} value={item.supplierId}>
+                            {item.supplier?.name ?? item.supplierId}
+                          </option>
+                        ))}
+                      </Select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <NumberFormField name="costSnapshot" label="Coste" />
+                <NumberFormField
+                  name="supplierDiscountSnapshotPercent"
+                  label="Dto. proveedor %"
+                  max={100}
+                  step="0.01"
+                />
+              </div>
+              <TextFormField name="tagsText" label="Tags (separadas por coma)" />
+            </div>
+          </CollapsibleSection>
+        </form>
+      </Form>
     </FormModal>
   )
 }

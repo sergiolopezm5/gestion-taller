@@ -1,4 +1,10 @@
-import { HttpException, HttpStatus, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { DisplayScreenTheme } from '@prisma/client';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -27,7 +33,9 @@ function hashToken(token: string) {
  * solo se muestra al crearlo/regenerarlo; en base de datos se guarda su hash.
  */
 /** Quita teléfono y notas de un elemento de la TV (la pantalla es pública, solo por token). */
-function withoutPrivateFields<T extends { customerPhone: unknown; notes: unknown }>(item: T) {
+function withoutPrivateFields<
+  T extends { customerPhone: unknown; notes: unknown },
+>(item: T) {
   const { customerPhone, notes, ...rest } = item;
   void customerPhone;
   void notes;
@@ -38,8 +46,13 @@ function withoutPrivateFields<T extends { customerPhone: unknown; notes: unknown
  * Logo que la TV debe pintar: el subido (por la ruta de la propia TV, que no expone la clave del
  * taller) o, sin logo subido, la antigua `companyLogoUrl` solo si es `https:` (D-254, SEC-10).
  */
-function logoUrlFor(token: string, logoVersion: number | undefined, legacyUrl: string | null | undefined) {
-  if (logoVersion !== undefined) return `/api/display/${encodeURIComponent(token)}/logo.png?v=${logoVersion}`;
+function logoUrlFor(
+  token: string,
+  logoVersion: number | undefined,
+  legacyUrl: string | null | undefined,
+) {
+  if (logoVersion !== undefined)
+    return `/api/display/${encodeURIComponent(token)}/logo.png?v=${logoVersion}`;
   if (!legacyUrl) return null;
   try {
     return new URL(legacyUrl).protocol === 'https:' ? legacyUrl : null;
@@ -61,7 +74,10 @@ export class DisplayScreensService {
   list(tenantId: string) {
     return this.prisma.displayScreen.findMany({
       where: TenantPrisma.where(tenantId),
-      orderBy: [{ revokedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }],
+      orderBy: [
+        { revokedAt: { sort: 'asc', nulls: 'first' } },
+        { createdAt: 'asc' },
+      ],
       select: SCREEN_SELECT,
     });
   }
@@ -84,19 +100,34 @@ export class DisplayScreensService {
     const token = randomBytes(24).toString('base64url');
     const screen = await this.prisma.displayScreen.update({
       where: { id },
-      data: { tokenHash: hashToken(token), tokenPreview: token.slice(-4), revokedAt: null, lastSeenAt: null },
+      data: {
+        tokenHash: hashToken(token),
+        tokenPreview: token.slice(-4),
+        revokedAt: null,
+        lastSeenAt: null,
+      },
       select: SCREEN_SELECT,
     });
     return { ...screen, token };
   }
 
   /** Nombre, tema y tamaño en pulgadas de una pantalla. */
-  async update(tenantId: string, id: string, dto: { name?: string; theme?: DisplayScreenTheme; sizeInches?: number | null }) {
+  async update(
+    tenantId: string,
+    id: string,
+    dto: {
+      name?: string;
+      theme?: DisplayScreenTheme;
+      sizeInches?: number | null;
+    },
+  ) {
     await this.requireScreen(tenantId, id);
     return this.prisma.displayScreen.update({
       where: { id },
       data: {
-        ...(dto.name !== undefined ? { name: dto.name.trim() || 'TV del taller' } : {}),
+        ...(dto.name !== undefined
+          ? { name: dto.name.trim() || 'TV del taller' }
+          : {}),
         ...(dto.theme ? { theme: dto.theme } : {}),
         ...(dto.sizeInches !== undefined ? { sizeInches: dto.sizeInches } : {}),
       },
@@ -106,7 +137,10 @@ export class DisplayScreensService {
 
   async revoke(tenantId: string, id: string) {
     await this.requireScreen(tenantId, id);
-    await this.prisma.displayScreen.update({ where: { id }, data: { revokedAt: new Date() } });
+    await this.prisma.displayScreen.update({
+      where: { id },
+      data: { revokedAt: new Date() },
+    });
     return { success: true };
   }
 
@@ -115,8 +149,14 @@ export class DisplayScreensService {
     const screen = await this.authenticate(token);
 
     const now = new Date();
-    if (!screen.lastSeenAt || now.getTime() - screen.lastSeenAt.getTime() > 60_000) {
-      await this.prisma.displayScreen.update({ where: { id: screen.id }, data: { lastSeenAt: now } });
+    if (
+      !screen.lastSeenAt ||
+      now.getTime() - screen.lastSeenAt.getTime() > 60_000
+    ) {
+      await this.prisma.displayScreen.update({
+        where: { id: screen.id },
+        data: { lastSeenAt: now },
+      });
     }
 
     const settings = await this.prisma.tenantSettings.findUnique({
@@ -142,10 +182,18 @@ export class DisplayScreensService {
 
     return {
       serverVersion: SERVER_VERSION,
-      screen: { name: screen.name, theme: screen.theme, sizeInches: screen.sizeInches },
+      screen: {
+        name: screen.name,
+        theme: screen.theme,
+        sizeInches: screen.sizeInches,
+      },
       shop: {
         name: settings?.companyName ?? null,
-        logoUrl: logoUrlFor(token, branding?.logoVersion, settings?.companyLogoUrl),
+        logoUrl: logoUrlFor(
+          token,
+          branding?.logoVersion,
+          settings?.companyLogoUrl,
+        ),
         brandColor: settings?.brandColor ?? null,
       },
       rotationSeconds: settings?.tvRotationSeconds ?? 15,
@@ -177,19 +225,27 @@ export class DisplayScreensService {
   /** Limitador por token y comprobación de que la pantalla existe y no está revocada. */
   private async authenticate(token: string) {
     this.rateLimit(token);
-    const screen = await this.prisma.displayScreen.findUnique({ where: { tokenHash: hashToken(token) } });
-    if (!screen || screen.revokedAt) throw new UnauthorizedException('Pantalla no autorizada o revocada');
+    const screen = await this.prisma.displayScreen.findUnique({
+      where: { tokenHash: hashToken(token) },
+    });
+    if (!screen || screen.revokedAt)
+      throw new UnauthorizedException('Pantalla no autorizada o revocada');
     return screen;
   }
 
   private rateLimit(token: string) {
     if (!this.limiter.check(hashToken(token)).ok) {
-      throw new HttpException('Demasiadas peticiones', HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        'Demasiadas peticiones',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
   }
 
   private async requireScreen(tenantId: string, id: string) {
-    const screen = await this.prisma.displayScreen.findFirst({ where: TenantPrisma.where(tenantId, { id }) });
+    const screen = await this.prisma.displayScreen.findFirst({
+      where: TenantPrisma.where(tenantId, { id }),
+    });
     if (!screen) throw new NotFoundException('Pantalla no encontrada');
     return screen;
   }

@@ -11,6 +11,8 @@ export function WorkOrderTabToolbar({
   action,
   onAction,
   actionLabel,
+  showSearch = true,
+  footer,
 }: {
   search: string
   onSearchChange: (value: string) => void
@@ -18,6 +20,10 @@ export function WorkOrderTabToolbar({
   action?: ReactNode
   onAction?: () => void
   actionLabel?: string
+  /** `false` oculta el buscador (p. ej. con un solo servicio). */
+  showSearch?: boolean
+  /** Segunda línea de la barra (p. ej. los totales de la OT). */
+  footer?: ReactNode
 }) {
   const readOnly = useWorkOrderReadOnly()
   const resolvedAction = readOnly
@@ -32,19 +38,29 @@ export function WorkOrderTabToolbar({
     ) : null)
 
   return (
-    <div className="rounded-xl border bg-white p-3 shadow-sm md:rounded-2xl">
-      <div className="flex items-center gap-2 md:gap-3">
-        <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder={placeholder}
-            className="h-11 pl-9 lg:h-[30px]"
-          />
+    <div className="rounded-xl border bg-card p-3 shadow-sm md:rounded-2xl">
+      {showSearch || resolvedAction ? (
+        <div className="flex items-center justify-between gap-2 md:gap-3">
+          {showSearch ? (
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(event) => onSearchChange(event.target.value)}
+                placeholder={placeholder}
+                className="h-11 pl-9 lg:h-[30px]"
+              />
+            </div>
+          ) : (
+            // Sin buscador se reserva su hueco para que la acción quede a la derecha, en su sitio.
+            <div className="min-w-0 flex-1" />
+          )}
+          {resolvedAction}
         </div>
-        {resolvedAction}
-      </div>
+      ) : null}
+      {footer ? (
+        <div className={showSearch || resolvedAction ? "mt-2 border-t pt-2" : undefined}>{footer}</div>
+      ) : null}
     </div>
   )
 }

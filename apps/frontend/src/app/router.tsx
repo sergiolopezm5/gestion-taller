@@ -1,11 +1,10 @@
-import { lazy, Suspense, useEffect, type ReactElement } from "react";
+import { lazy, Suspense } from "react";
 import {
   Navigate,
   RouterProvider,
   createBrowserRouter,
-  useLocation,
 } from "react-router-dom";
-import { afterLoginTarget, rememberAfterLogin } from "@/features/auth/lib/after-login";
+import { PublicOnly, RequireAuth, RequireRole } from "@/app/route-guards";
 import { PrivateLayout } from "@/app/layouts/private-layout";
 import { PublicLayout } from "@/app/layouts/public-layout";
 import { RouteErrorPage } from "@/app/route-error-page";
@@ -58,8 +57,6 @@ import { SupplierGoodsReceiptDetailPage } from "@/features/suppliers/pages/suppl
 import { SupplierInvoiceDetailPage } from "@/features/suppliers/pages/supplier-invoice-detail-page";
 import { AccountAppPage } from "@/features/account/pages/account-app-page";
 import { TimeTrackingPage } from "@/features/timeEntries/pages/time-tracking-page";
-import { useAuth } from "@/features/auth/model/auth-store";
-import type { UserRole } from "@/features/auth/model/types";
 import {
   canAccessSchedule,
   canAccessSettings,
@@ -69,72 +66,9 @@ import {
   isOperativeRole,
   isSuperAdmin,
 } from "@/features/auth/lib/permissions";
-import { LoadingState } from "@/shared/ui/states";
 
 // La TV va aparte (sus fuentes y estilos no entran en la app).
 const TvPage = lazy(() => import("@/features/tv/pages/tv-page").then((module) => ({ default: module.TvPage })));
-
-/** Manda al login guardando la ruta pedida para volver tras entrar (§7.4). */
-function RedirectToLogin() {
-  const location = useLocation();
-  const requested = `${location.pathname}${location.search}`;
-  useEffect(() => {
-    rememberAfterLogin(requested);
-  }, [requested]);
-  return <Navigate to="/login" replace />;
-}
-
-function RequireAuth({ children }: { children: ReactElement }) {
-  const { token, isAuthenticated, isChecking } = useAuth();
-
-  if (!token) {
-    return <RedirectToLogin />;
-  }
-
-  if (isChecking) {
-    return <LoadingState label="Checking session..." />;
-  }
-
-  if (!isAuthenticated) {
-    return <RedirectToLogin />;
-  }
-
-  return children;
-}
-
-function PublicOnly({ children }: { children: ReactElement }) {
-  const { isAuthenticated } = useAuth();
-
-  if (isAuthenticated) {
-    return <Navigate to={afterLoginTarget()} replace />;
-  }
-
-  return children;
-}
-
-function RequireRole({
-  children,
-  allowed,
-}: {
-  children: ReactElement;
-  allowed: (role: UserRole) => boolean;
-}) {
-  const { token, user, isChecking } = useAuth();
-
-  if (!token) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (isChecking) {
-    return <LoadingState label="Checking permissions..." />;
-  }
-
-  if (!user || !allowed(user.role)) {
-    return <Navigate to="/dashboard" replace />;
-  }
-
-  return children;
-}
 
 const router = createBrowserRouter([
   {

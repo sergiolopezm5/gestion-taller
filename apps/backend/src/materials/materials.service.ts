@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { toDecimal } from '../common/utils/decimal.util';
 import {
@@ -70,10 +75,7 @@ export class MaterialsService {
         {
           ...current,
           ...dto,
-          sku:
-            dto.sku !== undefined
-              ? dto.sku
-              : current.sku ?? undefined,
+          sku: dto.sku !== undefined ? dto.sku : (current.sku ?? undefined),
         } as any,
         tx,
       );
@@ -117,12 +119,18 @@ export class MaterialsService {
     );
 
     return {
-      sku: await this.generateSku(tenantId, dto.brand, categoryName, subcategoryName, {
-        type: dto.type,
-        tireWidth: dto.tireWidth,
-        tireProfile: dto.tireProfile,
-        tireRim: dto.tireRim,
-      }),
+      sku: await this.generateSku(
+        tenantId,
+        dto.brand,
+        categoryName,
+        subcategoryName,
+        {
+          type: dto.type,
+          tireWidth: dto.tireWidth,
+          tireProfile: dto.tireProfile,
+          tireRim: dto.tireRim,
+        },
+      ),
     };
   }
 
@@ -135,19 +143,30 @@ export class MaterialsService {
     this.validateTireFields(dto);
 
     const { categoryId, categoryName, subcategoryId, subcategoryName } =
-      await this.resolveSkuHierarchy(tenantId, dto.categoryId, dto.subcategoryId, tx);
+      await this.resolveSkuHierarchy(
+        tenantId,
+        dto.categoryId,
+        dto.subcategoryId,
+        tx,
+      );
 
     let sku = dto.sku?.trim().toUpperCase() || null;
     if (!sku) {
       if (!this.inventorySkuService) {
         sku = `MAT-${Date.now()}`;
       } else {
-        sku = await this.generateSku(tenantId, dto.brand, categoryName, subcategoryName, {
-          type: dto.type,
-          tireWidth: dto.tireWidth,
-          tireProfile: dto.tireProfile,
-          tireRim: dto.tireRim,
-        });
+        sku = await this.generateSku(
+          tenantId,
+          dto.brand,
+          categoryName,
+          subcategoryName,
+          {
+            type: dto.type,
+            tireWidth: dto.tireWidth,
+            tireProfile: dto.tireProfile,
+            tireRim: dto.tireRim,
+          },
+        );
       }
     }
 
@@ -209,7 +228,9 @@ export class MaterialsService {
     let categoryId = categoryIdInput?.trim() || null;
     if (subcategory) {
       if (categoryId && subcategory.categoryId !== categoryId) {
-        throw new BadRequestException('subcategory.categoryId must match categoryId');
+        throw new BadRequestException(
+          'subcategory.categoryId must match categoryId',
+        );
       }
       categoryId = subcategory.categoryId;
     }
@@ -261,7 +282,10 @@ export class MaterialsService {
     assertPercentRange(dto.marginOverridePercent, 'marginOverridePercent');
     assertPercentRange(dto.taxOverridePercent, 'taxOverridePercent');
     assertPercentRange(dto.discountOverridePercent, 'discountOverridePercent');
-    assertNonNegativeAmount(dto.discountOverrideAmount, 'discountOverrideAmount');
+    assertNonNegativeAmount(
+      dto.discountOverrideAmount,
+      'discountOverrideAmount',
+    );
     assertNonNegativeAmount(dto.salePriceBase, 'salePriceBase');
     assertNonNegativeAmount(dto.minStockOverride, 'minStockOverride');
     assertXorValues(

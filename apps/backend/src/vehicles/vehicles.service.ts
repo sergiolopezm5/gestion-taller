@@ -99,25 +99,17 @@ export class VehiclesService {
         ...(dto.plate !== undefined
           ? { plate: dto.plate.toUpperCase().trim() }
           : {}),
-        ...(dto.brand !== undefined
-          ? { brand: dto.brand.trim() || null }
-          : {}),
-        ...(dto.model !== undefined
-          ? { model: dto.model.trim() || null }
-          : {}),
+        ...(dto.brand !== undefined ? { brand: dto.brand.trim() || null } : {}),
+        ...(dto.model !== undefined ? { model: dto.model.trim() || null } : {}),
         ...(dto.vin !== undefined ? { vin: dto.vin.trim() || null } : {}),
         ...(dto.year !== undefined ? { year: dto.year } : {}),
-        ...(dto.color !== undefined
-          ? { color: dto.color.trim() || null }
-          : {}),
+        ...(dto.color !== undefined ? { color: dto.color.trim() || null } : {}),
         ...(dto.fuelType !== undefined ? { fuelType: dto.fuelType } : {}),
         ...(dto.engineCc !== undefined ? { engineCc: dto.engineCc } : {}),
         ...(dto.engineType !== undefined
           ? { engineType: dto.engineType.trim() || null }
           : {}),
-        ...(dto.notes !== undefined
-          ? { notes: dto.notes.trim() || null }
-          : {}),
+        ...(dto.notes !== undefined ? { notes: dto.notes.trim() || null } : {}),
         ...(dto.itvExpiryDate !== undefined
           ? {
               itvExpiryDate: dto.itvExpiryDate
@@ -148,28 +140,37 @@ export class VehiclesService {
     });
   }
 
-  async lookupPlate(tenantId: string, plate: string): Promise<PlateData | null> {
+  async lookupPlate(
+    tenantId: string,
+    plate: string,
+  ): Promise<PlateData | null> {
     const settings = await this.prisma.tenantSettings.findUnique({
       where: { tenantId },
       select: { plateLookupAllowed: true, plateLookupEnabled: true },
     });
 
-    if (!settings?.plateLookupAllowed || !settings?.plateLookupEnabled) return null;
+    if (!settings?.plateLookupAllowed || !settings?.plateLookupEnabled)
+      return null;
 
     const provider = process.env.PLATE_LOOKUP_PROVIDER;
     const apiKey = process.env.PLATE_LOOKUP_API_KEY;
     if (!provider || !apiKey) return null;
 
     try {
-      if (provider === 'openapi') return await this.lookupViaOpenApi(plate, apiKey);
-      if (provider === 'rapidapi') return await this.lookupViaRapidApi(plate, apiKey);
+      if (provider === 'openapi')
+        return await this.lookupViaOpenApi(plate, apiKey);
+      if (provider === 'rapidapi')
+        return await this.lookupViaRapidApi(plate, apiKey);
     } catch {
       return null;
     }
     return null;
   }
 
-  private async lookupViaOpenApi(plate: string, apiKey: string): Promise<PlateData | null> {
+  private async lookupViaOpenApi(
+    plate: string,
+    apiKey: string,
+  ): Promise<PlateData | null> {
     const res = await fetch(`https://automotive.openapi.com/ES-car/${plate}`, {
       headers: { 'X-API-Key': apiKey },
       signal: AbortSignal.timeout(5000),
@@ -179,16 +180,22 @@ export class VehiclesService {
     return this.normalizeOpenApi(data);
   }
 
-  private async lookupViaRapidApi(plate: string, apiKey: string): Promise<PlateData | null> {
+  private async lookupViaRapidApi(
+    plate: string,
+    apiKey: string,
+  ): Promise<PlateData | null> {
     const host = 'matriculas-espana1.p.rapidapi.com';
-    const res = await fetch(`https://${host}/es?plate=${encodeURIComponent(plate)}`, {
-      headers: {
-        'x-rapidapi-key': apiKey,
-        'x-rapidapi-host': host,
-        'Content-Type': 'application/json',
+    const res = await fetch(
+      `https://${host}/es?plate=${encodeURIComponent(plate)}`,
+      {
+        headers: {
+          'x-rapidapi-key': apiKey,
+          'x-rapidapi-host': host,
+          'Content-Type': 'application/json',
+        },
+        signal: AbortSignal.timeout(8000),
       },
-      signal: AbortSignal.timeout(8000),
-    });
+    );
     if (!res.ok) return null;
     const data = await res.json();
     // API returns an array; take first element
@@ -223,7 +230,9 @@ export class VehiclesService {
       brand: data.MARCA ?? data.marca,
       model: data.MODELO ?? data.modelo,
       year,
-      fuelType: this.mapFuelType(data.COMBUSTIBLE ?? data.combustible ?? data.INYECCION),
+      fuelType: this.mapFuelType(
+        data.COMBUSTIBLE ?? data.combustible ?? data.INYECCION,
+      ),
       color: data.COLOR ?? data.color,
       vin: data.VIN ?? data.bastidor,
       engineCc: data.CILINDRADA ? Number(data.CILINDRADA) : undefined,
@@ -236,9 +245,11 @@ export class VehiclesService {
     const s = raw.toUpperCase();
     if (s.includes('DIESEL') || s.includes('DIÉSEL')) return 'DIESEL';
     if (s.includes('ELEC')) return 'ELECTRIC';
-    if (s.includes('HIBRIDO') || s.includes('HÍBRIDO') || s.includes('HYBRID')) return 'HYBRID';
+    if (s.includes('HIBRIDO') || s.includes('HÍBRIDO') || s.includes('HYBRID'))
+      return 'HYBRID';
     if (s.includes('GLP') || s.includes('GAS')) return 'LPG';
-    if (s.includes('GASOL') || s.includes('BENCIN') || s.includes('PETROL')) return 'GASOLINE';
+    if (s.includes('GASOL') || s.includes('BENCIN') || s.includes('PETROL'))
+      return 'GASOLINE';
     return 'OTHER';
   }
 

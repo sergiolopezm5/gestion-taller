@@ -1,15 +1,40 @@
-import { useEffect, useState } from 'react'
-import { Car, ClipboardPen, FileText, User } from 'lucide-react'
+import { useEffect } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm, useWatch } from 'react-hook-form'
+import { Car, ClipboardPen, FileSignature, FileText, StickyNote, User } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import {
+  Form,
+  FormCharCount,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form'
+import { Textarea } from '@/components/ui/textarea'
 import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
-import { WorkOrderAssignmentDialogs } from '@/features/workOrders/components/work-order-assignment-dialogs'
 import { WorkOrderCustomerPicker } from '@/features/workOrders/components/work-order-entity-pickers'
-import { useWorkOrderAssignment } from '@/features/workOrders/hooks/use-work-order-assignment'
+import { useWorkOrderAssignmentContext } from '@/features/workOrders/hooks/work-order-assignment-context'
 import { parseOptionalInteger } from '@/features/workOrders/lib/parse-optional-integer'
 import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
+import { getWorkOrderPresence } from '@/features/workOrders/lib/work-order-display'
+import { formatMissingInfo, getWorkOrderMissingInfo } from '@/features/workOrders/lib/work-order-missing-info'
+import { WORK_ORDER_LIMITS } from '@/features/workOrders/model/limits'
+import {
+  workOrderInfoSchema,
+  type WorkOrderInfoValues,
+} from '@/features/workOrders/model/work-order-inline-schemas'
+import { WORK_ORDER_PRIORITY_LABELS, WORK_ORDER_STATUS_LABELS } from '@/features/workOrders/model/status'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
 import { formatDate } from '@/shared/lib/format'
+import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { CollapsibleSection } from '@/shared/ui/collapsible-section'
+
+const PANEL_ID = 'work-order-info-panel'
 
 export function PanelField({ label, value }: { label: string; value: string }) {
   return (
@@ -28,29 +53,26 @@ function formatConsentSignedAt(value?: string | null) {
   })
 }
 
+/** Contenido de la sección «Consentimiento» del panel: aviso o firma registrada. */
 export function WorkOrderConsentPanelBlock({ order }: { order: WorkOrderDetail }) {
   const consent = order.consent
 
   if (!consent) {
     return (
-      <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
-        <span className="text-xs font-semibold uppercase tracking-wide text-amber-800">Consentimiento</span>
-        <p className="text-sm font-medium text-amber-900">Pendiente de firma</p>
-        <p className="text-xs text-amber-800/80">
-          La captura de firma está disponible en la cabecera de la OT mientras siga pendiente.
+      <div className="space-y-1 rounded-lg border border-warning/30 bg-warning/10 p-3">
+        <p className="text-sm font-medium text-foreground">Pendiente de firma</p>
+        <p className="text-xs text-muted-foreground">
+          La firma se recoge desde la tarjeta «Consentimiento pendiente», bajo la cabecera de la OT.
         </p>
       </div>
     )
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Consentimiento</span>
-        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
-          Firmado
-        </span>
-      </div>
+    <div className="space-y-3">
+      <span className="inline-flex rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
+        Firmado
+      </span>
 
       <div className="grid grid-cols-2 gap-3">
         <PanelField label="Firmante" value={consent.signerName ?? 'No indicado'} />
@@ -81,38 +103,16 @@ export function WorkOrderConsentPanelBlock({ order }: { order: WorkOrderDetail }
   )
 }
 
-function SectionCard({
-  icon,
-  title,
-  action,
-  children,
-}: {
-  icon: React.ReactNode
-  title: string
-  action?: React.ReactNode
-  children: React.ReactNode
-}) {
-  return (
-    <div className="space-y-3 rounded-xl border bg-background p-4">
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <div className="flex items-center gap-2">
-          {icon}
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</span>
-        </div>
-        {action}
-      </div>
-      {children}
-    </div>
-  )
-}
-
 /**
  * Editable general-info panel for a work order: customer/vehicle assignment,
  * km, fuel level and notes autosave on blur; consent block is read-only.
+ * Todas las secciones arrancan abiertas, se pueden plegar y su cabecera avisa de lo que falta
+ * (D-317, D-334).
  */
 export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
   const isReadOnly = useWorkOrderReadOnly()
-  const assignment = useWorkOrderAssignment(order)
+  const { alert } = useAppAlert()
+  const { assignment } = useWorkOrderAssignmentContext()
   const {
     customers,
     visibleVehicles,
@@ -132,223 +132,274 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
     setTemporaryVehicleModel,
     setQuickCreate,
     isSaving,
-    savePatch,
+    savePatchOrThrow,
     requestCustomerSelection,
     requestVehicleSelection,
     saveTemporaryCustomer,
     saveTemporaryVehicle,
   } = assignment
 
-  const [kmDraft, setKmDraft] = useState(order.km != null ? String(order.km) : '')
-  const [notesDraft, setNotesDraft] = useState(order.notes ?? '')
-  const [fuelDraft, setFuelDraft] = useState<number | null>(order.fuelLevel ?? null)
+  // Cada campo se guarda al salir de él (km, notas) o al elegirlo (combustible): un solo formulario sin botón.
+  const form = useForm<WorkOrderInfoValues>({
+    resolver: zodResolver(workOrderInfoSchema),
+    defaultValues: {
+      km: order.km != null ? String(order.km) : '',
+      fuelLevel: order.fuelLevel ?? null,
+      notes: order.notes ?? '',
+    },
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
+
+  // Si un dato cambia desde fuera (otro usuario, recarga), su campo lo sigue sin tocar los demás.
+  useEffect(() => {
+    form.resetField('km', { defaultValue: order.km != null ? String(order.km) : '' })
+  }, [form, order.km])
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setKmDraft(order.km != null ? String(order.km) : '')
-  }, [order.km])
+    form.resetField('notes', { defaultValue: order.notes ?? '' })
+  }, [form, order.notes])
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setNotesDraft(order.notes ?? '')
-  }, [order.notes])
+    form.resetField('fuelLevel', { defaultValue: order.fuelLevel ?? null })
+  }, [form, order.fuelLevel])
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setFuelDraft(order.fuelLevel ?? null)
-  }, [order.fuelLevel])
+  /** Guarda un dato; si el servidor lo rechaza, el error sale en su campo (o en un aviso si no tiene). */
+  async function savePatchField(payload: Parameters<typeof savePatchOrThrow>[0]) {
+    try {
+      await savePatchOrThrow(payload)
+    } catch (error) {
+      const banner = applyServerErrors(form, error)
+      if (banner) await alert({ tone: 'danger', title: 'No se pudo guardar el cambio', description: banner })
+      void focusFirstError(document.getElementById(PANEL_ID))
+    }
+  }
 
   async function handleKmBlur() {
-    const nextKm = parseOptionalInteger(kmDraft)
-    if (kmDraft.trim() && nextKm == null) return
-    if (nextKm === order.km) return
-    await savePatch({ km: nextKm })
+    // Un km no válido se queda marcado en su campo y no se guarda.
+    if (!(await form.trigger('km'))) return
+    const nextKm = parseOptionalInteger(form.getValues('km'))
+    if (nextKm === (order.km ?? null)) return
+    await savePatchField({ km: nextKm })
   }
 
   async function handleFuelChange(nextFuel: number | null) {
-    setFuelDraft(nextFuel)
+    form.setValue('fuelLevel', nextFuel, { shouldDirty: true })
     if (nextFuel === order.fuelLevel) return
-    await savePatch({ fuelLevel: nextFuel })
+    await savePatchField({ fuelLevel: nextFuel })
   }
 
   async function handleNotesBlur() {
-    const nextNotes = notesDraft.trim()
+    if (!(await form.trigger('notes'))) return
+    const nextNotes = form.getValues('notes').trim()
     const currentNotes = (order.notes ?? '').trim()
     if (nextNotes === currentNotes) return
-    await savePatch({ notes: nextNotes || null })
+    await savePatchField({ notes: nextNotes || null })
   }
 
   const savingIndicator = isSaving ? (
-    <span className="text-xs font-medium text-muted-foreground">Guardando…</span>
+    <span className="px-2 text-xs font-medium text-muted-foreground">Guardando…</span>
   ) : null
+  const missing = getWorkOrderMissingInfo(order)
+  const fuelLevel = useWatch({ control: form.control, name: 'fuelLevel' })
 
   return (
-    <div className="space-y-4">
-      <SectionCard
-        icon={<FileText className="h-3.5 w-3.5 text-muted-foreground" />}
-        title="Orden"
-        action={savingIndicator}
-      >
-        <div className="grid grid-cols-2 gap-3">
-          <PanelField label="OT" value={order.internalNumber} />
-          <PanelField label="Creada" value={formatDate(order.createdAt)} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <PanelField label="Estado" value={order.status} />
-          {order.priority ? <PanelField label="Prioridad" value={order.priority} /> : null}
-        </div>
-        <PanelField
-          label="Consentimiento"
-          value={
-            order.consent
-              ? `Firmado${formatConsentSignedAt(order.consent.signedAt) ? ` · ${formatConsentSignedAt(order.consent.signedAt)}` : ''}`
-              : 'Pendiente'
-          }
-        />
-      </SectionCard>
-
-      <SectionCard
-        icon={<User className="h-3.5 w-3.5 text-muted-foreground" />}
-        title="Cliente"
-      >
-        {customerLocked || isReadOnly ? (
-          <div className="space-y-2">
-            <div className="rounded-lg border bg-muted/10 px-3 py-2 text-sm font-medium text-foreground">
-              {order.customer?.name ??
-                order.customerContactName ??
-                order.customerContactPhone ??
-                'Sin asignar'}
-            </div>
-            {order.customer ? (
-              <div className="grid grid-cols-2 gap-3">
-                <PanelField label="Teléfono" value={order.customer.phone ?? '-'} />
-                <PanelField label="Email" value={order.customer.email ?? '-'} />
-              </div>
-            ) : null}
+    <Form {...form}>
+      <div id={PANEL_ID} className="space-y-3">
+        <CollapsibleSection icon={<FileText />} title="Orden" action={savingIndicator} defaultOpen>
+          <div className="grid grid-cols-2 gap-3">
+            <PanelField label="OT" value={order.internalNumber} />
+            <PanelField label="Creada" value={formatDate(order.createdAt)} />
           </div>
-        ) : (
-          <WorkOrderCustomerPicker
-            customers={customers}
-            customerId={order.customerId}
-            temporaryName={temporaryCustomerName}
-            temporaryPhone={temporaryCustomerPhone}
-            disabled={isSaving || customersLoading}
-            onSelectCustomer={requestCustomerSelection}
-            onTemporaryNameChange={setTemporaryCustomerName}
-            onTemporaryPhoneChange={setTemporaryCustomerPhone}
-            onTemporaryCommit={(name, phone) => { void saveTemporaryCustomer(name, phone) }}
-            onCreateNew={(search) => setQuickCreate({ mode: 'customer', initialValue: search })}
+          <div className="grid grid-cols-2 gap-3">
+            <PanelField label="Estado" value={WORK_ORDER_STATUS_LABELS[order.status]} />
+            {order.priority ? <PanelField label="Prioridad" value={WORK_ORDER_PRIORITY_LABELS[order.priority]} /> : null}
+          </div>
+          <PanelField label="Vehículo" value={getWorkOrderPresence(order)} />
+          <PanelField
+            label="Consentimiento"
+            value={
+              order.consent
+                ? `Firmado${formatConsentSignedAt(order.consent.signedAt) ? ` · ${formatConsentSignedAt(order.consent.signedAt)}` : ''}`
+                : 'Pendiente'
+            }
           />
-        )}
-      </SectionCard>
+        </CollapsibleSection>
 
-      <SectionCard
-        icon={<Car className="h-3.5 w-3.5 text-muted-foreground" />}
-        title="Vehículo"
-      >
-        {vehicleLocked || isReadOnly ? (
-          <div className="space-y-2">
-            <div className="rounded-lg border bg-muted/10 px-3 py-2 text-sm font-medium text-foreground">
-              {order.vehicle
-                ? `${order.vehicle.plate}${
-                    order.vehicle.brand || order.vehicle.model
-                      ? ` · ${[order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ')}`
-                      : ''
-                  }`
-                : order.vehiclePlateText || order.vehicleBrandText || order.vehicleModelText
-                  ? [
-                      order.vehiclePlateText,
-                      [order.vehicleBrandText, order.vehicleModelText].filter(Boolean).join(' '),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : 'Sin asignar'}
+        <CollapsibleSection
+          defaultOpen
+          icon={<User />}
+          title="Cliente"
+          warning={formatMissingInfo(missing.customer)}
+        >
+          {customerLocked || isReadOnly ? (
+            <div className="space-y-2">
+              <div className="rounded-lg border bg-muted/10 px-3 py-2 text-sm font-medium text-foreground">
+                {order.customer?.name ??
+                  order.customerContactName ??
+                  order.customerContactPhone ??
+                  'Sin asignar'}
+              </div>
+              {order.customer ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <PanelField label="Teléfono" value={order.customer.phone ?? '-'} />
+                  <PanelField label="Email" value={order.customer.email ?? '-'} />
+                </div>
+              ) : null}
             </div>
-            {order.vehicle?.vin ? <PanelField label="VIN" value={order.vehicle.vin} /> : null}
-          </div>
-        ) : (
-          <div>
-            <VehiclePicker
-              vehicles={visibleVehicles}
-              vehicleId={order.vehicleId}
-              temporaryPlate={temporaryVehiclePlate}
-              temporaryBrand={temporaryVehicleBrand}
-              temporaryModel={temporaryVehicleModel}
-              disabled={isSaving || vehiclesLoading}
-              createDisabled={!order.customerId}
-              onSelectVehicle={requestVehicleSelection}
-              onTemporaryPlateChange={setTemporaryVehiclePlate}
-              onTemporaryBrandChange={setTemporaryVehicleBrand}
-              onTemporaryModelChange={setTemporaryVehicleModel}
-              onTemporaryCommit={(value) => { void saveTemporaryVehicle(value) }}
-              onCreateNew={(search) => {
-                if (!order.customerId) return
-                setQuickCreate({ mode: 'vehicle', initialValue: search })
-              }}
+          ) : (
+            <WorkOrderCustomerPicker
+              customers={customers}
+              customerId={order.customerId}
+              temporaryName={temporaryCustomerName}
+              temporaryPhone={temporaryCustomerPhone}
+              disabled={isSaving || customersLoading}
+              onSelectCustomer={requestCustomerSelection}
+              onTemporaryNameChange={setTemporaryCustomerName}
+              onTemporaryPhoneChange={setTemporaryCustomerPhone}
+              onTemporaryCommit={(name, phone) => { void saveTemporaryCustomer(name, phone) }}
+              onCreateNew={(search) => setQuickCreate({ mode: 'customer', initialValue: search })}
             />
-            {!order.customerId ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Selecciona primero un cliente para crear un vehículo nuevo.
-              </p>
-            ) : null}
-          </div>
-        )}
-      </SectionCard>
+          )}
+        </CollapsibleSection>
 
-      <SectionCard
-        icon={<ClipboardPen className="h-3.5 w-3.5 text-muted-foreground" />}
-        title="Datos"
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label
-              htmlFor="info-panel-km"
-              className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
-            >
-              Kilómetros
-            </label>
-            <Input
-              id="info-panel-km"
-              type="number"
-              min={0}
-              value={kmDraft}
-              disabled={isReadOnly}
-              onChange={(event) => setKmDraft(event.target.value)}
-              onBlur={() => { void handleKmBlur() }}
-              placeholder="-"
+        <CollapsibleSection
+          defaultOpen
+          icon={<Car />}
+          title="Vehículo"
+          warning={formatMissingInfo(missing.vehicle)}
+        >
+          {vehicleLocked || isReadOnly ? (
+            <div className="space-y-2">
+              <div className="rounded-lg border bg-muted/10 px-3 py-2 text-sm font-medium text-foreground">
+                {order.vehicle
+                  ? `${order.vehicle.plate}${
+                      order.vehicle.brand || order.vehicle.model
+                        ? ` · ${[order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ')}`
+                        : ''
+                    }`
+                  : order.vehiclePlateText || order.vehicleBrandText || order.vehicleModelText
+                    ? [
+                        order.vehiclePlateText,
+                        [order.vehicleBrandText, order.vehicleModelText].filter(Boolean).join(' '),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : 'Sin asignar'}
+              </div>
+              {order.vehicle?.vin ? <PanelField label="VIN" value={order.vehicle.vin} /> : null}
+            </div>
+          ) : (
+            <div>
+              <VehiclePicker
+                vehicles={visibleVehicles}
+                vehicleId={order.vehicleId}
+                temporaryPlate={temporaryVehiclePlate}
+                temporaryBrand={temporaryVehicleBrand}
+                temporaryModel={temporaryVehicleModel}
+                disabled={isSaving || vehiclesLoading}
+                createDisabled={!order.customerId}
+                onSelectVehicle={requestVehicleSelection}
+                onTemporaryPlateChange={setTemporaryVehiclePlate}
+                onTemporaryBrandChange={setTemporaryVehicleBrand}
+                onTemporaryModelChange={setTemporaryVehicleModel}
+                onTemporaryCommit={(value) => { void saveTemporaryVehicle(value) }}
+                onCreateNew={(search) => {
+                  if (!order.customerId) return
+                  setQuickCreate({ mode: 'vehicle', initialValue: search })
+                }}
+              />
+              {!order.customerId ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Selecciona primero un cliente para crear un vehículo nuevo.
+                </p>
+              ) : null}
+            </div>
+          )}
+        </CollapsibleSection>
+
+        <CollapsibleSection
+          defaultOpen
+          icon={<ClipboardPen />}
+          title="Datos"
+          warning={formatMissingInfo(missing.data)}
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormField
+              name="km"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Kilómetros
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      type="number"
+                      min={0}
+                      disabled={isReadOnly}
+                      onBlur={() => {
+                        field.onBlur()
+                        void handleKmBlur()
+                      }}
+                      placeholder="-"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
+            <div className="space-y-1">
+              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Nivel combustible
+              </span>
+              <FuelLevelSelector
+                value={fuelLevel}
+                onChange={(value) => { void handleFuelChange(value) }}
+                disabled={isSaving || isReadOnly}
+                className="pt-1"
+              />
+            </div>
           </div>
-          <div className="space-y-1">
-            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Nivel combustible
-            </span>
-            <FuelLevelSelector
-              value={fuelDraft}
-              onChange={(value) => { void handleFuelChange(value) }}
-              disabled={isSaving || isReadOnly}
-              className="pt-1"
-            />
-          </div>
-        </div>
-      </SectionCard>
+        </CollapsibleSection>
 
-      <SectionCard
-        icon={<ClipboardPen className="h-3.5 w-3.5 text-muted-foreground" />}
-        title="Notas"
-      >
-        <textarea
-          value={notesDraft}
-          disabled={isReadOnly}
-          onChange={(event) => setNotesDraft(event.target.value)}
-          onBlur={() => { void handleNotesBlur() }}
-          placeholder="Añadir notas de recepción..."
-          className="min-h-[88px] w-full resize-none rounded-md border bg-background px-3 py-2 text-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-        />
-      </SectionCard>
+        <CollapsibleSection icon={<StickyNote />} title="Notas" defaultOpen>
+          <FormField
+            name="notes"
+            render={({ field }) => (
+              <FormItem>
+                <FormControl>
+                  <Textarea
+                    {...field}
+                    aria-label="Notas de la orden"
+                    disabled={isReadOnly}
+                    maxLength={WORK_ORDER_LIMITS.notes}
+                    onBlur={() => {
+                      field.onBlur()
+                      void handleNotesBlur()
+                    }}
+                    placeholder="Añadir notas de recepción..."
+                    className="min-h-[88px] resize-none"
+                  />
+                </FormControl>
+                <div className="flex items-start gap-2 empty:hidden">
+                  <FormMessage className="min-w-0 flex-1" />
+                  <FormCharCount max={WORK_ORDER_LIMITS.notes} className="ml-auto" />
+                </div>
+              </FormItem>
+            )}
+          />
+        </CollapsibleSection>
 
-      <WorkOrderConsentPanelBlock order={order} />
-
-      {!isReadOnly ? <WorkOrderAssignmentDialogs order={order} assignment={assignment} /> : null}
-    </div>
+        <CollapsibleSection
+          defaultOpen
+          icon={<FileSignature />}
+          title="Consentimiento"
+          warning={formatMissingInfo(missing.consent)}
+        >
+          <WorkOrderConsentPanelBlock order={order} />
+        </CollapsibleSection>
+      </div>
+    </Form>
   )
 }

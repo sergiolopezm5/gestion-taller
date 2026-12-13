@@ -24,7 +24,9 @@ export class SupplierReturnsService {
       include: {
         supplier: true,
         workOrder: { select: { id: true, status: true } },
-        vehicle: { select: { id: true, plate: true, brand: true, model: true } },
+        vehicle: {
+          select: { id: true, plate: true, brand: true, model: true },
+        },
         lines: {
           include: {
             material: true,
@@ -98,7 +100,9 @@ export class SupplierReturnsService {
 
         const goodsReceiptLine = line.goodsReceiptLineId
           ? await tx.goodsReceiptLine.findFirst({
-              where: TenantPrisma.where(tenantId, { id: line.goodsReceiptLineId }),
+              where: TenantPrisma.where(tenantId, {
+                id: line.goodsReceiptLineId,
+              }),
             })
           : null;
         if (line.goodsReceiptLineId && !goodsReceiptLine) {
@@ -107,7 +111,9 @@ export class SupplierReturnsService {
 
         const supplierInvoiceLine = line.supplierInvoiceLineId
           ? await tx.supplierInvoiceLine.findFirst({
-              where: TenantPrisma.where(tenantId, { id: line.supplierInvoiceLineId }),
+              where: TenantPrisma.where(tenantId, {
+                id: line.supplierInvoiceLineId,
+              }),
             })
           : null;
         if (line.supplierInvoiceLineId && !supplierInvoiceLine) {
@@ -182,25 +188,39 @@ export class SupplierReturnsService {
         tx,
         tenantId,
         dto.supplierId ?? current.supplierId,
-        dto.workOrderId === undefined ? current.workOrderId || undefined : dto.workOrderId || undefined,
-        dto.vehicleId === undefined ? current.vehicleId || undefined : dto.vehicleId || undefined,
+        dto.workOrderId === undefined
+          ? current.workOrderId || undefined
+          : dto.workOrderId || undefined,
+        dto.vehicleId === undefined
+          ? current.vehicleId || undefined
+          : dto.vehicleId || undefined,
       );
 
       await tx.supplierReturn.update({
         where: { id },
         data: {
-          ...(dto.supplierId !== undefined ? { supplierId: dto.supplierId } : {}),
-          ...(dto.workOrderId !== undefined ? { workOrderId: dto.workOrderId?.trim() || null } : {}),
-          ...(dto.vehicleId !== undefined ? { vehicleId: dto.vehicleId?.trim() || null } : {}),
+          ...(dto.supplierId !== undefined
+            ? { supplierId: dto.supplierId }
+            : {}),
+          ...(dto.workOrderId !== undefined
+            ? { workOrderId: dto.workOrderId?.trim() || null }
+            : {}),
+          ...(dto.vehicleId !== undefined
+            ? { vehicleId: dto.vehicleId?.trim() || null }
+            : {}),
           ...(dto.supplierReturnNumber !== undefined
             ? { supplierReturnNumber: dto.supplierReturnNumber?.trim() || null }
             : {}),
-          ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
+          ...(dto.notes !== undefined
+            ? { notes: dto.notes?.trim() || null }
+            : {}),
         },
       });
 
       if (dto.lines) {
-        const hasMovement = current.lines.some((line) => Boolean(line.inventoryMovementId));
+        const hasMovement = current.lines.some((line) =>
+          Boolean(line.inventoryMovementId),
+        );
         if (hasMovement) {
           throw new BadRequestException(
             'Cannot replace lines after stock movements have been generated',
@@ -216,7 +236,9 @@ export class SupplierReturnsService {
           }
           const goodsReceiptLine = line.goodsReceiptLineId
             ? await tx.goodsReceiptLine.findFirst({
-                where: TenantPrisma.where(tenantId, { id: line.goodsReceiptLineId }),
+                where: TenantPrisma.where(tenantId, {
+                  id: line.goodsReceiptLineId,
+                }),
               })
             : null;
           if (line.goodsReceiptLineId && !goodsReceiptLine) {
@@ -224,7 +246,9 @@ export class SupplierReturnsService {
           }
           const supplierInvoiceLine = line.supplierInvoiceLineId
             ? await tx.supplierInvoiceLine.findFirst({
-                where: TenantPrisma.where(tenantId, { id: line.supplierInvoiceLineId }),
+                where: TenantPrisma.where(tenantId, {
+                  id: line.supplierInvoiceLineId,
+                }),
               })
             : null;
           if (line.supplierInvoiceLineId && !supplierInvoiceLine) {
@@ -305,7 +329,9 @@ export class SupplierReturnsService {
       });
       if (!record) throw new NotFoundException('Supplier return not found');
       if (record.status !== 'DRAFT') {
-        throw new BadRequestException('Solo se pueden eliminar devoluciones en borrador');
+        throw new BadRequestException(
+          'Solo se pueden eliminar devoluciones en borrador',
+        );
       }
       if (record.lines.some((line) => Boolean(line.inventoryMovementId))) {
         throw new BadRequestException(

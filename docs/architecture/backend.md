@@ -21,7 +21,7 @@ Plantilla de controlador:
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 export class RecursoController {
   @Post() @Roles('ADMIN')
-  create(@TenantId() tenantId: string, @Body(new ValidationPipe({ transform: true, whitelist: true })) dto: CreateRecursoDto) {
+  create(@TenantId() tenantId: string, @Body(createValidationPipe()) dto: CreateRecursoDto) {
     return this.service.create(tenantId, dto);
   }
 }
@@ -31,11 +31,14 @@ export class RecursoController {
 
 - **Tenant**: ver invariantes en `security.md`. Patrón: `findFirst({ where: { id, tenantId } })` → 404 si no existe → `update({ where: { id } })`.
 - **Roles**: `SUPERADMIN ADMIN RECEPTIONIST ADMINISTRATION MECHANIC`; SUPERADMIN implica ADMIN. Listas compartidas tipo `READ_ROLES`/`PLANNER_ROLES` se declaran como `const X: Role[]` (el generador las expande).
+- **Validación** (T-0058, ADR 0009, D-373): siempre `createValidationPipe()` (`common/pipes/validation.pipe.ts`), nunca `new ValidationPipe(...)`. Mismas opciones (`transform`, `whitelist`) y un 400 con `message: string[]` (los textos de class-validator, por compatibilidad) más `errors: [{ field: 'slots.0.label', constraint: 'maxLength', message: 'Máximo 200 caracteres' }]`: ruta con puntos y mensaje en español, corto y sin nombre de campo, que el front pinta bajo el campo. Un `message` propio del decorador solo se usa si no nombra la propiedad. Todo `@MaxLength` del DTO tiene su gemelo en el esquema zod del formulario. Hoy es por controller; T-0047 lo hará global.
 - **Errores**: excepciones HTTP de Nest (`NotFoundException`, `BadRequestException`, `ConflictException`, `ForbiddenException`) con mensaje en **español** legible por el usuario. Nunca `throw new Error`.
 - **Transacciones**: `prisma.$transaction(async (tx) => …)` para todo flujo multi-tabla (stock, documentos, numeración). Toda la cadena recibe `tx`.
 - **Decimales**: `Decimal` de Prisma; conversión con `common/utils/decimal.util.ts` (no redefinir `toDecimal`). Importes viajan como `string` en JSON.
 - **Fechas/zona**: `common/time/zoned-time.ts` (zona del tenant en `TenantSettings.timeZone`).
 - **OT abierta** (destino de fichajes, mano de obra y material del asistente): `invoicedAt` nulo y `status` distinto de `CANCELLED`; `DONE` y `DELIVERED` se admiten con aviso. Definida una sola vez en `work-orders/lib/work-order-status.ts` (`OPEN_WORK_ORDER_WHERE`, `isOpenWorkOrder`, `openWorkOrderWarning`); el bloqueo real de edición sigue siendo `invoicedAt` (`assertWorkOrderEditable`). Tablero, jornada, organizador y dashboard usan sus propios filtros de vista, que no son este criterio.
+- **OT facturada** (`invoicedAt` no nulo): bloqueo total (T-0051, D-327 a D-331). Queda bloqueado: inspecciones (9 métodos), `stopEntry`, estantería (`release`, `updateAssignment`, `addPickupNote`), vinculación de solicitudes de compra (`assertWorkOrderLinkable` en create y update, solo si el `workOrderId` es nuevo o cambia), `startSlot` y `autoPlace` (`assertWorkOrderPlannable`). Vías de limpieza permitidas: `autoStopRunning` y pausar, terminar, quitar o desplanificar visitas.
+- `invoice()` hace todo en una sola transacción: cierra fichajes abiertos, recalcula, libera estantería, cierra visitas (`work-slots/close-work-order-slots.ts`), asigna el número y marca `invoicedAt` con `updateMany` y `invoicedAt: null`. Si no actualiza exactamente una fila, 409 y se deshace todo, incluido el número.
 - **Numeración**: `DocumentSequence` vía el servicio de procurement, dentro de la transacción.
 - **Subidas de ficheros**: `SafeFileInterceptor` (`common/http/safe-file-interceptor.ts`), nunca `FileInterceptor` directo. Traduce los errores de multer por `code` (400/413). Con multer ≥ 2.1, Nest 10 los traduce por texto y algunos acaban en 500 (D-299).
 - **Dependencias**: overrides de seguridad en `apps/backend/pnpm-workspace.yaml` (D-299). Al subir a Nest 11 / express 5, quitarlos si `pnpm audit --prod` sigue limpio.

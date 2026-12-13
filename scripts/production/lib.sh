@@ -177,7 +177,7 @@ check_proxy_settings() {
     die "TALLER_ACME_CA must be an https:// ACME directory URL, got: $TALLER_ACME_CA"
   fi
   if [[ "$mode" == "external" && "${TALLER_TRUSTED_PROXIES:-private_ranges}" == "private_ranges" ]]; then
-    log "WARNING: TALLER_TLS_MODE=external trusts X-Forwarded-* from every private network (private_ranges). Set TALLER_TRUSTED_PROXIES to the IP of the customer's TLS proxy."
+    log "WARNING: TALLER_TLS_MODE=external trusts X-Forwarded-* from every private network (private_ranges): any LAN device can spoof X-Forwarded-For and dodge the per-IP login limit (the per-account limit still applies). Set TALLER_TRUSTED_PROXIES to the IP of the customer's TLS proxy."
   fi
   if [[ "$mode" == "auto" ]]; then
     # Let's Encrypt no emite certificados para IP en este flujo: hace falta un nombre de dominio.

@@ -75,42 +75,42 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 ## Features (`src/features/<f>/`)
 
 - **account** (6 ficheros, 546 líneas) · pages: account-app-page · api: 0 fns → — · components: 2
-- **agenda** (4 ficheros, 347 líneas) · pages: — · api: 5 fns → /agenda · components: 1
-- **appointments** (7 ficheros, 1207 líneas) · pages: — · api: 7 fns → /appointments · components: 4
-- **assistant** (92 ficheros, 8533 líneas) · pages: assistant-inbox-page · api: 16 fns → /assistant · components: 50
-- **auth** (9 ficheros, 493 líneas) · pages: login-page · api: 2 fns → /auth /me · components: 2
-- **calendarIntegrations** (5 ficheros, 1131 líneas) · pages: — · api: 6 fns → /calendar-integrations · components: 2
-- **customers** (7 ficheros, 1143 líneas) · pages: customer-detail-page, customers-page · api: 5 fns → /customers · components: 3
-- **dashboard** (7 ficheros, 1451 líneas) · pages: dashboard-page · api: 4 fns → /dashboard · components: 4
+- **agenda** (7 ficheros, 678 líneas) · pages: — · api: 5 fns → /agenda · components: 2
+- **appointments** (14 ficheros, 1856 líneas) · pages: — · api: 7 fns → /appointments · components: 7
+- **assistant** (97 ficheros, 8803 líneas) · pages: assistant-inbox-page · api: 16 fns → /assistant · components: 52
+- **auth** (13 ficheros, 1172 líneas) · pages: login-page · api: 3 fns → /auth /me · components: 3
+- **calendarIntegrations** (10 ficheros, 1496 líneas) · pages: — · api: 6 fns → /calendar-integrations · components: 4
+- **customers** (10 ficheros, 1302 líneas) · pages: customer-detail-page, customers-page · api: 5 fns → /customers · components: 4
+- **dashboard** (7 ficheros, 1453 líneas) · pages: dashboard-page · api: 4 fns → /dashboard · components: 4
 - **documents** (8 ficheros, 564 líneas) · pages: documents-invoices-page, documents-page, documents-quotes-page, documents-rectifications-page, documents-repair-orders-page · api: 0 fns → — · components: 3
-- **estimations** (5 ficheros, 385 líneas) · pages: — · api: 4 fns → /estimations /ai-settings · components: 2
-- **goodsReceipts** (5 ficheros, 764 líneas) · pages: — · api: 6 fns → /goods-receipts · components: 3
-- **inspectionTemplates** (4 ficheros, 812 líneas) · pages: inspection-templates-settings-page · api: 15 fns → /inspection-templates /inspection-template-sections /inspection-template-items · components: 1
-- **inventory** (23 ficheros, 3613 líneas) · pages: inventory-item-detail-page, inventory-low-stock-page, inventory-materials-page, inventory-page, inventory-tires-page · api: 26 fns → /inventory · components: 14
-- **maintenance** (5 ficheros, 578 líneas) · pages: — · api: 5 fns → /maintenance · components: 1
-- **materials** (7 ficheros, 953 líneas) · pages: — · api: 5 fns → /materials · components: 4
-- **planning** (17 ficheros, 2813 líneas) · pages: — · api: 17 fns → /capacity /work-orders /bays /work-slots · components: 8
-- **purchaseOrders** (5 ficheros, 636 líneas) · pages: — · api: 6 fns → /purchase-orders · components: 3
-- **purchaseRequests** (5 ficheros, 1014 líneas) · pages: — · api: 6 fns → /purchase-requests · components: 2
-- **schedule** (13 ficheros, 2803 líneas) · pages: schedule-page · api: 0 fns → — · components: 9
-- **serviceTemplates** (13 ficheros, 1652 líneas) · pages: service-templates-settings-page · api: 14 fns → /service-templates · components: 9
-- **settings** (27 ficheros, 2256 líneas) · pages: settings-agenda-page, settings-ai-page, settings-apariencia-page, settings-assistant-page, settings-cleanup-page, settings-empresa-page, settings-inspection-templates-page, settings-integraciones-page, settings-inventory-categories-page, settings-inventory-configuration-page, settings-page, settings-screens-page, settings-service-templates-page, settings-shelves-page, settings-users-page · api: 8 fns → /settings · components: 7
-- **shelves** (6 ficheros, 481 líneas) · pages: — · api: 7 fns → /shelves /work-orders · components: 3
-- **supplierInvoices** (6 ficheros, 1045 líneas) · pages: — · api: 7 fns → /supplier-invoices · components: 4
-- **supplierRectificationInvoices** (4 ficheros, 560 líneas) · pages: — · api: 4 fns → /supplier-rectification-invoices · components: 2
-- **supplierReturns** (4 ficheros, 567 líneas) · pages: — · api: 6 fns → /supplier-returns · components: 2
-- **suppliers** (18 ficheros, 1887 líneas) · pages: supplier-goods-receipt-detail-page, supplier-goods-receipts-page, supplier-invoice-detail-page, supplier-invoices-page, supplier-purchase-order-detail-page, supplier-purchase-orders-page, supplier-purchase-request-detail-page, supplier-purchase-requests-page, supplier-rectification-invoices-page, supplier-returns-page, suppliers-create-page, suppliers-list-page, suppliers-page · api: 2 fns → /suppliers · components: 3
-- **timeEntries** (17 ficheros, 2688 líneas) · pages: time-tracking-page · api: 8 fns → /time-entries · components: 11
-- **tv** (12 ficheros, 2202 líneas) · pages: tv-page · api: 7 fns → /display-screens /display · components: 4
-- **users** (3 ficheros, 839 líneas) · pages: — · api: 5 fns → /users · components: 1
-- **vehicles** (9 ficheros, 1530 líneas) · pages: vehicle-detail-page, vehicles-page · api: 6 fns → /vehicles · components: 4
-- **workOrderInspections** (13 ficheros, 1415 líneas) · pages: — · api: 11 fns → /work-orders · components: 10
-- **workOrderParts** (8 ficheros, 1020 líneas) · pages: — · api: 5 fns → /work-orders · components: 6
-- **workOrderServices** (16 ficheros, 4863 líneas) · pages: — · api: 17 fns → /work-orders · components: 13
-- **workOrders** (38 ficheros, 5772 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 23
-- **workflow** (35 ficheros, 6032 líneas) · pages: workflow-page · api: 19 fns → /shop-day /work-slots /appointments /work-orders /users · components: 20
+- **estimations** (8 ficheros, 605 líneas) · pages: — · api: 4 fns → /estimations /ai-settings · components: 3
+- **goodsReceipts** (7 ficheros, 1151 líneas) · pages: — · api: 6 fns → /goods-receipts · components: 4
+- **inspectionTemplates** (10 ficheros, 1269 líneas) · pages: inspection-templates-settings-page · api: 15 fns → /inspection-templates /inspection-template-sections /inspection-template-items · components: 5
+- **inventory** (34 ficheros, 4119 líneas) · pages: inventory-item-detail-page, inventory-low-stock-page, inventory-materials-page, inventory-page, inventory-tires-page · api: 26 fns → /inventory · components: 20
+- **maintenance** (7 ficheros, 684 líneas) · pages: — · api: 5 fns → /maintenance · components: 2
+- **materials** (10 ficheros, 1121 líneas) · pages: — · api: 5 fns → /materials · components: 5
+- **planning** (27 ficheros, 3810 líneas) · pages: — · api: 17 fns → /capacity /work-orders /bays /work-slots · components: 12
+- **purchaseOrders** (11 ficheros, 1129 líneas) · pages: — · api: 6 fns → /purchase-orders · components: 6
+- **purchaseRequests** (13 ficheros, 1515 líneas) · pages: — · api: 6 fns → /purchase-requests · components: 8
+- **schedule** (13 ficheros, 2798 líneas) · pages: schedule-page · api: 0 fns → — · components: 9
+- **serviceTemplates** (21 ficheros, 2353 líneas) · pages: service-templates-settings-page · api: 14 fns → /service-templates · components: 15
+- **settings** (39 ficheros, 3161 líneas) · pages: settings-agenda-page.test, settings-agenda-page, settings-ai-page, settings-apariencia-page.test, settings-apariencia-page, settings-assistant-page, settings-cleanup-page.test, settings-cleanup-page, settings-empresa-page.test, settings-empresa-page, settings-inspection-templates-page, settings-integraciones-page, settings-inventory-categories-page, settings-inventory-configuration-page, settings-page, settings-screens-page, settings-service-templates-page, settings-shelves-page, settings-users-page · api: 8 fns → /settings · components: 8
+- **shelves** (9 ficheros, 613 líneas) · pages: — · api: 7 fns → /shelves /work-orders · components: 4
+- **supplierInvoices** (16 ficheros, 1699 líneas) · pages: — · api: 7 fns → /supplier-invoices · components: 9
+- **supplierRectificationInvoices** (6 ficheros, 794 líneas) · pages: — · api: 4 fns → /supplier-rectification-invoices · components: 3
+- **supplierReturns** (6 ficheros, 720 líneas) · pages: — · api: 6 fns → /supplier-returns · components: 3
+- **suppliers** (21 ficheros, 1896 líneas) · pages: supplier-goods-receipt-detail-page, supplier-goods-receipts-page, supplier-invoice-detail-page, supplier-invoices-page, supplier-purchase-order-detail-page, supplier-purchase-orders-page, supplier-purchase-request-detail-page, supplier-purchase-requests-page, supplier-rectification-invoices-page, supplier-returns-page, suppliers-create-page, suppliers-list-page, suppliers-page · api: 2 fns → /suppliers · components: 4
+- **timeEntries** (23 ficheros, 3172 líneas) · pages: time-tracking-page · api: 8 fns → /time-entries · components: 14
+- **tv** (16 ficheros, 2385 líneas) · pages: tv-page · api: 7 fns → /display-screens /display · components: 5
+- **users** (8 ficheros, 1119 líneas) · pages: — · api: 5 fns → /users · components: 4
+- **vehicles** (12 ficheros, 1729 líneas) · pages: vehicle-detail-page, vehicles-page · api: 6 fns → /vehicles · components: 5
+- **workOrderInspections** (15 ficheros, 1620 líneas) · pages: — · api: 11 fns → /work-orders · components: 12
+- **workOrderParts** (8 ficheros, 1031 líneas) · pages: — · api: 5 fns → /work-orders · components: 4
+- **workOrderServices** (46 ficheros, 7537 líneas) · pages: — · api: 17 fns → /work-orders · components: 31
+- **workOrders** (61 ficheros, 8111 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 35
+- **workflow** (44 ficheros, 6603 líneas) · pages: workflow-page · api: 19 fns → /shop-day /work-slots /appointments /work-orders /users · components: 25
 
 ## UI compartida
 
-- `src/components/ui/` (primitivas shadcn): alert-dialog.tsx, badge-number.tsx, badge.tsx, button.tsx, dialog.tsx, drawer.tsx, dropdown-menu.tsx, input.tsx, label.tsx, popover.tsx, select.tsx, sheet.tsx, skeleton.tsx, switch.tsx, table.tsx, tabs.tsx, textarea.tsx
-- `src/shared/ui/` (componentes de app): adaptive-drawer.tsx, app-alert-context.ts, app-alert-modal.tsx, app-alert-provider.tsx, app-shell/create-action-button.tsx, app-shell/mobile-bottom-nav.tsx, app-shell/mobile-create-actions.tsx, app-shell/mobile-detail-topbar.tsx, app-shell/navigation.ts, app-shell/sidebar.tsx, app-shell/topbar.tsx, app-update-notice.tsx, duration-input.tsx, entity-badge.tsx, entity-picker.tsx, form-modal.tsx, install-app.tsx, ios-install-dialog.tsx, kanban/kanban-board.tsx, kanban/kanban-card.tsx, kanban/kanban-column.tsx, kanban/types.ts, list-page-header.tsx, page-container.tsx, page-surface.tsx, page-toolbar.tsx, responsive-modal.tsx, section-page-layout.tsx, section-with-subnav-layout.tsx, side-panel.tsx, states.tsx, status-badge.tsx, toast-context.ts, toast.tsx, use-app-alert.ts, use-toast.ts
+- `src/components/ui/` (primitivas shadcn): alert-dialog.tsx, badge-number.tsx, badge.tsx, button.tsx, dialog.tsx, drawer.tsx, dropdown-menu.tsx, form.test.tsx, form.tsx, input.tsx, label.tsx, popover.tsx, select.tsx, sheet.tsx, skeleton.tsx, switch.tsx, table.tsx, tabs.tsx, textarea.tsx
+- `src/shared/ui/` (componentes de app): adaptive-drawer.test.tsx, adaptive-drawer.tsx, add-button.tsx, app-alert-context.ts, app-alert-modal.tsx, app-alert-provider.tsx, app-shell/create-action-button.tsx, app-shell/mobile-bottom-nav.tsx, app-shell/mobile-create-actions.tsx, app-shell/mobile-detail-topbar.tsx, app-shell/navigation.ts, app-shell/sidebar.tsx, app-shell/topbar.test.tsx, app-shell/topbar.tsx, app-shell/use-lock-document-scroll.test.ts, app-shell/use-lock-document-scroll.ts, app-update-notice.tsx, char-count.test.tsx, char-count.tsx, collapsible-section.test.tsx, collapsible-section.tsx, duration-input.tsx, entity-badge.tsx, entity-picker.test.tsx, entity-picker.tsx, form-entity-picker.tsx, form-modal.tsx, install-app.tsx, ios-install-dialog.tsx, kanban/kanban-board.tsx, kanban/kanban-card.tsx, kanban/kanban-column.tsx, kanban/types.ts, list-page-header.tsx, number-form-field.tsx, page-container.tsx, page-surface.tsx, page-toolbar.tsx, responsive-modal-error.test.tsx, responsive-modal.test.tsx, responsive-modal.tsx, section-page-layout.tsx, section-with-subnav-layout.tsx, side-panel.tsx, states.tsx, status-badge.tsx, time-input.test.tsx, time-input.tsx, toast-context.ts, toast.tsx, use-app-alert.ts, use-dirty-guard.ts, use-toast.ts

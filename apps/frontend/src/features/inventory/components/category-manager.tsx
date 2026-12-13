@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   createInventoryCategoryRequest,
   createInventorySubcategoryRequest,
@@ -12,14 +11,15 @@ import {
   updateInventoryCategoryRequest,
   updateInventorySubcategoryRequest,
 } from '@/features/inventory/api/inventory-api'
+import { CategoryNameForm } from '@/features/inventory/components/category-name-form'
 import { inventoryCategoryLabel } from '@/features/inventory/lib/ui'
+import { getErrorMessage } from '@/shared/api/http-client'
 import { queryKeys } from '@/shared/api/query-keys'
 
 export function CategoryManager({ canWrite }: { canWrite: boolean }) {
   const queryClient = useQueryClient()
-  const [categoryName, setCategoryName] = useState('')
   const [selectedCategoryId, setSelectedCategoryId] = useState('')
-  const [subcategoryName, setSubcategoryName] = useState('')
+  const [renameError, setRenameError] = useState<string>()
 
   const categoriesQuery = useQuery({
     queryKey: queryKeys.inventoryCategories,
@@ -31,7 +31,7 @@ export function CategoryManager({ canWrite }: { canWrite: boolean }) {
   })
 
   const categories = categoriesQuery.data ?? []
-  const subcategories = subcategoriesQuery.data ?? []
+  const subcategories = useMemo(() => subcategoriesQuery.data ?? [], [subcategoriesQuery.data])
 
   const scopedSubcategories = useMemo(
     () => subcategories.filter((item) => item.categoryId === selectedCategoryId),
@@ -47,25 +47,25 @@ export function CategoryManager({ canWrite }: { canWrite: boolean }) {
   }
 
   const createCategoryMutation = useMutation({
-    mutationFn: () => createInventoryCategoryRequest({ name: categoryName, position: categories.length }),
-    onSuccess: async () => {
-      setCategoryName('')
-      await invalidate()
-    },
+    mutationFn: (name: string) => createInventoryCategoryRequest({ name, position: categories.length }),
+    onSuccess: invalidate,
   })
 
   const createSubcategoryMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (name: string) =>
       createInventorySubcategoryRequest({
         categoryId: selectedCategoryId,
-        name: subcategoryName,
+        name,
         position: scopedSubcategories.length,
       }),
-    onSuccess: async () => {
-      setSubcategoryName('')
-      await invalidate()
-    },
+    onSuccess: invalidate,
   })
+
+  /** Renombrar con `window.prompt`: el error del servidor se enseña en español, no en crudo. */
+  const rename = (request: Promise<unknown>) => {
+    setRenameError(undefined)
+    request.then(invalidate).catch((error: unknown) => setRenameError(getErrorMessage(error)))
+  }
 
   const removeCategoryMutation = useMutation({
     mutationFn: deleteInventoryCategoryRequest,
@@ -106,7 +106,7 @@ export function CategoryManager({ canWrite }: { canWrite: boolean }) {
                       onClick={() => {
                         const next = window.prompt('Nuevo nombre de categoria', category.name)
                         if (!next?.trim()) return
-                        void updateInventoryCategoryRequest(category.id, { name: next.trim() }).then(invalidate)
+                        rename(updateInventoryCategoryRequest(category.id, { name: next.trim() }))
                       }}
                     >
                       Renombrar
@@ -126,22 +126,11 @@ export function CategoryManager({ canWrite }: { canWrite: boolean }) {
         </div>
 
         {canWrite ? (
-          <form
-            className="flex gap-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              createCategoryMutation.mutate()
-            }}
-          >
-            <Input
-              value={categoryName}
-              onChange={(event) => setCategoryName(event.target.value)}
-              placeholder="Nueva categoria"
-            />
-            <Button type="submit" disabled={!categoryName.trim() || createCategoryMutation.isPending}>
-              Agregar
-            </Button>
-          </form>
+          <CategoryNameForm
+            label="Nombre de la nueva categoría"
+            placeholder="Nueva categoria"
+            onCreate={(name) => createCategoryMutation.mutateAsync(name)}
+          />
         ) : null}
       </section>
 
@@ -172,7 +161,7 @@ export function CategoryManager({ canWrite }: { canWrite: boolean }) {
                         onClick={() => {
                           const next = window.prompt('Nuevo nombre de subcategoria', subcategory.name)
                           if (!next?.trim()) return
-                          void updateInventorySubcategoryRequest(subcategory.id, { name: next.trim() }).then(invalidate)
+                          rename(updateInventorySubcategoryRequest(subcategory.id, { name: next.trim() }))
                         }}
                       >
                         Renombrar
@@ -197,32 +186,18 @@ export function CategoryManager({ canWrite }: { canWrite: boolean }) {
         </div>
 
         {canWrite ? (
-          <form
-            className="flex gap-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              createSubcategoryMutation.mutate()
-            }}
-          >
-            <Input
-              value={subcategoryName}
-              onChange={(event) => setSubcategoryName(event.target.value)}
-              placeholder="Nueva subcategoria"
-              disabled={!selectedCategoryId}
-            />
-            <Button
-              type="submit"
-              disabled={!selectedCategoryId || !subcategoryName.trim() || createSubcategoryMutation.isPending}
-            >
-              Agregar
-            </Button>
-          </form>
+          <CategoryNameForm
+            key={selectedCategoryId}
+            label="Nombre de la nueva subcategoría"
+            placeholder="Nueva subcategoria"
+            disabled={!selectedCategoryId}
+            onCreate={(name) => createSubcategoryMutation.mutateAsync(name)}
+          />
         ) : null}
 
-        {createCategoryMutation.error ? <p className="text-sm text-destructive">{createCategoryMutation.error.message}</p> : null}
-        {createSubcategoryMutation.error ? <p className="text-sm text-destructive">{createSubcategoryMutation.error.message}</p> : null}
-        {removeCategoryMutation.error ? <p className="text-sm text-destructive">{removeCategoryMutation.error.message}</p> : null}
-        {removeSubcategoryMutation.error ? <p className="text-sm text-destructive">{removeSubcategoryMutation.error.message}</p> : null}
+        {renameError ? <p role="alert" className="text-sm text-destructive">{renameError}</p> : null}
+        {removeCategoryMutation.error ? <p className="text-sm text-destructive">{getErrorMessage(removeCategoryMutation.error)}</p> : null}
+        {removeSubcategoryMutation.error ? <p className="text-sm text-destructive">{getErrorMessage(removeSubcategoryMutation.error)}</p> : null}
       </section>
     </div>
   )

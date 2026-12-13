@@ -7,8 +7,8 @@ import {
   Patch,
   Post,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -23,29 +23,41 @@ import { WorkOrderServicesService } from './work-order-services.service';
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 @Roles('ADMIN')
 export class WorkOrderLaborsController {
-  constructor(private readonly workOrderServicesService: WorkOrderServicesService) {}
+  constructor(
+    private readonly workOrderServicesService: WorkOrderServicesService,
+  ) {}
 
   @Get()
   @Roles('ADMIN', 'MECHANIC', 'RECEPTIONIST', 'ADMINISTRATION')
-  list(@TenantId() tenantId: string, @Param('workOrderId') workOrderId: string) {
-    return this.workOrderServicesService.listWorkOrderLabors(tenantId, workOrderId);
+  list(
+    @TenantId() tenantId: string,
+    @Param('workOrderId') workOrderId: string,
+  ) {
+    return this.workOrderServicesService.listWorkOrderLabors(
+      tenantId,
+      workOrderId,
+    );
   }
 
   @Post()
   create(
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateWorkOrderLaborDto,
   ) {
-    return this.workOrderServicesService.createWorkOrderLabor(tenantId, workOrderId, dto);
+    return this.workOrderServicesService.createWorkOrderLabor(
+      tenantId,
+      workOrderId,
+      dto,
+    );
   }
 
   @Patch('reorder')
   reorder(
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: ReorderWorkOrderLaborsDto,
   ) {
     return this.workOrderServicesService.reorderWorkOrderLabors(
@@ -61,7 +73,7 @@ export class WorkOrderLaborsController {
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
     @Param('laborId') laborId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkOrderLaborDto,
   ) {
     return this.workOrderServicesService.updateWorkOrderLabor(

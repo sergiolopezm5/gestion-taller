@@ -6,6 +6,7 @@ import {
   IsString,
   Matches,
   Min,
+  MaxLength,
 } from 'class-validator';
 
 const DECIMAL_INPUT_REGEX = /^-?\d+(\.\d+)?$/;
@@ -18,10 +19,12 @@ function transformDecimalInput(value: unknown) {
 export class CreateServiceTemplateLaborDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(200)
   name: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   description?: string | null;
 
   @IsOptional()

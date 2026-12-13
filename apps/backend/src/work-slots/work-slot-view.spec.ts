@@ -34,7 +34,9 @@ const wo = (extra: Record<string, unknown>) => ({
 describe('toWorkSlotView · vehículo temporal', () => {
   it('sin vehículo registrado, la etiqueta es la marca y modelo temporales de la orden', () => {
     const view = toWorkSlotView(
-      slot({ workOrder: wo({ vehicleBrandText: 'Seat', vehicleModelText: 'Ibiza' }) }),
+      slot({
+        workOrder: wo({ vehicleBrandText: 'Seat', vehicleModelText: 'Ibiza' }),
+      }),
     );
     expect(view.vehicle).toEqual({ plate: '9999ZZZ', label: 'Seat Ibiza' });
   });
@@ -60,12 +62,19 @@ describe('toWorkSlotView · vehículo temporal', () => {
     const real = toWorkSlotView(
       slot({
         workOrder: wo({
-          vehicle: { id: 'v1', plate: '1234BCD', brand: 'Renault', model: 'Clio' },
+          vehicle: {
+            id: 'v1',
+            plate: '1234BCD',
+            brand: 'Renault',
+            model: 'Clio',
+          },
           vehicleBrandText: 'Seat',
         }),
       }),
     );
     expect(real.vehicle).toEqual({ plate: '1234BCD', label: 'Renault Clio' });
-    expect(toWorkSlotView(slot({ workOrder: wo({}) })).vehicle.label).toBeNull();
+    expect(
+      toWorkSlotView(slot({ workOrder: wo({}) })).vehicle.label,
+    ).toBeNull();
   });
 });

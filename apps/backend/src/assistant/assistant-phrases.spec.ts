@@ -87,8 +87,7 @@ describe('Spike · mano de obra, material y crear OT (LLM simulado)', () => {
       if (e.resolved) expect(a.resolved).toMatchObject(e.resolved);
       if (e.doubt)
         expect(a.doubts.map((d) => `${d.field}:${d.kind}`)).toContain(e.doubt);
-      for (const k of e.absent ?? [])
-        expect(a.resolved).not.toHaveProperty(k);
+      for (const k of e.absent ?? []) expect(a.resolved).not.toHaveProperty(k);
       if (e.warning) expect(a.warnings.length).toBeGreaterThan(0);
       if (e.blocked) expect(a.blockedReason).toEqual(expect.any(String));
     });

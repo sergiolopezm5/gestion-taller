@@ -23,7 +23,11 @@ const shift: Interval[] = [
   { start: at(9), end: at(14) },
   { start: at(16), end: at(20) },
 ];
-const lane = (id: string, working = shift, kind: Lane['kind'] = 'MECHANIC'): Lane => ({
+const lane = (
+  id: string,
+  working = shift,
+  kind: Lane['kind'] = 'MECHANIC',
+): Lane => ({
   id,
   kind,
   name: id,
@@ -31,10 +35,21 @@ const lane = (id: string, working = shift, kind: Lane['kind'] = 'MECHANIC'): Lan
   productivity: 1,
 });
 const pool = (n: number, floating: Interval[] = []): ResourceSet => {
-  const lanes = Array.from({ length: n }, (_, i) => lane(`pool:${i + 1}`, shift, 'POOL'));
-  return { lanes, pooled: true, explicit: new Map(lanes.map((l) => [l.id, []])), floating };
+  const lanes = Array.from({ length: n }, (_, i) =>
+    lane(`pool:${i + 1}`, shift, 'POOL'),
+  );
+  return {
+    lanes,
+    pooled: true,
+    explicit: new Map(lanes.map((l) => [l.id, []])),
+    floating,
+  };
 };
-const mechanics = (ids: string[], explicit: Record<string, Interval[]> = {}, floating: Interval[] = []): ResourceSet => {
+const mechanics = (
+  ids: string[],
+  explicit: Record<string, Interval[]> = {},
+  floating: Interval[] = [],
+): ResourceSet => {
   const lanes = ids.map((id) => lane(id));
   return {
     lanes,
@@ -43,7 +58,11 @@ const mechanics = (ids: string[], explicit: Record<string, Interval[]> = {}, flo
     floating,
   };
 };
-const fits = (primary: ResourceSet, durationMs: number, extra: Partial<Parameters<typeof findFits>[0]> = {}) =>
+const fits = (
+  primary: ResourceSet,
+  durationMs: number,
+  extra: Partial<Parameters<typeof findFits>[0]> = {},
+) =>
   findFits({
     durationMs,
     earliest: at(0),
@@ -73,7 +92,9 @@ describe('capacity engine', () => {
   describe('placeJob (política del descanso)', () => {
     it('MOVE_TO_NEXT_SPAN: a 2 h job does not start at 13:00', () => {
       expect(placeJob(shift, at(13), 2 * H, 'MOVE_TO_NEXT_SPAN')).toBeNull();
-      expect(placeJob(shift, at(12), 2 * H, 'MOVE_TO_NEXT_SPAN')).toEqual([{ start: at(12), end: at(14) }]);
+      expect(placeJob(shift, at(12), 2 * H, 'MOVE_TO_NEXT_SPAN')).toEqual([
+        { start: at(12), end: at(14) },
+      ]);
     });
 
     it('MOVE_TO_NEXT_SPAN: jobs longer than any span may continue after the break', () => {
@@ -107,7 +128,9 @@ describe('capacity engine', () => {
         { start: at(12), end: at(14) },
         { start: at(16), end: at(20) },
       ]);
-      expect(overbookedRanges(profile)).toEqual([{ start: at(10), end: at(11), demand: 2, capacity: 1 }]);
+      expect(overbookedRanges(profile)).toEqual([
+        { start: at(10), end: at(11), demand: 2, capacity: 1 },
+      ]);
       expect(fits(set, H)[0]).toMatchObject({ start: at(12), end: at(13) });
     });
 
@@ -118,14 +141,27 @@ describe('capacity engine', () => {
         { start: at(9, 30), end: at(10, 30) },
       ]);
       const profile = occupancyProfile(set);
-      expect(overbookedRanges(profile)).toEqual([{ start: at(9, 30), end: at(10), demand: 3, capacity: 2 }]);
-      expect(freeIntervals(profile)[0]).toEqual({ start: at(10, 30), end: at(14) });
+      expect(overbookedRanges(profile)).toEqual([
+        { start: at(9, 30), end: at(10), demand: 3, capacity: 2 },
+      ]);
+      expect(freeIntervals(profile)[0]).toEqual({
+        start: at(10, 30),
+        end: at(14),
+      });
     });
 
     it('unassigned bookings take one mechanic out of the free pool', () => {
       // Ana ocupada 9-11 y un trabajo sin mecánico 9-10: Juan no está libre 9-10.
-      const set = mechanics(['ana', 'juan'], { ana: [{ start: at(9), end: at(11) }] }, [{ start: at(9), end: at(10) }]);
-      const result = fits(set, H, { laneIds: ['juan'], distinct: 'start', limit: 1 });
+      const set = mechanics(
+        ['ana', 'juan'],
+        { ana: [{ start: at(9), end: at(11) }] },
+        [{ start: at(9), end: at(10) }],
+      );
+      const result = fits(set, H, {
+        laneIds: ['juan'],
+        distinct: 'start',
+        limit: 1,
+      });
       expect(result[0]).toMatchObject({ start: at(10), laneId: 'juan' });
     });
 
@@ -145,12 +181,18 @@ describe('capacity engine', () => {
   describe('findFits', () => {
     it('MOVE_TO_NEXT_SPAN: moves a 2 h job to the next span when the morning gap is short', () => {
       const set = pool(1, [{ start: at(9), end: at(13) }]);
-      expect(fits(set, 2 * H)[0]).toMatchObject({ start: at(16), end: at(18), crossesBreak: false });
+      expect(fits(set, 2 * H)[0]).toMatchObject({
+        start: at(16),
+        end: at(18),
+        crossesBreak: false,
+      });
     });
 
     it('SPLIT_ACROSS_BREAK: uses the hour before lunch and continues after it', () => {
       const set = pool(1, [{ start: at(9), end: at(13) }]);
-      expect(fits(set, 2 * H, { breakPolicy: 'SPLIT_ACROSS_BREAK' })[0]).toMatchObject({
+      expect(
+        fits(set, 2 * H, { breakPolicy: 'SPLIT_ACROSS_BREAK' })[0],
+      ).toMatchObject({
         start: at(13),
         end: at(17),
         crossesBreak: true,
@@ -176,14 +218,26 @@ describe('capacity engine', () => {
         floating: [],
       };
       // El elevador no trabaja por la tarde: un trabajo de 6 h (cruza el descanso) no puede usarlo.
-      const result = fits(mechanics(['ana']), 6 * H, { bays, distinct: 'start', limit: 1 });
+      const result = fits(mechanics(['ana']), 6 * H, {
+        bays,
+        distinct: 'start',
+        limit: 1,
+      });
       expect(result).toHaveLength(0);
-      const short = fits(mechanics(['ana']), H, { bays, distinct: 'start', limit: 1 });
+      const short = fits(mechanics(['ana']), H, {
+        bays,
+        distinct: 'start',
+        limit: 1,
+      });
       expect(short[0]).toMatchObject({ start: at(9), bayId: 'elevador-1' });
     });
 
     it('prefers the requested mechanic among equal starts', () => {
-      const result = fits(mechanics(['ana', 'juan']), H, { preferredLaneId: 'juan', distinct: 'start', limit: 1 });
+      const result = fits(mechanics(['ana', 'juan']), H, {
+        preferredLaneId: 'juan',
+        distinct: 'start',
+        limit: 1,
+      });
       expect(result[0]).toMatchObject({ start: at(9), laneId: 'juan' });
     });
   });
@@ -192,7 +246,9 @@ describe('capacity engine', () => {
     const clock = { start: at(13), end: at(17) };
     expect(pauses(clock, shift)).toEqual([{ start: at(14), end: at(16) }]);
     expect(outsideParts(clock, shift)).toEqual([]);
-    expect(outsideParts({ start: at(19), end: at(21) }, shift)).toEqual([{ start: at(20), end: at(21) }]);
+    expect(outsideParts({ start: at(19), end: at(21) }, shift)).toEqual([
+      { start: at(20), end: at(21) },
+    ]);
   });
 
   it('colours pool demand for display without losing overflow', () => {

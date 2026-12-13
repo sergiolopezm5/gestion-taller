@@ -61,8 +61,16 @@ export function reorderWorkOrderServicesRequest(
   })
 }
 
-export function deleteWorkOrderServiceRequest(workOrderId: string, serviceId: string) {
-  return httpRequest<{ success: boolean }>(`/work-orders/${workOrderId}/services/${serviceId}`, {
+export type MoveLinesTo = 'default' | 'general'
+
+/** `moveLinesTo`: adónde van las líneas del servicio (por defecto, al principal). */
+export function deleteWorkOrderServiceRequest(
+  workOrderId: string,
+  serviceId: string,
+  moveLinesTo?: MoveLinesTo,
+) {
+  const query = moveLinesTo ? `?moveLinesTo=${moveLinesTo}` : ''
+  return httpRequest<{ success: boolean }>(`/work-orders/${workOrderId}/services/${serviceId}${query}`, {
     method: 'DELETE',
   })
 }

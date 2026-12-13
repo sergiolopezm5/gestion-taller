@@ -24,6 +24,8 @@
 9. **Calendario externo**: sin cambios. Los eventos «de todo el día» importados siguen creando una cita a la hora de apertura. No existe exportación.
 10. **Avisos al crear y editar** una visita sin hora: día cerrado, día sobrecargado y mecánico ausente.
 
+11. **Sin interruptor en el front** (D-362, T-0057, 2026-12-12): la hora vacía equivale a solo día. Una visita con fecha y sin hora se manda con `scheduledDate`, sin `startAt` ni `bayId`, y el elevador solo se ofrece si hay hora. El interruptor «Sin hora» se quitó del formulario de cita, del diálogo de planificar visita y de «Otra hora» del asistente; el campo de hora tiene un botón para borrarla.
+
 ## Consecuencias
 - (+) Lo que trabaja con huecos ignora estas visitas sin cambios, porque no tienen `startAt`. Lo que trabaja con «pendientes» (`PLANNED|UNSCHEDULED`) las incluye: anular, separar trabajos y cerrar OT.
 - (+) `GET /appointments?from&to` las lista en su día sin tocar la consulta.

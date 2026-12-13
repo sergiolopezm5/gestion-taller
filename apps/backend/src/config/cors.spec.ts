@@ -103,7 +103,7 @@ describe('cors (HTTP)', () => {
       CORS_ALLOWED_ORIGINS: 'https://taller.example.com',
       CORS_ALLOW_PRIVATE_NETWORKS: 'false',
     });
-    await nest.init();
+    await nest.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
     app = nest;
   });
 
@@ -146,5 +146,62 @@ describe('cors (HTTP)', () => {
   it('sin X-Powered-By', async () => {
     const res = await request(app.getHttpServer()).get('/ping');
     expect(res.headers['x-powered-by']).toBeUndefined();
+  });
+});
+
+describe('cors (credenciales)', () => {
+  let app: INestApplication;
+
+  @Controller('ping')
+  class PingController {
+    @Get()
+    ping() {
+      return { ok: true };
+    }
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      controllers: [PingController],
+    }).compile();
+    const nest = moduleRef.createNestApplication<NestExpressApplication>();
+    configureHttp(nest, {
+      CORS_ALLOWED_ORIGINS: 'https://taller.example.com',
+      CORS_ALLOW_PRIVATE_NETWORKS: 'true',
+    });
+    await nest.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
+    app = nest;
+  });
+
+  afterAll(() => app.close());
+
+  it('origen de la lista explícita → Allow-Credentials', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/ping')
+      .set('Origin', 'https://taller.example.com');
+    expect(res.headers['access-control-allow-credentials']).toBe('true');
+  });
+
+  it('red privada permitida pero fuera de la lista → sin credenciales', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/ping')
+      .set('Origin', 'http://192.168.1.20');
+    expect(res.status).toBe(200);
+    expect(res.headers['access-control-allow-origin']).toBe(
+      'http://192.168.1.20',
+    );
+    expect(res.headers['access-control-allow-credentials']).toBeUndefined();
+  });
+
+  it('el preflight admite X-Requested-With', async () => {
+    const res = await request(app.getHttpServer())
+      .options('/ping')
+      .set('Origin', 'https://taller.example.com')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'x-requested-with');
+    expect(res.status).toBe(204);
+    expect(res.headers['access-control-allow-headers']).toMatch(
+      /X-Requested-With/i,
+    );
   });
 });

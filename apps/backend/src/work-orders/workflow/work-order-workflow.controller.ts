@@ -8,8 +8,8 @@ import {
   Put,
   Query,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../../common/pipes/validation.pipe';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import {
@@ -28,7 +28,12 @@ import {
 } from './dto/update-work-order-column.dto';
 import { WorkOrderWorkflowService } from './work-order-workflow.service';
 
-const OPERATIVE_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'];
+const OPERATIVE_ROLES: Role[] = [
+  'ADMIN',
+  'RECEPTIONIST',
+  'ADMINISTRATION',
+  'MECHANIC',
+];
 
 @Controller('work-orders/workflow')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
@@ -45,7 +50,7 @@ export class WorkOrderWorkflowController {
   @Roles('ADMIN')
   reorderColumns(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: ReorderWorkOrderColumnsDto,
   ) {
     return this.workflowService.reorderColumns(tenantId, dto);
@@ -56,7 +61,7 @@ export class WorkOrderWorkflowController {
   updateColumn(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkOrderColumnDto,
   ) {
     return this.workflowService.updateColumn(tenantId, id, dto);
@@ -66,7 +71,7 @@ export class WorkOrderWorkflowController {
   @Roles(...OPERATIVE_ROLES)
   getBoard(
     @TenantId() tenantId: string,
-    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    @Query(createValidationPipe())
     query: ListWorkflowBoardQueryDto,
   ) {
     return this.workflowService.getBoard(tenantId, query);
@@ -77,7 +82,7 @@ export class WorkOrderWorkflowController {
   moveWorkOrder(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: MoveWorkOrderWorkflowDto,
   ) {
     return this.workflowService.moveWorkOrder(tenantId, dto, user);

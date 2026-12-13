@@ -16,6 +16,7 @@ import { WorkflowAlertsWidget } from "@/features/dashboard/components/workflow-a
 import type { DashboardWidgetDefinition } from "@/features/dashboard/model/types";
 import { formatDayOnly, isDayOnly } from "@/shared/lib/date-time";
 import { formatCurrency } from "@/shared/lib/format";
+import { getErrorMessage } from '@/shared/api/http-client'
 
 type Props = {
   widget: DashboardWidgetDefinition;
@@ -76,7 +77,7 @@ type AnyRecord = {
 
 export function DashboardWidgetContent({ widget, data, loading, error }: Props) {
   if (loading) return <WidgetState label="Cargando..." />;
-  if (error) return <WidgetState label={error.message} tone="error" />;
+  if (error) return <WidgetState label={getErrorMessage(error)} tone="error" />;
   if (data === undefined) return <WidgetState label="Sin datos disponibles." />;
 
   switch (widget.id) {
@@ -225,7 +226,7 @@ function MyActiveTimer({
   data: AnyRecord | null;
   widget: DashboardWidgetDefinition;
 }) {
-  if (!data) return <WidgetState label="No hay ticaje activo." />;
+  if (!data) return <WidgetState label="No hay fichaje activo." />;
   return (
     <ContentWithAction widget={widget}>
       <div className="space-y-2">
@@ -328,7 +329,7 @@ function AppointmentList({ data }: { data: AnyRecord }) {
 
 function TimerList({ data }: { data: AnyRecord }) {
   return (
-    <ListShell count={data.count} empty="Sin ticajes activos.">
+    <ListShell count={data.count} empty="Sin fichajes activos.">
       {(data.items ?? []).map((item: AnyRecord) => (
         <ListRow
           key={item.id}

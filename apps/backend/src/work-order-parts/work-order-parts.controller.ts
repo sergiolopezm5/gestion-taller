@@ -7,8 +7,8 @@ import {
   Patch,
   Post,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -27,7 +27,10 @@ export class WorkOrderPartsController {
 
   @Get()
   @Roles('ADMIN', 'MECHANIC', 'RECEPTIONIST', 'ADMINISTRATION')
-  list(@TenantId() tenantId: string, @Param('workOrderId') workOrderId: string) {
+  list(
+    @TenantId() tenantId: string,
+    @Param('workOrderId') workOrderId: string,
+  ) {
     return this.workOrderPartsService.listByWorkOrder(tenantId, workOrderId);
   }
 
@@ -35,7 +38,7 @@ export class WorkOrderPartsController {
   create(
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateWorkOrderPartDto,
   ) {
     return this.workOrderPartsService.create(tenantId, workOrderId, dto);
@@ -45,7 +48,7 @@ export class WorkOrderPartsController {
   reorder(
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: ReorderWorkOrderPartsDto,
   ) {
     return this.workOrderPartsService.reorder(tenantId, workOrderId, dto);
@@ -56,10 +59,15 @@ export class WorkOrderPartsController {
     @TenantId() tenantId: string,
     @Param('workOrderId') workOrderId: string,
     @Param('partId') partId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkOrderPartDto,
   ) {
-    return this.workOrderPartsService.update(tenantId, workOrderId, partId, dto);
+    return this.workOrderPartsService.update(
+      tenantId,
+      workOrderId,
+      partId,
+      dto,
+    );
   }
 
   @Delete(':partId')

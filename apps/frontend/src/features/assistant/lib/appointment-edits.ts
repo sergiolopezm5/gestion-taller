@@ -298,7 +298,7 @@ export function startAtPatch(startAt: string): ResolvedPatch {
   return { startAt }
 }
 
-/** «Otra hora» con «Sin hora»: solo el día. Nunca va con `slotId` ni `startAt`; `null` si ya es ese día sin hora. */
+/** «Otra hora» sin hora: solo el día. Nunca va con `slotId` ni `startAt`; `null` si ya es ese día sin hora. */
 export function scheduledDatePatch(action: WithResolved, date: string): ResolvedPatch | null {
   return readSlotDayOnly(action) === date ? null : { scheduledDate: date }
 }

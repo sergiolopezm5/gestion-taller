@@ -1,48 +1,42 @@
-import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  TextFormField,
+} from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import { PURCHASING_LIMITS as L } from '@/features/purchaseOrders/model/limits'
+import { getSupplierInvoicesRequest } from '@/features/supplierInvoices/api/supplier-invoices-api'
 import {
   createSupplierRectificationInvoiceRequest,
   updateSupplierRectificationInvoiceRequest,
 } from '@/features/supplierRectificationInvoices/api/supplier-rectification-invoices-api'
+import {
+  buildSupplierRectificationPayload,
+  emptyRectificationLine,
+  supplierRectificationDefaults,
+  supplierRectificationFormSchema,
+  type SupplierRectificationFormValues,
+} from '@/features/supplierRectificationInvoices/model/supplier-rectification-form-schema'
 import type { SupplierRectificationInvoice } from '@/features/supplierRectificationInvoices/model/types'
-import { getSupplierInvoicesRequest } from '@/features/supplierInvoices/api/supplier-invoices-api'
 import { getSupplierReturnsRequest } from '@/features/supplierReturns/api/supplier-returns-api'
 import { getSuppliersRequest } from '@/features/suppliers/api/suppliers-api'
 import { queryKeys } from '@/shared/api/query-keys'
+import { focusFirstError } from '@/shared/forms/focus-first-error'
+import { applyServerErrors } from '@/shared/forms/server-errors'
+import { formSubmitHandler } from '@/shared/forms/submit'
 import { FormModal } from '@/shared/ui/form-modal'
-import { valueToInput } from '@/features/inventory/lib/ui'
 
-type FormState = {
-  supplierId: string
-  supplierInvoiceId: string
-  supplierReturnId: string
-  supplierRectificationNumber: string
-  type: 'TOTAL' | 'PARTIAL'
-  invoiceDate: string
-  notes: string
-  lines: Array<{
-    quantity: string
-    unitCost: string
-    nameSnapshot: string
-  }>
-}
-
-function createEmptyForm(): FormState {
-  return {
-    supplierId: '',
-    supplierInvoiceId: '',
-    supplierReturnId: '',
-    supplierRectificationNumber: '',
-    type: 'PARTIAL',
-    invoiceDate: new Date().toISOString().slice(0, 10),
-    notes: '',
-    lines: [{ quantity: '1', unitCost: '', nameSnapshot: '' }],
-  }
-}
+const FORM_ID = 'supplier-rectification-form'
 
 export function SupplierRectificationInvoiceEditorDialog({
   open,
@@ -56,32 +50,23 @@ export function SupplierRectificationInvoiceEditorDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const queryClient = useQueryClient()
-  const [form, setForm] = useState<FormState>(createEmptyForm())
+  const initialValues = useMemo(() => supplierRectificationDefaults(item), [item])
+  const form = useForm<SupplierRectificationFormValues>({
+    resolver: zodResolver(supplierRectificationFormSchema),
+    defaultValues: initialValues,
+    mode: 'onTouched',
+    shouldFocusError: false,
+  })
+  const linesArray = useFieldArray({ control: form.control, name: 'lines' })
+  const [serverMessage, setServerMessage] = useState<string>()
+  const supplierId = useWatch({ control: form.control, name: 'supplierId' })
 
   useEffect(() => {
     if (!open) return
-    if (!item) {
-      setForm(createEmptyForm())
-      return
-    }
-    setForm({
-      supplierId: item.supplierId,
-      supplierInvoiceId: item.supplierInvoiceId,
-      supplierReturnId: item.supplierReturnId ?? '',
-      supplierRectificationNumber: item.supplierRectificationNumber ?? '',
-      type: item.type,
-      invoiceDate: item.invoiceDate.slice(0, 10),
-      notes: item.notes ?? '',
-      lines:
-        item.lines.length > 0
-          ? item.lines.map((line) => ({
-              quantity: valueToInput(line.quantity),
-              unitCost: valueToInput(line.unitCost),
-              nameSnapshot: line.nameSnapshot,
-            }))
-          : createEmptyForm().lines,
-    })
-  }, [open, item])
+    form.reset(initialValues)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setServerMessage(undefined)
+  }, [open, initialValues, form])
 
   const suppliersQuery = useQuery({
     queryKey: queryKeys.suppliers('true'),
@@ -100,25 +85,11 @@ export function SupplierRectificationInvoiceEditorDialog({
   })
 
   const mutation = useMutation({
-    mutationFn: () => {
-      const payload = {
-        supplierId: form.supplierId,
-        supplierInvoiceId: form.supplierInvoiceId,
-        supplierReturnId: form.supplierReturnId || undefined,
-        supplierRectificationNumber: form.supplierRectificationNumber || undefined,
-        type: form.type,
-        invoiceDate: form.invoiceDate,
-        notes: form.notes || undefined,
-        lines: form.lines.map((line) => ({
-          quantity: line.quantity,
-          unitCost: line.unitCost || undefined,
-          nameSnapshot: line.nameSnapshot,
-        })),
-      }
-      if (item) {
-        return updateSupplierRectificationInvoiceRequest(item.id, payload)
-      }
-      return createSupplierRectificationInvoiceRequest(payload)
+    mutationFn: (values: SupplierRectificationFormValues) => {
+      const payload = buildSupplierRectificationPayload(values)
+      return item
+        ? updateSupplierRectificationInvoiceRequest(item.id, payload)
+        : createSupplierRectificationInvoiceRequest(payload)
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.supplierRectificationInvoices })
@@ -126,195 +97,189 @@ export function SupplierRectificationInvoiceEditorDialog({
     },
   })
 
+  const submit = formSubmitHandler(form, async (values) => {
+    setServerMessage(undefined)
+    try {
+      await mutation.mutateAsync(values)
+    } catch (error) {
+      setServerMessage(applyServerErrors(form, error))
+      void focusFirstError(document.getElementById(FORM_ID))
+    }
+  })
+
+  const ofSupplier = <T extends { supplierId: string | null }>(rows: T[] | undefined) =>
+    (rows ?? []).filter((row) => !supplierId || row.supplierId === supplierId)
+
   return (
     <FormModal
       open={open}
       onOpenChange={onOpenChange}
       title={item ? 'Editar factura rectificativa' : 'Nueva factura rectificativa'}
       description="Rectificación total o parcial sobre factura proveedor."
-      formId="supplier-rectification-form"
+      formId={FORM_ID}
       submitLabel={item ? 'Guardar cambios' : 'Crear rectificativa'}
       isSubmitting={mutation.isPending}
-      submitDisabled={!canWrite || !form.supplierId || !form.supplierInvoiceId}
-      errorMessage={mutation.error?.message}
+      submitDisabled={!canWrite}
+      errorMessage={serverMessage}
+      isDirty={form.formState.isDirty}
       maxWidthClassName="sm:max-w-5xl"
     >
-      <form
-        id="supplier-rectification-form"
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          mutation.mutate()
-        }}
-      >
-        <div className="grid gap-3 md:grid-cols-4">
-          <Field label="Proveedor">
-            <Select
-              value={form.supplierId}
-              onChange={(event) => setForm((prev) => ({ ...prev, supplierId: event.target.value }))}
-            >
-              <option value="">Seleccionar</option>
-              {(suppliersQuery.data ?? []).map((supplier) => (
-                <option key={supplier.id} value={supplier.id}>
-                  {supplier.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Factura proveedor">
-            <Select
-              value={form.supplierInvoiceId}
-              onChange={(event) => setForm((prev) => ({ ...prev, supplierInvoiceId: event.target.value }))}
-            >
-              <option value="">Seleccionar</option>
-              {(invoicesQuery.data ?? [])
-                .filter((item) => !form.supplierId || item.supplierId === form.supplierId)
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.internalNumber} · {item.invoiceNumber ?? '-'}
-                  </option>
-                ))}
-            </Select>
-          </Field>
-          <Field label="Devolución (opcional)">
-            <Select
-              value={form.supplierReturnId}
-              onChange={(event) => setForm((prev) => ({ ...prev, supplierReturnId: event.target.value }))}
-            >
-              <option value="">Sin devolución</option>
-              {(returnsQuery.data ?? [])
-                .filter((item) => !form.supplierId || item.supplierId === form.supplierId)
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.internalNumber}
-                  </option>
-                ))}
-            </Select>
-          </Field>
-          <Field label="Tipo">
-            <Select
-              value={form.type}
-              onChange={(event) => setForm((prev) => ({ ...prev, type: event.target.value as FormState['type'] }))}
-            >
-              <option value="PARTIAL">PARTIAL</option>
-              <option value="TOTAL">TOTAL</option>
-            </Select>
-          </Field>
-          <Field label="Nº rectificativa proveedor">
-            <Input
-              value={form.supplierRectificationNumber}
-              onChange={(event) => setForm((prev) => ({ ...prev, supplierRectificationNumber: event.target.value }))}
+      <Form {...form}>
+        <form id={FORM_ID} noValidate className="space-y-4" onSubmit={submit}>
+          <div className="grid gap-3 md:grid-cols-4">
+            <FormField
+              name="supplierId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel required>Proveedor</FormLabel>
+                  <FormControl>
+                    <Select {...field}>
+                      <option value="">Seleccionar</option>
+                      {(suppliersQuery.data ?? []).map((supplier) => (
+                        <option key={supplier.id} value={supplier.id}>
+                          {supplier.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
-          </Field>
-          <Field label="Fecha">
-            <Input
-              type="date"
-              value={form.invoiceDate}
-              onChange={(event) => setForm((prev) => ({ ...prev, invoiceDate: event.target.value }))}
+            <FormField
+              name="supplierInvoiceId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel required>Factura proveedor</FormLabel>
+                  <FormControl>
+                    <Select {...field}>
+                      <option value="">Seleccionar</option>
+                      {ofSupplier(invoicesQuery.data).map((invoice) => (
+                        <option key={invoice.id} value={invoice.id}>
+                          {invoice.internalNumber} · {invoice.invoiceNumber ?? '-'}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
-          </Field>
-          <Field label="Notas" className="md:col-span-4">
-            <textarea
-              rows={3}
-              value={form.notes}
-              onChange={(event) => setForm((prev) => ({ ...prev, notes: event.target.value }))}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            <FormField
+              name="supplierReturnId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Devolución (opcional)</FormLabel>
+                  <FormControl>
+                    <Select {...field}>
+                      <option value="">Sin devolución</option>
+                      {ofSupplier(returnsQuery.data).map((supplierReturn) => (
+                        <option key={supplierReturn.id} value={supplierReturn.id}>
+                          {supplierReturn.internalNumber}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
-          </Field>
-        </div>
+            <FormField
+              name="type"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tipo</FormLabel>
+                  <FormControl>
+                    <Select {...field}>
+                      <option value="PARTIAL">Parcial</option>
+                      <option value="TOTAL">Total</option>
+                    </Select>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <TextFormField
+              name="supplierRectificationNumber"
+              label="Nº rectificativa proveedor"
+              max={L.documentNumber}
+            />
+            <FormField
+              name="invoiceDate"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel required>Fecha</FormLabel>
+                  <FormControl>
+                    <Input {...field} type="date" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <TextFormField name="notes" label="Notas" multiline rows={3} max={L.notes} className="md:col-span-4" />
+          </div>
 
-        <div className="space-y-2">
-          {form.lines.map((line, index) => (
-            <div key={index} className="grid gap-2 rounded-lg border p-3 md:grid-cols-12">
-              <Input
-                className="md:col-span-6"
-                placeholder="Descripción"
-                value={line.nameSnapshot}
-                onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    lines: prev.lines.map((current, currentIndex) =>
-                      currentIndex === index ? { ...current, nameSnapshot: event.target.value } : current,
-                    ),
-                  }))
-                }
-              />
-              <Input
-                className="md:col-span-2"
-                placeholder="Qty"
-                value={line.quantity}
-                onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    lines: prev.lines.map((current, currentIndex) =>
-                      currentIndex === index ? { ...current, quantity: event.target.value } : current,
-                    ),
-                  }))
-                }
-              />
-              <Input
-                className="md:col-span-2"
-                placeholder="Coste"
-                value={line.unitCost}
-                onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    lines: prev.lines.map((current, currentIndex) =>
-                      currentIndex === index ? { ...current, unitCost: event.target.value } : current,
-                    ),
-                  }))
-                }
-              />
-              <Button
-                className="md:col-span-2"
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  setForm((prev) => ({
-                    ...prev,
-                    lines:
-                      prev.lines.length === 1
-                        ? prev.lines
-                        : prev.lines.filter((_, currentIndex) => currentIndex !== index),
-                  }))
-                }
-              >
-                Eliminar
-              </Button>
-            </div>
-          ))}
-        </div>
+          <div className="space-y-2">
+            {linesArray.fields.map((line, index) => (
+              <div key={line.id} className="grid items-start gap-2 rounded-lg border p-3 md:grid-cols-12">
+                <FormField
+                  name={`lines.${index}.nameSnapshot`}
+                  render={({ field }) => (
+                    <FormItem className="md:col-span-6">
+                      <FormLabel className="sr-only">Descripción de la línea {index + 1}</FormLabel>
+                      <FormControl>
+                        <Input {...field} maxLength={L.lineName} placeholder="Descripción" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  name={`lines.${index}.quantity`}
+                  render={({ field }) => (
+                    <FormItem className="md:col-span-2">
+                      <FormLabel className="sr-only">Cantidad de la línea {index + 1}</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="number" inputMode="decimal" min={0} step="any" placeholder="Cantidad" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  name={`lines.${index}.unitCost`}
+                  render={({ field }) => (
+                    <FormItem className="md:col-span-2">
+                      <FormLabel className="sr-only">Coste de la línea {index + 1}</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="number" inputMode="decimal" min={0} step="any" placeholder="Coste" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button
+                  className="md:col-span-2"
+                  type="button"
+                  variant="outline"
+                  disabled={linesArray.fields.length === 1}
+                  onClick={() => linesArray.remove(index)}
+                >
+                  Eliminar
+                </Button>
+              </div>
+            ))}
+          </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() =>
-            setForm((prev) => ({
-              ...prev,
-              lines: [...prev.lines, { quantity: '1', unitCost: '', nameSnapshot: '' }],
-            }))
-          }
-        >
-          Añadir línea
-        </Button>
-      </form>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => linesArray.append(emptyRectificationLine(), { shouldFocus: false })}
+          >
+            Añadir línea
+          </Button>
+        </form>
+      </Form>
     </FormModal>
-  )
-}
-
-function Field({
-  label,
-  className,
-  children,
-}: {
-  label: string
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <div className={className ? `space-y-1 ${className}` : 'space-y-1'}>
-      <label className="text-sm font-medium">{label}</label>
-      {children}
-    </div>
   )
 }

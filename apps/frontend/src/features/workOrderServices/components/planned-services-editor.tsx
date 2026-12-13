@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { DurationInput } from '@/shared/ui/duration-input'
+import { CharCount } from '@/shared/ui/char-count'
 import { queryKeys } from '@/shared/api/query-keys'
 import { getServiceTemplatesRequest } from '@/features/serviceTemplates/api/service-templates-api'
 import { calculateTemplateEstimatedMinutes } from '@/features/serviceTemplates/lib/template-calculations'
@@ -21,9 +22,15 @@ import {
 } from '@/features/workOrderServices/lib/planned-services'
 import type { PlannedServiceDraft } from '@/features/workOrderServices/lib/planned-services'
 
+/** Límite del nombre del servicio (`name @MaxLength(200)` en cita y OT). */
+const SERVICE_NAME_MAX = 200
+
 /** Mismo estilo que "+ Nueva etiqueta". */
 const DASHED_CHIP_CLASS =
   'inline-flex h-7 touch-manipulation items-center gap-1 rounded-md border border-dashed border-primary/40 bg-primary/5 px-2 text-[11px] font-medium text-primary hover:bg-primary/10 active:bg-primary/15 lg:h-[30px] lg:text-xs'
+
+/** Errores por servicio (mismo orden que `rows`), p. ej. los de react-hook-form o los del servidor. */
+export type PlannedServiceFieldErrors = { name?: string; duration?: string; description?: string }
 
 export function PlannedServicesEditor({
   formId,
@@ -32,12 +39,21 @@ export function PlannedServicesEditor({
   showValidationErrors,
   allowEmpty = false,
   estimation,
+  errors,
+  onRowBlur,
 }: {
   formId: string
   rows: PlannedServiceDraft[]
   onRowsChange: Dispatch<SetStateAction<PlannedServiceDraft[]>>
   showValidationErrors: boolean
   allowEmpty?: boolean
+  /**
+   * Errores que pinta el formulario padre (por posición). Si se pasan, sustituyen a la validación
+   * interna que se activa con `showValidationErrors`; quien no los pasa no cambia.
+   */
+  errors?: Array<PlannedServiceFieldErrors | undefined>
+  /** Se llama al salir del nombre de un servicio (para validar al salir del campo). */
+  onRowBlur?: (index: number) => void
   /** Activa "Estimar tiempos" (histórico del taller + IA) para el vehículo indicado. */
   estimation?: {
     vehicleId: string | null
@@ -158,10 +174,13 @@ export function PlannedServicesEditor({
           const matchedTemplate = (templatesQuery.data ?? []).find(
             (template) => template.name.trim().toLowerCase() === row.name.trim().toLowerCase(),
           )
-          const nameError = showValidationErrors ? validationErrors[row.rowId]?.name : undefined
-          const durationError = showValidationErrors ? validationErrors[row.rowId]?.duration : undefined
+          const external = errors?.[index]
+          const nameError = errors ? external?.name : showValidationErrors ? validationErrors[row.rowId]?.name : undefined
+          const durationError = errors ? external?.duration : showValidationErrors ? validationErrors[row.rowId]?.duration : undefined
+          const descriptionError = errors ? external?.description : undefined
           const nameId = `${formId}-service-${row.rowId}-name`
           const errorId = `${formId}-service-${row.rowId}-error`
+          const countId = `${formId}-service-${row.rowId}-count`
           const descriptionId = `${formId}-service-${row.rowId}-description`
           const job = estimateFor(row)
           const totalMinutes =
@@ -174,11 +193,13 @@ export function PlannedServicesEditor({
                 <Input
                   id={nameId}
                   value={row.name}
+                  maxLength={SERVICE_NAME_MAX}
                   onChange={(event) => handleNameChange(row.rowId, event.target.value)}
+                  onBlur={() => onRowBlur?.(index)}
                   placeholder="Ej. Revisión pre ITV / Sustituir pastillas delanteras"
                   aria-label={`Servicio ${index + 1}`}
                   aria-invalid={Boolean(nameError) || undefined}
-                  aria-describedby={nameError || durationError ? errorId : undefined}
+                  aria-describedby={[nameError || durationError ? errorId : null, countId].filter(Boolean).join(' ')}
                   className="h-10 min-w-0 flex-1 basis-full sm:basis-0 lg:h-10"
                 />
                 <div className="ml-auto flex items-center gap-1 sm:ml-0">
@@ -204,11 +225,14 @@ export function PlannedServicesEditor({
                 </div>
               </div>
 
-              {nameError || durationError ? (
-                <p id={errorId} className="mt-1.5 text-xs text-destructive">
-                  {[nameError, durationError].filter(Boolean).join(' ')}
-                </p>
-              ) : null}
+              <div className="mt-1 flex items-start gap-2">
+                {nameError || durationError ? (
+                  <p id={errorId} className="min-w-0 flex-1 text-xs text-destructive">
+                    {[nameError, durationError].filter(Boolean).join(' ')}
+                  </p>
+                ) : null}
+                <CharCount id={countId} value={row.name} max={SERVICE_NAME_MAX} className="ml-auto" />
+              </div>
 
               {matchedTemplate || job || !showDescription(row) ? (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -247,6 +271,8 @@ export function PlannedServicesEditor({
                     autoFocus={!row.description}
                     value={row.description}
                     onChange={(event) => updateRow(row.rowId, { description: event.target.value })}
+                    aria-invalid={Boolean(descriptionError) || undefined}
+                    aria-describedby={descriptionError ? `${descriptionId}-error` : undefined}
                     onBlur={() => {
                       if (!row.description.trim()) {
                         setOpenDescriptions((current) => {
@@ -260,6 +286,11 @@ export function PlannedServicesEditor({
                     className="min-h-16 lg:min-h-16"
                     placeholder="Detalle operativo o síntoma asociado a este servicio…"
                   />
+                  {descriptionError ? (
+                    <p id={`${descriptionId}-error`} className="mt-1 text-xs text-destructive">
+                      {descriptionError}
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
             </div>

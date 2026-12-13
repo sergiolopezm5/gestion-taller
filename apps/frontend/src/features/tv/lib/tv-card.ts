@@ -34,9 +34,9 @@ export function isBeforeToday(value: string, now: Date) {
   return new Date(value).getTime() < start.getTime()
 }
 
-/** El "Servicio" vacío que se crea con una OT sin servicios no es un trabajo real. */
+/** El servicio principal sin nombre (D-312) no es un trabajo con nombre propio: es la OT entera. */
 export function isPlaceholderJob(name: string) {
-  return name.trim().toLowerCase() === 'servicio'
+  return name.trim() === ''
 }
 
 /**
@@ -71,7 +71,7 @@ export function cardLines(vehicle: ShopDayVehicle, now?: Date): CardLine[] {
   const real = vehicle.jobs.filter((job) => !isPlaceholderJob(job.name))
   const lines: CardLine[] = []
   if (real.length === 0) {
-    // OT sin servicios: el trabajo es la OT entera.
+    // Solo el servicio principal sin nombre: el trabajo es la OT entera.
     const placeholder = vehicle.jobs[0]
     if (!placeholder?.done) {
       const planned = vehicle.plannedSlot

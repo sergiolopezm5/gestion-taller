@@ -19,6 +19,7 @@ import {
 } from '@/features/inventory/lib/ui'
 import { queryKeys } from '@/shared/api/query-keys'
 import { InventoryScopeSettingsCard } from '@/features/inventory/components/inventory-scope-settings-card'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 export function InventorySettingsForm({ canWrite }: { canWrite: boolean }) {
   const queryClient = useQueryClient()
@@ -216,9 +217,9 @@ export function InventorySettingsForm({ canWrite }: { canWrite: boolean }) {
         </div>
       </div>
 
-      {tenantMutation.error ? <p className="text-sm text-destructive">{tenantMutation.error.message}</p> : null}
-      {categoryMutation.error ? <p className="text-sm text-destructive">{categoryMutation.error.message}</p> : null}
-      {subcategoryMutation.error ? <p className="text-sm text-destructive">{subcategoryMutation.error.message}</p> : null}
+      {tenantMutation.error ? <p className="text-sm text-destructive">{getErrorMessage(tenantMutation.error)}</p> : null}
+      {categoryMutation.error ? <p className="text-sm text-destructive">{getErrorMessage(categoryMutation.error)}</p> : null}
+      {subcategoryMutation.error ? <p className="text-sm text-destructive">{getErrorMessage(subcategoryMutation.error)}</p> : null}
     </div>
   )
 }

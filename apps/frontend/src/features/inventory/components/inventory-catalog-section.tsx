@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { adjustInventoryRequest, getInventoryRequest } from '@/features/inventory/api/inventory-api'
+import { getInventoryRequest } from '@/features/inventory/api/inventory-api'
+import { AdjustStockForm } from '@/features/inventory/components/adjust-stock-form'
 import { InventoryDashboardHeader } from '@/features/inventory/components/inventory-dashboard-header'
 import { InventoryList } from '@/features/inventory/components/inventory-list'
 import { InventoryTabShell } from '@/features/inventory/components/inventory-tab-shell'
@@ -15,6 +16,7 @@ import { queryKeys } from '@/shared/api/query-keys'
 import { useCreateIntent } from '@/shared/hooks/use-create-intent'
 import { FormModal } from '@/shared/ui/form-modal'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 export function InventoryCatalogSection({
   mode,
@@ -29,9 +31,11 @@ export function InventoryCatalogSection({
   const [createIsSubmitting, setCreateIsSubmitting] = useState(false)
   const [createError, setCreateError] = useState<string>()
   const [adjustingItem, setAdjustingItem] = useState<InventoryItem | null>(null)
-  const [adjustTarget, setAdjustTarget] = useState('')
-  const [adjustNote, setAdjustNote] = useState('')
+  const [adjustIsSubmitting, setAdjustIsSubmitting] = useState(false)
   const [adjustError, setAdjustError] = useState<string>()
+  const [adjustDirty, setAdjustDirty] = useState(false)
+  const [createDirty, setCreateDirty] = useState(false)
+  const [editDirty, setEditDirty] = useState(false)
   const [editingMaterial, setEditingMaterial] = useState<Material | null>(null)
   const [editIsSubmitting, setEditIsSubmitting] = useState(false)
   const [editError, setEditError] = useState<string>()
@@ -83,6 +87,7 @@ export function InventoryCatalogSection({
             clearCreateIntent()
             setCreateIsSubmitting(false)
             setCreateError(undefined)
+            setCreateDirty(false)
           }
         }}
         title={mode === 'materials' ? 'Nuevo material' : 'Nuevo neumático'}
@@ -95,6 +100,7 @@ export function InventoryCatalogSection({
         submitLabel="Guardar producto"
         isSubmitting={createIsSubmitting}
         errorMessage={createError}
+        isDirty={createDirty}
         maxWidthClassName="sm:max-w-5xl"
       >
         <CreateMaterialForm
@@ -108,6 +114,7 @@ export function InventoryCatalogSection({
           }}
           onSubmittingChange={setCreateIsSubmitting}
           onErrorMessageChange={setCreateError}
+          onDirtyChange={setCreateDirty}
         />
       </FormModal>
 
@@ -119,6 +126,7 @@ export function InventoryCatalogSection({
             setEditingMaterial(null)
             setEditIsSubmitting(false)
             setEditError(undefined)
+            setEditDirty(false)
           }
         }}
         title={editingMaterial?.type === 'TIRE' ? 'Editar neumático' : 'Editar material'}
@@ -127,6 +135,7 @@ export function InventoryCatalogSection({
         submitLabel="Guardar cambios"
         isSubmitting={editIsSubmitting}
         errorMessage={editError}
+        isDirty={editDirty}
         maxWidthClassName="sm:max-w-5xl"
       >
         {editingMaterial ? (
@@ -140,6 +149,7 @@ export function InventoryCatalogSection({
             }}
             onSubmittingChange={setEditIsSubmitting}
             onErrorMessageChange={setEditError}
+            onDirtyChange={setEditDirty}
           />
         ) : null}
       </FormModal>
@@ -150,71 +160,38 @@ export function InventoryCatalogSection({
         onOpenChange={(open) => {
           if (!open) {
             setAdjustingItem(null)
-            setAdjustTarget('')
-            setAdjustNote('')
+            setAdjustIsSubmitting(false)
             setAdjustError(undefined)
+            setAdjustDirty(false)
           }
         }}
         title="Ajustar stock"
-        description="Indica la nueva cantidad total y el sistema calculará el delta."
+        description="Indica el total nuevo y el sistema calculará la diferencia."
         formId={`${mode}-adjust-stock-modal-form`}
         submitLabel="Aplicar ajuste"
+        isSubmitting={adjustIsSubmitting}
         errorMessage={adjustError}
+        isDirty={adjustDirty}
       >
         {adjustingItem ? (
-          <form
-            id={`${mode}-adjust-stock-modal-form`}
-            className="space-y-4"
-            onSubmit={async (event) => {
-              event.preventDefault()
+          <AdjustStockForm
+            item={adjustingItem}
+            formId={`${mode}-adjust-stock-modal-form`}
+            hideSubmitButton
+            onSuccess={() => {
+              setAdjustingItem(null)
               setAdjustError(undefined)
-              try {
-                const current = Number(adjustingItem.onHand ?? adjustingItem.quantity ?? 0)
-                const target = Number(adjustTarget)
-                const delta = target - current
-                await adjustInventoryRequest(adjustingItem.materialId, { delta, note: adjustNote || undefined })
-                await Promise.all([
-                  queryClient.invalidateQueries({ queryKey: queryKeys.inventory }),
-                  queryClient.invalidateQueries({ queryKey: queryKeys.inventoryLowStock }),
-                ])
-                setAdjustingItem(null)
-                setAdjustTarget('')
-                setAdjustNote('')
-              } catch (error) {
-                setAdjustError(error instanceof Error ? error.message : 'No se pudo ajustar el stock')
-              }
+              setAdjustDirty(false)
             }}
-          >
-            <div className="rounded-xl border bg-muted/20 p-4 text-sm">
-              <p className="font-medium">{adjustingItem.material.name}</p>
-              <p className="text-muted-foreground">
-                Stock actual: {adjustingItem.onHand ?? adjustingItem.quantity}
-              </p>
-            </div>
-            <div className="space-y-1">
-              <label className="text-sm font-medium">Nueva cantidad total</label>
-              <input
-                inputMode="decimal"
-                value={adjustTarget}
-                onChange={(event) => setAdjustTarget(event.target.value)}
-                className="w-full rounded-md border px-3 py-2 text-sm"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-sm font-medium">Nota (opcional)</label>
-              <textarea
-                rows={3}
-                value={adjustNote}
-                onChange={(event) => setAdjustNote(event.target.value)}
-                className="w-full rounded-md border px-3 py-2 text-sm"
-              />
-            </div>
-          </form>
+            onSubmittingChange={setAdjustIsSubmitting}
+            onErrorMessageChange={setAdjustError}
+            onDirtyChange={setAdjustDirty}
+          />
         ) : null}
       </FormModal>
 
       {inventoryQuery.isLoading ? <LoadingState label="Cargando inventario..." /> : null}
-      {inventoryQuery.error ? <ErrorState message={inventoryQuery.error.message} /> : null}
+      {inventoryQuery.error ? <ErrorState message={getErrorMessage(inventoryQuery.error)} /> : null}
 
       {!inventoryQuery.isLoading && !inventoryQuery.error ? (
         <InventoryTabShell title={headerTitle} description={headerDescription} mobileCompact>
@@ -226,10 +203,7 @@ export function InventoryCatalogSection({
             onRowClick={(item) =>
               navigate(`/inventory/${mode === 'tires' ? 'tires' : 'materials'}/${item.materialId}`)
             }
-            onAdjust={(item) => {
-              setAdjustingItem(item)
-              setAdjustTarget(String(item.onHand ?? item.quantity ?? 0))
-            }}
+            onAdjust={(item) => setAdjustingItem(item)}
             onEditMaterial={(item) => setEditingMaterial(item.material)}
             onDelete={(item) => deleteMutation.mutate(item)}
             getCategoryName={getCategoryName}

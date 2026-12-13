@@ -1,15 +1,15 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/prisma/schema.prisma. NO EDITAR A MANO. -->
 # Modelo de datos · resumen
 
-68 modelos, 43 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
+70 modelos, 43 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
 Leyenda: `[T]` tiene tenantId (+relación Tenant) · `a→B` relación a B con FK `aId` · `a(fk)→B` FK con otro nombre · `?` opcional · `!u` único · se omiten id, createdAt, updatedAt y relaciones inversas (listas).
 
-Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query): Tenant
+Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query): Tenant, LoginThrottle
 
 ## Modelos
 
 - **Tenant** [sin tenantId]: name:Str, settings→TenantSettings?, branding→TenantBranding?, tenantInventorySettings→TenantInventorySettings?
-- **User** [T]: email:Str!u, displayName:Str?, password:Str, role:Role, isSchedulable:Bool, calendarColor:Str?, productivityPercent:Int, weeklySchedule:Json?
+- **User** [T]: email:Str!u, displayName:Str?, password:Str, role:Role, isSchedulable:Bool, calendarColor:Str?, productivityPercent:Int, weeklySchedule:Json?, tokenVersion:Int
 - **Customer** [T]: name:Str, customerType:CustomerType, companyName:Str?, nif:Str?, phone:Str?, phone2:Str?, email:Str?, address:Str?, city:Str?, province:Str?, postalCode:Str?, country:Str?, notes:Str?, isActive:Bool
 - **Vehicle** [T]: plate:Str, brand:Str?, model:Str?, vin:Str?, year:Int?, color:Str?, fuelType:FuelType?, engineCc:Int?, engineType:Str?, notes:Str?, itvExpiryDate:Date?, insuranceExpiryDate:Date?, currentKm:Int?, customer→Customer · @@unique([tenantId,plate])
 - **WorkOrder** [T]: internalNumber:Str, customerContactName:Str?, customerContactPhone:Str?, vehiclePlateText:Str?, vehicleBrandText:Str?, vehicleModelText:Str?, title:Str?, status:WorkOrderStatus, priority:WorkOrderPriority, tags:Str[], tagColors:Json, km:Int?, fuelLevel:Int?, notes:Str?, estimatedMinutes:Int, workedMinutes:Int, billedMinutes:Int, consentGiven:Bool, invoicedAt:Date?, invoiceNumber:Str?, invoicedByUserId:Str?, promisedAt:Date?, checkedInAt:Date?, checkedOutAt:Date?, statusChangedAt:Date, customer→Customer?, vehicle→Vehicle?, workOrderColumn→WorkOrderColumn?, consent→WorkOrderConsent? · @@unique([tenantId,internalNumber])
@@ -38,7 +38,7 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **TenantInventorySettings** [T]: defaultTaxPercent:Dec, defaultMarginPercent:Dec, defaultDiscountPercent:Dec, defaultMinStock:Dec
 - **InventoryCategorySettings** [T]: taxPercent:Dec?, marginPercent:Dec?, discountPercent:Dec?, minStock:Dec?, category→InventoryCategory · @@unique([tenantId,categoryId])
 - **InventorySubcategorySettings** [T]: taxPercent:Dec?, marginPercent:Dec?, discountPercent:Dec?, minStock:Dec?, subcategory→InventorySubcategory · @@unique([tenantId,subcategoryId])
-- **WorkOrderService** [T]: name:Str, description:Str?, note:Str?, status:WorkOrderServiceStatus, tags:Str[], position:Int, estimatedMinutes:Int, workedMinutes:Int, billedMinutes:Int, workOrder→WorkOrder, serviceTemplate→ServiceTemplate?, workSlot→WorkSlot?
+- **WorkOrderService** [T]: name:Str, isDefault:Bool, description:Str?, note:Str?, status:WorkOrderServiceStatus, tags:Str[], position:Int, estimatedMinutes:Int, workedMinutes:Int, billedMinutes:Int, workOrder→WorkOrder, serviceTemplate→ServiceTemplate?, workSlot→WorkSlot?
 - **WorkOrderServiceLabor** [T]: position:Int, plannedDate:Date?, plannedPosition:Int?, name:Str, description:Str?, status:WorkOrderServiceLaborStatus, tags:Str[], tagColors:Json, estimatedMinutes:Int?, billedMinutes:Int?, rateSnapshot:Dec?, discountPercent:Dec?, discountAmount:Dec?, subtotalSnapshot:Dec?, completedAt:Date?, workOrder→WorkOrder, service→WorkOrderService?, mechanic→User?, completedBy(completedByUserId)→User?
 - **WorkshopBoardDay** [T]: date:Date, revision:Int · @@unique([tenantId,date])
 - **StagingSlot** [T]: code:Str, isActive:Bool · @@unique([tenantId,code])
@@ -76,6 +76,8 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **PushSubscription** [T]: endpoint:Str!u, endpointHost:Str, p256dh:Str, auth:Str, deviceLabel:Str?, failureCount:Int, lastSuccessAt:Date?, user→User
 - **UserPushPreference** [T]: kind:PushKind, enabled:Bool, user→User · @@unique([userId,kind])
 - **WorkOrderStatusAlertPush** [T]: statusChangedAt:Date, notifiedAt:Date, workOrder→WorkOrder · @@unique([workOrderId,statusChangedAt])
+- **AuthSession** [T]: tokenHash:Str!u, familyId:Str, rememberMe:Bool, isApp:Bool, userAgent:Str?, tokenVersion:Int, lastUsedAt:Date, expiresAt:Date, absoluteExpiresAt:Date, rotatedAt:Date?, replacedById:Str?, graceUsedAt:Date?, revokedAt:Date?, user→User
+- **LoginThrottle** [sin tenantId]: keyHash:Str, failedCount:Int, lockedUntil:Date?, lastFailedAt:Date
 
 ## Enums
 

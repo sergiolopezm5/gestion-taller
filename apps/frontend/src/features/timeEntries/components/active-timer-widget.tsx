@@ -30,7 +30,7 @@ export function ActiveTimerWidget({
           <div className="flex items-center gap-2">
             <span className="inline-flex h-2 w-2 rounded-full bg-green-500 shadow-[0_0_6px_2px_rgba(34,197,94,0.5)]" />
             <span className="text-sm font-semibold text-green-800 dark:text-green-200">
-              Ticaje activo
+              Fichaje activo
             </span>
           </div>
           <div className="mt-2 space-y-0.5">

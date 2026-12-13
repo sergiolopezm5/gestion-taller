@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { CapacityService } from '../capacity/capacity.service';
@@ -13,9 +17,16 @@ const agendaEventInclude = {
     select: { id: true, displayName: true, color: true, integrationId: true },
   },
   appointment: {
-    select: { id: true, status: true, workOrderId: true, sourceCalendarEventId: true },
+    select: {
+      id: true,
+      status: true,
+      workOrderId: true,
+      sourceCalendarEventId: true,
+    },
   },
-  user: { select: { id: true, displayName: true, email: true, calendarColor: true } },
+  user: {
+    select: { id: true, displayName: true, email: true, calendarColor: true },
+  },
   bay: { select: { id: true, name: true } },
 };
 
@@ -108,14 +119,20 @@ export class AgendaService {
         source: event.source,
         event,
       })),
-    ].sort((a, b) => new Date(a.startAt ?? 0).getTime() - new Date(b.startAt ?? 0).getTime());
+    ].sort(
+      (a, b) =>
+        new Date(a.startAt ?? 0).getTime() - new Date(b.startAt ?? 0).getTime(),
+    );
   }
 
   async create(tenantId: string, dto: CreateAgendaEventDto) {
     const normalized = this.normalizePayload(dto);
     await this.validateResources(tenantId, normalized.userId, normalized.bayId);
     return this.prisma.agendaEvent.create({
-      data: TenantPrisma.createData(tenantId, { source: 'INTERNAL', ...normalized }),
+      data: TenantPrisma.createData(tenantId, {
+        source: 'INTERNAL',
+        ...normalized,
+      }),
       include: agendaEventInclude,
     });
   }
@@ -123,7 +140,9 @@ export class AgendaService {
   async update(tenantId: string, id: string, dto: UpdateAgendaEventDto) {
     const existing = await this.findTenantEvent(tenantId, id);
     if (existing.source !== 'INTERNAL') {
-      throw new BadRequestException('Los eventos importados no se pueden editar');
+      throw new BadRequestException(
+        'Los eventos importados no se pueden editar',
+      );
     }
     const data = this.normalizePatch(existing, dto);
     await this.validateResources(tenantId, data.userId, data.bayId);
@@ -134,7 +153,11 @@ export class AgendaService {
     });
   }
 
-  async updateMetadata(tenantId: string, id: string, dto: UpdateAgendaEventDto) {
+  async updateMetadata(
+    tenantId: string,
+    id: string,
+    dto: UpdateAgendaEventDto,
+  ) {
     const existing = await this.findTenantEvent(tenantId, id);
     const userId = dto.userId !== undefined ? dto.userId : undefined;
     await this.validateResources(tenantId, userId, undefined);
@@ -153,7 +176,9 @@ export class AgendaService {
   async remove(tenantId: string, id: string) {
     const existing = await this.findTenantEvent(tenantId, id);
     if (existing.source !== 'INTERNAL') {
-      throw new BadRequestException('Los eventos importados no se pueden borrar');
+      throw new BadRequestException(
+        'Los eventos importados no se pueden borrar',
+      );
     }
     await this.prisma.agendaEvent.delete({ where: { id: existing.id } });
     return { success: true };
@@ -173,7 +198,10 @@ export class AgendaService {
     bayId: string | null | undefined,
   ) {
     if (userId) {
-      const user = await this.prisma.user.findFirst({ where: { tenantId, id: userId }, select: { id: true } });
+      const user = await this.prisma.user.findFirst({
+        where: { tenantId, id: userId },
+        select: { id: true },
+      });
       if (!user) throw new NotFoundException('Usuario no encontrado');
     }
     if (bayId) {
@@ -199,14 +227,18 @@ export class AgendaService {
       eventType,
       // Ausencias y cierres siempre restan capacidad.
       blocksCapacity:
-        dto.blocksCapacity ?? (eventType === 'ABSENCE' || eventType === 'CLOSURE'),
+        dto.blocksCapacity ??
+        (eventType === 'ABSENCE' || eventType === 'CLOSURE'),
       color: dto.color?.trim() || null,
       userId: dto.userId ?? null,
       bayId: dto.bayId ?? null,
     };
   }
 
-  private normalizePatch(existing: { startAt: Date; endAt: Date }, dto: UpdateAgendaEventDto) {
+  private normalizePatch(
+    existing: { startAt: Date; endAt: Date },
+    dto: UpdateAgendaEventDto,
+  ) {
     const startAt = dto.startAt ? new Date(dto.startAt) : existing.startAt;
     const endAt = dto.endAt ? new Date(dto.endAt) : existing.endAt;
     if (dto.startAt || dto.endAt) this.validateRange(startAt, endAt);

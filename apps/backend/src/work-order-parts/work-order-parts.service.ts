@@ -8,7 +8,6 @@ import { Prisma, WorkOrderPartStockEffect } from '@prisma/client';
 import {
   decimalIsZero,
   decimalMinZero,
-  decimalToNumber,
   requireDecimal,
   toDecimal,
 } from '../common/utils/decimal.util';
@@ -27,6 +26,7 @@ import { CreateWorkOrderPartDto } from './dto/create-work-order-part.dto';
 import { ReorderWorkOrderPartsDto } from './dto/reorder-work-order-parts.dto';
 import { UpdateWorkOrderPartDto } from './dto/update-work-order-part.dto';
 import { assertWorkOrderEditable } from '../work-orders/lib/work-order-edit-guard';
+import { resolveLineServiceId } from '../work-order-services/lib/default-service';
 
 @Injectable()
 export class WorkOrderPartsService {
@@ -827,15 +827,14 @@ export class WorkOrderPartsService {
     laborId: string | null;
     tx: Prisma.TransactionClient;
   }) {
-    let resolvedServiceId = serviceId;
-
-    if (serviceId) {
-      const service = await tx.workOrderService.findFirst({
-        where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
-        select: { id: true },
-      });
-      if (!service) throw new NotFoundException('Work order service not found');
-    }
+    // Sin M.O. ligada: el servicio se valida contra la OT y el tenant y, si no llega, con 1 servicio
+    // va al principal y con 2 o más queda en «General de la OT» (null).
+    let resolvedServiceId = await resolveLineServiceId(
+      tx,
+      tenantId,
+      workOrderId,
+      serviceId,
+    );
 
     if (laborId) {
       const labor = await tx.workOrderServiceLabor.findFirst({
@@ -849,6 +848,7 @@ export class WorkOrderPartsService {
           'Labor does not belong to the provided service',
         );
       }
+      // La pieza sigue siempre el servicio de su M.O. (también si está en General).
       resolvedServiceId = labor.serviceId;
     }
 

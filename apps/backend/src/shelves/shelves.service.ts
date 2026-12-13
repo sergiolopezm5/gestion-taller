@@ -15,6 +15,7 @@ import {
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
+import { WORK_ORDER_INVOICED_MESSAGE } from '../work-orders/lib/work-order-edit-guard';
 import { FINISHED_WORK_ORDER_STATUSES } from '../work-orders/lib/work-order-status';
 import {
   AssignShelfDto,
@@ -103,7 +104,8 @@ export class ShelvesService {
         );
       }
     }
-    const code = dto.code !== undefined ? this.normalizeCode(dto.code) : undefined;
+    const code =
+      dto.code !== undefined ? this.normalizeCode(dto.code) : undefined;
     try {
       await this.prisma.stagingSlot.updateMany({
         where: TenantPrisma.where(tenantId, { id: slotId }),
@@ -147,7 +149,8 @@ export class ShelvesService {
             select: { id: true },
           }),
         ]);
-        if (!workOrder) throw new NotFoundException('Orden de trabajo no encontrada');
+        if (!workOrder)
+          throw new NotFoundException('Orden de trabajo no encontrada');
         if (!slot) throw new NotFoundException('Estantería no disponible');
         if (
           workOrder.invoicedAt ||
@@ -177,13 +180,19 @@ export class ShelvesService {
             );
           }
           await tx.workOrderStagingAssignment.updateMany({
-            where: TenantPrisma.where(tenantId, { id: occupant.id, releasedAt: null }),
+            where: TenantPrisma.where(tenantId, {
+              id: occupant.id,
+              releasedAt: null,
+            }),
             data: { releasedAt: new Date() },
           });
         }
         // Reasignar: libera la estantería anterior de la OT si la tenía.
         await tx.workOrderStagingAssignment.updateMany({
-          where: TenantPrisma.where(tenantId, { workOrderId, releasedAt: null }),
+          where: TenantPrisma.where(tenantId, {
+            workOrderId,
+            releasedAt: null,
+          }),
           data: { releasedAt: new Date() },
         });
         return tx.workOrderStagingAssignment.create({
@@ -196,7 +205,10 @@ export class ShelvesService {
         });
       });
     } catch (error) {
-      this.rethrowUniqueConflict(error, 'La estantería ya está ocupada por otra orden');
+      this.rethrowUniqueConflict(
+        error,
+        'La estantería ya está ocupada por otra orden',
+      );
     }
   }
 
@@ -217,7 +229,9 @@ export class ShelvesService {
         },
         select: { id: true, code: true },
       });
-      free.sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }));
+      free.sort((a, b) =>
+        a.code.localeCompare(b.code, 'es', { numeric: true }),
+      );
       for (const slot of free.slice(0, 5)) {
         try {
           return await this.prisma.workOrderStagingAssignment.create({
@@ -255,10 +269,15 @@ export class ShelvesService {
   ) {
     const assignment = await this.requireAssignment(tenantId, workOrderId);
     await this.prisma.workOrderStagingAssignment.updateMany({
-      where: TenantPrisma.where(tenantId, { id: assignment.id, releasedAt: null }),
+      where: TenantPrisma.where(tenantId, {
+        id: assignment.id,
+        releasedAt: null,
+      }),
       data: {
         ...(dto.kitStatus !== undefined ? { kitStatus: dto.kitStatus } : {}),
-        ...(dto.needsReview !== undefined ? { needsReview: dto.needsReview } : {}),
+        ...(dto.needsReview !== undefined
+          ? { needsReview: dto.needsReview }
+          : {}),
       },
     });
     return this.getActiveAssignment(tenantId, workOrderId);
@@ -268,7 +287,10 @@ export class ShelvesService {
     const assignment = await this.requireAssignment(tenantId, workOrderId);
     const releasedAt = new Date();
     await this.prisma.workOrderStagingAssignment.updateMany({
-      where: TenantPrisma.where(tenantId, { id: assignment.id, releasedAt: null }),
+      where: TenantPrisma.where(tenantId, {
+        id: assignment.id,
+        releasedAt: null,
+      }),
       data: { releasedAt },
     });
     return { id: assignment.id, releasedAt };
@@ -303,7 +325,10 @@ export class ShelvesService {
       throw new ForbiddenException('No puedes anotar esta recogida');
     }
     await this.prisma.workOrderStagingAssignment.updateMany({
-      where: TenantPrisma.where(tenantId, { id: assignment.id, releasedAt: null }),
+      where: TenantPrisma.where(tenantId, {
+        id: assignment.id,
+        releasedAt: null,
+      }),
       data: {
         pickupNote: dto.note.trim(),
         pickupNotedAt: new Date(),
@@ -316,9 +341,13 @@ export class ShelvesService {
   private async requireAssignment(tenantId: string, workOrderId: string) {
     const workOrder = await this.prisma.workOrder.findFirst({
       where: TenantPrisma.where(tenantId, { id: workOrderId }),
-      select: { id: true },
+      select: { id: true, invoicedAt: true },
     });
-    if (!workOrder) throw new NotFoundException('Orden de trabajo no encontrada');
+    if (!workOrder)
+      throw new NotFoundException('Orden de trabajo no encontrada');
+    if (workOrder.invoicedAt) {
+      throw new ConflictException(WORK_ORDER_INVOICED_MESSAGE);
+    }
     const assignment = await this.getActiveAssignment(tenantId, workOrderId);
     if (!assignment) {
       throw new NotFoundException('La orden no tiene estantería asignada');

@@ -108,7 +108,7 @@ export function WorkOrderPlanningTab({
       />
 
       {slotsQuery.isLoading ? <LoadingState label="Cargando visitas..." /> : null}
-      {slotsQuery.error ? <ErrorState message={slotsQuery.error.message} /> : null}
+      {slotsQuery.error ? <ErrorState message={getErrorMessage(slotsQuery.error)} /> : null}
 
       {slotsQuery.data ? (
         <p className="px-1 text-xs text-muted-foreground">

@@ -11,6 +11,7 @@ import {
 } from '../inventory/lib/inventory-stock.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
+import { duplicateName } from './lib/duplicate-name';
 import { CreateServiceTemplateDto } from './dto/create-service-template.dto';
 import { CreateServiceTemplateLaborDto } from './dto/create-service-template-labor.dto';
 import { CreateServiceTemplatePartDto } from './dto/create-service-template-part.dto';
@@ -64,7 +65,9 @@ export class ServiceTemplatesService {
       where: TenantPrisma.where(tenantId, { id }),
       data: {
         ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-        ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}),
+        ...(dto.description !== undefined
+          ? { description: dto.description?.trim() || null }
+          : {}),
       },
     });
 
@@ -72,66 +75,68 @@ export class ServiceTemplatesService {
   }
 
   async duplicate(tenantId: string, id: string) {
-    return this.prisma.$transaction(async (tx) => {
-      const txDb = tx as any;
-      const template = await txDb.serviceTemplate.findFirst({
-        where: TenantPrisma.where(tenantId, { id }),
-        include: this.templateInclude(),
-      });
-
-      if (!template) {
-        throw new NotFoundException('Service template not found');
-      }
-
-      const duplicated = await txDb.serviceTemplate.create({
-        data: TenantPrisma.createData(tenantId, {
-          name: `${template.name} (copy)`,
-          description: template.description,
-          isArchived: false,
-          archivedAt: null,
-        }),
-      });
-
-      if (template.labors.length > 0) {
-        await txDb.serviceTemplateLabor.createMany({
-          data: template.labors.map((labor) =>
-            TenantPrisma.createData(tenantId, {
-              templateId: duplicated.id,
-              name: labor.name,
-              description: labor.description,
-              estimatedMinutes: labor.estimatedMinutes,
-              billedMinutes: labor.billedMinutes,
-              rateSnapshot: labor.rateSnapshot,
-              discountPercent: labor.discountPercent,
-              discountAmount: labor.discountAmount,
-            }),
-          ),
+    return this.prisma
+      .$transaction(async (tx) => {
+        const txDb = tx as any;
+        const template = await txDb.serviceTemplate.findFirst({
+          where: TenantPrisma.where(tenantId, { id }),
+          include: this.templateInclude(),
         });
-      }
 
-      if (template.parts.length > 0) {
-        await txDb.serviceTemplatePart.createMany({
-          data: template.parts.map((part) =>
-            TenantPrisma.createData(tenantId, {
-              templateId: duplicated.id,
-              isPlaceholder: part.isPlaceholder,
-              inventoryItemId: part.inventoryItemId,
-              placeholderLabel: part.placeholderLabel,
-              placeholderCategory: part.placeholderCategory,
-              placeholderRequired: part.placeholderRequired,
-              nameSnapshot: part.nameSnapshot,
-              referenceSnapshot: part.referenceSnapshot,
-              quantity: part.quantity,
-              unit: part.unit,
-              unitPriceSnapshot: part.unitPriceSnapshot,
-              discountAmount: part.discountAmount,
-            }),
-          ),
+        if (!template) {
+          throw new NotFoundException('Service template not found');
+        }
+
+        const duplicated = await txDb.serviceTemplate.create({
+          data: TenantPrisma.createData(tenantId, {
+            name: duplicateName(template.name),
+            description: template.description,
+            isArchived: false,
+            archivedAt: null,
+          }),
         });
-      }
 
-      return { id: duplicated.id };
-    }).then(({ id: duplicatedId }) => this.getById(tenantId, duplicatedId));
+        if (template.labors.length > 0) {
+          await txDb.serviceTemplateLabor.createMany({
+            data: template.labors.map((labor) =>
+              TenantPrisma.createData(tenantId, {
+                templateId: duplicated.id,
+                name: labor.name,
+                description: labor.description,
+                estimatedMinutes: labor.estimatedMinutes,
+                billedMinutes: labor.billedMinutes,
+                rateSnapshot: labor.rateSnapshot,
+                discountPercent: labor.discountPercent,
+                discountAmount: labor.discountAmount,
+              }),
+            ),
+          });
+        }
+
+        if (template.parts.length > 0) {
+          await txDb.serviceTemplatePart.createMany({
+            data: template.parts.map((part) =>
+              TenantPrisma.createData(tenantId, {
+                templateId: duplicated.id,
+                isPlaceholder: part.isPlaceholder,
+                inventoryItemId: part.inventoryItemId,
+                placeholderLabel: part.placeholderLabel,
+                placeholderCategory: part.placeholderCategory,
+                placeholderRequired: part.placeholderRequired,
+                nameSnapshot: part.nameSnapshot,
+                referenceSnapshot: part.referenceSnapshot,
+                quantity: part.quantity,
+                unit: part.unit,
+                unitPriceSnapshot: part.unitPriceSnapshot,
+                discountAmount: part.discountAmount,
+              }),
+            ),
+          });
+        }
+
+        return { id: duplicated.id };
+      })
+      .then(({ id: duplicatedId }) => this.getById(tenantId, duplicatedId));
   }
 
   async archive(tenantId: string, id: string) {
@@ -245,10 +250,18 @@ export class ServiceTemplatesService {
       where: TenantPrisma.where(tenantId, { id: laborId, templateId }),
       data: {
         ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-        ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}),
-        ...(dto.estimatedMinutes !== undefined ? { estimatedMinutes: dto.estimatedMinutes ?? null } : {}),
-        ...(dto.billedMinutes !== undefined ? { billedMinutes: dto.billedMinutes ?? null } : {}),
-        ...(dto.rateSnapshot !== undefined ? { rateSnapshot: toDecimal(dto.rateSnapshot) } : {}),
+        ...(dto.description !== undefined
+          ? { description: dto.description?.trim() || null }
+          : {}),
+        ...(dto.estimatedMinutes !== undefined
+          ? { estimatedMinutes: dto.estimatedMinutes ?? null }
+          : {}),
+        ...(dto.billedMinutes !== undefined
+          ? { billedMinutes: dto.billedMinutes ?? null }
+          : {}),
+        ...(dto.rateSnapshot !== undefined
+          ? { rateSnapshot: toDecimal(dto.rateSnapshot) }
+          : {}),
         ...(pricing
           ? {
               discountPercent: pricing.discountPercent,
@@ -297,13 +310,21 @@ export class ServiceTemplatesService {
     partId: string,
     dto: UpdateServiceTemplatePartDto,
   ) {
-    const currentPart = await this.ensurePartBelongsToTemplate(tenantId, templateId, partId);
+    const currentPart = await this.ensurePartBelongsToTemplate(
+      tenantId,
+      templateId,
+      partId,
+    );
     const merged = {
       isPlaceholder: dto.isPlaceholder ?? currentPart.isPlaceholder,
       inventoryItemId:
-        dto.inventoryItemId !== undefined ? dto.inventoryItemId : currentPart.inventoryItemId,
+        dto.inventoryItemId !== undefined
+          ? dto.inventoryItemId
+          : currentPart.inventoryItemId,
       placeholderLabel:
-        dto.placeholderLabel !== undefined ? dto.placeholderLabel : currentPart.placeholderLabel,
+        dto.placeholderLabel !== undefined
+          ? dto.placeholderLabel
+          : currentPart.placeholderLabel,
       placeholderCategory:
         dto.placeholderCategory !== undefined
           ? dto.placeholderCategory
@@ -324,7 +345,9 @@ export class ServiceTemplatesService {
           ? dto.unitPriceSnapshot
           : currentPart.unitPriceSnapshot,
       discountAmount:
-        dto.discountAmount !== undefined ? dto.discountAmount : currentPart.discountAmount,
+        dto.discountAmount !== undefined
+          ? dto.discountAmount
+          : currentPart.discountAmount,
     };
 
     const data = await this.buildTemplatePartData(tenantId, merged, true);
@@ -458,8 +481,8 @@ export class ServiceTemplatesService {
     }
 
     const discountAmount = this.normalizeDiscount(dto.discountAmount);
-    let inventoryItemId = dto.inventoryItemId?.trim() || null;
-    let isPlaceholder = dto.isPlaceholder;
+    const inventoryItemId = dto.inventoryItemId?.trim() || null;
+    const isPlaceholder = dto.isPlaceholder;
     let placeholderLabel = dto.placeholderLabel?.trim() || null;
     let placeholderCategory = dto.placeholderCategory?.trim() || null;
     let placeholderRequired = dto.placeholderRequired ?? true;
@@ -469,10 +492,14 @@ export class ServiceTemplatesService {
 
     if (isPlaceholder) {
       if (inventoryItemId) {
-        throw new BadRequestException('inventoryItemId must be empty when isPlaceholder is true');
+        throw new BadRequestException(
+          'inventoryItemId must be empty when isPlaceholder is true',
+        );
       }
       if (!placeholderLabel) {
-        throw new BadRequestException('placeholderLabel is required when isPlaceholder is true');
+        throw new BadRequestException(
+          'placeholderLabel is required when isPlaceholder is true',
+        );
       }
       nameSnapshot = nameSnapshot || placeholderLabel;
     } else if (inventoryItemId) {

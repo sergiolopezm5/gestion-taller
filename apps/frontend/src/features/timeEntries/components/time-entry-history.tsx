@@ -125,7 +125,7 @@ export function TimeEntryHistory({
     onError: async (error) => {
       await alert({
         tone: "danger",
-        title: "No se pudo eliminar el ticaje",
+        title: "No se pudo eliminar el fichaje",
         description: getErrorMessage(error),
       });
     },
@@ -134,7 +134,7 @@ export function TimeEntryHistory({
   const reportMutation = useMutation({
     mutationFn: () => getTimeEntryHistoryReportRequest(historyParams),
     onSuccess: async (blob) => {
-      const fileName = `ticajes-${selectedDate}.pdf`;
+      const fileName = `fichajes-${selectedDate}.pdf`;
       const reportWindow = pendingReportWindowRef.current;
       pendingReportWindowRef.current = null;
 
@@ -146,7 +146,7 @@ export function TimeEntryHistory({
       }
 
       const file = new File([blob], fileName, { type: "application/pdf" });
-      const shareData = { files: [file], title: `Ticajes ${selectedDate}` };
+      const shareData = { files: [file], title: `Fichajes ${selectedDate}` };
 
       try {
         if (navigator.share && navigator.canShare?.(shareData)) {
@@ -178,7 +178,7 @@ export function TimeEntryHistory({
   async function handleDelete(entry: HistoryTimeEntry) {
     const accepted = await confirm({
       tone: "danger",
-      title: "Eliminar ticaje",
+      title: "Eliminar fichaje",
       description:
         "¿Eliminar este registro de tiempo? Esta acción no se puede deshacer.",
       confirmAction: { label: "Eliminar", variant: "destructive" },
@@ -222,7 +222,7 @@ export function TimeEntryHistory({
     <section className="space-y-3">
       <div>
         <h2 className="text-base font-semibold">
-          {canManage ? "Historial de ticajes" : "Mis ticajes"}
+          {canManage ? "Historial de fichajes" : "Mis fichajes"}
         </h2>
         <p className="text-sm text-muted-foreground">
           Consulta los tiempos finalizados por día.
@@ -292,7 +292,7 @@ export function TimeEntryHistory({
             options={workOrderOptions}
             onSelect={setWorkOrderId}
             searchPlaceholder="Buscar matrícula, modelo o nº OT..."
-            emptyLabel="No hay OTs con ticajes este día"
+            emptyLabel="No hay OTs con fichajes este día"
             clearLabel="Limpiar filtro de OT"
           />
 
@@ -352,7 +352,7 @@ export function TimeEntryHistory({
       ) : null}
       {historyQuery.data && entries.length === 0 ? (
         <div className="rounded-xl border border-dashed bg-white p-8 text-center">
-          <p className="font-medium">No hay ticajes para esta consulta</p>
+          <p className="font-medium">No hay fichajes para esta consulta</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Prueba con otra fecha o restablece los filtros.
           </p>
@@ -405,6 +405,7 @@ export function TimeEntryHistory({
         open={Boolean(selectedEntry)}
         onOpenChange={(open) => !open && setSelectedEntry(null)}
         title="Detalle del fichaje"
+        isDirty={false}
         initialSnap="compact"
         footer={
           selectedEntry && canManage ? (
@@ -428,7 +429,7 @@ export function TimeEntryHistory({
                 className="h-11 w-11"
                 disabled={deleteMutation.isPending}
                 onClick={() => void handleDelete(selectedEntry)}
-                aria-label="Eliminar ticaje"
+                aria-label="Eliminar fichaje"
               >
                 <Trash2 className="h-4 w-4" />
               </Button>

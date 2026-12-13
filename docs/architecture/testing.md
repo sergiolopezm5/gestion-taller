@@ -4,9 +4,9 @@ Dueño: agente `qa`. Baseline 2026-11-23.
 
 ## Estado actual
 
-- Backend: 48 `*.spec.ts`, ~254 casos, unitarios con Prisma mockeado. Cubren lógica de negocio (estados de OT, work-slots, fichajes, citas, shop-day, motor de capacidad, inspecciones, piezas, import ICS, settings, `RolesGuard`). 9 son el scaffold "should be defined".
+- Backend: 164 `*.spec.ts`, ~3.800 casos, en verde y estables desde T-0041 (2026-12-13). Unitarios con Prisma mockeado: estados de OT, work-slots, fichajes, citas, shop-day, motor de capacidad, inspecciones, piezas, import ICS, settings y `RolesGuard`. Algunos son HTTP con supertest y los guards reales, sin BD: aislamiento A/B (`security/tenant-isolation.spec.ts`, `customers`/`vehicles.controller.spec.ts`), push, auth, CORS y PWA pública. Ya no quedan plantillas «should be defined». Ayudas compartidas en `src/testing/` (excluido del build).
 - e2e (`test/app.e2e-spec.ts`): scaffold de Nest que espera "Hello World!" → **roto/no útil**.
-- Frontend del taller (`apps/frontend`): **Vitest** desde T-0031 (D-209), solo lógica pura (`environment: 'node'`, TZ fija `Europe/Madrid` en `vite.config.ts`): `shared/lib/date-time`, `planning/lib/visits`, `schedule/lib/agenda-items`, `workflow/lib/today-board`. `pnpm test` = `vitest run` + `node --test server.test.cjs`. Sin jsdom ni Testing Library todavía (componentes y hooks sin cubrir).
+- Frontend del taller (`apps/frontend`): **Vitest** desde T-0031 (D-209), solo lógica pura (`environment: 'node'`, TZ fija `Europe/Madrid` en `vite.config.ts`): `shared/lib/date-time`, `planning/lib/visits`, `schedule/lib/agenda-items`, `workflow/lib/today-board`. `pnpm test` = `vitest run` + `node --test server.test.cjs`. Desde T-0050 también hay jsdom + Testing Library **por fichero** (`// @vitest-environment jsdom` en la primera línea; el entorno por defecto sigue siendo `node`): `src/test/setup.ts` (cargado siempre, con todo lo de DOM condicionado a `typeof window`) trae jest-dom, `cleanup`, un `matchMedia` controlable (`setMobileViewport(true|false)` alterna móvil <768px / escritorio para `useIsMobile`) y los polyfills que Radix y vaul necesitan (`ResizeObserver`, `PointerEvent`, pointer capture, `getComputedStyle().transform`). Cubierto: cierre seguro de `ResponsiveModal` (Dialog y Drawer) y `AdaptiveDrawer` (`shared/ui/*.test.tsx`). Límites de jsdom: vaul deja el contenido montado tras cerrar (no hay animación), así que «cerrado» = `data-state="closed"` o `onOpenChange(false)`; el arrastre del drawer no se prueba (manual). Sin cubrir: el resto de componentes y hooks.
 - Plataforma (`apps/platform-*`, T-0004): `platform-api` con ~31 unitarios, un smoke e2e con Prisma simulado, un test de arranque y una suite de integración con Postgres real (9 ficheros, ~133 casos); `platform-web` con Vitest + Testing Library (primer front con tests). Receta abajo.
 - CI: solo el workflow de publicación `.github/workflows/release.yml` (manual, runner self-hosted; `release-chain.md`). No hay CI en cada push ni PR.
 
@@ -16,7 +16,7 @@ Dueño: agente `qa`. Baseline 2026-11-23.
 |---|---|---|---|
 | Unit back | Jest (existente) | `lib/` puro, reglas de servicio con Prisma mock | `src/**/*.spec.ts` |
 | Integración back | Jest + supertest + Postgres de test | Endpoint real con guards, DTO y BD: **aislamiento tenant A/B**, roles, validación | `apps/backend/test/*.e2e-spec.ts` |
-| Unit front | Vitest (+ Testing Library en `platform-web`; en el front del taller solo Vitest para lógica pura) | `shared/lib` (formatters), `shared/ui`, hooks, mapas de estado | `src/**/*.test.ts(x)` |
+| Unit front | Vitest (+ Testing Library en `platform-web` y, por fichero con `@vitest-environment jsdom`, en el front del taller) | `shared/lib` (formatters), `shared/ui`, hooks, mapas de estado | `src/**/*.test.ts(x)` |
 | E2E | Playwright (a instalar) | Flujos críticos en navegador | `e2e/` raíz |
 
 Flujos críticos E2E (smoke de release): login · crear cita → recepcionar → OT · añadir servicio + pieza · fichar inicio/fin · mover OT en workflow · pedido → albarán → stock · facturar OT · TV por token.
@@ -28,10 +28,13 @@ Flujos críticos E2E (smoke de release): login · crear cita → recepcionar →
 - Lógica nueva compleja → en `lib/` puro con unit test.
 - Nada de snapshots de UI grandes. Tests en español o inglés, pero consistentes por fichero.
 - No mockear Prisma en tests de integración: BD real de test (`DATABASE_URL` de test, `prisma migrate reset --force` al inicio).
+- **Sin fechas fijas que caduquen** (T-0041): si el código lee el reloj (`new Date()`, «hoy», «pasado»), el test lo fija con `jest.useFakeTimers({ now, doNotFake: ['nextTick', 'setImmediate'] })` o le pasa `now`. Una fecha literal sin reloj fijo se convierte en «ayer» el día que pasa. Para buscarlas, se pasa la suite con `Date` adelantado (40, 400 y 1100 días) desde un `--setupFiles` temporal.
+- **Los tests no dependen del `.env`**: al importar `@prisma/client` se carga `apps/backend/.env` en `process.env`, y `ConfigService.get` antepone `process.env` a lo que llega por `ConfigModule.forRoot({ load })`. Para la `JwtStrategy` real se usa `jwtTestConfigProvider(SECRET)` (stub de `ConfigService`) y `withForeignEnvJwtSecret()`, que pone un secreto ajeno en el entorno para que el test falle si alguien vuelve a leerlo de ahí (`src/testing/jwt-test-config.ts`).
+- **Tests HTTP: la app escucha en `127.0.0.1`**: `await app.listen(0, '127.0.0.1')` en lugar de `app.init()`. Con la app sin arrancar, supertest abre un servidor por petición en el comodín `[::]` y conecta a `127.0.0.1`; en macOS, con workers en paralelo, a veces contesta el servidor de otro proceso (404, 401 o 400 que pasan con el spec suelto). El setup `src/testing/listen-on-loopback.ts` (`jest.setupFiles`) hace fallar cualquier `listen` sin host con un mensaje que lo explica.
 
 ## Gate de release (`/release-check`)
 
-1. `apps/backend`: `pnpm lint && pnpm build && pnpm test` (+ `pnpm test:e2e` cuando exista suite real).
+1. `apps/backend`: `pnpm lint && pnpm build && pnpm test` (+ `pnpm test:e2e` cuando exista suite real). `pnpm lint` solo comprueba y no toca ficheros; para arreglar, `pnpm lint:fix` (D-389).
 2. `apps/frontend`: `pnpm lint && pnpm build && pnpm test`.
 2b. Plataforma: `apps/platform-api`: `pnpm lint && pnpm build && pnpm test && pnpm test:e2e && pnpm test:e2e:db` (necesita Docker); `apps/platform-web`: `pnpm lint && pnpm build && pnpm test`.
 3. `node scripts/docs/generate.mjs --check` y revisar flags nuevos en `_generated/api-endpoints.md`.
@@ -46,7 +49,7 @@ Son dos gates distintos y se complementan (D-082). `/release-check` corre **ante
 
 | | `/release-check` (humano, en `dev`) | Gate del workflow (`release.yml`, job `gate`) |
 |---|---|---|
-| Lint y tests unitarios (`pnpm lint`, `pnpm test`) | Sí (backend y frontend) | **No**: hoy hay 5 suites del backend rotas; se añadirá `pnpm test` cuando se arreglen |
+| Lint y tests unitarios (`pnpm lint`, `pnpm test`) | Sí (backend y frontend) | **No**: la suite del backend está en verde desde T-0041; añadir `pnpm test` al gate queda para otra tarea |
 | Auditoría de seguridad del diff, riesgos P0/P1, CHANGELOG | Sí | No (solo comprueba que existe la sección del tag) |
 | Build de backend y frontend | Sí (en el host) | Sí, **dentro de `docker build`** (el gate no ejecuta `pnpm install` en el host) |
 | `generate.mjs --check` | Sí | Sí |
@@ -78,7 +81,7 @@ Con el **glob**: `node --test scripts/release/` (directorio) no funciona en Node
 ## Receta: `platform-web` (Vitest + Testing Library)
 
 - **Deps (dev):** `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`. Script `"test": "vitest run"`.
-- **`vite.config.ts`:** bloque `test: { environment: 'jsdom', setupFiles: ['./src/test/setup.ts'], css: false, restoreMocks: true }` (y `/// <reference types="vitest/config" />`). Reutiliza el alias `@`.
+- **`vite.config.ts`:** bloque `test: { environment: 'node', include: ['src/**/*.test.{ts,tsx}'], setupFiles: ['./src/test/setup.ts'], restoreMocks: true }`. El entorno jsdom se activa por fichero (`// @vitest-environment jsdom`, D-325). Reutiliza el alias `@`.
 - **`src/test/setup.ts`:** importa `@testing-library/jest-dom/vitest`; `afterEach` con `cleanup()` y `sessionStorage.clear()`; polyfill de `window.matchMedia` (jsdom no lo trae y lo usa `useIsMobile`); y un parche de `globalThis.Request` que descarta `init.signal` (el `AbortController` de jsdom no es el de undici y react-router lo pasa al navegar, así que `Request` lanzaría).
 - **Mock de red:** `mockApi({ 'POST /auth/login': () => ({ body: {...} }) })` en `src/test/render-app.tsx` sustituye `fetch` por una tabla `"MÉTODO /ruta"`. Una ruta sin mock devuelve 500 con el nombre de la ruta, así que un test falla si la UI llama a algo imprevisto. Limpia con `vi.unstubAllGlobals()` en `afterEach`.
 - **`renderApp('/ruta')`:** monta `routes` con `createMemoryRouter`, `QueryClientProvider` (`retry: false`) y el proveedor de alertas; devuelve `router` y `queryClient`.

@@ -23,7 +23,7 @@ Documentación, agentes, skills, generadores, flujo de ramas, registro de decisi
 2. Migrar los 10 ficheros con más colores de paleta a tokens
 3. Tablas nativas → `DataList`/`ui/table`; overlays → `FormModal`/`AdaptiveDrawer`; `window.*` → `useAppAlert`
 4. Estados de carga, vacío y error unificados; formatters únicos (fecha es-ES)
-5. Copy: "Ticajes" → "Fichajes", tildes, "Dashboard" → "Inicio" y "Workflow" → "Tablero" (decidido el 2026-11-24)
+5. Copy: ~~"Ticajes" → "Fichajes"~~ (hecho en T-0055), tildes, "Dashboard" → "Inicio" y "Workflow" → "Tablero" (decidido el 2026-11-24)
 6. Front: manejo global de 401, `queryKeys` obligatorios, hooks por feature
 7. Vitest + Testing Library para `shared/`
 
@@ -33,7 +33,7 @@ Documentación, agentes, skills, generadores, flujo de ramas, registro de decisi
 2. Partir los servicios de más de 1000 líneas (`lib/` puros con tests)
 3. DTOs inline → `dto/`, pipe común; borrar código muerto (`schedule/`, `me.controller.ts`, `auth/tenant.guard.ts`, `Untitled`, `tsdav`)
 4. Filtro global de excepciones + logging de peticiones/auditoría
-5. Partir `service-card.tsx` (1798 líneas) y los otros 8 ficheros front de más de 600 líneas
+5. ~~Partir `service-card.tsx`~~ (hecho en T-0055) y los ficheros front de más de 600 líneas que queden (7 en `design-system.md`)
 
 ## F4-lanzamiento · Preparación para clientes (SaaS + dedicado)
 

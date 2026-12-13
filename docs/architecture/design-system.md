@@ -55,20 +55,51 @@ Cada tag son tres variables HSL: `--tag-N` (fondo), `--tag-N-foreground` (texto 
 | Página | `PageContainer` → `ListPageHeader` o `PageToolbar` → contenido | `features/customers/pages/customers-page.tsx` |
 | Título de página | Topbar vía `shared/config/app-route-meta.ts` (sin `<h1>` en página) | — |
 | Lista | Móvil: tarjetas `rounded-surface border bg-card shadow-card`; escritorio: tabla en `overflow-x-auto rounded-surface border bg-card`, cabecera `bg-muted/40` | `features/customers/components/customer-list.tsx` |
-| Detalle | `PageContainer` + `useMobileDetailTopbar` | `features/customers/pages/customer-detail-page.tsx` |
-| Formulario / alta / edición | `FormModal` (Drawer en móvil, Dialog en escritorio; footer Cancelar/Guardar; `errorMessage`) | 41 usos |
+| Detalle | `PageContainer` + `useMobileDetailTopbar`. La flecha de volver la pone el topbar en las rutas `isDetail` (móvil y escritorio); la página no lleva botón propio (los «Volver a …» con texto de Proveedores son acciones, se quedan) | `features/customers/pages/customer-detail-page.tsx` |
+| Formulario / alta / edición | `FormModal` (Drawer en móvil, Dialog en escritorio; footer Cancelar/Guardar; `errorMessage`; `isDirty?`) | 43 usos en 34 ficheros |
 | Panel lateral / detalle flotante | `AdaptiveDrawer`; panel sin formulario: `SidePanel` (`shared/ui/side-panel.tsx`; AdaptiveDrawer en móvil, Sheet en escritorio) | work-order detail; asistente |
 | Confirmación / aviso | `useAppAlert().confirm/alert` (tonos info/warning/danger/success) | — |
 | Aviso no invasivo (se va solo) | `useToast()` de `shared/ui/use-toast.ts`: `toast({ title, tone: 'success' \| 'info', action?: { label, to } | { label, onClick }, persistent? })`. `ToastProvider` (`shared/ui/toast.tsx`, sobre `@radix-ui/react-toast`) está montado en `private-layout`; dura 4 s (salvo `persistent`, p. ej. «Hay una versión nueva · Actualizar»), `aria-live` polite, con botón de cerrar. Para confirmar un resultado sin cortar el flujo; los errores y las decisiones siguen en `useAppAlert` o en línea | `features/assistant/hooks/use-assistant-flow.ts` |
+| Tarjeta plegable / sección con avisos | `CollapsibleSection` (`shared/ui/collapsible-section.tsx`): cabecera-botón con icono, título, descripción o `warning` (icono y texto en `text-warning`, visible aunque esté plegada), flecha arriba/abajo, `aria-expanded`/`aria-controls`; el contenido solo se monta abierto; `action` va fuera del botón. Datos que faltan en la OT: `getWorkOrderMissingInfo` + `formatMissingInfo` (D-317, D-334) | firma pendiente y panel derecho de la OT |
 | Carga / vacío / error | `LoadingState` / `EmptyState` / `ErrorState` de `shared/ui/states.tsx` | — |
 | Selector buscable con alta | `EntityPicker` | — |
 | Duración | `DurationInput` | — |
 | Ajustes | `SectionWithSubnavLayout` | `/settings/*` |
 | Crear desde móvil | intent `?create=<x>` (`shared/hooks/use-create-intent.ts`, `shared/config/create-actions.ts`). Con el asistente activo, el «+» va en el topbar móvil (`shared/ui/app-shell/create-action-button.tsx`) y el centro de la barra inferior es el micrófono; con el asistente desactivado, el «+» vuelve al centro | — |
 | Dato extraído de una frase | `EntityBadge` (`inline` en la frase, `row` en la lista) con los tokens `tag-*`; control del dato abierto en acordeón bajo su fila, con «Listo» y Escape | `features/assistant/components/entity-list.tsx` |
-| Asistente de voz | Móvil: micrófono en el centro de la barra inferior. Escritorio: botón cta «Asistente» encima de «Inicio» en el sidebar (≥lg), sidebar móvil (md–lg) y botón en la cabecera de la OT. Panel: `SidePanel` (AdaptiveDrawer en móvil, Sheet en escritorio) | `features/assistant/` | — |
+| Asistente de voz | Móvil: micrófono en el centro de la barra inferior. Escritorio: botón cta «Asistente» encima de «Inicio» en el sidebar (≥lg), sidebar móvil (md–lg) y entrada «Asistente» en el ⋮ de la cabecera de la OT. Panel: `SidePanel` (AdaptiveDrawer en móvil, Sheet en escritorio) | `features/assistant/` | — |
 
-Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg`. En móvil los modales son drawers inferiores.
+### Cabecera de detalle compacta (D-315, D-333, D-335, T-0052, T-0053)
+
+Referencia: `features/workOrders/components/work-order-detail-header.tsx`. Móvil = `useIsMobile()` (<768 px).
+
+- **Fila 1:** título multilínea editable + ⋮ `variant="ghost"` (sin recuadro), alineado con la primera línea del título (`-my-2` hasta `lg`, donde el botón mide 44 px). En el ⋮ van todas las acciones, también las principales (Facturar, Asistente).
+- **Fila 2, controles:**
+  - Escritorio: todos siempre, en una línea, con texto («Sin estantería», «Sin fecha de entrega» si faltan).
+  - Móvil: triggers `compact` en **una línea** a 390 px: estado con texto recortado, prioridad solo con la bandera de color (sin estantería ni fecha, con su texto si cabe y no le quita el sitio a los tags), estantería con icono y código (sin recortar) y entrega con icono + hora (hoy) o día (`formatShortDeadline`). Sin chevrons. En compacta, los opcionales vacíos no se pintan; en ampliada salen todos.
+  - Todos `size="sm"` (44 px en móvil, 30 px desde `lg`), y «+ Nuevo tag» con el mismo tamaño pero estilo de «añadir»: borde discontinuo primario y fondo `primary/5` (`AddTagMenu size="control"`). Los botones «+ Añadir …» de listas y tablas usan `AddButton` (`shared/ui/add-button.tsx`), con ese mismo estilo (T-0055).
+- **Tags:** en escritorio y en móvil ampliado van en la **misma fila que los controles**, detrás de la entrega, y saltan de línea si no caben (`WorkOrderTagsBar variant="flow"`). En móvil compacto (D-335) se mide la línea de estado antes de pintar (`useCompactHeaderLayout` + `computeCompactHeaderLayout`, en `features/workOrders/hooks` y `lib`). Las reglas, por orden de preferencia:
+  - **Tags:** chips de solo lectura (se borran en la ampliada). Sin fecha, suben a la línea de estado si caben todos; si no caben, o si hay fecha, van en su propia línea, que salta si hace falta.
+  - **Texto de la prioridad:** solo si cabe después de los tags.
+  - **«Nuevo tag»:** nunca abre una línea. Va detrás de los tags, o en la línea de estado si no hay tags ni fecha, y solo si cabe en esa línea. Los chips de la cabecera usan `TagChip size="control"`: mismo alto y letra que los botones `sm`; el kanban sigue con `chip`.
+- **Datos:** en compacta, líneas con icono `text-primary` (como las tarjetas) y `truncate`: cliente · teléfono y matrícula · marca modelo · VIN (en escritorio, en una fila al 50 %: `md:grid-cols-2`), y debajo las notas (solo si hay, a todo el ancho). Si falta: «Cliente sin asignar» / «Vehículo sin asignar». Si al bloque le falta algo (D-317), el icono va `text-warning` con el aviso en `title` y `sr-only`; los km no salen aquí. En ampliada se **sustituyen** por las tarjetas completas: nunca se muestran los mismos datos dos veces.
+- **Presencia** («En el taller desde…»): en el panel «Orden»; en móvil también en la ampliada, entre los tags y las tarjetas.
+- **Firma pendiente:** tarjeta `CollapsibleSection` plegada (`WorkOrderConsentSection`) justo **encima** del toggle; no sale en una OT facturada.
+- **Toggle:** `ChevronDown` + «Más información» / `ChevronUp` + «Menos información», en `text-primary`, con `aria-expanded`; 44 px táctiles con `-my-2` para no romper el ritmo.
+- **Ritmo vertical:** `flex flex-col gap-3` (12 px) entre bloques, sin márgenes sueltos. La preferencia se guarda por dispositivo en `localStorage` (`gt:<pantalla>:header-expanded`).
+- **Sin plegado automático:** la cabecera hace scroll con el contenido y la barra de pestañas va `sticky top-0` en su contenedor de scroll (`main` en móvil y tablet; el panel izquierdo en `xl`). Las clases de las pestañas, en una constante.
+- Sin flecha de volver en la cabecera: está en el topbar.
+
+### Cierre de modales, drawers y paneles (D-310, T-0050)
+
+- **Solo se cierran de forma explícita:** con la X de arriba a la derecha, con sus botones (Cancelar, Guardar) o con Escape. Nunca al deslizar el drawer ni al pulsar fuera: `Drawer` va con `dismissible={false}` y `DialogContent`/`SheetContent` bloquean `onPointerDownOutside`/`onInteractOutside`.
+- **Cambios sin guardar:** `useDirtyGuard({ open, onOpenChange, isDirty?, onCancel? })` (`shared/ui/use-dirty-guard.ts`) devuelve `{ requestClose, dirtyProps, isDirty }`. La X, Cancelar y Escape llaman a `requestClose()`, que pregunta «¿Descartar cambios?» si el usuario ha tocado algo (eventos `input`/`change` sobre el cuerpo vía `dirtyProps`; `EntityPicker` emite un `input` al elegir). Cerrar desde código (`open=false` tras guardar) no pregunta.
+- **`isDirty` explícito** manda sobre la detección automática: `false` en paneles con autoguardado o de solo lectura (panel lateral de la OT, fichajes), o un valor calculado si un control no emite `input`/`change`. `ResponsiveModal`/`FormModal`, `AdaptiveDrawer` y `SidePanel` lo aceptan; `AdaptiveDrawer`/`SidePanel` conservan `onRequestClose` (confirmación propia que sustituye a la alerta, como el asistente).
+- **Contenido crudo:** con `DialogContent`/`SheetContent`/`DrawerContent` propios, pasa `onRequestClose={guard.requestClose}` y `{...guard.dirtyProps}`. En drawers los botones de cierre llevan `onClick`, no `DrawerClose` (vaul ignora los cierres de Radix con `dismissible={false}`).
+- **`closeOnOutside`** en `DialogContent`/`SheetContent`: solo para superficies de navegación (sidebar móvil), nunca para formularios.
+- **Icono de «más acciones»:** `EllipsisVertical` (⋮), no `MoreHorizontal` (D-314).
+
+Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg`. En móvil los modales son drawers inferiores. El documento no hace scroll y los drawers siguen al teclado: ver «Shell móvil y teclado» en `frontend.md`.
 
 ## Copy (UX writing)
 
@@ -78,18 +109,18 @@ Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg
 
 ## Componentes que faltan (crear antes de migrar)
 
-`StatusBadge` hecho en `shared/ui/status-badge.tsx` (T-0033; tonos neutral/info/success/warning/danger sobre tokens). Faltan: `DataList` (tarjetas móvil / tabla escritorio) · `FormField` (Label + control + error) · `SectionHeader` · escala tipográfica (`text-2xs`).
+`StatusBadge` hecho en `shared/ui/status-badge.tsx` (T-0033; tonos neutral/info/success/warning/danger sobre tokens). `FormField` hecho en `components/ui/form.tsx` (T-0058, ADR 0009): etiqueta, control, error, descripción y contador enlazados con `aria-describedby`; para texto, `TextFormField`. Error = `border-destructive` y anillo de foco destructive con `aria-invalid`, mensaje `text-xs text-destructive` bajo el campo y error general arriba del modal con `role="alert"`. Faltan: `DataList` (tarjetas móvil / tabla escritorio) · `SectionHeader` · escala tipográfica (`text-2xs`).
 
 ## Deuda medida (2026-11-23) — reducir, nunca aumentar
 
 | Métrica | Valor | Comando de recuento |
 |---|---|---|
-| Colores de paleta en features | 372 en 53 ficheros (T-0022; antes 404 en 55) | `grep -rEo "(slate|gray|zinc|emerald|amber|red|blue|rose|green)-[0-9]{2,3}" apps/frontend/src/features \| wc -l` |
+| Colores de paleta en features | 298 (T-0055; T-0053: 326 en 48 ficheros; T-0022: 372 en 53) | `grep -rEo "(slate|gray|zinc|emerald|amber|red|blue|rose|green)-[0-9]{2,3}" apps/frontend/src/features \| wc -l` |
 | `<table>` nativas | 31 | `grep -rc "<table" apps/frontend/src/features` |
 | `<button>` nativos | 84 | `grep -rc "<button" apps/frontend/src/features` |
 | `text-[Npx]` | 86 | `grep -rEo "text-\[[0-9]+px\]" apps/frontend/src \| wc -l` |
-| `DialogContent` crudo en features | 11 ficheros | — |
+| `DialogContent`/`DrawerContent`/`SheetContent` crudo en features | 14 ficheros (T-0050; todos cierran sin perder datos: los formularios con `useDirtyGuard`, el resto sin campos) | `grep -rlE "<DialogContent\|<DrawerContent\|<SheetContent" apps/frontend/src/features` |
 | Estados vacíos/carga a mano | ~25 / 9 ficheros | — |
-| Ficheros >600 líneas | 9 (peor: `service-card.tsx` 1798) | — |
+| Ficheros >600 líneas | 7 (T-0055: `service-card.tsx` partido; peores `schedule-page.tsx` 738 y `tenant-users-manager.tsx` 733) | — |
 
-Peores ficheros por colores: `workOrderInspections/model/ui.ts`, `workflow/model/tag-colors.ts`, `workOrderServices/components/service-card.tsx`, `purchaseRequests/model/status.ts`, `inventory/pages/inventory-item-detail-page.tsx`.
+Peores ficheros por colores: `workOrderInspections/model/ui.ts`, `workflow/model/tag-colors.ts`, `purchaseRequests/model/status.ts`, `inventory/pages/inventory-item-detail-page.tsx`.

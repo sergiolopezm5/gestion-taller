@@ -1,11 +1,13 @@
-import { IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class StartOwnEntryDto {
   @IsUUID()
   workOrderId: string;
 
+  /** Opcional: sin él se usa el servicio de la M.O. o, si no, el principal de la OT. */
+  @IsOptional()
   @IsUUID()
-  workOrderServiceId: string;
+  workOrderServiceId?: string;
 
   @IsOptional()
   @IsUUID()
@@ -13,5 +15,6 @@ export class StartOwnEntryDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string;
 }

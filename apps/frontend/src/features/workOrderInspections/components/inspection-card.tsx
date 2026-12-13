@@ -31,7 +31,9 @@ import {
   type InspectionItemFilter,
 } from '@/features/workOrderInspections/model/ui'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { useWorkOrderReadOnly } from '@/features/workOrders/model/work-order-read-only-context'
 import { cn } from '@/lib/utils'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 export function InspectionCard({
   workOrderId,
@@ -41,6 +43,7 @@ export function InspectionCard({
   inspection: WorkOrderInspection
 }) {
   const { confirm } = useAppAlert()
+  const readOnly = useWorkOrderReadOnly()
   const [expanded, setExpanded] = useState(true)
   const [activeFilter, setActiveFilter] = useState<InspectionItemFilter>('ALL')
   const [collapsedSectionIds, setCollapsedSectionIds] = useState<string[]>([])
@@ -114,11 +117,11 @@ export function InspectionCard({
   }, [activeFilter, inspection.sections])
 
   const errorMessage =
-    updateInspectionMutation.error?.message ||
-    updateItemMutation.error?.message ||
-    resetItemMutation.error?.message ||
-    statusMutation.error?.message ||
-    deleteMutation.error?.message
+    (updateInspectionMutation.error ? getErrorMessage(updateInspectionMutation.error) : undefined) ||
+    (updateItemMutation.error ? getErrorMessage(updateItemMutation.error) : undefined) ||
+    (resetItemMutation.error ? getErrorMessage(resetItemMutation.error) : undefined) ||
+    (statusMutation.error ? getErrorMessage(statusMutation.error) : undefined) ||
+    (deleteMutation.error ? getErrorMessage(deleteMutation.error) : undefined)
 
   async function commitInspectionField(
     key: 'note' | 'internalNote',
@@ -191,6 +194,7 @@ export function InspectionCard({
               </div>
             </div>
 
+            {readOnly ? null : (
             <div className="flex shrink-0 items-center gap-1">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -230,6 +234,7 @@ export function InspectionCard({
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
+            )}
           </div>
         </div>
       </div>
@@ -249,6 +254,7 @@ export function InspectionCard({
               addLabel="Añadir nota de inspección"
               placeholder="Añade un resumen visible para esta inspección..."
               value={inspection.note ?? ''}
+              readOnly={readOnly}
               onCommit={(value) => {
                 void commitInspectionField('note', value, inspection.note)
               }}
@@ -259,6 +265,7 @@ export function InspectionCard({
               addLabel="Añadir nota interna"
               placeholder="Solo visible internamente..."
               value={inspection.internalNote ?? ''}
+              readOnly={readOnly}
               onCommit={(value) => {
                 void commitInspectionField(
                   'internalNote',
@@ -273,6 +280,7 @@ export function InspectionCard({
           <div className="md:hidden">
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-2">
+                {readOnly ? null : (<>
                 <InspectionNoteActionButton
                   label="Nota de inspección"
                   icon={File}
@@ -291,6 +299,7 @@ export function InspectionCard({
                     )
                   }
                 />
+                </>)}
               </div>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -343,6 +352,7 @@ export function InspectionCard({
                   addLabel="Añadir nota de inspección"
                   placeholder="Añade un resumen visible para esta inspección..."
                   value={inspection.note ?? ''}
+                  readOnly={readOnly}
                   onCommit={(value) => {
                     void commitInspectionField('note', value, inspection.note)
                   }}
@@ -358,6 +368,7 @@ export function InspectionCard({
                   addLabel="Añadir nota interna"
                   placeholder="Solo visible internamente..."
                   value={inspection.internalNote ?? ''}
+                  readOnly={readOnly}
                   onCommit={(value) => {
                     void commitInspectionField(
                       'internalNote',
@@ -411,6 +422,7 @@ export function InspectionCard({
                       <InspectionItemRow
                         key={item.id}
                         item={item}
+                        disabled={readOnly}
                         itemNumber={item.position + 1}
                         onUpdate={(payload) =>
                           updateItemMutation.mutate({

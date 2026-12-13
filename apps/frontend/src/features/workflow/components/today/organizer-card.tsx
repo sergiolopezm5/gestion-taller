@@ -115,7 +115,7 @@ function JobLine({
       <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', tone)} aria-hidden="true" />
       <span className="min-w-0 flex-1">
         {showName ? (
-          <span className={cn('block break-words leading-snug', job.state === 'DONE' && 'line-through')}>{job.name}</span>
+          <span className={cn('block break-words leading-snug', job.state === 'DONE' && 'line-through')}>{jobLabel(job)}</span>
         ) : null}
         <span className={cn('block text-xs', showName ? 'text-muted-foreground' : tone)}>{text}</span>
       </span>
@@ -170,12 +170,17 @@ function JobLine({
 }
 
 /**
- * Con un solo trabajo genérico (el "Servicio" que se crea con la OT, o el
- * mismo nombre que la cita) basta con su estado; la cabecera ya dice qué es.
+ * Con un solo trabajo genérico (el servicio principal sin nombre, o el mismo
+ * nombre que la cita) basta con su estado; la cabecera ya dice qué es.
  */
 function showJobNames(card: OrganizerCardData, job: OrganizerJob) {
   if (job.kind === 'VISIT' || card.jobs.length > 1) return true
-  return job.name !== 'Servicio' && job.name !== card.title
+  return job.name.trim() !== '' && job.name !== card.title
+}
+
+/** El servicio principal puede no tener nombre (D-312). */
+function jobLabel(job: OrganizerJob) {
+  return job.name.trim() || 'Servicio principal'
 }
 
 /** Un coche (OT) o una cita con sus trabajos, en las columnas de Plan. */

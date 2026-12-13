@@ -7,8 +7,8 @@ import {
   Patch,
   Post,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -22,7 +22,9 @@ import { PurchaseRequestsService } from './purchase-requests.service';
 @Controller('purchase-requests')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 export class PurchaseRequestsController {
-  constructor(private readonly purchaseRequestsService: PurchaseRequestsService) {}
+  constructor(
+    private readonly purchaseRequestsService: PurchaseRequestsService,
+  ) {}
 
   @Get()
   @Roles('ADMIN', 'MECHANIC')
@@ -40,7 +42,7 @@ export class PurchaseRequestsController {
   @Roles('ADMIN', 'MECHANIC')
   create(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreatePurchaseRequestDto,
   ) {
     return this.purchaseRequestsService.create(tenantId, dto);
@@ -51,7 +53,7 @@ export class PurchaseRequestsController {
   update(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdatePurchaseRequestDto,
   ) {
     return this.purchaseRequestsService.update(tenantId, id, dto);
@@ -68,9 +70,13 @@ export class PurchaseRequestsController {
   convertToPurchaseOrder(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: ConvertPurchaseRequestDto,
   ) {
-    return this.purchaseRequestsService.convertToPurchaseOrder(tenantId, id, dto);
+    return this.purchaseRequestsService.convertToPurchaseOrder(
+      tenantId,
+      id,
+      dto,
+    );
   }
 }

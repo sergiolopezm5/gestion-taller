@@ -38,7 +38,7 @@ async function createApp(fake: ReturnType<typeof createFakePrisma>) {
     ],
   }).compile();
   const app = module.createNestApplication();
-  await app.listen(0); // un solo puerto: supertest no reasigna uno por petición (colisiones entre workers → 401 ajenos)
+  await app.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
   return app;
 }
 
@@ -92,7 +92,7 @@ describe('GET /public/pwa/:key/logo.png (HTTP real, sin guardas)', () => {
       ],
     }).compile();
     app = module.createNestApplication();
-    await app.listen(0);
+    await app.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
     limiter = app.get(PublicPwaRateLimiter);
   });
   afterEach(() => app.close());
@@ -560,7 +560,7 @@ describe('T-0036 casos hostiles de la superficie pública', () => {
     app = module.createNestApplication();
     // Como en producción detrás del proxy: la IP sale de X-Forwarded-For.
     app.getHttpAdapter().getInstance().set('trust proxy', true);
-    await app.listen(0);
+    await app.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
   });
   afterEach(() => app.close());
 

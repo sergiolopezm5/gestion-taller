@@ -1,25 +1,21 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  DocumentType,
-  Prisma,
-  PurchaseRequestStatus,
-} from '@prisma/client';
+import { DocumentType, Prisma, PurchaseRequestStatus } from '@prisma/client';
 import { requireDecimal, toDecimal } from '../common/utils/decimal.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
+import { WORK_ORDER_INVOICED_MESSAGE } from '../work-orders/lib/work-order-edit-guard';
 import { DocumentSequenceService } from '../procurement/document-sequence.service';
 import { ConvertPurchaseRequestDto } from './dto/convert-purchase-request.dto';
 import {
   CreatePurchaseRequestDto,
   PurchaseRequestStatusDto,
 } from './dto/create-purchase-request.dto';
-import {
-  UpdatePurchaseRequestDto,
-} from './dto/update-purchase-request.dto';
+import { UpdatePurchaseRequestDto } from './dto/update-purchase-request.dto';
 
 @Injectable()
 export class PurchaseRequestsService {
@@ -36,12 +32,24 @@ export class PurchaseRequestsService {
           select: { id: true, internalNumber: true, status: true },
         },
         vehicle: {
-          select: { id: true, plate: true, brand: true, model: true, vin: true },
+          select: {
+            id: true,
+            plate: true,
+            brand: true,
+            model: true,
+            vin: true,
+          },
         },
         lines: {
           include: {
             material: {
-              select: { id: true, sku: true, name: true, brand: true, unit: true },
+              select: {
+                id: true,
+                sku: true,
+                name: true,
+                brand: true,
+                unit: true,
+              },
             },
             purchaseOrderLinks: {
               include: {
@@ -121,6 +129,14 @@ export class PurchaseRequestsService {
 
     return this.prisma.$transaction(async (tx) => {
       await this.ensureLinksExist(tx, tenantId, dto.workOrderId, dto.vehicleId);
+      await this.assertWorkOrderLinkable(tx, tenantId, dto.workOrderId?.trim());
+      for (const line of dto.lines) {
+        await this.assertWorkOrderLinkable(
+          tx,
+          tenantId,
+          line.workOrderId?.trim(),
+        );
+      }
 
       const internalNumber = await this.sequence.next(
         tx,
@@ -128,7 +144,8 @@ export class PurchaseRequestsService {
         DocumentType.PURCHASE_REQUEST,
       );
 
-      const status = (dto.status as PurchaseRequestStatus | undefined) ?? 'DRAFT';
+      const status =
+        (dto.status as PurchaseRequestStatus | undefined) ?? 'DRAFT';
       const request = await tx.purchaseRequest.create({
         data: TenantPrisma.createData(tenantId, {
           internalNumber,
@@ -184,6 +201,41 @@ export class PurchaseRequestsService {
           : dto.vehicleId || undefined,
       );
 
+      // Solo se bloquea vincular a una OT facturada: si la OT no cambia, el
+      // update de una solicitud ya vinculada sigue funcionando.
+      const nextWorkOrderId = dto.workOrderId?.trim();
+      if (
+        dto.workOrderId !== undefined &&
+        nextWorkOrderId !== current.workOrderId
+      ) {
+        await this.assertWorkOrderLinkable(tx, tenantId, nextWorkOrderId);
+      }
+      for (const line of dto.lines ?? []) {
+        const lineWorkOrderId = line.workOrderId?.trim();
+        if (line.id) {
+          if (!lineWorkOrderId) continue;
+          const currentLine = await tx.purchaseRequestLine.findFirst({
+            where: TenantPrisma.where(tenantId, {
+              id: line.id,
+              purchaseRequestId: id,
+            }),
+            select: { workOrderId: true },
+          });
+          if (currentLine && currentLine.workOrderId === lineWorkOrderId)
+            continue;
+          await this.assertWorkOrderLinkable(tx, tenantId, lineWorkOrderId);
+        } else {
+          await this.assertWorkOrderLinkable(
+            tx,
+            tenantId,
+            lineWorkOrderId ||
+              nextWorkOrderId ||
+              current.workOrderId ||
+              undefined,
+          );
+        }
+      }
+
       await tx.purchaseRequest.update({
         where: { id },
         data: {
@@ -193,7 +245,9 @@ export class PurchaseRequestsService {
           ...(dto.vehicleId !== undefined
             ? { vehicleId: dto.vehicleId?.trim() || null }
             : {}),
-          ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
+          ...(dto.notes !== undefined
+            ? { notes: dto.notes?.trim() || null }
+            : {}),
           ...(dto.status !== undefined ? { status: nextStatus } : {}),
           ...(dto.status === PurchaseRequestStatusDto.REQUESTED
             ? { requestedAt: current.requestedAt ?? new Date() }
@@ -214,7 +268,10 @@ export class PurchaseRequestsService {
                   ? { description: line.description.trim() }
                   : {}),
                 ...(line.estimatedReference !== undefined
-                  ? { estimatedReference: line.estimatedReference?.trim() || null }
+                  ? {
+                      estimatedReference:
+                        line.estimatedReference?.trim() || null,
+                    }
                   : {}),
                 ...(line.materialId !== undefined
                   ? { materialId: line.materialId?.trim() || null }
@@ -238,7 +295,9 @@ export class PurchaseRequestsService {
             });
 
             if (result.count === 0) {
-              throw new NotFoundException(`Purchase request line ${line.id} not found`);
+              throw new NotFoundException(
+                `Purchase request line ${line.id} not found`,
+              );
             }
             continue;
           }
@@ -265,7 +324,9 @@ export class PurchaseRequestsService {
               estimatedReference: line.estimatedReference?.trim() || null,
               quantity: requireDecimal(line.quantity, 'quantity'),
               notes: line.notes?.trim() || null,
-              status: (line.status as PurchaseRequestStatus | undefined) ?? nextStatus,
+              status:
+                (line.status as PurchaseRequestStatus | undefined) ??
+                nextStatus,
             }),
           });
         }
@@ -465,14 +526,17 @@ export class PurchaseRequestsService {
           throw new BadRequestException('quantity must be greater than zero');
         }
 
-        const remaining = requestLine.quantity.minus(requestLine.orderedQuantity);
+        const remaining = requestLine.quantity.minus(
+          requestLine.orderedQuantity,
+        );
         if (convertedQty.greaterThan(remaining)) {
           throw new BadRequestException(
             `Line ${requestLine.id} exceeds remaining quantity (${remaining.toString()})`,
           );
         }
 
-        const materialId = conversion.materialId?.trim() || requestLine.materialId;
+        const materialId =
+          conversion.materialId?.trim() || requestLine.materialId;
         if (materialId) {
           await this.ensureMaterial(tx, tenantId, materialId);
         }
@@ -492,9 +556,11 @@ export class PurchaseRequestsService {
             unitCost: toDecimal(conversion.unitCost),
             supplierReferenceSnapshot:
               conversion.supplierReferenceSnapshot?.trim() || null,
-            oemReferenceSnapshot: conversion.oemReferenceSnapshot?.trim() || null,
+            oemReferenceSnapshot:
+              conversion.oemReferenceSnapshot?.trim() || null,
             estimatedReferenceSnapshot: requestLine.estimatedReference,
-            nameSnapshot: conversion.nameSnapshot?.trim() || requestLine.description,
+            nameSnapshot:
+              conversion.nameSnapshot?.trim() || requestLine.description,
           }),
         });
 
@@ -636,7 +702,8 @@ export class PurchaseRequestsService {
   ): PurchaseRequestStatus {
     if (current === 'CANCELLED') return 'CANCELLED';
     if (received.greaterThanOrEqualTo(quantity)) return 'RECEIVED';
-    if (received.greaterThan(new Prisma.Decimal(0))) return 'PARTIALLY_RECEIVED';
+    if (received.greaterThan(new Prisma.Decimal(0)))
+      return 'PARTIALLY_RECEIVED';
     if (ordered.greaterThanOrEqualTo(quantity)) return 'ORDERED';
     if (ordered.greaterThan(new Prisma.Decimal(0))) return 'PARTIALLY_ORDERED';
     return current === 'REQUESTED' ? 'REQUESTED' : 'DRAFT';
@@ -651,13 +718,17 @@ export class PurchaseRequestsService {
     if (active.length === 0) return 'CANCELLED';
     if (active.every((status) => status === 'RECEIVED')) return 'RECEIVED';
     if (
-      active.some((status) => status === 'RECEIVED' || status === 'PARTIALLY_RECEIVED')
+      active.some(
+        (status) => status === 'RECEIVED' || status === 'PARTIALLY_RECEIVED',
+      )
     ) {
       return 'PARTIALLY_RECEIVED';
     }
     if (active.every((status) => status === 'ORDERED')) return 'ORDERED';
     if (
-      active.some((status) => status === 'ORDERED' || status === 'PARTIALLY_ORDERED')
+      active.some(
+        (status) => status === 'ORDERED' || status === 'PARTIALLY_ORDERED',
+      )
     ) {
       return 'PARTIALLY_ORDERED';
     }
@@ -683,6 +754,23 @@ export class PurchaseRequestsService {
         select: { id: true },
       });
       if (!exists) throw new NotFoundException('Vehicle not found');
+    }
+  }
+
+  /** Verifica que la OT es del tenant y no está facturada antes de vincularla. */
+  private async assertWorkOrderLinkable(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    workOrderId?: string,
+  ) {
+    if (!workOrderId) return;
+    const workOrder = await tx.workOrder.findFirst({
+      where: TenantPrisma.where(tenantId, { id: workOrderId }),
+      select: { id: true, invoicedAt: true },
+    });
+    if (!workOrder) throw new NotFoundException('Work order not found');
+    if (workOrder.invoicedAt) {
+      throw new ConflictException(WORK_ORDER_INVOICED_MESSAGE);
     }
   }
 

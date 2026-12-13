@@ -21,6 +21,7 @@ import { TimeEntryHistoryQueryDto } from './dto/time-entry-history-query.dto';
 import { WorkSlotsService } from '../work-slots/work-slots.service';
 import { WorkOrderTimeMetricsService } from '../work-orders/work-order-time-metrics.service';
 import { assertWorkOrderEditable } from '../work-orders/lib/work-order-edit-guard';
+import { findDefaultService } from '../work-order-services/lib/default-service';
 
 const ENTRY_INCLUDE = {
   user: { select: { id: true, email: true, displayName: true, role: true } },
@@ -284,28 +285,19 @@ export class TimeEntriesService {
     dto: StartOwnEntryDto,
     actorRole: Role = Role.ADMIN,
   ) {
-    if (!dto.workOrderServiceId) {
-      throw new BadRequestException('workOrderServiceId is required');
-    }
-
     const createdAt = new Date();
 
     return this.prisma.$transaction(async (tx) => {
       await assertWorkOrderEditable(tx, tenantId, dto.workOrderId);
-      await this.ensureServiceBelongsToWorkOrder(
+      // Sin servicio: el de la M.O. o, si no hay (o está en «General»), el principal.
+      const { serviceId, labor } = await this.resolveEntryTarget(
         tenantId,
         dto.workOrderId,
         dto.workOrderServiceId,
+        dto.workOrderServiceLaborId,
         tx,
       );
-      if (dto.workOrderServiceLaborId) {
-        const labor = await this.ensureLaborBelongsToServiceAndWorkOrder(
-          tenantId,
-          dto.workOrderId,
-          dto.workOrderServiceId,
-          dto.workOrderServiceLaborId,
-          tx,
-        );
+      if (labor) {
         if (actorRole === Role.MECHANIC && labor.mechanicId !== userId) {
           throw new ForbiddenException(
             'Mechanic may only start an assigned labor',
@@ -336,7 +328,7 @@ export class TimeEntriesService {
           tenantId,
           workOrderId: dto.workOrderId,
           userId,
-          workOrderServiceId: dto.workOrderServiceId,
+          workOrderServiceId: serviceId,
           workOrderServiceLaborId: dto.workOrderServiceLaborId ?? null,
           startedAt: createdAt,
           notes: dto.notes ?? null,
@@ -349,7 +341,6 @@ export class TimeEntriesService {
           where: TenantPrisma.where(tenantId, {
             id: dto.workOrderServiceLaborId,
             workOrderId: dto.workOrderId,
-            serviceId: dto.workOrderServiceId,
           }),
           data: { status: WorkOrderServiceLaborStatus.IN_PROGRESS },
         });
@@ -409,6 +400,7 @@ export class TimeEntriesService {
     const stoppedAt = new Date();
 
     return this.prisma.$transaction(async (tx) => {
+      await assertWorkOrderEditable(tx, tenantId, entry.workOrderId);
       const updated = await tx.timeEntry.update({
         where: { id: entryId },
         data: { finishedAt: stoppedAt },
@@ -435,10 +427,6 @@ export class TimeEntriesService {
       throw new ForbiddenException('Not allowed to create entries for others');
     }
 
-    if (!dto.workOrderServiceId) {
-      throw new BadRequestException('workOrderServiceId is required');
-    }
-
     const startedAt = new Date(dto.startedAt);
     const finishedAt = dto.finishedAt ? new Date(dto.finishedAt) : null;
 
@@ -454,21 +442,13 @@ export class TimeEntriesService {
       if (!targetUser) throw new NotFoundException('User not found');
 
       await assertWorkOrderEditable(tx, tenantId, dto.workOrderId);
-      await this.ensureServiceBelongsToWorkOrder(
+      const { serviceId } = await this.resolveEntryTarget(
         tenantId,
         dto.workOrderId,
         dto.workOrderServiceId,
+        dto.workOrderServiceLaborId,
         tx,
       );
-      if (dto.workOrderServiceLaborId) {
-        await this.ensureLaborBelongsToServiceAndWorkOrder(
-          tenantId,
-          dto.workOrderId,
-          dto.workOrderServiceId,
-          dto.workOrderServiceLaborId,
-          tx,
-        );
-      }
 
       const stoppedEntry = !finishedAt
         ? await this.autoStopRunning(tenantId, dto.userId, tx, startedAt)
@@ -479,7 +459,7 @@ export class TimeEntriesService {
           tenantId,
           workOrderId: dto.workOrderId,
           userId: dto.userId,
-          workOrderServiceId: dto.workOrderServiceId,
+          workOrderServiceId: serviceId,
           workOrderServiceLaborId: dto.workOrderServiceLaborId ?? null,
           startedAt,
           finishedAt,
@@ -537,45 +517,37 @@ export class TimeEntriesService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const nextServiceId =
-        dto.workOrderServiceId !== undefined
-          ? dto.workOrderServiceId
-          : entry.workOrderServiceId;
       const nextLaborId =
         dto.workOrderServiceLaborId !== undefined
           ? dto.workOrderServiceLaborId
           : entry.workOrderServiceLaborId;
 
-      if (nextServiceId) {
-        await this.ensureServiceBelongsToWorkOrder(
-          tenantId,
-          entry.workOrderId,
-          nextServiceId,
-          tx,
-        );
-      }
-      if (nextLaborId) {
-        if (!nextServiceId) {
-          throw new BadRequestException(
-            'workOrderServiceId is required when assigning a labor',
+      // Solo se corrigen horas o notas: el fichaje se queda donde está, aunque su M.O. se haya
+      // movido después a otro servicio.
+      const keepsTarget =
+        dto.workOrderServiceId === undefined &&
+        dto.workOrderServiceLaborId === undefined &&
+        entry.workOrderServiceId !== null;
+      // Cambia la M.O. sin indicar servicio -> el de la nueva M.O.; `null` o sin servicio -> el de
+      // la M.O. o el principal (General no admite fichajes).
+      const target = keepsTarget
+        ? { serviceId: entry.workOrderServiceId as string }
+        : await this.resolveEntryTarget(
+            tenantId,
+            entry.workOrderId,
+            dto.workOrderServiceId !== undefined
+              ? dto.workOrderServiceId
+              : dto.workOrderServiceLaborId !== undefined
+                ? null
+                : entry.workOrderServiceId,
+            nextLaborId,
+            tx,
           );
-        }
-        await this.ensureLaborBelongsToServiceAndWorkOrder(
-          tenantId,
-          entry.workOrderId,
-          nextServiceId,
-          nextLaborId,
-          tx,
-        );
-      }
 
       const updated = await tx.timeEntry.update({
         where: { id: entryId },
         data: {
-          workOrderServiceId:
-            dto.workOrderServiceId !== undefined
-              ? dto.workOrderServiceId
-              : entry.workOrderServiceId,
+          workOrderServiceId: target.serviceId,
           workOrderServiceLaborId:
             dto.workOrderServiceLaborId !== undefined
               ? dto.workOrderServiceLaborId
@@ -639,6 +611,54 @@ export class TimeEntriesService {
     return running;
   }
 
+  /**
+   * Servicio y M.O. de un fichaje, siempre dentro de la OT y del tenant:
+   * - con M.O. de un servicio: ese servicio (si llega otro distinto, 404);
+   * - con M.O. de «General» (sin servicio): el servicio indicado o, si falta, el principal;
+   * - sin M.O.: el servicio indicado o, si falta, el principal.
+   * General no admite fichajes, así que el servicio devuelto nunca es nulo.
+   */
+  private async resolveEntryTarget(
+    tenantId: string,
+    workOrderId: string,
+    serviceId: string | null | undefined,
+    laborId: string | null | undefined,
+    tx: Prisma.TransactionClient,
+  ) {
+    const requestedServiceId = serviceId || null;
+    if (requestedServiceId) {
+      await this.ensureServiceBelongsToWorkOrder(
+        tenantId,
+        workOrderId,
+        requestedServiceId,
+        tx,
+      );
+    }
+
+    const labor = laborId
+      ? await this.findLabor(tenantId, workOrderId, laborId, tx)
+      : null;
+    if (
+      laborId &&
+      (!labor ||
+        (requestedServiceId &&
+          labor.serviceId &&
+          labor.serviceId !== requestedServiceId))
+    ) {
+      throw new NotFoundException('Work order service labor not found');
+    }
+
+    const resolved =
+      labor?.serviceId ??
+      requestedServiceId ??
+      (await findDefaultService(tx, tenantId, workOrderId))?.id ??
+      null;
+    if (!resolved) {
+      throw new NotFoundException('Work order service not found');
+    }
+    return { serviceId: resolved, labor };
+  }
+
   private async ensureServiceBelongsToWorkOrder(
     tenantId: string,
     workOrderId: string,
@@ -655,29 +675,22 @@ export class TimeEntriesService {
     if (!service) throw new NotFoundException('Work order service not found');
   }
 
-  private async ensureLaborBelongsToServiceAndWorkOrder(
+  private findLabor(
     tenantId: string,
     workOrderId: string,
-    serviceId: string,
     laborId: string,
     tx: Prisma.TransactionClient,
   ) {
-    const labor = await tx.workOrderServiceLabor.findFirst({
-      where: TenantPrisma.where(tenantId, {
-        id: laborId,
-        workOrderId,
-        serviceId,
-      }),
+    return tx.workOrderServiceLabor.findFirst({
+      where: TenantPrisma.where(tenantId, { id: laborId, workOrderId }),
       select: {
         id: true,
+        serviceId: true,
         mechanicId: true,
         status: true,
         workOrder: { select: { status: true } },
       },
     });
-    if (!labor)
-      throw new NotFoundException('Work order service labor not found');
-    return labor;
   }
 }
 

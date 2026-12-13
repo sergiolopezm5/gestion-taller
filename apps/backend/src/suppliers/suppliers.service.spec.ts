@@ -56,8 +56,8 @@ describe('SuppliersService', () => {
   it('throws not found when soft deleting an unknown supplier', async () => {
     prismaMock.supplier.updateMany.mockResolvedValue({ count: 0 });
 
-    await expect(service.softDelete('tenant-1', 'missing')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.softDelete('tenant-1', 'missing'),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

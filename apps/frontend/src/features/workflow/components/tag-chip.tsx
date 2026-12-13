@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Plus, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,7 +8,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import {
   Drawer,
-  DrawerClose,
   DrawerContent,
   DrawerDescription,
   DrawerFooter,
@@ -20,12 +19,14 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
+import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 import {
   WORKFLOW_TAG_COLOR_FALLBACK,
   WORKFLOW_TAG_COLOR_MAP,
   WORKFLOW_TAG_COLORS,
 } from '@/features/workflow/model/tag-colors'
 import type { WorkflowTagColorKey } from '@/features/workflow/model/types'
+import { getErrorMessage } from '@/shared/api/http-client'
 
 function stopCardPropagation(event: { stopPropagation: () => void }) {
   event.stopPropagation()
@@ -34,10 +35,13 @@ function stopCardPropagation(event: { stopPropagation: () => void }) {
 function DeleteTagConfirmMenu({
   tag,
   disabled,
+  large = false,
   onConfirm,
 }: {
   tag: string
   disabled?: boolean
+  /** X de 14 px para los chips `control`. */
+  large?: boolean
   onConfirm: () => void | Promise<void>
 }) {
   const { confirm } = useAppAlert()
@@ -59,7 +63,7 @@ function DeleteTagConfirmMenu({
     try {
       await onConfirm()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo eliminar la etiqueta')
+      setError(err ? getErrorMessage(err) : 'No se pudo eliminar la etiqueta')
     } finally {
       setIsDeleting(false)
     }
@@ -79,7 +83,7 @@ function DeleteTagConfirmMenu({
         }}
         aria-label={`Eliminar etiqueta ${tag}`}
       >
-        <X className="h-3 w-3" />
+        <X className={large ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
       </button>
       {error ? <span className="text-[10px] text-destructive">{error}</span> : null}
     </>
@@ -92,12 +96,15 @@ export function TagChip({
   editable,
   disabled,
   onRemove,
+  size = 'chip',
 }: {
   tag: string
   colorKey?: WorkflowTagColorKey
   editable: boolean
   disabled?: boolean
   onRemove?: () => void | Promise<void>
+  /** `chip`: pequeño (kanban). `control`: mismo alto y letra que los botones `sm` (cabecera de la OT). */
+  size?: 'chip' | 'control'
 }) {
   const resolvedColor = colorKey ?? WORKFLOW_TAG_COLOR_FALLBACK
   const color = WORKFLOW_TAG_COLOR_MAP[resolvedColor]
@@ -105,13 +112,15 @@ export function TagChip({
   return (
     <span
       className={cn(
-        'inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium md:h-auto md:py-1 md:text-xs',
+        size === 'control'
+          ? 'inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-control border px-3 text-xs font-medium lg:h-[30px]'
+          : 'inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium md:h-auto md:py-1 md:text-xs',
         color.chipClassName,
       )}
     >
       <span>{tag}</span>
       {editable ? (
-        <DeleteTagConfirmMenu tag={tag} disabled={disabled} onConfirm={() => onRemove?.()} />
+        <DeleteTagConfirmMenu tag={tag} disabled={disabled} large={size === 'control'} onConfirm={() => onRemove?.()} />
       ) : null}
     </span>
   )
@@ -121,10 +130,13 @@ export function AddTagMenu({
   disabled,
   onAdd,
   label = 'Nueva etiqueta',
+  size = 'chip',
 }: {
   disabled?: boolean
   onAdd: (payload: { tag: string; colorKey: WorkflowTagColorKey }) => void | Promise<void>
   label?: string
+  /** `chip`: pequeño, junto a los tags (kanban). `control`: igual que los botones `sm` (cabecera de la OT). */
+  size?: 'chip' | 'control'
 }) {
   const isMobile = useIsMobile()
   const inputId = useId()
@@ -133,6 +145,17 @@ export function AddTagMenu({
   const [selectedColor, setSelectedColor] = useState<WorkflowTagColorKey>(WORKFLOW_TAG_COLOR_FALLBACK)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const guard = useDirtyGuard({
+    open,
+    onOpenChange: setOpen,
+    isDirty: value.trim() !== '' || selectedColor !== WORKFLOW_TAG_COLOR_FALLBACK,
+    onCancel: () => {
+      setValue('')
+      setSelectedColor(WORKFLOW_TAG_COLOR_FALLBACK)
+      setError(null)
+    },
+  })
 
   async function submit() {
     const next = value.trim()
@@ -146,7 +169,7 @@ export function AddTagMenu({
       setSelectedColor(WORKFLOW_TAG_COLOR_FALLBACK)
       setOpen(false)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo añadir la etiqueta')
+      setError(err ? getErrorMessage(err) : 'No se pudo añadir la etiqueta')
     } finally {
       setIsSaving(false)
     }
@@ -156,12 +179,19 @@ export function AddTagMenu({
     <button
       type="button"
       disabled={disabled}
-      className="relative inline-flex h-7 touch-manipulation items-center gap-1 rounded-md border border-dashed border-primary/40 bg-primary/5 px-2 text-[11px] font-medium text-primary after:absolute after:-inset-y-2 after:-inset-x-1 hover:bg-primary/10 active:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50 lg:h-[30px] lg:py-1 lg:text-xs lg:after:hidden"
+      className={
+        size === 'control'
+          ? cn(
+              buttonVariants({ variant: 'outline', size: 'sm' }),
+              'gap-1.5 border-dashed border-primary/40 bg-primary/5 text-primary shadow-none hover:bg-primary/10 hover:text-primary active:bg-primary/15',
+            )
+          : 'relative inline-flex h-7 touch-manipulation items-center gap-1 rounded-md border border-dashed border-primary/40 bg-primary/5 px-2 text-[11px] font-medium text-primary after:absolute after:-inset-y-2 after:-inset-x-1 hover:bg-primary/10 active:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50 lg:h-[30px] lg:py-1 lg:text-xs lg:after:hidden'
+      }
       onPointerDown={(event) => stopCardPropagation(event)}
       onTouchStart={(event) => stopCardPropagation(event)}
       onClick={(event) => stopCardPropagation(event)}
     >
-      <Plus className="h-3 w-3" />
+      <Plus className={size === 'control' ? 'h-3.5 w-3.5' : 'h-3 w-3'} aria-hidden="true" />
       {label}
     </button>
   )
@@ -235,6 +265,8 @@ export function AddTagMenu({
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerTrigger asChild>{trigger}</DrawerTrigger>
         <DrawerContent
+          showHandle={false}
+          onRequestClose={guard.requestClose}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => event.stopPropagation()}
         >
@@ -246,11 +278,9 @@ export function AddTagMenu({
             {fields(false)}
           </div>
           <DrawerFooter>
-            <DrawerClose asChild>
-              <Button type="button" variant="outline">
-                Cancelar
-              </Button>
-            </DrawerClose>
+            <Button type="button" variant="outline" onClick={guard.requestClose}>
+              Cancelar
+            </Button>
             <Button type="button" onClick={() => void submit()} disabled={!value.trim() || isSaving}>
               {isSaving ? 'Guardando...' : 'Guardar'}
             </Button>

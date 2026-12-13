@@ -1,58 +1,34 @@
-import { Input } from '@/components/ui/input'
+import { FormControl, FormField, FormItem, FormLabel, FormMessage, TextFormField } from '@/components/ui/form'
 import { Select } from '@/components/ui/select'
-import type { TireMaterialFormState } from '@/features/materials/lib/material-form'
+import { MATERIAL_LIMITS } from '@/features/materials/model/limits'
+import { NumberFormField } from '@/shared/ui/number-form-field'
 
-export function MaterialTypeFields({
-  value,
-  onChange,
-}: {
-  value: TireMaterialFormState
-  onChange: (patch: Partial<TireMaterialFormState>) => void
-}) {
+/** Medidas, índices y temporada del neumático (campos del `<Form>` del material). */
+export function MaterialTypeFields() {
   return (
     <div className="grid gap-3 md:grid-cols-3">
-      <LabeledInput label="Anchura (mm)" value={value.tireWidth} onChange={(next) => onChange({ tireWidth: next })} />
-      <LabeledInput label="Perfil (%)" value={value.tireProfile} onChange={(next) => onChange({ tireProfile: next })} />
-      <LabeledInput label='Llanta (")' value={value.tireRim} onChange={(next) => onChange({ tireRim: next })} />
-      <LabeledInput
-        label="Índice de carga"
-        value={value.tireLoadIndex}
-        onChange={(next) => onChange({ tireLoadIndex: next })}
+      <NumberFormField name="tireWidth" label="Anchura (mm)" min={1} step="1" integer />
+      <NumberFormField name="tireProfile" label="Perfil (%)" min={1} step="1" integer />
+      <NumberFormField name="tireRim" label='Llanta (")' min={1} step="1" integer />
+      <NumberFormField name="tireLoadIndex" label="Índice de carga" min={1} step="1" integer />
+      <TextFormField name="tireSpeedIndex" label="Índice de velocidad" max={MATERIAL_LIMITS.tireSpeedIndex} />
+      <FormField
+        name="tireSeason"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Temporada</FormLabel>
+            <FormControl>
+              <Select {...field}>
+                <option value="">Seleccionar</option>
+                <option value="SUMMER">Verano</option>
+                <option value="WINTER">Invierno</option>
+                <option value="ALL_SEASON">All season</option>
+              </Select>
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
       />
-      <LabeledInput
-        label="Índice de velocidad"
-        value={value.tireSpeedIndex}
-        onChange={(next) => onChange({ tireSpeedIndex: next })}
-      />
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Temporada</label>
-        <Select
-          value={value.tireSeason}
-          onChange={(event) => onChange({ tireSeason: event.target.value as TireMaterialFormState['tireSeason'] })}
-        >
-          <option value="">Seleccionar</option>
-          <option value="SUMMER">Verano</option>
-          <option value="WINTER">Invierno</option>
-          <option value="ALL_SEASON">All season</option>
-        </Select>
-      </div>
-    </div>
-  )
-}
-
-function LabeledInput({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: string
-  onChange: (value: string) => void
-}) {
-  return (
-    <div className="space-y-1">
-      <label className="text-sm font-medium">{label}</label>
-      <Input value={value} onChange={(event) => onChange(event.target.value)} />
     </div>
   )
 }

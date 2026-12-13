@@ -9,6 +9,48 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+## v0.6.0 · 2026-12-13
+
+### Novedades
+- 2026-12-12 · T-0055 · F-SRV · Nueva pestaña «Trabajos» en la OT: los fichajes, las inspecciones y el material van primero. Con un solo servicio la tarjeta no se pliega y el título es opcional; con varios servicios hay además líneas generales de la OT, se pueden mover entre servicios y reordenar desde el menú. Las líneas sin precio, tiempo o cantidad se marcan en amarillo y los totales de la OT salen arriba. Se quitan las pestañas M.O. y Materiales.
+
+### Mejoras
+- 2026-12-13 · T-0064 · F-AUTH · La sesión dura más, sobre todo en la app instalada: con "Recordarme" no tendrás que volver a entrar mientras la uses.
+- 2026-12-12 · T-0061 · F-CFG · Ajustes del taller, usuarios, integraciones, pantallas TV y elevadores marcan el error en el campo, enseñan los caracteres que quedan y te llevan al primer error al guardar. Todos los formularios de la app siguen ya el mismo comportamiento.
+- 2026-12-12 · T-0060 · F-PROC · Los formularios de compras, facturas de proveedor, inventario, materiales, proveedores y plantillas marcan el error en el campo, enseñan los caracteres que quedan y te llevan al primer error al guardar.
+- 2026-12-12 · T-0059 · F-CFG · Los formularios de órdenes, vehículos, agenda y fichajes marcan el error en el campo, enseñan los caracteres que quedan y te llevan al primer error al guardar.
+- 2026-12-12 · T-0058 · F-CFG · Formularios: cada campo marca su error en el momento, y al guardar te lleva al primero que falla.
+- 2026-12-12 · T-0063 · F-CAL · Importar calendario: eliges con una casilla qué eventos importar y se detectan los ya importados, los movidos y los que ya tenías en la agenda.
+- 2026-12-12 · T-0055 · F-PARTS · El formulario de material pone primero la venta y deja la compra y los tags en «Más opciones». Si buscas un material que no está en el inventario, el texto se usa como nombre del material sin inventariar.
+- 2026-12-12 · T-0055 · F-WO · Al pulsar un selector (material, cliente, vehículo…) se escribe directamente en la búsqueda.
+- 2026-12-12 · T-0055 · F-TIME · El término «Ticajes» pasa a «Fichajes» en toda la app.
+- 2026-12-10 · T-0050 · F-WO · Los formularios y paneles ya no se cierran al deslizar ni al pulsar fuera: solo con la X o con sus botones. Si has cambiado algo, se pide confirmación antes de descartar.
+- 2026-12-10 · T-0052 · F-WO · Cabecera de la OT más compacta en móvil y escritorio, con los datos clave a la vista y «Más información» para ver las fichas completas. Facturar y Asistente pasan al menú ⋮ y la flecha de volver al menú superior. El nivel de combustible se marca en amarillo.
+- 2026-12-10 · T-0053 · F-SIGN · La firma pendiente ocupa una sola línea y se despliega al pulsarla. Las fichas de la OT avisan en amarillo de los datos que faltan (cliente, teléfono, vehículo, marca, modelo, VIN, km y firma) y se pueden plegar. La cabecera compacta aprovecha mejor el espacio: cliente y vehículo en la misma línea en escritorio y los tags junto a la fecha de entrega, del mismo tamaño que el resto de botones.
+- 2026-12-11 · T-0054 · F-SRV · Cada OT tiene un servicio principal donde va todo por defecto: ya no hace falta elegir servicio para apuntar mano de obra, material o fichajes. Con varios servicios se pueden apuntar líneas generales de la OT. La mano de obra nueva se llama «Mano de obra» (se puede renombrar), necesita tiempo para guardarse y se puede eliminar también desde el móvil.
+
+### Correcciones
+- 2026-12-12 · T-0059 · F-WO · Pulsar Esc al editar el título de una orden ya no lo guarda; al fichar, un error en el servicio elegido ahora se ve.
+- 2026-12-12 · T-0062 · F-VOICE · Asistente: separa varios trabajos dictados juntos y ya no inventa un cliente cuando dices que no lo tienes.
+- 2026-12-12 · T-0057 · F-APPT · Citas: si no pones hora se guarda como cita del día sin hora, el nombre del servicio enseña cuántos caracteres quedan y ya no sale el error "slots.0.label".
+- 2026-12-12 · T-0056 · F-AUTH · Cuando la sesión caduca, la app te lleva a la pantalla de entrada y, al volver a entrar, te devuelve donde estabas.
+- 2026-12-10 · T-0051 · F-WO · Una OT facturada queda totalmente bloqueada (también inspecciones, fichajes, estantería y visitas). Al facturar se avisa de los fichajes en marcha y se cierran automáticamente.
+- 2026-12-10 · T-0049 · F-WO · Móvil: la barra superior y la inferior ya no desaparecen ni dejan huecos al escribir o desplazarse, el final de las pantallas ya no queda tapado y los formularios en panel se quedan pegados al teclado.
+
+### Seguridad
+- 2026-12-13 · T-0042 · F-AUTH · Tras varios intentos fallidos de inicio de sesión, la cuenta y el equipo esperan unos minutos antes de volver a intentarlo.
+- 2026-12-13 · T-0064 · F-AUTH · Sesión con renovación automática en cookie httpOnly, con detección de reutilización y cierre de sesión en el servidor; el token de acceso dura 15 min y vive en memoria. Tras actualizar, cada dispositivo vuelve a iniciar sesión una vez.
+- 2026-12-13 · T-0046 · F-AUTH · Al quitar o cambiar el acceso de un usuario, el cambio se aplica al momento en todos sus dispositivos.
+
+### Interno
+- 2026-12-13 · T-0044 · F-DASH · Límites en el widget de alertas y validación de marca y modelo del vehículo temporal.
+- 2026-12-13 · T-0041 · F-SAAS · Tests del backend en verde (aislamiento entre talleres, capacidad, clientes, vehículos y avisos).
+- 2026-12-13 · T-0040 · F-SAAS · Lint de backend y frontend en verde; `pnpm lint` ya no reformatea; notas de release con ids de subtarea.
+- 2026-12-12 · T-0061 · F-CFG · Contraseña de usuario limitada a 128 caracteres, igual que el login.
+- 2026-12-12 · T-0060 · F-PROC · Ajuste de stock unificado en un solo formulario.
+- 2026-12-12 · T-0059 · F-CFG · Formularios del taller diario (órdenes de trabajo, vehículos, agenda, recepción, fichajes y visitas) migrados al patrón común; límites de texto en sus DTO (D-380).
+- 2026-12-10 · T-0050 · — · Tests de componentes con jsdom y Testing Library en el frontend del taller; icono ⋮ para «más acciones».
+
 ## v0.5.0 · 2026-12-06
 
 ### Novedades

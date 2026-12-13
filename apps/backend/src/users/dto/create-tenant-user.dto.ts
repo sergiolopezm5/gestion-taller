@@ -22,10 +22,12 @@ export class CreateTenantUserDto {
   displayName?: string;
 
   @IsEmail()
+  @MaxLength(254)
   email: string;
 
   @IsString()
   @MinLength(8)
+  @MaxLength(128)
   password: string;
 
   @IsEnum(Role)
@@ -38,7 +40,9 @@ export class CreateTenantUserDto {
 
   @IsOptional()
   @ValidateIf((_obj, value) => value !== null)
-  @Matches(/^#[0-9A-Fa-f]{6}$/, { message: 'El color debe tener formato #RRGGBB' })
+  @Matches(/^#[0-9A-Fa-f]{6}$/, {
+    message: 'El color debe tener formato #RRGGBB',
+  })
   calendarColor?: string | null;
 
   @IsOptional()

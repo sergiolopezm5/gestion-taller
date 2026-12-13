@@ -35,7 +35,6 @@ import {
   DashboardLayout,
   DashboardLayoutItem,
   DashboardRange,
-  DashboardWidgetDefinition,
   DashboardWidgetSize,
   canUseDashboardWidget,
   roleCanUseAction,
@@ -47,6 +46,11 @@ type DashboardDataResponse = {
   generatedAt: string;
   widgets: Record<string, { status: 'ready'; data: unknown }>;
 };
+
+/** OT que enseña el widget de alertas del flujo. */
+const WORKFLOW_ALERTS_ITEMS = 8;
+/** Tope de OT que se leen para elegirlas (el total sale de `count`). */
+export const WORKFLOW_ALERTS_SCAN_LIMIT = 200;
 
 const OPEN_WORK_ORDER_STATUSES: WorkOrderStatus[] = [
   WorkOrderStatus.RECEIVED,
@@ -145,7 +149,13 @@ export class DashboardService {
     for (const widget of requestedWidgets) {
       widgets[widget.id] = {
         status: 'ready',
-        data: await this.loadWidgetData(tenantId, userId, role, widget.id, range),
+        data: await this.loadWidgetData(
+          tenantId,
+          userId,
+          role,
+          widget.id,
+          range,
+        ),
       };
     }
 
@@ -201,12 +211,16 @@ export class DashboardService {
   private getCatalogForRole(role: Role) {
     return this.getWidgetsForRole(role).map((widget) => ({
       ...widget,
-      actions: widget.actions.filter((action) => roleCanUseAction(action, role)),
+      actions: widget.actions.filter((action) =>
+        roleCanUseAction(action, role),
+      ),
     }));
   }
 
   private getWidgetsForRole(role: Role) {
-    return DASHBOARD_WIDGETS.filter((widget) => canUseDashboardWidget(widget, role));
+    return DASHBOARD_WIDGETS.filter((widget) =>
+      canUseDashboardWidget(widget, role),
+    );
   }
 
   private asLayoutItems(rawLayout: unknown): DashboardLayoutItem[] {
@@ -375,7 +389,9 @@ export class DashboardService {
   async getWorkflowAlerts(tenantId: string) {
     const columns = (
       await this.prisma.workOrderColumn.findMany({
-        where: TenantPrisma.where(tenantId, { alertAfterMinutes: { not: null } }),
+        where: TenantPrisma.where(tenantId, {
+          alertAfterMinutes: { not: null },
+        }),
         select: { name: true, mappedStatus: true, alertAfterMinutes: true },
       })
     ).filter((column) => canHaveStatusAlert(column.mappedStatus));
@@ -386,27 +402,37 @@ export class DashboardService {
       columns.map((c) => [c.mappedStatus, c.alertAfterMinutes as number]),
     );
     const names = new Map(columns.map((c) => [c.mappedStatus, c.name]));
-    const orders = await this.prisma.workOrder.findMany({
-      where: TenantPrisma.where(tenantId, {
-        invoicedAt: null,
-        OR: columns.map((c) => ({
-          status: c.mappedStatus,
-          statusChangedAt: {
-            lt: new Date(now.getTime() - (c.alertAfterMinutes as number) * 60_000),
-          },
-        })),
-      }),
-      select: {
-        id: true,
-        internalNumber: true,
-        status: true,
-        statusChangedAt: true,
-        invoicedAt: true,
-        vehiclePlateText: true,
-        title: true,
-        vehicle: { select: { plate: true } },
-      },
+    const where = TenantPrisma.where(tenantId, {
+      invoicedAt: null,
+      OR: columns.map((c) => ({
+        status: c.mappedStatus,
+        statusChangedAt: {
+          lt: new Date(
+            now.getTime() - (c.alertAfterMinutes as number) * 60_000,
+          ),
+        },
+      })),
     });
+    // Se leen como mucho WORKFLOW_ALERTS_SCAN_LIMIT OT (las que llevan más tiempo en su estado) y el
+    // total sale de `count`: un taller con miles de OT atascadas no carga todas para enseñar 8.
+    const [orders, total] = await Promise.all([
+      this.prisma.workOrder.findMany({
+        where,
+        orderBy: [{ statusChangedAt: 'asc' }, { id: 'asc' }],
+        take: WORKFLOW_ALERTS_SCAN_LIMIT,
+        select: {
+          id: true,
+          internalNumber: true,
+          status: true,
+          statusChangedAt: true,
+          invoicedAt: true,
+          vehiclePlateText: true,
+          title: true,
+          vehicle: { select: { plate: true } },
+        },
+      }),
+      this.prisma.workOrder.count({ where }),
+    ]);
 
     const alerts = orders
       .map((order) => ({
@@ -417,8 +443,8 @@ export class DashboardService {
       .sort((a, b) => b.alert.overdueMinutes - a.alert.overdueMinutes);
 
     return {
-      total: alerts.length,
-      items: alerts.slice(0, 8).map(({ order, alert }) => ({
+      total,
+      items: alerts.slice(0, WORKFLOW_ALERTS_ITEMS).map(({ order, alert }) => ({
         id: order.id,
         internalNumber: order.internalNumber,
         plate: order.vehicle?.plate ?? order.vehiclePlateText ?? null,
@@ -475,7 +501,9 @@ export class DashboardService {
     ],
   ) {
     const [count, items] = await Promise.all([
-      this.prisma.workOrder.count({ where: TenantPrisma.where(tenantId, where) }),
+      this.prisma.workOrder.count({
+        where: TenantPrisma.where(tenantId, where),
+      }),
       this.prisma.workOrder.findMany({
         where: TenantPrisma.where(tenantId, where),
         orderBy,
@@ -604,7 +632,13 @@ export class DashboardService {
 
   private async getTodayCapacity(tenantId: string) {
     if (!this.capacity) {
-      return { capacityMinutes: 0, bookedMinutes: 0, freeMinutes: 0, utilizationPercent: 0, resources: [] };
+      return {
+        capacityMinutes: 0,
+        bookedMinutes: 0,
+        freeMinutes: 0,
+        utilizationPercent: 0,
+        resources: [],
+      };
     }
     const timeZone = await this.capacity.getTimeZone(tenantId);
     const today = todayInZone(timeZone);
@@ -681,7 +715,12 @@ export class DashboardService {
 
     const totals = new Map<
       string,
-      { userId: string; displayName: string | null; email: string; totalSeconds: number }
+      {
+        userId: string;
+        displayName: string | null;
+        email: string;
+        totalSeconds: number;
+      }
     >();
     for (const entry of entries) {
       const current = totals.get(entry.userId);
@@ -821,7 +860,9 @@ export class DashboardService {
         workedMinutes: service.workedMinutes,
         progressPercent:
           service.estimatedMinutes > 0
-            ? Math.round((service.workedMinutes / service.estimatedMinutes) * 100)
+            ? Math.round(
+                (service.workedMinutes / service.estimatedMinutes) * 100,
+              )
             : 0,
         workOrderId: service.workOrder.id,
         internalNumber: service.workOrder.internalNumber,
@@ -932,10 +973,14 @@ export class DashboardService {
     ];
     const [count, items] = await Promise.all([
       this.prisma.purchaseRequest.count({
-        where: TenantPrisma.where(tenantId, { status: { in: pendingStatuses } }),
+        where: TenantPrisma.where(tenantId, {
+          status: { in: pendingStatuses },
+        }),
       }),
       this.prisma.purchaseRequest.findMany({
-        where: TenantPrisma.where(tenantId, { status: { in: pendingStatuses } }),
+        where: TenantPrisma.where(tenantId, {
+          status: { in: pendingStatuses },
+        }),
         orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
         take: 8,
         select: {
@@ -972,10 +1017,14 @@ export class DashboardService {
     ];
     const [count, items] = await Promise.all([
       this.prisma.purchaseOrder.count({
-        where: TenantPrisma.where(tenantId, { status: { in: pendingStatuses } }),
+        where: TenantPrisma.where(tenantId, {
+          status: { in: pendingStatuses },
+        }),
       }),
       this.prisma.purchaseOrder.findMany({
-        where: TenantPrisma.where(tenantId, { status: { in: pendingStatuses } }),
+        where: TenantPrisma.where(tenantId, {
+          status: { in: pendingStatuses },
+        }),
         orderBy: [{ orderedAt: 'desc' }, { createdAt: 'desc' }],
         take: 8,
         select: {
@@ -1111,7 +1160,8 @@ export class DashboardService {
     return {
       count,
       pending: groupedCounts[SupplierInvoiceReconciliationStatus.PENDING] ?? 0,
-      mismatch: groupedCounts[SupplierInvoiceReconciliationStatus.MISMATCH] ?? 0,
+      mismatch:
+        groupedCounts[SupplierInvoiceReconciliationStatus.MISMATCH] ?? 0,
       items: items.map((item) => ({
         id: item.id,
         internalNumber: item.internalNumber,
@@ -1205,13 +1255,19 @@ export class DashboardService {
       await Promise.all([
         this.prisma.workOrderServiceLabor.aggregate({
           where: TenantPrisma.where(tenantId, {
-            workOrder: { invoicedAt: null, status: { in: OPEN_WORK_ORDER_STATUSES } },
+            workOrder: {
+              invoicedAt: null,
+              status: { in: OPEN_WORK_ORDER_STATUSES },
+            },
           }),
           _sum: { subtotalSnapshot: true },
         }),
         this.prisma.workOrderPart.aggregate({
           where: TenantPrisma.where(tenantId, {
-            workOrder: { invoicedAt: null, status: { in: OPEN_WORK_ORDER_STATUSES } },
+            workOrder: {
+              invoicedAt: null,
+              status: { in: OPEN_WORK_ORDER_STATUSES },
+            },
           }),
           _sum: { subtotalSnapshot: true },
         }),
@@ -1281,14 +1337,19 @@ export class DashboardService {
     const plate = entity.vehicle?.plate ?? entity.vehiclePlateText ?? null;
     const model = entity.vehicle
       ? [entity.vehicle.brand, entity.vehicle.model].filter(Boolean).join(' ')
-      : (temporaryVehicleLabel(entity.vehicleBrandText, entity.vehicleModelText) ?? '');
+      : (temporaryVehicleLabel(
+          entity.vehicleBrandText,
+          entity.vehicleModelText,
+        ) ?? '');
     if (!plate) return model || null;
     return model ? `${plate} · ${model}` : plate;
   }
 
   private timeEntryInclude() {
     return {
-      user: { select: { id: true, email: true, displayName: true, role: true } },
+      user: {
+        select: { id: true, email: true, displayName: true, role: true },
+      },
       workOrder: {
         select: {
           id: true,
@@ -1330,14 +1391,19 @@ export class DashboardService {
     };
   }
 
-  private totalTimeSeconds(entries: Array<{ startedAt: Date; finishedAt: Date | null }>) {
+  private totalTimeSeconds(
+    entries: Array<{ startedAt: Date; finishedAt: Date | null }>,
+  ) {
     return entries.reduce(
       (total, entry) => total + this.entryDurationSeconds(entry),
       0,
     );
   }
 
-  private entryDurationSeconds(entry: { startedAt: Date; finishedAt: Date | null }) {
+  private entryDurationSeconds(entry: {
+    startedAt: Date;
+    finishedAt: Date | null;
+  }) {
     const finishedAt = entry.finishedAt ?? new Date();
     return Math.max(
       0,

@@ -31,7 +31,10 @@ describe('WorkOrderPartsService', () => {
   it('creates part with inventory movement and stock consume', async () => {
     const tx = {
       workOrder: { findFirst: jest.fn().mockResolvedValue({ id: 'wo-1' }) },
-      workOrderService: { findFirst: jest.fn() },
+      workOrderService: {
+        findFirst: jest.fn(),
+        count: jest.fn().mockResolvedValue(1),
+      },
       workOrderServiceLabor: { findFirst: jest.fn() },
       tenantSettings: {
         findUnique: jest.fn().mockResolvedValue({ allowNegativeStock: false }),
@@ -185,7 +188,10 @@ describe('WorkOrderPartsService', () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const tx = {
       workOrder: { findFirst: jest.fn().mockResolvedValue({ id: 'wo-1' }) },
-      workOrderService: { findFirst: jest.fn() },
+      workOrderService: {
+        findFirst: jest.fn(),
+        count: jest.fn().mockResolvedValue(1),
+      },
       workOrderServiceLabor: { findFirst: jest.fn() },
       tenantSettings: {
         findUnique: jest.fn().mockResolvedValue({ allowNegativeStock: false }),
@@ -273,6 +279,10 @@ describe('WorkOrderPartsService', () => {
     const create = jest.fn().mockResolvedValue({ id: 'part-1' });
     const tx = {
       workOrder: { findFirst: jest.fn().mockResolvedValue({ id: 'wo-1' }) },
+      workOrderService: {
+        findFirst: jest.fn(),
+        count: jest.fn().mockResolvedValue(1),
+      },
       workOrderPart: {
         count: jest.fn().mockResolvedValue(0),
         create,

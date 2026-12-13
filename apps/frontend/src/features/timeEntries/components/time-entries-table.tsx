@@ -81,8 +81,8 @@ export function TimeEntriesTable({
   async function handleStop(entry: TimeEntry) {
     const ok = await confirm({
       tone: "warning",
-      title: "Parar ticaje",
-      description: `¿Confirmas que quieres parar el ticaje de ${getTimeEntryUserLabel(entry)}?`,
+      title: "Parar fichaje",
+      description: `¿Confirmas que quieres parar el fichaje de ${getTimeEntryUserLabel(entry)}?`,
       confirmAction: { label: "Parar" },
     });
     if (!ok) return;
@@ -92,7 +92,7 @@ export function TimeEntriesTable({
   async function handleDelete(entry: TimeEntry) {
     const ok = await confirm({
       tone: "danger",
-      title: "Eliminar ticaje",
+      title: "Eliminar fichaje",
       description: "¿Eliminar este registro de tiempo? Esta acción no se puede deshacer.",
       confirmAction: { label: "Eliminar", variant: "destructive" },
     });
@@ -103,7 +103,7 @@ export function TimeEntriesTable({
   if (entries.length === 0) {
     return (
       <p className="py-6 text-center text-sm text-muted-foreground">
-        Sin ticajes registrados
+        Sin fichajes registrados
       </p>
     );
   }
@@ -229,7 +229,7 @@ export function TimeEntriesTable({
                           className="h-11 w-11 text-amber-600 lg:h-[30px] lg:w-[30px]"
                           onClick={() => handleStop(entry)}
                           disabled={stopMutation.isPending}
-                          title="Parar ticaje"
+                          title="Parar fichaje"
                         >
                           <Square className="h-4 w-4 fill-current" />
                         </Button>

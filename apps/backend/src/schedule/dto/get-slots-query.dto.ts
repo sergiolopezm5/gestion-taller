@@ -12,4 +12,3 @@ export class GetSlotsQueryDto {
   @IsString()
   resourceId?: string;
 }
-

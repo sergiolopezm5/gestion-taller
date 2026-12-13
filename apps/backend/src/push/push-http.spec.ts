@@ -105,7 +105,7 @@ async function boot(env: Record<string, string | undefined> = ENABLED_ENV) {
     .useClass(FakeJwtGuard)
     .compile();
   const app: INestApplication = moduleRef.createNestApplication();
-  await app.init();
+  await app.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
   return { t, app, http: () => request(app.getHttpServer()) };
 }
 

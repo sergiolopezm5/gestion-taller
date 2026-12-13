@@ -1,18 +1,20 @@
 import { Package } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { LineCell } from '@/features/purchaseOrders/components/line-cell'
+import { PURCHASING_LIMITS as L } from '@/features/purchaseOrders/model/limits'
+import {
+  lineCellA11y,
+  lineIndexFromRowId,
+  lineRowId,
+  type LineFieldErrors,
+} from '@/features/purchaseOrders/model/line-fields'
+import {
+  emptyPurchaseOrderLine,
+  type PurchaseOrderLineField,
+  type PurchaseOrderLineValues,
+} from '@/features/purchaseOrders/model/purchase-order-form-schema'
 import { MaterialLookupInput } from '@/features/workOrderServices/components/material-lookup-input'
 import { ReorderableEditableTable } from '@/features/workOrderServices/components/reorderable-editable-table'
-
-type PurchaseOrderLineForm = {
-  materialId: string
-  estimatedReferenceSnapshot: string
-  quantity: string
-  unitCost: string
-  supplierDiscountPercent: string
-  supplierTaxPercent: string
-  supplierReferenceSnapshot: string
-  nameSnapshot: string
-}
 
 function asNumber(value: string | number | null | undefined) {
   const parsed = Number(value)
@@ -23,15 +25,46 @@ function formatMoney(value: number) {
   return value.toFixed(2)
 }
 
+/**
+ * Tabla de líneas del pedido. Es un editor controlado (`lines` / `onChange`): el formulario lo
+ * conecta con un `Controller` y le pasa los errores de cada celda (`errors`, de `formState.errors`).
+ * `onFieldBlur` avisa de qué campo se acaba de dejar para validarlo al salir.
+ */
 export function PurchaseOrderLinesEditor({
   lines,
   onChange,
+  errors,
+  onFieldBlur,
 }: {
-  lines: PurchaseOrderLineForm[]
-  onChange: (lines: PurchaseOrderLineForm[]) => void
+  lines: PurchaseOrderLineValues[]
+  onChange: (lines: PurchaseOrderLineValues[]) => void
+  errors?: Array<LineFieldErrors<PurchaseOrderLineField> | undefined>
+  onFieldBlur?: (index: number, field: PurchaseOrderLineField) => void
 }) {
-  const updateLine = (index: number, patch: Partial<PurchaseOrderLineForm>) => {
+  const updateLine = (index: number, patch: Partial<PurchaseOrderLineValues>) => {
     onChange(lines.map((line, currentIndex) => (currentIndex === index ? { ...line, ...patch } : line)))
+  }
+
+  /** Props comunes de una celda: error, accesibilidad y validación al salir. */
+  const cell = (index: number, field: PurchaseOrderLineField) => {
+    const message = errors?.[index]?.[field]
+    const errorId = `po-line-${index}-${field}-error`
+    return { message, errorId, a11y: lineCellA11y(errorId, message), blur: () => onFieldBlur?.(index, field) }
+  }
+  const textCell = (index: number, field: PurchaseOrderLineField, value: string, options: { max?: number; numeric?: boolean } = {}) => {
+    const { message, errorId, a11y, blur } = cell(index, field)
+    return (
+      <LineCell key={`${field}-${index}`} errorId={errorId} message={message}>
+        <Input
+          value={value}
+          maxLength={options.max}
+          inputMode={options.numeric ? 'decimal' : undefined}
+          onChange={(event) => updateLine(index, { [field]: event.target.value })}
+          onBlur={blur}
+          {...a11y}
+        />
+      </LineCell>
+    )
   }
 
   return (
@@ -58,56 +91,58 @@ export function PurchaseOrderLinesEditor({
           const unitNet = unitCost * (1 - discountPercent / 100)
           const totalNet = qty * unitNet
           const totalGross = totalNet * (1 + taxPercent / 100)
+          const ref = cell(index, 'estimatedReferenceSnapshot')
+          const name = cell(index, 'nameSnapshot')
 
           return {
-            id: `line-${index}`,
+            id: lineRowId(index),
             onDelete: () =>
               onChange(lines.length === 1 ? lines : lines.filter((_, currentIndex) => currentIndex !== index)),
             cells: [
-              <MaterialLookupInput
-                key={`ref-${index}`}
-                value={line.estimatedReferenceSnapshot}
-                searchBy="sku"
-                dropdownWidth={360}
-                onInputChange={(value) => updateLine(index, { estimatedReferenceSnapshot: value })}
-                onFreeTextChange={(value) => updateLine(index, { estimatedReferenceSnapshot: value })}
-                onPick={(item) =>
-                  updateLine(index, {
-                    materialId: item.materialId,
-                    estimatedReferenceSnapshot: item.sku,
-                    nameSnapshot: line.nameSnapshot || item.name,
-                  })
-                }
-              />,
-              <MaterialLookupInput
-                key={`name-${index}`}
-                value={line.nameSnapshot}
-                searchBy="name"
-                dropdownWidth={420}
-                multiline
-                onInputChange={(value) => updateLine(index, { nameSnapshot: value })}
-                onFreeTextChange={(value) => updateLine(index, { nameSnapshot: value })}
-                onPick={(item) =>
-                  updateLine(index, {
-                    materialId: item.materialId,
-                    estimatedReferenceSnapshot: item.sku,
-                    nameSnapshot: item.name,
-                  })
-                }
-              />,
-              <Input
-                key={`supplierRef-${index}`}
-                value={line.supplierReferenceSnapshot}
-                onChange={(event) => updateLine(index, { supplierReferenceSnapshot: event.target.value })}
-              />,
-              <Input key={`qty-${index}`} value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />,
-              <Input key={`cost-${index}`} value={line.unitCost} onChange={(event) => updateLine(index, { unitCost: event.target.value })} />,
-              <Input
-                key={`discount-${index}`}
-                value={line.supplierDiscountPercent}
-                onChange={(event) => updateLine(index, { supplierDiscountPercent: event.target.value })}
-              />,
-              <Input key={`tax-${index}`} value={line.supplierTaxPercent} onChange={(event) => updateLine(index, { supplierTaxPercent: event.target.value })} />,
+              <LineCell key={`ref-${index}`} errorId={ref.errorId} message={ref.message}>
+                <MaterialLookupInput
+                  value={line.estimatedReferenceSnapshot}
+                  searchBy="sku"
+                  dropdownWidth={360}
+                  maxLength={L.reference}
+                  onInputChange={(value) => updateLine(index, { estimatedReferenceSnapshot: value })}
+                  onFreeTextChange={(value) => updateLine(index, { estimatedReferenceSnapshot: value })}
+                  onBlurCommit={ref.blur}
+                  onPick={(item) =>
+                    updateLine(index, {
+                      materialId: item.materialId,
+                      estimatedReferenceSnapshot: item.sku ?? '',
+                      nameSnapshot: line.nameSnapshot || item.name,
+                    })
+                  }
+                  {...ref.a11y}
+                />
+              </LineCell>,
+              <LineCell key={`name-${index}`} errorId={name.errorId} message={name.message}>
+                <MaterialLookupInput
+                  value={line.nameSnapshot}
+                  searchBy="name"
+                  dropdownWidth={420}
+                  multiline
+                  maxLength={L.lineName}
+                  onInputChange={(value) => updateLine(index, { nameSnapshot: value })}
+                  onFreeTextChange={(value) => updateLine(index, { nameSnapshot: value })}
+                  onBlurCommit={name.blur}
+                  onPick={(item) =>
+                    updateLine(index, {
+                      materialId: item.materialId,
+                      estimatedReferenceSnapshot: item.sku ?? '',
+                      nameSnapshot: item.name,
+                    })
+                  }
+                  {...name.a11y}
+                />
+              </LineCell>,
+              textCell(index, 'supplierReferenceSnapshot', line.supplierReferenceSnapshot, { max: L.reference }),
+              textCell(index, 'quantity', line.quantity, { numeric: true }),
+              textCell(index, 'unitCost', line.unitCost, { numeric: true }),
+              textCell(index, 'supplierDiscountPercent', line.supplierDiscountPercent, { numeric: true }),
+              textCell(index, 'supplierTaxPercent', line.supplierTaxPercent, { numeric: true }),
               <span key={`unitNet-${index}`} className="block h-8 rounded-md border bg-muted/20 px-2 py-1.5 text-xs">
                 {formatMoney(unitNet)}
               </span>,
@@ -123,29 +158,12 @@ export function PurchaseOrderLinesEditor({
         onReorder={(orderedIds) =>
           onChange(
             orderedIds
-              .map((id) => {
-                const index = Number(id.replace('line-', ''))
-                return Number.isInteger(index) && index >= 0 ? lines[index] : null
-              })
-              .filter((line): line is PurchaseOrderLineForm => Boolean(line)),
+              .map((id) => lines[lineIndexFromRowId(id)] ?? null)
+              .filter((line): line is PurchaseOrderLineValues => Boolean(line)),
           )
         }
         addLabel="Añadir Material"
-        onAdd={() =>
-          onChange([
-            ...lines,
-            {
-              materialId: '',
-              estimatedReferenceSnapshot: '',
-              quantity: '1',
-              unitCost: '',
-              supplierDiscountPercent: '',
-              supplierTaxPercent: '',
-              supplierReferenceSnapshot: '',
-              nameSnapshot: '',
-            },
-          ])
-        }
+        onAdd={() => onChange([...lines, emptyPurchaseOrderLine()])}
       />
     </div>
   )

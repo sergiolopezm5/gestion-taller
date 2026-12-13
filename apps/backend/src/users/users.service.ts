@@ -8,7 +8,12 @@ import {
 } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
-import { Prisma, Role, WorkOrderCardMode, WorkflowViewMode } from '@prisma/client';
+import {
+  Prisma,
+  Role,
+  WorkOrderCardMode,
+  WorkflowViewMode,
+} from '@prisma/client';
 import { UpdateWorkOrderCardPrefsDto } from './dto/update-work-order-card-prefs.dto';
 import { UpdateWorkflowUiPrefsDto } from './dto/update-workflow-ui-prefs.dto';
 import { CreateTenantUserDto } from './dto/create-tenant-user.dto';
@@ -69,7 +74,7 @@ const HISTORICAL_USER_REFERENCE_MESSAGES = {
   appointmentsCreated:
     'No se puede eliminar el usuario porque tiene citas creadas.',
   timeEntries:
-    'No se puede eliminar el usuario porque tiene ticajes registrados.',
+    'No se puede eliminar el usuario porque tiene fichajes registrados.',
   workOrderServiceLabors:
     'No se puede eliminar el usuario porque tiene mano de obra asignada.',
   completedInspections:
@@ -119,20 +124,27 @@ export class UsersService {
   private planningData(
     dto: Pick<
       UpdateTenantUserDto,
-      'isSchedulable' | 'calendarColor' | 'productivityPercent' | 'weeklySchedule'
+      | 'isSchedulable'
+      | 'calendarColor'
+      | 'productivityPercent'
+      | 'weeklySchedule'
     >,
   ) {
     return {
       isSchedulable: dto.isSchedulable,
       calendarColor:
-        dto.calendarColor === undefined ? undefined : dto.calendarColor?.toUpperCase() ?? null,
+        dto.calendarColor === undefined
+          ? undefined
+          : (dto.calendarColor?.toUpperCase() ?? null),
       productivityPercent: dto.productivityPercent,
       weeklySchedule:
         dto.weeklySchedule === undefined
           ? undefined
           : dto.weeklySchedule === null
             ? Prisma.DbNull
-            : (validateWeeklySchedule(dto.weeklySchedule) as Prisma.InputJsonValue),
+            : (validateWeeklySchedule(
+                dto.weeklySchedule,
+              ) as Prisma.InputJsonValue),
     };
   }
 
@@ -192,6 +204,9 @@ export class UsersService {
             ? undefined
             : dto.displayName.trim() || null,
         role: dto.role,
+        // T-0046 (SEC-05): cambiar el rol cierra las sesiones abiertas de ese usuario.
+        tokenVersion:
+          dto.role && dto.role !== user.role ? { increment: 1 } : undefined,
         ...this.planningData(dto),
       },
       select: TENANT_USER_SELECT,
@@ -255,7 +270,11 @@ export class UsersService {
         isSchedulable: true,
         calendarColor: true,
       },
-      orderBy: [{ isSchedulable: 'desc' }, { displayName: 'asc' }, { email: 'asc' }],
+      orderBy: [
+        { isSchedulable: 'desc' },
+        { displayName: 'asc' },
+        { email: 'asc' },
+      ],
     });
   }
 

@@ -7,6 +7,7 @@ import {
   IsString,
   Matches,
   Min,
+  MaxLength,
 } from 'class-validator';
 import { MaterialTypeDto, TireSeasonDto } from './create-material.dto';
 
@@ -20,26 +21,32 @@ function transformDecimalInput(value: unknown) {
 export class UpdateMaterialDto {
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   sku?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   ean?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   manufacturerRef?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   name?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   brand?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   unit?: string;
 
   @IsOptional()
@@ -52,10 +59,12 @@ export class UpdateMaterialDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   location?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   description?: string;
 
   @IsOptional()
@@ -120,6 +129,7 @@ export class UpdateMaterialDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(10)
   tireSpeedIndex?: string;
 
   @IsOptional()

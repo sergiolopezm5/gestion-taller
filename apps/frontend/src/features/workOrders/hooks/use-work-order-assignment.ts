@@ -97,10 +97,15 @@ export function useWorkOrderAssignment(
     [order.customerId, vehicles],
   )
 
+  /** Guarda y relanza el error del servidor, para quien lo pinta en su campo (panel de información). */
+  async function savePatchOrThrow(payload: UpdateWorkOrderDto) {
+    if (Object.keys(payload).length === 0) return
+    await patchWorkOrder.mutateAsync(payload)
+  }
+
   async function savePatch(payload: UpdateWorkOrderDto) {
-    if (Object.keys(payload).length === 0) return true
     try {
-      await patchWorkOrder.mutateAsync(payload)
+      await savePatchOrThrow(payload)
       return true
     } catch {
       return false
@@ -227,6 +232,7 @@ export function useWorkOrderAssignment(
     setQuickCreate,
     isSaving: patchWorkOrder.isPending,
     savePatch,
+    savePatchOrThrow,
     finalizeCustomer,
     finalizeVehicle,
     requestCustomerSelection,

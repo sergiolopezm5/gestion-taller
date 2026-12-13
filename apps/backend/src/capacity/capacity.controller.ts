@@ -7,8 +7,8 @@ import {
   Post,
   Query,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -26,8 +26,13 @@ import {
   UpdateBayDto,
 } from './dto/capacity.dto';
 
-const READ_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'];
-const pipe = new ValidationPipe({ transform: true, whitelist: true });
+const READ_ROLES: Role[] = [
+  'ADMIN',
+  'RECEPTIONIST',
+  'ADMINISTRATION',
+  'MECHANIC',
+];
+const pipe = createValidationPipe();
 
 @Controller()
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
@@ -52,7 +57,10 @@ export class CapacityController {
 
   /** Primeros huecos donde cabe un trabajo de la duración indicada. */
   @Get('capacity/suggestions')
-  suggestions(@TenantId() tenantId: string, @Query(pipe) query: CapacitySuggestQueryDto) {
+  suggestions(
+    @TenantId() tenantId: string,
+    @Query(pipe) query: CapacitySuggestQueryDto,
+  ) {
     return this.capacity.suggest(tenantId, {
       durationMinutes: query.durationMinutes,
       fromDate: query.fromDate,
@@ -67,7 +75,10 @@ export class CapacityController {
 
   /** Agenda de un día con sus huecos libres (y dónde cabe un trabajo de la duración pedida). */
   @Get('capacity/day-plan')
-  dayPlan(@TenantId() tenantId: string, @Query(pipe) query: CapacityDayPlanQueryDto) {
+  dayPlan(
+    @TenantId() tenantId: string,
+    @Query(pipe) query: CapacityDayPlanQueryDto,
+  ) {
     return this.capacity.getDayPlan(tenantId, {
       date: query.date,
       durationMinutes: query.durationMinutes,
@@ -80,7 +91,10 @@ export class CapacityController {
 
   /** Avisos de una colocación hecha a mano (solapes, fuera de horario…). Solo lectura. */
   @Post('capacity/check-placements')
-  checkPlacements(@TenantId() tenantId: string, @Body(pipe) dto: CheckPlacementsDto) {
+  checkPlacements(
+    @TenantId() tenantId: string,
+    @Body(pipe) dto: CheckPlacementsDto,
+  ) {
     return this.capacity.checkPlacements(
       tenantId,
       dto.items.map((item) => ({
@@ -111,7 +125,11 @@ export class CapacityController {
 
   @Patch('bays/:id')
   @Roles('ADMIN')
-  updateBay(@TenantId() tenantId: string, @Param('id') id: string, @Body(pipe) dto: UpdateBayDto) {
+  updateBay(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body(pipe) dto: UpdateBayDto,
+  ) {
     return this.bays.update(tenantId, id, dto);
   }
 }

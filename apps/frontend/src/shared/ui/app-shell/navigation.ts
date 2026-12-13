@@ -127,7 +127,7 @@ export const APP_NAV_ITEMS: SidebarNavItem[] = [
   },
   {
     to: "/time-tracking",
-    label: "Ticajes",
+    label: "Fichajes",
     icon: Timer,
     requiredRoles: ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "ADMINISTRATION", "MECHANIC"],
   },

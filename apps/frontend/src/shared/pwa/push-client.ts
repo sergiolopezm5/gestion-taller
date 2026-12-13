@@ -1,5 +1,5 @@
 import { ApiError } from '@/shared/api/http-client'
-import { getToken } from '@/shared/lib/storage'
+import { getAccessToken } from '@/shared/api/access-token'
 import { deletePushSubscription, postPushSubscription, type PushConfig, type PushSubscriptionBody } from './push-api'
 import { base64UrlToBytes, resyncAction, sameKey } from './push-sync'
 
@@ -171,7 +171,7 @@ export async function cleanupPushOnLogout(): Promise<void> {
   if (!registration) return
   const subscription = await registration.pushManager.getSubscription().catch(() => null)
   // Si el tope del cierre ya pasó y el token se borró (o es de otra sesión), no se manda el DELETE.
-  const token = getToken()
+  const token = getAccessToken()
   if (subscription && token) {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), LOGOUT_DELETE_TIMEOUT_MS)
@@ -184,6 +184,19 @@ export async function cleanupPushOnLogout(): Promise<void> {
     }
   }
   await subscription?.unsubscribe().catch(() => false)
+  await closeNotifications(registration)
+}
+
+/**
+ * Sesión caducada (T-0056): solo se cierran los avisos en pantalla. La suscripción se queda para
+ * que la resincronización la reenvíe al volver a entrar (sin ella no se vuelve a suscribir). Nunca lanza.
+ */
+export async function closeShownNotifications(): Promise<void> {
+  const registration = await getPushRegistration().catch(() => null)
+  if (registration) await closeNotifications(registration)
+}
+
+async function closeNotifications(registration: ServiceWorkerRegistration) {
   const notifications = await registration.getNotifications().catch(() => [] as Notification[])
   notifications.forEach((notification) => notification.close())
 }

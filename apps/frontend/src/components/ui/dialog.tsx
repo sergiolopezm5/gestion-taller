@@ -24,10 +24,27 @@ const DialogOverlay = React.forwardRef<
 ))
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
-const DialogContent = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+  /** Escape y la X llaman aquí en vez de cerrar solos (p. ej. `useDirtyGuard().requestClose`). */
+  onRequestClose?: () => void
+  /** Pulsar fuera cierra. Solo para superficies de navegación, nunca para formularios. */
+  closeOnOutside?: boolean
+}
+
+const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, DialogContentProps>(
+  (
+    {
+      className,
+      children,
+      onRequestClose,
+      closeOnOutside = false,
+      onPointerDownOutside,
+      onInteractOutside,
+      onEscapeKeyDown,
+      ...props
+    },
+    ref,
+  ) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
@@ -38,16 +55,45 @@ const DialogContent = React.forwardRef<
         'max-h-[calc(100dvh-2rem)] overflow-y-auto',
         className,
       )}
+      onPointerDownOutside={(event) => {
+        onPointerDownOutside?.(event)
+        if (!closeOnOutside) event.preventDefault()
+      }}
+      onInteractOutside={(event) => {
+        onInteractOutside?.(event)
+        if (!closeOnOutside) event.preventDefault()
+      }}
+      onEscapeKeyDown={(event) => {
+        onEscapeKeyDown?.(event)
+        if (onRequestClose && !event.defaultPrevented) {
+          event.preventDefault()
+          onRequestClose()
+        }
+      }}
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-2 top-2 inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-control text-muted-foreground opacity-80 transition-colors hover:bg-accent hover:text-accent-foreground hover:opacity-100 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:right-4 lg:top-4 lg:h-[30px] lg:w-[30px]">
-        <X className="h-4 w-4" />
-        <span className="sr-only">Cerrar</span>
-      </DialogPrimitive.Close>
+      {(() => {
+        const closeClassName =
+          'absolute right-2 top-2 inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-control text-muted-foreground opacity-80 transition-colors hover:bg-accent hover:text-accent-foreground hover:opacity-100 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:right-4 lg:top-4 lg:h-[30px] lg:w-[30px]'
+        const closeContent = (
+          <>
+            <X className="h-4 w-4" />
+            <span className="sr-only">Cerrar</span>
+          </>
+        )
+        return onRequestClose ? (
+          <button type="button" className={closeClassName} onClick={onRequestClose}>
+            {closeContent}
+          </button>
+        ) : (
+          <DialogPrimitive.Close className={closeClassName}>{closeContent}</DialogPrimitive.Close>
+        )
+      })()}
     </DialogPrimitive.Content>
   </DialogPortal>
-))
+  ),
+)
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

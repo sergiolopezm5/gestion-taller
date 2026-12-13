@@ -1,18 +1,40 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards, ValidationPipe } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { CurrentUser, CurrentUserDecorator } from '../common/decorators/current-user.decorator';
+import {
+  CurrentUser,
+  CurrentUserDecorator,
+} from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
-import { AutoPlanDto, SetJobDoneDto, ShopDayQueryDto } from './dto/shop-day.dto';
+import {
+  AutoPlanDto,
+  SetJobDoneDto,
+  ShopDayQueryDto,
+} from './dto/shop-day.dto';
 import { ShopDayOrganizerService } from './organizer.service';
 import { ShopDayService } from './shop-day.service';
 
-const READ_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'];
+const READ_ROLES: Role[] = [
+  'ADMIN',
+  'RECEPTIONIST',
+  'ADMINISTRATION',
+  'MECHANIC',
+];
 const PLANNER_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION'];
-const pipe = new ValidationPipe({ transform: true, whitelist: true });
+const pipe = createValidationPipe();
 
 @Controller('shop-day')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
@@ -55,6 +77,12 @@ export class ShopDayController {
     @Param('serviceId') serviceId: string,
     @Body(pipe) dto: SetJobDoneDto,
   ) {
-    return this.service.setJobDone(tenantId, workOrderId, serviceId, dto.done, user);
+    return this.service.setJobDone(
+      tenantId,
+      workOrderId,
+      serviceId,
+      dto.done,
+      user,
+    );
   }
 }

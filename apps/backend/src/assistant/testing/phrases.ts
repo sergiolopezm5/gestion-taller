@@ -297,6 +297,40 @@ export const PHRASES: {
       ],
     },
     {
+      // T-0062: dos trabajos distintos = dos servicios; "no tengo cliente" no crea Persona.
+      text: 'abre una OT a la 9999 ZZZ, no tengo cliente asignado, cambio de aceite y pastillas de freno',
+      llm: {
+        plate: P1,
+        actions: [
+          {
+            type: 'CREATE_WORK_ORDER',
+            jobs: [
+              { name: 'cambio de aceite', minutes: 30 },
+              { name: 'cambio de pastillas de freno', minutes: 60 },
+            ],
+            contact: null,
+            vehicle: null,
+            note: null,
+          },
+        ],
+      },
+      expect: [
+        {
+          type: 'CREATE_WORK_ORDER',
+          status: 'READY',
+          warning: true,
+          resolved: {
+            vehiclePlateText: '9999 ZZZ',
+            services: [
+              { name: 'cambio de aceite' },
+              { name: 'cambio de pastillas de freno' },
+            ],
+          },
+          absent: ['customerContactName', 'customerContactPhone'],
+        },
+      ],
+    },
+    {
       text: 'abre una OT a la 9999 ZZZ cambio de aceite',
       llm: {
         plate: P1,

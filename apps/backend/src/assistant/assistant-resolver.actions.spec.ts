@@ -30,11 +30,13 @@ const svc = (
   tenantId: string,
   workOrderId: string,
   name: string,
+  isDefault = false,
 ) => ({
   id,
   tenantId,
   workOrderId,
   name,
+  isDefault,
   status: 'DRAFT',
   position: 0,
   createdAt: new Date(),
@@ -179,19 +181,33 @@ describe('resolveAddLabor', () => {
     expect(out.resolved.serviceTemplateId).toBeUndefined();
   });
 
-  it('sin pista: un solo trabajo → ese; si no, duda MISSING', async () => {
+  it('sin pista: el servicio principal, sin duda ni nombre inventado (T-0054)', async () => {
     const one = build();
-    one.db.services.push(svc('s-1', T1, 'wo-1', 'Revisión'));
+    one.db.services.push(svc('s-1', T1, 'wo-1', 'Revisión', true));
     const ok = await one.resolver.resolveAddLabor(
       T1,
       A,
       labor({ minutes: 60 }),
     );
-    expect(ok.resolved).toMatchObject({
-      serviceId: 's-1',
-      name: 'Mano de obra',
-    });
+    expect(ok.status).toBe('READY');
+    expect(ok.resolved).toMatchObject({ serviceId: 's-1', name: '' });
+    expect(ok.resolved.newServiceName).toBeUndefined();
 
+    const many = build();
+    many.db.services.push(
+      svc('s-1', T1, 'wo-1', 'Revisión'),
+      svc('s-2', T1, 'wo-1', '', true),
+    );
+    const principal = await many.resolver.resolveAddLabor(
+      T1,
+      A,
+      labor({ minutes: 60 }),
+    );
+    expect(principal.status).toBe('READY');
+    expect(principal.resolved).toMatchObject({ serviceId: 's-2', name: '' });
+  });
+
+  it('sin pista y sin principal marcado (datos antiguos): duda MISSING', async () => {
     const many = build();
     many.db.services.push(
       svc('s-1', T1, 'wo-1', 'Revisión'),

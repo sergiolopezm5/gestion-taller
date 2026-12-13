@@ -25,6 +25,8 @@ export const queryKeys = {
   vehicleDetail: (id: string) => ["vehicle-detail", id] as const,
   materials: (active?: "true" | "false" | "all") =>
     ["materials", { active: active ?? null }] as const,
+  materialSkuPreview: (payload: object) =>
+    ["materials-sku-preview", payload] as const,
   inventory: ["inventory"] as const,
   inventoryLowStock: ["inventory-low-stock"] as const,
   inventoryCategories: ["inventory-categories"] as const,
@@ -143,6 +145,9 @@ export const queryKeys = {
     ["time-entries", "history", params] as const,
   workOrderTimeEntries: (workOrderId: string) =>
     ["time-entries", { workOrderId }] as const,
+  // Fichajes en marcha de una OT (aviso al facturar). Cuelga de "time-entries".
+  workOrderActiveTimeEntries: (workOrderId: string) =>
+    ["time-entries", { workOrderId, active: "true" }] as const,
   serviceTimeEntries: (workOrderServiceId: string) =>
     ["time-entries", { workOrderServiceId }] as const,
   myActiveTimeEntry: (userId?: string) =>
@@ -154,6 +159,7 @@ export const queryKeys = {
   shopDayAll: ["shop-day"] as const,
   assistantCapabilities: ["assistant", "capabilities"] as const,
   assistantSettings: ["assistant", "settings"] as const,
+  aiSettings: ["ai-settings"] as const,
   assistantDraft: (id: string) => ["assistant", "draft", id] as const,
   // Bandeja: el prefijo invalida todas las listas; el contador es una consulta aparte.
   assistantDraftsAll: ["assistant", "drafts"] as const,

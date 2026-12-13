@@ -18,11 +18,11 @@ const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 
 export class UpdateTenantSettingsDto {
   @IsOptional()
-  @Matches(HHMM_REGEX, { message: 'workdayStartTime must be in HH:MM format' })
+  @Matches(HHMM_REGEX, { message: 'Formato HH:MM' })
   workdayStartTime?: string;
 
   @IsOptional()
-  @Matches(HHMM_REGEX, { message: 'workdayEndTime must be in HH:MM format' })
+  @Matches(HHMM_REGEX, { message: 'Formato HH:MM' })
   workdayEndTime?: string;
 
   @IsOptional()
@@ -94,48 +94,52 @@ export class UpdateTenantSettingsDto {
   allowNegativeStock?: boolean;
 
   @IsOptional()
-  @Matches(HEX_COLOR_REGEX, {
-    message: 'brandColor must be a valid #RRGGBB color',
-  })
+  @Matches(HEX_COLOR_REGEX, { message: 'Color no válido (#RRGGBB)' })
   brandColor?: string;
 
   @IsOptional()
-  @Matches(HEX_COLOR_REGEX, {
-    message: 'ctaColor must be a valid #RRGGBB color',
-  })
+  @Matches(HEX_COLOR_REGEX, { message: 'Color no válido (#RRGGBB)' })
   ctaColor?: string;
 
   // Datos de empresa
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   companyName?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(20)
   companyCif?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(300)
   companyAddress?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   companyCity?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(20)
   companyPostalCode?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   companyProvince?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   companyPhone?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(254)
   companyEmail?: string;
 
   @IsOptional()
@@ -153,6 +157,7 @@ export class UpdateTenantSettingsDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   invoiceFooterText?: string;
 
   // El ADMIN del taller puede activar/desactivar (solo si plateLookupAllowed=true en DB)

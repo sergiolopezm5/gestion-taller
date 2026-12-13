@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Patch, Post, UseGuards, ValidationPipe } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -9,7 +10,12 @@ import { AiSettingsService } from '../ai/ai-settings.service';
 import { EstimateRequestDto, UpdateAiSettingsDto } from './dto/estimations.dto';
 import { EstimationsService } from './estimations.service';
 
-const ESTIMATE_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'];
+const ESTIMATE_ROLES: Role[] = [
+  'ADMIN',
+  'RECEPTIONIST',
+  'ADMINISTRATION',
+  'MECHANIC',
+];
 
 @Controller()
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
@@ -24,7 +30,7 @@ export class EstimationsController {
   @Roles(...ESTIMATE_ROLES)
   estimate(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true })) dto: EstimateRequestDto,
+    @Body(createValidationPipe()) dto: EstimateRequestDto,
   ) {
     return this.estimations.estimate(tenantId, dto);
   }
@@ -39,7 +45,7 @@ export class EstimationsController {
   @Roles('ADMIN')
   updateAiSettings(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true })) dto: UpdateAiSettingsDto,
+    @Body(createValidationPipe()) dto: UpdateAiSettingsDto,
   ) {
     return this.aiSettings.update(tenantId, dto);
   }

@@ -9,8 +9,8 @@ import {
   UseFilters,
   UseGuards,
   UseInterceptors,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { SafeFileInterceptor } from '../common/http/safe-file-interceptor';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
@@ -73,7 +73,7 @@ export class SettingsController {
   @Put()
   update(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateTenantSettingsDto,
   ) {
     return this.settingsService.upsertByTenant(tenantId, dto);
@@ -103,7 +103,7 @@ export class SettingsController {
   @Patch('branding')
   updateBranding(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateBrandingDto,
   ) {
     return this.branding.updateShortName(tenantId, dto.appShortName);

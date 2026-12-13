@@ -84,6 +84,11 @@ export class CalendarImportRowDto {
   @IsBoolean()
   allDay!: boolean;
 
+  /** Ocurrencia de un evento recurrente: el mismo UID con otra hora no es el mismo evento movido. */
+  @IsOptional()
+  @IsBoolean()
+  isRecurring?: boolean;
+
   @IsOptional()
   @IsEnum(AgendaEventType)
   eventType?: AgendaEventType;

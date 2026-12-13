@@ -12,8 +12,10 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import { GripVertical, Pencil, Plus, X } from 'lucide-react'
+import { AlertTriangle, EllipsisVertical, GripVertical, Pencil, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { AddButton } from '@/shared/ui/add-button'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { cn } from '@/lib/utils'
 
@@ -46,6 +48,40 @@ export type TableRow = {
   onEdit?: () => void
   onDelete?: () => void
   deleting?: boolean
+  /** Con `menu`, el lápiz y la X se sustituyen por un ⋮ con estos `DropdownMenuItem`. */
+  menu?: ReactNode
+  /** `warning` pinta la fila en amarillo; `warning` es el texto de lo que falta. */
+  tone?: 'warning'
+  warning?: string
+}
+
+function RowWarning({ text }: { text: string }) {
+  return (
+    <p className="mt-0.5 flex items-center gap-1 px-2 text-xs font-medium text-warning">
+      <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      {text}
+    </p>
+  )
+}
+
+function RowMenu({ row, hideUntilHover }: { row: TableRow; hideUntilHover?: boolean }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={cn('text-muted-foreground', hideUntilHover && 'md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 md:data-[state=open]:opacity-100')}
+          aria-label="Acciones de la línea"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <EllipsisVertical className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">{row.menu}</DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 function SortableRow({
@@ -74,7 +110,11 @@ function SortableRow({
           : undefined,
         transition,
       }}
-      className={cn('group border-t transition-colors hover:bg-muted/20', isDragging && 'bg-muted/30')}
+      className={cn(
+        'group border-t transition-colors',
+        row.tone === 'warning' ? 'bg-warning/10 hover:bg-warning/15' : 'hover:bg-muted/20',
+        isDragging && 'bg-muted/30',
+      )}
       onClick={(event) => {
         const target = event.target as HTMLElement
         if (target.closest('input,select,textarea,button,[data-stop-row-click="true"]')) return
@@ -85,7 +125,7 @@ function SortableRow({
         <button
           type="button"
           className={cn(
-            'inline-flex h-11 w-11 touch-none items-center justify-center rounded-md border border-transparent transition hover:border-border hover:bg-white lg:h-[30px] lg:w-[30px]',
+            'inline-flex h-11 w-11 touch-none items-center justify-center rounded-md border border-transparent transition hover:border-border hover:bg-card lg:h-[30px] lg:w-[30px]',
             hideDragHandleUntilHover && 'md:opacity-0 md:group-hover:opacity-100',
           )}
           {...attributes}
@@ -96,7 +136,7 @@ function SortableRow({
           <GripVertical className="h-4 w-4" />
         </button>
       </td>
-      {visibleIndexes.map((columnIndex) => (
+      {visibleIndexes.map((columnIndex, position) => (
         <td
           key={`${row.id}-${columnIndex}`}
           className={cn(
@@ -107,10 +147,12 @@ function SortableRow({
           )}
         >
           {row.cells[columnIndex]}
+          {position === 0 && row.warning ? <RowWarning text={row.warning} /> : null}
         </td>
       ))}
       <td className={cn('whitespace-nowrap pl-0 pr-2 text-right', compact ? 'py-1.5' : 'py-2')}>
-        {row.onEdit ? (
+        {row.menu ? <RowMenu row={row} hideUntilHover={hideDragHandleUntilHover} /> : null}
+        {!row.menu && row.onEdit ? (
           <button
             type="button"
             onClick={(event) => {
@@ -126,7 +168,7 @@ function SortableRow({
             <Pencil className="h-4 w-4" />
           </button>
         ) : null}
-        {row.onDelete ? (
+        {!row.menu && row.onDelete ? (
           <button
             type="button"
             onClick={(event) => {
@@ -141,6 +183,39 @@ function SortableRow({
           </button>
         ) : null}
       </td>
+    </tr>
+  )
+}
+
+function StaticRow({
+  row,
+  compact,
+  columns,
+  visibleIndexes,
+}: {
+  row: TableRow
+  compact?: boolean
+  columns: EditableTableColumn[]
+  visibleIndexes: number[]
+}) {
+  return (
+    <tr className={cn('border-t', row.tone === 'warning' && 'bg-warning/10')}>
+      <td className={cn('w-10', compact ? 'py-1.5' : 'py-2')} />
+      {visibleIndexes.map((columnIndex, position) => (
+        <td
+          key={`${row.id}-${columnIndex}`}
+          className={cn(
+            'px-2 align-top',
+            compact ? 'py-1.5' : 'py-2',
+            columns[columnIndex]?.multiline && 'min-w-0',
+            columns[columnIndex]?.cellClassName,
+          )}
+        >
+          {row.cells[columnIndex]}
+          {position === 0 && row.warning ? <RowWarning text={row.warning} /> : null}
+        </td>
+      ))}
+      <td className={cn(compact ? 'py-1.5' : 'py-2')} />
     </tr>
   )
 }
@@ -167,7 +242,11 @@ function SortableMobileCard({
           : undefined,
         transition,
       }}
-      className={cn('group relative bg-white', isDragging && 'z-10 opacity-80 shadow-lg')}
+      className={cn(
+        'group relative',
+        row.tone === 'warning' ? 'bg-warning/10' : 'bg-card',
+        isDragging && 'z-10 opacity-80 shadow-lg',
+      )}
     >
       <div className="relative min-h-20 active:bg-muted/30">
         <button
@@ -179,7 +258,12 @@ function SortableMobileCard({
         >
           <GripVertical className="h-4 w-4" />
         </button>
-        {row.onDelete && showDelete ? (
+        {row.menu ? (
+          <div className="absolute right-0 top-0">
+            <RowMenu row={row} />
+          </div>
+        ) : null}
+        {!row.menu && row.onDelete && showDelete ? (
           <button
             type="button"
             onClick={() => row.onDelete?.()}
@@ -191,10 +275,11 @@ function SortableMobileCard({
           </button>
         ) : null}
         <div
-          className={cn('min-h-20 py-3 pl-11 pr-3', showDelete && row.onDelete && 'pr-11')}
+          className={cn('min-h-20 py-3 pl-11 pr-3', (row.menu || (showDelete && row.onDelete)) && 'pr-11')}
           onClick={() => (row.onClick ?? row.onEdit)?.()}
         >
           {mobileCardRenderer(row)}
+          {row.warning ? <RowWarning text={row.warning} /> : null}
         </div>
       </div>
     </div>
@@ -213,11 +298,15 @@ export function ReorderableEditableTable({
   compact = true,
   headerAlign = 'center',
   hideDragHandleUntilHover = true,
+  hideHeaderWhenEmpty = false,
+  addInSummary = false,
+  addLabelCompact,
   allowHorizontalScrollFallback = true,
   responsiveMode = 'hide-secondary',
   mobileCardRenderer,
   showMobileDelete = true,
   summary,
+  readOnly = false,
 }: {
   title?: ReactNode
   icon?: ReactNode
@@ -231,6 +320,12 @@ export function ReorderableEditableTable({
   compact?: boolean
   headerAlign?: 'left' | 'center' | 'right'
   hideDragHandleUntilHover?: boolean
+  /** Sin filas no se pinta la cabecera de columnas (solo queda el botón de añadir). */
+  hideHeaderWhenEmpty?: boolean
+  /** Con filas y `summary`, el botón de añadir va a la izquierda de la fila de totales (sin fila propia). */
+  addInSummary?: boolean
+  /** Texto corto del botón de añadir en móvil con `addInSummary` («M.O.»); el nombre accesible sigue siendo `addLabel`. */
+  addLabelCompact?: string
   allowHorizontalScrollFallback?: boolean
   responsiveMode?: 'hide-secondary' | 'scroll' | 'expandable'
   mobileCardRenderer?: (row: TableRow) => ReactNode
@@ -239,6 +334,8 @@ export function ReorderableEditableTable({
     desktop: ReactNode
     mobile: ReactNode
   }
+  /** Sin asas de arrastre, sin añadir y sin editar ni borrar filas. */
+  readOnly?: boolean
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
   const rowIds = rows.map((row) => row.id)
@@ -269,7 +366,8 @@ export function ReorderableEditableTable({
   )
 
   // Rows with both edit and delete need a wider trailing actions column.
-  const trailingColWidth = rows.some((row) => row.onEdit && row.onDelete) ? '76px' : '44px'
+  const trailingColWidth =
+    !rows.some((row) => row.menu) && rows.some((row) => row.onEdit && row.onDelete) ? '76px' : '44px'
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
@@ -285,12 +383,20 @@ export function ReorderableEditableTable({
 
   if (isMobile && mobileCardRenderer) {
     return (
-      <div className="overflow-hidden rounded-xl border bg-white">
+      <div className="overflow-hidden rounded-xl border bg-card">
         <div className="divide-y">
           {rows.length === 0 && placeholderRow ? (
             <div className="px-3 py-4 text-center text-sm text-muted-foreground">Sin elementos</div>
           ) : null}
-          {rows.length > 0 ? (
+          {rows.length > 0 && readOnly
+            ? rows.map((row) => (
+                <div key={row.id} className={cn('px-3 py-3', row.tone === 'warning' ? 'bg-warning/10' : 'bg-card')}>
+                  {mobileCardRenderer(row)}
+                  {row.warning ? <RowWarning text={row.warning} /> : null}
+                </div>
+              ))
+            : null}
+          {rows.length > 0 && !readOnly ? (
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
               <SortableContext items={rowIds} strategy={verticalListSortingStrategy}>
                 {rows.map((row) => (
@@ -304,23 +410,31 @@ export function ReorderableEditableTable({
               </SortableContext>
             </DndContext>
           ) : null}
-          {rows.length > 0 && summary ? summary.mobile : null}
-          <Button
-            className="h-12 w-full justify-start rounded-none px-4 text-primary"
-            type="button"
-            variant="ghost"
-            onClick={onAdd}
-          >
-            <Plus className="h-4 w-4 text-primary" />
-            {addLabel}
-          </Button>
+          {rows.length > 0 && summary && addInSummary ? (
+            <div className="flex items-center gap-2 p-2">
+              {readOnly ? null : (
+                <AddButton aria-label={addLabel} className="shrink-0" onClick={onAdd}>
+                  {addLabelCompact ?? addLabel}
+                </AddButton>
+              )}
+              <div className="min-w-0 flex-1 overflow-hidden rounded-control">{summary.mobile}</div>
+            </div>
+          ) : null}
+          {rows.length > 0 && summary && !addInSummary ? summary.mobile : null}
+          {readOnly || (addInSummary && summary && rows.length > 0) ? null : (
+            <div className="p-2">
+              <AddButton className="w-full" onClick={onAdd}>
+                {addLabel}
+              </AddButton>
+            </div>
+          )}
         </div>
       </div>
     )
   }
 
   return (
-    <div className="rounded-xl border bg-white">
+    <div className="rounded-xl border bg-card">
       <div className={cn(allowHorizontalScrollFallback && 'overflow-x-auto')}>
         <table className={cn('w-full text-sm', tableLayout === 'fixed' ? 'table-fixed' : 'table-auto')}>
           <colgroup>
@@ -337,7 +451,7 @@ export function ReorderableEditableTable({
             <col style={{ width: trailingColWidth, minWidth: trailingColWidth }} />
           </colgroup>
 
-          <thead className="bg-muted/30 text-left">
+          <thead className={cn('bg-muted/30 text-left', hideHeaderWhenEmpty && rows.length === 0 && 'hidden')}>
             <tr>
               <th className="w-10 pl-4 pr-2 py-2 text-center text-primary">{icon}</th>
               {visibleColumns.map((column) => (
@@ -360,7 +474,18 @@ export function ReorderableEditableTable({
 
           <tbody>
             {rows.length === 0 && placeholderRow ? placeholderRow : null}
-            {rows.length > 0 ? (
+            {rows.length > 0 && readOnly
+              ? rows.map((row) => (
+                  <StaticRow
+                    key={row.id}
+                    row={row}
+                    columns={columns}
+                    visibleIndexes={visibleIndexes}
+                    compact={compact}
+                  />
+                ))
+              : null}
+            {rows.length > 0 && !readOnly ? (
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                 <SortableContext items={rowIds} strategy={verticalListSortingStrategy}>
                   {rows.map((row) => (
@@ -380,19 +505,25 @@ export function ReorderableEditableTable({
             {rows.length > 0 && summary ? (
               <tr className="border-t bg-muted/20">
                 <td colSpan={visibleColumns.length + 2} className="px-2 py-2">
-                  {summary.desktop}
+                  {addInSummary ? (
+                    <div className="flex items-center gap-4">
+                      {readOnly ? null : <AddButton onClick={onAdd}>{addLabel}</AddButton>}
+                      <div className="min-w-0 flex-1">{summary.desktop}</div>
+                    </div>
+                  ) : (
+                    summary.desktop
+                  )}
                 </td>
               </tr>
             ) : null}
 
-            <tr className="border-t">
-              <td colSpan={visibleColumns.length + 2} className="px-2 py-2">
-                <Button className="text-primary" type="button" variant="ghost" size="sm" onClick={onAdd}>
-                  <Plus className="h-4 w-4 text-primary" />
-                  {addLabel}
-                </Button>
-              </td>
-            </tr>
+            {readOnly || (addInSummary && summary && rows.length > 0) ? null : (
+              <tr className="border-t">
+                <td colSpan={visibleColumns.length + 2} className="px-2 py-2">
+                  <AddButton onClick={onAdd}>{addLabel}</AddButton>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

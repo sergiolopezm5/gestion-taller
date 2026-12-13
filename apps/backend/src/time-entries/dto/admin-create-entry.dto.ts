@@ -1,4 +1,10 @@
-import { IsDateString, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsDateString,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 
 export class AdminCreateEntryDto {
   @IsUUID()
@@ -7,8 +13,10 @@ export class AdminCreateEntryDto {
   @IsUUID()
   workOrderId: string;
 
+  /** Opcional: sin él se usa el servicio de la M.O. o, si no, el principal de la OT. */
+  @IsOptional()
   @IsUUID()
-  workOrderServiceId: string;
+  workOrderServiceId?: string;
 
   @IsOptional()
   @IsUUID()
@@ -23,5 +31,6 @@ export class AdminCreateEntryDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string;
 }

@@ -45,7 +45,9 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
+    // Inocuo en `node`; los tests de componentes llevan `// @vitest-environment jsdom`.
+    setupFiles: ['./src/test/setup.ts'],
     restoreMocks: true,
   },
 })

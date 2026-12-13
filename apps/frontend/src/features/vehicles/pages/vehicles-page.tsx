@@ -18,6 +18,7 @@ import { PageContainer } from "@/shared/ui/page-container";
 import { ListPageHeader } from "@/shared/ui/list-page-header";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 export function VehiclesPage() {
   const { user } = useAuth();
@@ -184,10 +185,10 @@ export function VehiclesPage() {
         <LoadingState label="Cargando vehículos..." />
       ) : null}
       {customersQuery.error ? (
-        <ErrorState message={customersQuery.error.message} />
+        <ErrorState message={getErrorMessage(customersQuery.error)} />
       ) : null}
       {vehiclesQuery.error ? (
-        <ErrorState message={vehiclesQuery.error.message} />
+        <ErrorState message={getErrorMessage(vehiclesQuery.error)} />
       ) : null}
       {vehiclesQuery.data ? (
         <VehicleList

@@ -19,7 +19,9 @@ import {
   type ImportRowState,
   choiceEventType,
   initialRowState,
+  isSelectable,
   toApplyRow,
+  withChecked,
   withChoice,
   withMechanic,
 } from '@/features/calendarIntegrations/model/import-rows'
@@ -30,10 +32,11 @@ import type {
 } from '@/features/calendarIntegrations/model/types'
 import { invalidatePlanning, useCapacityResources } from '@/features/planning/hooks/use-planning'
 import { getErrorMessage } from '@/shared/api/http-client'
+import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 import { queryClient } from '@/shared/api/query-client'
 import { cn } from '@/lib/utils'
 
-type Filter = 'ALL' | 'APPOINTMENTS' | 'EVENTS' | 'SKIPPED' | 'IMPORTED'
+type Filter = 'ALL' | 'APPOINTMENTS' | 'EVENTS' | 'UNCHECKED' | 'DUPLICATES' | 'IMPORTED'
 
 const PAGE_SIZE = 150
 
@@ -43,6 +46,17 @@ function formatWhen(row: CalendarImportPreviewRow, timeZone: string) {
   if (row.allDay) return { day, time: 'Todo el día' }
   const clock = (value: Date) => value.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone })
   return { day, time: `${clock(start)}–${clock(new Date(row.endAt))}` }
+}
+
+function formatMoment(iso: string, timeZone: string) {
+  return new Date(iso).toLocaleString('es-ES', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  })
 }
 
 /** Revisión editable de lo que se va a importar a la Agenda. */
@@ -63,62 +77,79 @@ export function ImportReviewDialog({
   )
   const [filter, setFilter] = useState<Filter>('ALL')
   const [search, setSearch] = useState('')
-  const [selected, setSelected] = useState<Set<string>>(new Set())
   const [limit, setLimit] = useState(PAGE_SIZE)
   const [isImporting, setIsImporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<CalendarImportResult | null>(null)
 
   const counts = useMemo(() => {
+    let pending = 0
     let appointments = 0
     let events = 0
-    let skipped = 0
+    let unchecked = 0
+    let duplicates = 0
+    let checkedAppointments = 0
+    let checkedEvents = 0
     for (const row of preview.rows) {
-      if (row.alreadyImported) continue
-      const choice = states[row.key].choice
-      if (choice === 'SKIP') skipped += 1
-      else if (choice === 'APPOINTMENT') appointments += 1
+      if (!isSelectable(row)) continue
+      const state = states[row.key]
+      pending += 1
+      if (row.possibleDuplicateOf) duplicates += 1
+      if (state.choice === 'APPOINTMENT') appointments += 1
       else events += 1
+      if (!state.checked) unchecked += 1
+      else if (state.choice === 'APPOINTMENT') checkedAppointments += 1
+      else checkedEvents += 1
     }
-    return { appointments, events, skipped, imported: preview.rows.length - appointments - events - skipped }
+    return {
+      pending,
+      appointments,
+      events,
+      unchecked,
+      duplicates,
+      imported: preview.rows.length - pending,
+      checkedAppointments,
+      checkedEvents,
+    }
   }, [preview.rows, states])
 
   const visibleRows = useMemo(() => {
     const term = search.trim().toLowerCase()
     return preview.rows.filter((row) => {
-      const choice = states[row.key].choice
-      if (filter === 'IMPORTED' ? !row.alreadyImported : row.alreadyImported) return false
-      if (filter === 'APPOINTMENTS' && choice !== 'APPOINTMENT') return false
-      if (filter === 'EVENTS' && !choice.startsWith('EVENT:')) return false
-      if (filter === 'SKIPPED' && choice !== 'SKIP') return false
+      const state = states[row.key]
+      if (filter === 'IMPORTED' ? isSelectable(row) : !isSelectable(row)) return false
+      if (filter === 'APPOINTMENTS' && state.choice !== 'APPOINTMENT') return false
+      if (filter === 'EVENTS' && !state.choice.startsWith('EVENT:')) return false
+      if (filter === 'UNCHECKED' && state.checked) return false
+      if (filter === 'DUPLICATES' && !row.possibleDuplicateOf) return false
       if (!term) return true
       return `${row.title} ${row.description ?? ''} ${row.calendarName} ${row.plate ?? ''}`.toLowerCase().includes(term)
     })
   }, [preview.rows, states, filter, search])
 
   const shownRows = visibleRows.slice(0, limit)
-  const selectableVisible = visibleRows.filter((row) => !row.alreadyImported)
-  const allVisibleSelected = selectableVisible.length > 0 && selectableVisible.every((row) => selected.has(row.key))
-  const toImport = counts.appointments + counts.events
+  // «Seleccionar todo» y el cambio de tipo actúan solo sobre lo que se ve con el filtro activo.
+  const selectableVisible = visibleRows.filter(isSelectable)
+  const checkedVisible = selectableVisible.filter((row) => states[row.key].checked)
+  const allVisibleChecked = selectableVisible.length > 0 && checkedVisible.length === selectableVisible.length
+  const toImport = counts.checkedAppointments + counts.checkedEvents
 
   function update(key: string, next: (state: ImportRowState) => ImportRowState) {
     setStates((current) => ({ ...current, [key]: next(current[key]) }))
   }
 
-  function applyToSelected(choice: ImportChoice) {
+  function setVisibleChecked(checked: boolean) {
     setStates((current) => {
       const next = { ...current }
-      for (const key of selected) next[key] = withChoice(next[key], choice)
+      for (const row of selectableVisible) next[row.key] = withChecked(row, next[row.key], checked)
       return next
     })
-    setSelected(new Set())
   }
 
-  function toggleSelected(key: string) {
-    setSelected((current) => {
-      const next = new Set(current)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
+  function applyToChecked(choice: ImportChoice) {
+    setStates((current) => {
+      const next = { ...current }
+      for (const row of checkedVisible) next[row.key] = withChoice(next[row.key], choice)
       return next
     })
   }
@@ -154,16 +185,27 @@ export function ImportReviewDialog({
   }
 
   const filters: Array<{ value: Filter; label: string; count: number }> = [
-    { value: 'ALL', label: 'Por importar', count: preview.rows.length - counts.imported },
+    { value: 'ALL', label: 'Nuevos', count: counts.pending },
     { value: 'APPOINTMENTS', label: 'Citas de taller', count: counts.appointments },
     { value: 'EVENTS', label: 'Eventos', count: counts.events },
-    { value: 'SKIPPED', label: 'Descartados', count: counts.skipped },
+    { value: 'UNCHECKED', label: 'Sin marcar', count: counts.unchecked },
+    { value: 'DUPLICATES', label: 'Posibles duplicados', count: counts.duplicates },
     { value: 'IMPORTED', label: 'Ya en la agenda', count: counts.imported },
   ]
 
+  const guard = useDirtyGuard({
+    open,
+    onOpenChange: (next) => !isImporting && onOpenChange(next),
+    isDirty: result || isImporting ? false : undefined,
+  })
+
   return (
     <Dialog open={open} onOpenChange={(next) => !isImporting && onOpenChange(next)}>
-      <DialogContent className="flex h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden p-0">
+      <DialogContent
+        {...guard.dirtyProps}
+        onRequestClose={guard.requestClose}
+        className="flex h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden p-0"
+      >
         {result ? (
           <ImportResultView
             result={result}
@@ -178,8 +220,9 @@ export function ImportReviewDialog({
             <DialogHeader className="pr-14">
               <DialogTitle>Revisa antes de importar</DialogTitle>
               <DialogDescription>
-                Cada evento se ha clasificado solo; corrige lo que no encaje. Las citas de taller ocupan hueco en la Agenda;
-                el resto se guardan como eventos. Lo que ya está en la agenda no se vuelve a crear.
+                Marca lo que quieres importar y corrige el tipo si no encaja. Las citas de taller ocupan hueco en la Agenda;
+                el resto se guardan como eventos. Lo que ya está en la agenda no se puede volver a importar, y lo que se
+                parece a algo que ya tienes empieza sin marcar.
               </DialogDescription>
               {preview.truncated ? (
                 <p className="mt-2 flex items-center gap-1.5 text-sm text-warning">
@@ -200,7 +243,6 @@ export function ImportReviewDialog({
                     onClick={() => {
                       setFilter(item.value)
                       setLimit(PAGE_SIZE)
-                      setSelected(new Set())
                     }}
                     className={cn(
                       'rounded-full border px-3 py-1 text-sm transition-colors',
@@ -228,22 +270,20 @@ export function ImportReviewDialog({
                       <input
                         type="checkbox"
                         className="h-4 w-4"
-                        checked={allVisibleSelected}
+                        checked={allVisibleChecked}
                         disabled={selectableVisible.length === 0}
-                        onChange={(event) =>
-                          setSelected(event.target.checked ? new Set(selectableVisible.map((row) => row.key)) : new Set())
-                        }
+                        onChange={(event) => setVisibleChecked(event.target.checked)}
                       />
                       Seleccionar todo
                     </label>
-                    {selected.size > 0 ? (
+                    {checkedVisible.length > 0 ? (
                       <Select
                         aria-label="Cambiar el tipo de los seleccionados"
                         className="w-auto"
                         value=""
-                        onChange={(event) => event.target.value && applyToSelected(event.target.value as ImportChoice)}
+                        onChange={(event) => event.target.value && applyToChecked(event.target.value as ImportChoice)}
                       >
-                        <option value="">Cambiar {selected.size} seleccionados a…</option>
+                        <option value="">Cambiar {checkedVisible.length} seleccionados a…</option>
                         {IMPORT_CHOICE_OPTIONS.map((option) => (
                           <option key={option.value} value={option.value}>
                             {option.label}
@@ -268,8 +308,6 @@ export function ImportReviewDialog({
                       state={states[row.key]}
                       timeZone={preview.timeZone}
                       mechanics={mechanics}
-                      selected={selected.has(row.key)}
-                      onToggleSelected={() => toggleSelected(row.key)}
                       onChange={(next) => update(row.key, next)}
                     />
                   ))}
@@ -286,8 +324,8 @@ export function ImportReviewDialog({
 
             <DialogFooter className="sm:justify-between">
               <p className="text-sm text-muted-foreground">
-                Se crearán <strong className="text-foreground">{counts.appointments}</strong> citas y{' '}
-                <strong className="text-foreground">{counts.events}</strong> eventos.
+                Se crearán <strong className="text-foreground">{counts.checkedAppointments}</strong> citas y{' '}
+                <strong className="text-foreground">{counts.checkedEvents}</strong> eventos.
                 {error ? <span className="mt-1 block text-destructive">{error}</span> : null}
               </p>
               <div className="flex flex-col-reverse gap-2 sm:flex-row">
@@ -296,7 +334,11 @@ export function ImportReviewDialog({
                 </Button>
                 <Button type="button" disabled={isImporting || toImport === 0} onClick={() => void runImport()}>
                   <CalendarCheck2 className="h-4 w-4" />
-                  {isImporting ? 'Importando…' : `Importar ${toImport}`}
+                  {isImporting
+                    ? 'Importando…'
+                    : toImport === 1
+                      ? 'Importar 1 seleccionado'
+                      : `Importar ${toImport} seleccionados`}
                 </Button>
               </div>
             </DialogFooter>
@@ -312,127 +354,143 @@ function ImportRow({
   state,
   timeZone,
   mechanics,
-  selected,
-  onToggleSelected,
   onChange,
 }: {
   row: CalendarImportPreviewRow
   state: ImportRowState
   timeZone: string
   mechanics: Array<{ id: string; name: string }>
-  selected: boolean
-  onToggleSelected: () => void
   onChange: (next: (state: ImportRowState) => ImportRowState) => void
 }) {
   const when = formatWhen(row, timeZone)
   const eventType = choiceEventType(state.choice)
-  const skipped = state.choice === 'SKIP'
+  const selectable = isSelectable(row)
+  const unchecked = selectable && !state.checked
+  const duplicate = selectable ? row.possibleDuplicateOf : null
   const plateMatchesVehicle =
     row.vehicle && state.plateText.replace(/[\s-]/g, '').toUpperCase() === row.vehicle.plate.replace(/[\s-]/g, '').toUpperCase()
 
   return (
-    <li
-      className={cn(
-        'grid gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[auto_9.5rem_minmax(0,1fr)_12rem_15rem] md:items-start',
-        (skipped || row.alreadyImported) && 'bg-muted/40',
-      )}
-    >
-      <div className="hidden pt-1 md:block">
-        {!row.alreadyImported ? (
-          <input type="checkbox" className="h-4 w-4" checked={selected} onChange={onToggleSelected} aria-label={`Seleccionar ${row.title}`} />
-        ) : null}
+    <li className={cn('flex gap-3 px-4 py-3', (unchecked || !selectable) && 'bg-muted/40')}>
+      <div className="pt-1">
+        <input
+          type="checkbox"
+          className="h-4 w-4"
+          checked={selectable && state.checked}
+          disabled={!selectable}
+          onChange={(event) => onChange((current) => withChecked(row, current, event.target.checked))}
+          aria-label={selectable ? `Importar ${row.title}` : `${row.title}: ya en la agenda`}
+        />
       </div>
 
-      <div className="text-sm">
-        <p className="font-medium capitalize">{when.day}</p>
-        <p className="text-muted-foreground">{when.time}</p>
-      </div>
+      <div className="grid min-w-0 flex-1 gap-x-4 gap-y-2 md:grid-cols-[9.5rem_minmax(0,1fr)_12rem_15rem] md:items-start">
+        <div className="text-sm">
+          <p className="font-medium capitalize">{when.day}</p>
+          <p className="text-muted-foreground">{when.time}</p>
+        </div>
 
-      <div className={cn('min-w-0', skipped && 'text-muted-foreground')}>
-        <p className="flex items-center gap-1.5 font-medium">
-          <span className="truncate">{row.title}</span>
-          {row.isRecurring ? <Repeat className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Se repite" /> : null}
-        </p>
-        <p className="truncate text-xs text-muted-foreground">
-          {row.calendarName}
-          {row.description ? ` · ${row.description}` : ''}
-        </p>
-        {!row.alreadyImported && row.suggestion.confidence === 'low' && !skipped ? (
-          <p className="mt-0.5 text-xs text-warning">Clasificación dudosa: revísala</p>
-        ) : null}
-      </div>
+        <div className={cn('min-w-0', (unchecked || !selectable) && 'text-muted-foreground')}>
+          <p className="flex items-center gap-1.5 font-medium">
+            <span className="truncate">{row.title}</span>
+            {row.isRecurring ? <Repeat className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Se repite" /> : null}
+          </p>
+          <p className="truncate text-xs text-muted-foreground">
+            {row.calendarName}
+            {row.description ? ` · ${row.description}` : ''}
+          </p>
+          {duplicate ? (
+            <p className="mt-0.5 flex items-start gap-1 text-xs text-warning">
+              <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
+              <span>
+                Posible duplicado de {duplicate.title} ({formatMoment(duplicate.startAt, timeZone)}
+                {duplicate.plate ? `, ${duplicate.plate}` : ''})
+              </span>
+            </p>
+          ) : null}
+          {selectable && state.checked && row.suggestion.confidence === 'low' ? (
+            <p className="mt-0.5 text-xs text-warning">Clasificación dudosa: revísala</p>
+          ) : null}
+        </div>
 
-      <div>
-        {row.alreadyImported ? (
-          <span className="inline-flex items-center gap-1 text-sm text-success">
-            <CheckCircle2 className="h-4 w-4" /> Ya en la agenda
-          </span>
-        ) : (
-          <Select
-            aria-label={`Tipo de ${row.title}`}
-            value={state.choice}
-            onChange={(event) => onChange((current) => withChoice(current, event.target.value as ImportChoice))}
-          >
-            {IMPORT_CHOICE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        )}
-      </div>
+        <div>
+          {!selectable ? (
+            <div className="text-sm">
+              <span className="inline-flex items-center gap-1 text-success">
+                <CheckCircle2 className="h-4 w-4" /> Ya en la agenda
+              </span>
+              {row.importedReason === 'MOVED' && row.movedFrom ? (
+                <p className="text-xs text-muted-foreground">
+                  Cambió la hora · antes: {formatMoment(row.movedFrom, timeZone)}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <Select
+              aria-label={`Tipo de ${row.title}`}
+              value={state.choice}
+              onChange={(event) => onChange((current) => withChoice(current, event.target.value as ImportChoice))}
+            >
+              {IMPORT_CHOICE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </div>
 
-      <div className="text-sm">
-        {row.alreadyImported || skipped ? null : state.choice === 'APPOINTMENT' ? (
-          <div className="space-y-1">
-            <Input
-              value={state.plateText}
-              onChange={(event) => onChange((current) => ({ ...current, plateText: event.target.value }))}
-              placeholder="Matrícula (opcional)"
-              aria-label="Matrícula"
-              className="font-mono uppercase"
-              maxLength={20}
-            />
-            {plateMatchesVehicle && row.vehicle ? (
-              <p className="flex items-center gap-1 text-xs text-success">
-                <Car className="h-3.5 w-3.5" />
-                {row.vehicle.label ?? 'Vehículo'}
-                {row.customer ? ` · ${row.customer.name}` : ''}
-              </p>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                {state.plateText.trim() ? 'Vehículo nuevo: se completa al recibirlo' : 'Sin vehículo: añádelo al recibirlo'}
-                {row.customer ? ` · ${row.customer.name}` : row.phone ? ` · tel. ${row.phone}` : ''}
-              </p>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-1.5">
-            {eventType === 'ABSENCE' && mechanics.length > 0 ? (
-              <Select
-                aria-label="Mecánico ausente"
-                value={state.userId ?? ''}
-                onChange={(event) => onChange((current) => withMechanic(current, event.target.value || null))}
-              >
-                <option value="">¿Quién falta? (nadie del equipo)</option>
-                {mechanics.map((mechanic) => (
-                  <option key={mechanic.id} value={mechanic.id}>
-                    {mechanic.name}
-                  </option>
-                ))}
-              </Select>
-            ) : null}
-            <label className="flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                className="h-4 w-4"
-                checked={state.blocksCapacity}
-                onChange={(event) => onChange((current) => ({ ...current, blocksCapacity: event.target.checked }))}
+        <div className="text-sm">
+          {!selectable || unchecked ? null : state.choice === 'APPOINTMENT' ? (
+            <div className="space-y-1">
+              <Input
+                value={state.plateText}
+                onChange={(event) => onChange((current) => ({ ...current, plateText: event.target.value }))}
+                placeholder="Matrícula (opcional)"
+                aria-label="Matrícula"
+                className="font-mono uppercase"
+                maxLength={20}
               />
-              {state.userId ? 'Bloquea la agenda de ese mecánico' : 'Bloquea la agenda del taller'}
-            </label>
-          </div>
-        )}
+              {plateMatchesVehicle && row.vehicle ? (
+                <p className="flex items-center gap-1 text-xs text-success">
+                  <Car className="h-3.5 w-3.5" />
+                  {row.vehicle.label ?? 'Vehículo'}
+                  {row.customer ? ` · ${row.customer.name}` : ''}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {state.plateText.trim() ? 'Vehículo nuevo: se completa al recibirlo' : 'Sin vehículo: añádelo al recibirlo'}
+                  {row.customer ? ` · ${row.customer.name}` : row.phone ? ` · tel. ${row.phone}` : ''}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              {eventType === 'ABSENCE' && mechanics.length > 0 ? (
+                <Select
+                  aria-label="Mecánico ausente"
+                  value={state.userId ?? ''}
+                  onChange={(event) => onChange((current) => withMechanic(current, event.target.value || null))}
+                >
+                  <option value="">¿Quién falta? (nadie del equipo)</option>
+                  {mechanics.map((mechanic) => (
+                    <option key={mechanic.id} value={mechanic.id}>
+                      {mechanic.name}
+                    </option>
+                  ))}
+                </Select>
+              ) : null}
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={state.blocksCapacity}
+                  onChange={(event) => onChange((current) => ({ ...current, blocksCapacity: event.target.checked }))}
+                />
+                {state.userId ? 'Bloquea la agenda de ese mecánico' : 'Bloquea la agenda del taller'}
+              </label>
+            </div>
+          )}
+        </div>
       </div>
     </li>
   )

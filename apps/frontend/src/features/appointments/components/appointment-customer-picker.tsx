@@ -68,6 +68,7 @@ export function AppointmentCustomerPicker({
         <div className="mt-1.5">
           <Input
             value={pendingPhone}
+            maxLength={50}
             onChange={(e) => setPendingPhone(e.target.value)}
             placeholder="Teléfono (opcional)"
             onKeyDown={(e) => e.stopPropagation()}
@@ -82,6 +83,7 @@ export function AppointmentCustomerPicker({
       <div className="mt-1.5">
         <Input
           value={temporaryPhone}
+          maxLength={50}
           onChange={(e) => onTemporaryPhoneChange(e.target.value)}
           placeholder="Teléfono (opcional)"
           onKeyDown={(e) => e.stopPropagation()}
@@ -110,6 +112,8 @@ export function AppointmentCustomerPicker({
       )}
       onSelect={onSelectCustomer}
       searchPlaceholder="Buscar cliente..."
+      // La búsqueda hace de nombre del contacto temporal (`customerContactName @MaxLength(200)`).
+      searchMaxLength={200}
       clearOptionLabel="Cliente temporal"
       createLabel="Nuevo cliente"
       onCreateNew={onCreateNew}

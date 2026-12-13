@@ -10,10 +10,13 @@ import {
   Put,
   Query,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { CurrentUserDecorator, CurrentUser } from '../common/decorators/current-user.decorator';
+import {
+  CurrentUserDecorator,
+  CurrentUser,
+} from '../common/decorators/current-user.decorator';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { WorkOrdersService } from './work-orders.service';
@@ -42,10 +45,7 @@ export class WorkOrdersController {
   }
 
   @Get(':id/procurement-summary')
-  getProcurementSummary(
-    @TenantId() tenantId: string,
-    @Param('id') id: string,
-  ) {
+  getProcurementSummary(@TenantId() tenantId: string, @Param('id') id: string) {
     return this.service.getProcurementSummary(tenantId, id);
   }
 
@@ -58,7 +58,7 @@ export class WorkOrdersController {
   create(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateWorkOrderDto,
   ) {
     return this.service.create(tenantId, dto, user.userId);
@@ -69,7 +69,7 @@ export class WorkOrdersController {
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: WorkOrderConsentSignatureDto,
   ) {
     return this.service.captureConsent(tenantId, id, dto, user.userId);
@@ -79,7 +79,7 @@ export class WorkOrdersController {
   update(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkOrderDto,
   ) {
     return this.service.update(tenantId, id, dto);
@@ -99,7 +99,7 @@ export class WorkOrdersController {
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkOrderStatusDto,
   ) {
     const isAdmin = user.role === 'ADMIN' || user.role === 'SUPERADMIN';
@@ -146,7 +146,7 @@ export class WorkOrdersController {
   updateTags(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkOrderTagsDto,
   ) {
     return this.service.updateTags(tenantId, id, dto);

@@ -26,7 +26,9 @@ export class UpdateWorkOrderTagsDto {
   @MaxLength(50)
   tag: string;
 
-  @ValidateIf((value: UpdateWorkOrderTagsDto) => value.action === WorkOrderTagAction.ADD)
+  @ValidateIf(
+    (value: UpdateWorkOrderTagsDto) => value.action === WorkOrderTagAction.ADD,
+  )
   @IsEnum(WorkOrderTagColorKey)
   colorKey?: WorkOrderTagColorKey;
 }

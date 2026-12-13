@@ -15,7 +15,10 @@ export class BaysService {
 
   list(tenantId: string, includeInactive = true) {
     return this.prisma.bay.findMany({
-      where: TenantPrisma.where(tenantId, includeInactive ? {} : { isActive: true }),
+      where: TenantPrisma.where(
+        tenantId,
+        includeInactive ? {} : { isActive: true },
+      ),
       orderBy: [{ position: 'asc' }, { name: 'asc' }],
     });
   }
@@ -23,10 +26,16 @@ export class BaysService {
   async create(tenantId: string, dto: CreateBayDto) {
     const name = dto.name.trim();
     if (!name) throw new BadRequestException('El nombre es obligatorio');
-    const position = await this.prisma.bay.count({ where: TenantPrisma.where(tenantId) });
+    const position = await this.prisma.bay.count({
+      where: TenantPrisma.where(tenantId),
+    });
     try {
       return await this.prisma.bay.create({
-        data: TenantPrisma.createData(tenantId, { name, type: dto.type, position }),
+        data: TenantPrisma.createData(tenantId, {
+          name,
+          type: dto.type,
+          position,
+        }),
       });
     } catch (error) {
       this.rethrowUnique(error, name);
@@ -34,10 +43,13 @@ export class BaysService {
   }
 
   async update(tenantId: string, id: string, dto: UpdateBayDto) {
-    const bay = await this.prisma.bay.findFirst({ where: TenantPrisma.where(tenantId, { id }) });
+    const bay = await this.prisma.bay.findFirst({
+      where: TenantPrisma.where(tenantId, { id }),
+    });
     if (!bay) throw new NotFoundException('Elevador no encontrado');
     const name = dto.name?.trim();
-    if (dto.name !== undefined && !name) throw new BadRequestException('El nombre es obligatorio');
+    if (dto.name !== undefined && !name)
+      throw new BadRequestException('El nombre es obligatorio');
     try {
       return await this.prisma.bay.update({
         where: { id },
@@ -54,8 +66,13 @@ export class BaysService {
   }
 
   private rethrowUnique(error: unknown, name: string): never {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      throw new ConflictException(`Ya existe un elevador o puesto llamado "${name}"`);
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      throw new ConflictException(
+        `Ya existe un elevador o puesto llamado "${name}"`,
+      );
     }
     throw error;
   }

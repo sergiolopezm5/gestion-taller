@@ -21,7 +21,9 @@ describe('EstimationsService', () => {
       name,
       serviceTemplateId: null,
       workedMinutes,
-      workOrder: { vehicle: { brand: 'Seat', model: 'León', engineType: '1.6 TDI' } },
+      workOrder: {
+        vehicle: { brand: 'Seat', model: 'León', engineType: '1.6 TDI' },
+      },
     }));
 
   beforeEach(() => {
@@ -36,12 +38,24 @@ describe('EstimationsService', () => {
       currentKm: 120000,
     });
     prismaMock.serviceTemplate.findMany.mockResolvedValue([
-      { id: 'tpl-1', name: 'Diagnosis electrónica', labors: [{ estimatedMinutes: 30 }] },
+      {
+        id: 'tpl-1',
+        name: 'Diagnosis electrónica',
+        labors: [{ estimatedMinutes: 30 }],
+      },
     ]);
-    prismaMock.workOrderService.findMany.mockResolvedValue(history('Cambio de aceite y filtro', [40, 45, 50, 42, 48]));
+    prismaMock.workOrderService.findMany.mockResolvedValue(
+      history('Cambio de aceite y filtro', [40, 45, 50, 42, 48]),
+    );
     prismaMock.jobEstimate.findMany.mockResolvedValue([]);
-    prismaMock.jobEstimate.create.mockImplementation(() => Promise.resolve({ id: `est-${++createdIds}` }));
-    aiSettingsMock.resolve.mockResolvedValue({ provider: 'GEMINI', apiKey: 'k', model: 'gemini-flash-latest' });
+    prismaMock.jobEstimate.create.mockImplementation(() =>
+      Promise.resolve({ id: `est-${++createdIds}` }),
+    );
+    aiSettingsMock.resolve.mockResolvedValue({
+      provider: 'GEMINI',
+      apiKey: 'k',
+      model: 'gemini-flash-latest',
+    });
     service = new EstimationsService(prismaMock as any, aiSettingsMock as any);
   });
 
@@ -49,19 +63,40 @@ describe('EstimationsService', () => {
     vehicleId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
     jobs: [
       { key: 'a', name: 'Cambio de aceite y filtro' },
-      { key: 'b', name: 'Cambiar embrague 1234 BCD', description: 'Cliente: llamar al 612345678' },
+      {
+        key: 'b',
+        name: 'Cambiar embrague 1234 BCD',
+        description: 'Cliente: llamar al 612345678',
+      },
     ],
   };
 
   it('prefers own history and asks the AI only for uncovered jobs, without personal data', async () => {
-    provider.estimate.mockResolvedValue([{ id: 'j1', minutes: 300, confidence: 'medium', requiresBay: true, assumptions: 'kit completo' }]);
+    provider.estimate.mockResolvedValue([
+      {
+        id: 'j1',
+        minutes: 300,
+        confidence: 'medium',
+        requiresBay: true,
+        assumptions: 'kit completo',
+      },
+    ]);
 
     const result = await service.estimate('tenant-1', request);
 
     expect(result.aiStatus).toBe('OK');
     const [oil, clutch] = result.jobs;
-    expect(oil.suggestion).toMatchObject({ source: 'HISTORY', minutes: 45, confidence: 'medium' });
-    expect(clutch.suggestion).toMatchObject({ source: 'AI', minutes: 300, requiresBay: true, requiresBaySource: 'AI' });
+    expect(oil.suggestion).toMatchObject({
+      source: 'HISTORY',
+      minutes: 45,
+      confidence: 'medium',
+    });
+    expect(clutch.suggestion).toMatchObject({
+      source: 'AI',
+      minutes: 300,
+      requiresBay: true,
+      requiresBaySource: 'AI',
+    });
 
     const sent = provider.estimate.mock.calls[0][0];
     expect(sent.jobs).toHaveLength(1);
@@ -91,7 +126,6 @@ describe('EstimationsService', () => {
     expect(provider.estimate.mock.calls[0][1].budgetMs).toBeUndefined();
   });
 
-
   it('reuses cached AI answers instead of calling the provider again', async () => {
     prismaMock.jobEstimate.findMany.mockImplementation(({ where }: any) =>
       Promise.resolve(
@@ -109,11 +143,16 @@ describe('EstimationsService', () => {
 
     expect(provider.estimate).not.toHaveBeenCalled();
     expect(result.aiStatus).toBe('CACHED');
-    expect(result.jobs[1].suggestion).toMatchObject({ source: 'AI', minutes: 280 });
+    expect(result.jobs[1].suggestion).toMatchObject({
+      source: 'AI',
+      minutes: 280,
+    });
   });
 
   it('falls back to history, template or rules when the AI fails', async () => {
-    provider.estimate.mockRejectedValue(new AiProviderError('Cuota gratuita de la IA agotada por ahora', 'QUOTA'));
+    provider.estimate.mockRejectedValue(
+      new AiProviderError('Cuota gratuita de la IA agotada por ahora', 'QUOTA'),
+    );
 
     const result = await service.estimate('tenant-1', {
       ...request,
@@ -124,7 +163,10 @@ describe('EstimationsService', () => {
     expect(result.aiMessage).toContain('Cuota');
     expect(result.jobs[0].suggestion?.source).toBe('HISTORY');
     expect(result.jobs[1].suggestion).toBeNull();
-    expect(result.jobs[2].suggestion).toMatchObject({ source: 'TEMPLATE', minutes: 30 });
+    expect(result.jobs[2].suggestion).toMatchObject({
+      source: 'TEMPLATE',
+      minutes: 30,
+    });
   });
 
   it('works without any AI configured', async () => {
@@ -133,5 +175,16 @@ describe('EstimationsService', () => {
     expect(result.aiStatus).toBe('DISABLED');
     expect(provider.estimate).not.toHaveBeenCalled();
     expect(result.jobs[0].suggestion?.source).toBe('HISTORY');
+  });
+
+  it('leaves the unnamed main service without a template out of the history (T-0054)', async () => {
+    await service.estimate('tenant-1', { ...request, jobs: [request.jobs[0]] });
+
+    const query = prismaMock.workOrderService.findMany.mock.calls[0][0];
+    expect(query.where).toMatchObject({
+      tenantId: 'tenant-1',
+      // Solo se excluye la combinación nombre vacío + sin plantilla: uno con plantilla sí cuenta.
+      NOT: { name: '', serviceTemplateId: null },
+    });
   });
 });

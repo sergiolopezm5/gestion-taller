@@ -63,6 +63,12 @@ test('prefijos con raya larga en tarea y feature', () => {
   assert.deepEqual(extractNotes(md, 'v1.0.0').notes.mejoras, ['Sin tarea ni feature.', 'Sin tarea.', 'Sin feature.']);
 });
 
+test('ids de subtarea con sufijo de letra (T-0027b) también pierden el prefijo', () => {
+  // En v0.5.0 la entrada `T-0027b` salía con el prefijo en las notas y hubo que reescribirla a mano.
+  const md = doc('## v1.0.0 · 2026-02-03\n\n### Mejoras\n- 2026-02-03 · T-0027b · F-SAAS · Con subtarea.\n- 2026-02-03 · T-0008a · — · Otra subtarea.\n');
+  assert.deepEqual(extractNotes(md, 'v1.0.0').notes.mejoras, ['Con subtarea.', 'Otra subtarea.']);
+});
+
 test('una línea sin prefijo se conserva tal cual', () => {
   const md = doc('## v1.0.0 · 2026-02-03\n\n### Mejoras\n- Texto libre.\n');
   assert.deepEqual(extractNotes(md, 'v1.0.0').notes.mejoras, ['Texto libre.']);

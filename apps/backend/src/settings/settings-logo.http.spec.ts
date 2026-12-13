@@ -78,7 +78,7 @@ describe('/settings/logo y /settings/branding (HTTP real)', () => {
       .useValue({ canActivate: () => true })
       .compile();
     app = module.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
     limiter = app.get(LogoUploadRateLimiter);
     jest.restoreAllMocks();
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);

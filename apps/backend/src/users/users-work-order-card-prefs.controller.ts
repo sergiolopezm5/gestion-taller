@@ -1,12 +1,5 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Post,
-  Put,
-  UseGuards,
-  ValidationPipe,
-} from '@nestjs/common';
+import { Body, Controller, Get, Post, Put, UseGuards } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   CurrentUser,
@@ -27,10 +20,7 @@ export class UsersWorkOrderCardPrefsController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  get(
-    @TenantId() tenantId: string,
-    @CurrentUserDecorator() user: CurrentUser,
-  ) {
+  get(@TenantId() tenantId: string, @CurrentUserDecorator() user: CurrentUser) {
     return this.usersService.getWorkOrderCardPrefs(tenantId, user.userId);
   }
 
@@ -38,10 +28,14 @@ export class UsersWorkOrderCardPrefsController {
   update(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkOrderCardPrefsDto,
   ) {
-    return this.usersService.updateWorkOrderCardPrefs(tenantId, user.userId, dto);
+    return this.usersService.updateWorkOrderCardPrefs(
+      tenantId,
+      user.userId,
+      dto,
+    );
   }
 
   @Post('reset')
@@ -56,7 +50,7 @@ export class UsersWorkOrderCardPrefsController {
   updateWorkflowUi(
     @TenantId() tenantId: string,
     @CurrentUserDecorator() user: CurrentUser,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateWorkflowUiPrefsDto,
   ) {
     return this.usersService.updateWorkflowUiPrefs(tenantId, user.userId, dto);

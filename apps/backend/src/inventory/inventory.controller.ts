@@ -9,8 +9,8 @@ import {
   Query,
   Put,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -44,7 +44,7 @@ export class InventoryController {
   @Roles('ADMIN', 'MECHANIC')
   search(
     @TenantId() tenantId: string,
-    @Query(new ValidationPipe({ transform: true, whitelist: true }))
+    @Query(createValidationPipe())
     dto: SearchInventoryDto,
   ) {
     return this.inventoryService.search(tenantId, dto.q ?? '', dto.limit);
@@ -61,7 +61,7 @@ export class InventoryController {
   adjust(
     @TenantId() tenantId: string,
     @Param('materialId') materialId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: AdjustInventoryDto,
   ) {
     return this.inventoryService.adjust(tenantId, materialId, dto);
@@ -77,7 +77,7 @@ export class InventoryController {
   @Roles('ADMIN')
   createCategory(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateInventoryCategoryDto,
   ) {
     return this.inventoryService.createCategory(tenantId, dto);
@@ -88,7 +88,7 @@ export class InventoryController {
   updateCategory(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateInventoryCategoryDto,
   ) {
     return this.inventoryService.updateCategory(tenantId, id, dto);
@@ -102,7 +102,10 @@ export class InventoryController {
 
   @Get('subcategories')
   @Roles('ADMIN', 'MECHANIC')
-  listSubcategories(@TenantId() tenantId: string, @Query('categoryId') categoryId?: string) {
+  listSubcategories(
+    @TenantId() tenantId: string,
+    @Query('categoryId') categoryId?: string,
+  ) {
     return this.inventoryService.listSubcategories(tenantId, categoryId);
   }
 
@@ -110,7 +113,7 @@ export class InventoryController {
   @Roles('ADMIN')
   createSubcategory(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateInventorySubcategoryDto,
   ) {
     return this.inventoryService.createSubcategory(tenantId, dto);
@@ -121,7 +124,7 @@ export class InventoryController {
   updateSubcategory(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateInventorySubcategoryDto,
   ) {
     return this.inventoryService.updateSubcategory(tenantId, id, dto);
@@ -143,7 +146,7 @@ export class InventoryController {
   @Roles('ADMIN')
   updateInventorySettings(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateTenantInventorySettingsDto,
   ) {
     return this.inventoryService.updateInventorySettings(tenantId, dto);
@@ -160,7 +163,7 @@ export class InventoryController {
   updateCategorySettings(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateInventoryScopeSettingsDto,
   ) {
     return this.inventoryService.updateCategorySettings(tenantId, id, dto);
@@ -168,7 +171,10 @@ export class InventoryController {
 
   @Get('subcategories/:id/settings')
   @Roles('ADMIN', 'MECHANIC')
-  getSubcategorySettings(@TenantId() tenantId: string, @Param('id') id: string) {
+  getSubcategorySettings(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+  ) {
     return this.inventoryService.getSubcategorySettings(tenantId, id);
   }
 
@@ -177,7 +183,7 @@ export class InventoryController {
   updateSubcategorySettings(
     @TenantId() tenantId: string,
     @Param('id') id: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateInventoryScopeSettingsDto,
   ) {
     return this.inventoryService.updateSubcategorySettings(tenantId, id, dto);
@@ -187,7 +193,7 @@ export class InventoryController {
   @Roles('ADMIN')
   openingBalance(
     @TenantId() tenantId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateOpeningBalanceDto,
   ) {
     return this.inventoryService.openingBalance(tenantId, dto);
@@ -206,12 +212,19 @@ export class InventoryController {
     @Param('id') materialId: string,
     @Query('supplierId') supplierId?: string,
   ) {
-    return this.inventoryService.getSuggestedSaleUnitPrice(tenantId, materialId, supplierId);
+    return this.inventoryService.getSuggestedSaleUnitPrice(
+      tenantId,
+      materialId,
+      supplierId,
+    );
   }
 
   @Get('items/:id/suppliers')
   @Roles('ADMIN', 'MECHANIC')
-  listSupplierProducts(@TenantId() tenantId: string, @Param('id') materialId: string) {
+  listSupplierProducts(
+    @TenantId() tenantId: string,
+    @Param('id') materialId: string,
+  ) {
     return this.inventoryService.listSupplierProducts(tenantId, materialId);
   }
 
@@ -226,10 +239,14 @@ export class InventoryController {
   createSupplierProduct(
     @TenantId() tenantId: string,
     @Param('id') materialId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: CreateSupplierProductDto,
   ) {
-    return this.inventoryService.createSupplierProduct(tenantId, materialId, dto);
+    return this.inventoryService.createSupplierProduct(
+      tenantId,
+      materialId,
+      dto,
+    );
   }
 
   @Patch('items/:id/suppliers/:supplierProductId')
@@ -238,7 +255,7 @@ export class InventoryController {
     @TenantId() tenantId: string,
     @Param('id') materialId: string,
     @Param('supplierProductId') supplierProductId: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    @Body(createValidationPipe())
     dto: UpdateSupplierProductDto,
   ) {
     return this.inventoryService.updateSupplierProduct(
@@ -256,6 +273,10 @@ export class InventoryController {
     @Param('id') materialId: string,
     @Param('supplierProductId') supplierProductId: string,
   ) {
-    return this.inventoryService.removeSupplierProduct(tenantId, materialId, supplierProductId);
+    return this.inventoryService.removeSupplierProduct(
+      tenantId,
+      materialId,
+      supplierProductId,
+    );
   }
 }

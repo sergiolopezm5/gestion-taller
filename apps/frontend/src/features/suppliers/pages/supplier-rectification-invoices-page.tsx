@@ -14,6 +14,7 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { useCreateIntent } from "@/shared/hooks/use-create-intent";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useDocumentDeletion } from "@/features/maintenance/hooks/use-document-deletion";
+import { getErrorMessage } from "@/shared/api/http-client";
 
 export function SupplierRectificationInvoicesPage() {
   const { user } = useAuth();
@@ -35,7 +36,7 @@ export function SupplierRectificationInvoicesPage() {
   }
 
   if (rectificationsQuery.error) {
-    return <ErrorState message={rectificationsQuery.error.message} />;
+    return <ErrorState message={getErrorMessage(rectificationsQuery.error)} />;
   }
 
   return (

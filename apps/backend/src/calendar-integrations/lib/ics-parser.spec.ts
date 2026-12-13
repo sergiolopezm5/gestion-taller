@@ -1,5 +1,8 @@
 import { parseIcs } from './ics-parser';
-import { classifyCalendarEvent, extractPlate } from './calendar-import-classifier';
+import {
+  classifyCalendarEvent,
+  extractPlate,
+} from './calendar-import-classifier';
 
 const ICS = `BEGIN:VCALENDAR
 VERSION:2.0
@@ -57,7 +60,10 @@ END:VEVENT
 END:VCALENDAR`;
 
 describe('parseIcs', () => {
-  const range = { from: new Date('2026-11-01T00:00:00Z'), to: new Date('2026-12-31T00:00:00Z') };
+  const range = {
+    from: new Date('2026-11-01T00:00:00Z'),
+    to: new Date('2026-12-31T00:00:00Z'),
+  };
   const items = parseIcs([ICS], range, 'Europe/Madrid');
 
   it('converts TZID times to UTC', () => {
@@ -78,20 +84,33 @@ describe('parseIcs', () => {
     const fest = items.find((i) => i.uid === 'fest')!;
     expect(fest.allDay).toBe(true);
     expect(fest.startAt.toISOString()).toBe('2026-12-07T23:00:00.000Z');
-    expect(items.find((i) => i.uid === 'utc')!.startAt.toISOString()).toBe('2026-11-17T15:00:00.000Z');
+    expect(items.find((i) => i.uid === 'utc')!.startAt.toISOString()).toBe(
+      '2026-11-17T15:00:00.000Z',
+    );
   });
 });
 
 describe('classifyCalendarEvent', () => {
   it('detects workshop appointments by plate and personal events by keywords', () => {
-    expect(classifyCalendarEvent('Frenos 1234 BCD - Laura', 'Tel 600 123 456')).toMatchObject({
+    expect(
+      classifyCalendarEvent('Frenos 1234 BCD - Laura', 'Tel 600 123 456'),
+    ).toMatchObject({
       kind: 'APPOINTMENT',
       plate: '1234BCD',
       phone: '600123456',
     });
-    expect(classifyCalendarEvent('Médico Juan', null)).toMatchObject({ kind: 'EVENT', eventType: 'MEDICAL' });
-    expect(classifyCalendarEvent('Festivo Inmaculada', null)).toMatchObject({ kind: 'EVENT', eventType: 'CLOSURE' });
-    expect(classifyCalendarEvent('Revisión aceite Seat', null)).toMatchObject({ kind: 'APPOINTMENT', plate: null });
+    expect(classifyCalendarEvent('Médico Juan', null)).toMatchObject({
+      kind: 'EVENT',
+      eventType: 'MEDICAL',
+    });
+    expect(classifyCalendarEvent('Festivo Inmaculada', null)).toMatchObject({
+      kind: 'EVENT',
+      eventType: 'CLOSURE',
+    });
+    expect(classifyCalendarEvent('Revisión aceite Seat', null)).toMatchObject({
+      kind: 'APPOINTMENT',
+      plate: null,
+    });
   });
 
   it('recognises old plates', () => {

@@ -9,6 +9,7 @@ import { AssistantProvider } from '@/features/assistant/components/assistant-pro
 import { ToastProvider } from '@/shared/ui/toast'
 import { AppUpdateNotice } from '@/shared/ui/app-update-notice'
 import { Topbar } from '@/shared/ui/app-shell/topbar'
+import { useLockDocumentScroll } from '@/shared/ui/app-shell/use-lock-document-scroll'
 import { useCreateIntentGuard } from '@/shared/hooks/use-create-intent'
 import { useMyActiveTimeEntry } from '@/features/timeEntries/hooks/use-my-active-time-entry'
 import { usePushResync } from '@/shared/pwa/use-push-resync'
@@ -16,6 +17,7 @@ import { useServiceWorkerNavigate } from '@/shared/pwa/use-sw-navigate'
 
 export function PrivateLayout() {
   useCreateIntentGuard()
+  useLockDocumentScroll()
   const location = useLocation()
   const { token, user, logout } = useAuth()
   const { activeEntry } = useMyActiveTimeEntry()
@@ -35,7 +37,11 @@ export function PrivateLayout() {
       <AssistantProvider>
         <MobileCreateActionsProvider>
           <MobileDetailTopbarProvider>
-            <div className="flex h-dvh min-h-0 min-w-0 overflow-hidden bg-background text-foreground">
+            <div
+              className="fixed inset-x-0 top-0 flex min-h-0 min-w-0 overflow-hidden bg-background text-foreground"
+              // Con el teclado abierto la raíz acaba en su borde (`--keyboard-inset`, D-316).
+              style={{ bottom: 'var(--keyboard-inset, 0px)' }}
+            >
               <DesktopSidebar
                 collapsed={collapsed}
                 onToggle={() => setCollapsed((prev) => !prev)}
@@ -60,7 +66,7 @@ export function PrivateLayout() {
 
                 <main
                   ref={scrollContainerRef}
-                  className="mobile-app-content min-h-0 min-w-0 flex-1 overflow-y-auto md:pb-0"
+                  className="mobile-app-content min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain md:pb-0"
                 >
                   <Outlet />
                 </main>

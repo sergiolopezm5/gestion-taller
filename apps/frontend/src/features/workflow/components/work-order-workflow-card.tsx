@@ -6,7 +6,7 @@ import {
   Clock,
   History,
   ListChecks,
-  MoreHorizontal,
+  EllipsisVertical,
   Phone,
   RectangleEllipsis,
   ScanBarcode,
@@ -130,7 +130,7 @@ export function WorkflowCardActions({
           disabled={isPending}
           aria-label={`Acciones de ${card.internalNumber}`}
         >
-          <MoreHorizontal className="h-4 w-4" />
+          <EllipsisVertical className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60" onClick={stopCardPropagation}>

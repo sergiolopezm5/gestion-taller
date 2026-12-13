@@ -4,11 +4,11 @@ import {
   IsArray,
   IsEnum,
   IsInt,
-  IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
   Matches,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -23,12 +23,15 @@ function transformDecimalInput(value: unknown) {
 }
 
 export class CreateWorkOrderServiceLaborDto {
+  /** Opcional: la M.O. es tiempo apuntado y puede no tener nombre (se guarda `''`). */
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  name: string;
+  @MaxLength(200)
+  name?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   description?: string;
 
   @IsOptional()

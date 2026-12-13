@@ -4,17 +4,29 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { WEEKDAYS } from '@/features/planning/model/labels'
 import { DEFAULT_SPANS, scheduleHours } from '@/features/planning/lib/weekly-schedule'
+import { scheduleErrorKey } from '@/features/planning/model/weekly-schedule-schema'
 import type { ScheduleSpan, WeeklySchedule } from '@/features/planning/model/types'
 import { cn } from '@/lib/utils'
 
+/**
+ * Editor del horario semanal (controlado). Con `errors` (claves `"<día>.<tramo>.<start|end>"`,
+ * ver `weeklyScheduleEditorErrors`) marca el campo que falla y pinta el mensaje en su día;
+ * `onDayBlur` avisa al salir de un tramo para validar ese día. Quien no los pasa sigue igual.
+ */
 export function WeeklyScheduleEditor({
   value,
   onChange,
   disabled,
+  errors,
+  onDayBlur,
+  idPrefix = 'weekly-schedule',
 }: {
   value: WeeklySchedule
   onChange: (next: WeeklySchedule) => void
   disabled?: boolean
+  errors?: Record<string, string>
+  onDayBlur?: (day: string) => void
+  idPrefix?: string
 }) {
   function setDay(key: string, spans: ScheduleSpan[]) {
     onChange({ ...value, [key]: spans })
@@ -35,6 +47,18 @@ export function WeeklyScheduleEditor({
         {WEEKDAYS.map((day) => {
           const spans = value[day.key] ?? []
           const open = spans.length > 0
+          const messageId = `${idPrefix}-${day.key}-error`
+          const dayMessages = Array.from(
+            new Set(
+              spans.flatMap((_, index) =>
+                (['start', 'end'] as const).flatMap((field) => {
+                  const message = errors?.[scheduleErrorKey(day.key, index, field)]
+                  return message ? [`Tramo ${index + 1}: ${message}`] : []
+                }),
+              ),
+            ),
+          )
+          const fieldError = (index: number, field: 'start' | 'end') => Boolean(errors?.[scheduleErrorKey(day.key, index, field)])
           return (
             <li key={day.key} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start">
               <div className="flex w-36 shrink-0 items-center gap-3 pt-1">
@@ -56,6 +80,9 @@ export function WeeklyScheduleEditor({
                         disabled={disabled}
                         className="h-8 w-[6.5rem] lg:h-8"
                         aria-label={`${day.long} tramo ${index + 1} inicio`}
+                        aria-invalid={fieldError(index, 'start') || undefined}
+                        aria-describedby={fieldError(index, 'start') ? messageId : undefined}
+                        onBlur={() => onDayBlur?.(day.key)}
                         onChange={(event) =>
                           setDay(day.key, spans.map((s, i) => (i === index ? { ...s, start: event.target.value } : s)))
                         }
@@ -67,6 +94,9 @@ export function WeeklyScheduleEditor({
                         disabled={disabled}
                         className="h-8 w-[6.5rem] lg:h-8"
                         aria-label={`${day.long} tramo ${index + 1} fin`}
+                        aria-invalid={fieldError(index, 'end') || undefined}
+                        aria-describedby={fieldError(index, 'end') ? messageId : undefined}
+                        onBlur={() => onDayBlur?.(day.key)}
                         onChange={(event) =>
                           setDay(day.key, spans.map((s, i) => (i === index ? { ...s, end: event.target.value } : s)))
                         }
@@ -101,6 +131,11 @@ export function WeeklyScheduleEditor({
                     <Button type="button" variant="ghost" size="sm" className="gap-1 text-xs" disabled={disabled} onClick={() => copyToWorkdays('1')}>
                       <Copy className="h-3.5 w-3.5" /> Copiar a L–V
                     </Button>
+                  ) : null}
+                  {dayMessages.length > 0 ? (
+                    <p id={messageId} className="basis-full text-xs font-medium text-destructive">
+                      {dayMessages.join(' · ')}
+                    </p>
                   ) : null}
                 </div>
               ) : (

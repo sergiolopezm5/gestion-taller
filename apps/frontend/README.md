@@ -30,6 +30,9 @@ Vite (`/api` → `http://localhost:3000`, quitando el prefijo):
 VITE_API_BASE_URL=/api pnpm dev
 ```
 
+En este modo el navegador ve la API en `/api/auth/*`: arranca el backend con `SESSION_COOKIE_PATH=/api/auth`, o la
+cookie de la sesión no viajará y tendrás que volver a entrar en cada recarga (T-0064).
+
 Instalar y el service worker exigen un contexto seguro (https o `localhost`). El service worker solo se registra
 en la build de producción (`pnpm build && pnpm preview`, que no lleva proxy: para probarlo de verdad usa el stack de Docker).
 

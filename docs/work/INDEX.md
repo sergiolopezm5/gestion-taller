@@ -8,6 +8,9 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
+| E-07 | 2026-12-12 | F4 | Errores vistos en producción (sesión caducada, citas sin hora y límites, base de formularios RHF + zod, asistente, ICS, sesión larga) | T-0056 a T-0064 | hecho | `F4-lanzamiento/E-07-errores-produccion/` |
+| E-06 | 2026-12-10 | F2 | Detalle de OT usable en móvil y escritorio (shell fijo, modales seguros, OT facturada bloqueada, cabecera compacta, trabajo simplificado) | T-0049 a T-0055 | hecho | `F2-ui/E-06-detalle-ot/` |
+| E-05 | 2026-12-06 | F4 | Gate de release en verde y riesgos abiertos de la app del taller (deuda de v0.5.0; v0.7.0 sin excepciones) | T-0040 a T-0069 | en-curso | `F4-lanzamiento/E-05-deuda-v0-5-0/` |
 | E-04 | 2026-12-05 | F5 | App instalable (PWA) por taller | T-0034 a T-0039 | hecho | `F5-features/E-04-pwa-por-taller/` |
 | E-03 | 2026-12-04 | F5 | Citas de día sin hora | T-0030 a T-0032 | hecho | `F5-features/E-03-citas-dia-sin-hora/` |
 | E-02 | 2026-12-01 | F5 | Asistente de voz para el taller | T-0017 a T-0025 (T-0018a/b, T-0019a/b, T-0020) | hecho | `F5-features/E-02-asistente-voz/` |
@@ -19,6 +22,36 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0069 | 2026-12-13 | F4 | E-05 | perf | P3 | Bundle del frontend de 2,6 MB: code-splitting (aviso de Vite) | pendiente de preparar (/nuevo-prompt) | — |
+| T-0068 | 2026-12-13 | F4 | E-05 | bug | P2 | Tests inestables del asistente (`assistant-upload.http.spec.ts`, timeout de 5 s con la suite completa) | pendiente de preparar (/nuevo-prompt) | — |
+| T-0067 | 2026-12-13 | F4 | E-05 | security | P3 | P3 de la revisión de v0.6.0: desbloqueo del login, mensaje genérico ICS, límites de `tags` y email del mecánico en la TV (SEC-54) | pendiente de preparar (/nuevo-prompt) | — |
+| T-0066 | 2026-12-13 | F4 | E-05 | security | P2 | Baja de empleados y cierre de sesiones (SEC-53) | pendiente de preparar (/nuevo-prompt) | — |
+| T-0065 | 2026-12-13 | F4 | E-05 | security | P1 | Fuga de datos de clientes en la TV pública (SEC-52) | pendiente de preparar (/nuevo-prompt) | — |
+| T-0064 | 2026-12-12 | F4 | E-07 | security | P1 | Sesión larga con renovación automática y «Recordarme» | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0064-sesion-larga-recordarme/` |
+| T-0063 | 2026-12-12 | F4 | E-07 | feature | P2 | ICS: elegir con casillas qué se importa y duplicados robustos | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0063-ics-seleccion-duplicados/` |
+| T-0062 | 2026-12-12 | F4 | E-07 | bug | P1 | Asistente: separar varios trabajos y no inventar cliente con «no tengo cliente» | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0062-asistente-trabajos-sin-cliente/` |
+| T-0061 | 2026-12-12 | F4 | E-07 | refactor | P2 | Formularios lote 3: ajustes, usuarios, integraciones y resto (cierre de la migración) | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0061-formularios-lote-3/` |
+| T-0060 | 2026-12-12 | F4 | E-07 | refactor | P2 | Formularios lote 2: compras, inventario, materiales, proveedores y plantillas (23 formularios + límites en 38 DTO) | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0060-formularios-lote-2/` |
+| T-0059 | 2026-12-12 | F4 | E-07 | refactor | P2 | Formularios lote 1: taller diario (20 formularios + límites en 16 DTO) | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0059-formularios-lote-1/` |
+| T-0058 | 2026-12-12 | F4 | E-07 | refactor | P1 | Base de formularios RHF + zod, FormField y errores del servidor por campo (pilotos) | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0058-base-formularios/` |
+| T-0057 | 2026-12-12 | F4 | E-07 | bug | P1 | Citas: hora vacía = sin hora, límites de texto y error «slots.0.label» | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0057-citas-sin-hora-limites/` |
+| T-0056 | 2026-12-12 | F4 | E-07 | bug | P1 | Sesión caducada → volver al login automáticamente | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0056-sesion-caducada-login/` |
+| T-0055 | 2026-12-12 | F2 | E-06 | ui | P1 | Vista «Trabajo» de la OT (plana con un servicio, agrupada con General) y totales | hecho | `F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/` |
+| T-0054 | 2026-12-10 | F2 | E-06 | feature | P1 | Servicio principal por defecto, líneas «General de la OT» y M.O. sin nombre (backend) | hecho | `F2-ui/E-06-detalle-ot/T-0054-servicio-principal/` |
+| T-0053 | 2026-12-10 | F2 | E-06 | ui | P2 | Firma plegable y avisos en amarillo de información que falta en la OT | hecho | `F2-ui/E-06-detalle-ot/T-0053-firma-y-avisos-ot/` |
+| T-0052 | 2026-12-10 | F2 | E-06 | ui | P1 | Cabecera compacta de la OT (móvil y escritorio) con «+ información» | hecho | `F2-ui/E-06-detalle-ot/T-0052-cabecera-compacta-ot/` |
+| T-0051 | 2026-12-10 | F2 | E-06 | bug | P1 | OT facturada totalmente bloqueada y cierre de fichajes en marcha al facturar | hecho | `F2-ui/E-06-detalle-ot/T-0051-ot-facturada-bloqueo-total/` |
+| T-0050 | 2026-12-10 | F2 | E-06 | refactor | P1 | Drawers y diálogos con cierre explícito, «Descartar cambios» e icono ⋮ en toda la app | hecho | `F2-ui/E-06-detalle-ot/T-0050-modales-cierre-seguro/` |
+| T-0049 | 2026-12-10 | F2 | E-06 | bug | P1 | Shell móvil fijo (topbar y barra inferior) y drawers pegados al teclado | hecho | `F2-ui/E-06-detalle-ot/T-0049-shell-movil-fijo/` |
+| T-0048 | 2026-12-06 | F4 | E-05 | security | P1 | Aplicar la CSP completa en el proxy (resto de SEC-06) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0048-csp-completa/` |
+| T-0047 | 2026-12-06 | F4 | E-05 | security | P1 | Validación de bodies y roles explícitos en todos los endpoints (SEC-03, SEC-07; absorbe T-0026) | borrador | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0047-validacion-y-roles/` |
+| T-0046 | 2026-12-06 | F4 | E-05 | security | P1 | Revalidar y revocar el JWT (SEC-05) | hecho | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0046-revalidar-jwt/` |
+| T-0045 | 2026-12-06 | F4 | E-05 | security | P1 | Verificar contra el tenant los ids de las líneas de documentos de compra (SEC-04) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0045-fk-cruzadas-lineas/` |
+| T-0044 | 2026-12-06 | F4 | E-05 | security | P3 | Arreglos P3 de la revisión de seguridad de v0.5.0 | hecho | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0044-p3-revision-v0-5-0/` |
+| T-0043 | 2026-12-06 | F4 | E-05 | chore | P2 | Node LTS en todas las imágenes y dependencias al día (SEC-45) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0043-node-lts-dependencias/` |
+| T-0042 | 2026-12-06 | F4 | E-05 | security | P0 | Límite de intentos en el login de la app del taller (SEC-02, SEC-14) | hecho | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0042-limite-intentos-login/` |
+| T-0041 | 2026-12-06 | F4 | E-05 | bug | P1 | Tests del backend en verde (aislamiento, fecha fija, plantillas y push-http intermitente) | hecho | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0041-tests-backend-en-verde/` |
+| T-0040 | 2026-12-06 | F4 | E-05 | chore | P1 | Lint de backend y frontend en verde y herramientas de release | hecho | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0040-lint-en-verde/` |
 | T-0039 | 2026-12-05 | F5 | E-04 | security | P2 | Seguridad, regresión y prueba de la PWA en Android, iPhone y dedicada en LAN | hecho | `F5-features/E-04-pwa-por-taller/T-0039-seguridad-dispositivos-pwa/` |
 | T-0038 | 2026-12-05 | F5 | E-04 | feature | P2 | Push: frontend (activar, preferencias, clic → pantalla) | hecho | `F5-features/E-04-pwa-por-taller/T-0038-push-frontend/` |
 | T-0037 | 2026-12-05 | F5 | E-04 | feature | P2 | Push: backend (VAPID por entorno, suscripciones, preferencias y tres avisos) | hecho | `F5-features/E-04-pwa-por-taller/T-0037-push-backend/` |

@@ -22,6 +22,7 @@ export class UpdateTenantUserDto {
 
   @IsOptional()
   @IsEmail()
+  @MaxLength(254)
   email?: string;
 
   @IsOptional()
@@ -35,7 +36,9 @@ export class UpdateTenantUserDto {
 
   @IsOptional()
   @ValidateIf((_obj, value) => value !== null)
-  @Matches(/^#[0-9A-Fa-f]{6}$/, { message: 'El color debe tener formato #RRGGBB' })
+  @Matches(/^#[0-9A-Fa-f]{6}$/, {
+    message: 'El color debe tener formato #RRGGBB',
+  })
   calendarColor?: string | null;
 
   @IsOptional()

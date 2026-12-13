@@ -37,13 +37,20 @@ interface IcalEvent {
   isRecurrenceException(): boolean;
   relateException(event: IcalEvent): void;
   iterator(): { next(): IcalTime | null };
-  getOccurrenceDetails(time: IcalTime): { item: IcalEvent; startDate: IcalTime; endDate: IcalTime };
+  getOccurrenceDetails(time: IcalTime): {
+    item: IcalEvent;
+    startDate: IcalTime;
+    endDate: IcalTime;
+  };
 }
 interface IcalModule {
   parse(text: string): unknown;
   Component: new (jcal: unknown) => IcalComponent;
   Event: new (component: IcalComponent) => IcalEvent;
-  TimezoneService: { has(tzid: string): boolean; register(component: IcalComponent): void };
+  TimezoneService: {
+    has(tzid: string): boolean;
+    register(component: IcalComponent): void;
+  };
 }
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const ICAL = require('ical.js') as IcalModule;
@@ -88,14 +95,22 @@ function toUtc(time: IcalTime, fallbackTz: string): Date {
   const zone = time.zone;
   if (zone && zone.tzid === 'UTC') return time.toJSDate();
   const tzid = time.timezone ?? zone?.tzid;
-  if (zone && zone.tzid && zone.tzid !== 'floating' && ICAL.TimezoneService.has(zone.tzid)) {
+  if (
+    zone &&
+    zone.tzid &&
+    zone.tzid !== 'floating' &&
+    ICAL.TimezoneService.has(zone.tzid)
+  ) {
     return time.toJSDate();
   }
   const tz = isValidTimeZone(tzid) ? tzid : fallbackTz;
   return zonedToUtc(dateOnly, time.hour * 60 + time.minute, tz);
 }
 
-function textOf(event: IcalEvent, prop: 'summary' | 'description' | 'location') {
+function textOf(
+  event: IcalEvent,
+  prop: 'summary' | 'description' | 'location',
+) {
   const value = event[prop];
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
@@ -104,7 +119,11 @@ function textOf(event: IcalEvent, prop: 'summary' | 'description' | 'location') 
  * Lee uno o varios calendarios en formato iCalendar (.ics) y devuelve las
  * ocurrencias dentro de [from, to), expandiendo eventos recurrentes.
  */
-export function parseIcs(texts: string[], range: { from: Date; to: Date }, fallbackTz: string): ParsedOccurrence[] {
+export function parseIcs(
+  texts: string[],
+  range: { from: Date; to: Date },
+  fallbackTz: string,
+): ParsedOccurrence[] {
   const masters = new Map<string, IcalEvent>();
   const exceptions: IcalEvent[] = [];
 
@@ -115,7 +134,10 @@ export function parseIcs(texts: string[], range: { from: Date; to: Date }, fallb
     } catch {
       continue;
     }
-    const calendars = root.name === 'vcalendar' ? [root] : root.getAllSubcomponents('vcalendar');
+    const calendars =
+      root.name === 'vcalendar'
+        ? [root]
+        : root.getAllSubcomponents('vcalendar');
     for (const calendar of calendars) {
       for (const vtimezone of calendar.getAllSubcomponents('vtimezone')) {
         try {
@@ -138,20 +160,36 @@ export function parseIcs(texts: string[], range: { from: Date; to: Date }, fallb
   for (const exception of exceptions) {
     const master = masters.get(exception.uid);
     if (master) master.relateException(exception);
-    else masters.set(`${exception.uid}#${exception.recurrenceId?.toString()}`, exception);
+    else
+      masters.set(
+        `${exception.uid}#${exception.recurrenceId?.toString()}`,
+        exception,
+      );
   }
 
   const out: ParsedOccurrence[] = [];
   const fromMs = range.from.getTime();
   const toMs = range.to.getTime();
 
-  const push = (event: IcalEvent, start: IcalTime, end: IcalTime | null, isRecurring: boolean) => {
+  const push = (
+    event: IcalEvent,
+    start: IcalTime,
+    end: IcalTime | null,
+    isRecurring: boolean,
+  ) => {
     const allDay = start.isDate;
     const startAt = toUtc(start, fallbackTz);
     let endAt = end ? toUtc(end, fallbackTz) : null;
     if (!endAt || endAt <= startAt) {
       endAt = allDay
-        ? zonedToUtc(addDaysToDateOnly(`${start.year}-${pad(start.month)}-${pad(start.day)}`, 1), 0, fallbackTz)
+        ? zonedToUtc(
+            addDaysToDateOnly(
+              `${start.year}-${pad(start.month)}-${pad(start.day)}`,
+              1,
+            ),
+            0,
+            fallbackTz,
+          )
         : new Date(startAt.getTime() + 60 * 60_000);
     }
     if (endAt.getTime() <= fromMs || startAt.getTime() >= toMs) return;

@@ -24,24 +24,38 @@ import {
   addDays,
   deadlineTone,
   formatRelativeDateTime,
+  formatShortDeadline,
   fromDateTimeLocalValue,
   toDateTimeLocalValue,
 } from '@/shared/lib/date-time'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 import { cn } from '@/lib/utils'
 
+/** Color del icono de prioridad en el botón (sin chip dentro del botón). */
+const PRIORITY_ICON_CLASSES: Record<WorkOrderPriority, string> = {
+  URGENT: 'text-destructive',
+  HIGH: 'text-warning',
+  NORMAL: 'text-muted-foreground',
+  LOW: 'text-muted-foreground',
+}
+
 export function WorkOrderPrioritySelect({
   workOrderId,
   priority,
   disabled,
+  className,
+  compact = false,
 }: {
   workOrderId: string
   priority: WorkOrderPriority
   disabled?: boolean
+  className?: string
+  /** Móvil: solo la bandera de color (el texto queda en aria-label). */
+  compact?: boolean
 }) {
   const mutation = useUpdateWorkOrderPlanningInfo()
   const { alert } = useAppAlert()
-  const tone = TONE_CLASSES[WORK_ORDER_PRIORITY_TONES[priority]]
+  const label = WORK_ORDER_PRIORITY_LABELS[priority]
 
   async function select(next: WorkOrderPriority) {
     if (next === priority) return
@@ -55,12 +69,24 @@ export function WorkOrderPrioritySelect({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild disabled={disabled || mutation.isPending}>
-        <Button type="button" variant="outline" size="sm" className="gap-2">
-          <Flag className={cn('h-3.5 w-3.5', priority === 'NORMAL' ? 'text-muted-foreground' : '')} />
-          <span className={cn(priority !== 'NORMAL' && 'rounded px-1.5 font-semibold', priority !== 'NORMAL' && tone.badge)}>
-            {WORK_ORDER_PRIORITY_LABELS[priority]}
-          </span>
-          <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={cn('min-w-0 gap-1.5', className)}
+          title={`Prioridad: ${label}`}
+          aria-label={`Prioridad: ${label}. Cambiar prioridad`}
+        >
+          <Flag className={cn('h-3.5 w-3.5', PRIORITY_ICON_CLASSES[priority])} aria-hidden="true" />
+          {compact ? null : (
+            // data-priority-extra: la cabecera compacta del móvil lo mide para saber si cabe el texto.
+            <span data-priority-extra className="inline-flex min-w-0 items-center gap-1.5">
+              <span className={cn('min-w-0 truncate', (priority === 'URGENT' || priority === 'HIGH') && 'font-semibold')}>
+                {label}
+              </span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
+            </span>
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
@@ -92,10 +118,15 @@ export function WorkOrderPromiseEditor({
   workOrderId,
   promisedAt,
   disabled,
+  className,
+  compact = false,
 }: {
   workOrderId: string
   promisedAt?: string | null
   disabled?: boolean
+  className?: string
+  /** Móvil: "18:00" si es hoy, "12 dic" si es otro día. */
+  compact?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState(toDateTimeLocalValue(promisedAt))
@@ -131,10 +162,20 @@ export function WorkOrderPromiseEditor({
       }}
     >
       <PopoverTrigger asChild disabled={disabled}>
-        <Button type="button" variant="outline" size="sm" className="gap-2">
-          <CalendarClock className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className={cn(tone && PROMISE_TONE_CLASSES[tone], 'font-medium')}>
-            {promisedAt ? `Entrega: ${formatRelativeDateTime(promisedAt)}` : 'Sin fecha de entrega'}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={cn('min-w-0 gap-1.5', className)}
+          title={promisedAt ? `Entrega: ${formatRelativeDateTime(promisedAt)}` : undefined}
+        >
+          <CalendarClock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+          <span className={cn(tone && PROMISE_TONE_CLASSES[tone], 'min-w-0 truncate font-medium')}>
+            {promisedAt
+              ? compact
+                ? formatShortDeadline(promisedAt)
+                : `Entrega: ${formatRelativeDateTime(promisedAt)}`
+              : 'Sin fecha de entrega'}
           </span>
         </Button>
       </PopoverTrigger>

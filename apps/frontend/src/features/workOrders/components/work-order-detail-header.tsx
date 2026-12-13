@@ -1,30 +1,43 @@
-import { CarFront, ChevronDown, ChevronLeft, ChevronUp, Info, KeyRound, Lock, MoreHorizontal, PackagePlus, Receipt, Trash2 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Car, ChevronDown, ChevronUp, EllipsisVertical, Info, Mic, PackagePlus, Receipt, StickyNote, Trash2, User, Lock } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { AssistantOrderButton } from '@/features/assistant/components/assistant-mic-button'
+import { useAssistantPanel } from '@/features/assistant/hooks/assistant-context'
+import { useAssistantEnabled } from '@/features/assistant/hooks/use-assistant'
 import { useAuth } from '@/features/auth/model/auth-store'
 import { canChangeWorkOrderStatus, canManageShopFloor, isAdminLike, isSuperAdmin } from '@/features/auth/lib/permissions'
-import type { WorkOrderDetail } from '@/features/workOrders/model/types'
+import { WorkOrderShelfControl } from '@/features/shelves/components/work-order-shelf-control'
+import { useWorkOrderShelf } from '@/features/shelves/hooks/use-shelves'
+import { TagChip } from '@/features/workflow/components/tag-chip'
+import type { WorkflowTagColorKey } from '@/features/workflow/model/types'
 import {
   WorkOrderPriorityBadge,
   WorkOrderStatusBadge,
 } from '@/features/workOrders/components/work-order-status-badge'
+import { WorkOrderConsentSection } from '@/features/workOrders/components/work-order-consent-section'
 import { WorkOrderStatusButton } from '@/features/workOrders/components/work-order-status-menu'
 import {
   WorkOrderPrioritySelect,
   WorkOrderPromiseEditor,
 } from '@/features/workOrders/components/work-order-planning-controls'
+import { WorkOrderSummaryCards } from '@/features/workOrders/components/work-order-summary-cards'
+import { WorkOrderTagsBar } from '@/features/workOrders/components/work-order-tags-bar'
 import { WorkOrderTitleEditor } from '@/features/workOrders/components/work-order-title-editor'
+import { useCompactHeaderLayout } from '@/features/workOrders/hooks/use-compact-header-layout'
 import {
-  useCheckInWorkOrder,
-  useCheckOutWorkOrder,
-} from '@/features/workOrders/hooks/use-work-order-lifecycle'
-import { WorkOrderShelfControl } from '@/features/shelves/components/work-order-shelf-control'
-import { getErrorMessage } from '@/shared/api/http-client'
-import { formatRelativeDateTime } from '@/shared/lib/date-time'
-import { useAppAlert } from '@/shared/ui/use-app-alert'
-import { cn } from '@/lib/utils'
+  getWorkOrderCustomerName,
+  getWorkOrderCustomerPhone,
+  getWorkOrderPresence,
+  getWorkOrderVehicleBrandModel,
+  getWorkOrderVehiclePlate,
+} from '@/features/workOrders/lib/work-order-display'
+import { formatMissingInfo, getWorkOrderMissingInfo } from '@/features/workOrders/lib/work-order-missing-info'
+import type { WorkOrderDetail } from '@/features/workOrders/model/types'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
+import { formatRelativeDateTime, formatShortDeadline } from '@/shared/lib/date-time'
 import { useMobileDetailTopbar } from '@/shared/ui/app-shell/mobile-detail-topbar'
+import { cn } from '@/lib/utils'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,18 +46,72 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 
+/** Preferencia por dispositivo: cabecera compacta (por defecto) o ampliada. */
+export const WORK_ORDER_HEADER_EXPANDED_KEY = 'gt:work-order-detail:header-expanded'
+
+function readStoredExpanded() {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.localStorage.getItem(WORK_ORDER_HEADER_EXPANDED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function useHeaderExpanded() {
+  const [expanded, setExpanded] = useState(readStoredExpanded)
+  const toggle = () => {
+    setExpanded((prev) => {
+      const next = !prev
+      try {
+        window.localStorage.setItem(WORK_ORDER_HEADER_EXPANDED_KEY, next ? '1' : '0')
+      } catch {
+        // Sin almacenamiento (modo privado): la preferencia dura lo que la página.
+      }
+      return next
+    })
+  }
+  return [expanded, toggle] as const
+}
+
 /**
- * Cabecera de la OT: título editable con las acciones a la derecha y, debajo,
- * los controles de estado, prioridad, entrega y estantería.
+ * Línea de datos de la vista compacta: icono + texto en una línea recortada.
+ * Con `warning` (datos que faltan, D-317) el icono va en amarillo y el aviso
+ * queda en `title` y para lectores de pantalla.
+ */
+function SummaryLine({
+  icon: Icon,
+  text,
+  empty,
+  warning,
+}: {
+  icon: LucideIcon
+  text: string
+  empty?: boolean
+  warning?: string
+}) {
+  return (
+    <p className="flex min-w-0 items-center gap-2 leading-5" title={warning || undefined}>
+      <Icon className={cn('h-4 w-4 shrink-0', warning ? 'text-warning' : 'text-primary')} aria-hidden="true" />
+      <span className={cn('min-w-0 truncate', empty ? 'text-muted-foreground' : 'text-foreground')}>{text}</span>
+      {warning ? <span className="sr-only">. {warning}</span> : null}
+    </p>
+  )
+}
+
+/**
+ * Cabecera de la OT (D-315, D-333, D-335).
+ *
+ * Escritorio: estado, prioridad, estantería, entrega y tags en una fila que
+ * salta de línea si no cabe. Móvil: los controles compactos en una línea
+ * (estantería y entrega solo si las hay; sin ellas, la prioridad con texto si
+ * cabe) y los tags editables solo en la ampliada. La vista compacta enseña
+ * cliente y vehículo (al 50 % en escritorio) y las notas, con aviso amarillo
+ * de lo que falta (D-317); «Más información», debajo de la firma pendiente,
+ * las cambia por las tarjetas completas.
  */
 export function WorkOrderDetailHeader({
   order,
-  collapsed = false,
-  variant = 'card',
-  canToggleCollapse = false,
-  onToggleCollapse,
-  isAutoCollapse = true,
-  onResetAutoCollapse,
   onOpenPurchaseRequest,
   onOpenDetails,
   onInvoice,
@@ -52,12 +119,6 @@ export function WorkOrderDetailHeader({
   isDeleting = false,
 }: {
   order: WorkOrderDetail
-  collapsed?: boolean
-  variant?: 'card' | 'inline'
-  canToggleCollapse?: boolean
-  onToggleCollapse?: () => void
-  isAutoCollapse?: boolean
-  onResetAutoCollapse?: () => void
   onOpenPurchaseRequest?: () => void
   /** Abrir el panel "Detalles de la OT" (cuando no se ve al lado). */
   onOpenDetails?: () => void
@@ -65,209 +126,269 @@ export function WorkOrderDetailHeader({
   onDelete?: () => void
   isDeleting?: boolean
 }) {
-  const navigate = useNavigate()
   const { user } = useAuth()
-  const { confirm, alert } = useAppAlert()
-  const checkIn = useCheckInWorkOrder()
-  const checkOut = useCheckOutWorkOrder()
-  const isInline = variant === 'inline'
+  const isMobile = useIsMobile()
+  const assistantEnabled = useAssistantEnabled()
+  const { open: openAssistant } = useAssistantPanel()
+  const [expanded, toggleExpanded] = useHeaderExpanded()
   const isInvoiced = Boolean(order.invoicedAt)
-  const canInvoice = !isInvoiced && isAdminLike(user?.role)
+  const canInvoice = !isInvoiced && isAdminLike(user?.role) && Boolean(onInvoice)
   const canEditLifecycle = !isInvoiced && canChangeWorkOrderStatus(user?.role)
   const canShopFloor = !isInvoiced && canManageShopFloor(user?.role)
   // Una orden facturada solo la puede borrar (forzando) un superadministrador.
   const canDelete = Boolean(onDelete) && (isSuperAdmin(user?.role) || (isAdminLike(user?.role) && !isInvoiced))
+  const showAssistant = assistantEnabled && !isInvoiced
+  const showPurchaseRequest = Boolean(onOpenPurchaseRequest) && !isInvoiced
   const priority = order.priority ?? 'NORMAL'
   const isClosed = order.status === 'DELIVERED' || order.status === 'CANCELLED'
-  const showCheckIn = canShopFloor && !order.checkedInAt && !isClosed
-  const showCheckOut = canShopFloor && order.status === 'DONE'
   const showShelf = !isClosed && order.status !== 'DONE'
+  const tags = order.tags ?? []
+  const tagColors = (order.tagColors ?? {}) as Record<string, WorkflowTagColorKey | undefined>
   useMobileDetailTopbar(`#${order.internalNumber}`)
 
-  async function handleCheckIn() {
-    try {
-      await checkIn.mutateAsync(order.id)
-    } catch (error) {
-      await alert({ tone: 'danger', title: 'No se pudo registrar la entrada', description: getErrorMessage(error) })
-    }
-  }
+  // Móvil en compacta: solo lo que tiene valor, para que quepa en una línea.
+  const mobileCompact = isMobile && !expanded
 
-  async function handleCheckOut() {
-    const accepted = await confirm({
-      tone: 'success',
-      title: 'Entregar vehículo',
-      description: 'La orden pasará a "Entregada" y el vehículo dejará de contar como en el taller.',
-      confirmAction: { label: 'Entregar' },
-    })
-    if (!accepted) return
-    try {
-      await checkOut.mutateAsync(order.id)
-    } catch (error) {
-      await alert({ tone: 'danger', title: 'No se pudo registrar la entrega', description: getErrorMessage(error) })
-    }
-  }
+  // Móvil compacto (D-335): se mide la línea de estado y se decide si caben en
+  // ella los tags, el texto de la prioridad (sin estantería ni fecha) y «Nuevo tag».
+  const controlsRowRef = useRef<HTMLDivElement>(null)
+  const shelfQuery = useWorkOrderShelf(order.id, mobileCompact && showShelf)
+  const hasShelf = showShelf && Boolean(shelfQuery.data?.stagingSlot)
+  const canAddTags = !isInvoiced
+  const priorityTextCandidate = mobileCompact && canEditLifecycle && !hasShelf && !order.promisedAt
+  const { measuring, layout } = useCompactHeaderLayout(controlsRowRef, {
+    enabled: mobileCompact,
+    priorityCandidate: priorityTextCandidate,
+    tagCount: tags.length,
+    trialKey: [order.status, priority, tags.join(','), order.promisedAt ?? '', hasShelf, canAddTags, canEditLifecycle].join('|'),
+  })
+  const priorityText = priorityTextCandidate && (measuring || layout.priorityText)
 
-  const goBack = () => {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-      navigate(-1)
-      return
-    }
-    navigate('/workflow')
-  }
-
-  const lifecycleAction = showCheckIn ? (
-    <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => void handleCheckIn()} disabled={checkIn.isPending}>
-      <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-      Registrar entrada
-    </Button>
-  ) : showCheckOut ? (
-    <Button type="button" size="sm" className="gap-1.5" onClick={() => void handleCheckOut()} disabled={checkOut.isPending}>
-      <CarFront className="h-3.5 w-3.5" aria-hidden="true" />
-      Entregar vehículo
-    </Button>
+  const statusControl = canEditLifecycle ? (
+    <WorkOrderStatusButton workOrderId={order.id} status={order.status} compact={isMobile} className="min-w-0 shrink" />
+  ) : (
+    <WorkOrderStatusBadge status={order.status} className="min-w-0 truncate" />
+  )
+  const priorityControl = canEditLifecycle ? (
+    <WorkOrderPrioritySelect
+      workOrderId={order.id}
+      priority={priority}
+      compact={isMobile && !priorityText}
+      className="shrink-0"
+    />
+  ) : (
+    <WorkOrderPriorityBadge priority={priority} className="shrink-0" />
+  )
+  const shelfControl = showShelf ? (
+    <WorkOrderShelfControl
+      workOrderId={order.id}
+      readOnly={!canShopFloor}
+      hideWhenEmpty={mobileCompact}
+      compact={isMobile}
+      className="shrink-0"
+    />
+  ) : null
+  const promiseControl = canEditLifecycle ? (
+    mobileCompact && !order.promisedAt ? null : (
+      <WorkOrderPromiseEditor
+        workOrderId={order.id}
+        promisedAt={order.promisedAt}
+        compact={isMobile}
+        className={isMobile ? 'shrink-0' : undefined}
+      />
+    )
+  ) : order.promisedAt ? (
+    <span className="shrink-0 text-xs text-muted-foreground" title={formatRelativeDateTime(order.promisedAt)}>
+      Entrega: {isMobile ? formatShortDeadline(order.promisedAt) : formatRelativeDateTime(order.promisedAt)}
+    </span>
   ) : null
 
-  const presence = order.checkedOutAt
-    ? `Entregado ${formatRelativeDateTime(order.checkedOutAt)}`
-    : order.checkedInAt
-      ? `En el taller desde ${formatRelativeDateTime(order.checkedInAt)}`
-      : 'Vehículo fuera del taller'
+  const customerName = getWorkOrderCustomerName(order)
+  const customerPhone = getWorkOrderCustomerPhone(order)
+  const plate = getWorkOrderVehiclePlate(order)
+  const brandModel = getWorkOrderVehicleBrandModel(order)
+  const vin = order.vehicle?.vin?.trim()
+  const hasCustomer = Boolean(customerName || customerPhone)
+  const hasVehicle = Boolean(plate || brandModel || vin)
+  const customerLine = [customerName, customerPhone].filter(Boolean).join(' · ')
+  const vehicleLine = [plate, brandModel, vin ? `VIN ${vin}` : null].filter(Boolean).join(' · ')
+  const notes = order.notes?.trim().replace(/\s+/g, ' ')
+  const missing = getWorkOrderMissingInfo(order)
+
+  // Tags: en escritorio y en móvil ampliado, editables y en la misma fila que los
+  // controles (detrás de la entrega, bajan de línea si no caben). En móvil
+  // compacto, chips de solo lectura (se borran en la ampliada) en la línea de
+  // estado o en la suya, y «Nuevo tag» solo si cabe sin abrir otra línea.
+  const compactChips = tags.map((tag) => (
+    <div key={tag} data-hl="tag" className="flex shrink-0">
+      <TagChip tag={tag} colorKey={tagColors[tag]} editable={false} size="control" />
+    </div>
+  ))
+  const compactAdd = canAddTags ? (
+    <div data-hl="add" className="flex shrink-0">
+      <WorkOrderTagsBar variant="flow" parts="add" order={order} />
+    </div>
+  ) : null
+  // En la pasada de medida todo va en la línea de estado y sin encoger.
+  const compactSlot = (name: string, node: ReactNode, shrink = false) =>
+    node ? (
+      <div data-hl={name} className={cn('flex min-w-0', shrink && !measuring ? 'shrink' : 'shrink-0')}>
+        {node}
+      </div>
+    ) : null
 
   return (
-    <header
-      className={cn(
-        'bg-background',
-        isInline
-          ? collapsed
-            ? 'px-0 py-2'
-            : 'px-0 py-2 md:py-3'
-          : cn('border shadow-card', collapsed ? 'rounded-surface px-3 py-2' : 'rounded-surface p-3'),
-      )}
-    >
-      {/* Fila 1: título y acciones */}
-      <div className={cn('flex gap-2 md:gap-3', collapsed ? 'items-center' : 'items-start')}>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={goBack}
-          className={cn('hidden h-8 w-8 shrink-0 rounded-full lg:inline-flex lg:h-8 lg:w-8', !collapsed && 'mt-0.5')}
-        >
-          <ChevronLeft className="h-4 w-4" />
-          <span className="sr-only">Volver</span>
-        </Button>
-
-        <div className={cn('flex min-w-0 flex-1 gap-2', collapsed ? 'items-center' : 'items-start')}>
-          <WorkOrderTitleEditor
-            order={order}
-            readOnly={isInvoiced}
-            collapsed={collapsed}
-            className={cn('min-w-0', collapsed ? 'shrink' : 'flex-1')}
-          />
-          {collapsed ? (
-            <span className="hidden shrink-0 items-center gap-1.5 md:flex">
-              <WorkOrderStatusBadge status={order.status} />
-              <WorkOrderPriorityBadge priority={priority} />
-            </span>
-          ) : null}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
-          <AssistantOrderButton workOrderId={order.id} />
-          {lifecycleAction ? <span className="hidden md:contents">{lifecycleAction}</span> : null}
-          {canInvoice ? (
-            <Button size="sm" onClick={onInvoice} className="gap-1.5">
-              <Receipt className="h-4 w-4" aria-hidden="true" />
-              Facturar
+    // Ritmo vertical constante: 12 px entre bloques (gap-3), sin márgenes sueltos.
+    <header className="flex flex-col gap-3 bg-background py-2 md:py-3" data-expanded={expanded ? 'true' : 'false'}>
+      {/* Fila 1: título y ⋮ */}
+      <div className="flex items-start gap-2">
+        <WorkOrderTitleEditor order={order} readOnly={isInvoiced} className="min-w-0 flex-1" />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              disabled={isDeleting}
+              // -my-2 hasta lg (44 px): centra el ⋮ con la primera línea del título.
+              className="-my-2 -mr-2 shrink-0 text-muted-foreground lg:my-0"
+              aria-label="Más acciones"
+            >
+              <EllipsisVertical className="h-5 w-5" />
             </Button>
-          ) : null}
-          {canToggleCollapse ? (
-            <>
-              {!isAutoCollapse ? (
-                <Button variant="outline" size="sm" onClick={onResetAutoCollapse} className="border-dashed text-xs">
-                  Auto
-                </Button>
-              ) : null}
-              <Button variant="outline" size="icon" onClick={onToggleCollapse} className="bg-background">
-                {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-                <span className="sr-only">{collapsed ? 'Expandir cabecera' : 'Plegar cabecera'}</span>
-              </Button>
-            </>
-          ) : null}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" disabled={isDeleting} className="bg-background" aria-label="Más acciones">
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              {onOpenDetails ? (
-                <DropdownMenuItem onSelect={onOpenDetails}>
-                  <Info className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Detalles de la OT
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            {showAssistant ? (
+              <DropdownMenuItem onSelect={() => openAssistant({ contextWorkOrderId: order.id })}>
+                <Mic className="mr-2 h-4 w-4" aria-hidden="true" />
+                Asistente
+              </DropdownMenuItem>
+            ) : null}
+            {canInvoice ? (
+              <DropdownMenuItem onSelect={onInvoice}>
+                <Receipt className="mr-2 h-4 w-4" aria-hidden="true" />
+                Facturar
+              </DropdownMenuItem>
+            ) : null}
+            {onOpenDetails ? (
+              <DropdownMenuItem onSelect={onOpenDetails}>
+                <Info className="mr-2 h-4 w-4" aria-hidden="true" />
+                Detalles de la OT
+              </DropdownMenuItem>
+            ) : null}
+            {showPurchaseRequest ? (
+              <DropdownMenuItem onSelect={onOpenPurchaseRequest}>
+                <PackagePlus className="mr-2 h-4 w-4" aria-hidden="true" />
+                Solicitud de compra
+              </DropdownMenuItem>
+            ) : null}
+            {canDelete ? (
+              <>
+                {showAssistant || canInvoice || onOpenDetails || showPurchaseRequest ? <DropdownMenuSeparator /> : null}
+                <DropdownMenuItem
+                  className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                  onSelect={onDelete}
+                >
+                  <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Eliminar orden
                 </DropdownMenuItem>
-              ) : null}
-              {onOpenPurchaseRequest ? (
-                <DropdownMenuItem onSelect={onOpenPurchaseRequest}>
-                  <PackagePlus className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Solicitud de compra
-                </DropdownMenuItem>
-              ) : null}
-              {canDelete ? (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                    onSelect={onDelete}
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
-                    Eliminar orden
-                  </DropdownMenuItem>
-                </>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
-      {/* Fila 2: estado, prioridad, entrega y estantería */}
-      {!collapsed ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2 lg:pl-11">
-          {canEditLifecycle ? (
-            <>
-              <WorkOrderStatusButton workOrderId={order.id} status={order.status} />
-              <WorkOrderPrioritySelect workOrderId={order.id} priority={priority} />
-              <WorkOrderPromiseEditor workOrderId={order.id} promisedAt={order.promisedAt} />
-            </>
-          ) : (
-            <>
-              <WorkOrderStatusBadge status={order.status} />
-              <WorkOrderPriorityBadge priority={priority} />
-              {order.promisedAt ? (
-                <span className="text-xs text-muted-foreground">Entrega: {formatRelativeDateTime(order.promisedAt)}</span>
-              ) : null}
-            </>
-          )}
-          {showShelf ? <WorkOrderShelfControl workOrderId={order.id} readOnly={!canShopFloor} /> : null}
-          {isInvoiced ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary ring-1 ring-primary/25">
-              <Lock className="h-3 w-3" aria-hidden="true" />
-              Facturada{order.invoiceNumber ? ` · ${order.invoiceNumber}` : ''}
-            </span>
-          ) : null}
-          <span className="basis-full text-xs text-muted-foreground md:basis-auto">{presence}</span>
+      {/* Fila 2: estado, prioridad, estantería, entrega y tags (salvo móvil compacto) */}
+      <div
+        ref={controlsRowRef}
+        className={cn('flex min-w-0 items-center gap-2', mobileCompact ? 'flex-nowrap' : 'flex-wrap')}
+        data-testid="wo-header-controls"
+      >
+        {mobileCompact ? (
+          <>
+            {compactSlot('status', statusControl, true)}
+            {compactSlot('priority', priorityControl)}
+            {hasShelf ? compactSlot('shelf', shelfControl) : null}
+            {compactSlot('date', promiseControl)}
+            {measuring || layout.tagsLine === 1 ? compactChips : null}
+            {measuring || layout.addLine === 1 ? compactAdd : null}
+          </>
+        ) : (
+          <>
+            {statusControl}
+            {priorityControl}
+            {shelfControl}
+            {promiseControl}
+            <WorkOrderTagsBar variant="flow" order={order} />
+          </>
+        )}
+      </div>
+
+      {mobileCompact && !measuring && layout.tagsLine === 2 ? (
+        <div className="flex flex-wrap items-center gap-2" data-testid="wo-header-tags">
+          {compactChips}
+          {layout.addLine === 2 ? compactAdd : null}
         </div>
       ) : null}
 
-      {/* Móvil: la acción de entrada/entrega ocupa su propia fila */}
-      {!collapsed && lifecycleAction ? <div className="mt-2 grid md:hidden [&>button]:w-full">{lifecycleAction}</div> : null}
-
-      {isInvoiced && !collapsed ? (
-        <div className="mt-2 flex items-center gap-2 rounded-md border border-primary/25 bg-primary/5 px-2.5 py-1.5 text-xs text-primary">
+      {isInvoiced ? (
+        <div className="flex items-center gap-2 rounded-md border border-primary/25 bg-primary/5 px-2.5 py-1.5 text-xs text-primary">
           <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>Esta orden está facturada. La edición está bloqueada.</span>
+          <span className="min-w-0 truncate">
+            Facturada{order.invoiceNumber ? ` · ${order.invoiceNumber}` : ''}. La edición está bloqueada.
+          </span>
         </div>
       ) : null}
+
+      {/* Datos: líneas con icono (compacta) o tarjetas (ampliada), nunca las dos */}
+      {expanded ? (
+        <>
+          {isMobile ? (
+            <p className="text-xs text-muted-foreground" data-testid="wo-header-presence">
+              {getWorkOrderPresence(order)}
+            </p>
+          ) : null}
+          <div>
+            <WorkOrderSummaryCards variant="inline" order={order} />
+          </div>
+        </>
+      ) : (
+        // Escritorio: cliente y vehículo al 50 % en una fila y las notas debajo; móvil, apilado.
+        <div className="grid min-w-0 gap-x-4 gap-y-1.5 text-sm md:grid-cols-2" data-testid="wo-header-summary">
+            <SummaryLine
+              icon={User}
+              text={hasCustomer ? customerLine : 'Cliente sin asignar'}
+              empty={!hasCustomer}
+              warning={formatMissingInfo(missing.customer)}
+            />
+            <SummaryLine
+              icon={Car}
+              text={hasVehicle ? vehicleLine : 'Vehículo sin asignar'}
+              empty={!hasVehicle}
+              warning={formatMissingInfo(missing.vehicle)}
+            />
+            {notes ? (
+              <div className="min-w-0 md:col-span-2">
+                <SummaryLine icon={StickyNote} text={notes} />
+              </div>
+            ) : null}
+        </div>
+      )}
+
+      {/* Firma pendiente: tarjeta plegada, encima de «Más información» (no sale en OT facturada) */}
+      {order.consent ? null : <WorkOrderConsentSection order={order} />}
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={toggleExpanded}
+        aria-expanded={expanded}
+        // 44 px táctiles, pero -my-2 para que el hueco visual siga el ritmo de 12 px.
+        className="-my-2 -ml-3 gap-1.5 self-start font-medium text-primary hover:text-primary active:text-primary"
+      >
+        {expanded ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
+        {expanded ? 'Menos información' : 'Más información'}
+      </Button>
     </header>
   )
 }

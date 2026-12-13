@@ -49,6 +49,14 @@ export type CalendarImportPreviewRequest = {
   to: string
 }
 
+export type CalendarImportDuplicate = {
+  id: string
+  kind: CalendarImportKind
+  title: string
+  startAt: string
+  plate: string | null
+}
+
 export type CalendarImportPreviewRow = {
   key: string
   uid: string
@@ -61,7 +69,14 @@ export type CalendarImportPreviewRow = {
   allDay: boolean
   isRecurring: boolean
   isPast: boolean
+  /** Ya está en la agenda: no se puede volver a importar. */
   alreadyImported: boolean
+  /** SAME: misma clave · MOVED: el mismo evento con otra hora · LEGACY: sincronización antigua. */
+  importedReason: 'SAME' | 'MOVED' | 'LEGACY' | null
+  /** Inicio con el que se importó cuando el evento cambió de hora. */
+  movedFrom: string | null
+  /** Cita o evento de la agenda (también creado a mano) que parece el mismo. */
+  possibleDuplicateOf: CalendarImportDuplicate | null
   suggestion: {
     kind: CalendarImportKind
     eventType: AgendaEventType
@@ -79,7 +94,7 @@ export type CalendarImportPreview = {
   total: number
   truncated: boolean
   rows: CalendarImportPreviewRow[]
-  summary: { appointments: number; events: number; alreadyImported: number }
+  summary: { appointments: number; events: number; alreadyImported: number; possibleDuplicates: number }
 }
 
 export type CalendarImportApplyRow = {
@@ -91,6 +106,7 @@ export type CalendarImportApplyRow = {
   startAt: string
   endAt: string
   allDay: boolean
+  isRecurring?: boolean
   eventType?: AgendaEventType
   blocksCapacity?: boolean
   userId?: string | null

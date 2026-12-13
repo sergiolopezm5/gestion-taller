@@ -7,14 +7,29 @@ export type WeeklySchedule = Record<string, ScheduleSpan[]>;
 
 export const WEEKDAY_KEYS = ['1', '2', '3', '4', '5', '6', '7'] as const;
 
-export function defaultWeeklySchedule(start = '08:00', end = '18:00'): WeeklySchedule {
+export function defaultWeeklySchedule(
+  start = '08:00',
+  end = '18:00',
+): WeeklySchedule {
   const workday = [{ start, end }];
-  return { '1': workday, '2': workday, '3': workday, '4': workday, '5': workday, '6': [], '7': [] };
+  return {
+    '1': workday,
+    '2': workday,
+    '3': workday,
+    '4': workday,
+    '5': workday,
+    '6': [],
+    '7': [],
+  };
 }
 
 /** Lee un horario guardado en JSON; si no es válido devuelve el de reserva. */
-export function parseWeeklySchedule(value: unknown, fallback: WeeklySchedule): WeeklySchedule {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return fallback;
+export function parseWeeklySchedule(
+  value: unknown,
+  fallback: WeeklySchedule,
+): WeeklySchedule {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return fallback;
   const source = value as Record<string, unknown>;
   const out: WeeklySchedule = {};
   for (const key of WEEKDAY_KEYS) {
@@ -34,12 +49,18 @@ export function parseWeeklySchedule(value: unknown, fallback: WeeklySchedule): W
 /** Valida y normaliza un horario recibido de la API (lanza 400 si no es coherente). */
 export function validateWeeklySchedule(value: unknown): WeeklySchedule {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new BadRequestException('El horario debe ser un objeto por día de la semana');
+    throw new BadRequestException(
+      'El horario debe ser un objeto por día de la semana',
+    );
   }
   const parsed = parseWeeklySchedule(value, defaultWeeklySchedule());
   for (const key of WEEKDAY_KEYS) {
     const spans = parsed[key]
-      .map((span) => ({ ...span, s: hhmmToMinutes(span.start), e: hhmmToMinutes(span.end) }))
+      .map((span) => ({
+        ...span,
+        s: hhmmToMinutes(span.start),
+        e: hhmmToMinutes(span.end),
+      }))
       .sort((a, b) => a.s - b.s);
     for (let i = 0; i < spans.length; i += 1) {
       if (spans[i].e <= spans[i].s) {
@@ -48,7 +69,9 @@ export function validateWeeklySchedule(value: unknown): WeeklySchedule {
         );
       }
       if (i > 0 && spans[i].s < spans[i - 1].e) {
-        throw new BadRequestException('Los tramos de un mismo día no pueden solaparse');
+        throw new BadRequestException(
+          'Los tramos de un mismo día no pueden solaparse',
+        );
       }
     }
     parsed[key] = spans.map(({ start, end }) => ({ start, end }));
@@ -60,5 +83,8 @@ export function validateWeeklySchedule(value: unknown): WeeklySchedule {
 }
 
 export function spansToMinutes(spans: ScheduleSpan[]) {
-  return spans.map((span) => ({ start: hhmmToMinutes(span.start), end: hhmmToMinutes(span.end) }));
+  return spans.map((span) => ({
+    start: hhmmToMinutes(span.start),
+    end: hhmmToMinutes(span.end),
+  }));
 }

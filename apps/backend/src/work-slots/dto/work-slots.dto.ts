@@ -22,7 +22,7 @@ import { WorkSlotWaitingReason } from '@prisma/client';
 export class WorkSlotInputDto {
   @IsString()
   @MinLength(1)
-  @MaxLength(120)
+  @MaxLength(200)
   label!: string;
 
   @Type(() => Number)
@@ -97,7 +97,7 @@ export class UpdateWorkSlotDto {
   @IsOptional()
   @IsString()
   @MinLength(1)
-  @MaxLength(120)
+  @MaxLength(200)
   label?: string;
 
   @IsOptional()
@@ -159,10 +159,14 @@ export class UnscheduleWorkSlotDto {
 }
 
 export class WorkSlotRangeQueryDto {
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'from debe tener formato AAAA-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'from debe tener formato AAAA-MM-DD',
+  })
   from!: string;
 
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'to debe tener formato AAAA-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'to debe tener formato AAAA-MM-DD',
+  })
   to!: string;
 }
 

@@ -6,6 +6,7 @@ import {
   IsString,
   Matches,
   ValidateNested,
+  MaxLength,
 } from 'class-validator';
 import { CreateSupplierInvoiceLineDto } from './create-supplier-invoice.dto';
 
@@ -22,6 +23,7 @@ export class UpdateSupplierInvoiceDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   invoiceNumber?: string;
 
   @IsOptional()
@@ -54,6 +56,7 @@ export class UpdateSupplierInvoiceDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   notes?: string;
 
   @IsOptional()

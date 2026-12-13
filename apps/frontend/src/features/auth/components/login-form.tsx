@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { AlertTriangle, Eye, EyeOff } from 'lucide-react'
 import { SESSION_EXPIRED_MESSAGE, hasSessionExpiredNotice } from '@/shared/api/session-expiry'
 import { formSubmitHandler } from '@/shared/forms/submit'
+import { isAppMode } from '@/shared/pwa/display-mode'
 
 export function LoginForm() {
   const navigate = useNavigate()
@@ -23,7 +24,7 @@ export function LoginForm() {
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: '', password: '', rememberMe: isAppMode() },
     mode: 'onTouched',
     shouldFocusError: false,
   })
@@ -43,7 +44,12 @@ export function LoginForm() {
     setSubmitting(true)
 
     try {
-      await login({ email: values.email, password: values.password })
+      await login({
+        email: values.email,
+        password: values.password,
+        rememberMe: values.rememberMe,
+        isApp: isAppMode(),
+      })
       // §7.4: la pantalla que se pidió (p. ej. al tocar un aviso), validada y con el router.
       const target = afterLoginTarget()
       clearAfterLogin()
@@ -117,6 +123,11 @@ export function LoginForm() {
             </FormItem>
           )}
         />
+
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted-foreground lg:min-h-9">
+          <input type="checkbox" className="h-4 w-4 rounded" {...form.register('rememberMe')} />
+          Recordarme en este dispositivo
+        </label>
 
         {error ? (
           <p

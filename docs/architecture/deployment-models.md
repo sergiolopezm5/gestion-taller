@@ -31,7 +31,7 @@
 
 - Despliegue: `docker-compose.prod.yml` construye las imágenes **en el servidor** a partir de un tag git (VPS Arsys, `deployment-vps.md`). Sirve para SaaS.
 - **Imágenes en registro (T-0007)**: la cadena de releases ([`release-chain.md`](release-chain.md)) publica `taller-backend`, `taller-frontend` y `taller-migrate` firmadas (cosign) en GHCR privado, más un `release.json` firmado, para que una instancia no necesite el código. Existe el mecanismo; la primera publicación real depende de los pasos manuales de esa guía.
-- Configuración ya por entorno: BD, JWT, CORS, dominio y modo de TLS (`TALLER_TLS_MODE`, T-0021). CORS es estricto en los compose de producción e instancia (`CORS_ALLOW_PRIVATE_NETWORKS=false`): solo los orígenes de `CORS_ALLOWED_ORIGINS`. Una dedicada en LAN que entra por IP privada cambiante puede poner el flag a `true`; sin variable (desarrollo) se admiten `localhost` y las IP privadas.
+- Configuración ya por entorno: BD, JWT, CORS, dominio, modo de TLS (`TALLER_TLS_MODE`, T-0021) y sesión (`SESSION_*`, T-0064: duraciones, `SESSION_COOKIE_SECURE=auto|true|false` y `SESSION_COOKIE_PATH`, sin `Domain` en la cookie; ver `deployment-vps.md` §3 y ADR 0010). CORS es estricto en los compose de producción e instancia (`CORS_ALLOW_PRIVATE_NETWORKS=false`): solo los orígenes de `CORS_ALLOWED_ORIGINS`. Una dedicada en LAN que entra por IP privada cambiante puede poner el flag a `true`; sin variable (desarrollo) se admiten `localhost` y las IP privadas.
 - No existen todavía `DEPLOYMENT_MODE`, la plataforma, la desactivación del autorregistro (T-0001) ni un instalador para instancias dedicadas.
 
 ## Registro de instancias (T-0012)

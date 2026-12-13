@@ -3,7 +3,7 @@ id: E-07
 titulo: Errores vistos en producción (formularios, citas, sesión, asistente e ICS)
 fase: F4-lanzamiento
 features: [F-APPT, F-AUTH, F-VOICE, F-CAL, F-CFG]
-estado: en-curso
+estado: hecho
 creado: 2026-12-12
 ---
 
@@ -47,14 +47,14 @@ Corregir lo que el usuario encontró usando la app en el taller real: formulario
 | 6 | T-0059 · Formularios lote 1: taller diario | 20 formularios migrados al patrón y `@MaxLength` en 16 DTO | T-0058 | hecho |
 | 7 | T-0060 · Formularios lote 2: compras, inventario y plantillas | 23 formularios migrados, ajuste de stock unificado y `@MaxLength` en 38 DTO | T-0058, T-0059 | hecho |
 | 8 | T-0061 · Formularios lote 3: ajustes, usuarios, integraciones y resto | Migrados; ningún `<form>` fuera del patrón (salvo excepciones documentadas) y límites en los DTO que faltan | T-0058, T-0059, T-0060 | hecho |
-| 9 | T-0064 · Sesión larga con renovación automática y «Recordarme» | Refresh rotativo, duración según casilla y PWA, logout en servidor | T-0046, T-0056 | preparado |
+| 9 | T-0064 · Sesión larga con renovación automática y «Recordarme» | Refresh rotativo, duración según casilla y PWA, logout en servidor | T-0046, T-0056 | hecho |
 
 - `borrador` = depende del diseño de T-0058. Antes de lanzarla, se afina con `/nuevo-prompt T-NNNN`.
 - T-0064 va detrás de T-0046 (E-05, revocación por `tokenVersion`), que deja fuera expresamente el refresh y la duración.
 
 ## Preguntas abiertas de la épica
 
-- Las duraciones exactas de la sesión (D-360) se confirman en T-0064.
+- Resuelta en T-0064: duraciones de sesión confirmadas (D-360, tope absoluto 365 d).
 - T-0058 decide si el pipe con mensajes estructurados se aplica por controller o ya como pipe global (coordinar con T-0047).
 
 ## Formularios por migrar (inventario T-0058)

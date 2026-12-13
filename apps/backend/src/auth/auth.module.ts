@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
@@ -6,6 +6,17 @@ import { AuthController } from './auth.controller';
 import { UsersModule } from '../users/users.module';
 import { TenantsModule } from '../tenants/tenants.module';
 import { JwtStrategy } from './jwt.strategy';
+import { AuthSessionsService } from './auth-sessions.service';
+import { AuthSessionsCleanupService } from './auth-sessions-cleanup.service';
+import {
+  SessionRateLimiter,
+  SessionRequestGuard,
+} from './session-request.guard';
+import {
+  SESSION_CONFIG,
+  loadSessionConfig,
+  logSessionConfig,
+} from './session-config';
 
 @Module({
   imports: [
@@ -15,11 +26,32 @@ import { JwtStrategy } from './jwt.strategy';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         secret: configService.get('JWT_SECRET'),
-        signOptions: { expiresIn: configService.get('JWT_EXPIRES_IN') ?? '1d' },
+        signOptions: {
+          expiresIn: configService.get('JWT_EXPIRES_IN') ?? '15m',
+        },
       }),
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    AuthSessionsService,
+    AuthSessionsCleanupService,
+    SessionRateLimiter,
+    SessionRequestGuard,
+    {
+      // Valida las duraciones y la cookie al arrancar: un valor mal escrito impide levantar la app.
+      provide: SESSION_CONFIG,
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const config = loadSessionConfig((key) =>
+          configService.get<string>(key),
+        );
+        logSessionConfig(config, new Logger('Auth'));
+        return config;
+      },
+    },
+  ],
 })
 export class AuthModule {}

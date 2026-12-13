@@ -20,6 +20,7 @@ function setup() {
 }
 
 beforeEach(() => {
+  vi.unstubAllGlobals()
   login.mockReset()
   localStorage.clear()
   sessionStorage.clear()
@@ -68,7 +69,7 @@ describe('LoginForm (piloto T-0058)', () => {
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('No hemos podido iniciar sesión. Revisa tus datos e inténtalo de nuevo.')
-    expect(login).toHaveBeenCalledWith({ email: 'a@b.es', password: 'secreta' })
+    expect(login).toHaveBeenCalledWith({ email: 'a@b.es', password: 'secreta', rememberMe: false, isApp: false })
     expect(screen.queryByText(/sesión ha caducado/)).toBeNull()
     expect(email).not.toHaveAttribute('aria-invalid')
   })
@@ -79,12 +80,40 @@ describe('LoginForm (piloto T-0058)', () => {
     await user.type(email, '  a@b.es  ')
     await user.type(password, 'x')
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
-    await waitFor(() => expect(login).toHaveBeenCalledWith({ email: 'a@b.es', password: 'x' }))
+    await waitFor(() => expect(login).toHaveBeenCalledWith({ email: 'a@b.es', password: 'x', rememberMe: false, isApp: false }))
   })
 
   it('límites en los campos: email 254 y contraseña 128', () => {
     const { email, password } = setup()
     expect(email).toHaveAttribute('maxLength', '254')
     expect(password).toHaveAttribute('maxLength', '128')
+  })
+
+  it('«Recordarme» viene desmarcada en el navegador y se envía marcada si el usuario la marca', async () => {
+    login.mockResolvedValue(undefined)
+    const { user, email, password } = setup()
+    const checkbox = screen.getByRole('checkbox', { name: /Recordarme/ })
+    expect(checkbox).not.toBeChecked()
+    await user.type(email, 'a@b.es')
+    await user.type(password, 'x')
+    await user.click(checkbox)
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    await waitFor(() =>
+      expect(login).toHaveBeenCalledWith({ email: 'a@b.es', password: 'x', rememberMe: true, isApp: false }),
+    )
+  })
+
+  it('en modo app (PWA instalada) viene marcada y envía isApp', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(display-mode: standalone)' }))
+    login.mockResolvedValue(undefined)
+    const { user, email, password } = setup()
+    expect(screen.getByRole('checkbox', { name: /Recordarme/ })).toBeChecked()
+    await user.type(email, 'a@b.es')
+    await user.type(password, 'x')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    await waitFor(() =>
+      expect(login).toHaveBeenCalledWith({ email: 'a@b.es', password: 'x', rememberMe: true, isApp: true }),
+    )
+    vi.unstubAllGlobals()
   })
 })

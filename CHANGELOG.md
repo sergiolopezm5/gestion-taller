@@ -9,10 +9,12 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+
 ### Novedades
 - 2026-12-12 · T-0055 · F-SRV · Nueva pestaña «Trabajos» en la OT: los fichajes, las inspecciones y el material van primero. Con un solo servicio la tarjeta no se pliega y el título es opcional; con varios servicios hay además líneas generales de la OT, se pueden mover entre servicios y reordenar desde el menú. Las líneas sin precio, tiempo o cantidad se marcan en amarillo y los totales de la OT salen arriba. Se quitan las pestañas M.O. y Materiales.
 
 ### Mejoras
+- 2026-12-13 · T-0064 · F-AUTH · La sesión dura más, sobre todo en la app instalada: con "Recordarme" no tendrás que volver a entrar mientras la uses.
 - 2026-12-12 · T-0061 · F-CFG · Ajustes del taller, usuarios, integraciones, pantallas TV y elevadores marcan el error en el campo, enseñan los caracteres que quedan y te llevan al primer error al guardar. Todos los formularios de la app siguen ya el mismo comportamiento.
 - 2026-12-12 · T-0060 · F-PROC · Los formularios de compras, facturas de proveedor, inventario, materiales, proveedores y plantillas marcan el error en el campo, enseñan los caracteres que quedan y te llevan al primer error al guardar.
 - 2026-12-12 · T-0059 · F-CFG · Los formularios de órdenes, vehículos, agenda y fichajes marcan el error en el campo, enseñan los caracteres que quedan y te llevan al primer error al guardar.
@@ -36,6 +38,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-10 · T-0049 · F-WO · Móvil: la barra superior y la inferior ya no desaparecen ni dejan huecos al escribir o desplazarse, el final de las pantallas ya no queda tapado y los formularios en panel se quedan pegados al teclado.
 
 ### Seguridad
+- 2026-12-13 · T-0064 · F-AUTH · Sesión con renovación automática en cookie httpOnly, con detección de reutilización y cierre de sesión en el servidor; el token de acceso dura 15 min y vive en memoria. Tras actualizar, cada dispositivo vuelve a iniciar sesión una vez.
 - 2026-12-13 · T-0046 · F-AUTH · Al quitar o cambiar el acceso de un usuario, el cambio se aplica al momento en todos sus dispositivos.
 
 ### Interno

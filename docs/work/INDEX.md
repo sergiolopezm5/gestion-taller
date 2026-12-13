@@ -8,7 +8,7 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
-| E-07 | 2026-12-12 | F4 | Errores vistos en producción (sesión caducada, citas sin hora y límites, base de formularios RHF + zod, asistente, ICS, sesión larga) | T-0056 a T-0064 | en-curso | `F4-lanzamiento/E-07-errores-produccion/` |
+| E-07 | 2026-12-12 | F4 | Errores vistos en producción (sesión caducada, citas sin hora y límites, base de formularios RHF + zod, asistente, ICS, sesión larga) | T-0056 a T-0064 | hecho | `F4-lanzamiento/E-07-errores-produccion/` |
 | E-06 | 2026-12-10 | F2 | Detalle de OT usable en móvil y escritorio (shell fijo, modales seguros, OT facturada bloqueada, cabecera compacta, trabajo simplificado) | T-0049 a T-0055 | hecho | `F2-ui/E-06-detalle-ot/` |
 | E-05 | 2026-12-06 | F4 | Gate de release en verde y riesgos abiertos de la app del taller (deuda de v0.5.0) | T-0040 a T-0048 | en-curso | `F4-lanzamiento/E-05-deuda-v0-5-0/` |
 | E-04 | 2026-12-05 | F5 | App instalable (PWA) por taller | T-0034 a T-0039 | hecho | `F5-features/E-04-pwa-por-taller/` |
@@ -22,7 +22,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
-| T-0064 | 2026-12-12 | F4 | E-07 | security | P1 | Sesión larga con renovación automática y «Recordarme» | preparado | `F4-lanzamiento/E-07-errores-produccion/T-0064-sesion-larga-recordarme/` |
+| T-0064 | 2026-12-12 | F4 | E-07 | security | P1 | Sesión larga con renovación automática y «Recordarme» | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0064-sesion-larga-recordarme/` |
 | T-0063 | 2026-12-12 | F4 | E-07 | feature | P2 | ICS: elegir con casillas qué se importa y duplicados robustos | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0063-ics-seleccion-duplicados/` |
 | T-0062 | 2026-12-12 | F4 | E-07 | bug | P1 | Asistente: separar varios trabajos y no inventar cliente con «no tengo cliente» | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0062-asistente-trabajos-sin-cliente/` |
 | T-0061 | 2026-12-12 | F4 | E-07 | refactor | P2 | Formularios lote 3: ajustes, usuarios, integraciones y resto (cierre de la migración) | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0061-formularios-lote-3/` |

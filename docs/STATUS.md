@@ -6,7 +6,7 @@
 
 ## En curso
 - Épica E-05 (deuda de v0.5.0) en curso: T-0040, T-0041 y T-0046 **hechas** (D-389 a D-394; lint y tests del backend en verde; SEC-05 cerrado). Siguiente: T-0042 (P0, SEC-02).
-- Épica E-07 (errores de producción) en curso: T-0056 a T-0063 hechas (T-0061 cierra la migración de formularios). Pendiente T-0064 (sesión larga), ya desbloqueada por T-0046. Decisiones: T-0058 en D-373 a D-377; T-0059 en D-378 a D-381; T-0060 en D-382 a D-384; T-0061 en D-385 a D-388
+- Épica E-07 (errores de producción) **hecha** (T-0056 a T-0064; D-358 a D-399; ADR 0009 y 0010). Pendiente del usuario: prueba manual de T-0060 y T-0061, commit y merge de T-0061; T-0062 sin prueba con IA real; T-0063 sin prueba manual; T-0064 en dispositivos reales tras desplegar (TLS, SEC-48)
 - Épica E-02 (asistente de voz) **hecha** (D-090; T-0017 a T-0025 y T-0020, D-092 a D-183). Pendiente del usuario: prueba con IA real y en móvil (guion F en `work/F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/log.md`), que exige HTTPS en el VPS (`deployment-vps.md` §10).
 - Épica E-03 (citas de día sin hora) **hecha** (D-199 a D-215; T-0030 backend y ADR 0007, T-0031 frontend, T-0032 asistente). Pendiente del usuario: recorrido manual de T-0031 y T-0032 en Docker local y prueba de voz con IA real. Commits y merge de T-0032 en su rama, a cargo del usuario.
 - T-0027 (F-VOICE, datos extraídos) **hecha**: a (D-225 a D-230) y b (D-231 a D-236), en `feat/T-0027b-asistente-badges-editables`, sin commit ni merge (usuario).
@@ -16,12 +16,12 @@
 ## Siguiente (por orden)
 
 00. Usuario: empujar `main`, `dev` y el tag `v0.5.0`, lanzar `release.yml` y desplegar (con backup). Después, E-05: T-0042 (P0 SEC-02, aceptado solo para v0.5.0, D-309)
-0. E-07: T-0061 hecha. Siguiente: T-0064 (sesión larga, desbloqueada por T-0046). Pendiente del usuario: prueba manual de T-0060 y T-0061 en navegador y a ancho móvil; commit y merge de T-0061 en su rama; T-0062 sin prueba con IA real; T-0063 sin prueba manual
+0. Siguiente recomendada: T-0042 (E-05, P0, SEC-02). Completa el límite de refresh y logout de D-398. Pendiente del usuario: avisar en la release que cada dispositivo vuelve a entrar una vez (T-0064)
 0a. E-06 (detalle de OT, F2-ui) **hecha** con T-0055 (vista «Trabajos», totales y «General de la OT»; D-346 a D-356; T-0049 a T-0055). Pendiente del usuario: probar en iPhone el teclado del EntityPicker y el arrastre del diálogo de reordenar. Commit y merge de T-0055 pendientes. Preguntas abiertas: ninguna. Riesgos en `work/F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/log.md`
 0. Usuario: desplegar v0.4.1 y probar en iPhone (Chrome) el aviso y el panel (pendiente de T-0028)
 0b. T-0029 en `dev` (publicar con la próxima versión). Riesgo: marca fuera de `CAR_BRANDS` (p. ej. Lancia) se pierde sin aviso (`estimations/lib/job-text.ts`)
 0c. Usuario: recorrido manual de E-03 en Docker local (calendario, jornada, TV y asistente con voz)
-1. Usuario: activar TLS en el VPS (`deployment-vps.md` §10, staging y redirect off primero) y probar el asistente en móvil y con IA real (guion F de T-0020). E-02 cerrada en código
+1. Usuario: activar TLS en el VPS (SEC-48: con TLS off la cookie de sesión viaja en claro) (`deployment-vps.md` §10, staging y redirect off primero) y probar el asistente en móvil y con IA real (guion F de T-0020). E-02 cerrada en código
 2a. Después, E-01: T-0014 (borrador, afinar con `/nuevo-prompt T-0014`), T-0015 (catálogo, dependencias hechas) y T-0008a (agente). T-0008 a T-0010 en borrador hasta su turno. T-0016 antes de pasar el VPS a imágenes
 2b. Pendientes de T-0013 (menores, `work/F4-lanzamiento/E-01-plataforma/T-0013-panel-contrato-v1/log.md`): tests del badge de `/instancias`, cancelar TOTP en rotar/revocar, errores de asignar/resolver
 2c. Bug fuera de E-02 (P2, borrador): T-0026, RECEPTIONIST y ADMINISTRATION no leen clientes ni vehículos (`/nuevo-prompt T-0026`).
@@ -47,7 +47,7 @@
 
 | Área | Estado |
 |---|---|
-| Seguridad | 1 P0 (SEC-02); P1 abiertos: SEC-03, SEC-04, SEC-06 (parcial), SEC-07. SEC-05 **cerrado** en T-0046 (D-394). SEC-09 P2 abierta; SEC-15…21 de diseño sin implementar salvo SEC-20; SEC-45 (Node 20, P2) abierta; E-02 y E-04 cerradas (`architecture/security.md`) |
+| Seguridad | 1 P0 (SEC-02); P1 abiertos: SEC-03, SEC-04, SEC-06 (parcial), SEC-07. SEC-05 **cerrado** en T-0046 (D-394). SEC-48 (P2, TLS) y SEC-49/50 (P3) abiertos por T-0064. SEC-09 P2 abierta; SEC-15…21 de diseño sin implementar salvo SEC-20; SEC-45 (Node 20, P2) abierta; E-02 y E-04 cerradas (`architecture/security.md`) |
 | Lint | Back 0 errores y front 0 (T-0040); `pnpm lint` solo comprueba, `pnpm lint:fix` arregla (D-389) |
 | Tests back | T-0046: 166 suites / 3807 ✅ (lint, build ✅); T-0041: suite en verde y estable (D-392, D-393) |
 | Tests front | Vitest 1135 (T-0061, 134 ficheros, +113 con 16 ficheros nuevos; lint con 1 error previo de signature-pad); Vitest 1020 (T-0060, 118 ficheros); Vitest 813 (T-0059, +131: 15 tests nuevos y 5 ampliados de formularios); Vitest 682 (T-0058, +81: focus-first-error, zod-es, server-errors, formularios piloto); Vitest 601 (T-0063, +8: primer test de calendarIntegrations; node:test 7 ✅); Vitest 593 (T-0057, +9: visitas, título, char-count, time-input); Vitest 584 (T-0056, +25: jwt, http-client, auth-store); Vitest 566 (T-0055, +107: work-tab, part-editor, entity-picker); Vitest 459 (T-0054, +15); Vitest 444 (T-0053, +48); Vitest 396 (T-0052, +23); Vitest 373 (T-0051, +6) y node:test 7 (T-0050, jsdom por fichero: `responsive-modal`, `adaptive-drawer`); Vitest 310 (T-0039); Vitest 211 (T-0036); Vitest 143 (T-0035, `app-branding`; T-0027b y T-0033); platform-web: 113 (T-0006); `server.cjs` node:test 3 (T-0011) |
@@ -55,6 +55,6 @@
 | Deuda UI | 298 colores de paleta en features (T-0055; 326 en T-0053), 31 tablas nativas, 7 ficheros >600 líneas (`architecture/design-system.md`) |
 | Flags API | 25 (`_generated/api-endpoints.md`) |
 ## Últimas entregas
+- 2026-12-13 (security, F-AUTH/E-07) · T-0064 · Sesión larga: refresh rotativo en cookie httpOnly con detección de reutilización, token de acceso de 15 min en memoria, «Recordarme» (30 d; 90 d en la PWA; tope 365 d), logout en el servidor y CSRF en refresh y logout. Tras desplegar, cada dispositivo vuelve a entrar una vez. D-359, D-360 y D-395 a D-399; ADR 0010. Log en `work/F4-lanzamiento/E-07-errores-produccion/T-0064-sesion-larga-recordarme/log.md`
 - 2026-12-13 (security, F-AUTH/E-05) · T-0046 · JWT revalidado contra la BD en cada petición (`User.tokenVersion` en el token como `ver`); cambiar el rol cierra las sesiones de ese usuario; SEC-05 cerrado. Coste ~0,3 ms por petición (D-394). Revisión de security APTO. Log en `work/F4-lanzamiento/E-05-deuda-v0-5-0/T-0046-revalidar-jwt/log.md`
-- 2026-12-13 (fix, F-SAAS/E-05) · T-0041 · Suite del backend en verde y estable: specs HTTP con `listen` en loopback (D-392), stub de `ConfigService` en los tests con `JwtStrategy` (D-393), fecha fija en capacidad y tests de aislamiento de clientes y vehículos (SEC-12 parcial). Log en `work/F4-lanzamiento/E-05-deuda-v0-5-0/T-0041-tests-backend-en-verde/log.md`
 

@@ -1,22 +1,25 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
 import { TenantsService } from '../tenants/tenants.service';
+import { AuthSessionsService } from './auth-sessions.service';
 
 describe('AuthService', () => {
   let service: AuthService;
   let usersService: { findByEmail: jest.Mock };
   let tenantsService: { createTenantWithOwner: jest.Mock };
   let jwtService: { sign: jest.Mock };
+  let sessions: { issue: jest.Mock; rotate: jest.Mock };
 
   beforeEach(async () => {
     usersService = { findByEmail: jest.fn() };
     tenantsService = { createTenantWithOwner: jest.fn() };
     jwtService = { sign: jest.fn().mockReturnValue('signed') };
+    sessions = { issue: jest.fn(), rotate: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -24,6 +27,7 @@ describe('AuthService', () => {
         { provide: UsersService, useValue: usersService },
         { provide: TenantsService, useValue: tenantsService },
         { provide: JwtService, useValue: jwtService },
+        { provide: AuthSessionsService, useValue: sessions },
       ],
     }).compile();
 
@@ -82,14 +86,54 @@ describe('AuthService', () => {
       password: await bcrypt.hash('secreta', 4),
     });
 
-    await expect(service.login('a@a.com', 'secreta')).resolves.toEqual({
+    sessions.issue.mockResolvedValue({ refreshToken: 'r' });
+
+    await expect(
+      service.login('a@a.com', 'secreta', { rememberMe: true, isApp: false }),
+    ).resolves.toEqual({
       access_token: 'signed',
+      session: { refreshToken: 'r' },
     });
+    expect(sessions.issue).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'user-1', tokenVersion: 4 }),
+      { rememberMe: true, isApp: false },
+    );
     expect(jwtService.sign).toHaveBeenCalledWith({
       sub: 'user-1',
       tenantId: 'tenant-1',
       role: Role.ADMIN,
       ver: 4,
+    });
+  });
+
+  it('login con credenciales malas no abre sesión', async () => {
+    usersService.findByEmail.mockResolvedValue({
+      id: 'user-1',
+      password: await bcrypt.hash('otra', 4),
+    });
+    await expect(service.login('a@a.com', 'secreta')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(sessions.issue).not.toHaveBeenCalled();
+  });
+
+  it('refresh firma con los datos actuales del usuario que devuelve la rotación', async () => {
+    sessions.rotate.mockResolvedValue({
+      refreshToken: 'nuevo',
+      expiresAt: new Date(),
+      user: { id: 'u', tenantId: 't', role: Role.MECHANIC, tokenVersion: 2 },
+    });
+    const out = await service.refresh('viejo', { userAgent: 'ua' });
+    expect(sessions.rotate).toHaveBeenCalledWith('viejo', { userAgent: 'ua' });
+    expect(jwtService.sign).toHaveBeenCalledWith({
+      sub: 'u',
+      tenantId: 't',
+      role: Role.MECHANIC,
+      ver: 2,
+    });
+    expect(out).toEqual({
+      access_token: 'signed',
+      session: expect.objectContaining({ refreshToken: 'nuevo' }),
     });
   });
 });

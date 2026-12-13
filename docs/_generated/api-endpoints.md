@@ -1,17 +1,19 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/src/**/*.controller.ts. NO EDITAR A MANO. -->
 # API · índice de endpoints
 
-Total: 293 endpoints en 46 controladores. Sin prefijo global (en producción el proxy añade `/api`).
+Total: 295 endpoints en 46 controladores. Sin prefijo global (en producción el proxy añade `/api`).
 
 Formato: `MÉTODO ruta roles handler body:Dto ⚠flags :línea`. Roles: SA=SUPERADMIN (implica A), A=ADMIN, AD=ADMINISTRATION, R=RECEPTIONIST, M=MECHANIC, *=cualquier usuario autenticado.
 Flags: `PÚBLICO` sin JwtAuthGuard · `sin-Tenant` sin TenantGuard · `cualquier-rol` sin @Roles efectivo · `body-sin-validar` @Body sin ValidationPipe (no hay pipe global).
 Detalle de contratos (payloads/respuestas): `apps/backend/API_REFERENCE.md` (manual, puede ir por detrás) y los DTO en `src/<módulo>/dto/`.
 
-### Resumen de flags (27)
+### Resumen de flags (29)
 
 - GET / → PÚBLICO
 - POST /auth/register → PÚBLICO
 - POST /auth/login → PÚBLICO
+- POST /auth/refresh → PÚBLICO
+- POST /auth/logout → PÚBLICO
 - GET /dashboard/config → cualquier-rol
 - PUT /dashboard/config → cualquier-rol
 - POST /dashboard/config/reset → cualquier-rol
@@ -85,8 +87,10 @@ POST   /assistant/drafts/:id/discard                      M,R,AD,A   discard  :2
 
 ## /auth  ·  src/auth/auth.controller.ts  ·  guards: —
 ```
-POST   /auth/register                                     *          register body:RegisterDto  ⚠ PÚBLICO  :14
-POST   /auth/login                                        *          login body:LoginDto  ⚠ PÚBLICO  :25
+POST   /auth/register                                     *          register body:RegisterDto  ⚠ PÚBLICO  :38
+POST   /auth/login                                        *          login body:LoginDto  ⚠ PÚBLICO  :49
+POST   /auth/refresh                                      *          refresh  ⚠ PÚBLICO  :65
+POST   /auth/logout                                       *          logout  ⚠ PÚBLICO  :87
 ```
 
 ## /calendar-integrations  ·  src/calendar-integrations/calendar-integrations.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A

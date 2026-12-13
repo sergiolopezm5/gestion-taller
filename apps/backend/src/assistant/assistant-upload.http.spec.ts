@@ -57,7 +57,7 @@ describe('POST /assistant/drafts (multipart real)', () => {
       .useValue({ canActivate: () => true })
       .compile();
     app = module.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
   });
   afterAll(() => app.close());
   beforeEach(() => {

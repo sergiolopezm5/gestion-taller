@@ -27,7 +27,7 @@ describe('/admin eliminado (AppModule completo, Prisma mockeado)', () => {
       .useValue(prismaMock)
       .compile();
     app = moduleRef.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
     token = moduleRef.get(JwtService).sign({
       sub: 'u1',
       tenantId: 'tenant-a',

@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { Test } from '@nestjs/testing';
@@ -9,6 +8,10 @@ import { MaintenanceController } from '../maintenance/maintenance.controller';
 import { MaintenanceService } from '../maintenance/maintenance.service';
 import { ProcurementForceDeleteService } from '../maintenance/procurement-force-delete.service';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  jwtTestConfigProvider,
+  withForeignEnvJwtSecret,
+} from '../testing/jwt-test-config';
 import { UsersController } from '../users/users.controller';
 import { UsersService } from '../users/users.service';
 
@@ -100,17 +103,19 @@ describe('Aislamiento entre talleres (guards reales, Prisma mockeado)', () => {
   let prisma: ReturnType<typeof buildPrisma>['prisma'];
   let writes: ReturnType<typeof buildPrisma>['writes'];
   const procurement = { forceDelete: jest.fn() };
+  // T-0041: con el JWT_SECRET del entorno (p. ej. el .env que carga Prisma)
+  // distinto del del test, todo daba 401. El test no debe depender del entorno.
+  let restoreEnv: () => void;
+  beforeAll(() => {
+    restoreEnv = withForeignEnvJwtSecret();
+  });
+  afterAll(() => restoreEnv());
 
   beforeEach(async () => {
     ({ prisma, writes } = buildPrisma());
     procurement.forceDelete.mockReset();
     const moduleRef = await Test.createTestingModule({
       imports: [
-        ConfigModule.forRoot({
-          ignoreEnvFile: true,
-          isGlobal: true,
-          load: [() => ({ JWT_SECRET: SECRET })],
-        }),
         PassportModule,
         JwtModule.register({
           secret: SECRET,
@@ -119,6 +124,7 @@ describe('Aislamiento entre talleres (guards reales, Prisma mockeado)', () => {
       ],
       controllers: [UsersController, MaintenanceController],
       providers: [
+        jwtTestConfigProvider(SECRET),
         JwtStrategy,
         UsersService,
         MaintenanceService,
@@ -127,7 +133,7 @@ describe('Aislamiento entre talleres (guards reales, Prisma mockeado)', () => {
       ],
     }).compile();
     app = moduleRef.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1'); // loopback: ver src/testing/listen-on-loopback.ts
     jwt = moduleRef.get(JwtService);
   });
 

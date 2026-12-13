@@ -45,7 +45,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0044 | 2026-12-06 | F4 | E-05 | security | P3 | Arreglos P3 de la revisión de seguridad de v0.5.0 | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0044-p3-revision-v0-5-0/` |
 | T-0043 | 2026-12-06 | F4 | E-05 | chore | P2 | Node LTS en todas las imágenes y dependencias al día (SEC-45) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0043-node-lts-dependencias/` |
 | T-0042 | 2026-12-06 | F4 | E-05 | security | P0 | Límite de intentos en el login de la app del taller (SEC-02, SEC-14) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0042-limite-intentos-login/` |
-| T-0041 | 2026-12-06 | F4 | E-05 | bug | P1 | Tests del backend en verde (aislamiento, fecha fija, plantillas y push-http intermitente) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0041-tests-backend-en-verde/` |
+| T-0041 | 2026-12-06 | F4 | E-05 | bug | P1 | Tests del backend en verde (aislamiento, fecha fija, plantillas y push-http intermitente) | hecho | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0041-tests-backend-en-verde/` |
 | T-0040 | 2026-12-06 | F4 | E-05 | chore | P1 | Lint de backend y frontend en verde y herramientas de release | hecho | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0040-lint-en-verde/` |
 | T-0039 | 2026-12-05 | F5 | E-04 | security | P2 | Seguridad, regresión y prueba de la PWA en Android, iPhone y dedicada en LAN | hecho | `F5-features/E-04-pwa-por-taller/T-0039-seguridad-dispositivos-pwa/` |
 | T-0038 | 2026-12-05 | F5 | E-04 | feature | P2 | Push: frontend (activar, preferencias, clic → pantalla) | hecho | `F5-features/E-04-pwa-por-taller/T-0038-push-frontend/` |

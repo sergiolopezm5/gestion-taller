@@ -219,6 +219,16 @@ describe('CapacityService', () => {
   });
 
   describe('getDayPlan', () => {
+    // getDayPlan lee el reloj (hoy/pasado). Sin fijarlo, DATE caducó el
+    // 23-nov-2026 y dejó de ofrecer huecos (T-0041): «hoy» es el viernes antes.
+    beforeEach(() =>
+      jest.useFakeTimers({
+        now: local('08:00', '2026-11-20'),
+        doNotFake: ['nextTick', 'setImmediate'],
+      }),
+    );
+    afterEach(() => jest.useRealTimers());
+
     const booked = [
       slotRow({
         id: 'a',

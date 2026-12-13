@@ -132,9 +132,11 @@ export function containedIn(interval: Interval, list: Interval[]): boolean {
  */
 export function outsideParts(clock: Interval, working: Interval[]): Interval[] {
   const covered = intersect([clock], working);
-  if (covered.length === 0) return clock.end > clock.start ? [{ ...clock }] : [];
+  if (covered.length === 0)
+    return clock.end > clock.start ? [{ ...clock }] : [];
   const out: Interval[] = [];
-  if (covered[0].start > clock.start) out.push({ start: clock.start, end: covered[0].start });
+  if (covered[0].start > clock.start)
+    out.push({ start: clock.start, end: covered[0].start });
   const last = covered[covered.length - 1];
   if (last.end < clock.end) out.push({ start: last.end, end: clock.end });
   return out;
@@ -165,7 +167,10 @@ function countCovering(list: Interval[], t: number) {
  * cambio de horario o de demanda) y calcula en cada uno qué recursos trabajan,
  * cuáles están libres y cuánta demanda flotante hay. Nada se descarta.
  */
-export function occupancyProfile(set: ResourceSet, range?: Interval): ProfileStep[] {
+export function occupancyProfile(
+  set: ResourceSet,
+  range?: Interval,
+): ProfileStep[] {
   const points = new Set<number>();
   const add = (i: Interval) => {
     points.add(i.start);
@@ -225,7 +230,10 @@ function sameStep(a: ProfileStep, b: ProfileStep) {
  * Tiempo libre: tramos donde queda al menos un recurso libre. Con `laneId`
  * (recursos no intercambiables), además ese recurso concreto debe estar libre.
  */
-export function freeIntervals(steps: ProfileStep[], laneId?: string | null): Interval[] {
+export function freeIntervals(
+  steps: ProfileStep[],
+  laneId?: string | null,
+): Interval[] {
   return normalize(
     steps
       .filter((s) => s.free >= 1 && (!laneId || s.freeLaneIds.includes(laneId)))
@@ -244,7 +252,13 @@ export function overbookedRanges(steps: ProfileStep[]): OverbookedRange[] {
     const capacity = s.working;
     const demand = capacity - s.free + s.doubleBookedLaneIds.length;
     const last = out[out.length - 1];
-    if (last && last.end === s.start && last.demand === demand && last.capacity === capacity) last.end = s.end;
+    if (
+      last &&
+      last.end === s.start &&
+      last.demand === demand &&
+      last.capacity === capacity
+    )
+      last.end = s.end;
     else out.push({ start: s.start, end: s.end, demand, capacity });
   }
   return out;
@@ -253,7 +267,9 @@ export function overbookedRanges(steps: ProfileStep[]): OverbookedRange[] {
 /** Minutos de exceso (cada recurso de más cuenta su duración). */
 export function overbookedMs(steps: ProfileStep[]): number {
   return steps.reduce(
-    (sum, s) => sum + (s.end - s.start) * (Math.max(0, -s.free) + s.doubleBookedLaneIds.length),
+    (sum, s) =>
+      sum +
+      (s.end - s.start) * (Math.max(0, -s.free) + s.doubleBookedLaneIds.length),
     0,
   );
 }
@@ -300,7 +316,9 @@ export function placeJob(
   const span = working.find((s) => s.start <= start && start < s.end);
   if (!span) return null;
   if (policy === 'MOVE_TO_NEXT_SPAN' && durationMs <= longestSpanMs(working)) {
-    return start + durationMs <= span.end ? [{ start, end: start + durationMs }] : null;
+    return start + durationMs <= span.end
+      ? [{ start, end: start + durationMs }]
+      : null;
   }
   return walkWorkingTime(working, start, durationMs);
 }
@@ -328,16 +346,26 @@ export type FindFitsInput = {
 
 export function findFits(input: FindFitsInput): FitCandidate[] {
   const profile = input.primaryProfile ?? occupancyProfile(input.primary);
-  const baysProfile = input.bays ? (input.baysProfile ?? occupancyProfile(input.bays)) : null;
+  const baysProfile = input.bays
+    ? (input.baysProfile ?? occupancyProfile(input.bays))
+    : null;
   const pooled = input.primary.pooled;
   const lanes = pooled
     ? input.primary.lanes.slice(0, 1)
-    : input.primary.lanes.filter((lane) => !input.laneIds || input.laneIds.includes(lane.id));
+    : input.primary.lanes.filter(
+        (lane) => !input.laneIds || input.laneIds.includes(lane.id),
+      );
   const laneLoad = new Map(
-    input.primary.lanes.map((lane) => [lane.id, totalMs(input.primary.explicit.get(lane.id) ?? [])]),
+    input.primary.lanes.map((lane) => [
+      lane.id,
+      totalMs(input.primary.explicit.get(lane.id) ?? []),
+    ]),
   );
   const bayFree = new Map(
-    (input.bays?.lanes ?? []).map((bay) => [bay.id, freeIntervals(baysProfile ?? [], bay.id)]),
+    (input.bays?.lanes ?? []).map((bay) => [
+      bay.id,
+      freeIntervals(baysProfile ?? [], bay.id),
+    ]),
   );
   const aggregateFree = freeIntervals(profile);
 
@@ -345,16 +373,28 @@ export function findFits(input: FindFitsInput): FitCandidate[] {
   for (const lane of lanes) {
     const laneFree = freeIntervals(profile, pooled ? null : lane.id);
     for (const span of lane.working) {
-      let t = Math.max(span.start, roundUp(input.earliest, input.stepMs, span.start));
+      let t = Math.max(
+        span.start,
+        roundUp(input.earliest, input.stepMs, span.start),
+      );
       for (; t < span.end; t += input.stepMs) {
-        if (input.window && (t < input.window.start || t >= input.window.end)) continue;
-        const segments = placeJob(lane.working, t, input.durationMs, input.breakPolicy);
+        if (input.window && (t < input.window.start || t >= input.window.end))
+          continue;
+        const segments = placeJob(
+          lane.working,
+          t,
+          input.durationMs,
+          input.breakPolicy,
+        );
         if (!segments) break; // a partir de aquí tampoco cabe
-        if (!segments.every((segment) => containedIn(segment, laneFree))) continue;
+        if (!segments.every((segment) => containedIn(segment, laneFree)))
+          continue;
         let bayId: string | null = null;
         if (input.bays) {
           const bay = input.bays.lanes.find((b) =>
-            segments.every((segment) => containedIn(segment, bayFree.get(b.id) ?? [])),
+            segments.every((segment) =>
+              containedIn(segment, bayFree.get(b.id) ?? []),
+            ),
           );
           if (!bay) continue;
           bayId = bay.id;
@@ -387,7 +427,10 @@ export function findFits(input: FindFitsInput): FitCandidate[] {
   const seen = new Set<string>();
   const out: FitCandidate[] = [];
   for (const candidate of results) {
-    const key = distinct === 'start' ? String(candidate.start) : `${candidate.gapStart ?? candidate.start}`;
+    const key =
+      distinct === 'start'
+        ? String(candidate.start)
+        : `${candidate.gapStart ?? candidate.start}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(candidate);
@@ -407,7 +450,9 @@ export function colorPoolDemand(lanes: Lane[], demand: Interval[]) {
     const free = lanes.find((lane) => !overlaps(interval, busy.get(lane.id)!));
     const lane =
       free ??
-      [...lanes].sort((a, b) => totalMs(busy.get(a.id)!) - totalMs(busy.get(b.id)!))[0];
+      [...lanes].sort(
+        (a, b) => totalMs(busy.get(a.id)!) - totalMs(busy.get(b.id)!),
+      )[0];
     if (lane) busy.get(lane.id)!.push(interval);
   }
   return busy;

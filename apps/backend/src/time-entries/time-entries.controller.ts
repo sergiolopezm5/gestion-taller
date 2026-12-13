@@ -103,12 +103,7 @@ export class TimeEntriesController {
     @Body(createValidationPipe())
     dto: StartOwnEntryDto,
   ) {
-    return this.service.startOwn(
-      tenantId,
-      user.userId,
-      dto,
-      user.role as Role,
-    );
+    return this.service.startOwn(tenantId, user.userId, dto, user.role as Role);
   }
 
   @Patch(':id/stop')

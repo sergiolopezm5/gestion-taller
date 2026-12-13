@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { createValidationPipe } from '../common/pipes/validation.pipe';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -6,7 +16,10 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
-import { CreateDisplayScreenDto, UpdateDisplayScreenDto } from './dto/display-screen.dto';
+import {
+  CreateDisplayScreenDto,
+  UpdateDisplayScreenDto,
+} from './dto/display-screen.dto';
 import { DisplayScreensService } from './display-screens.service';
 
 const pipe = createValidationPipe();
@@ -24,13 +37,20 @@ export class DisplayScreensController {
   }
 
   @Post()
-  create(@TenantId() tenantId: string, @Body(pipe) dto: CreateDisplayScreenDto) {
+  create(
+    @TenantId() tenantId: string,
+    @Body(pipe) dto: CreateDisplayScreenDto,
+  ) {
     return this.service.create(tenantId, dto.name ?? 'TV del taller');
   }
 
   /** Nombre, tema (oscuro o claro) y tamaño en pulgadas de una pantalla. */
   @Patch(':id')
-  update(@TenantId() tenantId: string, @Param('id') id: string, @Body(pipe) dto: UpdateDisplayScreenDto) {
+  update(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body(pipe) dto: UpdateDisplayScreenDto,
+  ) {
     return this.service.update(tenantId, id, dto);
   }
 

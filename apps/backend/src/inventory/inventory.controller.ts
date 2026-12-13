@@ -102,7 +102,10 @@ export class InventoryController {
 
   @Get('subcategories')
   @Roles('ADMIN', 'MECHANIC')
-  listSubcategories(@TenantId() tenantId: string, @Query('categoryId') categoryId?: string) {
+  listSubcategories(
+    @TenantId() tenantId: string,
+    @Query('categoryId') categoryId?: string,
+  ) {
     return this.inventoryService.listSubcategories(tenantId, categoryId);
   }
 
@@ -168,7 +171,10 @@ export class InventoryController {
 
   @Get('subcategories/:id/settings')
   @Roles('ADMIN', 'MECHANIC')
-  getSubcategorySettings(@TenantId() tenantId: string, @Param('id') id: string) {
+  getSubcategorySettings(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+  ) {
     return this.inventoryService.getSubcategorySettings(tenantId, id);
   }
 
@@ -206,12 +212,19 @@ export class InventoryController {
     @Param('id') materialId: string,
     @Query('supplierId') supplierId?: string,
   ) {
-    return this.inventoryService.getSuggestedSaleUnitPrice(tenantId, materialId, supplierId);
+    return this.inventoryService.getSuggestedSaleUnitPrice(
+      tenantId,
+      materialId,
+      supplierId,
+    );
   }
 
   @Get('items/:id/suppliers')
   @Roles('ADMIN', 'MECHANIC')
-  listSupplierProducts(@TenantId() tenantId: string, @Param('id') materialId: string) {
+  listSupplierProducts(
+    @TenantId() tenantId: string,
+    @Param('id') materialId: string,
+  ) {
     return this.inventoryService.listSupplierProducts(tenantId, materialId);
   }
 
@@ -229,7 +242,11 @@ export class InventoryController {
     @Body(createValidationPipe())
     dto: CreateSupplierProductDto,
   ) {
-    return this.inventoryService.createSupplierProduct(tenantId, materialId, dto);
+    return this.inventoryService.createSupplierProduct(
+      tenantId,
+      materialId,
+      dto,
+    );
   }
 
   @Patch('items/:id/suppliers/:supplierProductId')
@@ -256,6 +273,10 @@ export class InventoryController {
     @Param('id') materialId: string,
     @Param('supplierProductId') supplierProductId: string,
   ) {
-    return this.inventoryService.removeSupplierProduct(tenantId, materialId, supplierProductId);
+    return this.inventoryService.removeSupplierProduct(
+      tenantId,
+      materialId,
+      supplierProductId,
+    );
   }
 }

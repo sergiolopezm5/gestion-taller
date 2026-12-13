@@ -206,7 +206,8 @@ export class WorkOrderWorkflowService {
   }
 
   async getBoard(tenantId: string, query: ListWorkflowBoardQueryDto) {
-    const statusColumns = await this.statusService.ensureStatusColumns(tenantId);
+    const statusColumns =
+      await this.statusService.ensureStatusColumns(tenantId);
     const columns = await this.prisma.workOrderColumn.findMany({
       where: TenantPrisma.where(tenantId),
       orderBy: { position: 'asc' },
@@ -228,8 +229,11 @@ export class WorkOrderWorkflowService {
       where: { tenantId },
       select: { boardHideClosedAfterDays: true },
     });
-    const hideAfterDays = settings?.boardHideClosedAfterDays ?? DEFAULT_HIDE_CLOSED_AFTER_DAYS;
-    const closedSince = new Date(now.getTime() - hideAfterDays * 24 * 60 * 60 * 1000);
+    const hideAfterDays =
+      settings?.boardHideClosedAfterDays ?? DEFAULT_HIDE_CLOSED_AFTER_DAYS;
+    const closedSince = new Date(
+      now.getTime() - hideAfterDays * 24 * 60 * 60 * 1000,
+    );
     const and: Prisma.WorkOrderWhereInput[] = [
       // Las OTs facturadas salen del workflow (siguen visibles en Documentos).
       { invoicedAt: null },
@@ -253,11 +257,31 @@ export class WorkOrderWorkflowService {
           { vehiclePlateText: { contains: search, mode: 'insensitive' } },
           { vehicleBrandText: { contains: search, mode: 'insensitive' } },
           { vehicleModelText: { contains: search, mode: 'insensitive' } },
-          { customer: { is: { name: { contains: search, mode: 'insensitive' } } } },
-          { customer: { is: { phone: { contains: search, mode: 'insensitive' } } } },
-          { vehicle: { is: { plate: { contains: search, mode: 'insensitive' } } } },
-          { vehicle: { is: { brand: { contains: search, mode: 'insensitive' } } } },
-          { vehicle: { is: { model: { contains: search, mode: 'insensitive' } } } },
+          {
+            customer: {
+              is: { name: { contains: search, mode: 'insensitive' } },
+            },
+          },
+          {
+            customer: {
+              is: { phone: { contains: search, mode: 'insensitive' } },
+            },
+          },
+          {
+            vehicle: {
+              is: { plate: { contains: search, mode: 'insensitive' } },
+            },
+          },
+          {
+            vehicle: {
+              is: { brand: { contains: search, mode: 'insensitive' } },
+            },
+          },
+          {
+            vehicle: {
+              is: { model: { contains: search, mode: 'insensitive' } },
+            },
+          },
           { tags: { hasSome: [search] } },
         ],
       });
@@ -271,12 +295,16 @@ export class WorkOrderWorkflowService {
     if (query.mechanicId) {
       and.push({
         OR: [
-          { workOrderServiceLabors: { some: { mechanicId: query.mechanicId } } },
+          {
+            workOrderServiceLabors: { some: { mechanicId: query.mechanicId } },
+          },
           {
             workSlots: {
               some: {
                 mechanicId: query.mechanicId,
-                status: { in: [WorkSlotStatus.PLANNED, WorkSlotStatus.IN_PROGRESS] },
+                status: {
+                  in: [WorkSlotStatus.PLANNED, WorkSlotStatus.IN_PROGRESS],
+                },
               },
             },
           },
@@ -326,7 +354,8 @@ export class WorkOrderWorkflowService {
       where: TenantPrisma.where(tenantId, { id: dto.toColumnId }),
       select: { id: true, mappedStatus: true },
     });
-    if (!toColumn) throw new NotFoundException('Columna de destino no encontrada');
+    if (!toColumn)
+      throw new NotFoundException('Columna de destino no encontrada');
 
     let expectedFromStatus: WorkOrderStatus | undefined;
     if (dto.fromColumnId) {
@@ -496,7 +525,8 @@ export function compareCards(a: CardSortable, b: CardSortable) {
   if (aOver !== bOver) return bOver - aOver;
   if (aOver && bOver) {
     const byOverdue =
-      (b.statusAlert?.overdueMinutes ?? 0) - (a.statusAlert?.overdueMinutes ?? 0);
+      (b.statusAlert?.overdueMinutes ?? 0) -
+      (a.statusAlert?.overdueMinutes ?? 0);
     if (byOverdue !== 0) return byOverdue;
   }
   const byPriority =

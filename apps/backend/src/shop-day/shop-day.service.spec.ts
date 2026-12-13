@@ -1,4 +1,9 @@
-import { AgendaMode, BreakPolicy, WorkOrderPriority, WorkSlotStatus } from '@prisma/client';
+import {
+  AgendaMode,
+  BreakPolicy,
+  WorkOrderPriority,
+  WorkSlotStatus,
+} from '@prisma/client';
 import { CapacityService } from '../capacity/capacity.service';
 import { ShopDayService } from './shop-day.service';
 
@@ -6,7 +11,9 @@ import { ShopDayService } from './shop-day.service';
 const DATE = '2026-11-23';
 const local = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
-  return new Date(`${DATE}T${String(h - 1).padStart(2, '0')}:${String(m).padStart(2, '0')}:00.000Z`);
+  return new Date(
+    `${DATE}T${String(h - 1).padStart(2, '0')}:${String(m).padStart(2, '0')}:00.000Z`,
+  );
 };
 const SCHEDULE = Object.fromEntries(
   ['1', '2', '3', '4', '5', '6', '7'].map((d) => [
@@ -18,7 +25,13 @@ const SCHEDULE = Object.fromEntries(
   ]),
 );
 
-function movable(id: string, start: string, end: string, minutes: number, priority: WorkOrderPriority) {
+function movable(
+  id: string,
+  start: string,
+  end: string,
+  minutes: number,
+  priority: WorkOrderPriority,
+) {
   return {
     id,
     label: id,
@@ -39,7 +52,12 @@ function movable(id: string, start: string, end: string, minutes: number, priori
 }
 
 describe('ShopDayService.autoPlan', () => {
-  beforeEach(() => jest.useFakeTimers({ now: new Date('2026-11-20T08:00:00Z'), doNotFake: ['nextTick', 'setImmediate'] }));
+  beforeEach(() =>
+    jest.useFakeTimers({
+      now: new Date('2026-11-20T08:00:00Z'),
+      doNotFake: ['nextTick', 'setImmediate'],
+    }),
+  );
   afterEach(() => jest.useRealTimers());
 
   it('never places a job on top of another one that could not be moved', async () => {
@@ -49,7 +67,10 @@ describe('ShopDayService.autoPlan', () => {
       movable('A', '09:00', '14:00', 300, WorkOrderPriority.NORMAL),
       movable('B', '16:00', '20:00', 240, WorkOrderPriority.URGENT),
     ];
-    const tx = { workSlot: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) }, appointment: { updateMany: jest.fn() } };
+    const tx = {
+      workSlot: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      appointment: { updateMany: jest.fn() },
+    };
     const prisma: any = {
       tenantSettings: {
         findUnique: jest.fn().mockResolvedValue({
@@ -69,14 +90,21 @@ describe('ShopDayService.autoPlan', () => {
           if (where?.isPinned === false) return Promise.resolve(slots);
           if (where?.id?.in) return Promise.resolve([]);
           const excluded: string[] = where?.id?.notIn ?? [];
-          return Promise.resolve(slots.filter((slot) => !excluded.includes(slot.id)));
+          return Promise.resolve(
+            slots.filter((slot) => !excluded.includes(slot.id)),
+          );
         }),
       },
-      $transaction: jest.fn().mockImplementation((cb: (client: unknown) => unknown) => cb(tx)),
+      $transaction: jest
+        .fn()
+        .mockImplementation((cb: (client: unknown) => unknown) => cb(tx)),
     };
     const service = new ShopDayService(prisma, new CapacityService(prisma));
 
-    const result = await service.autoPlan('t1', DATE, { apply: true, includeBacklog: false });
+    const result = await service.autoPlan('t1', DATE, {
+      apply: true,
+      includeBacklog: false,
+    });
 
     // B se queda por la tarde y A conserva la mañana: ningún solape.
     expect(result.moves).toEqual([]);
@@ -88,7 +116,10 @@ describe('ShopDayService.autoPlan', () => {
 describe('ShopDayService.getDay on a closed day', () => {
   // Domingo 22-nov-2026: el taller abre de lunes a viernes.
   const WEEKDAYS = Object.fromEntries(
-    ['1', '2', '3', '4', '5', '6', '7'].map((d) => [d, Number(d) <= 5 ? [{ start: '09:00', end: '14:00' }] : []]),
+    ['1', '2', '3', '4', '5', '6', '7'].map((d) => [
+      d,
+      Number(d) <= 5 ? [{ start: '09:00', end: '14:00' }] : [],
+    ]),
   );
   const onSiteOrder = {
     id: 'wo-1',
@@ -134,21 +165,43 @@ describe('ShopDayService.getDay on a closed day', () => {
       agendaEvent: { findMany: jest.fn().mockResolvedValue([]) },
       workSlot: { findMany: jest.fn().mockResolvedValue([]) },
       workOrder: {
-        findMany: jest.fn().mockImplementation(({ where }) =>
-          Promise.resolve(where?.checkedInAt ? [{ id: 'wo-1' }] : where?.id?.in?.includes('wo-1') ? [onSiteOrder] : []),
-        ),
+        findMany: jest
+          .fn()
+          .mockImplementation(({ where }) =>
+            Promise.resolve(
+              where?.checkedInAt
+                ? [{ id: 'wo-1' }]
+                : where?.id?.in?.includes('wo-1')
+                  ? [onSiteOrder]
+                  : [],
+            ),
+          ),
       },
     };
-    return { prisma, service: new ShopDayService(prisma, new CapacityService(prisma)) };
+    return {
+      prisma,
+      service: new ShopDayService(prisma, new CapacityService(prisma)),
+    };
   }
 
-  beforeEach(() => jest.useFakeTimers({ now: new Date('2026-11-22T09:00:00Z'), doNotFake: ['nextTick', 'setImmediate'] }));
+  beforeEach(() =>
+    jest.useFakeTimers({
+      now: new Date('2026-11-22T09:00:00Z'),
+      doNotFake: ['nextTick', 'setImmediate'],
+    }),
+  );
   afterEach(() => jest.useRealTimers());
 
   it('opens the next open day (Monday) with the cars that are still in the shop', async () => {
     const { service } = makeService();
     const day = await service.getDay('t1', undefined, { anchor: 'work' });
-    expect(day).toMatchObject({ date: '2026-11-23', workDate: '2026-11-23', isWorkDay: true, isToday: false, isClosed: false });
+    expect(day).toMatchObject({
+      date: '2026-11-23',
+      workDate: '2026-11-23',
+      isWorkDay: true,
+      isToday: false,
+      isClosed: false,
+    });
     expect(day.vehicles.map((v) => v.workOrderId)).toEqual(['wo-1']);
     expect(day.shopHours).toHaveLength(1);
   });
@@ -156,7 +209,13 @@ describe('ShopDayService.getDay on a closed day', () => {
   it('shows the closed Sunday without the cars of the shop', async () => {
     const { service, prisma } = makeService();
     const day = await service.getDay('t1');
-    expect(day).toMatchObject({ date: '2026-11-22', workDate: '2026-11-23', isWorkDay: false, isToday: true, isClosed: true });
+    expect(day).toMatchObject({
+      date: '2026-11-22',
+      workDate: '2026-11-23',
+      isWorkDay: false,
+      isToday: true,
+      isClosed: true,
+    });
     expect(day.vehicles).toEqual([]);
     expect(prisma.workOrder.findMany).not.toHaveBeenCalled();
   });
@@ -164,7 +223,10 @@ describe('ShopDayService.getDay on a closed day', () => {
 
 describe('ShopDayService.getDay · datos de la TV', () => {
   const WEEKDAYS = Object.fromEntries(
-    ['1', '2', '3', '4', '5', '6', '7'].map((d) => [d, Number(d) <= 5 ? [{ start: '09:00', end: '14:00' }] : []]),
+    ['1', '2', '3', '4', '5', '6', '7'].map((d) => [
+      d,
+      Number(d) <= 5 ? [{ start: '09:00', end: '14:00' }] : [],
+    ]),
   );
   const created = new Date('2026-11-20T08:00:00Z');
   const order = {
@@ -188,7 +250,17 @@ describe('ShopDayService.getDay · datos de la TV', () => {
     customer: null,
     vehicle: null,
     workOrderServices: [
-      { id: 's1', name: 'Frenos', status: 'IN_PROGRESS', position: 0, estimatedMinutes: 60, workedMinutes: 0, workSlotId: 'v1', createdAt: created, labors: [] },
+      {
+        id: 's1',
+        name: 'Frenos',
+        status: 'IN_PROGRESS',
+        position: 0,
+        estimatedMinutes: 60,
+        workedMinutes: 0,
+        workSlotId: 'v1',
+        createdAt: created,
+        labors: [],
+      },
       {
         id: 's2',
         name: 'Aceite',
@@ -198,7 +270,12 @@ describe('ShopDayService.getDay · datos de la TV', () => {
         workedMinutes: 0,
         workSlotId: null,
         createdAt: created,
-        labors: [{ status: 'PENDING', mechanic: { displayName: 'Luis', email: 'l@x' } }],
+        labors: [
+          {
+            status: 'PENDING',
+            mechanic: { displayName: 'Luis', email: 'l@x' },
+          },
+        ],
       },
     ],
     timeEntries: [],
@@ -209,7 +286,15 @@ describe('ShopDayService.getDay · datos de la TV', () => {
         id: 'i1',
         nameSnapshot: 'Pre-ITV',
         status: 'COMPLETED',
-        sections: [{ items: [{ rating: 'URGENT' }, { rating: 'NEED_ATTENTION' }, { rating: 'URGENT' }] }],
+        sections: [
+          {
+            items: [
+              { rating: 'URGENT' },
+              { rating: 'NEED_ATTENTION' },
+              { rating: 'URGENT' },
+            ],
+          },
+        ],
       },
     ],
     _count: { purchaseRequestLines: 0 },
@@ -259,7 +344,9 @@ describe('ShopDayService.getDay · datos de la TV', () => {
       workOrderId: 'wo-prev',
       customer: null,
       vehicle: null,
-      jobs: [{ id: 'j1', name: 'Revisión', durationMinutes: 60, workSlotId: null }],
+      jobs: [
+        { id: 'j1', name: 'Revisión', durationMinutes: 60, workSlotId: null },
+      ],
     },
     workOrder: {
       id: 'wo-prev',
@@ -280,7 +367,12 @@ describe('ShopDayService.getDay · datos de la TV', () => {
     appointmentJobs: [],
   };
 
-  beforeEach(() => jest.useFakeTimers({ now: new Date('2026-11-23T08:30:00Z'), doNotFake: ['nextTick', 'setImmediate'] }));
+  beforeEach(() =>
+    jest.useFakeTimers({
+      now: new Date('2026-11-23T08:30:00Z'),
+      doNotFake: ['nextTick', 'setImmediate'],
+    }),
+  );
   afterEach(() => jest.useRealTimers());
 
   it('gives each job its mechanic and time, the inspections and the urgency of the arrivals', async () => {
@@ -300,9 +392,17 @@ describe('ShopDayService.getDay · datos de la TV', () => {
       agendaEvent: { findMany: jest.fn().mockResolvedValue([]) },
       workSlot: { findMany: jest.fn().mockResolvedValue([arrivalSlot]) },
       workOrder: {
-        findMany: jest.fn().mockImplementation(({ where }) =>
-          Promise.resolve(where?.checkedInAt ? [{ id: 'wo-1' }] : where?.id?.in?.includes('wo-1') ? [order] : []),
-        ),
+        findMany: jest
+          .fn()
+          .mockImplementation(({ where }) =>
+            Promise.resolve(
+              where?.checkedInAt
+                ? [{ id: 'wo-1' }]
+                : where?.id?.in?.includes('wo-1')
+                  ? [order]
+                  : [],
+            ),
+          ),
       },
     };
     const service = new ShopDayService(prisma, new CapacityService(prisma));
@@ -310,12 +410,38 @@ describe('ShopDayService.getDay · datos de la TV', () => {
 
     const vehicle = day.vehicles.find((v) => v.workOrderId === 'wo-1')!;
     expect(vehicle.jobs).toEqual([
-      expect.objectContaining({ name: 'Frenos', mechanicName: 'Ana', state: 'PLANNED', plannedAt: new Date('2026-11-23T10:00:00Z') }),
-      expect.objectContaining({ name: 'Aceite', mechanicName: 'Luis', state: 'UNPLANNED', plannedAt: null }),
+      expect.objectContaining({
+        name: 'Frenos',
+        mechanicName: 'Ana',
+        state: 'PLANNED',
+        plannedAt: new Date('2026-11-23T10:00:00Z'),
+      }),
+      expect.objectContaining({
+        name: 'Aceite',
+        mechanicName: 'Luis',
+        state: 'UNPLANNED',
+        plannedAt: null,
+      }),
     ]);
-    expect(vehicle.inspections).toEqual([{ id: 'i1', name: 'Pre-ITV', status: 'COMPLETED', urgent: 2, attention: 1 }]);
+    expect(vehicle.inspections).toEqual([
+      {
+        id: 'i1',
+        name: 'Pre-ITV',
+        status: 'COMPLETED',
+        urgent: 2,
+        attention: 1,
+      },
+    ]);
     expect(vehicle.urgentInspectionItems).toBe(2);
-    expect(vehicle).toMatchObject({ plate: '1234ABC', vehicleLabel: 'Seat Ibiza' });
-    expect(day.arrivals).toEqual([expect.objectContaining({ appointmentId: 'apt', priority: WorkOrderPriority.URGENT })]);
+    expect(vehicle).toMatchObject({
+      plate: '1234ABC',
+      vehicleLabel: 'Seat Ibiza',
+    });
+    expect(day.arrivals).toEqual([
+      expect.objectContaining({
+        appointmentId: 'apt',
+        priority: WorkOrderPriority.URGENT,
+      }),
+    ]);
   });
 });

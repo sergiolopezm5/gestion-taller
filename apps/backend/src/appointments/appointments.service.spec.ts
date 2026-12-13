@@ -23,18 +23,26 @@ function createMocks() {
     },
     agendaEvent: { findFirst: jest.fn(), update: jest.fn() },
     customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
-    vehicle: { findFirst: jest.fn().mockResolvedValue({ id: 'v1', customerId: 'c1' }) },
+    vehicle: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'v1', customerId: 'c1' }),
+    },
     workOrder: { findFirst: jest.fn(), updateMany: jest.fn() },
     workOrderService: { createMany: jest.fn() },
     workSlot: {
       updateMany: jest.fn(),
       count: jest.fn().mockResolvedValue(1),
-      create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'slot-new', ...data })),
+      create: jest
+        .fn()
+        .mockImplementation(({ data }) =>
+          Promise.resolve({ id: 'slot-new', ...data }),
+        ),
       update: jest.fn(),
       findFirst: jest.fn().mockResolvedValue(null),
     },
   };
-  prisma.$transaction.mockImplementation((cb: (tx: unknown) => unknown) => cb(prisma));
+  prisma.$transaction.mockImplementation((cb: (tx: unknown) => unknown) =>
+    cb(prisma),
+  );
   const workOrders = {
     createFromAppointmentPartial: jest.fn().mockResolvedValue({ id: 'wo-1' }),
     assignFreeShelf: jest.fn().mockResolvedValue(null),
@@ -42,7 +50,10 @@ function createMocks() {
   const metrics = { recalculateForWorkOrder: jest.fn() };
   const workSlots = {
     createInTx: jest.fn().mockImplementation((_tx, _t, _u, input) =>
-      Promise.resolve({ id: `slot-${input.label}`, startAt: input.startAt ? new Date(input.startAt) : null }),
+      Promise.resolve({
+        id: `slot-${input.label}`,
+        startAt: input.startAt ? new Date(input.startAt) : null,
+      }),
     ),
     syncAppointmentWindow: jest.fn(),
     syncOwnerSlots: jest.fn().mockResolvedValue(['s1']),
@@ -50,9 +61,11 @@ function createMocks() {
   };
   const capacity = {
     getTimeZone: jest.fn().mockResolvedValue('Europe/Madrid'),
-    computeEnd: jest.fn().mockImplementation((_t, start: Date, minutes: number) =>
-      Promise.resolve(new Date(start.getTime() + minutes * 60_000)),
-    ),
+    computeEnd: jest
+      .fn()
+      .mockImplementation((_t, start: Date, minutes: number) =>
+        Promise.resolve(new Date(start.getTime() + minutes * 60_000)),
+      ),
   };
   const service = new AppointmentsService(
     prisma,
@@ -89,7 +102,11 @@ describe('AppointmentsService', () => {
       startAt: '2026-11-16T08:00:00.000Z',
       appointmentId: 'apt-1',
     });
-    expect(workSlots.syncAppointmentWindow).toHaveBeenCalledWith(prisma, 't1', 'apt-1');
+    expect(workSlots.syncAppointmentWindow).toHaveBeenCalledWith(
+      prisma,
+      't1',
+      'apt-1',
+    );
   });
 
   it('creates every requested slot (diagnosis today + repair without date yet)', async () => {
@@ -98,12 +115,19 @@ describe('AppointmentsService', () => {
       vehiclePlateText: '1234ABC',
       jobs: [{ name: 'Ruido delantero', durationMinutes: 30 }],
       slots: [
-        { label: 'Diagnosis', durationMinutes: 30, startAt: '2026-11-16T08:00:00.000Z' },
+        {
+          label: 'Diagnosis',
+          durationMinutes: 30,
+          startAt: '2026-11-16T08:00:00.000Z',
+        },
         { label: 'Reparación', durationMinutes: 120 },
       ],
     } as any);
     expect(workSlots.createInTx).toHaveBeenCalledTimes(2);
-    expect(workSlots.createInTx.mock.calls[1][3]).toMatchObject({ label: 'Reparación', durationMinutes: 120 });
+    expect(workSlots.createInTx.mock.calls[1][3]).toMatchObject({
+      label: 'Reparación',
+      durationMinutes: 120,
+    });
   });
 
   it('requires a date (or auto placement) for the main slot', async () => {
@@ -129,10 +153,20 @@ describe('AppointmentsService', () => {
       notes: null,
       startAt: new Date('2026-11-16T08:00:00Z'),
       endAt: new Date('2026-11-16T08:30:00Z'),
-      jobs: [{ name: 'Diagnosis', description: null, durationMinutes: 30, position: 0 }],
+      jobs: [
+        {
+          name: 'Diagnosis',
+          description: null,
+          durationMinutes: 30,
+          position: 0,
+        },
+      ],
     });
 
-    await service.receiveVehicle('t1', 'apt-1', { km: 123456, promisedAt: '2026-11-18T17:00:00.000Z' });
+    await service.receiveVehicle('t1', 'apt-1', {
+      km: 123456,
+      promisedAt: '2026-11-18T17:00:00.000Z',
+    });
 
     expect(workOrders.createFromAppointmentPartial).toHaveBeenCalledWith(
       't1',
@@ -148,12 +182,18 @@ describe('AppointmentsService', () => {
       undefined,
     );
     expect(workOrders.assignFreeShelf).toHaveBeenCalledWith('t1', 'wo-1');
-    expect(prisma.workOrderService.createMany.mock.calls[0][0].data[0]).toMatchObject({
+    expect(
+      prisma.workOrderService.createMany.mock.calls[0][0].data[0],
+    ).toMatchObject({
       workOrderId: 'wo-1',
       name: 'Diagnosis',
       estimatedMinutes: 30,
     });
-    expect(metrics.recalculateForWorkOrder).toHaveBeenCalledWith('t1', 'wo-1', prisma);
+    expect(metrics.recalculateForWorkOrder).toHaveBeenCalledWith(
+      't1',
+      'wo-1',
+      prisma,
+    );
     expect(prisma.workSlot.updateMany).toHaveBeenCalledWith({
       where: { appointmentId: 'apt-1', tenantId: 't1' },
       data: { workOrderId: 'wo-1' },
@@ -180,7 +220,9 @@ describe('AppointmentsService', () => {
       notes: null,
       startAt: new Date('2026-11-16T08:00:00Z'),
       endAt: new Date('2026-11-16T08:30:00Z'),
-      jobs: [{ name: 'Aceite', description: null, durationMinutes: 30, position: 0 }],
+      jobs: [
+        { name: 'Aceite', description: null, durationMinutes: 30, position: 0 },
+      ],
     };
 
     it('create normalizes brand and model (trim, empty to null, no uppercase)', async () => {
@@ -252,7 +294,10 @@ describe('AppointmentsService', () => {
     it('update changes them, empty clears, and a registered vehicle clears them', async () => {
       const { service, prisma } = createMocks();
       prisma.appointment.findFirst.mockResolvedValue(tempAppointment);
-      await service.update('t1', 'apt-t', { vehicleBrandText: ' Ford ', vehicleModelText: '' } as any);
+      await service.update('t1', 'apt-t', {
+        vehicleBrandText: ' Ford ',
+        vehicleModelText: '',
+      } as any);
       expect(prisma.appointment.update.mock.calls[0][0].data).toMatchObject({
         vehiclePlateText: '1234ABC',
         vehicleBrandText: 'Ford',
@@ -273,7 +318,10 @@ describe('AppointmentsService', () => {
       const { service, prisma } = createMocks();
       prisma.appointment.findFirst.mockResolvedValue(tempAppointment);
       await expect(
-        service.update('t1', 'apt-t', { vehicleId: 'v1', vehicleBrandText: 'Seat' } as any),
+        service.update('t1', 'apt-t', {
+          vehicleId: 'v1',
+          vehicleBrandText: 'Seat',
+        } as any),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.appointment.update).not.toHaveBeenCalled();
     });
@@ -299,7 +347,9 @@ describe('AppointmentsService', () => {
       const { service, prisma, workOrders } = createMocks();
       prisma.appointment.findFirst.mockResolvedValue(tempAppointment);
       await service.receiveVehicle('t1', 'apt-t', { vehicleId: 'v1' } as any);
-      expect(workOrders.createFromAppointmentPartial.mock.calls[0][1]).toMatchObject({
+      expect(
+        workOrders.createFromAppointmentPartial.mock.calls[0][1],
+      ).toMatchObject({
         vehicleId: 'v1',
         vehicleBrandText: null,
         vehicleModelText: null,
@@ -316,8 +366,22 @@ describe('AppointmentsService', () => {
         title: '2 trabajos: Aceite, Frenos',
         createdAt: created,
         jobs: [
-          { id: 'j1', name: 'Aceite', position: 0, durationMinutes: 60, workSlotId: null, createdAt: created },
-          { id: 'j2', name: 'Frenos', position: 1, durationMinutes: 60, workSlotId: null, createdAt: created },
+          {
+            id: 'j1',
+            name: 'Aceite',
+            position: 0,
+            durationMinutes: 60,
+            workSlotId: null,
+            createdAt: created,
+          },
+          {
+            id: 'j2',
+            name: 'Frenos',
+            position: 1,
+            durationMinutes: 60,
+            workSlotId: null,
+            createdAt: created,
+          },
         ],
         slots: [
           {
@@ -360,23 +424,38 @@ describe('AppointmentsService', () => {
     expect(prisma.workOrder.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'wo-9', tenantId: 't1' },
-        data: expect.objectContaining({ checkedInAt: expect.any(Date), checkedOutAt: null }),
+        data: expect.objectContaining({
+          checkedInAt: expect.any(Date),
+          checkedOutAt: null,
+        }),
       }),
     );
   });
 
   it('does not receive a cancelled appointment', async () => {
     const { service, prisma } = createMocks();
-    prisma.appointment.findFirst.mockResolvedValue({ id: 'apt-3', status: AppointmentStatus.CANCELLED, jobs: [] });
-    await expect(service.receiveVehicle('t1', 'apt-3')).rejects.toBeInstanceOf(ConflictException);
+    prisma.appointment.findFirst.mockResolvedValue({
+      id: 'apt-3',
+      status: AppointmentStatus.CANCELLED,
+      jobs: [],
+    });
+    await expect(service.receiveVehicle('t1', 'apt-3')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
   });
 
   it('frees the agenda when an appointment is cancelled', async () => {
     const { service, prisma } = createMocks();
-    prisma.appointment.findFirst.mockResolvedValue({ id: 'apt-1', status: AppointmentStatus.SCHEDULED });
+    prisma.appointment.findFirst.mockResolvedValue({
+      id: 'apt-1',
+      status: AppointmentStatus.SCHEDULED,
+    });
     await service.setStatus('t1', 'apt-1', AppointmentStatus.CANCELLED);
     expect(prisma.workSlot.updateMany).toHaveBeenCalledWith({
-      where: expect.objectContaining({ appointmentId: 'apt-1', tenantId: 't1' }),
+      where: expect.objectContaining({
+        appointmentId: 'apt-1',
+        tenantId: 't1',
+      }),
       data: { status: WorkSlotStatus.CANCELLED },
     });
   });
@@ -404,7 +483,14 @@ describe('AppointmentsService', () => {
     it('syncs the full list of visits and returns their warnings', async () => {
       const { service, prisma, workSlots } = createMocks();
       prisma.appointment.findFirst.mockResolvedValue(existing);
-      const slots = [{ id: 's1', label: 'Diagnosis', durationMinutes: 30, startAt: '2026-11-17T09:00:00.000Z' }];
+      const slots = [
+        {
+          id: 's1',
+          label: 'Diagnosis',
+          durationMinutes: 30,
+          startAt: '2026-11-17T09:00:00.000Z',
+        },
+      ];
       const result = await service.update('t1', 'apt-1', { slots }, 'u1');
       expect(workSlots.syncOwnerSlots).toHaveBeenCalledWith(
         prisma,
@@ -419,9 +505,17 @@ describe('AppointmentsService', () => {
 
     it('refuses to edit the visits of a received appointment', async () => {
       const { service, prisma } = createMocks();
-      prisma.appointment.findFirst.mockResolvedValue({ ...existing, status: AppointmentStatus.COMPLETED });
+      prisma.appointment.findFirst.mockResolvedValue({
+        ...existing,
+        status: AppointmentStatus.COMPLETED,
+      });
       await expect(
-        service.update('t1', 'apt-1', { slots: [{ label: 'X', durationMinutes: 30, startAt: null }] }, 'u1'),
+        service.update(
+          't1',
+          'apt-1',
+          { slots: [{ label: 'X', durationMinutes: 30, startAt: null }] },
+          'u1',
+        ),
       ).rejects.toBeInstanceOf(ConflictException);
     });
   });
@@ -439,7 +533,10 @@ describe('AppointmentsService', () => {
         vehicleId: 'v1',
         title: '2 trabajos: Aceite, Frenos',
       });
-      prisma.appointmentJob.findMany.mockResolvedValue([{ id: 'j1' }, { id: 'j2' }]);
+      prisma.appointmentJob.findMany.mockResolvedValue([
+        { id: 'j1' },
+        { id: 'j2' },
+      ]);
       await service.update(
         't1',
         'apt-1',
@@ -452,14 +549,26 @@ describe('AppointmentsService', () => {
         'u1',
       );
       expect(prisma.appointmentJob.deleteMany).toHaveBeenCalledWith({
-        where: { appointmentId: 'apt-1', id: { notIn: ['j1'] }, tenantId: 't1' },
+        where: {
+          appointmentId: 'apt-1',
+          id: { notIn: ['j1'] },
+          tenantId: 't1',
+        },
       });
       expect(prisma.appointmentJob.update).toHaveBeenCalledWith({
         where: { id: 'j1' },
-        data: expect.objectContaining({ name: 'Aceite', durationMinutes: 45, position: 0 }),
+        data: expect.objectContaining({
+          name: 'Aceite',
+          durationMinutes: 45,
+          position: 0,
+        }),
       });
       expect(prisma.appointmentJob.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ appointmentId: 'apt-1', name: 'Filtros', position: 1 }),
+        data: expect.objectContaining({
+          appointmentId: 'apt-1',
+          name: 'Filtros',
+          position: 1,
+        }),
       });
     });
 
@@ -474,8 +583,20 @@ describe('AppointmentsService', () => {
         startAt: new Date('2026-11-16T08:00:00Z'),
         endAt: new Date('2026-11-16T10:00:00Z'),
         jobs: [
-          { name: 'Aceite', description: null, durationMinutes: 60, position: 0, workSlotId: 'slot-sergio' },
-          { name: 'Frenos', description: null, durationMinutes: 60, position: 1, workSlotId: null },
+          {
+            name: 'Aceite',
+            description: null,
+            durationMinutes: 60,
+            position: 0,
+            workSlotId: 'slot-sergio',
+          },
+          {
+            name: 'Frenos',
+            description: null,
+            durationMinutes: 60,
+            position: 1,
+            workSlotId: null,
+          },
         ],
       });
       await service.receiveVehicle('t1', 'apt-1', {});
@@ -501,9 +622,27 @@ describe('AppointmentsService', () => {
         const { service, prisma } = createMocks();
         prisma.appointment.findFirst.mockResolvedValue(
           appointmentWith([
-            { name: 'Frenos', description: null, durationMinutes: 60, position: 2, workSlotId: null },
-            { name: 'Aceite', description: null, durationMinutes: 30, position: 0, workSlotId: null },
-            { name: 'Filtros', description: null, durationMinutes: 30, position: 1, workSlotId: null },
+            {
+              name: 'Frenos',
+              description: null,
+              durationMinutes: 60,
+              position: 2,
+              workSlotId: null,
+            },
+            {
+              name: 'Aceite',
+              description: null,
+              durationMinutes: 30,
+              position: 0,
+              workSlotId: null,
+            },
+            {
+              name: 'Filtros',
+              description: null,
+              durationMinutes: 30,
+              position: 1,
+              workSlotId: null,
+            },
           ]),
         );
         await service.receiveVehicle('t1', 'apt-1', {});
@@ -520,8 +659,20 @@ describe('AppointmentsService', () => {
         const { service, prisma } = createMocks();
         prisma.appointment.findFirst.mockResolvedValue(
           appointmentWith([
-            { name: 'A', description: null, durationMinutes: 30, position: 0, workSlotId: null },
-            { name: 'B', description: null, durationMinutes: 30, position: 0, workSlotId: null },
+            {
+              name: 'A',
+              description: null,
+              durationMinutes: 30,
+              position: 0,
+              workSlotId: null,
+            },
+            {
+              name: 'B',
+              description: null,
+              durationMinutes: 30,
+              position: 0,
+              workSlotId: null,
+            },
           ]),
         );
         await service.receiveVehicle('t1', 'apt-1', {});
@@ -535,7 +686,11 @@ describe('AppointmentsService', () => {
         await service.receiveVehicle('t1', 'apt-1', {});
         const data = prisma.workOrderService.createMany.mock.calls[0][0].data;
         expect(data).toHaveLength(1);
-        expect(data[0]).toMatchObject({ name: 'Cita', isDefault: true, estimatedMinutes: 90 });
+        expect(data[0]).toMatchObject({
+          name: 'Cita',
+          isDefault: true,
+          estimatedMinutes: 90,
+        });
       });
     });
 
@@ -569,8 +724,22 @@ describe('AppointmentsService', () => {
         title: '2 trabajos: Aceite, Frenos',
         createdAt: created,
         jobs: [
-          { id: 'j1', name: 'Aceite', position: 0, durationMinutes: 60, workSlotId: null, createdAt: created },
-          { id: 'j2', name: 'Frenos', position: 1, durationMinutes: 60, workSlotId: null, createdAt: created },
+          {
+            id: 'j1',
+            name: 'Aceite',
+            position: 0,
+            durationMinutes: 60,
+            workSlotId: null,
+            createdAt: created,
+          },
+          {
+            id: 'j2',
+            name: 'Frenos',
+            position: 1,
+            durationMinutes: 60,
+            workSlotId: null,
+            createdAt: created,
+          },
         ],
         slots: [general],
       });
@@ -595,9 +764,16 @@ describe('AppointmentsService', () => {
       });
       expect(prisma.workSlot.update).toHaveBeenCalledWith({
         where: { id: 'general' },
-        data: { durationMinutes: 60, label: 'Aceite', endAt: new Date('2026-11-30T09:00:00Z') },
+        data: {
+          durationMinutes: 60,
+          label: 'Aceite',
+          endAt: new Date('2026-11-30T09:00:00Z'),
+        },
       });
-      expect(prisma.appointment.update).toHaveBeenCalledWith({ where: { id: 'apt-1' }, data: { title: 'Aceite' } });
+      expect(prisma.appointment.update).toHaveBeenCalledWith({
+        where: { id: 'apt-1' },
+        data: { title: 'Aceite' },
+      });
     });
 
     it('refuses to move every job (the whole appointment should move instead)', async () => {
@@ -607,16 +783,32 @@ describe('AppointmentsService', () => {
         status: AppointmentStatus.SCHEDULED,
         title: 'Aceite',
         createdAt: created,
-        jobs: [{ id: 'j1', name: 'Aceite', position: 0, durationMinutes: 60, workSlotId: null, createdAt: created }],
+        jobs: [
+          {
+            id: 'j1',
+            name: 'Aceite',
+            position: 0,
+            durationMinutes: 60,
+            workSlotId: null,
+            createdAt: created,
+          },
+        ],
         slots: [],
       });
-      await expect(service.splitJobs('t1', 'apt-1', { jobIds: ['j1'] }, 'u1')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.splitJobs('t1', 'apt-1', { jobIds: ['j1'] }, 'u1'),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 
   it('no longer accepts the "confirmed" status', async () => {
     const { service, prisma } = createMocks();
-    prisma.appointment.findFirst.mockResolvedValue({ id: 'apt-1', status: AppointmentStatus.SCHEDULED });
-    await expect(service.setStatus('t1', 'apt-1', AppointmentStatus.CONFIRMED)).rejects.toBeInstanceOf(BadRequestException);
+    prisma.appointment.findFirst.mockResolvedValue({
+      id: 'apt-1',
+      status: AppointmentStatus.SCHEDULED,
+    });
+    await expect(
+      service.setStatus('t1', 'apt-1', AppointmentStatus.CONFIRMED),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

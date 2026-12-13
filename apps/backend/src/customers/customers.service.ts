@@ -77,15 +77,11 @@ export class CustomersService {
           ? { companyName: dto.companyName.trim() || null }
           : {}),
         ...(dto.nif !== undefined ? { nif: dto.nif.trim() || null } : {}),
-        ...(dto.phone !== undefined
-          ? { phone: dto.phone.trim() || null }
-          : {}),
+        ...(dto.phone !== undefined ? { phone: dto.phone.trim() || null } : {}),
         ...(dto.phone2 !== undefined
           ? { phone2: dto.phone2.trim() || null }
           : {}),
-        ...(dto.email !== undefined
-          ? { email: dto.email.trim() || null }
-          : {}),
+        ...(dto.email !== undefined ? { email: dto.email.trim() || null } : {}),
         ...(dto.address !== undefined
           ? { address: dto.address.trim() || null }
           : {}),
@@ -99,9 +95,7 @@ export class CustomersService {
         ...(dto.country !== undefined
           ? { country: dto.country.trim() || null }
           : {}),
-        ...(dto.notes !== undefined
-          ? { notes: dto.notes.trim() || null }
-          : {}),
+        ...(dto.notes !== undefined ? { notes: dto.notes.trim() || null } : {}),
         ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       },
     });

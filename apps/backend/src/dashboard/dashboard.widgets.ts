@@ -303,7 +303,11 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     dataKey: 'teamActiveTimers',
     refreshIntervalMs: 30_000,
     actions: [
-      { label: 'Ver fichajes', to: '/time-tracking', requiredRoles: TIME_ROLES },
+      {
+        label: 'Ver fichajes',
+        to: '/time-tracking',
+        requiredRoles: TIME_ROLES,
+      },
     ],
   },
   {

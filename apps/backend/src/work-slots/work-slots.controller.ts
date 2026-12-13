@@ -30,7 +30,12 @@ import {
 } from './dto/work-slots.dto';
 import { WorkSlotsService } from './work-slots.service';
 
-const READ_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'];
+const READ_ROLES: Role[] = [
+  'ADMIN',
+  'RECEPTIONIST',
+  'ADMINISTRATION',
+  'MECHANIC',
+];
 const PLANNER_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION'];
 const pipe = createValidationPipe();
 
@@ -41,7 +46,10 @@ export class WorkSlotsController {
   constructor(private readonly service: WorkSlotsService) {}
 
   @Get('work-slots')
-  list(@TenantId() tenantId: string, @Query(pipe) query: WorkSlotRangeQueryDto) {
+  list(
+    @TenantId() tenantId: string,
+    @Query(pipe) query: WorkSlotRangeQueryDto,
+  ) {
     return this.service.listRange(tenantId, query.from, query.to);
   }
 
@@ -52,7 +60,10 @@ export class WorkSlotsController {
   }
 
   @Get('work-orders/:workOrderId/slots')
-  listForWorkOrder(@TenantId() tenantId: string, @Param('workOrderId') workOrderId: string) {
+  listForWorkOrder(
+    @TenantId() tenantId: string,
+    @Param('workOrderId') workOrderId: string,
+  ) {
     return this.service.listForWorkOrder(tenantId, workOrderId);
   }
 
@@ -65,7 +76,12 @@ export class WorkSlotsController {
     @Param('workOrderId') workOrderId: string,
     @Body(pipe) dto: SyncWorkSlotsDto,
   ) {
-    return this.service.syncWorkOrderSlots(tenantId, user.userId, workOrderId, dto.slots);
+    return this.service.syncWorkOrderSlots(
+      tenantId,
+      user.userId,
+      workOrderId,
+      dto.slots,
+    );
   }
 
   @Post('work-slots')
@@ -80,14 +96,22 @@ export class WorkSlotsController {
 
   @Patch('work-slots/:id')
   @Roles(...PLANNER_ROLES)
-  update(@TenantId() tenantId: string, @Param('id') id: string, @Body(pipe) dto: UpdateWorkSlotDto) {
+  update(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body(pipe) dto: UpdateWorkSlotDto,
+  ) {
     return this.service.update(tenantId, id, dto);
   }
 
   /** "Separar por trabajos": una visita por cada trabajo que cubre. */
   @Post('work-slots/:id/split')
   @Roles(...PLANNER_ROLES)
-  split(@TenantId() tenantId: string, @CurrentUserDecorator() user: CurrentUser, @Param('id') id: string) {
+  split(
+    @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @Param('id') id: string,
+  ) {
     return this.service.split(tenantId, user.userId, id);
   }
 
@@ -109,17 +133,29 @@ export class WorkSlotsController {
 
   /** Empezar a trabajar (abre el cronómetro). Mecánicos: solo sus slots o los sin asignar. */
   @Post('work-slots/:id/start')
-  start(@TenantId() tenantId: string, @CurrentUserDecorator() user: CurrentUser, @Param('id') id: string) {
+  start(
+    @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @Param('id') id: string,
+  ) {
     return this.service.startSlot(tenantId, id, user);
   }
 
   @Post('work-slots/:id/pause')
-  pause(@TenantId() tenantId: string, @CurrentUserDecorator() user: CurrentUser, @Param('id') id: string) {
+  pause(
+    @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @Param('id') id: string,
+  ) {
     return this.service.pauseSlot(tenantId, id, user);
   }
 
   @Post('work-slots/:id/complete')
-  complete(@TenantId() tenantId: string, @CurrentUserDecorator() user: CurrentUser, @Param('id') id: string) {
+  complete(
+    @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @Param('id') id: string,
+  ) {
     return this.service.completeSlot(tenantId, id, user);
   }
 

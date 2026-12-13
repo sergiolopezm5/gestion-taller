@@ -1,4 +1,9 @@
-import { jobSimilarity, jobTokens, normalizeLabel, VehicleProfile } from './job-text';
+import {
+  jobSimilarity,
+  jobTokens,
+  normalizeLabel,
+  VehicleProfile,
+} from './job-text';
 
 /** Un trabajo terminado con su tiempo real (cronómetros). */
 export type HistoryCase = {
@@ -46,7 +51,11 @@ function withoutOutliers(values: number[]) {
 function sameText(a: string | null, b: string | null) {
   const left = normalizeLabel(a);
   const right = normalizeLabel(b);
-  return Boolean(left && right && (left === right || left.includes(right) || right.includes(left)));
+  return Boolean(
+    left &&
+    right &&
+    (left === right || left.includes(right) || right.includes(left)),
+  );
 }
 
 /**
@@ -61,18 +70,33 @@ export function historyStatsFor(
   const tokens = jobTokens(job.name);
   const matching = cases.filter((item) => {
     if (item.workedMinutes <= 0) return false;
-    if (job.serviceTemplateId && item.serviceTemplateId === job.serviceTemplateId) return true;
+    if (
+      job.serviceTemplateId &&
+      item.serviceTemplateId === job.serviceTemplateId
+    )
+      return true;
     return jobSimilarity(tokens, jobTokens(item.name)) >= SIMILARITY_THRESHOLD;
   });
   if (matching.length === 0) return null;
 
-  const levels: Array<{ level: HistoryLevel; filter: (item: HistoryCase) => boolean }> = [
+  const levels: Array<{
+    level: HistoryLevel;
+    filter: (item: HistoryCase) => boolean;
+  }> = [
     {
       level: 'ENGINE',
       filter: (item) =>
-        Boolean(vehicle.engine) && sameText(item.brand, vehicle.brand) && sameText(item.model, vehicle.model) && sameText(item.engine, vehicle.engine),
+        Boolean(vehicle.engine) &&
+        sameText(item.brand, vehicle.brand) &&
+        sameText(item.model, vehicle.model) &&
+        sameText(item.engine, vehicle.engine),
     },
-    { level: 'MODEL', filter: (item) => sameText(item.brand, vehicle.brand) && sameText(item.model, vehicle.model) },
+    {
+      level: 'MODEL',
+      filter: (item) =>
+        sameText(item.brand, vehicle.brand) &&
+        sameText(item.model, vehicle.model),
+    },
     { level: 'BRAND', filter: (item) => sameText(item.brand, vehicle.brand) },
     { level: 'ANY', filter: () => true },
   ];
@@ -80,17 +104,26 @@ export function historyStatsFor(
   for (const { level, filter } of levels) {
     const subset = matching.filter(filter);
     if (subset.length < MIN_CASES_PER_LEVEL && level !== 'ANY') continue;
-    const values = withoutOutliers(subset.map((item) => item.workedMinutes)).sort((a, b) => a - b);
+    const values = withoutOutliers(
+      subset.map((item) => item.workedMinutes),
+    ).sort((a, b) => a - b);
     if (values.length === 0) continue;
     const specific = level === 'ENGINE' || level === 'MODEL';
     const confidence: HistoryStats['confidence'] =
-      values.length >= 8 && specific ? 'high' : values.length >= MIN_CASES_PER_LEVEL ? 'medium' : 'low';
+      values.length >= 8 && specific
+        ? 'high'
+        : values.length >= MIN_CASES_PER_LEVEL
+          ? 'medium'
+          : 'low';
     // Con pocos casos se cae a "cualquier vehículo", pero si todos son del mismo
     // modelo o marca se dice así (es más útil para quien lo lee).
     const label =
       level !== 'ANY'
         ? level
-        : (levels.slice(0, 3).find((candidate) => subset.every(candidate.filter))?.level ?? 'ANY');
+        : (levels
+            .slice(0, 3)
+            .find((candidate) => subset.every(candidate.filter))?.level ??
+          'ANY');
     return {
       cases: values.length,
       medianMinutes: percentile(values, 0.5),

@@ -67,7 +67,10 @@ export class WorkOrderTimeMetricsService {
     for (const entry of timeEntries) {
       const key = entry.workOrderServiceId ?? null;
       const current = workedTotals.get(key) ?? 0;
-      workedTotals.set(key, current + this.durationMinutes(entry, referenceTime));
+      workedTotals.set(
+        key,
+        current + this.durationMinutes(entry, referenceTime),
+      );
     }
 
     const workOrderMetrics = {

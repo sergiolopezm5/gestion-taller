@@ -8,4 +8,3 @@ export class ListAppointmentsQueryDto {
   @Matches(DATE_ONLY_REGEX, { message: 'to must be in YYYY-MM-DD format' })
   to: string;
 }
-

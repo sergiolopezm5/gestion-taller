@@ -113,7 +113,11 @@ export class InspectionTemplatesController {
     @Param('id') id: string,
     @Param('sectionId') sectionId: string,
   ) {
-    return this.inspectionTemplatesService.deleteSection(tenantId, id, sectionId);
+    return this.inspectionTemplatesService.deleteSection(
+      tenantId,
+      id,
+      sectionId,
+    );
   }
 
   @Post(':id/sections/reorder')
@@ -123,6 +127,10 @@ export class InspectionTemplatesController {
     @Body(createValidationPipe())
     dto: ReorderEntitiesDto,
   ) {
-    return this.inspectionTemplatesService.reorderSections(tenantId, id, dto.items);
+    return this.inspectionTemplatesService.reorderSections(
+      tenantId,
+      id,
+      dto.items,
+    );
   }
 }

@@ -114,9 +114,9 @@ describe('replaceSpokenPlates', () => {
 describe('«un» + dígitos (Safari transcribe 1234 como «un 234»)', () => {
   it('reconoce «un 234 BCD» como 1234BCD', () => {
     expect(extractPlate('un 234 BCD').plate).toBe('1234BCD');
-    expect(extractPlate('ficha en la matrícula Un 234 bcd por favor').plate).toBe(
-      '1234BCD',
-    );
+    expect(
+      extractPlate('ficha en la matrícula Un 234 bcd por favor').plate,
+    ).toBe('1234BCD');
     expect(extractPlate('un 234 be ce de').plate).toBe('1234BCD');
   });
 

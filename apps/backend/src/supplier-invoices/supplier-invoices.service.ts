@@ -153,7 +153,9 @@ export class SupplierInvoicesService {
 
           const goodsReceiptLine = line.goodsReceiptLineId
             ? await tx.goodsReceiptLine.findFirst({
-                where: TenantPrisma.where(tenantId, { id: line.goodsReceiptLineId }),
+                where: TenantPrisma.where(tenantId, {
+                  id: line.goodsReceiptLineId,
+                }),
                 include: { goodsReceipt: true },
               })
             : null;
@@ -172,7 +174,9 @@ export class SupplierInvoicesService {
 
           const poLine = line.purchaseOrderLineId
             ? await tx.purchaseOrderLine.findFirst({
-                where: TenantPrisma.where(tenantId, { id: line.purchaseOrderLineId }),
+                where: TenantPrisma.where(tenantId, {
+                  id: line.purchaseOrderLineId,
+                }),
               })
             : null;
           if (line.purchaseOrderLineId && !poLine) {
@@ -185,7 +189,11 @@ export class SupplierInvoicesService {
             poLine?.materialId ||
             null;
           if (!materialId) {
-            materialId = await this.autoCreateMaterialFromLine(tx, tenantId, line);
+            materialId = await this.autoCreateMaterialFromLine(
+              tx,
+              tenantId,
+              line,
+            );
           } else {
             await this.ensureMaterial(tx, tenantId, materialId);
             await this.ensureInventoryItem(tx, tenantId, materialId);
@@ -197,7 +205,9 @@ export class SupplierInvoicesService {
             null;
           if (purchaseRequestLineId) {
             const requestLine = await tx.purchaseRequestLine.findFirst({
-              where: TenantPrisma.where(tenantId, { id: purchaseRequestLineId }),
+              where: TenantPrisma.where(tenantId, {
+                id: purchaseRequestLineId,
+              }),
               select: { id: true },
             });
             if (!requestLine) {
@@ -205,15 +215,21 @@ export class SupplierInvoicesService {
             }
           }
 
-          const supplierDiscountPercent = toDecimal(line.supplierDiscountPercent);
+          const supplierDiscountPercent = toDecimal(
+            line.supplierDiscountPercent,
+          );
           const supplierTaxPercent = toDecimal(line.supplierTaxPercent);
           const discountFactor = new Prisma.Decimal(1).minus(
-            (supplierDiscountPercent ?? new Prisma.Decimal(0)).div(new Prisma.Decimal(100)),
+            (supplierDiscountPercent ?? new Prisma.Decimal(0)).div(
+              new Prisma.Decimal(100),
+            ),
           );
           const unitCostNet = unitCost.mul(discountFactor);
           const totalNet = unitCostNet.mul(quantity);
           const lineTax = totalNet.mul(
-            (supplierTaxPercent ?? new Prisma.Decimal(0)).div(new Prisma.Decimal(100)),
+            (supplierTaxPercent ?? new Prisma.Decimal(0)).div(
+              new Prisma.Decimal(100),
+            ),
           );
           const lineGross = totalNet.plus(lineTax);
 
@@ -235,7 +251,8 @@ export class SupplierInvoicesService {
               supplierTaxPercent,
               unitCostNet,
               totalNet,
-              supplierReferenceSnapshot: line.supplierReferenceSnapshot?.trim() || null,
+              supplierReferenceSnapshot:
+                line.supplierReferenceSnapshot?.trim() || null,
               oemReferenceSnapshot: line.oemReferenceSnapshot?.trim() || null,
               nameSnapshot: line.nameSnapshot.trim(),
             }),
@@ -390,10 +407,18 @@ export class SupplierInvoicesService {
           ...(dto.invoiceDate !== undefined
             ? { invoiceDate: new Date(dto.invoiceDate) }
             : {}),
-          ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
-          ...(dto.totalNet !== undefined ? { totalNet: toDecimal(dto.totalNet) } : {}),
-          ...(dto.totalTax !== undefined ? { totalTax: toDecimal(dto.totalTax) } : {}),
-          ...(dto.totalGross !== undefined ? { totalGross: toDecimal(dto.totalGross) } : {}),
+          ...(dto.notes !== undefined
+            ? { notes: dto.notes?.trim() || null }
+            : {}),
+          ...(dto.totalNet !== undefined
+            ? { totalNet: toDecimal(dto.totalNet) }
+            : {}),
+          ...(dto.totalTax !== undefined
+            ? { totalTax: toDecimal(dto.totalTax) }
+            : {}),
+          ...(dto.totalGross !== undefined
+            ? { totalGross: toDecimal(dto.totalGross) }
+            : {}),
           ...(!hasOperationalImpact && dto.supplierId !== undefined
             ? { supplierId: dto.supplierId }
             : {}),
@@ -420,7 +445,9 @@ export class SupplierInvoicesService {
             const quantity = requireDecimal(line.quantity, 'quantity');
             const unitCost = requireDecimal(line.unitCost, 'unitCost');
             if (quantity.lessThanOrEqualTo(new Prisma.Decimal(0))) {
-              throw new BadRequestException('quantity must be greater than zero');
+              throw new BadRequestException(
+                'quantity must be greater than zero',
+              );
             }
             if (unitCost.lessThan(new Prisma.Decimal(0))) {
               throw new BadRequestException('unitCost cannot be negative');
@@ -428,7 +455,9 @@ export class SupplierInvoicesService {
 
             const goodsReceiptLine = line.goodsReceiptLineId
               ? await tx.goodsReceiptLine.findFirst({
-                  where: TenantPrisma.where(tenantId, { id: line.goodsReceiptLineId }),
+                  where: TenantPrisma.where(tenantId, {
+                    id: line.goodsReceiptLineId,
+                  }),
                   include: { goodsReceipt: true },
                 })
               : null;
@@ -447,7 +476,9 @@ export class SupplierInvoicesService {
 
             const poLine = line.purchaseOrderLineId
               ? await tx.purchaseOrderLine.findFirst({
-                  where: TenantPrisma.where(tenantId, { id: line.purchaseOrderLineId }),
+                  where: TenantPrisma.where(tenantId, {
+                    id: line.purchaseOrderLineId,
+                  }),
                 })
               : null;
             if (line.purchaseOrderLineId && !poLine) {
@@ -460,7 +491,11 @@ export class SupplierInvoicesService {
               poLine?.materialId ||
               null;
             if (!materialId) {
-              materialId = await this.autoCreateMaterialFromLine(tx, tenantId, line);
+              materialId = await this.autoCreateMaterialFromLine(
+                tx,
+                tenantId,
+                line,
+              );
             } else {
               await this.ensureMaterial(tx, tenantId, materialId);
               await this.ensureInventoryItem(tx, tenantId, materialId);
@@ -472,7 +507,9 @@ export class SupplierInvoicesService {
               null;
             if (purchaseRequestLineId) {
               const requestLine = await tx.purchaseRequestLine.findFirst({
-                where: TenantPrisma.where(tenantId, { id: purchaseRequestLineId }),
+                where: TenantPrisma.where(tenantId, {
+                  id: purchaseRequestLineId,
+                }),
                 select: { id: true },
               });
               if (!requestLine) {
@@ -480,7 +517,9 @@ export class SupplierInvoicesService {
               }
             }
 
-            const supplierDiscountPercent = toDecimal(line.supplierDiscountPercent);
+            const supplierDiscountPercent = toDecimal(
+              line.supplierDiscountPercent,
+            );
             const supplierTaxPercent = toDecimal(line.supplierTaxPercent);
             const discountFactor = new Prisma.Decimal(1).minus(
               (supplierDiscountPercent ?? new Prisma.Decimal(0)).div(
@@ -528,7 +567,8 @@ export class SupplierInvoicesService {
               supplierInvoiceLineId: createdLine.id,
             });
 
-            const shouldApplyStock = Boolean(dto.applyStock) && !goodsReceiptLine;
+            const shouldApplyStock =
+              Boolean(dto.applyStock) && !goodsReceiptLine;
             if (shouldApplyStock) {
               await this.applyStockFromInvoiceLine(
                 tx,
@@ -574,7 +614,12 @@ export class SupplierInvoicesService {
       }
 
       if (normalizedGoodsReceiptIds !== undefined) {
-        await this.syncReceiptLinksTx(tx, tenantId, id, normalizedGoodsReceiptIds);
+        await this.syncReceiptLinksTx(
+          tx,
+          tenantId,
+          id,
+          normalizedGoodsReceiptIds,
+        );
       }
 
       await this.reconcileTx(tx, tenantId, id);
@@ -619,17 +664,13 @@ export class SupplierInvoicesService {
           : 0;
 
       if (invoice.lines.some((line) => Boolean(line.inventoryMovementId))) {
-        throw new BadRequestException(
-          'La factura ya dio entrada al stock',
-        );
+        throw new BadRequestException('La factura ya dio entrada al stock');
       }
       if (
         invoice.receipts.length > 0 ||
         invoice.lines.some((line) => Boolean(line.goodsReceiptLineId))
       ) {
-        throw new BadRequestException(
-          'La factura está vinculada a albaranes',
-        );
+        throw new BadRequestException('La factura está vinculada a albaranes');
       }
       if (
         invoice.rectificationInvoices.length > 0 ||
@@ -646,7 +687,11 @@ export class SupplierInvoicesService {
     });
   }
 
-  async linkReceipts(tenantId: string, id: string, dto: LinkSupplierInvoiceReceiptsDto) {
+  async linkReceipts(
+    tenantId: string,
+    id: string,
+    dto: LinkSupplierInvoiceReceiptsDto,
+  ) {
     const invoice = await this.prisma.supplierInvoice.findFirst({
       where: TenantPrisma.where(tenantId, { id }),
     });
@@ -699,7 +744,9 @@ export class SupplierInvoicesService {
     if (!invoice) throw new NotFoundException('Supplier invoice not found');
 
     const invoiceLines = invoice.lines;
-    const receiptLines = invoice.receipts.flatMap((link) => link.goodsReceipt.lines);
+    const receiptLines = invoice.receipts.flatMap(
+      (link) => link.goodsReceipt.lines,
+    );
 
     let reconciliationStatus: SupplierInvoiceReconciliationStatus = 'PENDING';
     let reconciliationDiff: Prisma.JsonValue | null = null;
@@ -709,9 +756,13 @@ export class SupplierInvoicesService {
       const remaining = [...receiptLines];
 
       for (const invLine of invoiceLines) {
-        const idx = remaining.findIndex((line) =>
-          (line.materialId && invLine.materialId && line.materialId === invLine.materialId) ||
-          line.nameSnapshot.trim().toUpperCase() === invLine.nameSnapshot.trim().toUpperCase(),
+        const idx = remaining.findIndex(
+          (line) =>
+            (line.materialId &&
+              invLine.materialId &&
+              line.materialId === invLine.materialId) ||
+            line.nameSnapshot.trim().toUpperCase() ===
+              invLine.nameSnapshot.trim().toUpperCase(),
         );
         if (idx === -1) {
           issues.push({
@@ -744,8 +795,10 @@ export class SupplierInvoicesService {
             receiptUnitCost: recLine.unitCost.toString(),
           });
         }
-        const invDiscount = invLine.supplierDiscountPercent ?? new Prisma.Decimal(0);
-        const recDiscount = recLine.supplierDiscountPercent ?? new Prisma.Decimal(0);
+        const invDiscount =
+          invLine.supplierDiscountPercent ?? new Prisma.Decimal(0);
+        const recDiscount =
+          recLine.supplierDiscountPercent ?? new Prisma.Decimal(0);
         if (!invDiscount.equals(recDiscount)) {
           issues.push({
             type: 'DISCOUNT_MISMATCH',
@@ -797,7 +850,9 @@ export class SupplierInvoicesService {
       where: TenantPrisma.where(tenantId, { materialId }),
     });
     if (!inventoryItem) {
-      throw new NotFoundException(`Inventory item not found for material ${materialId}`);
+      throw new NotFoundException(
+        `Inventory item not found for material ${materialId}`,
+      );
     }
     const nextOnHand = inventoryItem.onHand.plus(quantity);
     const averageCost = calculateWeightedAverageCost({
@@ -998,9 +1053,13 @@ export class SupplierInvoicesService {
       throw new BadRequestException('line is required');
     }
     const name = normalizeInventoryText(
-      line.materialName?.trim() || line.nameSnapshot.trim() || 'Material pendiente',
+      line.materialName?.trim() ||
+        line.nameSnapshot.trim() ||
+        'Material pendiente',
     );
-    const brand = normalizeInventoryText(line.materialBrand?.trim() || 'PENDING');
+    const brand = normalizeInventoryText(
+      line.materialBrand?.trim() || 'PENDING',
+    );
     const unit = normalizeInventoryText(line.materialUnit?.trim() || 'unit');
 
     const material = await tx.material.create({

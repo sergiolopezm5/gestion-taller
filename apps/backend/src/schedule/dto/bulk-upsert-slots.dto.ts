@@ -39,4 +39,3 @@ export class BulkUpsertSlotsDto {
   @IsString()
   resourceId?: string;
 }
-

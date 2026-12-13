@@ -107,16 +107,49 @@ describe('WorkOrderInspectionsService', () => {
   describe('work order invoiced', () => {
     const user = { userId: 'u1', role: 'ADMIN' } as never;
     const calls: Array<[string, () => Promise<unknown>]> = [
-      ['applyTemplate', () => service.applyTemplate('tenant-1', 'wo-1', { templateId: 'tpl-1' })],
+      [
+        'applyTemplate',
+        () =>
+          service.applyTemplate('tenant-1', 'wo-1', { templateId: 'tpl-1' }),
+      ],
       [
         'applyTemplateToService',
-        () => service.applyTemplateToService('tenant-1', 'wo-1', 'srv-1', { templateId: 'tpl-1' }),
+        () =>
+          service.applyTemplateToService('tenant-1', 'wo-1', 'srv-1', {
+            templateId: 'tpl-1',
+          }),
       ],
-      ['unlinkServiceInspection', () => service.unlinkServiceInspection('tenant-1', 'wo-1', 'srv-1', 'insp-1')],
+      [
+        'unlinkServiceInspection',
+        () =>
+          service.unlinkServiceInspection(
+            'tenant-1',
+            'wo-1',
+            'srv-1',
+            'insp-1',
+          ),
+      ],
       ['remove', () => service.remove('tenant-1', 'wo-1', 'insp-1')],
-      ['update', () => service.update('tenant-1', 'wo-1', 'insp-1', { note: 'x' })],
-      ['updateItem', () => service.updateItem('tenant-1', 'wo-1', 'insp-1', 'item-1', { rating: 1 } as never, user)],
-      ['resetItem', () => service.resetItem('tenant-1', 'wo-1', 'insp-1', 'item-1')],
+      [
+        'update',
+        () => service.update('tenant-1', 'wo-1', 'insp-1', { note: 'x' }),
+      ],
+      [
+        'updateItem',
+        () =>
+          service.updateItem(
+            'tenant-1',
+            'wo-1',
+            'insp-1',
+            'item-1',
+            { rating: 1 } as never,
+            user,
+          ),
+      ],
+      [
+        'resetItem',
+        () => service.resetItem('tenant-1', 'wo-1', 'insp-1', 'item-1'),
+      ],
       ['complete', () => service.complete('tenant-1', 'wo-1', 'insp-1', user)],
       ['uncomplete', () => service.uncomplete('tenant-1', 'wo-1', 'insp-1')],
     ];
@@ -131,8 +164,12 @@ describe('WorkOrderInspectionsService', () => {
       expect(prismaMock.$transaction).not.toHaveBeenCalled();
       expect(prismaMock.workOrderInspection.deleteMany).not.toHaveBeenCalled();
       expect(prismaMock.workOrderInspection.updateMany).not.toHaveBeenCalled();
-      expect(prismaMock.workOrderInspectionItem.updateMany).not.toHaveBeenCalled();
-      expect(prismaMock.workOrderServiceInspectionLink.deleteMany).not.toHaveBeenCalled();
+      expect(
+        prismaMock.workOrderInspectionItem.updateMany,
+      ).not.toHaveBeenCalled();
+      expect(
+        prismaMock.workOrderServiceInspectionLink.deleteMany,
+      ).not.toHaveBeenCalled();
     });
   });
 

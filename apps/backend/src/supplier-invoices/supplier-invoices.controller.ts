@@ -22,7 +22,9 @@ import { SupplierInvoicesService } from './supplier-invoices.service';
 @Controller('supplier-invoices')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 export class SupplierInvoicesController {
-  constructor(private readonly supplierInvoicesService: SupplierInvoicesService) {}
+  constructor(
+    private readonly supplierInvoicesService: SupplierInvoicesService,
+  ) {}
 
   @Get()
   @Roles('ADMIN', 'MECHANIC')

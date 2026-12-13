@@ -40,9 +40,18 @@ export function pickWindowVisit<
  * Si esa visita no tiene hora, la cita queda a las 00:00 locales del taller,
  * con `endAt = startAt + duración` y `scheduledDate` con el día.
  */
-export async function syncAppointmentWindow(db: Prisma.TransactionClient, tenantId: string, appointmentId: string) {
+export async function syncAppointmentWindow(
+  db: Prisma.TransactionClient,
+  tenantId: string,
+  appointmentId: string,
+) {
   const base = { appointmentId, status: { not: WorkSlotStatus.CANCELLED } };
-  const select = { startAt: true, endAt: true, scheduledDate: true, durationMinutes: true } as const;
+  const select = {
+    startAt: true,
+    endAt: true,
+    scheduledDate: true,
+    durationMinutes: true,
+  } as const;
   const [timed, dayOnlyRow] = await Promise.all([
     db.workSlot.findFirst({
       where: TenantPrisma.where(tenantId, { ...base, startAt: { not: null } }),
@@ -50,16 +59,26 @@ export async function syncAppointmentWindow(db: Prisma.TransactionClient, tenant
       select,
     }),
     db.workSlot.findFirst({
-      where: TenantPrisma.where(tenantId, { ...base, startAt: null, scheduledDate: { not: null } }),
+      where: TenantPrisma.where(tenantId, {
+        ...base,
+        startAt: null,
+        scheduledDate: { not: null },
+      }),
       orderBy: { scheduledDate: 'asc' },
       select,
     }),
   ]);
-  const dayOnly = dayOnlyRow && !dayOnlyRow.startAt && dayOnlyRow.scheduledDate ? dayOnlyRow : null;
+  const dayOnly =
+    dayOnlyRow && !dayOnlyRow.startAt && dayOnlyRow.scheduledDate
+      ? dayOnlyRow
+      : null;
   if (!timed && !dayOnly) {
     // Sin visitas con hora ni día: deja de ser "de día sin hora" (startAt queda como estaba, igual que siempre).
     await db.appointment.updateMany({
-      where: TenantPrisma.where(tenantId, { id: appointmentId, scheduledDate: { not: null } }),
+      where: TenantPrisma.where(tenantId, {
+        id: appointmentId,
+        scheduledDate: { not: null },
+      }),
       data: { scheduledDate: null },
     });
     return;
@@ -67,10 +86,18 @@ export async function syncAppointmentWindow(db: Prisma.TransactionClient, tenant
 
   // La zona solo hace falta para comparar días o para fijar las 00:00 locales.
   const settings = dayOnly
-    ? await db.tenantSettings.findUnique({ where: { tenantId }, select: { timeZone: true } })
+    ? await db.tenantSettings.findUnique({
+        where: { tenantId },
+        select: { timeZone: true },
+      })
     : null;
   const timeZone = settings?.timeZone ?? 'Europe/Madrid';
-  const first = pickWindowVisit([timed, dayOnly].filter((visit): visit is NonNullable<typeof visit> => Boolean(visit)), timeZone);
+  const first = pickWindowVisit(
+    [timed, dayOnly].filter((visit): visit is NonNullable<typeof visit> =>
+      Boolean(visit),
+    ),
+    timeZone,
+  );
   if (!first) return;
 
   if (first.startAt) {

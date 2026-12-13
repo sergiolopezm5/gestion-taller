@@ -9,7 +9,11 @@ type DbClient = PrismaService | Prisma.TransactionClient;
 export class InventorySettingsResolverService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async resolveForMaterial(tenantId: string, materialId: string, tx?: DbClient) {
+  async resolveForMaterial(
+    tenantId: string,
+    materialId: string,
+    tx?: DbClient,
+  ) {
     const db = tx ?? this.prisma;
     const material = await db.material.findFirst({
       where: TenantPrisma.where(tenantId, { id: materialId }),
@@ -28,19 +32,25 @@ export class InventorySettingsResolverService {
       return null;
     }
 
-    const [defaults, categorySettings, subcategorySettings] = await Promise.all([
-      db.tenantInventorySettings.findUnique({ where: { tenantId } }),
-      material.categoryId
-        ? db.inventoryCategorySettings.findFirst({
-            where: TenantPrisma.where(tenantId, { categoryId: material.categoryId }),
-          })
-        : Promise.resolve(null),
-      material.subcategoryId
-        ? db.inventorySubcategorySettings.findFirst({
-            where: TenantPrisma.where(tenantId, { subcategoryId: material.subcategoryId }),
-          })
-        : Promise.resolve(null),
-    ]);
+    const [defaults, categorySettings, subcategorySettings] = await Promise.all(
+      [
+        db.tenantInventorySettings.findUnique({ where: { tenantId } }),
+        material.categoryId
+          ? db.inventoryCategorySettings.findFirst({
+              where: TenantPrisma.where(tenantId, {
+                categoryId: material.categoryId,
+              }),
+            })
+          : Promise.resolve(null),
+        material.subcategoryId
+          ? db.inventorySubcategorySettings.findFirst({
+              where: TenantPrisma.where(tenantId, {
+                subcategoryId: material.subcategoryId,
+              }),
+            })
+          : Promise.resolve(null),
+      ],
+    );
 
     return {
       marginPercent:

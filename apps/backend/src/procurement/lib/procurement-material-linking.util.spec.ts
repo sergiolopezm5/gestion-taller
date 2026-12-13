@@ -16,10 +16,18 @@ describe('procurement-material-linking.util', () => {
 
   it('propagateMaterialIdToLinkedLines should only update nullable links', async () => {
     const tx = {
-      purchaseRequestLine: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      purchaseOrderLine: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      goodsReceiptLine: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      supplierInvoiceLine: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      purchaseRequestLine: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      purchaseOrderLine: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      goodsReceiptLine: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      supplierInvoiceLine: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
     } as unknown as Prisma.TransactionClient;
 
     await propagateMaterialIdToLinkedLines(tx, 'tenant-1', 'material-1', {

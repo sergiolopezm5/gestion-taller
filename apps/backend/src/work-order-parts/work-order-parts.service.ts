@@ -830,7 +830,12 @@ export class WorkOrderPartsService {
   }) {
     // Sin M.O. ligada: el servicio se valida contra la OT y el tenant y, si no llega, con 1 servicio
     // va al principal y con 2 o más queda en «General de la OT» (null).
-    let resolvedServiceId = await resolveLineServiceId(tx, tenantId, workOrderId, serviceId);
+    let resolvedServiceId = await resolveLineServiceId(
+      tx,
+      tenantId,
+      workOrderId,
+      serviceId,
+    );
 
     if (laborId) {
       const labor = await tx.workOrderServiceLabor.findFirst({

@@ -12,18 +12,32 @@ import {
 import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { CurrentUserDecorator, CurrentUser } from '../common/decorators/current-user.decorator';
+import {
+  CurrentUserDecorator,
+  CurrentUser,
+} from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { AppointmentsService } from './appointments.service';
 import { ConvertAppointmentToWorkOrderDto } from './dto/convert-to-work-order.dto';
-import { CreateAppointmentDto, SplitAppointmentJobsDto } from './dto/create-appointment.dto';
+import {
+  CreateAppointmentDto,
+  SplitAppointmentJobsDto,
+} from './dto/create-appointment.dto';
 import { ListAppointmentsQueryDto } from './dto/list-appointments-query.dto';
-import { UpdateAppointmentDto, UpdateAppointmentStatusDto } from './dto/update-appointment.dto';
+import {
+  UpdateAppointmentDto,
+  UpdateAppointmentStatusDto,
+} from './dto/update-appointment.dto';
 
-const READ_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'];
+const READ_ROLES: Role[] = [
+  'ADMIN',
+  'RECEPTIONIST',
+  'ADMINISTRATION',
+  'MECHANIC',
+];
 const WRITE_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION'];
 const pipe = createValidationPipe();
 
@@ -34,7 +48,10 @@ export class AppointmentsController {
 
   @Get()
   @Roles(...READ_ROLES)
-  list(@TenantId() tenantId: string, @Query(pipe) query: ListAppointmentsQueryDto) {
+  list(
+    @TenantId() tenantId: string,
+    @Query(pipe) query: ListAppointmentsQueryDto,
+  ) {
     return this.appointmentsService.list(tenantId, query);
   }
 
@@ -90,7 +107,12 @@ export class AppointmentsController {
     @Param('id') id: string,
     @Body(pipe) dto: ConvertAppointmentToWorkOrderDto,
   ) {
-    return this.appointmentsService.receiveVehicle(tenantId, id, dto, user.userId);
+    return this.appointmentsService.receiveVehicle(
+      tenantId,
+      id,
+      dto,
+      user.userId,
+    );
   }
 
   /** "En otra visita": pasar unos trabajos a una cita nueva, sin fecha. */
@@ -114,6 +136,11 @@ export class AppointmentsController {
     @Param('id') id: string,
     @Body(pipe) dto: ConvertAppointmentToWorkOrderDto,
   ) {
-    return this.appointmentsService.receiveVehicle(tenantId, id, dto, user.userId);
+    return this.appointmentsService.receiveVehicle(
+      tenantId,
+      id,
+      dto,
+      user.userId,
+    );
   }
 }

@@ -10,7 +10,12 @@ import { AiSettingsService } from '../ai/ai-settings.service';
 import { EstimateRequestDto, UpdateAiSettingsDto } from './dto/estimations.dto';
 import { EstimationsService } from './estimations.service';
 
-const ESTIMATE_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'];
+const ESTIMATE_ROLES: Role[] = [
+  'ADMIN',
+  'RECEPTIONIST',
+  'ADMINISTRATION',
+  'MECHANIC',
+];
 
 @Controller()
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)

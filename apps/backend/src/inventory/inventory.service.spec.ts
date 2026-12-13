@@ -33,7 +33,9 @@ describe('InventoryService', () => {
   });
 
   it('adjusts stock and creates movement', async () => {
-    prismaMock.tenantSettings.findUnique.mockResolvedValue({ allowNegativeStock: false });
+    prismaMock.tenantSettings.findUnique.mockResolvedValue({
+      allowNegativeStock: false,
+    });
 
     const tx = {
       material: { findFirst: jest.fn().mockResolvedValue({ id: 'mat-1' }) },
@@ -46,7 +48,9 @@ describe('InventoryService', () => {
         }),
         update: jest.fn().mockResolvedValue({ id: 'inv-1', onHand: 8 }),
       },
-      inventoryMovement: { create: jest.fn().mockResolvedValue({ id: 'mov-1' }) },
+      inventoryMovement: {
+        create: jest.fn().mockResolvedValue({ id: 'mov-1' }),
+      },
     };
 
     prismaMock.$transaction.mockImplementation((cb: any) => cb(tx));
@@ -70,12 +74,19 @@ describe('InventoryService', () => {
       }),
     });
     expect(result).toEqual(
-      expect.objectContaining({ id: 'inv-1', onHand: 8, reserved: null, quantity: 8 }),
+      expect.objectContaining({
+        id: 'inv-1',
+        onHand: 8,
+        reserved: null,
+        quantity: 8,
+      }),
     );
   });
 
   it('rejects negative onHand when allowNegativeStock is false', async () => {
-    prismaMock.tenantSettings.findUnique.mockResolvedValue({ allowNegativeStock: false });
+    prismaMock.tenantSettings.findUnique.mockResolvedValue({
+      allowNegativeStock: false,
+    });
 
     const tx = {
       material: { findFirst: jest.fn().mockResolvedValue({ id: 'mat-1' }) },
@@ -92,13 +103,15 @@ describe('InventoryService', () => {
 
     prismaMock.$transaction.mockImplementation((cb: any) => cb(tx));
 
-    await expect(service.adjust('tenant-1', 'mat-1', { delta: '-2' })).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      service.adjust('tenant-1', 'mat-1', { delta: '-2' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('allows negative onHand when allowNegativeStock is true', async () => {
-    prismaMock.tenantSettings.findUnique.mockResolvedValue({ allowNegativeStock: true });
+    prismaMock.tenantSettings.findUnique.mockResolvedValue({
+      allowNegativeStock: true,
+    });
 
     const tx = {
       material: { findFirst: jest.fn().mockResolvedValue({ id: 'mat-1' }) },
@@ -111,7 +124,9 @@ describe('InventoryService', () => {
         }),
         update: jest.fn().mockResolvedValue({ id: 'inv-1', onHand: -1 }),
       },
-      inventoryMovement: { create: jest.fn().mockResolvedValue({ id: 'mov-1' }) },
+      inventoryMovement: {
+        create: jest.fn().mockResolvedValue({ id: 'mov-1' }),
+      },
     };
 
     prismaMock.$transaction.mockImplementation((cb: any) => cb(tx));
@@ -119,12 +134,19 @@ describe('InventoryService', () => {
     const result = await service.adjust('tenant-1', 'mat-1', { delta: '-2' });
 
     expect(result).toEqual(
-      expect.objectContaining({ id: 'inv-1', onHand: -1, reserved: null, quantity: -1 }),
+      expect.objectContaining({
+        id: 'inv-1',
+        onHand: -1,
+        reserved: null,
+        quantity: -1,
+      }),
     );
   });
 
   it('throws not found when material does not exist', async () => {
-    prismaMock.tenantSettings.findUnique.mockResolvedValue({ allowNegativeStock: false });
+    prismaMock.tenantSettings.findUnique.mockResolvedValue({
+      allowNegativeStock: false,
+    });
     const tx = {
       material: { findFirst: jest.fn().mockResolvedValue(null) },
       inventoryItem: { findFirst: jest.fn() },
@@ -133,8 +155,8 @@ describe('InventoryService', () => {
 
     prismaMock.$transaction.mockImplementation((cb: any) => cb(tx));
 
-    await expect(service.adjust('tenant-1', 'missing', { delta: '1' })).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.adjust('tenant-1', 'missing', { delta: '1' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

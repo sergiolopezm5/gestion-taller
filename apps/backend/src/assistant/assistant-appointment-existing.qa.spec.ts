@@ -5,10 +5,7 @@
  * idempotencia, reactivar, añadir trabajos y asignar mecánico.
  * Reloj fijo: jueves 3-dic-2026, 10:00 en Madrid.
  */
-import {
-  BadRequestException,
-  ExecutionContext,
-} from '@nestjs/common';
+import { BadRequestException, ExecutionContext } from '@nestjs/common';
 import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';

@@ -1,7 +1,4 @@
-import {
-  BadRequestException,
-  ExecutionContext,
-} from '@nestjs/common';
+import { BadRequestException, ExecutionContext } from '@nestjs/common';
 import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';

@@ -38,7 +38,10 @@ export class VehiclesController {
   @Roles('ADMIN', 'MECHANIC')
   lookupPlate(@TenantId() tenantId: string, @Query('plate') plate: string) {
     if (!plate || plate.length < 4) return null;
-    return this.vehiclesService.lookupPlate(tenantId, plate.toUpperCase().trim());
+    return this.vehiclesService.lookupPlate(
+      tenantId,
+      plate.toUpperCase().trim(),
+    );
   }
 
   @Get(':id')

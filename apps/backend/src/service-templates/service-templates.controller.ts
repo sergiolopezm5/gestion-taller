@@ -28,7 +28,9 @@ import { ServiceTemplatesService } from './service-templates.service';
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 @Roles('ADMIN')
 export class ServiceTemplatesController {
-  constructor(private readonly serviceTemplatesService: ServiceTemplatesService) {}
+  constructor(
+    private readonly serviceTemplatesService: ServiceTemplatesService,
+  ) {}
 
   @Get()
   list(

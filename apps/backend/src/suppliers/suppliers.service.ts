@@ -46,16 +46,22 @@ export class SuppliersService {
         ...(dto.taxId !== undefined ? { taxId: dto.taxId.trim() } : {}),
         ...(dto.phone !== undefined ? { phone: dto.phone.trim() || null } : {}),
         ...(dto.email !== undefined ? { email: dto.email.trim() || null } : {}),
-        ...(dto.address !== undefined ? { address: dto.address.trim() || null } : {}),
+        ...(dto.address !== undefined
+          ? { address: dto.address.trim() || null }
+          : {}),
         ...(dto.city !== undefined ? { city: dto.city.trim() || null } : {}),
         ...(dto.postalCode !== undefined
           ? { postalCode: dto.postalCode.trim() || null }
           : {}),
-        ...(dto.country !== undefined ? { country: dto.country.trim() || null } : {}),
+        ...(dto.country !== undefined
+          ? { country: dto.country.trim() || null }
+          : {}),
         ...(dto.contactName !== undefined
           ? { contactName: dto.contactName.trim() || null }
           : {}),
-        ...(dto.website !== undefined ? { website: dto.website.trim() || null } : {}),
+        ...(dto.website !== undefined
+          ? { website: dto.website.trim() || null }
+          : {}),
         ...(dto.notes !== undefined ? { notes: dto.notes.trim() || null } : {}),
       },
     });

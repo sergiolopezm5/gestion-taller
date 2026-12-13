@@ -24,7 +24,11 @@ export function toMinutes(value: string) {
 }
 
 export function minutesToHHMM(totalMinutes: number) {
-  if (!Number.isInteger(totalMinutes) || totalMinutes < 0 || totalMinutes > 24 * 60) {
+  if (
+    !Number.isInteger(totalMinutes) ||
+    totalMinutes < 0 ||
+    totalMinutes > 24 * 60
+  ) {
     throw new BadRequestException('Invalid time range');
   }
   const hh = Math.floor(totalMinutes / 60);
@@ -86,13 +90,14 @@ export function sortCandidateStarts(
   starts: string[],
   preference: AppointmentPreference,
 ) {
-  const sorted = [...new Set(starts)].sort((a, b) => toMinutes(a) - toMinutes(b));
+  const sorted = [...new Set(starts)].sort(
+    (a, b) => toMinutes(a) - toMinutes(b),
+  );
   if (preference === 'ANY') return sorted;
 
-  const preferred = sorted.filter(
-    (s) => (preference === 'AM' ? toMinutes(s) < 12 * 60 : toMinutes(s) >= 12 * 60),
+  const preferred = sorted.filter((s) =>
+    preference === 'AM' ? toMinutes(s) < 12 * 60 : toMinutes(s) >= 12 * 60,
   );
   const others = sorted.filter((s) => !preferred.includes(s));
   return [...preferred, ...others];
 }
-

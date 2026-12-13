@@ -657,7 +657,10 @@ export class WorkOrdersService {
 
       // Una OT facturada no admite fichajes en marcha ni estantería ocupada.
       await tx.timeEntry.updateMany({
-        where: TenantPrisma.where(tenantId, { workOrderId: id, finishedAt: null }),
+        where: TenantPrisma.where(tenantId, {
+          workOrderId: id,
+          finishedAt: null,
+        }),
         data: { finishedAt: now },
       });
       await this.workOrderTimeMetrics.recalculateForWorkOrder(
@@ -667,7 +670,10 @@ export class WorkOrdersService {
         now,
       );
       await tx.workOrderStagingAssignment.updateMany({
-        where: TenantPrisma.where(tenantId, { workOrderId: id, releasedAt: null }),
+        where: TenantPrisma.where(tenantId, {
+          workOrderId: id,
+          releasedAt: null,
+        }),
         data: { releasedAt: now },
       });
       // Sin trabajo pendiente: las visitas de la agenda se cierran como al terminarla.

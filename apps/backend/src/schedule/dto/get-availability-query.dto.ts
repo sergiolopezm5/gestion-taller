@@ -1,5 +1,12 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Min,
+} from 'class-validator';
 import { DATE_ONLY_REGEX } from '../schedule-time.util';
 
 const PREFERENCE_VALUES = ['AM', 'PM', 'ANY'] as const;

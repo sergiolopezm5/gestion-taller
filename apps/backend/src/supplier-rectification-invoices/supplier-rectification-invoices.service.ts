@@ -55,7 +55,8 @@ export class SupplierRectificationInvoicesService {
         },
       },
     });
-    if (!item) throw new NotFoundException('Supplier rectification invoice not found');
+    if (!item)
+      throw new NotFoundException('Supplier rectification invoice not found');
     return item;
   }
 
@@ -83,7 +84,8 @@ export class SupplierRectificationInvoicesService {
           supplierInvoiceId: dto.supplierInvoiceId,
           supplierReturnId: dto.supplierReturnId?.trim() || null,
           internalNumber,
-          supplierRectificationNumber: dto.supplierRectificationNumber?.trim() || null,
+          supplierRectificationNumber:
+            dto.supplierRectificationNumber?.trim() || null,
           type: dto.type ?? 'PARTIAL',
           invoiceDate: new Date(dto.invoiceDate),
           totalNet: toDecimal(dto.totalNet),
@@ -97,30 +99,26 @@ export class SupplierRectificationInvoicesService {
         for (const line of dto.lines) {
           const materialId =
             line.materialId?.trim() ||
-            (
-              line.supplierInvoiceLineId
-                ? (
-                    await tx.supplierInvoiceLine.findFirst({
-                      where: TenantPrisma.where(tenantId, {
-                        id: line.supplierInvoiceLineId,
-                      }),
-                      select: { materialId: true },
-                    })
-                  )?.materialId
-                : null
-            ) ||
-            (
-              line.supplierReturnLineId
-                ? (
-                    await tx.supplierReturnLine.findFirst({
-                      where: TenantPrisma.where(tenantId, {
-                        id: line.supplierReturnLineId,
-                      }),
-                      select: { materialId: true },
-                    })
-                  )?.materialId
-                : null
-            ) ||
+            (line.supplierInvoiceLineId
+              ? (
+                  await tx.supplierInvoiceLine.findFirst({
+                    where: TenantPrisma.where(tenantId, {
+                      id: line.supplierInvoiceLineId,
+                    }),
+                    select: { materialId: true },
+                  })
+                )?.materialId
+              : null) ||
+            (line.supplierReturnLineId
+              ? (
+                  await tx.supplierReturnLine.findFirst({
+                    where: TenantPrisma.where(tenantId, {
+                      id: line.supplierReturnLineId,
+                    }),
+                    select: { materialId: true },
+                  })
+                )?.materialId
+              : null) ||
             null;
 
           if (materialId) {
@@ -152,7 +150,11 @@ export class SupplierRectificationInvoicesService {
     });
   }
 
-  async update(tenantId: string, id: string, dto: UpdateSupplierRectificationInvoiceDto) {
+  async update(
+    tenantId: string,
+    id: string,
+    dto: UpdateSupplierRectificationInvoiceDto,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.supplierRectificationInvoice.findFirst({
         where: TenantPrisma.where(tenantId, { id }),
@@ -167,12 +169,20 @@ export class SupplierRectificationInvoicesService {
         dto.supplierReturnId === undefined
           ? current.supplierReturnId
           : dto.supplierReturnId || null;
-      await this.ensureLinks(tx, tenantId, nextSupplierId, nextInvoiceId, nextReturnId || undefined);
+      await this.ensureLinks(
+        tx,
+        tenantId,
+        nextSupplierId,
+        nextInvoiceId,
+        nextReturnId || undefined,
+      );
 
       await tx.supplierRectificationInvoice.update({
         where: { id },
         data: {
-          ...(dto.supplierId !== undefined ? { supplierId: dto.supplierId } : {}),
+          ...(dto.supplierId !== undefined
+            ? { supplierId: dto.supplierId }
+            : {}),
           ...(dto.supplierInvoiceId !== undefined
             ? { supplierInvoiceId: dto.supplierInvoiceId }
             : {}),
@@ -180,20 +190,35 @@ export class SupplierRectificationInvoicesService {
             ? { supplierReturnId: dto.supplierReturnId?.trim() || null }
             : {}),
           ...(dto.supplierRectificationNumber !== undefined
-            ? { supplierRectificationNumber: dto.supplierRectificationNumber?.trim() || null }
+            ? {
+                supplierRectificationNumber:
+                  dto.supplierRectificationNumber?.trim() || null,
+              }
             : {}),
           ...(dto.type !== undefined ? { type: dto.type } : {}),
-          ...(dto.invoiceDate !== undefined ? { invoiceDate: new Date(dto.invoiceDate) } : {}),
-          ...(dto.totalNet !== undefined ? { totalNet: toDecimal(dto.totalNet) } : {}),
-          ...(dto.totalTax !== undefined ? { totalTax: toDecimal(dto.totalTax) } : {}),
-          ...(dto.totalGross !== undefined ? { totalGross: toDecimal(dto.totalGross) } : {}),
-          ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
+          ...(dto.invoiceDate !== undefined
+            ? { invoiceDate: new Date(dto.invoiceDate) }
+            : {}),
+          ...(dto.totalNet !== undefined
+            ? { totalNet: toDecimal(dto.totalNet) }
+            : {}),
+          ...(dto.totalTax !== undefined
+            ? { totalTax: toDecimal(dto.totalTax) }
+            : {}),
+          ...(dto.totalGross !== undefined
+            ? { totalGross: toDecimal(dto.totalGross) }
+            : {}),
+          ...(dto.notes !== undefined
+            ? { notes: dto.notes?.trim() || null }
+            : {}),
         },
       });
 
       if (dto.lines) {
         await tx.supplierRectificationInvoiceLine.deleteMany({
-          where: TenantPrisma.where(tenantId, { supplierRectificationInvoiceId: id }),
+          where: TenantPrisma.where(tenantId, {
+            supplierRectificationInvoiceId: id,
+          }),
         });
 
         for (const line of dto.lines) {
@@ -250,7 +275,8 @@ export class SupplierRectificationInvoicesService {
       where: TenantPrisma.where(tenantId, { id: supplierInvoiceId }),
       select: { id: true, supplierId: true },
     });
-    if (!supplierInvoice) throw new NotFoundException('Supplier invoice not found');
+    if (!supplierInvoice)
+      throw new NotFoundException('Supplier invoice not found');
     if (supplierInvoice.supplierId !== supplierId) {
       throw new BadRequestException(
         'supplierId must match supplierInvoice.supplierId',
@@ -262,7 +288,8 @@ export class SupplierRectificationInvoicesService {
         where: TenantPrisma.where(tenantId, { id: supplierReturnId }),
         select: { id: true, supplierId: true },
       });
-      if (!supplierReturn) throw new NotFoundException('Supplier return not found');
+      if (!supplierReturn)
+        throw new NotFoundException('Supplier return not found');
       if (supplierReturn.supplierId !== supplierId) {
         throw new BadRequestException(
           'supplierId must match supplierReturn.supplierId',

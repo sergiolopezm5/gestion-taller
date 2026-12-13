@@ -27,7 +27,10 @@ export class WorkOrderPartsController {
 
   @Get()
   @Roles('ADMIN', 'MECHANIC', 'RECEPTIONIST', 'ADMINISTRATION')
-  list(@TenantId() tenantId: string, @Param('workOrderId') workOrderId: string) {
+  list(
+    @TenantId() tenantId: string,
+    @Param('workOrderId') workOrderId: string,
+  ) {
     return this.workOrderPartsService.listByWorkOrder(tenantId, workOrderId);
   }
 
@@ -59,7 +62,12 @@ export class WorkOrderPartsController {
     @Body(createValidationPipe())
     dto: UpdateWorkOrderPartDto,
   ) {
-    return this.workOrderPartsService.update(tenantId, workOrderId, partId, dto);
+    return this.workOrderPartsService.update(
+      tenantId,
+      workOrderId,
+      partId,
+      dto,
+    );
   }
 
   @Delete(':partId')

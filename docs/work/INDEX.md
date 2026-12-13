@@ -10,7 +10,7 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 |---|---|---|---|---|---|---|
 | E-07 | 2026-12-12 | F4 | Errores vistos en producción (sesión caducada, citas sin hora y límites, base de formularios RHF + zod, asistente, ICS, sesión larga) | T-0056 a T-0064 | hecho | `F4-lanzamiento/E-07-errores-produccion/` |
 | E-06 | 2026-12-10 | F2 | Detalle de OT usable en móvil y escritorio (shell fijo, modales seguros, OT facturada bloqueada, cabecera compacta, trabajo simplificado) | T-0049 a T-0055 | hecho | `F2-ui/E-06-detalle-ot/` |
-| E-05 | 2026-12-06 | F4 | Gate de release en verde y riesgos abiertos de la app del taller (deuda de v0.5.0) | T-0040 a T-0048 | en-curso | `F4-lanzamiento/E-05-deuda-v0-5-0/` |
+| E-05 | 2026-12-06 | F4 | Gate de release en verde y riesgos abiertos de la app del taller (deuda de v0.5.0; v0.7.0 sin excepciones) | T-0040 a T-0069 | en-curso | `F4-lanzamiento/E-05-deuda-v0-5-0/` |
 | E-04 | 2026-12-05 | F5 | App instalable (PWA) por taller | T-0034 a T-0039 | hecho | `F5-features/E-04-pwa-por-taller/` |
 | E-03 | 2026-12-04 | F5 | Citas de día sin hora | T-0030 a T-0032 | hecho | `F5-features/E-03-citas-dia-sin-hora/` |
 | E-02 | 2026-12-01 | F5 | Asistente de voz para el taller | T-0017 a T-0025 (T-0018a/b, T-0019a/b, T-0020) | hecho | `F5-features/E-02-asistente-voz/` |
@@ -22,6 +22,11 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0069 | 2026-12-13 | F4 | E-05 | perf | P3 | Bundle del frontend de 2,6 MB: code-splitting (aviso de Vite) | pendiente de preparar (/nuevo-prompt) | — |
+| T-0068 | 2026-12-13 | F4 | E-05 | bug | P2 | Tests inestables del asistente (`assistant-upload.http.spec.ts`, timeout de 5 s con la suite completa) | pendiente de preparar (/nuevo-prompt) | — |
+| T-0067 | 2026-12-13 | F4 | E-05 | security | P3 | P3 de la revisión de v0.6.0: desbloqueo del login, mensaje genérico ICS, límites de `tags` y email del mecánico en la TV (SEC-54) | pendiente de preparar (/nuevo-prompt) | — |
+| T-0066 | 2026-12-13 | F4 | E-05 | security | P2 | Baja de empleados y cierre de sesiones (SEC-53) | pendiente de preparar (/nuevo-prompt) | — |
+| T-0065 | 2026-12-13 | F4 | E-05 | security | P1 | Fuga de datos de clientes en la TV pública (SEC-52) | pendiente de preparar (/nuevo-prompt) | — |
 | T-0064 | 2026-12-12 | F4 | E-07 | security | P1 | Sesión larga con renovación automática y «Recordarme» | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0064-sesion-larga-recordarme/` |
 | T-0063 | 2026-12-12 | F4 | E-07 | feature | P2 | ICS: elegir con casillas qué se importa y duplicados robustos | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0063-ics-seleccion-duplicados/` |
 | T-0062 | 2026-12-12 | F4 | E-07 | bug | P1 | Asistente: separar varios trabajos y no inventar cliente con «no tengo cliente» | hecho | `F4-lanzamiento/E-07-errores-produccion/T-0062-asistente-trabajos-sin-cliente/` |

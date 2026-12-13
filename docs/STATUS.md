@@ -2,10 +2,10 @@
 
 > Estado vivo, máximo 60 líneas: lo antiguo pasa a `work/INDEX.md` o se borra. Lo actualiza el cierre de cada tarea. Las decisiones están en `decisions/LOG.md` y los cambios en `/CHANGELOG.md`.
 
-**Actualizado:** 2026-12-13 · **Último tag:** v0.5.0 (2026-12-06, local: falta push y publicar; E-03, E-04, T-0027, T-0029, T-0033) · **Producción:** v0.2.0 publicado el 2026-11-17 (confirmar si ya está v0.4.0) · **Fase actual:** F1-seguridad
+**Actualizado:** 2026-12-13 · **Último tag:** v0.6.0 (2026-12-13; pendiente del merge, el tag y el despliegue, que hace el usuario) · **Producción:** v0.5.0 (confirmado por el usuario el 2026-12-13) · **Fase actual:** F1-seguridad
 
 ## En curso
-- Épica E-05 (deuda de v0.5.0) en curso: T-0040, T-0041, T-0042, T-0044 y T-0046 **hechas** (D-389 a D-394, D-400 a D-406; SEC-02, SEC-05 y SEC-51 cerrados). Quedan T-0043, T-0045, T-0047 y T-0048. Siguiente: T-0043 (Node LTS, preparado).
+- Épica E-05 (deuda de v0.5.0) en curso: T-0040, T-0041, T-0042, T-0044 y T-0046 **hechas** (D-389 a D-394, D-400 a D-406; SEC-02, SEC-05 y SEC-51 cerrados). Fuera de v0.6.0 (D-407, v0.7.0 sin excepciones): T-0043, T-0045, T-0047 y T-0048. Nuevas, sin preparar: T-0065 (SEC-52, P1), T-0066 (SEC-53, P2), T-0067 (SEC-54), T-0068 (tests), T-0069 (bundle).
 - Épica E-07 (errores de producción) **hecha** (T-0056 a T-0064; D-358 a D-399; ADR 0009 y 0010). Pendiente del usuario: prueba manual de T-0060 y T-0061, commit y merge de T-0061; T-0062 sin prueba con IA real; T-0063 sin prueba manual; T-0064 en dispositivos reales tras desplegar (TLS, SEC-48)
 - Épica E-02 (asistente de voz) **hecha** (D-090; T-0017 a T-0025 y T-0020, D-092 a D-183). Pendiente del usuario: prueba con IA real y en móvil (guion F en `work/F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/log.md`), que exige HTTPS en el VPS (`deployment-vps.md` §10).
 - Épica E-03 (citas de día sin hora) **hecha** (D-199 a D-215; T-0030 backend y ADR 0007, T-0031 frontend, T-0032 asistente). Pendiente del usuario: recorrido manual de T-0031 y T-0032 en Docker local y prueba de voz con IA real. Commits y merge de T-0032 en su rama, a cargo del usuario.
@@ -15,10 +15,9 @@
 
 ## Siguiente (por orden)
 
-00. Usuario: empujar `main`, `dev` y el tag `v0.5.0`, lanzar `release.yml` y desplegar (con backup). Después, E-05: T-0043 (Node LTS, SEC-45)
-0. Siguiente recomendada: T-0043 (E-05, SEC-45). T-0042 (SEC-02, P0) hecha: commit y merge del usuario. Pendiente del usuario: avisar en la release que cada dispositivo vuelve a entrar una vez (T-0064)
+00. Usuario: merge de v0.6.0, tag `v0.6.0` y despliegue (con backup). Antes, `JWT_EXPIRES_IN` de `.env.prod` en 15m o sin esa línea (`deployment-vps.md`, Sesión). Cada dispositivo vuelve a entrar una vez
+0. Siguiente: E-05 restante para v0.7.0, empezando por la fuga de la TV (SEC-52, T-0065); después SEC-53 (T-0066). Tareas por crear con `/nuevo-prompt`
 0a. E-06 (detalle de OT, F2-ui) **hecha** con T-0055 (vista «Trabajos», totales y «General de la OT»; D-346 a D-356; T-0049 a T-0055). Pendiente del usuario: probar en iPhone el teclado del EntityPicker y el arrastre del diálogo de reordenar. Commit y merge de T-0055 pendientes. Preguntas abiertas: ninguna. Riesgos en `work/F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/log.md`
-0. Usuario: desplegar v0.4.1 y probar en iPhone (Chrome) el aviso y el panel (pendiente de T-0028)
 0b. T-0029 en `dev` (publicar con la próxima versión). Riesgo: marca fuera de `CAR_BRANDS` (p. ej. Lancia) se pierde sin aviso (`estimations/lib/job-text.ts`)
 0c. Usuario: recorrido manual de E-03 en Docker local (calendario, jornada, TV y asistente con voz)
 1. Usuario: activar TLS en el VPS (SEC-48: con TLS off la cookie de sesión viaja en claro) (`deployment-vps.md` §10, staging y redirect off primero) y probar el asistente en móvil y con IA real (guion F de T-0020). E-02 cerrada en código
@@ -47,7 +46,7 @@
 
 | Área | Estado |
 |---|---|
-| Seguridad | 0 P0 (SEC-02 **cerrado** en T-0042, D-400 a D-404). P1 abiertos: SEC-03, SEC-04, SEC-06 (parcial; X-Forwarded-For aceptado), SEC-07. SEC-05 **cerrado** en T-0046 (D-394). SEC-14 cerrado en tiempos (residual P3). SEC-48 (P2, TLS) y SEC-49/50 (P3) abiertos por T-0064. SEC-09 P2 abierta; SEC-15…21 de diseño sin implementar salvo SEC-20; SEC-45 (Node 20, P2) abierta; E-02, E-04 y E-07 cerradas (`architecture/security.md`) |
+| Seguridad | 0 P0 (SEC-02 **cerrado** en T-0042, D-400 a D-404). P1 abiertos: SEC-03, SEC-04, SEC-06 (parcial; X-Forwarded-For aceptado), SEC-07 y SEC-52 (fuga de datos de la TV, v0.7.0). P2 nuevo: SEC-53 (baja de empleados, v0.7.0). SEC-05 **cerrado** en T-0046 (D-394). SEC-14 cerrado en tiempos (residual P3). SEC-48 (P2, TLS) y SEC-49/50 (P3) abiertos por T-0064. SEC-09 P2 abierta; SEC-15…21 de diseño sin implementar salvo SEC-20; SEC-45 (Node 20, P2) abierta; E-02, E-04 y E-07 cerradas (`architecture/security.md`) |
 | Lint | Back 0 errores y front 0 (T-0040); `pnpm lint` solo comprueba, `pnpm lint:fix` arregla (D-389) |
 | Tests back | T-0042: 171 suites / 3931 ✅ (lint, build ✅); T-0046: 166 suites / 3807 ✅; T-0041: suite en verde y estable (D-392, D-393) |
 | Tests front | Vitest 1162 + node:test 7 (T-0042, `login-form` y `login-error`); Vitest 1135 (T-0061, 134 ficheros, +113 con 16 ficheros nuevos; lint con 1 error previo de signature-pad); Vitest 1020 (T-0060, 118 ficheros); Vitest 813 (T-0059, +131); Vitest 682 (T-0058); Vitest 601 (T-0063); Vitest 593 (T-0057); Vitest 584 (T-0056); Vitest 566 (T-0055); Vitest 459 (T-0054); Vitest 444 (T-0053); Vitest 396 (T-0052); Vitest 373 (T-0051) y node:test 7 (T-0050); Vitest 310 (T-0039); Vitest 211 (T-0036); Vitest 143 (T-0035); platform-web: 113 (T-0006); `server.cjs` node:test 3 (T-0011) |
@@ -55,6 +54,7 @@
 | Deuda UI | 298 colores de paleta en features (T-0055; 326 en T-0053), 31 tablas nativas, 7 ficheros >600 líneas (`architecture/design-system.md`) |
 | Flags API | 25 (`_generated/api-endpoints.md`) |
 ## Últimas entregas
+- 2026-12-13 (gestión, release-check) · v0.6.0 · Publicar v0.6.0 con puntos abiertos aceptados solo para esa versión; todos a v0.7.0 sin excepciones: SEC-52 (P1, fuga de datos de clientes en la TV), SEC-53 (P2, sin baja de empleados), SEC-54 (P3), tests inestables y bundle. D-407. Riesgos en `architecture/security.md`; plan en `work/F4-lanzamiento/E-05-deuda-v0-5-0/README.md`
 - 2026-12-13 (security, F-DASH/E-05) · T-0044 · Arreglos P3 de la revisión de v0.5.0 (SEC-51): alertas de flujo con tope de 200 OT leídas y total con `count`; marca y modelo del vehículo sin saltos de línea ni caracteres de control (`@IsSingleLineText`, también en el asistente); `mechanicName` de la TV sin hora aceptado y anotado en SEC-37. D-405 y D-406. Log en `work/F4-lanzamiento/E-05-deuda-v0-5-0/T-0044-p3-revision-v0-5-0/log.md`
 - 2026-12-13 (security, F-AUTH/E-07) · T-0064 · Sesión larga: refresh rotativo en cookie httpOnly con detección de reutilización, token de acceso de 15 min en memoria, «Recordarme» (30 d; 90 d en la PWA; tope 365 d), logout en el servidor y CSRF en refresh y logout. Tras desplegar, cada dispositivo vuelve a entrar una vez. D-359, D-360 y D-395 a D-399; ADR 0010. Log en `work/F4-lanzamiento/E-07-errores-produccion/T-0064-sesion-larga-recordarme/log.md`
 

@@ -138,6 +138,10 @@ La sesión es un token de acceso corto (`JWT_EXPIRES_IN`, 15 min) que se renueva
 
 Con `TALLER_TLS_MODE=off`, la cookie viaja sin cifrar por la red (riesgo aceptado en `security.md`); se recomienda activar TLS (§10). Tras desplegar esta versión, cada dispositivo vuelve a iniciar sesión una vez.
 
+> **Antes de desplegar v0.6.0:** si `.env.prod` tiene `JWT_EXPIRES_IN=1d` (valor anterior de `.env.prod.example`), esa línea pisa los 15 min por defecto del compose. Cámbiala a `JWT_EXPIRES_IN=15m` o bórrala. Con TLS activo, fija también `SESSION_COOKIE_SECURE=true`.
+>
+> **Después de desplegar v0.6.0:** el login nuevo exige una cabecera que el frontend de v0.5.0 no envía. Un navegador o una PWA que aún tenga en caché la versión anterior y llegue a la pantalla de entrada verá «Petición no permitida»: hay que **cerrar la app o la pestaña del todo y volver a abrirla** (recargar no basta, el service worker es de tipo `prompt` y su aviso de versión nueva solo sale con la sesión iniciada). Ensayo sobre una copia de producción en el `/release-check` de v0.6.0.
+
 ### Avisos push (opcional)
 
 Los avisos en el móvil (asistente por aprobar, trabajos asignados, alerta de tiempo en estado) necesitan tres variables en `.env.prod`. Las tres o ninguna: si falta alguna o no son válidas, los avisos quedan desactivados (un `warn` al arrancar, sin valores) y la app funciona igual. No tienen valor por defecto.

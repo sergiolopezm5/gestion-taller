@@ -1,4 +1,4 @@
-import { useEffect, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { afterLoginTarget, rememberAfterLogin } from "@/features/auth/lib/after-login";
 import { useAuth } from "@/features/auth/model/auth-store";
@@ -18,12 +18,13 @@ function RedirectToLogin() {
 export function RequireAuth({ children }: { children: ReactElement }) {
   const { token, isAuthenticated, isChecking } = useAuth();
 
-  if (!token) {
-    return <RedirectToLogin />;
-  }
-
+  // Primero la comprobación: al arrancar sin token se intenta renovar con la cookie (T-0064).
   if (isChecking) {
     return <LoadingState label="Checking session..." />;
+  }
+
+  if (!token) {
+    return <RedirectToLogin />;
   }
 
   if (!isAuthenticated) {
@@ -35,9 +36,12 @@ export function RequireAuth({ children }: { children: ReactElement }) {
 
 export function PublicOnly({ children }: { children: ReactElement }) {
   const { isAuthenticated } = useAuth();
+  // La ruta pedida se lee al montar: el login la borra al navegar y, con el token
+  // en memoria, este componente puede renderizar «autenticado» después de ese borrado.
+  const [target] = useState(() => afterLoginTarget());
 
   if (isAuthenticated) {
-    return <Navigate to={afterLoginTarget()} replace />;
+    return <Navigate to={target} replace />;
   }
 
   return children;
@@ -52,12 +56,12 @@ export function RequireRole({
 }) {
   const { token, user, isChecking } = useAuth();
 
-  if (!token) {
-    return <Navigate to="/login" replace />;
-  }
-
   if (isChecking) {
     return <LoadingState label="Checking permissions..." />;
+  }
+
+  if (!token) {
+    return <Navigate to="/login" replace />;
   }
 
   if (!user || !allowed(user.role)) {

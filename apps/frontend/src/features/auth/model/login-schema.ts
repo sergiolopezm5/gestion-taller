@@ -13,6 +13,7 @@ export const loginSchema = z.object({
     .max(LOGIN_EMAIL_MAX)
     .refine((value) => value === '' || z.email().safeParse(value).success, 'Email no válido'),
   password: z.string().min(1, 'Indica tu contraseña').max(LOGIN_PASSWORD_MAX),
+  rememberMe: z.boolean(),
 })
 
 export type LoginValues = z.infer<typeof loginSchema>

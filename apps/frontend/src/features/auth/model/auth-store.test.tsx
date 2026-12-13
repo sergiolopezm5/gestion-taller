@@ -7,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PublicOnly, RequireAuth } from '@/app/route-guards'
 import { LoginForm } from '@/features/auth/components/login-form'
 import { AFTER_LOGIN_KEY } from '@/features/auth/lib/after-login'
-import { AuthProvider } from '@/features/auth/model/auth-store'
+import { AuthProvider, useAuth } from '@/features/auth/model/auth-store'
 import { httpRequest } from '@/shared/api/http-client'
 import { clearSessionExpiredNotice, hasSessionExpiredNotice } from '@/shared/api/session-expiry'
-import { getToken, setToken } from '@/shared/lib/storage'
+import { clearAccessToken, getAccessToken, setAccessToken } from '@/shared/api/access-token'
 import { fakeJwt } from '@/test/jwt-fixture'
 
 const BANNER = 'Tu sesión ha caducado. Vuelve a entrar.'
@@ -93,6 +93,7 @@ function renderApp(initialPath: string) {
 
 describe('sesión caducada → login (T-0056)', () => {
   beforeEach(() => {
+    clearAccessToken()
     localStorage.clear()
     sessionStorage.clear()
     clearSessionExpiredNotice()
@@ -104,9 +105,10 @@ describe('sesión caducada → login (T-0056)', () => {
 
   it('un 401 a media sesión lleva al login con el aviso, guarda la ruta y al entrar vuelve a ella', async () => {
     const token = fakeJwt({ sub: 'u1', exp: Date.now() / 1000 + 3600 })
-    setToken(token)
+    setAccessToken(token)
     mockApi((path) => {
-      if (path === '/me') return getToken() ? json(ME) : json({ message: 'Unauthorized' }, 401)
+      if (path === '/me') return getAccessToken() ? json(ME) : json({ message: 'Unauthorized' }, 401)
+      if (path === '/auth/refresh') return json({ message: 'Unauthorized' }, 401)
       if (path === '/auth/login') return json({ access_token: fakeJwt({ sub: 'u1', exp: Date.now() / 1000 + 3600 }) })
       return json({ statusCode: 401, message: 'Unauthorized' }, 401)
     })
@@ -117,7 +119,7 @@ describe('sesión caducada → login (T-0056)', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent(BANNER)
     expect(currentPath()).toBe('/login')
-    expect(getToken()).toBeNull()
+    expect(getAccessToken()).toBeNull()
     expect(sessionStorage.getItem(AFTER_LOGIN_KEY)).toBe('/work-orders/abc')
     expect(screen.queryByText(/Unauthorized/)).toBeNull()
 
@@ -147,8 +149,8 @@ describe('sesión caducada → login (T-0056)', () => {
 
   it('al volver a la pestaña con el token caducado va al login sin esperar a una petición', async () => {
     const start = Date.now()
-    setToken(fakeJwt({ sub: 'u1', exp: start / 1000 + 60 }))
-    const calls = mockApi((path) => (path === '/me' ? json(ME) : json({}, 200)))
+    setAccessToken(fakeJwt({ sub: 'u1', exp: start / 1000 + 60 }))
+    const calls = mockApi((path) => (path === '/me' ? json(ME) : path === '/auth/refresh' ? json({ message: 'Unauthorized' }, 401) : json({}, 200)))
     renderApp('/schedule')
     await waitFor(() => expect(calls).toContain('/me'))
     await waitFor(() => expect(currentPath()).toBe('/schedule'))
@@ -160,14 +162,15 @@ describe('sesión caducada → login (T-0056)', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent(BANNER)
     expect(currentPath()).toBe('/login')
-    expect(getToken()).toBeNull()
+    expect(getAccessToken()).toBeNull()
     expect(sessionStorage.getItem(AFTER_LOGIN_KEY)).toBe('/schedule')
-    expect(calls.length).toBe(before)
+    // Solo el intento de renovar (401): ninguna petición de datos.
+    expect(calls.slice(before)).toEqual(['/auth/refresh'])
   })
 
   it('al arrancar con el token ya caducado va directo al login', async () => {
-    setToken(fakeJwt({ sub: 'u1', exp: Date.now() / 1000 - 10 }))
-    mockApi((path) => (path === '/me' ? json({ message: 'Unauthorized' }, 401) : json({})))
+    setAccessToken(fakeJwt({ sub: 'u1', exp: Date.now() / 1000 - 10 }))
+    mockApi((path) => (path === '/me' || path === '/auth/refresh' ? json({ message: 'Unauthorized' }, 401) : json({})))
     renderApp('/work-orders/abc')
 
     expect(await screen.findByRole('status')).toHaveTextContent(BANNER)
@@ -175,17 +178,155 @@ describe('sesión caducada → login (T-0056)', () => {
     expect(sessionStorage.getItem(AFTER_LOGIN_KEY)).toBe('/work-orders/abc')
   })
 
-  it('si otra ventana cerró la sesión, al volver a esta también va al login', async () => {
-    setToken(fakeJwt({ sub: 'u1', exp: Date.now() / 1000 + 3600 }))
+  it('si otra pestaña cerró la sesión (BroadcastChannel), esta también va al login sin aviso', async () => {
+    setAccessToken(fakeJwt({ sub: 'u1', exp: Date.now() / 1000 + 3600 }))
     mockApi((path) => (path === '/me' ? json(ME) : json({})))
     renderApp('/schedule')
     expect(await screen.findByRole('heading', { name: 'Agenda' })).toBeInTheDocument()
 
-    localStorage.clear()
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
-    document.dispatchEvent(new Event('visibilitychange'))
+    const other = new BroadcastChannel('gestion-taller-auth')
+    other.postMessage({ type: 'logout' })
+    other.close()
 
     expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument()
     expect(currentPath()).toBe('/login')
+    expect(getAccessToken()).toBeNull()
+    expect(screen.queryByText(BANNER)).toBeNull()
+  })
+})
+
+describe('arranque sin token de acceso (T-0064)', () => {
+  beforeEach(() => {
+    clearAccessToken()
+    localStorage.clear()
+    sessionStorage.clear()
+    clearSessionExpiredNotice()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('intenta renovar con la cookie antes de ir al login y entra sin pasar por él', async () => {
+    const calls = mockApi((path) => {
+      if (path === '/auth/refresh') return json({ access_token: fakeJwt({ sub: 'u1', exp: Date.now() / 1000 + 900 }) })
+      if (path === '/me') return json(ME)
+      return json({})
+    })
+    renderApp('/schedule')
+
+    expect(await screen.findByRole('heading', { name: 'Agenda' })).toBeInTheDocument()
+    expect(calls.filter((path) => path === '/auth/refresh')).toHaveLength(1)
+    expect(currentPath()).toBe('/schedule')
+  })
+
+  it('refresh 401: al login sin el aviso de sesión caducada', async () => {
+    mockApi((path) => (path === '/auth/refresh' ? json({ message: 'Unauthorized' }, 401) : json({})))
+    renderApp('/schedule')
+
+    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+    expect(currentPath()).toBe('/login')
+    expect(screen.queryByText(BANNER)).toBeNull()
+    expect(hasSessionExpiredNotice()).toBe(false)
+  })
+
+  it('refresh con fallo pasajero: no manda al login mientras reintenta y entra cuando se recupera', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let attempts = 0
+    mockApi((path) => {
+      if (path === '/auth/refresh') {
+        attempts += 1
+        return attempts === 1
+          ? json({}, 503)
+          : json({ access_token: fakeJwt({ sub: 'u1', exp: Date.now() / 1000 + 900 }) })
+      }
+      return path === '/me' ? json(ME) : json({})
+    })
+    renderApp('/schedule')
+
+    await waitFor(() => expect(attempts).toBe(1))
+    expect(currentPath()).toBe('/schedule')
+    await vi.advanceTimersByTimeAsync(2500)
+
+    expect(await screen.findByRole('heading', { name: 'Agenda' })).toBeInTheDocument()
+    expect(attempts).toBe(2)
+    vi.useRealTimers()
+  })
+
+  it('en /tv/ no intenta renovar', async () => {
+    window.history.pushState({}, '', '/tv/abc')
+    const calls = mockApi(() => json({}))
+    renderApp('/login')
+    await screen.findByRole('button', { name: 'Entrar' })
+    expect(calls).not.toContain('/auth/refresh')
+    window.history.pushState({}, '', '/')
+  })
+
+  it('borra el token heredado de localStorage', async () => {
+    localStorage.setItem('gestion_taller_token', 'viejo')
+    const { purgeLegacyToken } = await import('@/shared/api/access-token')
+    purgeLegacyToken()
+    expect(localStorage.getItem('gestion_taller_token')).toBeNull()
+  })
+
+  it('cerrar sesión llama a /auth/logout y avisa a las otras pestañas', async () => {
+    setAccessToken(fakeJwt({ sub: 'u1', exp: Date.now() / 1000 + 3600 }))
+    const calls = mockApi((path) => (path === '/me' ? json(ME) : path === '/auth/logout' ? new Response(null, { status: 204 }) : json({})))
+    const received: unknown[] = []
+    const other = new BroadcastChannel('gestion-taller-auth')
+    other.onmessage = (event) => received.push(event.data)
+    function LogoutButton() {
+      const { logout } = useAuth()
+      return (
+        <button type="button" onClick={() => void logout()}>
+          Salir
+        </button>
+      )
+    }
+    const queryClient = new QueryClient()
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <LogoutButton />
+        </AuthProvider>
+      </QueryClientProvider>,
+    )
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Salir' }))
+
+    await waitFor(() => expect(calls).toContain('/auth/logout'))
+    await waitFor(() => expect(received).toEqual([{ type: 'logout' }]))
+    expect(getAccessToken()).toBeNull()
+    other.close()
+  })
+  it('si /auth/logout falla, lo reintenta una vez y cierra igual (SEC-50)', async () => {
+    setAccessToken(fakeJwt({ sub: 'u1', exp: Date.now() / 1000 + 3600 }))
+    let logoutCalls = 0
+    mockApi((path) => {
+      if (path === '/me') return json(ME)
+      if (path === '/auth/logout') {
+        logoutCalls += 1
+        return logoutCalls === 1 ? new Response(null, { status: 503 }) : new Response(null, { status: 204 })
+      }
+      return json({})
+    })
+    function LogoutButton() {
+      const { logout } = useAuth()
+      return (
+        <button type="button" onClick={() => void logout()}>
+          Salir
+        </button>
+      )
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <LogoutButton />
+        </AuthProvider>
+      </QueryClientProvider>,
+    )
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Salir' }))
+
+    await waitFor(() => expect(logoutCalls).toBe(2), { timeout: 3000 })
+    await waitFor(() => expect(getAccessToken()).toBeNull())
   })
 })

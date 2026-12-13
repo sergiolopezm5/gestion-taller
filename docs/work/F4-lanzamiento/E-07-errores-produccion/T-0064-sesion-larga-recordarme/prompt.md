@@ -5,7 +5,7 @@ fase: F4-lanzamiento
 tipo: security
 feature: F-AUTH
 prioridad: P1
-estado: preparado
+estado: hecho
 creado: 2026-12-12
 epica: E-07
 lanzar:

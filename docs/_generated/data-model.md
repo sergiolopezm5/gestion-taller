@@ -1,7 +1,7 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/prisma/schema.prisma. NO EDITAR A MANO. -->
 # Modelo de datos · resumen
 
-68 modelos, 43 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
+69 modelos, 43 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
 Leyenda: `[T]` tiene tenantId (+relación Tenant) · `a→B` relación a B con FK `aId` · `a(fk)→B` FK con otro nombre · `?` opcional · `!u` único · se omiten id, createdAt, updatedAt y relaciones inversas (listas).
 
 Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query): Tenant
@@ -76,6 +76,7 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **PushSubscription** [T]: endpoint:Str!u, endpointHost:Str, p256dh:Str, auth:Str, deviceLabel:Str?, failureCount:Int, lastSuccessAt:Date?, user→User
 - **UserPushPreference** [T]: kind:PushKind, enabled:Bool, user→User · @@unique([userId,kind])
 - **WorkOrderStatusAlertPush** [T]: statusChangedAt:Date, notifiedAt:Date, workOrder→WorkOrder · @@unique([workOrderId,statusChangedAt])
+- **AuthSession** [T]: tokenHash:Str!u, familyId:Str, rememberMe:Bool, isApp:Bool, userAgent:Str?, tokenVersion:Int, lastUsedAt:Date, expiresAt:Date, absoluteExpiresAt:Date, rotatedAt:Date?, replacedById:Str?, graceUsedAt:Date?, revokedAt:Date?, user→User
 
 ## Enums
 

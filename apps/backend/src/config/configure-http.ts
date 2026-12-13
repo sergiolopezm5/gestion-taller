@@ -33,13 +33,17 @@ export function configureHttp(
     next();
   });
 
-  app.enableCors({
-    origin: (
-      origin: string | undefined,
-      callback: (error: Error | null, allow?: boolean) => void,
-    ) => callback(null, policy.isAllowed(origin)),
-    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+  // Credenciales (la cookie de refresco) solo para los orígenes de la lista explícita: la regla de
+  // redes privadas permite llamar a la API, pero no con cookies.
+  const explicitOrigins = new Set(allowedOrigins);
+  app.enableCors((req, callback) => {
+    const origin = req.headers.origin;
+    callback(null, {
+      origin: policy.isAllowed(origin),
+      credentials: origin !== undefined && explicitOrigins.has(origin),
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+    });
   });
 
   new Logger('Http').log(

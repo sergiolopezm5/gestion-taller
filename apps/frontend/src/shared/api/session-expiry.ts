@@ -1,8 +1,8 @@
-import { clearToken, getToken } from '@/shared/lib/storage'
+import { clearAccessToken, getAccessToken } from '@/shared/api/access-token'
 
 /**
  * Sesión caducada (T-0056, D-361): un 401 de una petición autenticada o un `exp` ya pasado
- * borran el token y avisan una sola vez. El `AuthProvider` escucha y deja la app sin sesión;
+ * borran el token (en memoria) y avisan una sola vez. El `AuthProvider` escucha y deja la app sin sesión;
  * `RequireAuth` guarda la ruta y lleva al login, que enseña el aviso.
  */
 export const SESSION_EXPIRED_MESSAGE = 'Tu sesión ha caducado. Vuelve a entrar.'
@@ -18,8 +18,8 @@ let notice = false
  * Devuelve `true` si ha cerrado la sesión.
  */
 export function expireSession(sentToken: string | null): boolean {
-  if (!sentToken || getToken() !== sentToken) return false
-  clearToken()
+  if (!sentToken || getAccessToken() !== sentToken) return false
+  clearAccessToken()
   notice = true
   listeners.forEach((listener) => listener())
   return true

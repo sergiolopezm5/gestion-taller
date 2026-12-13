@@ -19,6 +19,7 @@ model Tenant {
   name      String
   createdAt DateTime @default(now())
 
+  authSessions AuthSession[]
   users                             User[]
   userDashboardPrefs                UserDashboardPrefs[]
   customers                         Customer[]
@@ -114,6 +115,7 @@ model User {
   agendaEvents                      AgendaEvent[]
   pushSubscriptions                 PushSubscription[]
   pushPreferences                   UserPushPreference[]
+  authSessions                      AuthSession[]
 
   // Planificación: solo los usuarios planificables reciben trabajo en la agenda.
   isSchedulable       Boolean @default(false)
@@ -2251,4 +2253,37 @@ model WorkOrderStatusAlertPush {
 
   @@unique([workOrderId, statusChangedAt])
   @@index([tenantId, notifiedAt])
+}
+
+/// Sesión de refresco (T-0064, D-359). Una fila por refresh emitido: el valor opaco solo vive en la
+/// cookie `gt_refresh`; aquí se guarda su sha256. Cada refresh es de un solo uso y rota dentro de su `familyId`.
+model AuthSession {
+  id                String    @id @default(uuid())
+  tenantId          String
+  userId            String
+  tokenHash         String    @unique // sha256 hex del refresh
+  familyId          String
+  rememberMe        Boolean   @default(false)
+  isApp             Boolean   @default(false)
+  userAgent         String?   @db.VarChar(512)
+  /// `User.tokenVersion` al emitir; si cambia, el refresh se rechaza y la familia se revoca.
+  tokenVersion      Int
+  createdAt         DateTime  @default(now())
+  lastUsedAt        DateTime  @default(now())
+  /// Caducidad por inactividad (se desliza con cada rotación, nunca pasa de `absoluteExpiresAt`).
+  expiresAt         DateTime
+  /// Tope absoluto de la familia (SESSION_ABSOLUTE_TTL).
+  absoluteExpiresAt DateTime
+  rotatedAt         DateTime?
+  /// Sucesor emitido al rotar (sin FK a propósito: se reasigna en el margen de gracia).
+  replacedById      String?
+  /// El margen de gracia de 10 s se concede una sola vez por refresh.
+  graceUsedAt       DateTime?
+  revokedAt         DateTime?
+  tenant            Tenant    @relation(fields: [tenantId], references: [id])
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId])
+  @@index([familyId])
+  @@index([expiresAt])
 }

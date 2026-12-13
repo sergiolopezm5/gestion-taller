@@ -11,6 +11,7 @@ describe('UsersService', () => {
       findFirst: jest.Mock;
       count: jest.Mock;
       delete: jest.Mock;
+      update: jest.Mock;
     };
     appointment: { count: jest.Mock };
     timeEntry: { count: jest.Mock };
@@ -38,6 +39,7 @@ describe('UsersService', () => {
         findFirst: jest.fn(),
         count: jest.fn(),
         delete: jest.fn(),
+        update: jest.fn(),
       },
       appointment: { count: jest.fn() },
       timeEntry: { count: jest.fn() },
@@ -73,6 +75,39 @@ describe('UsersService', () => {
     await expect(
       service.updateTenantUser('tenant-1', 'user-1', { role: Role.ADMIN }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  describe('versión de sesión (T-0046, SEC-05)', () => {
+    const mechanic = {
+      id: 'user-2',
+      tenantId: 'tenant-1',
+      email: 'mec@taller.com',
+      role: Role.MECHANIC,
+    };
+
+    it('cambiar el rol sube tokenVersion: se cierran sus sesiones', async () => {
+      prisma.user.findFirst.mockResolvedValue(mechanic);
+      await service.updateTenantUser('tenant-1', 'user-2', {
+        role: Role.ADMIN,
+      });
+      expect(prisma.user.update.mock.calls[0][0].data).toMatchObject({
+        role: Role.ADMIN,
+        tokenVersion: { increment: 1 },
+      });
+    });
+
+    it('mismo rol u otros campos: la versión no cambia', async () => {
+      prisma.user.findFirst.mockResolvedValue(mechanic);
+      await service.updateTenantUser('tenant-1', 'user-2', {
+        role: Role.MECHANIC,
+      });
+      await service.updateTenantUser('tenant-1', 'user-2', {
+        displayName: 'Pepe',
+      });
+      for (const [args] of prisma.user.update.mock.calls) {
+        expect(args.data.tokenVersion).toBeUndefined();
+      }
+    });
   });
 
   it('blocks deleting your own user account', async () => {

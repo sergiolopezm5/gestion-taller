@@ -40,7 +40,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0049 | 2026-12-10 | F2 | E-06 | bug | P1 | Shell móvil fijo (topbar y barra inferior) y drawers pegados al teclado | hecho | `F2-ui/E-06-detalle-ot/T-0049-shell-movil-fijo/` |
 | T-0048 | 2026-12-06 | F4 | E-05 | security | P1 | Aplicar la CSP completa en el proxy (resto de SEC-06) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0048-csp-completa/` |
 | T-0047 | 2026-12-06 | F4 | E-05 | security | P1 | Validación de bodies y roles explícitos en todos los endpoints (SEC-03, SEC-07; absorbe T-0026) | borrador | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0047-validacion-y-roles/` |
-| T-0046 | 2026-12-06 | F4 | E-05 | security | P1 | Revalidar y revocar el JWT (SEC-05) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0046-revalidar-jwt/` |
+| T-0046 | 2026-12-06 | F4 | E-05 | security | P1 | Revalidar y revocar el JWT (SEC-05) | hecho | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0046-revalidar-jwt/` |
 | T-0045 | 2026-12-06 | F4 | E-05 | security | P1 | Verificar contra el tenant los ids de las líneas de documentos de compra (SEC-04) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0045-fk-cruzadas-lineas/` |
 | T-0044 | 2026-12-06 | F4 | E-05 | security | P3 | Arreglos P3 de la revisión de seguridad de v0.5.0 | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0044-p3-revision-v0-5-0/` |
 | T-0043 | 2026-12-06 | F4 | E-05 | chore | P2 | Node LTS en todas las imágenes y dependencias al día (SEC-45) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0043-node-lts-dependencias/` |

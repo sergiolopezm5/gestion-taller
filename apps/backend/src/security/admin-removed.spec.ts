@@ -13,8 +13,30 @@ describe('/admin eliminado (AppModule completo, Prisma mockeado)', () => {
 
   beforeAll(async () => {
     process.env.JWT_SECRET = 'test-secret-admin-removed';
+    // T-0046: la JwtStrategy revalida el token contra la BD; el usuario `u1` existe.
+    const sessionUser = {
+      tenantId: 'tenant-a',
+      role: 'SUPERADMIN',
+      tokenVersion: 0,
+    };
     const prismaMock = new Proxy(
-      { $connect: jest.fn(), $disconnect: jest.fn() },
+      {
+        $connect: jest.fn(),
+        $disconnect: jest.fn(),
+        user: new Proxy(
+          {
+            findUnique: jest.fn(async (args: { where?: { id?: string } }) =>
+              args?.where?.id === 'u1' ? sessionUser : null,
+            ),
+          },
+          {
+            get: (target, prop) =>
+              prop in target
+                ? (target as any)[prop]
+                : jest.fn().mockResolvedValue(null),
+          },
+        ),
+      },
       {
         get: (target, prop) =>
           prop in target

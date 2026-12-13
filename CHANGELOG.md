@@ -35,6 +35,9 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-10 · T-0051 · F-WO · Una OT facturada queda totalmente bloqueada (también inspecciones, fichajes, estantería y visitas). Al facturar se avisa de los fichajes en marcha y se cierran automáticamente.
 - 2026-12-10 · T-0049 · F-WO · Móvil: la barra superior y la inferior ya no desaparecen ni dejan huecos al escribir o desplazarse, el final de las pantallas ya no queda tapado y los formularios en panel se quedan pegados al teclado.
 
+### Seguridad
+- 2026-12-13 · T-0046 · F-AUTH · Al quitar o cambiar el acceso de un usuario, el cambio se aplica al momento en todos sus dispositivos.
+
 ### Interno
 - 2026-12-13 · T-0041 · F-SAAS · Tests del backend en verde (aislamiento entre talleres, capacidad, clientes, vehículos y avisos).
 - 2026-12-13 · T-0040 · F-SAAS · Lint de backend y frontend en verde; `pnpm lint` ya no reformatea; notas de release con ids de subtarea.

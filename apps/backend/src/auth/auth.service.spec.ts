@@ -11,17 +11,19 @@ describe('AuthService', () => {
   let service: AuthService;
   let usersService: { findByEmail: jest.Mock };
   let tenantsService: { createTenantWithOwner: jest.Mock };
+  let jwtService: { sign: jest.Mock };
 
   beforeEach(async () => {
     usersService = { findByEmail: jest.fn() };
     tenantsService = { createTenantWithOwner: jest.fn() };
+    jwtService = { sign: jest.fn().mockReturnValue('signed') };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: UsersService, useValue: usersService },
         { provide: TenantsService, useValue: tenantsService },
-        { provide: JwtService, useValue: { sign: jest.fn() } },
+        { provide: JwtService, useValue: jwtService },
       ],
     }).compile();
 
@@ -69,5 +71,25 @@ describe('AuthService', () => {
     await expect(
       service.register('owner@taller.com', 'password123', 'Taller Norte'),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('login firma la versión de sesión del usuario (ver, T-0046)', async () => {
+    usersService.findByEmail.mockResolvedValue({
+      id: 'user-1',
+      tenantId: 'tenant-1',
+      role: Role.ADMIN,
+      tokenVersion: 4,
+      password: await bcrypt.hash('secreta', 4),
+    });
+
+    await expect(service.login('a@a.com', 'secreta')).resolves.toEqual({
+      access_token: 'signed',
+    });
+    expect(jwtService.sign).toHaveBeenCalledWith({
+      sub: 'user-1',
+      tenantId: 'tenant-1',
+      role: Role.ADMIN,
+      ver: 4,
+    });
   });
 });

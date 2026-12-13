@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { useAuth } from '@/features/auth/model/auth-store'
 import { afterLoginTarget, clearAfterLogin } from '@/features/auth/lib/after-login'
+import { loginErrorMessage } from '@/features/auth/lib/login-error'
 import {
   LOGIN_EMAIL_MAX,
   LOGIN_PASSWORD_MAX,
@@ -54,8 +55,8 @@ export function LoginForm() {
       const target = afterLoginTarget()
       clearAfterLogin()
       navigate(target, { replace: true })
-    } catch {
-      setError('No hemos podido iniciar sesión. Revisa tus datos e inténtalo de nuevo.')
+    } catch (loginError) {
+      setError(loginErrorMessage(loginError))
     } finally {
       setSubmitting(false)
     }

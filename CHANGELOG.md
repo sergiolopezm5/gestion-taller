@@ -38,6 +38,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-10 · T-0049 · F-WO · Móvil: la barra superior y la inferior ya no desaparecen ni dejan huecos al escribir o desplazarse, el final de las pantallas ya no queda tapado y los formularios en panel se quedan pegados al teclado.
 
 ### Seguridad
+- 2026-12-13 · T-0042 · F-AUTH · Tras varios intentos fallidos de inicio de sesión, la cuenta y el equipo esperan unos minutos antes de volver a intentarlo.
 - 2026-12-13 · T-0064 · F-AUTH · Sesión con renovación automática en cookie httpOnly, con detección de reutilización y cierre de sesión en el servidor; el token de acceso dura 15 min y vive en memoria. Tras actualizar, cada dispositivo vuelve a iniciar sesión una vez.
 - 2026-12-13 · T-0046 · F-AUTH · Al quitar o cambiar el acceso de un usuario, el cambio se aplica al momento en todos sus dispositivos.
 

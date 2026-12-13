@@ -2287,3 +2287,15 @@ model AuthSession {
   @@index([familyId])
   @@index([expiresAt])
 }
+
+/// Contador de intentos fallidos de login por cuenta (T-0042, SEC-02). Sin `tenantId` a propósito: el
+/// login es previo al taller y la fila también debe existir para emails que no existen. `keyHash` es el
+/// HMAC-SHA256 del email normalizado (no se guardan emails en claro).
+model LoginThrottle {
+  keyHash      String    @id
+  failedCount  Int
+  lockedUntil  DateTime?
+  lastFailedAt DateTime
+
+  @@index([lastFailedAt])
+}

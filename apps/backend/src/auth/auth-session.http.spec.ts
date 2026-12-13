@@ -12,6 +12,8 @@ import {
   SessionRateLimiter,
   SessionRequestGuard,
 } from './session-request.guard';
+import { LoginThrottleService } from './login-throttle.service';
+import { LoginIpLimiter } from './login-ip-limiter';
 import { UsersService } from '../users/users.service';
 import { TenantsService } from '../tenants/tenants.service';
 import { JwtService } from '@nestjs/jwt';
@@ -56,6 +58,8 @@ describe('Sesión de refresco (HTTP)', () => {
         AuthSessionsService,
         SessionRateLimiter,
         SessionRequestGuard,
+        LoginThrottleService,
+        LoginIpLimiter,
         { provide: PrismaService, useValue: fake.prisma },
         { provide: JwtService, useValue: jwt },
         {

@@ -215,11 +215,12 @@ describe('AuthController (HTTP)', () => {
           role: 'SUPERADMIN',
         });
       expect(res.status).toBe(201);
-      expect(authService.login).toHaveBeenCalledWith('a@b.com', 'abc', {
-        rememberMe: true,
-        isApp: false,
-        userAgent: 'UA/1',
-      });
+      expect(authService.login).toHaveBeenCalledWith(
+        'a@b.com',
+        'abc',
+        { rememberMe: true, isApp: false, userAgent: 'UA/1' },
+        expect.any(String), // IP del cliente (req.ip)
+      );
     });
   });
 });

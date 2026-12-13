@@ -42,7 +42,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0047 | 2026-12-06 | F4 | E-05 | security | P1 | Validación de bodies y roles explícitos en todos los endpoints (SEC-03, SEC-07; absorbe T-0026) | borrador | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0047-validacion-y-roles/` |
 | T-0046 | 2026-12-06 | F4 | E-05 | security | P1 | Revalidar y revocar el JWT (SEC-05) | hecho | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0046-revalidar-jwt/` |
 | T-0045 | 2026-12-06 | F4 | E-05 | security | P1 | Verificar contra el tenant los ids de las líneas de documentos de compra (SEC-04) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0045-fk-cruzadas-lineas/` |
-| T-0044 | 2026-12-06 | F4 | E-05 | security | P3 | Arreglos P3 de la revisión de seguridad de v0.5.0 | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0044-p3-revision-v0-5-0/` |
+| T-0044 | 2026-12-06 | F4 | E-05 | security | P3 | Arreglos P3 de la revisión de seguridad de v0.5.0 | hecho | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0044-p3-revision-v0-5-0/` |
 | T-0043 | 2026-12-06 | F4 | E-05 | chore | P2 | Node LTS en todas las imágenes y dependencias al día (SEC-45) | preparado | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0043-node-lts-dependencias/` |
 | T-0042 | 2026-12-06 | F4 | E-05 | security | P0 | Límite de intentos en el login de la app del taller (SEC-02, SEC-14) | hecho | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0042-limite-intentos-login/` |
 | T-0041 | 2026-12-06 | F4 | E-05 | bug | P1 | Tests del backend en verde (aislamiento, fecha fija, plantillas y push-http intermitente) | hecho | `F4-lanzamiento/E-05-deuda-v0-5-0/T-0041-tests-backend-en-verde/` |

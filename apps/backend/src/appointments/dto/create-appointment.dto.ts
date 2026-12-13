@@ -22,6 +22,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { WorkSlotInputDto } from '../../work-slots/dto/work-slots.dto';
+import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 export class AppointmentJobInputDto {
   /** Trabajo que ya existía (al editar): conserva su planificación. */
@@ -120,11 +121,13 @@ export class CreateAppointmentDto {
   @IsOptional()
   @IsString()
   @MaxLength(60)
+  @IsSingleLineText()
   vehicleBrandText?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(60)
+  @IsSingleLineText()
   vehicleModelText?: string | null;
 
   @IsOptional()

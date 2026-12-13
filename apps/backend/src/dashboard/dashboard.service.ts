@@ -47,6 +47,11 @@ type DashboardDataResponse = {
   widgets: Record<string, { status: 'ready'; data: unknown }>;
 };
 
+/** OT que enseña el widget de alertas del flujo. */
+const WORKFLOW_ALERTS_ITEMS = 8;
+/** Tope de OT que se leen para elegirlas (el total sale de `count`). */
+export const WORKFLOW_ALERTS_SCAN_LIMIT = 200;
+
 const OPEN_WORK_ORDER_STATUSES: WorkOrderStatus[] = [
   WorkOrderStatus.RECEIVED,
   WorkOrderStatus.PENDING_APPROVAL,
@@ -397,29 +402,37 @@ export class DashboardService {
       columns.map((c) => [c.mappedStatus, c.alertAfterMinutes as number]),
     );
     const names = new Map(columns.map((c) => [c.mappedStatus, c.name]));
-    const orders = await this.prisma.workOrder.findMany({
-      where: TenantPrisma.where(tenantId, {
-        invoicedAt: null,
-        OR: columns.map((c) => ({
-          status: c.mappedStatus,
-          statusChangedAt: {
-            lt: new Date(
-              now.getTime() - (c.alertAfterMinutes as number) * 60_000,
-            ),
-          },
-        })),
-      }),
-      select: {
-        id: true,
-        internalNumber: true,
-        status: true,
-        statusChangedAt: true,
-        invoicedAt: true,
-        vehiclePlateText: true,
-        title: true,
-        vehicle: { select: { plate: true } },
-      },
+    const where = TenantPrisma.where(tenantId, {
+      invoicedAt: null,
+      OR: columns.map((c) => ({
+        status: c.mappedStatus,
+        statusChangedAt: {
+          lt: new Date(
+            now.getTime() - (c.alertAfterMinutes as number) * 60_000,
+          ),
+        },
+      })),
     });
+    // Se leen como mucho WORKFLOW_ALERTS_SCAN_LIMIT OT (las que llevan más tiempo en su estado) y el
+    // total sale de `count`: un taller con miles de OT atascadas no carga todas para enseñar 8.
+    const [orders, total] = await Promise.all([
+      this.prisma.workOrder.findMany({
+        where,
+        orderBy: [{ statusChangedAt: 'asc' }, { id: 'asc' }],
+        take: WORKFLOW_ALERTS_SCAN_LIMIT,
+        select: {
+          id: true,
+          internalNumber: true,
+          status: true,
+          statusChangedAt: true,
+          invoicedAt: true,
+          vehiclePlateText: true,
+          title: true,
+          vehicle: { select: { plate: true } },
+        },
+      }),
+      this.prisma.workOrder.count({ where }),
+    ]);
 
     const alerts = orders
       .map((order) => ({
@@ -430,8 +443,8 @@ export class DashboardService {
       .sort((a, b) => b.alert.overdueMinutes - a.alert.overdueMinutes);
 
     return {
-      total: alerts.length,
-      items: alerts.slice(0, 8).map(({ order, alert }) => ({
+      total,
+      items: alerts.slice(0, WORKFLOW_ALERTS_ITEMS).map(({ order, alert }) => ({
         id: order.id,
         internalNumber: order.internalNumber,
         plate: order.vehicle?.plate ?? order.vehiclePlateText ?? null,

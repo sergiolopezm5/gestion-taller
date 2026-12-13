@@ -5,7 +5,7 @@
 **Actualizado:** 2026-12-13 · **Último tag:** v0.5.0 (2026-12-06, local: falta push y publicar; E-03, E-04, T-0027, T-0029, T-0033) · **Producción:** v0.2.0 publicado el 2026-11-17 (confirmar si ya está v0.4.0) · **Fase actual:** F1-seguridad
 
 ## En curso
-- Épica E-05 (deuda de v0.5.0) en curso: T-0040, T-0041, T-0042 y T-0046 **hechas** (D-389 a D-394 y D-400 a D-404; SEC-02 y SEC-05 cerrados). Siguiente: T-0043 (Node LTS, preparado).
+- Épica E-05 (deuda de v0.5.0) en curso: T-0040, T-0041, T-0042, T-0044 y T-0046 **hechas** (D-389 a D-394, D-400 a D-406; SEC-02, SEC-05 y SEC-51 cerrados). Quedan T-0043, T-0045, T-0047 y T-0048. Siguiente: T-0043 (Node LTS, preparado).
 - Épica E-07 (errores de producción) **hecha** (T-0056 a T-0064; D-358 a D-399; ADR 0009 y 0010). Pendiente del usuario: prueba manual de T-0060 y T-0061, commit y merge de T-0061; T-0062 sin prueba con IA real; T-0063 sin prueba manual; T-0064 en dispositivos reales tras desplegar (TLS, SEC-48)
 - Épica E-02 (asistente de voz) **hecha** (D-090; T-0017 a T-0025 y T-0020, D-092 a D-183). Pendiente del usuario: prueba con IA real y en móvil (guion F en `work/F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/log.md`), que exige HTTPS en el VPS (`deployment-vps.md` §10).
 - Épica E-03 (citas de día sin hora) **hecha** (D-199 a D-215; T-0030 backend y ADR 0007, T-0031 frontend, T-0032 asistente). Pendiente del usuario: recorrido manual de T-0031 y T-0032 en Docker local y prueba de voz con IA real. Commits y merge de T-0032 en su rama, a cargo del usuario.
@@ -55,6 +55,6 @@
 | Deuda UI | 298 colores de paleta en features (T-0055; 326 en T-0053), 31 tablas nativas, 7 ficheros >600 líneas (`architecture/design-system.md`) |
 | Flags API | 25 (`_generated/api-endpoints.md`) |
 ## Últimas entregas
+- 2026-12-13 (security, F-DASH/E-05) · T-0044 · Arreglos P3 de la revisión de v0.5.0 (SEC-51): alertas de flujo con tope de 200 OT leídas y total con `count`; marca y modelo del vehículo sin saltos de línea ni caracteres de control (`@IsSingleLineText`, también en el asistente); `mechanicName` de la TV sin hora aceptado y anotado en SEC-37. D-405 y D-406. Log en `work/F4-lanzamiento/E-05-deuda-v0-5-0/T-0044-p3-revision-v0-5-0/log.md`
 - 2026-12-13 (security, F-AUTH/E-07) · T-0064 · Sesión larga: refresh rotativo en cookie httpOnly con detección de reutilización, token de acceso de 15 min en memoria, «Recordarme» (30 d; 90 d en la PWA; tope 365 d), logout en el servidor y CSRF en refresh y logout. Tras desplegar, cada dispositivo vuelve a entrar una vez. D-359, D-360 y D-395 a D-399; ADR 0010. Log en `work/F4-lanzamiento/E-07-errores-produccion/T-0064-sesion-larga-recordarme/log.md`
-- 2026-12-13 (security, F-AUTH/E-05) · T-0042 · Límite de intentos en el login (SEC-02, P0): por cuenta (contador en BD por HMAC del email; 10 fallos seguidos dan 1 min, doblando hasta 15 min) y por IP (50 fallos cada 15 min, en memoria); 429 idéntico con `Retry-After`; bcrypt siempre (SEC-14). Revisión de security: NO APTO y luego APTO (ráfaga en paralelo corregida). D-400 a D-404; log en `work/F4-lanzamiento/E-05-deuda-v0-5-0/T-0042-limite-intentos-login/log.md`
 

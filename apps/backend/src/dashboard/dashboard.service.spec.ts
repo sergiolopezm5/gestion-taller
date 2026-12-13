@@ -1,5 +1,8 @@
 import { Role, WorkOrderStatus } from '@prisma/client';
-import { DashboardService } from './dashboard.service';
+import {
+  DashboardService,
+  WORKFLOW_ALERTS_SCAN_LIMIT,
+} from './dashboard.service';
 import { DashboardRangeDto } from './dto/get-dashboard-data-query.dto';
 
 describe('DashboardService', () => {
@@ -213,7 +216,10 @@ describe('DashboardService', () => {
             },
           ]),
         },
-        workOrder: { findMany: jest.fn().mockResolvedValue(orders) },
+        workOrder: {
+          findMany: jest.fn().mockResolvedValue(orders),
+          count: jest.fn().mockResolvedValue(orders.length),
+        },
       };
       const s = new DashboardService(prisma as never);
       const result = await s.getWorkflowAlerts('t1');
@@ -233,6 +239,63 @@ describe('DashboardService', () => {
       const overdue = result.items.map((i) => i.overdueMinutes);
       expect([...overdue].sort((a, b) => b - a)).toEqual(overdue);
       expect(result.items[7].plate).toBe('TMP2');
+    });
+
+    // T-0044: antes leía todas las OT pasadas de límite para enseñar 8 y contaba el total en memoria.
+    it('getWorkflowAlerts con más OT que el tope lee solo el tope y cuenta el total aparte', async () => {
+      const now = Date.now();
+      const total = WORKFLOW_ALERTS_SCAN_LIMIT + 150;
+      // Lo que devolvería la BD con `orderBy statusChangedAt asc` y `take`: las más antiguas primero.
+      const all = Array.from({ length: total }, (_, i) => ({
+        id: `wo-${i}`,
+        internalNumber: `OT-${i}`,
+        status: WorkOrderStatus.IN_PROGRESS,
+        statusChangedAt: new Date(now - (10_000 - i) * 60_000),
+        invoicedAt: null,
+        vehiclePlateText: `TMP${i}`,
+        title: `t${i}`,
+        vehicle: null,
+      }));
+      const prisma = {
+        workOrderColumn: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              name: 'En curso',
+              mappedStatus: WorkOrderStatus.IN_PROGRESS,
+              alertAfterMinutes: 60,
+            },
+          ]),
+        },
+        workOrder: {
+          findMany: jest.fn(({ take }: { take: number }) =>
+            Promise.resolve(all.slice(0, take)),
+          ),
+          count: jest.fn().mockResolvedValue(total),
+        },
+      };
+      const s = new DashboardService(prisma as never);
+      const result = await s.getWorkflowAlerts('t1');
+
+      const args = prisma.workOrder.findMany.mock.calls[0][0] as {
+        where: unknown;
+        orderBy: unknown;
+        take: number;
+      };
+      expect(args.take).toBe(WORKFLOW_ALERTS_SCAN_LIMIT);
+      expect(args.orderBy).toEqual([{ statusChangedAt: 'asc' }, { id: 'asc' }]);
+      // El total sale de `count` con el mismo filtro (tenant incluido), no de lo leído.
+      const countArgs = prisma.workOrder.count.mock.calls[0][0] as {
+        where: unknown;
+      };
+      expect(countArgs.where).toEqual(args.where);
+      expect(countArgs.where).toMatchObject({ tenantId: 't1' });
+      expect(result.total).toBe(total);
+      // El widget sigue igual: 8 OT, la más pasada de límite primero.
+      expect(result.items).toHaveLength(8);
+      expect(result.items[0].id).toBe('wo-0');
+      expect(result.items.map((i) => i.id)).toEqual(
+        Array.from({ length: 8 }, (_, i) => `wo-${i}`),
+      );
     });
   });
 });

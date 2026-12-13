@@ -5,7 +5,7 @@ fase: F4-lanzamiento
 tipo: security
 feature: F-DASH
 prioridad: P3
-estado: preparado
+estado: hecho
 creado: 2026-12-06
 epica: E-05
 lanzar:

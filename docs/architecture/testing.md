@@ -31,7 +31,7 @@ Flujos críticos E2E (smoke de release): login · crear cita → recepcionar →
 
 ## Gate de release (`/release-check`)
 
-1. `apps/backend`: `pnpm lint && pnpm build && pnpm test` (+ `pnpm test:e2e` cuando exista suite real).
+1. `apps/backend`: `pnpm lint && pnpm build && pnpm test` (+ `pnpm test:e2e` cuando exista suite real). `pnpm lint` solo comprueba y no toca ficheros; para arreglar, `pnpm lint:fix` (D-389).
 2. `apps/frontend`: `pnpm lint && pnpm build && pnpm test`.
 2b. Plataforma: `apps/platform-api`: `pnpm lint && pnpm build && pnpm test && pnpm test:e2e && pnpm test:e2e:db` (necesita Docker); `apps/platform-web`: `pnpm lint && pnpm build && pnpm test`.
 3. `node scripts/docs/generate.mjs --check` y revisar flags nuevos en `_generated/api-endpoints.md`.

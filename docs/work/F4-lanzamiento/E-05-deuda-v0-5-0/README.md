@@ -3,7 +3,7 @@ id: E-05
 titulo: Gate de release en verde y riesgos abiertos de la app del taller
 fase: F4-lanzamiento
 features: [F-SAAS, F-AUTH, F-USERS, F-PROC, F-CFG, F-DASH]
-estado: preparado
+estado: en-curso
 creado: 2026-12-06
 ---
 
@@ -22,7 +22,7 @@ Resolver todo lo que `/release-check` de v0.5.0 marcó y el usuario aceptó solo
 
 | Orden | Tarea | Qué entrega | Depende de | Estado |
 |---|---|---|---|---|
-| 1 | T-0040 · Lint en verde y herramientas de release | `pnpm lint` de back y front en verde, `lint` sin `--fix`, `changelog-notes` acepta `T-NNNNx` | — | preparado |
+| 1 | T-0040 · Lint en verde y herramientas de release | `pnpm lint` de back y front en verde, `lint` sin `--fix`, `changelog-notes` acepta `T-NNNNx` | — | hecho |
 | 2 | T-0041 · Tests del backend en verde | 0 suites en rojo, sin tests dependientes de la fecha, `push-http` estable | — | preparado |
 | 3 | T-0042 · Límite de intentos en el login (SEC-02, P0) | Rate limit por IP y por cuenta en `/auth/login` con espera creciente; SEC-14 de paso | T-0040, T-0041 | preparado |
 | 4 | T-0043 · Node LTS y dependencias (SEC-45) | Imágenes en Node 22/24 LTS por digest, `react-router` ≥ 7.18.3, avisos moderate del audit resueltos | T-0041 | preparado |

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Extrae de CHANGELOG.md las notas de una versión, sin la sección Interno y sin el prefijo
-// `AAAA-MM-DD · T-NNNN|— · F-XXX|— · `.
+// `AAAA-MM-DD · T-NNNN[x]|— · F-XXX|— · ` (con sufijo de subtarea, p. ej. T-0027b).
 //
 // Uso: node scripts/release/changelog-notes.mjs --version vX.Y.Z [--file CHANGELOG.md] [--json]
 //   por defecto imprime markdown (para `gh release create --notes-file`); con --json, las cuatro listas.
@@ -15,7 +15,7 @@ const SECTIONS = {
   Seguridad: 'seguridad',
 };
 const TITLES = Object.fromEntries(Object.entries(SECTIONS).map(([title, key]) => [key, title]));
-const ENTRY_PREFIX = /^(\d{4}-\d{2}-\d{2}) · (?:T-\d{4}|—) · (?:F-[A-Z0-9-]+|—) · /;
+const ENTRY_PREFIX = /^(\d{4}-\d{2}-\d{2}) · (?:T-\d{4}[a-z]?|—) · (?:F-[A-Z0-9-]+|—) · /;
 // Controles C0/C1 y marcas bidireccionales (evitan texto que se lea distinto de lo que es).
 // eslint-disable-next-line no-control-regex
 const UNSAFE_CHARS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/g;

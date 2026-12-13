@@ -481,8 +481,8 @@ export class ServiceTemplatesService {
     }
 
     const discountAmount = this.normalizeDiscount(dto.discountAmount);
-    let inventoryItemId = dto.inventoryItemId?.trim() || null;
-    let isPlaceholder = dto.isPlaceholder;
+    const inventoryItemId = dto.inventoryItemId?.trim() || null;
+    const isPlaceholder = dto.isPlaceholder;
     let placeholderLabel = dto.placeholderLabel?.trim() || null;
     let placeholderCategory = dto.placeholderCategory?.trim() || null;
     let placeholderRequired = dto.placeholderRequired ?? true;

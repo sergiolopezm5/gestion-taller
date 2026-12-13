@@ -2,10 +2,10 @@
 
 > Estado vivo, máximo 60 líneas: lo antiguo pasa a `work/INDEX.md` o se borra. Lo actualiza el cierre de cada tarea. Las decisiones están en `decisions/LOG.md` y los cambios en `/CHANGELOG.md`.
 
-**Actualizado:** 2026-12-12 · **Último tag:** v0.5.0 (2026-12-06, local: falta push y publicar; E-03, E-04, T-0027, T-0029, T-0033) · **Producción:** v0.2.0 publicado el 2026-11-17 (confirmar si ya está v0.4.0) · **Fase actual:** F1-seguridad
+**Actualizado:** 2026-12-13 · **Último tag:** v0.5.0 (2026-12-06, local: falta push y publicar; E-03, E-04, T-0027, T-0029, T-0033) · **Producción:** v0.2.0 publicado el 2026-11-17 (confirmar si ya está v0.4.0) · **Fase actual:** F1-seguridad
 
 ## En curso
-
+- Épica E-05 (deuda de v0.5.0) en curso: T-0040 **hecha** (D-389 a D-391; lint en verde). Siguiente: T-0041 (tests del backend en verde).
 - Épica E-07 (errores de producción) en curso: T-0056 a T-0063 hechas (T-0061 cierra la migración de formularios). Pendiente T-0064 (sesión larga), detrás de T-0046. Decisiones: T-0058 en D-373 a D-377; T-0059 en D-378 a D-381; T-0060 en D-382 a D-384; T-0061 en D-385 a D-388
 - Épica E-02 (asistente de voz) **hecha** (D-090; T-0017 a T-0025 y T-0020, D-092 a D-183). Pendiente del usuario: prueba con IA real y en móvil (guion F en `work/F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/log.md`), que exige HTTPS en el VPS (`deployment-vps.md` §10).
 - Épica E-03 (citas de día sin hora) **hecha** (D-199 a D-215; T-0030 backend y ADR 0007, T-0031 frontend, T-0032 asistente). Pendiente del usuario: recorrido manual de T-0031 y T-0032 en Docker local y prueba de voz con IA real. Commits y merge de T-0032 en su rama, a cargo del usuario.
@@ -15,7 +15,7 @@
 
 ## Siguiente (por orden)
 
-00. Usuario: empujar `main`, `dev` y el tag `v0.5.0`, lanzar `release.yml` y desplegar (con backup). Después, E-05 (T-0040 y T-0041 primero; T-0042 es el P0 SEC-02, aceptado solo para v0.5.0, D-309)
+00. Usuario: empujar `main`, `dev` y el tag `v0.5.0`, lanzar `release.yml` y desplegar (con backup). Después, E-05 (T-0041 primero; T-0042 es el P0 SEC-02, aceptado solo para v0.5.0, D-309)
 0. E-07: T-0061 hecha. Siguiente: T-0046 (E-05, P1, `preparado`), que desbloquea T-0064 (sesión larga). Pendiente del usuario: prueba manual de T-0060 y T-0061 en navegador y a ancho móvil; commit y merge de T-0061 en su rama; T-0062 sin prueba con IA real; T-0063 sin prueba manual
 0a. E-06 (detalle de OT, F2-ui) **hecha** con T-0055 (vista «Trabajos», totales y «General de la OT»; D-346 a D-356; T-0049 a T-0055). Pendiente del usuario: probar en iPhone el teclado del EntityPicker y el arrastre del diálogo de reordenar. Commit y merge de T-0055 pendientes. Preguntas abiertas: ninguna. Riesgos en `work/F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/log.md`
 0. Usuario: desplegar v0.4.1 y probar en iPhone (Chrome) el aviso y el panel (pendiente de T-0028)
@@ -31,7 +31,7 @@
 2g. E-04 cerrada. Usuario: probar la matriz de dispositivos de T-0039 en `https://<IP>` (cada ✘ → `/nuevo-prompt`). Tareas por crear con `/nuevo-prompt`: subir Node 20 → 22/24 LTS por digest (SEC-45, D-307, P2) y dependencias (Nest 11 / express 5 para los 4 moderados y quitar los overrides de D-299; `react-router` ≥ 7.18.3, D-305). Deuda: precache de 2,75 MB (D-281), limitadores en memoria por proceso, prettier en `work-slots` y `shop-day`, `GET /me` duplicado (`me.controller.ts`)
 3. Tarea F4 fuera de E-01 por crear: mudar la plataforma a un VPS aparte y rotar su clave antes de lanzar a clientes (SEC-16, D-028)
 4. SEC-02 rate limiting · SEC-03 ValidationPipe global · infraestructura de tests de integración
-5. Deuda de lint: el script `lint` del backend lleva `--fix` y reescribe ~130 ficheros ajenos (T-0028 los revirtió; propuesta: `chore` que separe `lint` y `lint:fix`); `pnpm lint` ya falla antes de T-0007 (17 errores); `capacity.service.spec` depende de la fecha; suites customers, vehicles y tenant-isolation fallan en `main` (ajenas a E-02); arreglar también los errores preexistentes del frontend (13, react-hooks/set-state-in-effect)
+5. Deuda de tests: `capacity.service.spec` depende de la fecha; suites customers, vehicles y tenant-isolation fallan en `main` (T-0041).
 
 ## Bloqueos y decisiones pendientes del usuario
 
@@ -48,12 +48,13 @@
 | Área | Estado |
 |---|---|
 | Seguridad | 1 P0 (SEC-02), 5 P1 abiertos (SEC-06 parcial, T-0021); SEC-09 P2 abierta (previa a E-02, decidir en `/release-check`); SEC-15…21 de diseño sin implementar salvo SEC-20; E-04 cerrada con SEC-36 a SEC-44 cerradas o aceptadas y SEC-45 (Node 20, P2) abierta; E-02 cerrada con SEC-26 a SEC-35 cerradas o aceptadas (`architecture/security.md`) |
+| Lint | Back 0 errores y front 0 (T-0040); `pnpm lint` solo comprueba, `pnpm lint:fix` arregla (D-389) |
 | Tests back | T-0061: build ✅, módulos 3729 ✅ / 22 ✗ (21 previas de dev + `settings-logo` intermitente, 30/30 aislado); `lote-3-limits` 61 ✅ |
 | Tests front | Vitest 1135 (T-0061, 134 ficheros, +113 con 16 ficheros nuevos; lint con 1 error previo de signature-pad); Vitest 1020 (T-0060, 118 ficheros); Vitest 813 (T-0059, +131: 15 tests nuevos y 5 ampliados de formularios); Vitest 682 (T-0058, +81: focus-first-error, zod-es, server-errors, formularios piloto); Vitest 601 (T-0063, +8: primer test de calendarIntegrations; node:test 7 ✅); Vitest 593 (T-0057, +9: visitas, título, char-count, time-input); Vitest 584 (T-0056, +25: jwt, http-client, auth-store); Vitest 566 (T-0055, +107: work-tab, part-editor, entity-picker); Vitest 459 (T-0054, +15); Vitest 444 (T-0053, +48); Vitest 396 (T-0052, +23); Vitest 373 (T-0051, +6) y node:test 7 (T-0050, jsdom por fichero: `responsive-modal`, `adaptive-drawer`); Vitest 310 (T-0039); Vitest 211 (T-0036); Vitest 143 (T-0035, `app-branding`; T-0027b y T-0033); platform-web: 113 (T-0006); `server.cjs` node:test 3 (T-0011) |
 | CI | solo `release.yml` (T-0007, manual, runner self-hosted): sin probar contra GitHub real; no hay CI por push ni PR |
 | Deuda UI | 298 colores de paleta en features (T-0055; 326 en T-0053), 31 tablas nativas, 7 ficheros >600 líneas (`architecture/design-system.md`) |
 | Flags API | 25 (`_generated/api-endpoints.md`) |
 ## Últimas entregas
+- 2026-12-13 (chore, F-SAAS/E-05) · T-0040 · `pnpm lint` de back y front en verde (back 2299 errores a 0; front 1); `lint` sin `--fix` y `lint:fix` aparte; formato prettier del backend en commit aparte (`.git-blame-ignore-revs`); `changelog-notes` acepta `T-NNNNx`. Verificado: back lint y build ✅, 21 tests en rojo idénticos a `dev` (T-0041); front lint, build ✅ y Vitest 1135 ✅; changelog-notes 12/12 ✅. D-389 a D-391. Log en `work/F4-lanzamiento/E-05-deuda-v0-5-0/T-0040-lint-en-verde/log.md`
 - 2026-12-12 (refactor, F-CFG/E-07) · T-0061 · Ajustes, usuarios, integraciones, pantallas TV, elevadores y tablero en RHF + zod (cierra la migración; `import-review-dialog` excepción, D-385); `@MaxLength` en ajustes, usuarios e iCloud; `getErrorMessage` en toda la app (D-388). Verificado: back build ✅ y 22 fallos previos; front build ✅, Vitest 1135 ✅; security APTO; generate --check ✅; Docker local ✅ (7 casos). Prueba manual pendiente. D-385 a D-388. Log en `work/F4-lanzamiento/E-07-errores-produccion/T-0061-formularios-lote-3/log.md`
-- 2026-12-12 (refactor, F-PROC/E-07) · T-0060 · Formularios de compras, facturas de proveedor, inventario, materiales, proveedores y plantillas en RHF + zod, con error en su campo y contador; ajuste de stock único; límites en 38 DTO (D-382). Verificado: build back y front ✅; Vitest 1020 ✅; generate --check ✅; security APTO (SEC-04 abierto, T-0045). Prueba manual pendiente. D-382 a D-384. Log en `work/F4-lanzamiento/E-07-errores-produccion/T-0060-formularios-lote-2/log.md`
 

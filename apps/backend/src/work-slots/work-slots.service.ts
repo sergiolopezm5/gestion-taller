@@ -60,7 +60,6 @@ import {
 import { syncAppointmentWindow } from './appointment-window';
 import { closeWorkOrderSlots } from './close-work-order-slots';
 import { assertDayOnlyInput } from './slot-timing';
-import type { WorkSlotView } from './work-slot-view';
 import {
   buildJobsLabel,
   coverJobs,

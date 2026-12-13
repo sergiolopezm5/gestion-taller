@@ -29,7 +29,7 @@ No explores el repo entero si un doc responde. Si un doc contradice al código, 
 
 ## Comandos
 
-- Backend (`apps/backend`): `pnpm start:dev` · `pnpm lint` · `pnpm build` · `pnpm test` · `pnpm exec prisma migrate dev --name x` · `pnpm exec prisma generate`
+- Backend (`apps/backend`): `pnpm start:dev` · `pnpm lint` (solo comprueba; `pnpm lint:fix` arregla y formatea) · `pnpm build` · `pnpm test` · `pnpm exec prisma migrate dev --name x` · `pnpm exec prisma generate`
 - Frontend (`apps/frontend`): `pnpm dev` · `pnpm lint` · `pnpm build` (este es el type-check)
 - Docs: `node scripts/docs/generate.mjs [--check]` · Todo junto: `docker-compose up`
 

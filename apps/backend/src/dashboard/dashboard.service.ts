@@ -35,7 +35,6 @@ import {
   DashboardLayout,
   DashboardLayoutItem,
   DashboardRange,
-  DashboardWidgetDefinition,
   DashboardWidgetSize,
   canUseDashboardWidget,
   roleCanUseAction,

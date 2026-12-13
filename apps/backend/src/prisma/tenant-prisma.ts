@@ -1,5 +1,3 @@
-import { PrismaService } from './prisma.service';
-
 export function tenantWhere(tenantId: string, where: any = {}) {
   return { ...where, tenantId };
 }

@@ -8,7 +8,6 @@ import { Prisma, WorkOrderPartStockEffect } from '@prisma/client';
 import {
   decimalIsZero,
   decimalMinZero,
-  decimalToNumber,
   requireDecimal,
   toDecimal,
 } from '../common/utils/decimal.util';

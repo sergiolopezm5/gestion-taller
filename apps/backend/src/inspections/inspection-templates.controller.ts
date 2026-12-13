@@ -16,12 +16,10 @@ import { TenantId } from '../common/decorators/tenant-id.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { CreateInspectionTemplateDto } from './dto/create-inspection-template.dto';
-import { CreateInspectionTemplateItemDto } from './dto/create-inspection-template-item.dto';
 import { CreateInspectionTemplateSectionDto } from './dto/create-inspection-template-section.dto';
 import { ListInspectionTemplatesQueryDto } from './dto/list-inspection-templates-query.dto';
 import { ReorderEntitiesDto } from './dto/reorder-entities.dto';
 import { UpdateInspectionTemplateDto } from './dto/update-inspection-template.dto';
-import { UpdateInspectionTemplateItemDto } from './dto/update-inspection-template-item.dto';
 import { UpdateInspectionTemplateSectionDto } from './dto/update-inspection-template-section.dto';
 import { InspectionTemplatesService } from './inspection-templates.service';
 

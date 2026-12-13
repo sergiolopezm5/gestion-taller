@@ -1,0 +1,5 @@
+# Commits de solo formato que `git blame` debe saltarse.
+# Uso: git config blame.ignoreRevsFile .git-blame-ignore-revs  (GitHub lo aplica solo)
+
+# T-0040: formato prettier del backend
+d43b25793754ad07c00374fde241c2a160f0def3

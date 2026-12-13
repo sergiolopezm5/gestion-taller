@@ -107,7 +107,7 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **workOrderInspections** (15 ficheros, 1620 líneas) · pages: — · api: 11 fns → /work-orders · components: 12
 - **workOrderParts** (8 ficheros, 1031 líneas) · pages: — · api: 5 fns → /work-orders · components: 4
 - **workOrderServices** (46 ficheros, 7537 líneas) · pages: — · api: 17 fns → /work-orders · components: 31
-- **workOrders** (61 ficheros, 8104 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 35
+- **workOrders** (61 ficheros, 8111 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 35
 - **workflow** (44 ficheros, 6603 líneas) · pages: workflow-page · api: 19 fns → /shop-day /work-slots /appointments /work-orders /users · components: 25
 
 ## UI compartida

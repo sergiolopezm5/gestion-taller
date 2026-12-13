@@ -203,9 +203,6 @@ export class GoodsReceiptsService {
         }),
       });
 
-      const lineMap = new Map(
-        (purchaseOrder?.lines ?? []).map((line) => [line.id, line]),
-      );
       for (const line of dto.lines) {
         const quantity = requireDecimal(line.quantity, 'quantity');
         const unitCost = requireDecimal(line.unitCost, 'unitCost');

@@ -14,6 +14,7 @@ import {
 } from '../testing/jwt-test-config';
 import { UsersController } from '../users/users.controller';
 import { UsersService } from '../users/users.service';
+import { createSessionUsers } from '../testing/session-users';
 
 const SECRET = 'test-secret-isolation';
 const TENANT_A = 'tenant-a';
@@ -26,6 +27,7 @@ type Where = { id?: string; tenantId?: string; [k: string]: unknown };
  * un registro si el `where` incluye el tenantId correcto (y el id).
  */
 function buildPrisma() {
+  const sessions = createSessionUsers();
   const users = [
     { id: 'user-a', tenantId: TENANT_A, email: 'a@a.com', role: 'SUPERADMIN' },
     { id: 'user-b', tenantId: TENANT_B, email: 'b@b.com', role: 'ADMIN' },
@@ -59,7 +61,7 @@ function buildPrisma() {
   const prisma: any = {
     user: {
       findFirst: find(users),
-      findUnique: jest.fn().mockResolvedValue(null),
+      findUnique: sessions.findUnique,
       findMany: jest.fn(async ({ where }: { where: Where }) =>
         users.filter((u) => u.tenantId === where.tenantId),
       ),
@@ -94,7 +96,7 @@ function buildPrisma() {
     workOrderInspection: { count },
   };
   prisma.$transaction = jest.fn((fn: (tx: unknown) => unknown) => fn(prisma));
-  return { prisma, writes };
+  return { prisma, writes, sessions };
 }
 
 describe('Aislamiento entre talleres (guards reales, Prisma mockeado)', () => {
@@ -102,6 +104,7 @@ describe('Aislamiento entre talleres (guards reales, Prisma mockeado)', () => {
   let jwt: JwtService;
   let prisma: ReturnType<typeof buildPrisma>['prisma'];
   let writes: ReturnType<typeof buildPrisma>['writes'];
+  let sessions: ReturnType<typeof buildPrisma>['sessions'];
   const procurement = { forceDelete: jest.fn() };
   // T-0041: con el JWT_SECRET del entorno (p. ej. el .env que carga Prisma)
   // distinto del del test, todo daba 401. El test no debe depender del entorno.
@@ -112,7 +115,7 @@ describe('Aislamiento entre talleres (guards reales, Prisma mockeado)', () => {
   afterAll(() => restoreEnv());
 
   beforeEach(async () => {
-    ({ prisma, writes } = buildPrisma());
+    ({ prisma, writes, sessions } = buildPrisma());
     procurement.forceDelete.mockReset();
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -142,7 +145,7 @@ describe('Aislamiento entre talleres (guards reales, Prisma mockeado)', () => {
   });
 
   const tokenFor = (role: string, tenantId = TENANT_A, sub = 'user-a') =>
-    jwt.sign({ sub, tenantId, role });
+    sessions.sign(jwt, { sub, tenantId, role });
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
   function expectNoWrites() {

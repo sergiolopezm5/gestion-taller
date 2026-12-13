@@ -204,6 +204,9 @@ export class UsersService {
             ? undefined
             : dto.displayName.trim() || null,
         role: dto.role,
+        // T-0046 (SEC-05): cambiar el rol cierra las sesiones abiertas de ese usuario.
+        tokenVersion:
+          dto.role && dto.role !== user.role ? { increment: 1 } : undefined,
         ...this.planningData(dto),
       },
       select: TENANT_USER_SELECT,

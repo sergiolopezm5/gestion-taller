@@ -50,7 +50,7 @@ describe('VehiclesController por HTTP (guards reales, Prisma simulado)', () => {
   afterEach(() => app.close());
 
   const as = (role: string, tenantId = TENANT_A) => ({
-    Authorization: `Bearer ${jwt.sign({ sub: 'u', tenantId, role })}`,
+    Authorization: `Bearer ${db.sessions.sign(jwt, { sub: 'u', tenantId, role })}`,
   });
   const http = () => request(app.getHttpServer());
 

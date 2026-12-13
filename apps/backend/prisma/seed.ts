@@ -44,6 +44,8 @@ async function main() {
       tenantId: tenant.id,
       role: Role.SUPERADMIN,
       password: passwordHash,
+      // T-0046 (SEC-05): resetear la contraseña con el seed cierra las sesiones abiertas.
+      tokenVersion: { increment: 1 },
     },
     create: {
       email,

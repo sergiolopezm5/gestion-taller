@@ -1,4 +1,5 @@
 import { PrismaService } from '../prisma/prisma.service';
+import { createSessionUsers } from './session-users';
 
 export const TENANT_A = 'tenant-a';
 export const TENANT_B = 'tenant-b';
@@ -52,6 +53,8 @@ export function buildCustomersVehiclesPrisma(workOrdersOfVehicle = 0) {
     { id: 'v-b', tenantId: TENANT_B, customerId: 'c-b', plate: '5678DEF' },
   ]);
   const workOrder = { count: jest.fn(async () => workOrdersOfVehicle) };
+  // T-0046: la JwtStrategy busca el usuario del token; `sessions.sign` lo registra.
+  const sessions = createSessionUsers();
   const writes = [
     customer.create,
     customer.updateMany,
@@ -60,7 +63,13 @@ export function buildCustomersVehiclesPrisma(workOrdersOfVehicle = 0) {
     vehicle.deleteMany,
   ];
   return {
-    prisma: { customer, vehicle, workOrder } as unknown as PrismaService,
+    prisma: {
+      customer,
+      vehicle,
+      workOrder,
+      user: { findUnique: sessions.findUnique },
+    } as unknown as PrismaService,
+    sessions,
     customer,
     vehicle,
     workOrder,

@@ -122,6 +122,9 @@ model User {
   /// Horario propio por día ISO (1=lunes). null = horario del taller.
   weeklySchedule      Json?
 
+  /// Versión de sesión (T-0046, SEC-05). Va en el JWT como `ver`; al subirla, los tokens emitidos dejan de valer.
+  tokenVersion Int @default(0)
+
   createdAt DateTime @default(now())
 }
 

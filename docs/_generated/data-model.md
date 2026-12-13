@@ -9,7 +9,7 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 ## Modelos
 
 - **Tenant** [sin tenantId]: name:Str, settings→TenantSettings?, branding→TenantBranding?, tenantInventorySettings→TenantInventorySettings?
-- **User** [T]: email:Str!u, displayName:Str?, password:Str, role:Role, isSchedulable:Bool, calendarColor:Str?, productivityPercent:Int, weeklySchedule:Json?
+- **User** [T]: email:Str!u, displayName:Str?, password:Str, role:Role, isSchedulable:Bool, calendarColor:Str?, productivityPercent:Int, weeklySchedule:Json?, tokenVersion:Int
 - **Customer** [T]: name:Str, customerType:CustomerType, companyName:Str?, nif:Str?, phone:Str?, phone2:Str?, email:Str?, address:Str?, city:Str?, province:Str?, postalCode:Str?, country:Str?, notes:Str?, isActive:Bool
 - **Vehicle** [T]: plate:Str, brand:Str?, model:Str?, vin:Str?, year:Int?, color:Str?, fuelType:FuelType?, engineCc:Int?, engineType:Str?, notes:Str?, itvExpiryDate:Date?, insuranceExpiryDate:Date?, currentKm:Int?, customer→Customer · @@unique([tenantId,plate])
 - **WorkOrder** [T]: internalNumber:Str, customerContactName:Str?, customerContactPhone:Str?, vehiclePlateText:Str?, vehicleBrandText:Str?, vehicleModelText:Str?, title:Str?, status:WorkOrderStatus, priority:WorkOrderPriority, tags:Str[], tagColors:Json, km:Int?, fuelLevel:Int?, notes:Str?, estimatedMinutes:Int, workedMinutes:Int, billedMinutes:Int, consentGiven:Bool, invoicedAt:Date?, invoiceNumber:Str?, invoicedByUserId:Str?, promisedAt:Date?, checkedInAt:Date?, checkedOutAt:Date?, statusChangedAt:Date, customer→Customer?, vehicle→Vehicle?, workOrderColumn→WorkOrderColumn?, consent→WorkOrderConsent? · @@unique([tenantId,internalNumber])

@@ -41,6 +41,7 @@ export class AuthService {
       sub: user.id,
       tenantId: user.tenantId,
       role: user.role,
+      ver: user.tokenVersion,
     });
 
     return { access_token: token };

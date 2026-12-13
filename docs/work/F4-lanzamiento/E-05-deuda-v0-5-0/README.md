@@ -28,7 +28,7 @@ Resolver todo lo que `/release-check` de v0.5.0 marcó y el usuario aceptó solo
 | 4 | T-0043 · Node LTS y dependencias (SEC-45) | Imágenes en Node 22/24 LTS por digest, `react-router` ≥ 7.18.3, avisos moderate del audit resueltos | T-0041 | preparado |
 | 5 | T-0044 · P3 de la revisión de v0.5.0 | `workflow-alerts` con `take`, marca/modelo sin caracteres de control, `mechanicName` en SEC-37 | T-0041 | preparado |
 | 6 | T-0045 · FK cruzadas entre talleres en líneas de documentos (SEC-04, P1) | Cada id de línea verificado contra el tenant, con test de aislamiento | T-0041 | preparado |
-| 7 | T-0046 · Revalidar y revocar el JWT (SEC-05, P1) | Usuario borrado, desactivado o degradado pierde el acceso sin esperar a la caducidad | T-0041 | preparado |
+| 7 | T-0046 · Revalidar y revocar el JWT (SEC-05, P1) | Usuario borrado, desactivado o degradado pierde el acceso sin esperar a la caducidad | T-0041 | hecho |
 | 8 | T-0047 · Validación y roles explícitos (SEC-03 y SEC-07, P1) | DTOs validados en fichajes y `@Roles` en los 37 endpoints `cualquier-rol`; absorbe T-0026 | T-0041 | borrador |
 | 9 | T-0048 · CSP completa (resto de SEC-06, P1) | CSP aplicada (no `Report-Only`) sin romper la app, TV ni PWA | T-0043 | preparado |
 

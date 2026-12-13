@@ -15,6 +15,7 @@ import {
 } from 'class-validator';
 import { WorkOrderPriority } from '@prisma/client';
 import { WorkOrderConsentSignatureDto } from './work-order-consent-signature.dto';
+import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 export class CreateWorkOrderServiceInputDto {
   @IsString()
@@ -65,11 +66,13 @@ export class CreateWorkOrderDto {
   @IsOptional()
   @IsString()
   @MaxLength(60)
+  @IsSingleLineText()
   vehicleBrandText?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(60)
+  @IsSingleLineText()
   vehicleModelText?: string | null;
 
   @IsOptional()

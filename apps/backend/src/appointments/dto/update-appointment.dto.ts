@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import { SlotSyncItemDto } from '../../work-slots/dto/work-slots.dto';
 import { AppointmentJobInputDto } from './create-appointment.dto';
+import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 /** Datos de la cita y, opcionalmente, la lista completa de sus visitas. */
 export class UpdateAppointmentDto {
@@ -48,12 +49,14 @@ export class UpdateAppointmentDto {
   @ValidateIf((_obj, value) => value !== undefined && value !== null)
   @IsString()
   @MaxLength(60)
+  @IsSingleLineText()
   vehicleBrandText?: string | null;
 
   @IsOptional()
   @ValidateIf((_obj, value) => value !== undefined && value !== null)
   @IsString()
   @MaxLength(60)
+  @IsSingleLineText()
   vehicleModelText?: string | null;
 
   @IsOptional()

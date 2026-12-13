@@ -21,6 +21,7 @@ import {
 import { AssistantDraftStatus, VoiceSttProvider } from '@prisma/client';
 import { ASSISTANT_UNITS, PHONE_SHAPE } from '../lib/assistant-actions.parser';
 import { ASSISTANT_LIMITS } from '../lib/assistant-limits';
+import { IsSingleLineText } from '../../common/validators/single-line-text.validator';
 
 /** Tope de `page` (con `pageSize` ≤ 50 acota el `skip` de la consulta). */
 const MAX_PAGE = 1000;
@@ -212,13 +213,13 @@ export class ResolvedPatchDto {
   @IsOptional()
   @IsString()
   @MaxLength(60)
-  @Matches(/^[^\r\n]*$/)
+  @IsSingleLineText()
   vehicleBrandText?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(60)
-  @Matches(/^[^\r\n]*$/)
+  @IsSingleLineText()
   vehicleModelText?: string;
 
   /** Contacto temporal (solo sin vehículo); vacío lo borra. */

@@ -43,6 +43,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-13 · T-0046 · F-AUTH · Al quitar o cambiar el acceso de un usuario, el cambio se aplica al momento en todos sus dispositivos.
 
 ### Interno
+- 2026-12-13 · T-0044 · F-DASH · Límites en el widget de alertas y validación de marca y modelo del vehículo temporal.
 - 2026-12-13 · T-0041 · F-SAAS · Tests del backend en verde (aislamiento entre talleres, capacidad, clientes, vehículos y avisos).
 - 2026-12-13 · T-0040 · F-SAAS · Lint de backend y frontend en verde; `pnpm lint` ya no reformatea; notas de release con ids de subtarea.
 - 2026-12-12 · T-0061 · F-CFG · Contraseña de usuario limitada a 128 caracteres, igual que el login.

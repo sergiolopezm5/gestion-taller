@@ -15,6 +15,7 @@ import { AuthService, AuthResult } from './auth.service';
 import { AuthSessionsService } from './auth-sessions.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { LoginThrottledException } from './login-throttled.exception';
 import { PublicSignupGuard } from './public-signup.guard';
 import { CsrfHeaderGuard, SessionRequestGuard } from './session-request.guard';
 import { SESSION_CONFIG, SessionConfig } from './session-config';
@@ -53,12 +54,25 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.authService.login(dto.email, dto.password, {
-      rememberMe: dto.rememberMe,
-      isApp: dto.isApp,
-      userAgent: req.headers['user-agent'],
-    });
-    return this.respondWithSession(req, res, result);
+    try {
+      const result = await this.authService.login(
+        dto.email,
+        dto.password,
+        {
+          rememberMe: dto.rememberMe,
+          isApp: dto.isApp,
+          userAgent: req.headers['user-agent'],
+        },
+        req.ip, // respeta `trust proxy` (TRUST_PROXY)
+      );
+      return this.respondWithSession(req, res, result);
+    } catch (error) {
+      if (error instanceof LoginThrottledException) {
+        res.setHeader('Retry-After', String(error.retryAfterSeconds));
+        res.setHeader('Cache-Control', 'no-store');
+      }
+      throw error;
+    }
   }
 
   /** Sin JWT: se autentica con la cookie `gt_refresh`. Cualquier 401 borra la cookie. */

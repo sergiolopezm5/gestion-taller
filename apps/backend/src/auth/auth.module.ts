@@ -7,6 +7,8 @@ import { UsersModule } from '../users/users.module';
 import { TenantsModule } from '../tenants/tenants.module';
 import { JwtStrategy } from './jwt.strategy';
 import { AuthSessionsService } from './auth-sessions.service';
+import { LoginThrottleService } from './login-throttle.service';
+import { LoginIpLimiter } from './login-ip-limiter';
 import { AuthSessionsCleanupService } from './auth-sessions-cleanup.service';
 import {
   SessionRateLimiter,
@@ -38,6 +40,8 @@ import {
     JwtStrategy,
     AuthSessionsService,
     AuthSessionsCleanupService,
+    LoginThrottleService,
+    LoginIpLimiter,
     SessionRateLimiter,
     SessionRequestGuard,
     {

@@ -169,7 +169,7 @@ Variables del proxy y del backend (todas opcionales; el valor por defecto entre 
 | `TALLER_HTTPS_REDIRECT` (`on`) | `off` = fase de prueba: HTTPS disponible pero sin redirigir HTTP |
 | `TALLER_HSTS_MAX_AGE` (`300`) | Segundos de HSTS. Se sube por fases (§10.4) |
 | `TALLER_ACME_CA` (Let's Encrypt producción) | `https://acme-staging-v02.api.letsencrypt.org/directory` para probar sin gastar límites |
-| `TALLER_TRUSTED_PROXIES` (`private_ranges`) | Solo `external`: IP o CIDR del proxy del cliente cuyo `X-Forwarded-Proto` se acepta |
+| `TALLER_TRUSTED_PROXIES` (`private_ranges`) | Solo `external`: IP o CIDR del proxy del cliente cuyo `X-Forwarded-*` se acepta. Con `private_ranges`, un equipo de la LAN puede falsear `X-Forwarded-For` y esquivar el límite por IP del login (el límite por cuenta sigue valiendo; T-0042, riesgo aceptado): fija la IP del proxy siempre que se pueda |
 | `HTTP_PORT` / `HTTPS_PORT` (`80` / `443`) | Puertos que publica el proxy |
 | `TRUST_PROXY` (`1`) | Saltos de proxy que el backend acepta en `X-Forwarded-*` (`2` en `external`) |
 | `CORS_ALLOW_PRIVATE_NETWORKS` (`false`) | `true` solo en dedicadas en LAN que entran por IP privada cambiante |

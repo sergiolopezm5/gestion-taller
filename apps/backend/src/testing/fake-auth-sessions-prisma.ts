@@ -1,4 +1,8 @@
 import { randomUUID } from 'crypto';
+import {
+  LOGIN_FAILURE_MEMORY_MS as MEMORY_MS,
+  loginLockedUntilFor,
+} from '../auth/lib/login-lockout';
 
 type Row = Record<string, any>;
 
@@ -74,8 +78,64 @@ export function createFakeAuthSessionsPrisma() {
     },
   };
 
+  const throttles = new Map<string, Row>();
+  const loginThrottle = {
+    findUnique: async ({ where }: { where: { keyHash: string } }) => {
+      await tick();
+      const row = throttles.get(where.keyHash);
+      return row ? { ...row } : null;
+    },
+    deleteMany: async ({ where }: { where: Row }) => {
+      await tick();
+      const hits = [...throttles.values()].filter(
+        (row) =>
+          (where.keyHash === undefined || row.keyHash === where.keyHash) &&
+          (where.lastFailedAt?.lt === undefined ||
+            row.lastFailedAt < where.lastFailedAt.lt) &&
+          (where.OR === undefined ||
+            (where.OR as Row[]).some((w) =>
+              w.lockedUntil === null
+                ? row.lockedUntil === null
+                : row.lockedUntil !== null &&
+                  row.lockedUntil < w.lockedUntil.lt,
+            )),
+      );
+      hits.forEach((row) => throttles.delete(row.keyHash));
+      return { count: hits.length };
+    },
+  };
+
+  /**
+   * Solo entiende `LoginThrottleService.reserveAttempt` (valores: clave, ahora; los umbrales van
+   * como SQL literal). Atómico: todo el cuerpo es síncrono, como la sentencia única en Postgres.
+   * Aplica las mismas funciones puras que el SQL, y el SQL se prueba contra Postgres a mano.
+   */
+  const $queryRaw = async (sql: { values: unknown[] }) => {
+    const keyHash = sql.values.find((x) => typeof x === 'string') as string;
+    const now = sql.values.find((x) => x instanceof Date) as Date;
+    await tick();
+    const row = throttles.get(keyHash);
+    if (!row) {
+      throttles.set(keyHash, {
+        keyHash,
+        failedCount: 1,
+        lockedUntil: null,
+        lastFailedAt: now,
+      });
+      return [{ failedCount: 1, lockedUntil: null }];
+    }
+    if (row.lockedUntil !== null && row.lockedUntil > now) return [];
+    const stale = now.getTime() - row.lastFailedAt.getTime() > MEMORY_MS;
+    row.failedCount = stale ? 1 : row.failedCount + 1;
+    row.lockedUntil = loginLockedUntilFor(row.failedCount, now);
+    row.lastFailedAt = now;
+    return [{ failedCount: row.failedCount, lockedUntil: row.lockedUntil }];
+  };
+
   const prisma = {
     authSession,
+    loginThrottle,
+    $queryRaw,
     user: {
       findUnique: async ({ where }: { where: { id: string } }) => {
         await tick();
@@ -86,5 +146,5 @@ export function createFakeAuthSessionsPrisma() {
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
   };
 
-  return { prisma, sessions, users };
+  return { prisma, sessions, users, throttles };
 }

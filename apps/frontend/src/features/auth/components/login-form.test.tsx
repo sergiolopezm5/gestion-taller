@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LoginForm } from '@/features/auth/components/login-form'
+import { loginErrorMessage } from '@/features/auth/lib/login-error'
 import { ApiError } from '@/shared/api/http-client'
 
 const login = vi.fn()
@@ -24,6 +25,31 @@ beforeEach(() => {
   login.mockReset()
   localStorage.clear()
   sessionStorage.clear()
+})
+
+describe('loginErrorMessage (T-0042)', () => {
+  it('429 con segundos: minutos redondeados hacia arriba, en singular si es uno', () => {
+    expect(loginErrorMessage(new ApiError('x', 429, { retryAfterSeconds: 60 }))).toBe(
+      'Demasiados intentos. Prueba de nuevo en 1 minuto.',
+    )
+    expect(loginErrorMessage(new ApiError('x', 429, { retryAfterSeconds: 900 }))).toBe(
+      'Demasiados intentos. Prueba de nuevo en 15 minutos.',
+    )
+  })
+
+  it('429 sin segundos válidos: «en unos minutos»', () => {
+    expect(loginErrorMessage(new ApiError('x', 429, 'texto'))).toBe('Demasiados intentos. Prueba de nuevo en unos minutos.')
+    expect(loginErrorMessage(new ApiError('x', 429, { retryAfterSeconds: -3 }))).toBe(
+      'Demasiados intentos. Prueba de nuevo en unos minutos.',
+    )
+  })
+
+  it('401, otros estados y errores de red: el mensaje genérico, sin revelar si la cuenta existe', () => {
+    const generic = 'No hemos podido iniciar sesión. Revisa tus datos e inténtalo de nuevo.'
+    expect(loginErrorMessage(new ApiError('x', 401))).toBe(generic)
+    expect(loginErrorMessage(new ApiError('x', 500))).toBe(generic)
+    expect(loginErrorMessage(new TypeError('Failed to fetch'))).toBe(generic)
+  })
 })
 
 describe('LoginForm (piloto T-0058)', () => {
@@ -72,6 +98,17 @@ describe('LoginForm (piloto T-0058)', () => {
     expect(login).toHaveBeenCalledWith({ email: 'a@b.es', password: 'secreta', rememberMe: false, isApp: false })
     expect(screen.queryByText(/sesión ha caducado/)).toBeNull()
     expect(email).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('un 429 del login (T-0042) muestra cuántos minutos esperar', async () => {
+    login.mockRejectedValue(new ApiError('Demasiados intentos', 429, { statusCode: 429, retryAfterSeconds: 61 }))
+    const { user, email, password } = setup()
+    await user.type(email, 'a@b.es')
+    await user.type(password, 'secreta')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Demasiados intentos. Prueba de nuevo en 2 minutos.')
+    expect(alert).not.toHaveTextContent('Revisa tus datos')
   })
 
   it('el email se recorta antes de enviarlo', async () => {

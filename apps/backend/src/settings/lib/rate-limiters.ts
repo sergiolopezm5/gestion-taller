@@ -133,6 +133,13 @@ export class FixedWindowLimiter {
     return { ok: true };
   }
 
+  /** Deshace un `hit` de la ventana vigente (si existe y su contador es > 0). */
+  protected refund(key: string): void {
+    const entry = this.windows.get(key);
+    if (entry && entry.count > 0 && this.now() - entry.since < this.windowMs)
+      entry.count -= 1;
+  }
+
   get size(): number {
     return this.windows.size;
   }

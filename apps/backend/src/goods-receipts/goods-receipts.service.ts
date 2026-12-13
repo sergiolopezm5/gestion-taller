@@ -203,9 +203,6 @@ export class GoodsReceiptsService {
         }),
       });
 
-      const lineMap = new Map(
-        (purchaseOrder?.lines ?? []).map((line) => [line.id, line]),
-      );
       for (const line of dto.lines) {
         const quantity = requireDecimal(line.quantity, 'quantity');
         const unitCost = requireDecimal(line.unitCost, 'unitCost');
@@ -611,9 +608,7 @@ export class GoodsReceiptsService {
       if (!receipt) throw new NotFoundException('Goods receipt not found');
 
       if (receipt.lines.some((line) => Boolean(line.inventoryMovementId))) {
-        throw new BadRequestException(
-          'El albarán ya dio entrada al stock',
-        );
+        throw new BadRequestException('El albarán ya dio entrada al stock');
       }
       if (receipt.supplierInvoiceLinks.length > 0) {
         throw new BadRequestException(

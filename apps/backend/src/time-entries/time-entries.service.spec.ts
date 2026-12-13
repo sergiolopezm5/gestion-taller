@@ -252,8 +252,16 @@ describe('TimeEntriesService', () => {
     });
 
     expect(result.availableWorkOrders).toEqual([
-      { workOrderId: 'wo-temp', internalNumber: '43', vehicleLabel: '9999ZZZ · Seat Ibiza' },
-      { workOrderId: 'wo-plain', internalNumber: '44', vehicleLabel: '8888YYY' },
+      {
+        workOrderId: 'wo-temp',
+        internalNumber: '43',
+        vehicleLabel: '9999ZZZ · Seat Ibiza',
+      },
+      {
+        workOrderId: 'wo-plain',
+        internalNumber: '44',
+        vehicleLabel: '8888YYY',
+      },
     ]);
   });
 
@@ -403,7 +411,10 @@ describe('TimeEntriesService', () => {
         workOrderService: {
           findFirst: jest.fn().mockResolvedValue({ id: 'srv-1' }),
         },
-        workOrderServiceLabor: { findFirst: laborFindFirst, updateMany: jest.fn() },
+        workOrderServiceLabor: {
+          findFirst: laborFindFirst,
+          updateMany: jest.fn(),
+        },
         timeEntry: {
           findFirst: jest.fn().mockResolvedValue(null),
           create,

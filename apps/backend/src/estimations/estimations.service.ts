@@ -4,7 +4,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { AiSettingsService } from '../ai/ai-settings.service';
 import { EstimateRequestDto } from './dto/estimations.dto';
-import { HistoryCase, HistoryStats, historyStatsFor } from './lib/history-stats';
+import {
+  HistoryCase,
+  HistoryStats,
+  historyStatsFor,
+} from './lib/history-stats';
 import {
   estimateFingerprint,
   normalizeJobName,
@@ -54,16 +58,29 @@ export class EstimationsService {
    * `aiBudgetMs` acota el tiempo total (reintentos incluidos) de la llamada a la IA; quien
    * tiene un respaldo si falla (el asistente) lo reduce para no dejar al usuario esperando.
    */
-  async estimate(tenantId: string, dto: EstimateRequestDto, options: { aiBudgetMs?: number } = {}) {
+  async estimate(
+    tenantId: string,
+    dto: EstimateRequestDto,
+    options: { aiBudgetMs?: number } = {},
+  ) {
     const vehicle = await this.resolveVehicle(tenantId, dto);
-    const [templates, cases] = await Promise.all([this.loadTemplates(tenantId), this.loadHistory(tenantId)]);
+    const [templates, cases] = await Promise.all([
+      this.loadTemplates(tenantId),
+      this.loadHistory(tenantId),
+    ]);
 
     const jobs = dto.jobs.map((job) => {
       const normalized = normalizeJobName(job.name);
       const template = job.serviceTemplateId
         ? templates.find((item) => item.id === job.serviceTemplateId)
-        : templates.find((item) => item.normalized === normalized && normalized.length > 0);
-      const history = historyStatsFor({ name: job.name, serviceTemplateId: template?.id ?? null }, vehicle, cases);
+        : templates.find(
+            (item) => item.normalized === normalized && normalized.length > 0,
+          );
+      const history = historyStatsFor(
+        { name: job.name, serviceTemplateId: template?.id ?? null },
+        vehicle,
+        cases,
+      );
       return {
         ...job,
         fingerprint: estimateFingerprint(job.name, vehicle),
@@ -73,13 +90,21 @@ export class EstimationsService {
     });
 
     // IA solo para lo que el histórico no cubre bien.
-    const needAi = jobs.filter((job) => !job.history || job.history.confidence === 'low');
-    const aiResults = new Map<string, Omit<AiJobEstimate, 'id'> & { cached: boolean }>();
+    const needAi = jobs.filter(
+      (job) => !job.history || job.history.confidence === 'low',
+    );
+    const aiResults = new Map<
+      string,
+      Omit<AiJobEstimate, 'id'> & { cached: boolean }
+    >();
     /** Filas de IA recién guardadas (caché), reutilizadas como propuesta final. */
     const aiRowIds = new Map<string, string>();
     let aiStatus: AiStatus = needAi.length === 0 ? 'NOT_NEEDED' : 'DISABLED';
     let aiMessage: string | null = null;
-    const config = dto.useAi === false || needAi.length === 0 ? null : await this.aiSettings.resolve(tenantId);
+    const config =
+      dto.useAi === false || needAi.length === 0
+        ? null
+        : await this.aiSettings.resolve(tenantId);
 
     if (config) {
       const cached = await this.prisma.jobEstimate.findMany({
@@ -107,21 +132,31 @@ export class EstimationsService {
 
       if (pending.length) {
         try {
-          const ids = new Map(pending.map((job, index) => [`j${index + 1}`, job]));
-          const results = await this.aiSettings.providerFor(config.provider).estimate(
-            {
-              vehicle,
-              jobs: [...ids.entries()].map(([id, job]) => ({
-                id,
-                name: sanitizeForAi(job.name, 200),
-                description: sanitizeForAi(job.description, 300),
-              })),
-              references: jobs
-                .filter((job) => job.history)
-                .map((job) => ({ job: sanitizeForAi(job.name, 120), medianMinutes: job.history!.medianMinutes, cases: job.history!.cases })),
-            },
-            options.aiBudgetMs ? { ...config, budgetMs: options.aiBudgetMs } : config,
+          const ids = new Map(
+            pending.map((job, index) => [`j${index + 1}`, job]),
           );
+          const results = await this.aiSettings
+            .providerFor(config.provider)
+            .estimate(
+              {
+                vehicle,
+                jobs: [...ids.entries()].map(([id, job]) => ({
+                  id,
+                  name: sanitizeForAi(job.name, 200),
+                  description: sanitizeForAi(job.description, 300),
+                })),
+                references: jobs
+                  .filter((job) => job.history)
+                  .map((job) => ({
+                    job: sanitizeForAi(job.name, 120),
+                    medianMinutes: job.history!.medianMinutes,
+                    cases: job.history!.cases,
+                  })),
+              },
+              options.aiBudgetMs
+                ? { ...config, budgetMs: options.aiBudgetMs }
+                : config,
+            );
           for (const result of results) {
             const job = ids.get(result.id);
             if (!job) continue;
@@ -147,7 +182,10 @@ export class EstimationsService {
           }
         } catch (error) {
           aiStatus = 'ERROR';
-          aiMessage = error instanceof AiProviderError ? error.message : 'No se pudo usar la IA';
+          aiMessage =
+            error instanceof AiProviderError
+              ? error.message
+              : 'No se pudo usar la IA';
           this.logger.warn(`Estimación IA fallida (${tenantId}): ${aiMessage}`);
         }
       }
@@ -159,23 +197,46 @@ export class EstimationsService {
     for (const job of jobs) {
       const ai = aiResults.get(job.key) ?? null;
       const templateMinutes = job.template?.minutes || null;
-      let pick: { minutes: number; source: EstimateSource; confidence: 'high' | 'medium' | 'low' } | null = null;
+      let pick: {
+        minutes: number;
+        source: EstimateSource;
+        confidence: 'high' | 'medium' | 'low';
+      } | null = null;
       if (job.history && job.history.confidence !== 'low') {
-        pick = { minutes: job.history.medianMinutes, source: EstimateSource.HISTORY, confidence: job.history.confidence };
+        pick = {
+          minutes: job.history.medianMinutes,
+          source: EstimateSource.HISTORY,
+          confidence: job.history.confidence,
+        };
       } else if (ai) {
-        pick = { minutes: ai.minutes, source: EstimateSource.AI, confidence: ai.confidence };
+        pick = {
+          minutes: ai.minutes,
+          source: EstimateSource.AI,
+          confidence: ai.confidence,
+        };
       } else if (job.history) {
-        pick = { minutes: job.history.medianMinutes, source: EstimateSource.HISTORY, confidence: 'low' };
+        pick = {
+          minutes: job.history.medianMinutes,
+          source: EstimateSource.HISTORY,
+          confidence: 'low',
+        };
       } else if (templateMinutes) {
-        pick = { minutes: templateMinutes, source: EstimateSource.TEMPLATE, confidence: 'medium' };
+        pick = {
+          minutes: templateMinutes,
+          source: EstimateSource.TEMPLATE,
+          confidence: 'medium',
+        };
       }
 
       let suggestion: JobEstimateView['suggestion'] = null;
       if (pick) {
-        const requiresBay = ai ? ai.requiresBay : requiresLiftByRule(`${job.name} ${job.description ?? ''}`);
+        const requiresBay = ai
+          ? ai.requiresBay
+          : requiresLiftByRule(`${job.name} ${job.description ?? ''}`);
         // Redondeo hacia arriba a 5 min: para planificar es mejor quedarse corto de hueco que pasarse.
         const minutes = Math.max(5, Math.ceil(pick.minutes / 5) * 5);
-        const reusable = pick.source === EstimateSource.AI ? aiRowIds.get(job.key) : undefined;
+        const reusable =
+          pick.source === EstimateSource.AI ? aiRowIds.get(job.key) : undefined;
         const estimateId =
           reusable ??
           (
@@ -186,9 +247,18 @@ export class EstimationsService {
                 minutes,
                 confidence: pick.confidence,
                 requiresBay,
-                sampleSize: pick.source === EstimateSource.HISTORY ? (job.history?.cases ?? null) : null,
-                assumptions: pick.source === EstimateSource.AI ? ai?.assumptions || null : null,
-                provider: pick.source === EstimateSource.AI ? (config?.provider ?? null) : null,
+                sampleSize:
+                  pick.source === EstimateSource.HISTORY
+                    ? (job.history?.cases ?? null)
+                    : null,
+                assumptions:
+                  pick.source === EstimateSource.AI
+                    ? ai?.assumptions || null
+                    : null,
+                provider:
+                  pick.source === EstimateSource.AI
+                    ? (config?.provider ?? null)
+                    : null,
               }),
               select: { id: true },
             })
@@ -209,7 +279,11 @@ export class EstimationsService {
         history: job.history,
         ai,
         templateMinutes,
-        requiresBay: suggestion?.requiresBay ?? (ai ? ai.requiresBay : requiresLiftByRule(`${job.name} ${job.description ?? ''}`)),
+        requiresBay:
+          suggestion?.requiresBay ??
+          (ai
+            ? ai.requiresBay
+            : requiresLiftByRule(`${job.name} ${job.description ?? ''}`)),
       });
     }
 
@@ -225,17 +299,28 @@ export class EstimationsService {
   async linkAccepted(
     tx: Prisma.TransactionClient,
     tenantId: string,
-    links: Array<{ estimateId: string; appointmentJobId: string; acceptedMinutes: number }>,
+    links: Array<{
+      estimateId: string;
+      appointmentJobId: string;
+      acceptedMinutes: number;
+    }>,
   ) {
     for (const link of links) {
       await tx.jobEstimate.updateMany({
         where: TenantPrisma.where(tenantId, { id: link.estimateId }),
-        data: { appointmentJobId: link.appointmentJobId, acceptedMinutes: link.acceptedMinutes },
+        data: {
+          appointmentJobId: link.appointmentJobId,
+          acceptedMinutes: link.acceptedMinutes,
+        },
       });
     }
   }
 
-  private logBase(jobName: string, fingerprint: string, vehicle: VehicleProfile) {
+  private logBase(
+    jobName: string,
+    fingerprint: string,
+    vehicle: VehicleProfile,
+  ) {
     return {
       fingerprint,
       jobName: jobName.slice(0, 200),
@@ -246,11 +331,21 @@ export class EstimationsService {
     };
   }
 
-  private async resolveVehicle(tenantId: string, dto: EstimateRequestDto): Promise<VehicleProfile> {
+  private async resolveVehicle(
+    tenantId: string,
+    dto: EstimateRequestDto,
+  ): Promise<VehicleProfile> {
     if (dto.vehicleId) {
       const vehicle = await this.prisma.vehicle.findFirst({
         where: TenantPrisma.where(tenantId, { id: dto.vehicleId }),
-        select: { brand: true, model: true, year: true, engineType: true, fuelType: true, currentKm: true },
+        select: {
+          brand: true,
+          model: true,
+          year: true,
+          engineType: true,
+          fuelType: true,
+          currentKm: true,
+        },
       });
       if (!vehicle) throw new NotFoundException('Vehículo no encontrado');
       return {
@@ -276,12 +371,19 @@ export class EstimationsService {
   private async loadTemplates(tenantId: string) {
     const templates = await this.prisma.serviceTemplate.findMany({
       where: TenantPrisma.where(tenantId, { isArchived: false }),
-      select: { id: true, name: true, labors: { select: { estimatedMinutes: true } } },
+      select: {
+        id: true,
+        name: true,
+        labors: { select: { estimatedMinutes: true } },
+      },
     });
     return templates.map((template) => ({
       id: template.id,
       normalized: normalizeJobName(template.name),
-      minutes: template.labors.reduce((sum, labor) => sum + (labor.estimatedMinutes ?? 0), 0),
+      minutes: template.labors.reduce(
+        (sum, labor) => sum + (labor.estimatedMinutes ?? 0),
+        0,
+      ),
     }));
   }
 
@@ -296,7 +398,11 @@ export class EstimationsService {
         NOT: { name: '', serviceTemplateId: null },
         OR: [
           { status: 'DONE' },
-          { workOrder: { status: { in: [WorkOrderStatus.DONE, WorkOrderStatus.DELIVERED] } } },
+          {
+            workOrder: {
+              status: { in: [WorkOrderStatus.DONE, WorkOrderStatus.DELIVERED] },
+            },
+          },
         ],
       }),
       orderBy: { updatedAt: 'desc' },
@@ -305,7 +411,11 @@ export class EstimationsService {
         name: true,
         serviceTemplateId: true,
         workedMinutes: true,
-        workOrder: { select: { vehicle: { select: { brand: true, model: true, engineType: true } } } },
+        workOrder: {
+          select: {
+            vehicle: { select: { brand: true, model: true, engineType: true } },
+          },
+        },
       },
     });
     return rows.map((row) => ({

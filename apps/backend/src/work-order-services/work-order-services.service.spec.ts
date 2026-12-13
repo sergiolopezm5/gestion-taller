@@ -51,13 +51,25 @@ describe('WorkOrderServicesService', () => {
     function txFor(opts: { isDefault?: boolean; remaining?: number } = {}) {
       const tx = {
         workOrder: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'wo-1', invoicedAt: null }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ id: 'wo-1', invoicedAt: null }),
         },
         workOrderService: {
           findFirst: jest.fn((args: any) =>
             args.where.isDefault
-              ? Promise.resolve({ id: 'srv-main', name: '', description: null, note: null, serviceTemplateId: null, estimatedMinutes: 0 })
-              : Promise.resolve({ id: 'srv-1', isDefault: opts.isDefault ?? false }),
+              ? Promise.resolve({
+                  id: 'srv-main',
+                  name: '',
+                  description: null,
+                  note: null,
+                  serviceTemplateId: null,
+                  estimatedMinutes: 0,
+                })
+              : Promise.resolve({
+                  id: 'srv-1',
+                  isDefault: opts.isDefault ?? false,
+                }),
           ),
           count: jest.fn().mockResolvedValue((opts.remaining ?? 2) + 1),
           deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -98,11 +110,19 @@ describe('WorkOrderServicesService', () => {
         data: { serviceId: 'srv-main', position: 2 },
       });
       expect(tx.timeEntry.updateMany).toHaveBeenCalledWith({
-        where: { workOrderId: 'wo-1', workOrderServiceId: 'srv-1', tenantId: 'tenant-1' },
+        where: {
+          workOrderId: 'wo-1',
+          workOrderServiceId: 'srv-1',
+          tenantId: 'tenant-1',
+        },
         data: { workOrderServiceId: 'srv-main' },
       });
       expect(tx.workOrderService.deleteMany).toHaveBeenCalled();
-      expect(metricsMock.recalculateForWorkOrder).toHaveBeenCalledWith('tenant-1', 'wo-1', tx);
+      expect(metricsMock.recalculateForWorkOrder).toHaveBeenCalledWith(
+        'tenant-1',
+        'wo-1',
+        tx,
+      );
     });
 
     it('moves lines to General with 2 or more remaining services', async () => {
@@ -123,14 +143,20 @@ describe('WorkOrderServicesService', () => {
       await service.deleteService('tenant-1', 'wo-1', 'srv-1', 'general');
 
       expect(tx.workOrderServiceLabor.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { serviceId: 'srv-main', position: 4 } }),
+        expect.objectContaining({
+          data: { serviceId: 'srv-main', position: 4 },
+        }),
       );
     });
   });
 
   it('fills an empty main service instead of creating a second one (T-0054)', async () => {
     const tx = {
-      workOrder: { findFirst: jest.fn().mockResolvedValue({ id: 'wo-1', invoicedAt: null }) },
+      workOrder: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'wo-1', invoicedAt: null }),
+      },
       workOrderService: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'srv-main',
@@ -140,7 +166,9 @@ describe('WorkOrderServicesService', () => {
           serviceTemplateId: null,
           estimatedMinutes: 0,
         }),
-        findFirstOrThrow: jest.fn().mockResolvedValue({ id: 'srv-main', name: 'Frenos' }),
+        findFirstOrThrow: jest
+          .fn()
+          .mockResolvedValue({ id: 'srv-main', name: 'Frenos' }),
         updateMany: jest.fn(),
         create: jest.fn(),
       },
@@ -148,10 +176,15 @@ describe('WorkOrderServicesService', () => {
       workOrderPart: { count: jest.fn().mockResolvedValue(0) },
       timeEntry: { count: jest.fn().mockResolvedValue(0) },
     };
-    prismaMock.workOrder.findFirst.mockResolvedValue({ id: 'wo-1', invoicedAt: null });
+    prismaMock.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      invoicedAt: null,
+    });
     prismaMock.$transaction = jest.fn((cb: any) => cb(tx));
 
-    const result = await service.createService('tenant-1', 'wo-1', { name: ' Frenos ' });
+    const result = await service.createService('tenant-1', 'wo-1', {
+      name: ' Frenos ',
+    });
 
     expect(result).toMatchObject({ id: 'srv-main' });
     expect(tx.workOrderService.create).not.toHaveBeenCalled();
@@ -164,8 +197,14 @@ describe('WorkOrderServicesService', () => {
   });
 
   it('only the main service can be left without a name (T-0054)', async () => {
-    prismaMock.workOrder.findFirst.mockResolvedValue({ id: 'wo-1', invoicedAt: null });
-    prismaMock.workOrderService.findFirst.mockResolvedValue({ id: 'srv-2', isDefault: false });
+    prismaMock.workOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      invoicedAt: null,
+    });
+    prismaMock.workOrderService.findFirst.mockResolvedValue({
+      id: 'srv-2',
+      isDefault: false,
+    });
 
     await expect(
       service.updateService('tenant-1', 'wo-1', 'srv-2', { name: '  ' }),

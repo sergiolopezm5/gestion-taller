@@ -23,12 +23,20 @@ import { WorkOrderServicesService } from './work-order-services.service';
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 @Roles('ADMIN')
 export class WorkOrderLaborsController {
-  constructor(private readonly workOrderServicesService: WorkOrderServicesService) {}
+  constructor(
+    private readonly workOrderServicesService: WorkOrderServicesService,
+  ) {}
 
   @Get()
   @Roles('ADMIN', 'MECHANIC', 'RECEPTIONIST', 'ADMINISTRATION')
-  list(@TenantId() tenantId: string, @Param('workOrderId') workOrderId: string) {
-    return this.workOrderServicesService.listWorkOrderLabors(tenantId, workOrderId);
+  list(
+    @TenantId() tenantId: string,
+    @Param('workOrderId') workOrderId: string,
+  ) {
+    return this.workOrderServicesService.listWorkOrderLabors(
+      tenantId,
+      workOrderId,
+    );
   }
 
   @Post()
@@ -38,7 +46,11 @@ export class WorkOrderLaborsController {
     @Body(createValidationPipe())
     dto: CreateWorkOrderLaborDto,
   ) {
-    return this.workOrderServicesService.createWorkOrderLabor(tenantId, workOrderId, dto);
+    return this.workOrderServicesService.createWorkOrderLabor(
+      tenantId,
+      workOrderId,
+      dto,
+    );
   }
 
   @Patch('reorder')

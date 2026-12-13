@@ -8,7 +8,12 @@ import {
 } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
-import { Prisma, Role, WorkOrderCardMode, WorkflowViewMode } from '@prisma/client';
+import {
+  Prisma,
+  Role,
+  WorkOrderCardMode,
+  WorkflowViewMode,
+} from '@prisma/client';
 import { UpdateWorkOrderCardPrefsDto } from './dto/update-work-order-card-prefs.dto';
 import { UpdateWorkflowUiPrefsDto } from './dto/update-workflow-ui-prefs.dto';
 import { CreateTenantUserDto } from './dto/create-tenant-user.dto';
@@ -119,20 +124,27 @@ export class UsersService {
   private planningData(
     dto: Pick<
       UpdateTenantUserDto,
-      'isSchedulable' | 'calendarColor' | 'productivityPercent' | 'weeklySchedule'
+      | 'isSchedulable'
+      | 'calendarColor'
+      | 'productivityPercent'
+      | 'weeklySchedule'
     >,
   ) {
     return {
       isSchedulable: dto.isSchedulable,
       calendarColor:
-        dto.calendarColor === undefined ? undefined : dto.calendarColor?.toUpperCase() ?? null,
+        dto.calendarColor === undefined
+          ? undefined
+          : (dto.calendarColor?.toUpperCase() ?? null),
       productivityPercent: dto.productivityPercent,
       weeklySchedule:
         dto.weeklySchedule === undefined
           ? undefined
           : dto.weeklySchedule === null
             ? Prisma.DbNull
-            : (validateWeeklySchedule(dto.weeklySchedule) as Prisma.InputJsonValue),
+            : (validateWeeklySchedule(
+                dto.weeklySchedule,
+              ) as Prisma.InputJsonValue),
     };
   }
 
@@ -255,7 +267,11 @@ export class UsersService {
         isSchedulable: true,
         calendarColor: true,
       },
-      orderBy: [{ isSchedulable: 'desc' }, { displayName: 'asc' }, { email: 'asc' }],
+      orderBy: [
+        { isSchedulable: 'desc' },
+        { displayName: 'asc' },
+        { email: 'asc' },
+      ],
     });
   }
 

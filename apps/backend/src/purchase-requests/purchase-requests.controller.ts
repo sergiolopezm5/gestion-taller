@@ -22,7 +22,9 @@ import { PurchaseRequestsService } from './purchase-requests.service';
 @Controller('purchase-requests')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 export class PurchaseRequestsController {
-  constructor(private readonly purchaseRequestsService: PurchaseRequestsService) {}
+  constructor(
+    private readonly purchaseRequestsService: PurchaseRequestsService,
+  ) {}
 
   @Get()
   @Roles('ADMIN', 'MECHANIC')
@@ -71,6 +73,10 @@ export class PurchaseRequestsController {
     @Body(createValidationPipe())
     dto: ConvertPurchaseRequestDto,
   ) {
-    return this.purchaseRequestsService.convertToPurchaseOrder(tenantId, id, dto);
+    return this.purchaseRequestsService.convertToPurchaseOrder(
+      tenantId,
+      id,
+      dto,
+    );
   }
 }

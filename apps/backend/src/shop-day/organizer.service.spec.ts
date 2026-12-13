@@ -1,4 +1,9 @@
-import { AppointmentStatus, WorkOrderPriority, WorkOrderStatus, WorkSlotStatus } from '@prisma/client';
+import {
+  AppointmentStatus,
+  WorkOrderPriority,
+  WorkOrderStatus,
+  WorkSlotStatus,
+} from '@prisma/client';
 import { ShopDayOrganizerService } from './organizer.service';
 
 // Lunes 23-nov-2026, 11:00 en Madrid.
@@ -70,7 +75,9 @@ function slotRow(id: string, overrides: Record<string, unknown> = {}) {
 }
 
 describe('ShopDayOrganizerService', () => {
-  beforeEach(() => jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] }));
+  beforeEach(() =>
+    jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] }),
+  );
   afterEach(() => jest.useRealTimers());
 
   function makeService() {
@@ -78,7 +85,10 @@ describe('ShopDayOrganizerService', () => {
       order('sin-tiempo'),
       order('con-servicios', {
         priority: WorkOrderPriority.URGENT,
-        workOrderServices: [service('aceite', { workSlotId: 'hoy' }), service('frenos', { position: 1 })],
+        workOrderServices: [
+          service('aceite', { workSlotId: 'hoy' }),
+          service('frenos', { position: 1 }),
+        ],
       }),
       order('bloqueada', {
         status: WorkOrderStatus.WAITING_PARTS,
@@ -89,7 +99,11 @@ describe('ShopDayOrganizerService', () => {
     ];
     const prisma: any = {
       workOrder: {
-        findMany: jest.fn().mockImplementation(({ where }) => Promise.resolve(where.checkedInAt ? onSite : [])),
+        findMany: jest
+          .fn()
+          .mockImplementation(({ where }) =>
+            Promise.resolve(where.checkedInAt ? onSite : []),
+          ),
       },
       appointment: {
         findMany: jest.fn().mockResolvedValue([
@@ -104,7 +118,16 @@ describe('ShopDayOrganizerService', () => {
             customerContactName: null,
             customer: null,
             vehicle: null,
-            jobs: [{ id: 'j1', name: 'Revisión', position: 0, durationMinutes: 60, workSlotId: null, createdAt: CREATED }],
+            jobs: [
+              {
+                id: 'j1',
+                name: 'Revisión',
+                position: 0,
+                durationMinutes: 60,
+                workSlotId: null,
+                createdAt: CREATED,
+              },
+            ],
           },
           {
             // Un trabajo y dos visitas generales: la del miércoles y otra sin fecha.
@@ -116,7 +139,16 @@ describe('ShopDayOrganizerService', () => {
             customerContactName: null,
             customer: null,
             vehicle: null,
-            jobs: [{ id: 'j3', name: 'Revisión', position: 0, durationMinutes: 75, workSlotId: null, createdAt: CREATED }],
+            jobs: [
+              {
+                id: 'j3',
+                name: 'Revisión',
+                position: 0,
+                durationMinutes: 75,
+                workSlotId: null,
+                createdAt: CREATED,
+              },
+            ],
           },
           {
             id: 'futura',
@@ -127,7 +159,16 @@ describe('ShopDayOrganizerService', () => {
             customerContactName: null,
             customer: null,
             vehicle: null,
-            jobs: [{ id: 'j2', name: 'Aceite', position: 0, durationMinutes: 60, workSlotId: null, createdAt: CREATED }],
+            jobs: [
+              {
+                id: 'j2',
+                name: 'Aceite',
+                position: 0,
+                durationMinutes: 60,
+                workSlotId: null,
+                createdAt: CREATED,
+              },
+            ],
           },
         ]),
       },
@@ -160,32 +201,58 @@ describe('ShopDayOrganizerService', () => {
         ]),
       },
     };
-    const capacity = { getTimeZone: jest.fn().mockResolvedValue('Europe/Madrid') };
+    const capacity = {
+      getTimeZone: jest.fn().mockResolvedValue('Europe/Madrid'),
+    };
     return new ShopDayOrganizerService(prisma, capacity as any);
   }
 
   it('lists every car in the shop with the state of each job', async () => {
     const result = await makeService().organizer('t1');
-    const byId = Object.fromEntries(result.onSite.map((card) => [card.owner.id, card]));
+    const byId = Object.fromEntries(
+      result.onSite.map((card) => [card.owner.id, card]),
+    );
 
     expect(result.onSite[0].owner.id).toBe('con-servicios'); // urgente primero
-    expect(byId['con-servicios'].jobs.map((job) => [job.key, job.state])).toEqual([
+    expect(
+      byId['con-servicios'].jobs.map((job) => [job.key, job.state]),
+    ).toEqual([
       ['aceite', 'PLANNED'],
       ['frenos', 'UNPLANNED'],
     ]);
-    expect(byId['con-servicios'].whole).toMatchObject({ kind: 'CREATE', jobIds: ['frenos'], durationMinutes: 60 });
+    expect(byId['con-servicios'].whole).toMatchObject({
+      kind: 'CREATE',
+      jobIds: ['frenos'],
+      durationMinutes: 60,
+    });
 
     // Sin servicios ni tiempo: la OT entera, hay que preguntar el tiempo.
-    expect(byId['sin-tiempo'].jobs).toEqual([expect.objectContaining({ key: 'whole', state: 'UNPLANNED', remainingMinutes: null })]);
-    expect(byId['sin-tiempo'].whole).toMatchObject({ kind: 'CREATE', jobIds: [], durationMinutes: null });
+    expect(byId['sin-tiempo'].jobs).toEqual([
+      expect.objectContaining({
+        key: 'whole',
+        state: 'UNPLANNED',
+        remainingMinutes: null,
+      }),
+    ]);
+    expect(byId['sin-tiempo'].whole).toMatchObject({
+      kind: 'CREATE',
+      jobIds: [],
+      durationMinutes: null,
+    });
 
     // Esperando piezas: se ve, pero no se planifica.
-    expect(byId['bloqueada']).toMatchObject({ blockedStatus: WorkOrderStatus.WAITING_PARTS, whole: null });
+    expect(byId['bloqueada']).toMatchObject({
+      blockedStatus: WorkOrderStatus.WAITING_PARTS,
+      whole: null,
+    });
   });
 
   it('shows the appointments whose car did not come, but not the ones still to come', async () => {
     const result = await makeService().organizer('t1');
-    expect(result.undated.map((card) => card.owner.id)).toEqual(['no-vino', 'con-extra']);
+    expect(result.undated.map((card) => card.owner.id)).toEqual([
+      'no-vino',
+      'con-extra',
+    ]);
     expect(result.undated[0]).toMatchObject({
       missedAt: new Date('2026-11-20T08:00:00Z'),
       whole: { kind: 'MOVE', slotId: 'viernes' },
@@ -194,10 +261,17 @@ describe('ShopDayOrganizerService', () => {
 
   it('uses the temporary brand and model as the vehicle label when there is no registered vehicle', async () => {
     const result = await makeService().organizer('t1');
-    const byId = Object.fromEntries(result.onSite.map((card) => [card.owner.id, card]));
-    expect(byId['bloqueada']).toMatchObject({ plate: 'PLATE-bloqueada', vehicleLabel: 'Seat Ibiza' });
+    const byId = Object.fromEntries(
+      result.onSite.map((card) => [card.owner.id, card]),
+    );
+    expect(byId['bloqueada']).toMatchObject({
+      plate: 'PLATE-bloqueada',
+      vehicleLabel: 'Seat Ibiza',
+    });
     expect(byId['sin-tiempo'].vehicleLabel).toBeNull();
-    expect(result.undated.find((card) => card.owner.id === 'no-vino')).toMatchObject({
+    expect(
+      result.undated.find((card) => card.owner.id === 'no-vino'),
+    ).toMatchObject({
       plate: '9999ZZZ',
       vehicleLabel: 'Ford',
     });

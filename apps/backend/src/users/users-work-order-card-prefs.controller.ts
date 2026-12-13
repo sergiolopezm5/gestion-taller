@@ -1,11 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Post,
-  Put,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, Post, Put, UseGuards } from '@nestjs/common';
 import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
@@ -27,10 +20,7 @@ export class UsersWorkOrderCardPrefsController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  get(
-    @TenantId() tenantId: string,
-    @CurrentUserDecorator() user: CurrentUser,
-  ) {
+  get(@TenantId() tenantId: string, @CurrentUserDecorator() user: CurrentUser) {
     return this.usersService.getWorkOrderCardPrefs(tenantId, user.userId);
   }
 
@@ -41,7 +31,11 @@ export class UsersWorkOrderCardPrefsController {
     @Body(createValidationPipe())
     dto: UpdateWorkOrderCardPrefsDto,
   ) {
-    return this.usersService.updateWorkOrderCardPrefs(tenantId, user.userId, dto);
+    return this.usersService.updateWorkOrderCardPrefs(
+      tenantId,
+      user.userId,
+      dto,
+    );
   }
 
   @Post('reset')

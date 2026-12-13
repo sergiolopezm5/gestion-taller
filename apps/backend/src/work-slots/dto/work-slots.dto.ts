@@ -159,10 +159,14 @@ export class UnscheduleWorkSlotDto {
 }
 
 export class WorkSlotRangeQueryDto {
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'from debe tener formato AAAA-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'from debe tener formato AAAA-MM-DD',
+  })
   from!: string;
 
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'to debe tener formato AAAA-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'to debe tener formato AAAA-MM-DD',
+  })
   to!: string;
 }
 

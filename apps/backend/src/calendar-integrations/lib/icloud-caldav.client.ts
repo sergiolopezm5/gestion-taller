@@ -16,7 +16,9 @@ const ICLOUD_CALDAV_URL = 'https://caldav.icloud.com';
 
 @Injectable()
 export class IcloudCaldavClient {
-  async discoverCalendars(credentials: CaldavCredentials): Promise<RemoteCalendar[]> {
+  async discoverCalendars(
+    credentials: CaldavCredentials,
+  ): Promise<RemoteCalendar[]> {
     const principal = await this.currentUserPrincipal(credentials);
     const calendarHome = await this.calendarHome(credentials, principal);
     const response = await this.request(credentials, calendarHome, {
@@ -79,7 +81,9 @@ export class IcloudCaldavClient {
 
   /** Contenido de <calendar-data>, venga escapado o en CDATA. */
   private calendarData(block: string) {
-    const raw = block.match(/<[^:>\s]*:?calendar-data(?:\s[^>]*)?>([\s\S]*?)<\/[^:>\s]*:?calendar-data>/i)?.[1];
+    const raw = block.match(
+      /<[^:>\s]*:?calendar-data(?:\s[^>]*)?>([\s\S]*?)<\/[^:>\s]*:?calendar-data>/i,
+    )?.[1];
     if (!raw) return null;
     const trimmed = raw.trim();
     const cdata = trimmed.match(/^<!\[CDATA\[([\s\S]*)\]\]>$/);
@@ -97,11 +101,15 @@ export class IcloudCaldavClient {
 </D:propfind>`,
     });
     const principal = this.text(response, 'current-user-principal');
-    if (!principal) throw new BadRequestException('No se pudo descubrir el usuario iCloud');
+    if (!principal)
+      throw new BadRequestException('No se pudo descubrir el usuario iCloud');
     return this.absoluteUrl(principal);
   }
 
-  private async calendarHome(credentials: CaldavCredentials, principalUrl: string) {
+  private async calendarHome(
+    credentials: CaldavCredentials,
+    principalUrl: string,
+  ) {
     const response = await this.request(credentials, principalUrl, {
       method: 'PROPFIND',
       headers: { Depth: '0' },
@@ -111,7 +119,8 @@ export class IcloudCaldavClient {
 </D:propfind>`,
     });
     const home = this.text(response, 'calendar-home-set');
-    if (!home) throw new BadRequestException('No se pudo descubrir calendarios iCloud');
+    if (!home)
+      throw new BadRequestException('No se pudo descubrir calendarios iCloud');
     return this.absoluteUrl(home);
   }
 
@@ -152,11 +161,18 @@ export class IcloudCaldavClient {
   private text(xml: string, localName: string) {
     const escaped = localName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const direct = xml.match(
-      new RegExp(`<[^:>]*:?${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/[^:>]*:?${escaped}>`, 'i'),
+      new RegExp(
+        `<[^:>]*:?${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/[^:>]*:?${escaped}>`,
+        'i',
+      ),
     )?.[1];
     if (!direct) return null;
-    const href = direct.match(/<[^:>]*:?href(?:\s[^>]*)?>([\s\S]*?)<\/[^:>]*:?href>/i)?.[1];
-    return this.decodeXml((href ?? direct).replace(/<[^>]+>/g, '').trim()) || null;
+    const href = direct.match(
+      /<[^:>]*:?href(?:\s[^>]*)?>([\s\S]*?)<\/[^:>]*:?href>/i,
+    )?.[1];
+    return (
+      this.decodeXml((href ?? direct).replace(/<[^>]+>/g, '').trim()) || null
+    );
   }
 
   private decodeXml(value: string) {
@@ -173,6 +189,9 @@ export class IcloudCaldavClient {
   }
 
   private caldavDate(date: Date) {
-    return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    return date
+      .toISOString()
+      .replace(/[-:]/g, '')
+      .replace(/\.\d{3}Z$/, 'Z');
   }
 }

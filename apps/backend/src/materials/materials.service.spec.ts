@@ -72,8 +72,8 @@ describe('MaterialsService', () => {
     };
     prismaMock.$transaction.mockImplementation((cb: any) => cb(tx));
 
-    await expect(service.update('tenant-1', 'missing', { name: 'x' })).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.update('tenant-1', 'missing', { name: 'x' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

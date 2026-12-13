@@ -29,7 +29,12 @@ import {
 } from './dto/shelves.dto';
 import { ShelvesService } from './shelves.service';
 
-const READ_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'];
+const READ_ROLES: Role[] = [
+  'ADMIN',
+  'RECEPTIONIST',
+  'ADMINISTRATION',
+  'MECHANIC',
+];
 const MANAGER_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION'];
 const pipe = createValidationPipe();
 

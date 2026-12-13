@@ -187,7 +187,13 @@ export type SuggestOptions = {
   /** Slots a ignorar (p. ej. el que se está moviendo). */
   excludeSlotIds?: string[];
   /** Reservas aún no guardadas que también ocupan. */
-  extraBookings?: Array<{ start: Date; end: Date; mechanicId: string | null; bayId: string | null; requiresBay: boolean }>;
+  extraBookings?: Array<{
+    start: Date;
+    end: Date;
+    mechanicId: string | null;
+    bayId: string | null;
+    requiresBay: boolean;
+  }>;
   /** Para leer dentro de una transacción (ve lo ya escrito en ella). */
   db?: Db;
 };
@@ -241,12 +247,21 @@ function userName(user: { displayName: string | null; email: string }) {
 const PM_FALLBACK_MINUTES = 14 * 60;
 
 /** Evento que quita tiempo a un recurso (ausencia o bloqueo; los cierres van aparte). */
-function isAbsenceEvent(e: Pick<CapacityContext['events'][number], 'eventType' | 'blocksCapacity'>) {
-  return e.eventType !== AgendaEventType.CLOSURE && (e.blocksCapacity || e.eventType === AgendaEventType.ABSENCE);
+function isAbsenceEvent(
+  e: Pick<CapacityContext['events'][number], 'eventType' | 'blocksCapacity'>,
+) {
+  return (
+    e.eventType !== AgendaEventType.CLOSURE &&
+    (e.blocksCapacity || e.eventType === AgendaEventType.ABSENCE)
+  );
 }
 
 /** Tramos en minutos locales de un día → intervalos UTC. */
-function localSpansToUtc(date: string, spans: Array<{ start: number; end: number }>, timeZone: string) {
+function localSpansToUtc(
+  date: string,
+  spans: Array<{ start: number; end: number }>,
+  timeZone: string,
+) {
   return normalize(
     spans.map((span) => ({
       start: zonedToUtc(date, span.start, timeZone).getTime(),
@@ -293,7 +308,11 @@ export class CapacityService {
           appointment: null,
           OR: [
             { blocksCapacity: true },
-            { eventType: { in: [AgendaEventType.CLOSURE, AgendaEventType.ABSENCE] } },
+            {
+              eventType: {
+                in: [AgendaEventType.CLOSURE, AgendaEventType.ABSENCE],
+              },
+            },
           ],
         }),
         select: {
@@ -312,8 +331,16 @@ export class CapacityService {
           status: { in: CAPACITY_SLOT_STATUSES },
           startAt: { lt: to },
           // Un trabajo en curso que va con retraso sigue ocupando hasta ahora.
-          OR: [{ endAt: { gt: from } }, { status: WorkSlotStatus.IN_PROGRESS, endAt: { gt: new Date(from.getTime() - 12 * 3600_000) } }],
-          ...(options.excludeSlotIds?.length ? { id: { notIn: options.excludeSlotIds } } : {}),
+          OR: [
+            { endAt: { gt: from } },
+            {
+              status: WorkSlotStatus.IN_PROGRESS,
+              endAt: { gt: new Date(from.getTime() - 12 * 3600_000) },
+            },
+          ],
+          ...(options.excludeSlotIds?.length
+            ? { id: { notIn: options.excludeSlotIds } }
+            : {}),
         }),
         select: {
           id: true,
@@ -343,23 +370,35 @@ export class CapacityService {
 
     const shopSchedule = parseWeeklySchedule(
       settings?.weeklySchedule,
-      defaultWeeklySchedule(settings?.workdayStartTime ?? '08:00', settings?.workdayEndTime ?? '18:00'),
+      defaultWeeklySchedule(
+        settings?.workdayStartTime ?? '08:00',
+        settings?.workdayEndTime ?? '18:00',
+      ),
     );
     const mode = settings?.agendaMode ?? AgendaMode.CAPACITY;
     const mechanics: CapacityMechanic[] = users.map((user) => ({
       id: user.id,
       name: userName(user),
       color: user.calendarColor,
-      productivity: Math.min(100, Math.max(10, user.productivityPercent ?? 100)) / 100,
+      productivity:
+        Math.min(100, Math.max(10, user.productivityPercent ?? 100)) / 100,
       schedule: parseWeeklySchedule(user.weeklySchedule, shopSchedule),
     }));
 
     let effectiveMode = mode;
-    if ((mode === AgendaMode.MECHANICS || mode === AgendaMode.MIXED) && mechanics.length === 0) {
+    if (
+      (mode === AgendaMode.MECHANICS || mode === AgendaMode.MIXED) &&
+      mechanics.length === 0
+    ) {
       effectiveMode = AgendaMode.CAPACITY;
     }
-    if (mode === AgendaMode.BAYS && bays.length === 0) effectiveMode = AgendaMode.CAPACITY;
-    if (mode === AgendaMode.MIXED && bays.length === 0 && mechanics.length > 0) {
+    if (mode === AgendaMode.BAYS && bays.length === 0)
+      effectiveMode = AgendaMode.CAPACITY;
+    if (
+      mode === AgendaMode.MIXED &&
+      bays.length === 0 &&
+      mechanics.length > 0
+    ) {
       effectiveMode = AgendaMode.MECHANICS;
     }
 
@@ -390,11 +429,18 @@ export class CapacityService {
         .map((slot) => {
           const start = slot.startAt!.getTime();
           let end = slot.endAt!.getTime();
-          if (slot.status === WorkSlotStatus.IN_PROGRESS && end < nowMs && nowMs - end < 12 * 3600_000) {
+          if (
+            slot.status === WorkSlotStatus.IN_PROGRESS &&
+            end < nowMs &&
+            nowMs - end < 12 * 3600_000
+          ) {
             end = nowMs; // va con retraso: ocupa hasta ahora
           }
           if (slot.status === WorkSlotStatus.DONE && slot.completedAt) {
-            end = Math.max(start + 5 * MINUTE, Math.min(end, slot.completedAt.getTime())); // terminó antes: libera el resto
+            end = Math.max(
+              start + 5 * MINUTE,
+              Math.min(end, slot.completedAt.getTime()),
+            ); // terminó antes: libera el resto
           }
           return {
             id: slot.id,
@@ -449,25 +495,31 @@ export class CapacityService {
     return rows
       .filter((row) => row.scheduledDate)
       .map((row) => ({
-      id: row.id,
-      date: dbToDateOnly(row.scheduledDate!),
-      durationMinutes: row.durationMinutes,
-      mechanicId: row.mechanicId,
-      requiresBay: row.requiresBay,
-      label: row.label,
-      appointmentId: row.appointmentId,
-      workOrderId: row.workOrderId,
-    }));
+        id: row.id,
+        date: dbToDateOnly(row.scheduledDate!),
+        durationMinutes: row.durationMinutes,
+        mechanicId: row.mechanicId,
+        requiresBay: row.requiresBay,
+        label: row.label,
+        appointmentId: row.appointmentId,
+        workOrderId: row.workOrderId,
+      }));
   }
 
   private usesMechanics(ctx: CapacityContext) {
-    return ctx.effectiveMode === AgendaMode.MECHANICS || ctx.effectiveMode === AgendaMode.MIXED;
+    return (
+      ctx.effectiveMode === AgendaMode.MECHANICS ||
+      ctx.effectiveMode === AgendaMode.MIXED
+    );
   }
 
   /** Construye los recursos, la demanda y el perfil de ocupación de un día local. */
   buildDay(ctx: CapacityContext, date: string): DayModel {
     const range = utcRangeForLocalDate(date, ctx.timeZone);
-    const dayInterval = { start: range.start.getTime(), end: range.end.getTime() };
+    const dayInterval = {
+      start: range.start.getTime(),
+      end: range.end.getTime(),
+    };
     const weekday = String(isoWeekday(date));
     const toUtc = (spans: { start: number; end: number }[]) =>
       normalize(
@@ -477,9 +529,13 @@ export class CapacityService {
         })),
       );
 
-    const dayEvents = ctx.events.filter((e) => e.start < dayInterval.end && e.end > dayInterval.start);
+    const dayEvents = ctx.events.filter(
+      (e) => e.start < dayInterval.end && e.end > dayInterval.start,
+    );
     const closures = normalize(
-      dayEvents.filter((e) => e.eventType === AgendaEventType.CLOSURE).map((e) => ({ start: e.start, end: e.end })),
+      dayEvents
+        .filter((e) => e.eventType === AgendaEventType.CLOSURE)
+        .map((e) => ({ start: e.start, end: e.end })),
     );
     const shopSpans = toUtc(spansToMinutes(ctx.shopSchedule[weekday] ?? []));
     const shopWorking = subtract(shopSpans, closures);
@@ -493,13 +549,19 @@ export class CapacityService {
         productivity: 1,
         working: subtract(
           shopWorking,
-          dayEvents.filter((e) => isAbsence(e) && e.bayId === bay.id).map((e) => ({ start: e.start, end: e.end })),
+          dayEvents
+            .filter((e) => isAbsence(e) && e.bayId === bay.id)
+            .map((e) => ({ start: e.start, end: e.end })),
         ),
       }));
 
-    const daySlots = ctx.slots.filter((s) => s.start < dayInterval.end && s.end > dayInterval.start);
+    const daySlots = ctx.slots.filter(
+      (s) => s.start < dayInterval.end && s.end > dayInterval.start,
+    );
     // Eventos del taller (sin mecánico ni elevador) que bloquean: ocupan un recurso cualquiera.
-    const shopEvents = dayEvents.filter((e) => isAbsence(e) && !e.userId && !e.bayId);
+    const shopEvents = dayEvents.filter(
+      (e) => isAbsence(e) && !e.userId && !e.bayId,
+    );
 
     let lanes: Lane[];
     let pooled = false;
@@ -535,7 +597,10 @@ export class CapacityService {
     };
     const bookings: DayBooking[] = [];
     for (const slot of daySlots) {
-      const clock = intersect([{ start: slot.start, end: slot.end }], [dayInterval])[0];
+      const clock = intersect(
+        [{ start: slot.start, end: slot.end }],
+        [dayInterval],
+      )[0];
       if (!clock) continue;
       const key = laneKeyOf(slot);
       const lane = key ? laneById.get(key) : undefined;
@@ -543,13 +608,27 @@ export class CapacityService {
       const demand = intersect([clock], base);
       if (lane) primary.explicit.get(lane.id)!.push(...demand);
       else primary.floating.push(...demand);
-      bookings.push({ id: slot.id, kind: 'SLOT', clock, laneId: lane?.id ?? null, demand, outside: outsideParts(clock, base) });
+      bookings.push({
+        id: slot.id,
+        kind: 'SLOT',
+        clock,
+        laneId: lane?.id ?? null,
+        demand,
+        outside: outsideParts(clock, base),
+      });
     }
     for (const event of shopEvents) {
       const clock = { start: event.start, end: event.end };
       const demand = intersect([clock], shopWorking);
       primary.floating.push(...demand);
-      bookings.push({ id: `event:${event.id}`, kind: 'EVENT', clock, laneId: null, demand, outside: [] });
+      bookings.push({
+        id: `event:${event.id}`,
+        kind: 'EVENT',
+        clock,
+        laneId: null,
+        demand,
+        outside: [],
+      });
     }
 
     let bays: ResourceSet | null = null;
@@ -559,7 +638,9 @@ export class CapacityService {
       bays = {
         lanes: lanesOfBays,
         pooled: false,
-        explicit: new Map(lanesOfBays.map((lane) => [lane.id, [] as Interval[]])),
+        explicit: new Map(
+          lanesOfBays.map((lane) => [lane.id, [] as Interval[]]),
+        ),
         floating: [],
       };
       for (const slot of daySlots) {
@@ -581,7 +662,10 @@ export class CapacityService {
 
     return {
       date,
-      isClosed: lanes.length === 0 ? shopWorking.length === 0 : lanes.every((lane) => lane.working.length === 0),
+      isClosed:
+        lanes.length === 0
+          ? shopWorking.length === 0
+          : lanes.every((lane) => lane.working.length === 0),
       dayInterval,
       shopSpans,
       shopWorking,
@@ -598,7 +682,9 @@ export class CapacityService {
       dayOnlyMinutes: dayOnlyMinutesFor(dayOnlySlots, date),
       dayOnlySlots,
       overbookedMinutes: msToMinutes(overbookedMs(profile)),
-      outsideHoursMinutes: msToMinutes(slotBookings.reduce((sum, b) => sum + totalMs(b.outside), 0)),
+      outsideHoursMinutes: msToMinutes(
+        slotBookings.reduce((sum, b) => sum + totalMs(b.outside), 0),
+      ),
       overbookedRanges: overbookedRanges(profile),
     };
   }
@@ -622,7 +708,14 @@ export class CapacityService {
         color: m.color,
         productivity: m.productivity,
         working: subtract(
-          intersect(localSpansToUtc(date, spansToMinutes(m.schedule[weekday] ?? []), ctx.timeZone), shopWorking),
+          intersect(
+            localSpansToUtc(
+              date,
+              spansToMinutes(m.schedule[weekday] ?? []),
+              ctx.timeZone,
+            ),
+            shopWorking,
+          ),
           absences,
         ),
       };
@@ -634,18 +727,35 @@ export class CapacityService {
    * (modo capacidad): su horario y lo que tienen asignado.
    */
   mechanicLaneSummaries(ctx: CapacityContext, day: DayModel) {
-    const dayEvents = ctx.events.filter((e) => e.start < day.dayInterval.end && e.end > day.dayInterval.start);
-    return this.buildMechanicLanes(ctx, day.date, day.shopWorking, dayEvents).map((lane) => {
+    const dayEvents = ctx.events.filter(
+      (e) => e.start < day.dayInterval.end && e.end > day.dayInterval.start,
+    );
+    return this.buildMechanicLanes(
+      ctx,
+      day.date,
+      day.shopWorking,
+      dayEvents,
+    ).map((lane) => {
       const busy = normalize(
         ctx.slots
-          .filter((s) => s.mechanicId === lane.id && s.start < day.dayInterval.end && s.end > day.dayInterval.start)
+          .filter(
+            (s) =>
+              s.mechanicId === lane.id &&
+              s.start < day.dayInterval.end &&
+              s.end > day.dayInterval.start,
+          )
           .map((s) => ({ start: s.start, end: s.end })),
       );
       return {
         id: lane.id,
-        availableMinutes: msToMinutes(totalMs(lane.working) * lane.productivity),
+        availableMinutes: msToMinutes(
+          totalMs(lane.working) * lane.productivity,
+        ),
         bookedMinutes: msToMinutes(totalMs(intersect(busy, lane.working))),
-        working: lane.working.map((i) => ({ start: new Date(i.start), end: new Date(i.end) })),
+        working: lane.working.map((i) => ({
+          start: new Date(i.start),
+          end: new Date(i.end),
+        })),
       };
     });
   }
@@ -654,7 +764,11 @@ export class CapacityService {
    * Primer día abierto a partir de `fromDate` (incluido), según el horario del
    * taller, sus cierres y, si se planifica por mecánicos, quién trabaja.
    */
-  async nextOpenDate(tenantId: string, fromDate: string, horizonDays = 14): Promise<string> {
+  async nextOpenDate(
+    tenantId: string,
+    fromDate: string,
+    horizonDays = 14,
+  ): Promise<string> {
     assertDateOnly(fromDate, 'fromDate');
     const timeZone = await this.getTimeZone(tenantId);
     const to = addDaysToDateOnly(fromDate, horizonDays);
@@ -672,7 +786,10 @@ export class CapacityService {
   async getDays(tenantId: string, from: string, to: string) {
     assertDateOnly(from, 'from');
     assertDateOnly(to, 'to');
-    if (from > to) throw new BadRequestException('La fecha inicial debe ser anterior a la final');
+    if (from > to)
+      throw new BadRequestException(
+        'La fecha inicial debe ser anterior a la final',
+      );
     const dates = eachDateOnly(from, to, 62);
     const settingsTz = await this.getTimeZone(tenantId);
     const start = utcRangeForLocalDate(from, settingsTz).start;
@@ -690,10 +807,16 @@ export class CapacityService {
   }
 
   summarizeDay(day: DayModel) {
-    const poolBusy = day.primary.pooled ? colorPoolDemand(day.lanes, day.primary.floating) : null;
+    const poolBusy = day.primary.pooled
+      ? colorPoolDemand(day.lanes, day.primary.floating)
+      : null;
     const lanes = day.lanes.map((lane) => {
       const workingMs = totalMs(lane.working);
-      const busy = normalize((poolBusy ? poolBusy.get(lane.id) : day.primary.explicit.get(lane.id)) ?? []);
+      const busy = normalize(
+        (poolBusy
+          ? poolBusy.get(lane.id)
+          : day.primary.explicit.get(lane.id)) ?? [],
+      );
       return {
         id: lane.id,
         kind: lane.kind,
@@ -701,7 +824,10 @@ export class CapacityService {
         color: lane.color ?? null,
         availableMinutes: msToMinutes(workingMs * lane.productivity),
         bookedMinutes: msToMinutes(totalMs(intersect(busy, lane.working))),
-        working: lane.working.map((i) => ({ start: new Date(i.start), end: new Date(i.end) })),
+        working: lane.working.map((i) => ({
+          start: new Date(i.start),
+          end: new Date(i.end),
+        })),
       };
     });
     const availableMinutes = lanes.reduce(
@@ -735,7 +861,12 @@ export class CapacityService {
   }
 
   /** Horario aplicable a un trabajo: el del mecánico (si se planifica por mecánicos) o el del taller. */
-  workingFor(ctx: CapacityContext, day: DayModel, mechanicId?: string | null, bayId?: string | null): Interval[] {
+  workingFor(
+    ctx: CapacityContext,
+    day: DayModel,
+    mechanicId?: string | null,
+    bayId?: string | null,
+  ): Interval[] {
     if (mechanicId && this.usesMechanics(ctx)) {
       const lane = day.lanes.find((l) => l.id === mechanicId);
       if (lane) return lane.working;
@@ -751,8 +882,18 @@ export class CapacityService {
   findFitsForDay(
     ctx: CapacityContext,
     day: DayModel,
-    job: { durationMinutes: number; mechanicId?: string | null; bayId?: string | null; requiresBay?: boolean },
-    opts: { earliest: number; limit: number; distinct: 'none' | 'start' | 'gap'; window?: Interval | null },
+    job: {
+      durationMinutes: number;
+      mechanicId?: string | null;
+      bayId?: string | null;
+      requiresBay?: boolean;
+    },
+    opts: {
+      earliest: number;
+      limit: number;
+      distinct: 'none' | 'start' | 'gap';
+      window?: Interval | null;
+    },
   ): FitCandidate[] {
     const laneIds =
       job.mechanicId && this.usesMechanics(ctx)
@@ -760,11 +901,17 @@ export class CapacityService {
         : job.bayId && ctx.effectiveMode === AgendaMode.BAYS
           ? [job.bayId]
           : null;
-    const useBays = ctx.effectiveMode === AgendaMode.MIXED && (job.requiresBay || job.bayId) && day.bays;
+    const useBays =
+      ctx.effectiveMode === AgendaMode.MIXED &&
+      (job.requiresBay || job.bayId) &&
+      day.bays;
     const bays =
       useBays && day.bays
         ? job.bayId
-          ? { ...day.bays, lanes: day.bays.lanes.filter((bay) => bay.id === job.bayId) }
+          ? {
+              ...day.bays,
+              lanes: day.bays.lanes.filter((bay) => bay.id === job.bayId),
+            }
           : day.bays
         : null;
     return findFits({
@@ -785,21 +932,42 @@ export class CapacityService {
   }
 
   /** Mecánico y elevador que resultan de una propuesta. */
-  resourcesOfFit(ctx: CapacityContext, fit: FitCandidate, job: { mechanicId?: string | null; bayId?: string | null }) {
-    const mechanicId = this.usesMechanics(ctx) ? fit.laneId : (job.mechanicId ?? null);
+  resourcesOfFit(
+    ctx: CapacityContext,
+    fit: FitCandidate,
+    job: { mechanicId?: string | null; bayId?: string | null },
+  ) {
+    const mechanicId = this.usesMechanics(ctx)
+      ? fit.laneId
+      : (job.mechanicId ?? null);
     const bayId =
-      fit.bayId ?? (ctx.effectiveMode === AgendaMode.BAYS ? fit.laneId : (job.bayId ?? null));
+      fit.bayId ??
+      (ctx.effectiveMode === AgendaMode.BAYS
+        ? fit.laneId
+        : (job.bayId ?? null));
     return { mechanicId, bayId };
   }
 
-  private amPmWindow(ctx: CapacityContext, day: DayModel, preference: 'AM' | 'PM' | 'ANY' | undefined): Interval | null {
+  private amPmWindow(
+    ctx: CapacityContext,
+    day: DayModel,
+    preference: 'AM' | 'PM' | 'ANY' | undefined,
+  ): Interval | null {
     if (!preference || preference === 'ANY') return null;
     const split =
       day.shopSpans.length >= 2
         ? { amEnd: day.shopSpans[0].end, pmStart: day.shopSpans[1].start }
         : {
-            amEnd: zonedToUtc(day.date, PM_FALLBACK_MINUTES, ctx.timeZone).getTime(),
-            pmStart: zonedToUtc(day.date, PM_FALLBACK_MINUTES, ctx.timeZone).getTime(),
+            amEnd: zonedToUtc(
+              day.date,
+              PM_FALLBACK_MINUTES,
+              ctx.timeZone,
+            ).getTime(),
+            pmStart: zonedToUtc(
+              day.date,
+              PM_FALLBACK_MINUTES,
+              ctx.timeZone,
+            ).getTime(),
           };
     return preference === 'AM'
       ? { start: day.dayInterval.start, end: split.amEnd }
@@ -813,7 +981,9 @@ export class CapacityService {
     }
     const timeZone = await this.getTimeZone(tenantId, options.db);
     const now = options.notBefore ?? new Date();
-    const fromDate = options.fromDate ? assertDateOnly(options.fromDate) : todayInZone(timeZone, now);
+    const fromDate = options.fromDate
+      ? assertDateOnly(options.fromDate)
+      : todayInZone(timeZone, now);
     const horizon = Math.min(Math.max(options.horizonDays ?? 21, 1), 62);
     const limit = Math.min(Math.max(options.limit ?? 6, 1), 30);
     const lastDate = addDaysToDateOnly(fromDate, horizon - 1);
@@ -868,8 +1038,13 @@ export class CapacityService {
       const day = this.buildDay(ctx, cursor);
       if (!day.isClosed && !this.dayOnlyFillsDay(day, durationMinutes)) {
         const candidateLanes =
-          job.mechanicId && this.usesMechanics(ctx) ? day.lanes.filter((l) => l.id === job.mechanicId) : day.lanes;
-        maxDailyMs = Math.max(maxDailyMs, ...candidateLanes.map((lane) => totalMs(lane.working)));
+          job.mechanicId && this.usesMechanics(ctx)
+            ? day.lanes.filter((l) => l.id === job.mechanicId)
+            : day.lanes;
+        maxDailyMs = Math.max(
+          maxDailyMs,
+          ...candidateLanes.map((lane) => totalMs(lane.working)),
+        );
         const fits = this.findFitsForDay(ctx, day, job, {
           earliest: now.getTime(),
           limit: limit - suggestions.length,
@@ -883,21 +1058,29 @@ export class CapacityService {
             startAt: new Date(fit.start),
             endAt: new Date(fit.end),
             mechanicId,
-            mechanicName: mechanicId ? (mechanicById.get(mechanicId)?.name ?? null) : null,
+            mechanicName: mechanicId
+              ? (mechanicById.get(mechanicId)?.name ?? null)
+              : null,
             bayId,
             bayName: bayId ? (bayById.get(bayId)?.name ?? null) : null,
             laneId: fit.laneId,
             crossesBreak: fit.crossesBreak,
             gapStart: fit.gapStart != null ? new Date(fit.gapStart) : null,
             gapEnd: fit.gapEnd != null ? new Date(fit.gapEnd) : null,
-            gapMinutes: fit.gapStart != null && fit.gapEnd != null ? msToMinutes(fit.gapEnd - fit.gapStart) : null,
+            gapMinutes:
+              fit.gapStart != null && fit.gapEnd != null
+                ? msToMinutes(fit.gapEnd - fit.gapStart)
+                : null,
           });
         }
       }
       cursor = addDaysToDateOnly(cursor, 1);
     }
 
-    const tooLong = suggestions.length === 0 && maxDailyMs > 0 && durationMinutes * MINUTE > maxDailyMs;
+    const tooLong =
+      suggestions.length === 0 &&
+      maxDailyMs > 0 &&
+      durationMinutes * MINUTE > maxDailyMs;
     return {
       mode: ctx.effectiveMode,
       durationMinutes,
@@ -939,19 +1122,30 @@ export class CapacityService {
     const timeZone = await this.getTimeZone(tenantId, db);
     const { date } = utcToZoned(startAt, timeZone);
     const range = utcRangeForLocalDate(date, timeZone);
-    const ctx = await this.loadContext(tenantId, range.start, range.end, { db });
-    return new Date(this.endInContext(ctx, startAt.getTime(), durationMinutes, mechanicId));
+    const ctx = await this.loadContext(tenantId, range.start, range.end, {
+      db,
+    });
+    return new Date(
+      this.endInContext(ctx, startAt.getTime(), durationMinutes, mechanicId),
+    );
   }
 
   /**
    * Primer instante de trabajo a partir de `at` ese mismo día (si cae en un
    * descanso, el final del descanso). Si ya no se trabaja ese día, `at`.
    */
-  async workingStartFrom(tenantId: string, at: Date, mechanicId?: string | null, db?: Db): Promise<Date> {
+  async workingStartFrom(
+    tenantId: string,
+    at: Date,
+    mechanicId?: string | null,
+    db?: Db,
+  ): Promise<Date> {
     const timeZone = await this.getTimeZone(tenantId, db);
     const { date } = utcToZoned(at, timeZone);
     const range = utcRangeForLocalDate(date, timeZone);
-    const ctx = await this.loadContext(tenantId, range.start, range.end, { db });
+    const ctx = await this.loadContext(tenantId, range.start, range.end, {
+      db,
+    });
     const day = this.buildDay(ctx, date);
     const next = this.workingFor(ctx, day, mechanicId)
       .filter((interval) => interval.end > at.getTime())
@@ -970,7 +1164,9 @@ export class CapacityService {
     const day = this.buildDay(ctx, date);
     const working = this.workingFor(ctx, day, mechanicId, bayId);
     const segments = walkWorkingTime(working, start, durationMinutes * MINUTE);
-    return segments ? segments[segments.length - 1].end : start + durationMinutes * MINUTE;
+    return segments
+      ? segments[segments.length - 1].end
+      : start + durationMinutes * MINUTE;
   }
 
   /** Minutos de trabajo (sin descansos) entre dos instantes. Si no hay horario, minutos de reloj. */
@@ -981,7 +1177,10 @@ export class CapacityService {
     mechanicId?: string | null,
     db?: Db,
   ): Promise<number> {
-    const clockMinutes = Math.max(0, Math.round((endAt.getTime() - startAt.getTime()) / MINUTE));
+    const clockMinutes = Math.max(
+      0,
+      Math.round((endAt.getTime() - startAt.getTime()) / MINUTE),
+    );
     if (clockMinutes === 0) return 0;
     const timeZone = await this.getTimeZone(tenantId, db);
     const fromDate = utcToZoned(startAt, timeZone).date;
@@ -995,7 +1194,12 @@ export class CapacityService {
     let ms = 0;
     for (const date of eachDateOnly(fromDate, toDate, 62)) {
       const day = this.buildDay(ctx, date);
-      ms += totalMs(intersect([{ start: startAt.getTime(), end: endAt.getTime() }], this.workingFor(ctx, day, mechanicId)));
+      ms += totalMs(
+        intersect(
+          [{ start: startAt.getTime(), end: endAt.getTime() }],
+          this.workingFor(ctx, day, mechanicId),
+        ),
+      );
     }
     return ms > 0 ? msToMinutes(ms) : clockMinutes;
   }
@@ -1010,7 +1214,10 @@ export class CapacityService {
     const now = new Date();
     const range = utcRangeForLocalDate(date, timeZone);
     const excludeSlotIds = query.excludeSlotIds ?? [];
-    const ctx = await this.loadContext(tenantId, range.start, range.end, { excludeSlotIds, db });
+    const ctx = await this.loadContext(tenantId, range.start, range.end, {
+      excludeSlotIds,
+      db,
+    });
     const day = this.buildDay(ctx, date);
     const summary = this.summarizeDay(day);
     const client = db ?? this.prisma;
@@ -1043,20 +1250,47 @@ export class CapacityService {
           startAt: { lt: range.end },
           endAt: { gt: range.start },
           appointment: null,
-          OR: [{ blocksCapacity: true }, { eventType: { in: [AgendaEventType.ABSENCE, AgendaEventType.CLOSURE] } }],
+          OR: [
+            { blocksCapacity: true },
+            {
+              eventType: {
+                in: [AgendaEventType.ABSENCE, AgendaEventType.CLOSURE],
+              },
+            },
+          ],
         }),
-        select: { id: true, title: true, startAt: true, endAt: true, eventType: true, userId: true, bayId: true },
+        select: {
+          id: true,
+          title: true,
+          startAt: true,
+          endAt: true,
+          eventType: true,
+          userId: true,
+          bayId: true,
+        },
       }),
     ]);
 
     const items = slotRows.map(toWorkSlotView).map((slot) => {
-      const clock = { start: slot.startAt!.getTime(), end: slot.endAt!.getTime() };
-      const working = this.workingFor(ctx, day, slot.mechanic?.id, slot.bay?.id);
+      const clock = {
+        start: slot.startAt!.getTime(),
+        end: slot.endAt!.getTime(),
+      };
+      const working = this.workingFor(
+        ctx,
+        day,
+        slot.mechanic?.id,
+        slot.bay?.id,
+      );
       const covered = intersect([clock], working);
       const outside = outsideParts(clock, working);
       const conflicts: PlacementConflictCode[] = [];
       if (outside.length > 0 && !day.isClosed) conflicts.push('OUTSIDE_HOURS');
-      if (day.overbookedRanges.some((r) => covered.some((c) => c.start < r.end && r.start < c.end))) {
+      if (
+        day.overbookedRanges.some((r) =>
+          covered.some((c) => c.start < r.end && r.start < c.end),
+        )
+      ) {
         conflicts.push('CAPACITY_FULL');
       }
       return {
@@ -1066,25 +1300,51 @@ export class CapacityService {
         isPinned: slot.isPinned,
         start: slot.startAt!,
         end: slot.endAt!,
-        segments: (covered.length ? covered : [clock]).map((i) => ({ start: new Date(i.start), end: new Date(i.end) })),
+        segments: (covered.length ? covered : [clock]).map((i) => ({
+          start: new Date(i.start),
+          end: new Date(i.end),
+        })),
         durationMinutes: slot.durationMinutes,
         isExcluded: excludeSlotIds.includes(slot.id),
         requiresBay: slot.requiresBay,
-        appointment: slot.appointment ? { id: slot.appointment.id, title: slot.appointment.title, status: slot.appointment.status } : null,
-        workOrder: slot.workOrder ? { id: slot.workOrder.id, internalNumber: slot.workOrder.internalNumber } : null,
+        appointment: slot.appointment
+          ? {
+              id: slot.appointment.id,
+              title: slot.appointment.title,
+              status: slot.appointment.status,
+            }
+          : null,
+        workOrder: slot.workOrder
+          ? {
+              id: slot.workOrder.id,
+              internalNumber: slot.workOrder.internalNumber,
+            }
+          : null,
         vehicle: slot.vehicle,
         customerName: slot.customer.name,
-        mechanic: slot.mechanic ? { id: slot.mechanic.id, name: slot.mechanic.name } : null,
+        mechanic: slot.mechanic
+          ? { id: slot.mechanic.id, name: slot.mechanic.name }
+          : null,
         bay: slot.bay ? { id: slot.bay.id, name: slot.bay.name } : null,
         conflicts,
       };
     });
 
     // Huecos: tiempo con algún recurso libre (el mecánico pedido, si se planifica por mecánicos).
-    const laneFilter = query.mechanicId && this.usesMechanics(ctx) ? query.mechanicId : null;
+    const laneFilter =
+      query.mechanicId && this.usesMechanics(ctx) ? query.mechanicId : null;
     let free = freeIntervals(day.profile, laneFilter);
-    if (ctx.effectiveMode === AgendaMode.MIXED && query.requiresBay && day.bays && day.baysProfile) {
-      const anyBayFree = normalize(day.bays.lanes.flatMap((bay) => freeIntervals(day.baysProfile!, bay.id)));
+    if (
+      ctx.effectiveMode === AgendaMode.MIXED &&
+      query.requiresBay &&
+      day.bays &&
+      day.baysProfile
+    ) {
+      const anyBayFree = normalize(
+        day.bays.lanes.flatMap((bay) =>
+          freeIntervals(day.baysProfile!, bay.id),
+        ),
+      );
       free = intersect(free, anyBayFree);
     }
     if (isToday) {
@@ -1094,7 +1354,10 @@ export class CapacityService {
     } else if (isPast) {
       free = [];
     }
-    const durationMinutes = query.durationMinutes && query.durationMinutes >= 5 ? Math.round(query.durationMinutes) : null;
+    const durationMinutes =
+      query.durationMinutes && query.durationMinutes >= 5
+        ? Math.round(query.durationMinutes)
+        : null;
     const job = {
       durationMinutes: durationMinutes ?? 0,
       mechanicId: query.mechanicId ?? null,
@@ -1104,12 +1367,16 @@ export class CapacityService {
     const mechanicById = new Map(ctx.mechanics.map((m) => [m.id, m]));
     const bayById = new Map(ctx.bays.map((b) => [b.id, b]));
     const gaps = free.map((gap) => {
-      const steps = day.profile.filter((s) => s.start < gap.end && gap.start < s.end);
+      const steps = day.profile.filter(
+        (s) => s.start < gap.end && gap.start < s.end,
+      );
       const freeCounts = steps.map((s) => Math.max(0, s.free));
       const freeResources = day.primary.pooled
         ? []
         : day.lanes
-            .filter((lane) => containedIn(gap, freeIntervals(day.profile, lane.id)))
+            .filter((lane) =>
+              containedIn(gap, freeIntervals(day.profile, lane.id)),
+            )
             .map((lane) => ({ id: lane.id, name: lane.name }));
       let fit: {
         start: Date;
@@ -1133,9 +1400,13 @@ export class CapacityService {
             start: new Date(candidate.start),
             end: new Date(candidate.end),
             mechanicId: resources.mechanicId,
-            mechanicName: resources.mechanicId ? (mechanicById.get(resources.mechanicId)?.name ?? null) : null,
+            mechanicName: resources.mechanicId
+              ? (mechanicById.get(resources.mechanicId)?.name ?? null)
+              : null,
             bayId: resources.bayId,
-            bayName: resources.bayId ? (bayById.get(resources.bayId)?.name ?? null) : null,
+            bayName: resources.bayId
+              ? (bayById.get(resources.bayId)?.name ?? null)
+              : null,
             crossesBreak: candidate.crossesBreak,
           };
         }
@@ -1156,10 +1427,19 @@ export class CapacityService {
 
     const breaks: Interval[] = [];
     for (let i = 1; i < day.shopSpans.length; i++) {
-      breaks.push({ start: day.shopSpans[i - 1].end, end: day.shopSpans[i].start });
+      breaks.push({
+        start: day.shopSpans[i - 1].end,
+        end: day.shopSpans[i].start,
+      });
     }
-    const longestLaneMs = Math.max(0, ...day.lanes.map((lane) => totalMs(lane.working)));
-    const toRange = (i: Interval) => ({ start: new Date(i.start), end: new Date(i.end) });
+    const longestLaneMs = Math.max(
+      0,
+      ...day.lanes.map((lane) => totalMs(lane.working)),
+    );
+    const toRange = (i: Interval) => ({
+      start: new Date(i.start),
+      end: new Date(i.end),
+    });
 
     return {
       date,
@@ -1178,23 +1458,39 @@ export class CapacityService {
       },
       closures: absenceRows
         .filter((e) => e.eventType === AgendaEventType.CLOSURE)
-        .map((e) => ({ id: e.id, title: e.title, start: e.startAt, end: e.endAt })),
+        .map((e) => ({
+          id: e.id,
+          title: e.title,
+          start: e.startAt,
+          end: e.endAt,
+        })),
       absences: absenceRows
         .filter((e) => e.eventType !== AgendaEventType.CLOSURE)
-        .map((e) => ({ id: e.id, title: e.title, start: e.startAt, end: e.endAt, mechanicId: e.userId, bayId: e.bayId })),
+        .map((e) => ({
+          id: e.id,
+          title: e.title,
+          start: e.startAt,
+          end: e.endAt,
+          mechanicId: e.userId,
+          bayId: e.bayId,
+        })),
       resources: summary.lanes.map((lane) => ({
         id: lane.id,
         kind: lane.kind,
         name: lane.name,
         color: lane.color,
         working: lane.working,
-        free: day.primary.pooled ? [] : freeIntervals(day.profile, lane.id).map(toRange),
+        free: day.primary.pooled
+          ? []
+          : freeIntervals(day.profile, lane.id).map(toRange),
         availableMinutes: lane.availableMinutes,
         bookedMinutes: lane.bookedMinutes,
       })),
       items,
       /** Visitas de este día sin hora (no ocupan hueco ni carril). */
-      dayOnlyItems: dayOnlyRows.filter((row) => row.scheduledDate).map(toWorkSlotView),
+      dayOnlyItems: dayOnlyRows
+        .filter((row) => row.scheduledDate)
+        .map(toWorkSlotView),
       gaps,
       load: {
         availableMinutes: summary.availableMinutes,
@@ -1210,13 +1506,20 @@ export class CapacityService {
         loadPercent: summary.loadPercent,
       },
       overbooked: summary.overbooked,
-      overbookedRanges: day.overbookedRanges.map((r) => ({ ...toRange(r), demand: r.demand, capacity: r.capacity })),
+      overbookedRanges: day.overbookedRanges.map((r) => ({
+        ...toRange(r),
+        demand: r.demand,
+        capacity: r.capacity,
+      })),
       request: {
         durationMinutes,
         requiresBay: job.requiresBay,
         mechanicId: job.mechanicId,
         reason:
-          durationMinutes && !day.isClosed && longestLaneMs > 0 && durationMinutes * MINUTE > longestLaneMs
+          durationMinutes &&
+          !day.isClosed &&
+          longestLaneMs > 0 &&
+          durationMinutes * MINUTE > longestLaneMs
             ? ('LONGER_THAN_DAY' as const)
             : null,
         maxDailyMinutes: msToMinutes(longestLaneMs),
@@ -1236,15 +1539,22 @@ export class CapacityService {
     if (items.length === 0) return { items: [] };
     const timeZone = await this.getTimeZone(tenantId, options.db);
     const guessEnd = (item: PlacementCheckItem) =>
-      item.endAt?.getTime() ?? item.startAt.getTime() + Math.max(5, item.durationMinutes ?? 60) * 3 * MINUTE;
-    const firstDate = utcToZoned(new Date(Math.min(...items.map((i) => i.startAt.getTime()))), timeZone).date;
+      item.endAt?.getTime() ??
+      item.startAt.getTime() +
+        Math.max(5, item.durationMinutes ?? 60) * 3 * MINUTE;
+    const firstDate = utcToZoned(
+      new Date(Math.min(...items.map((i) => i.startAt.getTime()))),
+      timeZone,
+    ).date;
     const lastDate = addDaysToDateOnly(
       utcToZoned(new Date(Math.max(...items.map(guessEnd))), timeZone).date,
       1,
     );
     const exclude = [
       ...(options.excludeSlotIds ?? []),
-      ...items.map((item) => item.slotId).filter((id): id is string => Boolean(id)),
+      ...items
+        .map((item) => item.slotId)
+        .filter((id): id is string => Boolean(id)),
     ];
     const ctx = await this.loadContext(
       tenantId,
@@ -1252,7 +1562,8 @@ export class CapacityService {
       utcRangeForLocalDate(lastDate, timeZone).end,
       { excludeSlotIds: exclude, db: options.db },
     );
-    const hhmm = (ms: number) => minutesToHhmm(utcToZoned(new Date(ms), timeZone).minutes);
+    const hhmm = (ms: number) =>
+      minutesToHhmm(utcToZoned(new Date(ms), timeZone).minutes);
     const span = (i: Interval) => `${hhmm(i.start)}–${hhmm(i.end)}`;
     const mechanicName = new Map(ctx.mechanics.map((m) => [m.id, m.name]));
     const bayName = new Map(ctx.bays.map((b) => [b.id, b.name]));
@@ -1261,7 +1572,13 @@ export class CapacityService {
       const start = item.startAt.getTime();
       const end =
         item.endAt?.getTime() ??
-        this.endInContext(ctx, start, Math.max(5, item.durationMinutes ?? 60), item.mechanicId, item.bayId);
+        this.endInContext(
+          ctx,
+          start,
+          Math.max(5, item.durationMinutes ?? 60),
+          item.mechanicId,
+          item.bayId,
+        );
       const slot: ContextSlot = {
         id: item.slotId ?? `pending:${item.key}`,
         start,
@@ -1279,18 +1596,35 @@ export class CapacityService {
 
     const results = resolved.map(({ item, slot }, index) => {
       const others = resolved.filter((_, j) => j !== index).map((r) => r.slot);
-      const baseCtx: CapacityContext = { ...ctx, slots: [...ctx.slots, ...others] };
-      const withCtx: CapacityContext = { ...baseCtx, slots: [...baseCtx.slots, slot] };
+      const baseCtx: CapacityContext = {
+        ...ctx,
+        slots: [...ctx.slots, ...others],
+      };
+      const withCtx: CapacityContext = {
+        ...baseCtx,
+        slots: [...baseCtx.slots, slot],
+      };
       const date = utcToZoned(new Date(slot.start), timeZone).date;
       const day = this.buildDay(baseCtx, date);
       const dayWith = this.buildDay(withCtx, date);
       const clock = { start: slot.start, end: slot.end };
-      const working = this.workingFor(baseCtx, day, slot.mechanicId, slot.bayId);
+      const working = this.workingFor(
+        baseCtx,
+        day,
+        slot.mechanicId,
+        slot.bayId,
+      );
       const conflicts: PlacementConflict[] = [];
-      const range = (i: Interval) => ({ start: new Date(i.start), end: new Date(i.end) });
+      const range = (i: Interval) => ({
+        start: new Date(i.start),
+        end: new Date(i.end),
+      });
 
       if (day.shopWorking.length === 0) {
-        conflicts.push({ code: 'SHOP_CLOSED', message: 'El taller está cerrado ese día.' });
+        conflicts.push({
+          code: 'SHOP_CLOSED',
+          message: 'El taller está cerrado ese día.',
+        });
       } else {
         const outside = outsideParts(clock, working);
         if (outside.length > 0) {
@@ -1311,7 +1645,10 @@ export class CapacityService {
         }
       }
       if (utcToZoned(new Date(slot.end - 1), timeZone).date !== date) {
-        conflicts.push({ code: 'SPANS_DAYS', message: 'Termina al día siguiente: divídelo en varias visitas.' });
+        conflicts.push({
+          code: 'SPANS_DAYS',
+          message: 'Termina al día siguiente: divídelo en varias visitas.',
+        });
       }
       if (slot.mechanicId) {
         const absence = baseCtx.events.find(
@@ -1328,7 +1665,11 @@ export class CapacityService {
             range: range({ start: absence.start, end: absence.end }),
           });
         }
-        const busy = baseCtx.slots.filter((s) => s.mechanicId === slot.mechanicId && overlaps(clock, [{ start: s.start, end: s.end }]));
+        const busy = baseCtx.slots.filter(
+          (s) =>
+            s.mechanicId === slot.mechanicId &&
+            overlaps(clock, [{ start: s.start, end: s.end }]),
+        );
         if (busy.length > 0) {
           conflicts.push({
             code: 'MECHANIC_BUSY',
@@ -1340,7 +1681,11 @@ export class CapacityService {
         }
       }
       if (slot.bayId) {
-        const busy = baseCtx.slots.filter((s) => s.bayId === slot.bayId && overlaps(clock, [{ start: s.start, end: s.end }]));
+        const busy = baseCtx.slots.filter(
+          (s) =>
+            s.bayId === slot.bayId &&
+            overlaps(clock, [{ start: s.start, end: s.end }]),
+        );
         if (busy.length > 0) {
           conflicts.push({
             code: 'BAY_BUSY',
@@ -1358,9 +1703,13 @@ export class CapacityService {
           .filter((r) => demand.some((d) => d.start < r.end && r.start < d.end))
           .map((r) => ({ start: r.start, end: r.end })),
       );
-      const alreadyBusy = conflicts.some((c) => c.code === 'MECHANIC_BUSY' || c.code === 'BAY_BUSY');
+      const alreadyBusy = conflicts.some(
+        (c) => c.code === 'MECHANIC_BUSY' || c.code === 'BAY_BUSY',
+      );
       if (full.length > 0 && !alreadyBusy) {
-        const overlapping = baseCtx.slots.filter((s) => overlaps(clock, [{ start: s.start, end: s.end }]));
+        const overlapping = baseCtx.slots.filter((s) =>
+          overlaps(clock, [{ start: s.start, end: s.end }]),
+        );
         conflicts.push({
           code: 'CAPACITY_FULL',
           message: overlapping.length
@@ -1377,9 +1726,14 @@ export class CapacityService {
         slot.requiresBay &&
         !slot.bayId &&
         dayWith.baysProfile &&
-        overbookedRanges(dayWith.baysProfile).some((r) => demand.some((d) => d.start < r.end && r.start < d.end))
+        overbookedRanges(dayWith.baysProfile).some((r) =>
+          demand.some((d) => d.start < r.end && r.start < d.end),
+        )
       ) {
-        conflicts.push({ code: 'NO_BAY_FREE', message: 'No queda ningún elevador libre a esa hora.' });
+        conflicts.push({
+          code: 'NO_BAY_FREE',
+          message: 'No queda ningún elevador libre a esa hora.',
+        });
       }
 
       return {
@@ -1492,7 +1846,13 @@ export class CapacityService {
    */
   async segmentsFor(
     tenantId: string,
-    items: Array<{ id: string; startAt: Date | null; endAt: Date | null; mechanicId: string | null; bayId: string | null }>,
+    items: Array<{
+      id: string;
+      startAt: Date | null;
+      endAt: Date | null;
+      mechanicId: string | null;
+      bayId: string | null;
+    }>,
     from: string,
     to: string,
   ) {
@@ -1509,10 +1869,24 @@ export class CapacityService {
     for (const item of dated) {
       const date = utcToZoned(item.startAt!, timeZone).date;
       if (!days.has(date)) days.set(date, this.buildDay(ctx, date));
-      const working = this.workingFor(ctx, days.get(date)!, item.mechanicId, item.bayId);
-      const covered = intersect([{ start: item.startAt!.getTime(), end: item.endAt!.getTime() }], working);
+      const working = this.workingFor(
+        ctx,
+        days.get(date)!,
+        item.mechanicId,
+        item.bayId,
+      );
+      const covered = intersect(
+        [{ start: item.startAt!.getTime(), end: item.endAt!.getTime() }],
+        working,
+      );
       if (covered.length > 1) {
-        out.set(item.id, covered.map((i) => ({ start: new Date(i.start), end: new Date(i.end) })));
+        out.set(
+          item.id,
+          covered.map((i) => ({
+            start: new Date(i.start),
+            end: new Date(i.end),
+          })),
+        );
       }
     }
     return out;
@@ -1528,13 +1902,15 @@ export class CapacityService {
       parallelCapacity: ctx.parallelCapacity,
       breakPolicy: ctx.breakPolicy,
       shopSchedule: ctx.shopSchedule,
-      mechanics: ctx.mechanics.map(({ id, name, color, productivity, schedule }) => ({
-        id,
-        name,
-        color,
-        productivityPercent: Math.round(productivity * 100),
-        schedule,
-      })),
+      mechanics: ctx.mechanics.map(
+        ({ id, name, color, productivity, schedule }) => ({
+          id,
+          name,
+          color,
+          productivityPercent: Math.round(productivity * 100),
+          schedule,
+        }),
+      ),
       bays: ctx.bays,
     };
   }

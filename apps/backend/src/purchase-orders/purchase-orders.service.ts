@@ -26,12 +26,27 @@ export class PurchaseOrdersService {
       include: {
         supplier: true,
         workOrder: { select: { id: true, status: true } },
-        vehicle: { select: { id: true, plate: true, brand: true, model: true } },
+        vehicle: {
+          select: { id: true, plate: true, brand: true, model: true },
+        },
         lines: {
           include: {
-            material: { select: { id: true, sku: true, name: true, brand: true, unit: true } },
+            material: {
+              select: {
+                id: true,
+                sku: true,
+                name: true,
+                brand: true,
+                unit: true,
+              },
+            },
             purchaseRequestLine: {
-              select: { id: true, purchaseRequestId: true, description: true, status: true },
+              select: {
+                id: true,
+                purchaseRequestId: true,
+                description: true,
+                status: true,
+              },
             },
           },
           orderBy: { createdAt: 'asc' },
@@ -85,7 +100,9 @@ export class PurchaseOrdersService {
 
   async create(tenantId: string, dto: CreatePurchaseOrderDto) {
     if (dto.confirm && !dto.supplierId) {
-      throw new BadRequestException('supplierId is required to confirm a purchase order');
+      throw new BadRequestException(
+        'supplierId is required to confirm a purchase order',
+      );
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -101,9 +118,7 @@ export class PurchaseOrdersService {
       const internalNumber =
         dto.internalNumber?.trim() ||
         (await this.sequence.next(tx, tenantId, DocumentType.PURCHASE_ORDER));
-      const status = dto.confirm
-        ? 'CONFIRMED'
-        : dto.status ?? 'DRAFT';
+      const status = dto.confirm ? 'CONFIRMED' : (dto.status ?? 'DRAFT');
 
       const purchaseOrder = await tx.purchaseOrder.create({
         data: TenantPrisma.createData(tenantId, {
@@ -129,15 +144,18 @@ export class PurchaseOrdersService {
           const poLine = await tx.purchaseOrderLine.create({
             data: TenantPrisma.createData(tenantId, {
               purchaseOrderId: purchaseOrder.id,
-              workOrderId: line.workOrderId?.trim() || dto.workOrderId?.trim() || null,
-              vehicleId: line.vehicleId?.trim() || dto.vehicleId?.trim() || null,
+              workOrderId:
+                line.workOrderId?.trim() || dto.workOrderId?.trim() || null,
+              vehicleId:
+                line.vehicleId?.trim() || dto.vehicleId?.trim() || null,
               materialId: line.materialId?.trim() || null,
               purchaseRequestLineId: line.purchaseRequestLineId?.trim() || null,
               quantity,
               unitCost: toDecimal(line.unitCost),
               supplierDiscountPercent: toDecimal(line.supplierDiscountPercent),
               supplierTaxPercent: toDecimal(line.supplierTaxPercent),
-              supplierReferenceSnapshot: line.supplierReferenceSnapshot?.trim() || null,
+              supplierReferenceSnapshot:
+                line.supplierReferenceSnapshot?.trim() || null,
               oemReferenceSnapshot: line.oemReferenceSnapshot?.trim() || null,
               estimatedReferenceSnapshot:
                 line.estimatedReferenceSnapshot?.trim() || null,
@@ -176,20 +194,26 @@ export class PurchaseOrdersService {
       await this.ensureOptionalLinks(
         tx,
         tenantId,
-        dto.supplierId === undefined ? current.supplierId || undefined : dto.supplierId || undefined,
-        dto.workOrderId === undefined ? current.workOrderId || undefined : dto.workOrderId || undefined,
-        dto.vehicleId === undefined ? current.vehicleId || undefined : dto.vehicleId || undefined,
+        dto.supplierId === undefined
+          ? current.supplierId || undefined
+          : dto.supplierId || undefined,
+        dto.workOrderId === undefined
+          ? current.workOrderId || undefined
+          : dto.workOrderId || undefined,
+        dto.vehicleId === undefined
+          ? current.vehicleId || undefined
+          : dto.vehicleId || undefined,
       );
 
-      const shouldConfirm =
-        dto.confirm === true ||
-        dto.status === 'CONFIRMED';
+      const shouldConfirm = dto.confirm === true || dto.status === 'CONFIRMED';
       const nextSupplierId =
         dto.supplierId !== undefined
           ? dto.supplierId?.trim() || null
           : current.supplierId;
       if (shouldConfirm && !nextSupplierId) {
-        throw new BadRequestException('supplierId is required to confirm a purchase order');
+        throw new BadRequestException(
+          'supplierId is required to confirm a purchase order',
+        );
       }
 
       await tx.purchaseOrder.update({
@@ -207,11 +231,18 @@ export class PurchaseOrdersService {
           ...(dto.supplierOrderNumber !== undefined
             ? { supplierOrderNumber: dto.supplierOrderNumber?.trim() || null }
             : {}),
-          ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
-          ...(dto.orderedAt !== undefined ? { orderedAt: new Date(dto.orderedAt) } : {}),
+          ...(dto.notes !== undefined
+            ? { notes: dto.notes?.trim() || null }
+            : {}),
+          ...(dto.orderedAt !== undefined
+            ? { orderedAt: new Date(dto.orderedAt) }
+            : {}),
           ...(dto.status !== undefined ? { status: dto.status } : {}),
           ...(shouldConfirm
-            ? { status: 'CONFIRMED' as const, confirmedAt: current.confirmedAt ?? new Date() }
+            ? {
+                status: 'CONFIRMED' as const,
+                confirmedAt: current.confirmedAt ?? new Date(),
+              }
             : {}),
         },
       });
@@ -261,15 +292,22 @@ export class PurchaseOrdersService {
           const poLine = await tx.purchaseOrderLine.create({
             data: TenantPrisma.createData(tenantId, {
               purchaseOrderId: id,
-              workOrderId: line.workOrderId?.trim() || dto.workOrderId?.trim() || current.workOrderId,
-              vehicleId: line.vehicleId?.trim() || dto.vehicleId?.trim() || current.vehicleId,
+              workOrderId:
+                line.workOrderId?.trim() ||
+                dto.workOrderId?.trim() ||
+                current.workOrderId,
+              vehicleId:
+                line.vehicleId?.trim() ||
+                dto.vehicleId?.trim() ||
+                current.vehicleId,
               materialId: line.materialId?.trim() || null,
               purchaseRequestLineId: line.purchaseRequestLineId?.trim() || null,
               quantity,
               unitCost: toDecimal(line.unitCost),
               supplierDiscountPercent: toDecimal(line.supplierDiscountPercent),
               supplierTaxPercent: toDecimal(line.supplierTaxPercent),
-              supplierReferenceSnapshot: line.supplierReferenceSnapshot?.trim() || null,
+              supplierReferenceSnapshot:
+                line.supplierReferenceSnapshot?.trim() || null,
               oemReferenceSnapshot: line.oemReferenceSnapshot?.trim() || null,
               estimatedReferenceSnapshot:
                 line.estimatedReferenceSnapshot?.trim() || null,
@@ -303,7 +341,9 @@ export class PurchaseOrdersService {
       });
       if (!order) throw new NotFoundException('Purchase order not found');
       if (!order.supplierId) {
-        throw new BadRequestException('supplierId is required to confirm a purchase order');
+        throw new BadRequestException(
+          'supplierId is required to confirm a purchase order',
+        );
       }
 
       await tx.purchaseOrder.update({
@@ -335,12 +375,12 @@ export class PurchaseOrdersService {
       });
       if (!order) throw new NotFoundException('Purchase order not found');
       if (order.status !== 'DRAFT') {
-        throw new BadRequestException('Solo se pueden eliminar pedidos en borrador');
+        throw new BadRequestException(
+          'Solo se pueden eliminar pedidos en borrador',
+        );
       }
       if (order.goodsReceipts.length > 0) {
-        throw new BadRequestException(
-          'El pedido tiene albaranes vinculados',
-        );
+        throw new BadRequestException('El pedido tiene albaranes vinculados');
       }
       for (const line of order.lines) {
         if (line.receivedQuantity.greaterThan(new Prisma.Decimal(0))) {
@@ -362,7 +402,9 @@ export class PurchaseOrdersService {
       for (const line of order.lines) {
         if (!line.purchaseRequestLineId) continue;
         const requestLine = await tx.purchaseRequestLine.findFirst({
-          where: TenantPrisma.where(tenantId, { id: line.purchaseRequestLineId }),
+          where: TenantPrisma.where(tenantId, {
+            id: line.purchaseRequestLineId,
+          }),
           select: { id: true, purchaseRequestId: true },
         });
         if (!requestLine) continue;

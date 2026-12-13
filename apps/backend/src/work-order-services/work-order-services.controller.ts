@@ -30,11 +30,16 @@ import { WorkOrderServicesService } from './work-order-services.service';
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 @Roles('ADMIN')
 export class WorkOrderServicesController {
-  constructor(private readonly workOrderServicesService: WorkOrderServicesService) {}
+  constructor(
+    private readonly workOrderServicesService: WorkOrderServicesService,
+  ) {}
 
   @Get()
   @Roles('ADMIN', 'MECHANIC', 'RECEPTIONIST', 'ADMINISTRATION')
-  listServices(@TenantId() tenantId: string, @Param('workOrderId') workOrderId: string) {
+  listServices(
+    @TenantId() tenantId: string,
+    @Param('workOrderId') workOrderId: string,
+  ) {
     return this.workOrderServicesService.listServices(tenantId, workOrderId);
   }
 
@@ -45,7 +50,11 @@ export class WorkOrderServicesController {
     @Body(createValidationPipe())
     dto: CreateWorkOrderServiceDto,
   ) {
-    return this.workOrderServicesService.createService(tenantId, workOrderId, dto);
+    return this.workOrderServicesService.createService(
+      tenantId,
+      workOrderId,
+      dto,
+    );
   }
 
   @Post('from-template')
@@ -84,7 +93,12 @@ export class WorkOrderServicesController {
     @Body(createValidationPipe())
     dto: UpdateWorkOrderServiceDto,
   ) {
-    return this.workOrderServicesService.updateService(tenantId, workOrderId, serviceId, dto);
+    return this.workOrderServicesService.updateService(
+      tenantId,
+      workOrderId,
+      serviceId,
+      dto,
+    );
   }
 
   @Delete(':serviceId')
@@ -126,7 +140,11 @@ export class WorkOrderServicesController {
     @Param('workOrderId') workOrderId: string,
     @Param('serviceId') serviceId: string,
   ) {
-    return this.workOrderServicesService.listLabors(tenantId, workOrderId, serviceId);
+    return this.workOrderServicesService.listLabors(
+      tenantId,
+      workOrderId,
+      serviceId,
+    );
   }
 
   @Post(':serviceId/labors')
@@ -137,7 +155,12 @@ export class WorkOrderServicesController {
     @Body(createValidationPipe())
     dto: CreateWorkOrderServiceLaborDto,
   ) {
-    return this.workOrderServicesService.createLabor(tenantId, workOrderId, serviceId, dto);
+    return this.workOrderServicesService.createLabor(
+      tenantId,
+      workOrderId,
+      serviceId,
+      dto,
+    );
   }
 
   @Patch(':serviceId/labors/reorder')

@@ -450,7 +450,9 @@ describe('applier CREATE_WORK_ORDER', () => {
     });
     expect(dto.vehicleId).toBeUndefined();
     expect(dto.customerId).toBeUndefined();
-    expect(dto.notes).toBe('Creada por voz: matrícula y contacto por confirmar.');
+    expect(dto.notes).toBe(
+      'Creada por voz: matrícula y contacto por confirmar.',
+    );
     expect(result).toEqual({ workOrderId: 'wo-new' });
     expect(db.wheres).toEqual([]); // sin ids del cliente que verificar: no consulta nada
   });

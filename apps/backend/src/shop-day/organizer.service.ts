@@ -34,7 +34,11 @@ import {
   wholeAppointmentJob,
   wholeWorkOrderJob,
 } from '../work-slots/owner-jobs';
-import { toWorkSlotView, WORK_SLOT_INCLUDE, WorkSlotView } from '../work-slots/work-slot-view';
+import {
+  toWorkSlotView,
+  WORK_SLOT_INCLUDE,
+  WorkSlotView,
+} from '../work-slots/work-slot-view';
 import { urgencyScore } from './shop-day.service';
 
 const OPEN_VISIT_STATUSES: WorkSlotStatus[] = [
@@ -140,7 +144,11 @@ export class ShopDayOrganizerService {
         orderBy: [{ position: 'asc' as const }, { createdAt: 'asc' as const }],
         select: SERVICE_JOB_SELECT,
       },
-      timeEntries: { where: { finishedAt: null }, take: 1, select: { id: true } },
+      timeEntries: {
+        where: { finishedAt: null },
+        take: 1,
+        select: { id: true },
+      },
     };
 
     const [onSiteOrders, offSiteOrders, appointments] = await Promise.all([
@@ -165,7 +173,15 @@ export class ShopDayOrganizerService {
                 { workSlots: { some: { status: WorkSlotStatus.UNSCHEDULED } } },
                 {
                   workSlots: {
-                    some: { status: { in: [WorkSlotStatus.PLANNED, WorkSlotStatus.IN_PROGRESS] }, endAt: { lte: dayStart } },
+                    some: {
+                      status: {
+                        in: [
+                          WorkSlotStatus.PLANNED,
+                          WorkSlotStatus.IN_PROGRESS,
+                        ],
+                      },
+                      endAt: { lte: dayStart },
+                    },
                   },
                 },
                 // Visita de solo día de un día pasado: no se hizo.
@@ -189,7 +205,9 @@ export class ShopDayOrganizerService {
       this.prisma.appointment.findMany({
         where: TenantPrisma.where(tenantId, {
           workOrderId: null,
-          status: { in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED] },
+          status: {
+            in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED],
+          },
         }),
         select: {
           id: true,
@@ -202,19 +220,27 @@ export class ShopDayOrganizerService {
           customerContactName: true,
           customer: { select: { name: true } },
           vehicle: { select: { plate: true, brand: true, model: true } },
-          jobs: { orderBy: [{ position: 'asc' }, { createdAt: 'asc' }], select: APPOINTMENT_JOB_SELECT },
+          jobs: {
+            orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+            select: APPOINTMENT_JOB_SELECT,
+          },
         },
       }),
     ]);
 
-    const orderIds = [...onSiteOrders, ...offSiteOrders].map((order) => order.id);
+    const orderIds = [...onSiteOrders, ...offSiteOrders].map(
+      (order) => order.id,
+    );
     const appointmentIds = appointments.map((appointment) => appointment.id);
     const slotRows =
       orderIds.length || appointmentIds.length
         ? await this.prisma.workSlot.findMany({
             where: TenantPrisma.where(tenantId, {
               status: { not: WorkSlotStatus.CANCELLED },
-              OR: [{ workOrderId: { in: orderIds } }, { appointmentId: { in: appointmentIds }, workOrderId: null }],
+              OR: [
+                { workOrderId: { in: orderIds } },
+                { appointmentId: { in: appointmentIds }, workOrderId: null },
+              ],
             }),
             include: WORK_SLOT_INCLUDE,
             orderBy: [{ startAt: 'asc' }, { createdAt: 'asc' }],
@@ -222,13 +248,20 @@ export class ShopDayOrganizerService {
         : [];
     const visitsByOwner = new Map<string, WorkSlotView[]>();
     for (const row of slotRows) {
-      const key = row.workOrderId ? `WORK_ORDER:${row.workOrderId}` : `APPOINTMENT:${row.appointmentId}`;
-      visitsByOwner.set(key, [...(visitsByOwner.get(key) ?? []), toWorkSlotView(row)]);
+      const key = row.workOrderId
+        ? `WORK_ORDER:${row.workOrderId}`
+        : `APPOINTMENT:${row.appointmentId}`;
+      visitsByOwner.set(key, [
+        ...(visitsByOwner.get(key) ?? []),
+        toWorkSlotView(row),
+      ]);
     }
 
     const orderCard = (order: (typeof onSiteOrders)[number]): OrganizerCard => {
       const owner: JobOwner = { kind: 'WORK_ORDER', id: order.id };
-      const jobs = order.workOrderServices.length ? order.workOrderServices.map(serviceAsJob) : [wholeWorkOrderJob(order)];
+      const jobs = order.workOrderServices.length
+        ? order.workOrderServices.map(serviceAsJob)
+        : [wholeWorkOrderJob(order)];
       const blocked = BLOCKED_WORK_ORDER_STATUSES.includes(order.status);
       const isOnSite = Boolean(order.checkedInAt) && !order.checkedOutAt;
       return this.buildCard({
@@ -248,18 +281,32 @@ export class ShopDayOrganizerService {
           promisedAt: order.promisedAt,
           plate: order.vehicle?.plate ?? order.vehiclePlateText ?? null,
           vehicleLabel: order.vehicle
-            ? [order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ') || null
-            : temporaryVehicleLabel(order.vehicleBrandText, order.vehicleModelText),
-          customerName: order.customer?.name ?? order.customerContactName ?? null,
+            ? [order.vehicle.brand, order.vehicle.model]
+                .filter(Boolean)
+                .join(' ') || null
+            : temporaryVehicleLabel(
+                order.vehicleBrandText,
+                order.vehicleModelText,
+              ),
+          customerName:
+            order.customer?.name ?? order.customerContactName ?? null,
           isOnSite,
           blockedStatus: blocked ? order.status : null,
           hasDetailedJobs: order.workOrderServices.length > 0,
-          urgencyScore: urgencyScore(order.priority, order.promisedAt, order.status, order.timeEntries.length > 0, now),
+          urgencyScore: urgencyScore(
+            order.priority,
+            order.promisedAt,
+            order.status,
+            order.timeEntries.length > 0,
+            now,
+          ),
         },
       });
     };
 
-    const onSite = onSiteOrders.map(orderCard).sort((a, b) => b.urgencyScore - a.urgencyScore);
+    const onSite = onSiteOrders
+      .map(orderCard)
+      .sort((a, b) => b.urgencyScore - a.urgencyScore);
 
     const offSite = offSiteOrders
       .map(orderCard)
@@ -277,7 +324,9 @@ export class ShopDayOrganizerService {
     const appointmentCards = appointments
       .map((appointment) => {
         const owner: JobOwner = { kind: 'APPOINTMENT', id: appointment.id };
-        const jobs = appointment.jobs.length ? appointment.jobs.map(appointmentJobAsJob) : [wholeAppointmentJob(appointment)];
+        const jobs = appointment.jobs.length
+          ? appointment.jobs.map(appointmentJobAsJob)
+          : [wholeAppointmentJob(appointment)];
         const card = this.buildCard({
           owner,
           jobs,
@@ -293,11 +342,22 @@ export class ShopDayOrganizerService {
             appointmentStatus: appointment.status,
             priority: null,
             promisedAt: null,
-            plate: appointment.vehicle?.plate ?? appointment.vehiclePlateText ?? null,
+            plate:
+              appointment.vehicle?.plate ??
+              appointment.vehiclePlateText ??
+              null,
             vehicleLabel: appointment.vehicle
-              ? [appointment.vehicle.brand, appointment.vehicle.model].filter(Boolean).join(' ') || null
-              : temporaryVehicleLabel(appointment.vehicleBrandText, appointment.vehicleModelText),
-            customerName: appointment.customer?.name ?? appointment.customerContactName ?? null,
+              ? [appointment.vehicle.brand, appointment.vehicle.model]
+                  .filter(Boolean)
+                  .join(' ') || null
+              : temporaryVehicleLabel(
+                  appointment.vehicleBrandText,
+                  appointment.vehicleModelText,
+                ),
+            customerName:
+              appointment.customer?.name ??
+              appointment.customerContactName ??
+              null,
             isOnSite: false,
             blockedStatus: null,
             hasDetailedJobs: appointment.jobs.length > 0,
@@ -316,10 +376,15 @@ export class ShopDayOrganizerService {
           createdAt: appointment.createdAt,
         };
       })
-      .filter(({ card }) => card.jobs.some((job) => ['UNPLANNED', 'UNSCHEDULED', 'WAITING', 'MISSED'].includes(job.state)))
+      .filter(({ card }) =>
+        card.jobs.some((job) =>
+          ['UNPLANNED', 'UNSCHEDULED', 'WAITING', 'MISSED'].includes(job.state),
+        ),
+      )
       .sort(
         (a, b) =>
-          (a.card.missedAt?.getTime() ?? Infinity) - (b.card.missedAt?.getTime() ?? Infinity) ||
+          (a.card.missedAt?.getTime() ?? Infinity) -
+            (b.card.missedAt?.getTime() ?? Infinity) ||
           a.createdAt.getTime() - b.createdAt.getTime(),
       )
       .map(({ card }) => card);
@@ -350,7 +415,10 @@ export class ShopDayOrganizerService {
     today: string;
     fallbackLabel: string;
     blocked: boolean;
-    base: Omit<OrganizerCard, 'key' | 'owner' | 'jobs' | 'whole' | 'allPlanned' | 'missedAt'>;
+    base: Omit<
+      OrganizerCard,
+      'key' | 'owner' | 'jobs' | 'whole' | 'allPlanned' | 'missedAt'
+    >;
   }): OrganizerCard {
     const covered = coverJobs(jobs, visits, dayStart, {
       doneVisitCoversLaterJobs: owner.kind === 'APPOINTMENT',
@@ -372,12 +440,16 @@ export class ShopDayOrganizerService {
     // Visitas abiertas que no cubren ningún trabajo: si no, no saldrían en ningún sitio.
     const shown = new Set(covered.map((job) => job.visit?.id).filter(Boolean));
     const visitLines: OrganizerJob[] = visits
-      .filter((visit) => OPEN_VISIT_STATUSES.includes(visit.status) && !shown.has(visit.id))
+      .filter(
+        (visit) =>
+          OPEN_VISIT_STATUSES.includes(visit.status) && !shown.has(visit.id),
+      )
       .map((visit) => {
         const state = visitState(visit, dayStart, today);
         const movable =
           !blocked &&
-          (visit.status === WorkSlotStatus.PLANNED || visit.status === WorkSlotStatus.UNSCHEDULED) &&
+          (visit.status === WorkSlotStatus.PLANNED ||
+            visit.status === WorkSlotStatus.UNSCHEDULED) &&
           (state === 'UNSCHEDULED' || state === 'MISSED');
         return {
           kind: 'VISIT' as const,
@@ -388,7 +460,13 @@ export class ShopDayOrganizerService {
           remainingMinutes: visit.durationMinutes,
           visit,
           viaGeneral: false,
-          action: movable ? { kind: 'MOVE' as const, slotId: visit.id, durationMinutes: visit.durationMinutes } : null,
+          action: movable
+            ? {
+                kind: 'MOVE' as const,
+                slotId: visit.id,
+                durationMinutes: visit.durationMinutes,
+              }
+            : null,
         };
       });
     const lines = [...jobLines, ...visitLines];
@@ -399,7 +477,10 @@ export class ShopDayOrganizerService {
       missedAt: null,
       jobs: lines,
       whole: actionFor(covered),
-      allPlanned: !lines.some((line) => DRAGGABLE_JOB_STATES.includes(line.state) || line.state === 'WAITING'),
+      allPlanned: !lines.some(
+        (line) =>
+          DRAGGABLE_JOB_STATES.includes(line.state) || line.state === 'WAITING',
+      ),
     };
   }
 }

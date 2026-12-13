@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { ConnectIcloudDto } from './dto/connect-icloud.dto';
@@ -109,7 +113,11 @@ export class CalendarIntegrationsService {
     return this.publicIntegration(integration);
   }
 
-  async updateCalendar(tenantId: string, calendarId: string, dto: UpdateIntegrationCalendarDto) {
+  async updateCalendar(
+    tenantId: string,
+    calendarId: string,
+    dto: UpdateIntegrationCalendarDto,
+  ) {
     const existing = await this.prisma.calendarIntegrationCalendar.findFirst({
       where: TenantPrisma.where(tenantId, { id: calendarId }),
     });
@@ -119,7 +127,7 @@ export class CalendarIntegrationsService {
       where: { id: existing.id },
       data: {
         isEnabled: dto.isEnabled,
-        color: dto.color !== undefined ? (dto.color?.trim() || null) : undefined,
+        color: dto.color !== undefined ? dto.color?.trim() || null : undefined,
       },
     });
   }
@@ -152,16 +160,24 @@ export class CalendarIntegrationsService {
         const source = appointment.sourceCalendarEvent;
         const importKey =
           appointment.importKey ??
-          (source?.remoteUid ? `${source.remoteUid}@${source.startAt.toISOString()}` : null);
+          (source?.remoteUid
+            ? `${source.remoteUid}@${source.startAt.toISOString()}`
+            : null);
         const taken = importKey
           ? await tx.appointment.findFirst({
-              where: TenantPrisma.where(tenantId, { importKey, id: { not: appointment.id } }),
+              where: TenantPrisma.where(tenantId, {
+                importKey,
+                id: { not: appointment.id },
+              }),
               select: { id: true },
             })
           : null;
         await tx.appointment.update({
           where: { id: appointment.id },
-          data: { sourceCalendarEventId: null, importKey: taken ? appointment.importKey : importKey },
+          data: {
+            sourceCalendarEventId: null,
+            importKey: taken ? appointment.importKey : importKey,
+          },
         });
       }
 
@@ -173,13 +189,21 @@ export class CalendarIntegrationsService {
       });
       await tx.calendarIntegration.delete({ where: { id: integration.id } });
 
-      return { disconnected: true, deletedSyncedEvents: deleted.count, keptAppointments: linked.length };
+      return {
+        disconnected: true,
+        deletedSyncedEvents: deleted.count,
+        keptAppointments: linked.length,
+      };
     });
   }
 
-  private publicIntegration<T extends { encryptedPassword: string; credentialIv: string; credentialAuthTag: string }>(
-    integration: T,
-  ) {
+  private publicIntegration<
+    T extends {
+      encryptedPassword: string;
+      credentialIv: string;
+      credentialAuthTag: string;
+    },
+  >(integration: T) {
     const {
       encryptedPassword: _encryptedPassword,
       credentialIv: _credentialIv,

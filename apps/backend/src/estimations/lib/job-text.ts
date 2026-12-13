@@ -2,9 +2,46 @@ import { createHash } from 'node:crypto';
 
 /** Palabras que no aportan al comparar trabajos ("cambio de las pastillas" ≈ "cambiar pastillas"). */
 const STOP_WORDS = new Set([
-  'de', 'del', 'la', 'las', 'el', 'los', 'y', 'e', 'o', 'u', 'a', 'al', 'en', 'con', 'por', 'para', 'un', 'una',
-  'unos', 'unas', 'lo', 'su', 'sus', 'se', 'que', 'cambio', 'cambiar', 'sustitucion', 'sustituir', 'reemplazo',
-  'reemplazar', 'revisar', 'comprobar', 'montar', 'montaje', 'poner', 'nuevo', 'nueva', 'nuevos', 'nuevas',
+  'de',
+  'del',
+  'la',
+  'las',
+  'el',
+  'los',
+  'y',
+  'e',
+  'o',
+  'u',
+  'a',
+  'al',
+  'en',
+  'con',
+  'por',
+  'para',
+  'un',
+  'una',
+  'unos',
+  'unas',
+  'lo',
+  'su',
+  'sus',
+  'se',
+  'que',
+  'cambio',
+  'cambiar',
+  'sustitucion',
+  'sustituir',
+  'reemplazo',
+  'reemplazar',
+  'revisar',
+  'comprobar',
+  'montar',
+  'montaje',
+  'poner',
+  'nuevo',
+  'nueva',
+  'nuevos',
+  'nuevas',
 ]);
 
 /** Sinónimos frecuentes en el taller, para que cuenten como el mismo trabajo. */
@@ -68,7 +105,9 @@ export type VehicleProfile = {
 };
 
 export function normalizeLabel(value: string | null | undefined) {
-  const text = stripAccents((value ?? '').toLowerCase()).replace(/[^a-z0-9]+/g, ' ').trim();
+  const text = stripAccents((value ?? '').toLowerCase())
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
   return text || null;
 }
 
@@ -86,12 +125,16 @@ export function estimateFingerprint(jobName: string, vehicle: VehicleProfile) {
   return createHash('sha1').update(raw).digest('hex');
 }
 
-export const PLATE = /\b\d{4}[\s-]?[BCDFGHJKLMNPRSTVWXYZ]{3}\b|\b[A-Z]{1,2}[\s-]?\d{4}[\s-]?[A-Z]{1,2}\b/gi;
+export const PLATE =
+  /\b\d{4}[\s-]?[BCDFGHJKLMNPRSTVWXYZ]{3}\b|\b[A-Z]{1,2}[\s-]?\d{4}[\s-]?[A-Z]{1,2}\b/gi;
 export const PHONE = /(?:\+?\d[\s-]?){9,}/g;
 export const EMAIL = /[\w.+-]+@[\w-]+\.[\w.]+/g;
 
 /** Quita matrículas, teléfonos y correos antes de enviar texto a la IA. */
-export function sanitizeForAi(value: string | null | undefined, maxLength = 300) {
+export function sanitizeForAi(
+  value: string | null | undefined,
+  maxLength = 300,
+) {
   if (!value) return '';
   return value
     .replace(EMAIL, '[correo]')
@@ -105,7 +148,8 @@ export function sanitizeForAi(value: string | null | undefined, maxLength = 300)
 export type PersonalDataMap = Record<string, string>;
 
 const plateKey = (value: string) => value.replace(/[\s-]/g, '').toUpperCase();
-const nameKey = (value: string) => stripAccents(value.toLowerCase()).replace(/\s+/g, ' ').trim();
+const nameKey = (value: string) =>
+  stripAccents(value.toLowerCase()).replace(/\s+/g, ' ').trim();
 const phoneKey = (value: string) => value.replace(/[\s.\-()]/g, '');
 
 /**
@@ -145,9 +189,12 @@ export function tokenizePersonalData(
   // Orden: correo, teléfono, matrícula (igual que sanitizeForAi).
   let out = text ?? '';
   for (const plate of extraPlates)
-    if (plate) out = out.split(plate).join(marker('MATRICULA', plate, plateKey(plate)));
+    if (plate)
+      out = out.split(plate).join(marker('MATRICULA', plate, plateKey(plate)));
   out = out
-    .replace(new RegExp(EMAIL.source, 'g'), (m) => marker('CORREO', m, m.toLowerCase()))
+    .replace(new RegExp(EMAIL.source, 'g'), (m) =>
+      marker('CORREO', m, m.toLowerCase()),
+    )
     .replace(new RegExp(DNI_TOKEN.source, 'gi'), (m) =>
       marker('DNI', m, m.replace(/[\s-]/g, '').toUpperCase()),
     )
@@ -156,7 +203,9 @@ export function tokenizePersonalData(
       const phone = m.slice(0, m.length - tail.length);
       return marker('TELEFONO', phone, phoneKey(phone)) + tail;
     })
-    .replace(new RegExp(PLATE.source, 'gi'), (m) => marker('MATRICULA', m, plateKey(m)));
+    .replace(new RegExp(PLATE.source, 'gi'), (m) =>
+      marker('MATRICULA', m, plateKey(m)),
+    );
   // Los nombres van al final: los marcadores ya puestos cortan la captura ("[" no es letra).
   out = replaceNames(out, (raw) => marker('NOMBRE', raw, nameKey(raw)));
   return { text: out, map };
@@ -220,7 +269,11 @@ const isCapitalized = (word: string) => /^\p{Lu}/u.test(word);
  * Nombre (1-4 palabras, con "de", "del", "de la"… entre ellas) que sigue a un disparador.
  * Devuelve [inicio, fin) en `text` o `null` si no parece un nombre.
  */
-function captureName(text: string, from: number, weak: boolean): [number, number] | null {
+function captureName(
+  text: string,
+  from: number,
+  weak: boolean,
+): [number, number] | null {
   let pos = from;
   let end = -1;
   let words = 0;
@@ -233,7 +286,10 @@ function captureName(text: string, from: number, weak: boolean): [number, number
     const word = match[0];
     const norm = stripAccents(word.toLowerCase());
     const isConnector =
-      words > 0 && (norm === 'de' || norm === 'del' || (afterDe && (norm === 'la' || norm === 'los' || norm === 'las')));
+      words > 0 &&
+      (norm === 'de' ||
+        norm === 'del' ||
+        (afterDe && (norm === 'la' || norm === 'los' || norm === 'las')));
     if (isConnector) {
       // "de", "del", "de la": solo cuentan si después viene otra palabra del nombre.
       if (pendingConnector && !afterDe) break;
@@ -241,7 +297,8 @@ function captureName(text: string, from: number, weak: boolean): [number, number
       pendingConnector = true;
     } else {
       if (NOT_NAME.has(norm)) break;
-      if (words === 0 && weak && (!isCapitalized(word) || CAR_BRANDS.has(norm))) break;
+      if (words === 0 && weak && (!isCapitalized(word) || CAR_BRANDS.has(norm)))
+        break;
       if (words === 0) capitalized = isCapitalized(word);
       // Si el nombre empezó con mayúscula, las demás palabras también ("Luis cambio" corta en "cambio").
       else if (capitalized && !isCapitalized(word)) break;
@@ -280,7 +337,10 @@ function replaceNames(text: string, tokenize: (raw: string) => string): string {
 
 /** Devuelve los valores originales en lugar de los marcadores. */
 export function reinjectPersonalData(text: string, map: PersonalDataMap) {
-  return text.replace(/\[(?:MATRICULA|TELEFONO|CORREO|DNI|NOMBRE)_\d+\]/g, (token) => map[token] ?? token);
+  return text.replace(
+    /\[(?:MATRICULA|TELEFONO|CORREO|DNI|NOMBRE)_\d+\]/g,
+    (token) => map[token] ?? token,
+  );
 }
 
 /** ¿El valor es exactamente un marcador generado por tokenizePersonalData? */
@@ -290,9 +350,33 @@ export function isPersonalDataMarker(value: string, map: PersonalDataMap) {
 
 /** Palabras que suelen implicar subir el coche al elevador. */
 const LIFT_WORDS = [
-  'freno', 'frenos', 'pastillas', 'discos', 'neumatico', 'neumaticos', 'rueda', 'ruedas', 'embrague', 'escape',
-  'amortiguador', 'amortiguadores', 'suspension', 'rotula', 'rotulas', 'transmision', 'palier', 'cardan', 'aceite',
-  'carter', 'caja de cambios', 'silentblock', 'catalizador', 'alineado', 'equilibrado', 'bajos', 'tren delantero',
+  'freno',
+  'frenos',
+  'pastillas',
+  'discos',
+  'neumatico',
+  'neumaticos',
+  'rueda',
+  'ruedas',
+  'embrague',
+  'escape',
+  'amortiguador',
+  'amortiguadores',
+  'suspension',
+  'rotula',
+  'rotulas',
+  'transmision',
+  'palier',
+  'cardan',
+  'aceite',
+  'carter',
+  'caja de cambios',
+  'silentblock',
+  'catalizador',
+  'alineado',
+  'equilibrado',
+  'bajos',
+  'tren delantero',
 ];
 
 export function requiresLiftByRule(text: string) {

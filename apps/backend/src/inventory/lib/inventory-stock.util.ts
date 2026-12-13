@@ -33,8 +33,15 @@ export function assertXorValues(
   leftField: string,
   rightField: string,
 ) {
-  if (left !== null && left !== undefined && right !== null && right !== undefined) {
-    throw new BadRequestException(`${leftField} and ${rightField} are mutually exclusive`);
+  if (
+    left !== null &&
+    left !== undefined &&
+    right !== null &&
+    right !== undefined
+  ) {
+    throw new BadRequestException(
+      `${leftField} and ${rightField} are mutually exclusive`,
+    );
   }
 }
 
@@ -44,7 +51,9 @@ export function calculateWeightedAverageCost(params: {
   inboundQuantity: Prisma.Decimal | string | number;
   inboundUnitCost: Prisma.Decimal | string | number;
 }) {
-  const currentQty = params.currentOnHand ? requireDecimal(params.currentOnHand, 'currentOnHand') : ZERO;
+  const currentQty = params.currentOnHand
+    ? requireDecimal(params.currentOnHand, 'currentOnHand')
+    : ZERO;
   const currentAvg = params.currentAverageCost
     ? requireDecimal(params.currentAverageCost, 'currentAverageCost')
     : ZERO;
@@ -64,5 +73,8 @@ export function calculateWeightedAverageCost(params: {
     return inboundCost;
   }
 
-  return currentQty.mul(currentAvg).plus(inboundQty.mul(inboundCost)).div(nextQty);
+  return currentQty
+    .mul(currentAvg)
+    .plus(inboundQty.mul(inboundCost))
+    .div(nextQty);
 }

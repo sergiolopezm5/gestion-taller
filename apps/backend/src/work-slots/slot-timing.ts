@@ -25,11 +25,18 @@ export function slotTiming(slot: {
  */
 export function appointmentTiming(
   appointment: { scheduledDate?: Date | null },
-  slots?: Array<{ status: string; startAt: Date | null; scheduledDate?: Date | null }>,
+  slots?: Array<{
+    status: string;
+    startAt: Date | null;
+    scheduledDate?: Date | null;
+  }>,
 ): SlotTiming {
   if (slots) {
     const live = slots.filter((slot) => slot.status !== 'CANCELLED');
-    if (live.length > 0 && !live.some((slot) => slot.startAt || slot.scheduledDate)) {
+    if (
+      live.length > 0 &&
+      !live.some((slot) => slot.startAt || slot.scheduledDate)
+    ) {
       return 'UNSCHEDULED';
     }
   }

@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { Prisma, PushKind } from '@prisma/client';
 import { normalizeTags } from '../common/utils/tags.util';
-import { decimalMinZero, requireDecimal, toDecimal } from '../common/utils/decimal.util';
+import {
+  decimalMinZero,
+  requireDecimal,
+  toDecimal,
+} from '../common/utils/decimal.util';
 import {
   assertPercentRange,
   assertXorValues,
@@ -91,9 +95,15 @@ export class WorkOrderServicesService {
       const principal = await findDefaultService(tx, tenantId, workOrderId);
 
       // Principal sin usar: se rellena en vez de crear un segundo servicio (D-336).
-      if (principal && (await isEmptyDefault(tx, tenantId, workOrderId, principal))) {
+      if (
+        principal &&
+        (await isEmptyDefault(tx, tenantId, workOrderId, principal))
+      ) {
         await tx.workOrderService.updateMany({
-          where: TenantPrisma.where(tenantId, { id: principal.id, workOrderId }),
+          where: TenantPrisma.where(tenantId, {
+            id: principal.id,
+            workOrderId,
+          }),
           data: {
             name: dto.name.trim(),
             description: dto.description?.trim() || null,
@@ -105,9 +115,16 @@ export class WorkOrderServicesService {
               : {}),
           },
         });
-        await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId, tx);
+        await this.workOrderTimeMetrics.recalculateForWorkOrder(
+          tenantId,
+          workOrderId,
+          tx,
+        );
         return tx.workOrderService.findFirstOrThrow({
-          where: TenantPrisma.where(tenantId, { id: principal.id, workOrderId }),
+          where: TenantPrisma.where(tenantId, {
+            id: principal.id,
+            workOrderId,
+          }),
         });
       }
 
@@ -134,7 +151,11 @@ export class WorkOrderServicesService {
         }),
       });
 
-      await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId, tx);
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(
+        tenantId,
+        workOrderId,
+        tx,
+      );
       return service;
     });
   }
@@ -173,7 +194,11 @@ export class WorkOrderServicesService {
           estimatedMinutes: snapshot.estimatedMinutes,
         },
       });
-      await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId, tx);
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(
+        tenantId,
+        workOrderId,
+        tx,
+      );
     });
   }
 
@@ -210,9 +235,15 @@ export class WorkOrderServicesService {
 
       // Principal sin usar: la plantilla lo rellena en vez de crear un segundo servicio (D-336).
       let createdService: { id: string };
-      if (principal && (await isEmptyDefault(tx, tenantId, workOrderId, principal))) {
+      if (
+        principal &&
+        (await isEmptyDefault(tx, tenantId, workOrderId, principal))
+      ) {
         await tx.workOrderService.updateMany({
-          where: TenantPrisma.where(tenantId, { id: principal.id, workOrderId }),
+          where: TenantPrisma.where(tenantId, {
+            id: principal.id,
+            workOrderId,
+          }),
           data: {
             name: template.name,
             description: template.description,
@@ -332,7 +363,9 @@ export class WorkOrderServicesService {
         const nextOnHand = currentOnHand.minus(quantity);
 
         if (!allowNegativeStock && nextOnHand.lessThan(0)) {
-          throw new BadRequestException('Not enough stock to apply this template');
+          throw new BadRequestException(
+            'Not enough stock to apply this template',
+          );
         }
 
         await tx.inventoryItem.update({
@@ -368,7 +401,11 @@ export class WorkOrderServicesService {
         });
       }
 
-      await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId, tx);
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(
+        tenantId,
+        workOrderId,
+        tx,
+      );
       return { serviceId: createdService.id };
     });
   }
@@ -381,7 +418,12 @@ export class WorkOrderServicesService {
   ) {
     return this.prisma.$transaction(async (tx) => {
       const txDb = tx as any;
-      await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId, tx);
+      await this.ensureServiceBelongsToWorkOrder(
+        tenantId,
+        workOrderId,
+        serviceId,
+        tx,
+      );
 
       const workOrderService = await tx.workOrderService.findFirst({
         where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
@@ -435,15 +477,18 @@ export class WorkOrderServicesService {
       if (parts.length > 0) {
         await txDb.serviceTemplatePart.createMany({
           data: (parts as any[]).map((part) => {
-            const manualAsPlaceholder = !part.isPlaceholder && !part.inventoryItemId;
+            const manualAsPlaceholder =
+              !part.isPlaceholder && !part.inventoryItemId;
             return TenantPrisma.createData(tenantId, {
               templateId: template.id,
               isPlaceholder: part.isPlaceholder || manualAsPlaceholder,
               inventoryItemId:
-                part.isPlaceholder || manualAsPlaceholder ? null : part.inventoryItemId,
+                part.isPlaceholder || manualAsPlaceholder
+                  ? null
+                  : part.inventoryItemId,
               placeholderLabel:
                 part.isPlaceholder || manualAsPlaceholder
-                  ? part.placeholderLabel ?? part.nameSnapshot
+                  ? (part.placeholderLabel ?? part.nameSnapshot)
                   : null,
               placeholderCategory:
                 part.isPlaceholder && !manualAsPlaceholder
@@ -480,25 +525,38 @@ export class WorkOrderServicesService {
       select: { id: true, isDefault: true },
     });
     if (!current) throw new NotFoundException('Work order service not found');
-    if (dto.name !== undefined && dto.name.trim() === '' && !current.isDefault) {
-      throw new BadRequestException('Solo el servicio principal puede quedarse sin nombre');
+    if (
+      dto.name !== undefined &&
+      dto.name.trim() === '' &&
+      !current.isDefault
+    ) {
+      throw new BadRequestException(
+        'Solo el servicio principal puede quedarse sin nombre',
+      );
     }
 
     await this.prisma.workOrderService.updateMany({
       where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
       data: {
         ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-        ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}),
+        ...(dto.description !== undefined
+          ? { description: dto.description?.trim() || null }
+          : {}),
         ...(dto.note !== undefined ? { note: dto.note?.trim() || null } : {}),
         ...(dto.status !== undefined ? { status: dto.status } : {}),
         ...(dto.position !== undefined ? { position: dto.position } : {}),
         ...(dto.tags !== undefined ? { tags: normalizeTags(dto.tags) } : {}),
-        ...(dto.estimatedMinutes !== undefined ? { estimatedMinutes: dto.estimatedMinutes } : {}),
+        ...(dto.estimatedMinutes !== undefined
+          ? { estimatedMinutes: dto.estimatedMinutes }
+          : {}),
       },
     });
 
     if (dto.estimatedMinutes !== undefined) {
-      await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId);
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(
+        tenantId,
+        workOrderId,
+      );
     }
 
     return this.prisma.workOrderService.findFirst({
@@ -537,24 +595,39 @@ export class WorkOrderServicesService {
           where: TenantPrisma.where(tenantId, { workOrderId }),
         })) - 1;
       // Con un único servicio restante no hay «General»: todo va al principal.
-      const targetId = moveLinesTo === 'general' && remaining >= 2 ? null : principal.id;
+      const targetId =
+        moveLinesTo === 'general' && remaining >= 2 ? null : principal.id;
 
       await this.moveLines(tx, tenantId, workOrderId, { serviceId }, targetId);
       await tx.timeEntry.updateMany({
-        where: TenantPrisma.where(tenantId, { workOrderId, workOrderServiceId: serviceId }),
+        where: TenantPrisma.where(tenantId, {
+          workOrderId,
+          workOrderServiceId: serviceId,
+        }),
         data: { workOrderServiceId: principal.id },
       });
 
       const result = await tx.workOrderService.deleteMany({
         where: TenantPrisma.where(tenantId, { id: serviceId, workOrderId }),
       });
-      if (result.count === 0) throw new NotFoundException('Work order service not found');
+      if (result.count === 0)
+        throw new NotFoundException('Work order service not found');
 
       if (remaining === 1) {
-        await this.moveLines(tx, tenantId, workOrderId, { serviceId: null }, principal.id);
+        await this.moveLines(
+          tx,
+          tenantId,
+          workOrderId,
+          { serviceId: null },
+          principal.id,
+        );
       }
 
-      await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId, tx);
+      await this.workOrderTimeMetrics.recalculateForWorkOrder(
+        tenantId,
+        workOrderId,
+        tx,
+      );
       return { success: true };
     });
   }
@@ -570,11 +643,19 @@ export class WorkOrderServicesService {
     if (from.serviceId === toServiceId) return;
 
     const labors = await tx.workOrderServiceLabor.findMany({
-      where: TenantPrisma.where(tenantId, { workOrderId, serviceId: from.serviceId }),
+      where: TenantPrisma.where(tenantId, {
+        workOrderId,
+        serviceId: from.serviceId,
+      }),
       select: { id: true },
       orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
     });
-    let laborPosition = await this.countLaborsInScope(tenantId, workOrderId, toServiceId, tx);
+    let laborPosition = await this.countLaborsInScope(
+      tenantId,
+      workOrderId,
+      toServiceId,
+      tx,
+    );
     for (const labor of labors) {
       await tx.workOrderServiceLabor.updateMany({
         where: TenantPrisma.where(tenantId, { id: labor.id, workOrderId }),
@@ -583,12 +664,18 @@ export class WorkOrderServicesService {
     }
 
     const parts = await tx.workOrderPart.findMany({
-      where: TenantPrisma.where(tenantId, { workOrderId, serviceId: from.serviceId }),
+      where: TenantPrisma.where(tenantId, {
+        workOrderId,
+        serviceId: from.serviceId,
+      }),
       select: { id: true },
       orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
     });
     let partPosition = await tx.workOrderPart.count({
-      where: TenantPrisma.where(tenantId, { workOrderId, serviceId: toServiceId }),
+      where: TenantPrisma.where(tenantId, {
+        workOrderId,
+        serviceId: toServiceId,
+      }),
     });
     for (const part of parts) {
       await tx.workOrderPart.updateMany({
@@ -604,7 +691,9 @@ export class WorkOrderServicesService {
     orderedIds: ReorderWorkOrderServicesDto['orderedIds'],
   ) {
     await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
-    const cleanIds = Array.from(new Set(orderedIds.map((value) => value.trim()).filter(Boolean)));
+    const cleanIds = Array.from(
+      new Set(orderedIds.map((value) => value.trim()).filter(Boolean)),
+    );
 
     const existing = await this.prisma.workOrderService.findMany({
       where: TenantPrisma.where(tenantId, { workOrderId }),
@@ -614,7 +703,9 @@ export class WorkOrderServicesService {
 
     if (existing.length === 0) return { success: true };
     if (cleanIds.length !== existing.length) {
-      throw new ConflictException('Ordered ids must include all services exactly once');
+      throw new ConflictException(
+        'Ordered ids must include all services exactly once',
+      );
     }
 
     const existingIds = new Set(existing.map((item) => item.id));
@@ -636,12 +727,12 @@ export class WorkOrderServicesService {
     return { success: true };
   }
 
-  async listLabors(
-    tenantId: string,
-    workOrderId: string,
-    serviceId: string,
-  ) {
-    await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId);
+  async listLabors(tenantId: string, workOrderId: string, serviceId: string) {
+    await this.ensureServiceBelongsToWorkOrder(
+      tenantId,
+      workOrderId,
+      serviceId,
+    );
 
     return this.prisma.workOrderServiceLabor.findMany({
       where: TenantPrisma.where(tenantId, { workOrderId, serviceId }),
@@ -666,7 +757,10 @@ export class WorkOrderServicesService {
     serviceId: string,
     dto: CreateWorkOrderServiceLaborDto,
   ) {
-    return this.createWorkOrderLabor(tenantId, workOrderId, { ...dto, serviceId });
+    return this.createWorkOrderLabor(tenantId, workOrderId, {
+      ...dto,
+      serviceId,
+    });
   }
 
   async createWorkOrderLabor(
@@ -679,48 +773,63 @@ export class WorkOrderServicesService {
       await this.ensureMechanicExistsInTenant(tenantId, dto.mechanicId);
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      // Sin servicio: con 1 servicio va al principal; con 2 o más queda en «General de la OT».
-      const serviceId = await resolveLineServiceId(tx, tenantId, workOrderId, dto.serviceId);
-      const nextPosition =
-        dto.position ??
-        (await this.countLaborsInScope(tenantId, workOrderId, serviceId, tx));
-
-      const tags = normalizeTags(dto.tags);
-      const tagColors = this.normalizeTagColorsMap(dto.tagColors, tags);
-      const laborPricing = this.resolveLaborPricing({
-        billedMinutes: dto.billedMinutes,
-        rateSnapshot: dto.rateSnapshot,
-        discountPercent: dto.discountPercent,
-        discountAmount: dto.discountAmount,
-      });
-
-      return tx.workOrderServiceLabor.create({
-        data: TenantPrisma.createData(tenantId, {
+    return this.prisma
+      .$transaction(async (tx) => {
+        // Sin servicio: con 1 servicio va al principal; con 2 o más queda en «General de la OT».
+        const serviceId = await resolveLineServiceId(
+          tx,
+          tenantId,
           workOrderId,
-          serviceId,
-          position: nextPosition,
-          mechanicId: dto.mechanicId ?? null,
-          // Sin nombre: «Mano de obra», que el taller puede cambiar después.
-          name: dto.name?.trim() || DEFAULT_LABOR_NAME,
-          description: dto.description?.trim() || null,
-          status: dto.status ?? 'PENDING',
-          tags,
-          tagColors,
-          estimatedMinutes: dto.estimatedMinutes ?? null,
-          billedMinutes: dto.billedMinutes ?? null,
-          rateSnapshot: toDecimal(dto.rateSnapshot),
-          discountPercent: laborPricing.discountPercent,
-          discountAmount: laborPricing.discountAmount,
-          subtotalSnapshot: laborPricing.subtotal,
-        }),
-        include: this.laborInclude(),
+          dto.serviceId,
+        );
+        const nextPosition =
+          dto.position ??
+          (await this.countLaborsInScope(tenantId, workOrderId, serviceId, tx));
+
+        const tags = normalizeTags(dto.tags);
+        const tagColors = this.normalizeTagColorsMap(dto.tagColors, tags);
+        const laborPricing = this.resolveLaborPricing({
+          billedMinutes: dto.billedMinutes,
+          rateSnapshot: dto.rateSnapshot,
+          discountPercent: dto.discountPercent,
+          discountAmount: dto.discountAmount,
+        });
+
+        return tx.workOrderServiceLabor.create({
+          data: TenantPrisma.createData(tenantId, {
+            workOrderId,
+            serviceId,
+            position: nextPosition,
+            mechanicId: dto.mechanicId ?? null,
+            // Sin nombre: «Mano de obra», que el taller puede cambiar después.
+            name: dto.name?.trim() || DEFAULT_LABOR_NAME,
+            description: dto.description?.trim() || null,
+            status: dto.status ?? 'PENDING',
+            tags,
+            tagColors,
+            estimatedMinutes: dto.estimatedMinutes ?? null,
+            billedMinutes: dto.billedMinutes ?? null,
+            rateSnapshot: toDecimal(dto.rateSnapshot),
+            discountPercent: laborPricing.discountPercent,
+            discountAmount: laborPricing.discountAmount,
+            subtotalSnapshot: laborPricing.subtotal,
+          }),
+          include: this.laborInclude(),
+        });
+      })
+      .then(async (labor) => {
+        this.notifyLaborAssignment(
+          tenantId,
+          workOrderId,
+          null,
+          labor.mechanicId,
+        );
+        await this.workOrderTimeMetrics.recalculateForWorkOrder(
+          tenantId,
+          workOrderId,
+        );
+        return labor;
       });
-    }).then(async (labor) => {
-      this.notifyLaborAssignment(tenantId, workOrderId, null, labor.mechanicId);
-      await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId);
-      return labor;
-    });
   }
 
   async updateLabor(
@@ -730,7 +839,12 @@ export class WorkOrderServicesService {
     laborId: string,
     dto: UpdateWorkOrderServiceLaborDto,
   ) {
-    await this.ensureLaborBelongsToServiceAndWorkOrder(tenantId, workOrderId, serviceId, laborId);
+    await this.ensureLaborBelongsToServiceAndWorkOrder(
+      tenantId,
+      workOrderId,
+      serviceId,
+      laborId,
+    );
     return this.updateWorkOrderLabor(tenantId, workOrderId, laborId, {
       ...dto,
       serviceId,
@@ -753,20 +867,29 @@ export class WorkOrderServicesService {
     // `serviceId` nulo con un único servicio no deja la línea en «General»: va al principal.
     const nextServiceId =
       dto.serviceId !== undefined
-        ? await resolveLineServiceId(this.prisma, tenantId, workOrderId, dto.serviceId)
+        ? await resolveLineServiceId(
+            this.prisma,
+            tenantId,
+            workOrderId,
+            dto.serviceId,
+          )
         : currentLabor.serviceId;
     if (dto.mechanicId) {
       await this.ensureMechanicExistsInTenant(tenantId, dto.mechanicId);
     }
 
-    const nextTags = dto.tags !== undefined ? normalizeTags(dto.tags) : undefined;
+    const nextTags =
+      dto.tags !== undefined ? normalizeTags(dto.tags) : undefined;
     const resolvedTags = nextTags ?? currentLabor.tags ?? [];
     const nextTagColors =
       dto.tagColors !== undefined || dto.tags !== undefined
         ? this.normalizeTagColorsMap(
             dto.tagColors !== undefined
               ? dto.tagColors
-              : this.normalizeTagColorsMap(currentLabor.tagColors, currentLabor.tags ?? []),
+              : this.normalizeTagColorsMap(
+                  currentLabor.tagColors,
+                  currentLabor.tags ?? [],
+                ),
             resolvedTags,
           )
         : undefined;
@@ -782,9 +905,13 @@ export class WorkOrderServicesService {
       dto.discountPercent !== undefined ||
       dto.discountAmount !== undefined;
     const nextBilledMinutes =
-      dto.billedMinutes !== undefined ? dto.billedMinutes : currentLabor.billedMinutes;
+      dto.billedMinutes !== undefined
+        ? dto.billedMinutes
+        : currentLabor.billedMinutes;
     const nextRateSnapshot =
-      dto.rateSnapshot !== undefined ? dto.rateSnapshot : currentLabor.rateSnapshot;
+      dto.rateSnapshot !== undefined
+        ? dto.rateSnapshot
+        : currentLabor.rateSnapshot;
     const nextDiscountPercent =
       dto.discountPercent !== undefined
         ? dto.discountPercent
@@ -812,16 +939,28 @@ export class WorkOrderServicesService {
       where: TenantPrisma.where(tenantId, { id: laborId, workOrderId }),
       data: {
         ...(dto.serviceId !== undefined ? { serviceId: nextServiceId } : {}),
-        ...(dto.mechanicId !== undefined ? { mechanicId: dto.mechanicId || null } : {}),
+        ...(dto.mechanicId !== undefined
+          ? { mechanicId: dto.mechanicId || null }
+          : {}),
         ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-        ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}),
-        ...(dto.position !== undefined || hasScopeChange ? { position: nextPosition } : {}),
+        ...(dto.description !== undefined
+          ? { description: dto.description?.trim() || null }
+          : {}),
+        ...(dto.position !== undefined || hasScopeChange
+          ? { position: nextPosition }
+          : {}),
         ...(dto.status !== undefined ? { status: dto.status } : {}),
         ...(nextTags !== undefined ? { tags: nextTags } : {}),
         ...(nextTagColors !== undefined ? { tagColors: nextTagColors } : {}),
-        ...(dto.estimatedMinutes !== undefined ? { estimatedMinutes: dto.estimatedMinutes ?? null } : {}),
-        ...(dto.billedMinutes !== undefined ? { billedMinutes: dto.billedMinutes ?? null } : {}),
-        ...(dto.rateSnapshot !== undefined ? { rateSnapshot: toDecimal(dto.rateSnapshot) } : {}),
+        ...(dto.estimatedMinutes !== undefined
+          ? { estimatedMinutes: dto.estimatedMinutes ?? null }
+          : {}),
+        ...(dto.billedMinutes !== undefined
+          ? { billedMinutes: dto.billedMinutes ?? null }
+          : {}),
+        ...(dto.rateSnapshot !== undefined
+          ? { rateSnapshot: toDecimal(dto.rateSnapshot) }
+          : {}),
         ...(laborPricing
           ? {
               discountPercent: laborPricing.discountPercent,
@@ -846,7 +985,10 @@ export class WorkOrderServicesService {
           orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
         });
         let partPosition = await tx.workOrderPart.count({
-          where: TenantPrisma.where(tenantId, { workOrderId, serviceId: nextServiceId }),
+          where: TenantPrisma.where(tenantId, {
+            workOrderId,
+            serviceId: nextServiceId,
+          }),
         });
         for (const part of linked) {
           await tx.workOrderPart.updateMany({
@@ -866,7 +1008,10 @@ export class WorkOrderServicesService {
         currentLabor.mechanicId,
         dto.mechanicId || null,
       );
-    await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId);
+    await this.workOrderTimeMetrics.recalculateForWorkOrder(
+      tenantId,
+      workOrderId,
+    );
 
     return this.prisma.workOrderServiceLabor.findFirst({
       where: TenantPrisma.where(tenantId, { id: laborId, workOrderId }),
@@ -880,7 +1025,12 @@ export class WorkOrderServicesService {
     serviceId: string,
     laborId: string,
   ) {
-    await this.ensureLaborBelongsToServiceAndWorkOrder(tenantId, workOrderId, serviceId, laborId);
+    await this.ensureLaborBelongsToServiceAndWorkOrder(
+      tenantId,
+      workOrderId,
+      serviceId,
+      laborId,
+    );
     return this.deleteWorkOrderLabor(tenantId, workOrderId, laborId);
   }
 
@@ -908,7 +1058,10 @@ export class WorkOrderServicesService {
       throw new NotFoundException('Work order service labor not found');
     }
 
-    await this.workOrderTimeMetrics.recalculateForWorkOrder(tenantId, workOrderId);
+    await this.workOrderTimeMetrics.recalculateForWorkOrder(
+      tenantId,
+      workOrderId,
+    );
     return { success: true };
   }
 
@@ -918,7 +1071,12 @@ export class WorkOrderServicesService {
     serviceId: string,
     orderedIds: string[],
   ) {
-    return this.reorderWorkOrderLabors(tenantId, workOrderId, serviceId, orderedIds);
+    return this.reorderWorkOrderLabors(
+      tenantId,
+      workOrderId,
+      serviceId,
+      orderedIds,
+    );
   }
 
   async reorderWorkOrderLabors(
@@ -929,11 +1087,17 @@ export class WorkOrderServicesService {
   ) {
     await assertWorkOrderEditable(this.prisma, tenantId, workOrderId);
     if (serviceId) {
-      await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId);
+      await this.ensureServiceBelongsToWorkOrder(
+        tenantId,
+        workOrderId,
+        serviceId,
+      );
     } else {
       await this.ensureWorkOrderExists(tenantId, workOrderId);
     }
-    const cleanIds = Array.from(new Set(orderedIds.map((value) => value.trim()).filter(Boolean)));
+    const cleanIds = Array.from(
+      new Set(orderedIds.map((value) => value.trim()).filter(Boolean)),
+    );
 
     const existing = await this.prisma.workOrderServiceLabor.findMany({
       where: TenantPrisma.where(tenantId, { workOrderId, serviceId }),
@@ -943,13 +1107,17 @@ export class WorkOrderServicesService {
 
     if (existing.length === 0) return { success: true };
     if (cleanIds.length !== existing.length) {
-      throw new ConflictException('Ordered ids must include all service labors exactly once');
+      throw new ConflictException(
+        'Ordered ids must include all service labors exactly once',
+      );
     }
 
     const existingIds = new Set(existing.map((item) => item.id));
     for (const id of cleanIds) {
       if (!existingIds.has(id)) {
-        throw new NotFoundException(`Work order service labor not found: ${id}`);
+        throw new NotFoundException(
+          `Work order service labor not found: ${id}`,
+        );
       }
     }
 
@@ -1006,7 +1174,12 @@ export class WorkOrderServicesService {
     tx?: Prisma.TransactionClient,
   ) {
     const db = tx ?? this.prisma;
-    await this.ensureServiceBelongsToWorkOrder(tenantId, workOrderId, serviceId, tx);
+    await this.ensureServiceBelongsToWorkOrder(
+      tenantId,
+      workOrderId,
+      serviceId,
+      tx,
+    );
 
     const labor = await db.workOrderServiceLabor.findFirst({
       where: TenantPrisma.where(tenantId, {
@@ -1017,7 +1190,8 @@ export class WorkOrderServicesService {
       select: { id: true },
     });
 
-    if (!labor) throw new NotFoundException('Work order service labor not found');
+    if (!labor)
+      throw new NotFoundException('Work order service labor not found');
     return labor;
   }
 
@@ -1049,7 +1223,8 @@ export class WorkOrderServicesService {
       },
     });
 
-    if (!labor) throw new NotFoundException('Work order service labor not found');
+    if (!labor)
+      throw new NotFoundException('Work order service labor not found');
     return labor;
   }
 
@@ -1202,7 +1377,10 @@ export class WorkOrderServicesService {
     };
   }
 
-  private normalizeTagColorsMap(value?: Prisma.JsonValue | Record<string, string> | null, tags: string[] = []) {
+  private normalizeTagColorsMap(
+    value?: Prisma.JsonValue | Record<string, string> | null,
+    tags: string[] = [],
+  ) {
     const source =
       value && typeof value === 'object' && !Array.isArray(value)
         ? (value as Record<string, unknown>)

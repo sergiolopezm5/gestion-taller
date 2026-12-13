@@ -28,7 +28,12 @@ import {
 } from './dto/update-work-order-column.dto';
 import { WorkOrderWorkflowService } from './work-order-workflow.service';
 
-const OPERATIVE_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'ADMINISTRATION', 'MECHANIC'];
+const OPERATIVE_ROLES: Role[] = [
+  'ADMIN',
+  'RECEPTIONIST',
+  'ADMINISTRATION',
+  'MECHANIC',
+];
 
 @Controller('work-orders/workflow')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)

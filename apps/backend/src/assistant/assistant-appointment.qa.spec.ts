@@ -441,37 +441,31 @@ describe('Aislamiento · PATCH y aplicar de una cita', () => {
 
   // Al aplicar, el mecánico y el elevador del hueco se vuelven a verificar contra el taller
   // (además de WorkSlotsService.validateResources dentro de AppointmentsService.create).
-  it(
-    'un slot manipulado en la BD (mecánico de otro tenant) no se aplica: FAILED y sin cita',
-    async () => {
-      const { h, id } = await suggested();
-      const row = h.db.drafts[0];
-      row.actions[0].resolved.slot = {
-        ...row.actions[0].resolved.slot,
-        mechanicId: OTHER_MECH,
-        id: `${row.actions[0].resolved.slot.startAt}|${OTHER_MECH}|`,
-      };
-      const out = await h.service.confirm(T, R, id);
-      expect(out.actions[0].status).toBe('FAILED');
-      expect(h.appointments!.create).not.toHaveBeenCalled();
-    },
-  );
+  it('un slot manipulado en la BD (mecánico de otro tenant) no se aplica: FAILED y sin cita', async () => {
+    const { h, id } = await suggested();
+    const row = h.db.drafts[0];
+    row.actions[0].resolved.slot = {
+      ...row.actions[0].resolved.slot,
+      mechanicId: OTHER_MECH,
+      id: `${row.actions[0].resolved.slot.startAt}|${OTHER_MECH}|`,
+    };
+    const out = await h.service.confirm(T, R, id);
+    expect(out.actions[0].status).toBe('FAILED');
+    expect(h.appointments!.create).not.toHaveBeenCalled();
+  });
 
-  it(
-    'un elevador manipulado en la BD (de otro tenant) no se aplica',
-    async () => {
-      const { h, id } = await suggested();
-      const row = h.db.drafts[0];
-      row.actions[0].resolved.slot = {
-        ...row.actions[0].resolved.slot,
-        bayId: OTHER_MECH,
-        id: `${row.actions[0].resolved.slot.startAt}||${OTHER_MECH}`,
-      };
-      const out = await h.service.confirm(T, R, id);
-      expect(out.actions[0].status).toBe('FAILED');
-      expect(h.appointments!.create).not.toHaveBeenCalled();
-    },
-  );
+  it('un elevador manipulado en la BD (de otro tenant) no se aplica', async () => {
+    const { h, id } = await suggested();
+    const row = h.db.drafts[0];
+    row.actions[0].resolved.slot = {
+      ...row.actions[0].resolved.slot,
+      bayId: OTHER_MECH,
+      id: `${row.actions[0].resolved.slot.startAt}||${OTHER_MECH}`,
+    };
+    const out = await h.service.confirm(T, R, id);
+    expect(out.actions[0].status).toBe('FAILED');
+    expect(h.appointments!.create).not.toHaveBeenCalled();
+  });
 
   it('un flujo completo (dictar, corregir, confirmar) solo consulta capacidad y estimador con el tenant del JWT', async () => {
     const h = buildHarness({

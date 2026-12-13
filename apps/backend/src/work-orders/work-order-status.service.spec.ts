@@ -1,8 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import {
-  WorkOrderStatus,
-  WorkOrderStatusChangeSource,
-} from '@prisma/client';
+import { WorkOrderStatus, WorkOrderStatusChangeSource } from '@prisma/client';
 import { WORK_ORDER_STATUS_ORDER } from './lib/work-order-status';
 import { WorkOrderStatusService } from './work-order-status.service';
 
@@ -212,7 +209,9 @@ describe('WorkOrderStatusService', () => {
 
   it('creates missing status columns for the tenant', async () => {
     prisma.workOrderColumn.findMany
-      .mockResolvedValueOnce([{ id: 'c1', mappedStatus: WorkOrderStatus.RECEIVED }])
+      .mockResolvedValueOnce([
+        { id: 'c1', mappedStatus: WorkOrderStatus.RECEIVED },
+      ])
       .mockResolvedValueOnce(
         WORK_ORDER_STATUS_ORDER.map((status) => ({
           id: `col-${status}`,

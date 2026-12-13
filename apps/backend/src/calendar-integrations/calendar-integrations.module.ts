@@ -10,6 +10,11 @@ import { IcloudCaldavClient } from './lib/icloud-caldav.client';
 @Module({
   imports: [PrismaModule, AppointmentsModule],
   controllers: [CalendarIntegrationsController],
-  providers: [CalendarIntegrationsService, CalendarImportService, CredentialCryptoService, IcloudCaldavClient],
+  providers: [
+    CalendarIntegrationsService,
+    CalendarImportService,
+    CredentialCryptoService,
+    IcloudCaldavClient,
+  ],
 })
 export class CalendarIntegrationsModule {}

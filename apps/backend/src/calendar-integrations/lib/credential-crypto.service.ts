@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from 'node:crypto';
 
 type EncryptedSecret = {
   encryptedPassword: string;
@@ -15,7 +20,10 @@ export class CredentialCryptoService {
   encrypt(plainText: string): EncryptedSecret {
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.key(), iv);
-    const encrypted = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
+    const encrypted = Buffer.concat([
+      cipher.update(plainText, 'utf8'),
+      cipher.final(),
+    ]);
     const authTag = cipher.getAuthTag();
 
     return {
@@ -40,14 +48,17 @@ export class CredentialCryptoService {
   }
 
   private key() {
-    const configured = this.config.get<string>('CALENDAR_CREDENTIAL_ENCRYPTION_KEY')?.trim();
+    const configured = this.config
+      .get<string>('CALENDAR_CREDENTIAL_ENCRYPTION_KEY')
+      ?.trim();
     if (configured) {
       const raw = Buffer.from(configured, 'base64');
       if (raw.length === 32) return raw;
       return createHash('sha256').update(configured).digest();
     }
 
-    const fallback = this.config.get<string>('JWT_SECRET') ?? 'dev-calendar-credential-key';
+    const fallback =
+      this.config.get<string>('JWT_SECRET') ?? 'dev-calendar-credential-key';
     return createHash('sha256').update(fallback).digest();
   }
 }

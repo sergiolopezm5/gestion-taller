@@ -18,7 +18,9 @@ export const ACTIVE_SLOT_STATUSES: WorkSlotStatus[] = [
 ];
 
 export const WORK_SLOT_INCLUDE = {
-  mechanic: { select: { id: true, displayName: true, email: true, calendarColor: true } },
+  mechanic: {
+    select: { id: true, displayName: true, email: true, calendarColor: true },
+  },
   bay: { select: { id: true, name: true, type: true } },
   appointment: {
     select: {
@@ -37,7 +39,12 @@ export const WORK_SLOT_INCLUDE = {
       customer: { select: { id: true, name: true, phone: true } },
       vehicle: { select: { id: true, plate: true, brand: true, model: true } },
       jobs: {
-        select: { id: true, name: true, durationMinutes: true, workSlotId: true },
+        select: {
+          id: true,
+          name: true,
+          durationMinutes: true,
+          workSlotId: true,
+        },
         orderBy: [{ position: 'asc' as const }, { createdAt: 'asc' as const }],
       },
     },
@@ -45,7 +52,12 @@ export const WORK_SLOT_INCLUDE = {
   // Trabajos que cubre la visita (enlazados).
   workOrderServices: {
     where: { status: { not: WorkOrderServiceStatus.CANCELLED } },
-    select: { id: true, name: true, status: true, labors: { select: { status: true } } },
+    select: {
+      id: true,
+      name: true,
+      status: true,
+      labors: { select: { status: true } },
+    },
     orderBy: [{ position: 'asc' as const }, { createdAt: 'asc' as const }],
   },
   appointmentJobs: {
@@ -74,7 +86,12 @@ export const WORK_SLOT_INCLUDE = {
           workOrderServices: {
             where: {
               workSlotId: null,
-              status: { notIn: [WorkOrderServiceStatus.DONE, WorkOrderServiceStatus.CANCELLED] },
+              status: {
+                notIn: [
+                  WorkOrderServiceStatus.DONE,
+                  WorkOrderServiceStatus.CANCELLED,
+                ],
+              },
             },
           },
         },
@@ -87,25 +104,33 @@ export type WorkSlotWithRelations = Prisma.WorkSlotGetPayload<{
   include: typeof WORK_SLOT_INCLUDE;
 }>;
 
-function personName(user: { displayName: string | null; email: string } | null) {
+function personName(
+  user: { displayName: string | null; email: string } | null,
+) {
   return user ? user.displayName?.trim() || user.email : null;
 }
 
 /** Vista plana de un slot para el calendario, la vista Hoy y la TV. */
 export function toWorkSlotView(slot: WorkSlotWithRelations) {
-  const parentVehicle = slot.workOrder?.vehicle ?? slot.appointment?.vehicle ?? null;
+  const parentVehicle =
+    slot.workOrder?.vehicle ?? slot.appointment?.vehicle ?? null;
   const plate =
     parentVehicle?.plate ??
     slot.workOrder?.vehiclePlateText ??
     slot.appointment?.vehiclePlateText ??
     null;
-  const customer = slot.workOrder?.customer ?? slot.appointment?.customer ?? null;
+  const customer =
+    slot.workOrder?.customer ?? slot.appointment?.customer ?? null;
   // Trabajos de la visita: los de la OT si la tiene; si no, los de la cita.
   // (Las consultas que no los incluyen los dejan vacíos.)
   const linkedServices = slot.workOrderServices ?? [];
   const linkedJobs = slot.appointmentJobs ?? [];
   const jobs = slot.workOrderId
-    ? linkedServices.map((service) => ({ id: service.id, name: service.name, done: isServiceDone(service) }))
+    ? linkedServices.map((service) => ({
+        id: service.id,
+        name: service.name,
+        done: isServiceDone(service),
+      }))
     : linkedJobs.map((job) => ({ id: job.id, name: job.name, done: false }));
   const pendingLinked = jobs.filter((job) => !job.done).length;
   const unlinkedPending = slot.workOrderId
@@ -135,15 +160,29 @@ export function toWorkSlotView(slot: WorkSlotWithRelations) {
     appointmentId: slot.appointmentId,
     workOrderId: slot.workOrderId,
     mechanic: slot.mechanic
-      ? { id: slot.mechanic.id, name: personName(slot.mechanic), color: slot.mechanic.calendarColor }
+      ? {
+          id: slot.mechanic.id,
+          name: personName(slot.mechanic),
+          color: slot.mechanic.calendarColor,
+        }
       : null,
-    bay: slot.bay ? { id: slot.bay.id, name: slot.bay.name, type: slot.bay.type } : null,
+    bay: slot.bay
+      ? { id: slot.bay.id, name: slot.bay.name, type: slot.bay.type }
+      : null,
     vehicle: {
       plate,
       label: parentVehicle
-        ? [parentVehicle.brand, parentVehicle.model].filter(Boolean).join(' ') || null
-        : (temporaryVehicleLabel(slot.workOrder?.vehicleBrandText, slot.workOrder?.vehicleModelText) ??
-          temporaryVehicleLabel(slot.appointment?.vehicleBrandText, slot.appointment?.vehicleModelText)),
+        ? [parentVehicle.brand, parentVehicle.model]
+            .filter(Boolean)
+            .join(' ') || null
+        : (temporaryVehicleLabel(
+            slot.workOrder?.vehicleBrandText,
+            slot.workOrder?.vehicleModelText,
+          ) ??
+          temporaryVehicleLabel(
+            slot.appointment?.vehicleBrandText,
+            slot.appointment?.vehicleModelText,
+          )),
     },
     customer: {
       name:
@@ -180,7 +219,8 @@ export function toWorkSlotView(slot: WorkSlotWithRelations) {
           status: slot.workOrder.status,
           priority: slot.workOrder.priority,
           promisedAt: slot.workOrder.promisedAt,
-          isOnSite: Boolean(slot.workOrder.checkedInAt) && !slot.workOrder.checkedOutAt,
+          isOnSite:
+            Boolean(slot.workOrder.checkedInAt) && !slot.workOrder.checkedOutAt,
         }
       : null,
   };

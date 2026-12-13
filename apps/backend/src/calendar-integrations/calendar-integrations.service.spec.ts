@@ -11,7 +11,9 @@ describe('CalendarIntegrationsService', () => {
     },
   };
   const prismaMock = {
-    $transaction: jest.fn((callback: (tx: typeof txMock) => Promise<unknown>) => callback(txMock)),
+    $transaction: jest.fn((callback: (tx: typeof txMock) => Promise<unknown>) =>
+      callback(txMock),
+    ),
     calendarIntegration: {
       findMany: jest.fn(),
       update: jest.fn(),

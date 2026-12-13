@@ -77,7 +77,9 @@ export class InspectionTemplatesService {
       where: TenantPrisma.where(tenantId, { id }),
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
-        ...(dto.description !== undefined ? { description: dto.description } : {}),
+        ...(dto.description !== undefined
+          ? { description: dto.description }
+          : {}),
       },
     });
 
@@ -163,7 +165,9 @@ export class InspectionTemplatesService {
       where: TenantPrisma.where(tenantId, { id: sectionId, templateId }),
       data: {
         ...(dto.title !== undefined ? { title: dto.title } : {}),
-        ...(dto.description !== undefined ? { description: dto.description } : {}),
+        ...(dto.description !== undefined
+          ? { description: dto.description }
+          : {}),
         ...(dto.position !== undefined ? { position: dto.position } : {}),
       },
     });
@@ -200,7 +204,11 @@ export class InspectionTemplatesService {
       select: { id: true },
     });
 
-    this.validateReorderPayload(existing, normalized, 'Inspection template section');
+    this.validateReorderPayload(
+      existing,
+      normalized,
+      'Inspection template section',
+    );
 
     await this.prisma.$transaction(
       normalized.map((item) =>
@@ -237,14 +245,20 @@ export class InspectionTemplatesService {
     });
   }
 
-  async updateItem(tenantId: string, itemId: string, dto: UpdateInspectionTemplateItemDto) {
+  async updateItem(
+    tenantId: string,
+    itemId: string,
+    dto: UpdateInspectionTemplateItemDto,
+  ) {
     await this.ensureItemExists(tenantId, itemId);
 
     const result = await this.prisma.inspectionTemplateItem.updateMany({
       where: TenantPrisma.where(tenantId, { id: itemId }),
       data: {
         ...(dto.title !== undefined ? { title: dto.title } : {}),
-        ...(dto.description !== undefined ? { description: dto.description } : {}),
+        ...(dto.description !== undefined
+          ? { description: dto.description }
+          : {}),
         ...(dto.position !== undefined ? { position: dto.position } : {}),
       },
     });
@@ -281,7 +295,11 @@ export class InspectionTemplatesService {
       select: { id: true },
     });
 
-    this.validateReorderPayload(existing, normalized, 'Inspection template item');
+    this.validateReorderPayload(
+      existing,
+      normalized,
+      'Inspection template item',
+    );
 
     await this.prisma.$transaction(
       normalized.map((item) =>
@@ -366,7 +384,9 @@ export class InspectionTemplatesService {
 
     const uniquePositions = new Set(normalized.map((item) => item.position));
     if (uniquePositions.size !== normalized.length) {
-      throw new ConflictException('Reorder payload contains duplicate positions');
+      throw new ConflictException(
+        'Reorder payload contains duplicate positions',
+      );
     }
 
     if (normalized.some((item) => !item.id)) {
@@ -382,7 +402,9 @@ export class InspectionTemplatesService {
     label: string,
   ) {
     if (existing.length !== normalized.length) {
-      throw new ConflictException('Reorder payload must include all ids exactly once');
+      throw new ConflictException(
+        'Reorder payload must include all ids exactly once',
+      );
     }
 
     const existingIds = new Set(existing.map((item) => item.id));

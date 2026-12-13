@@ -9,7 +9,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { createValidationPipe } from '../common/pipes/validation.pipe';
-import { CurrentUser, CurrentUserDecorator } from '../common/decorators/current-user.decorator';
+import {
+  CurrentUser,
+  CurrentUserDecorator,
+} from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
@@ -17,7 +20,10 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { CalendarImportService } from './calendar-import.service';
 import { CalendarIntegrationsService } from './calendar-integrations.service';
-import { CalendarImportApplyDto, CalendarImportPreviewDto } from './dto/calendar-import.dto';
+import {
+  CalendarImportApplyDto,
+  CalendarImportPreviewDto,
+} from './dto/calendar-import.dto';
 import { ConnectIcloudDto } from './dto/connect-icloud.dto';
 import { UpdateIntegrationCalendarDto } from './dto/update-integration-calendar.dto';
 

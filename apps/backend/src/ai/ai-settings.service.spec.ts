@@ -47,23 +47,21 @@ describe('AiSettingsService.providerFor', () => {
     const spy = jest
       .spyOn(service.llmFor('GEMINI'), 'completeJson')
       .mockResolvedValue('{"jobs":[{"id":"a","minutes":30}]}');
-    const out = await service
-      .providerFor('GEMINI')
-      .estimate(
-        {
-          vehicle: {
-            brand: null,
-            model: null,
-            year: null,
-            engine: null,
-            fuel: null,
-            km: null,
-          },
-          jobs: [{ id: 'a', name: 'Aceite', description: '' }],
-          references: [],
+    const out = await service.providerFor('GEMINI').estimate(
+      {
+        vehicle: {
+          brand: null,
+          model: null,
+          year: null,
+          engine: null,
+          fuel: null,
+          km: null,
         },
-        { apiKey: 'K', model: 'm' },
-      );
+        jobs: [{ id: 'a', name: 'Aceite', description: '' }],
+        references: [],
+      },
+      { apiKey: 'K', model: 'm' },
+    );
     expect(out[0]).toMatchObject({ id: 'a', minutes: 30 });
     expect(spy.mock.calls[0][0].temperature).toBe(0.2);
   });

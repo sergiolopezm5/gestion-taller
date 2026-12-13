@@ -1,4 +1,11 @@
-import { IsBoolean, IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { WorkOrderStatus } from '@prisma/client';
 
 export class UpdateWorkOrderStatusDto {

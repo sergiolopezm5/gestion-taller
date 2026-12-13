@@ -1,6 +1,15 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { decimalToNumber, requireDecimal, toDecimal } from '../common/utils/decimal.util';
+import {
+  decimalToNumber,
+  requireDecimal,
+  toDecimal,
+} from '../common/utils/decimal.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 import { AdjustInventoryDto } from './dto/adjust-inventory.dto';
@@ -48,7 +57,9 @@ export class InventoryService {
       orderBy: { createdAt: 'desc' },
     });
 
-    return Promise.all(items.map((item) => this.toInventoryView(tenantId, item)));
+    return Promise.all(
+      items.map((item) => this.toInventoryView(tenantId, item)),
+    );
   }
 
   async listPendingNormalization(tenantId: string) {
@@ -69,54 +80,63 @@ export class InventoryService {
 
     // Without a query, return the most recently updated items so pickers can
     // show suggestions as soon as the input receives focus.
-    return this.prisma.inventoryItem.findMany({
-      where: TenantPrisma.where(tenantId, {
-        material: {
-          isActive: true,
-          ...(query
-            ? {
-                OR: [
-                  { sku: { contains: query, mode: 'insensitive' } },
-                  { ean: { contains: query, mode: 'insensitive' } },
-                  { manufacturerRef: { contains: query, mode: 'insensitive' } },
-                  { name: { contains: query, mode: 'insensitive' } },
-                  { nameNormalized: { contains: query.toUpperCase(), mode: 'insensitive' } },
-                  { brand: { contains: query, mode: 'insensitive' } },
-                ],
-              }
-            : {}),
-        },
-      }),
-      include: {
-        material: {
-          select: {
-            id: true,
-            sku: true,
-            ean: true,
-            manufacturerRef: true,
-            name: true,
-            brand: true,
-            unit: true,
-            type: true,
+    return this.prisma.inventoryItem
+      .findMany({
+        where: TenantPrisma.where(tenantId, {
+          material: {
+            isActive: true,
+            ...(query
+              ? {
+                  OR: [
+                    { sku: { contains: query, mode: 'insensitive' } },
+                    { ean: { contains: query, mode: 'insensitive' } },
+                    {
+                      manufacturerRef: { contains: query, mode: 'insensitive' },
+                    },
+                    { name: { contains: query, mode: 'insensitive' } },
+                    {
+                      nameNormalized: {
+                        contains: query.toUpperCase(),
+                        mode: 'insensitive',
+                      },
+                    },
+                    { brand: { contains: query, mode: 'insensitive' } },
+                  ],
+                }
+              : {}),
+          },
+        }),
+        include: {
+          material: {
+            select: {
+              id: true,
+              sku: true,
+              ean: true,
+              manufacturerRef: true,
+              name: true,
+              brand: true,
+              unit: true,
+              type: true,
+            },
           },
         },
-      },
-      orderBy: { updatedAt: 'desc' },
-      take,
-    }).then((items) =>
-      items.map((item) => ({
-        inventoryItemId: item.id,
-        materialId: item.materialId,
-        sku: item.material.sku ?? '',
-        ean: item.material.ean,
-        manufacturerRef: item.material.manufacturerRef,
-        name: item.material.name,
-        brand: item.material.brand,
-        unit: item.material.unit,
-        type: item.material.type,
-        onHand: decimalToNumber(item.onHand),
-      })),
-    );
+        orderBy: { updatedAt: 'desc' },
+        take,
+      })
+      .then((items) =>
+        items.map((item) => ({
+          inventoryItemId: item.id,
+          materialId: item.materialId,
+          sku: item.material.sku ?? '',
+          ean: item.material.ean,
+          manufacturerRef: item.material.manufacturerRef,
+          name: item.material.name,
+          brand: item.material.brand,
+          unit: item.material.unit,
+          type: item.material.type,
+          onHand: decimalToNumber(item.onHand),
+        })),
+      );
   }
 
   async adjust(tenantId: string, materialId: string, dto: AdjustInventoryDto) {
@@ -197,7 +217,11 @@ export class InventoryService {
     });
   }
 
-  async updateCategory(tenantId: string, id: string, dto: UpdateInventoryCategoryDto) {
+  async updateCategory(
+    tenantId: string,
+    id: string,
+    dto: UpdateInventoryCategoryDto,
+  ) {
     const result = await this.prisma.inventoryCategory.updateMany({
       where: TenantPrisma.where(tenantId, { id }),
       data: {
@@ -220,7 +244,9 @@ export class InventoryService {
       where: TenantPrisma.where(tenantId, { categoryId: id }),
     });
     if (inUse > 0) {
-      throw new BadRequestException('Cannot delete a category with assigned materials');
+      throw new BadRequestException(
+        'Cannot delete a category with assigned materials',
+      );
     }
 
     const result = await this.prisma.inventoryCategory.deleteMany({
@@ -239,7 +265,10 @@ export class InventoryService {
     });
   }
 
-  async createSubcategory(tenantId: string, dto: CreateInventorySubcategoryDto) {
+  async createSubcategory(
+    tenantId: string,
+    dto: CreateInventorySubcategoryDto,
+  ) {
     await this.ensureCategory(tenantId, dto.categoryId);
     return this.prisma.inventorySubcategory.create({
       data: TenantPrisma.createData(tenantId, {
@@ -250,7 +279,11 @@ export class InventoryService {
     });
   }
 
-  async updateSubcategory(tenantId: string, id: string, dto: UpdateInventorySubcategoryDto) {
+  async updateSubcategory(
+    tenantId: string,
+    id: string,
+    dto: UpdateInventorySubcategoryDto,
+  ) {
     if (dto.categoryId) {
       await this.ensureCategory(tenantId, dto.categoryId);
     }
@@ -278,7 +311,9 @@ export class InventoryService {
       where: TenantPrisma.where(tenantId, { subcategoryId: id }),
     });
     if (inUse > 0) {
-      throw new BadRequestException('Cannot delete a subcategory with assigned materials');
+      throw new BadRequestException(
+        'Cannot delete a subcategory with assigned materials',
+      );
     }
 
     const result = await this.prisma.inventorySubcategory.deleteMany({
@@ -304,17 +339,24 @@ export class InventoryService {
     });
   }
 
-  async updateInventorySettings(tenantId: string, dto: UpdateTenantInventorySettingsDto) {
+  async updateInventorySettings(
+    tenantId: string,
+    dto: UpdateTenantInventorySettingsDto,
+  ) {
     this.validateTenantSettingsPayload(dto);
 
     return this.prisma.tenantInventorySettings.upsert({
       where: { tenantId },
       create: {
         tenantId,
-        defaultTaxPercent: toDecimal(dto.defaultTaxPercent) ?? new Prisma.Decimal(21),
-        defaultMarginPercent: toDecimal(dto.defaultMarginPercent) ?? new Prisma.Decimal(0),
-        defaultDiscountPercent: toDecimal(dto.defaultDiscountPercent) ?? new Prisma.Decimal(0),
-        defaultMinStock: toDecimal(dto.defaultMinStock) ?? new Prisma.Decimal(0),
+        defaultTaxPercent:
+          toDecimal(dto.defaultTaxPercent) ?? new Prisma.Decimal(21),
+        defaultMarginPercent:
+          toDecimal(dto.defaultMarginPercent) ?? new Prisma.Decimal(0),
+        defaultDiscountPercent:
+          toDecimal(dto.defaultDiscountPercent) ?? new Prisma.Decimal(0),
+        defaultMinStock:
+          toDecimal(dto.defaultMinStock) ?? new Prisma.Decimal(0),
       },
       update: {
         ...(dto.defaultTaxPercent !== undefined
@@ -338,7 +380,13 @@ export class InventoryService {
     return (
       (await this.prisma.inventoryCategorySettings.findFirst({
         where: TenantPrisma.where(tenantId, { categoryId }),
-      })) ?? { categoryId, taxPercent: null, marginPercent: null, discountPercent: null, minStock: null }
+      })) ?? {
+        categoryId,
+        taxPercent: null,
+        marginPercent: null,
+        discountPercent: null,
+        minStock: null,
+      }
     );
   }
 
@@ -360,12 +408,18 @@ export class InventoryService {
         minStock: toDecimal(dto.minStock),
       }),
       update: {
-        ...(dto.taxPercent !== undefined ? { taxPercent: toDecimal(dto.taxPercent) } : {}),
-        ...(dto.marginPercent !== undefined ? { marginPercent: toDecimal(dto.marginPercent) } : {}),
+        ...(dto.taxPercent !== undefined
+          ? { taxPercent: toDecimal(dto.taxPercent) }
+          : {}),
+        ...(dto.marginPercent !== undefined
+          ? { marginPercent: toDecimal(dto.marginPercent) }
+          : {}),
         ...(dto.discountPercent !== undefined
           ? { discountPercent: toDecimal(dto.discountPercent) }
           : {}),
-        ...(dto.minStock !== undefined ? { minStock: toDecimal(dto.minStock) } : {}),
+        ...(dto.minStock !== undefined
+          ? { minStock: toDecimal(dto.minStock) }
+          : {}),
       },
     });
   }
@@ -403,12 +457,18 @@ export class InventoryService {
         minStock: toDecimal(dto.minStock),
       }),
       update: {
-        ...(dto.taxPercent !== undefined ? { taxPercent: toDecimal(dto.taxPercent) } : {}),
-        ...(dto.marginPercent !== undefined ? { marginPercent: toDecimal(dto.marginPercent) } : {}),
+        ...(dto.taxPercent !== undefined
+          ? { taxPercent: toDecimal(dto.taxPercent) }
+          : {}),
+        ...(dto.marginPercent !== undefined
+          ? { marginPercent: toDecimal(dto.marginPercent) }
+          : {}),
         ...(dto.discountPercent !== undefined
           ? { discountPercent: toDecimal(dto.discountPercent) }
           : {}),
-        ...(dto.minStock !== undefined ? { minStock: toDecimal(dto.minStock) } : {}),
+        ...(dto.minStock !== undefined
+          ? { minStock: toDecimal(dto.minStock) }
+          : {}),
       },
     });
   }
@@ -477,10 +537,18 @@ export class InventoryService {
 
   async lowStock(tenantId: string) {
     const items = await this.list(tenantId);
-    return items.filter((item) => item.effectiveMinStock !== null && item.onHand <= item.effectiveMinStock);
+    return items.filter(
+      (item) =>
+        item.effectiveMinStock !== null &&
+        item.onHand <= item.effectiveMinStock,
+    );
   }
 
-  async getSuggestedSaleUnitPrice(tenantId: string, materialId: string, supplierId?: string) {
+  async getSuggestedSaleUnitPrice(
+    tenantId: string,
+    materialId: string,
+    supplierId?: string,
+  ) {
     const material = await this.prisma.material.findFirst({
       where: TenantPrisma.where(tenantId, { id: materialId }),
       include: { inventoryItem: true },
@@ -491,7 +559,10 @@ export class InventoryService {
 
     const [settings, supplierProduct] = await Promise.all([
       this.inventorySettingsResolver
-        ? this.inventorySettingsResolver.resolveForMaterial(tenantId, materialId)
+        ? this.inventorySettingsResolver.resolveForMaterial(
+            tenantId,
+            materialId,
+          )
         : Promise.resolve(null),
       supplierId
         ? this.prisma.supplierProduct.findFirst({
@@ -548,7 +619,11 @@ export class InventoryService {
     });
   }
 
-  async listInventoryMovements(tenantId: string, materialId: string, limit = 50) {
+  async listInventoryMovements(
+    tenantId: string,
+    materialId: string,
+    limit = 50,
+  ) {
     await this.ensureMaterial(tenantId, materialId);
     return this.prisma.inventoryMovement.findMany({
       where: TenantPrisma.where(tenantId, { materialId }),
@@ -611,7 +686,10 @@ export class InventoryService {
 
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.supplierProduct.findFirst({
-        where: TenantPrisma.where(tenantId, { id: supplierProductId, materialId }),
+        where: TenantPrisma.where(tenantId, {
+          id: supplierProductId,
+          materialId,
+        }),
       });
       if (!current) {
         throw new NotFoundException('Supplier product not found');
@@ -630,7 +708,9 @@ export class InventoryService {
           ...(dto.supplierReference !== undefined
             ? { supplierReference: dto.supplierReference?.trim() || null }
             : {}),
-          ...(dto.lastCost !== undefined ? { lastCost: toDecimal(dto.lastCost) } : {}),
+          ...(dto.lastCost !== undefined
+            ? { lastCost: toDecimal(dto.lastCost) }
+            : {}),
           ...(dto.lastDiscountPercent !== undefined
             ? { lastDiscountPercent: toDecimal(dto.lastDiscountPercent) }
             : {}),
@@ -641,10 +721,17 @@ export class InventoryService {
     });
   }
 
-  async removeSupplierProduct(tenantId: string, materialId: string, supplierProductId: string) {
+  async removeSupplierProduct(
+    tenantId: string,
+    materialId: string,
+    supplierProductId: string,
+  ) {
     await this.ensureMaterial(tenantId, materialId);
     const result = await this.prisma.supplierProduct.deleteMany({
-      where: TenantPrisma.where(tenantId, { id: supplierProductId, materialId }),
+      where: TenantPrisma.where(tenantId, {
+        id: supplierProductId,
+        materialId,
+      }),
     });
     if (result.count === 0) {
       throw new NotFoundException('Supplier product not found');
@@ -654,10 +741,15 @@ export class InventoryService {
 
   private async toInventoryView(tenantId: string, item: any) {
     const resolved = this.inventorySettingsResolver
-      ? await this.inventorySettingsResolver.resolveForMaterial(tenantId, item.materialId)
+      ? await this.inventorySettingsResolver.resolveForMaterial(
+          tenantId,
+          item.materialId,
+        )
       : null;
     const preferredSupplier =
-      item.material?.supplierProducts?.find((candidate: any) => candidate.preferred) ??
+      item.material?.supplierProducts?.find(
+        (candidate: any) => candidate.preferred,
+      ) ??
       item.material?.supplierProducts?.[0] ??
       null;
 
@@ -675,7 +767,9 @@ export class InventoryService {
             supplierId: preferredSupplier.supplierId,
             supplierName: preferredSupplier.supplier?.name ?? null,
             lastCost: decimalToNumber(preferredSupplier.lastCost),
-            lastDiscountPercent: decimalToNumber(preferredSupplier.lastDiscountPercent),
+            lastDiscountPercent: decimalToNumber(
+              preferredSupplier.lastDiscountPercent,
+            ),
             preferred: preferredSupplier.preferred,
           }
         : null,

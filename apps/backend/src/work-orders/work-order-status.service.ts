@@ -73,7 +73,9 @@ export class WorkOrderStatusService {
       select: { id: true, mappedStatus: true },
     });
     const map = new Map(existing.map((c) => [c.mappedStatus, c.id]));
-    const missing = WORK_ORDER_STATUS_ORDER.filter((status) => !map.has(status));
+    const missing = WORK_ORDER_STATUS_ORDER.filter(
+      (status) => !map.has(status),
+    );
     if (missing.length === 0) return map;
 
     await db.workOrderColumn.createMany({
@@ -108,7 +110,8 @@ export class WorkOrderStatusService {
       where: TenantPrisma.where(tenantId, { id: workOrderId }),
       select: { id: true },
     });
-    if (!workOrder) throw new NotFoundException('Orden de trabajo no encontrada');
+    if (!workOrder)
+      throw new NotFoundException('Orden de trabajo no encontrada');
 
     return this.prisma.workOrderStatusHistory.findMany({
       where: TenantPrisma.where(tenantId, { workOrderId }),
@@ -134,16 +137,14 @@ export class WorkOrderStatusService {
         checkedOutAt: true,
       },
     });
-    if (!workOrder) throw new NotFoundException('Orden de trabajo no encontrada');
+    if (!workOrder)
+      throw new NotFoundException('Orden de trabajo no encontrada');
     if (workOrder.invoicedAt) {
       throw new ConflictException(WORK_ORDER_INVOICED_MESSAGE);
     }
 
     const fromStatus = workOrder.status;
-    if (
-      input.expectedFromStatus &&
-      input.expectedFromStatus !== fromStatus
-    ) {
+    if (input.expectedFromStatus && input.expectedFromStatus !== fromStatus) {
       throw new ConflictException(
         `La orden ya no está en "${WORK_ORDER_STATUS_LABELS[input.expectedFromStatus]}" (ahora: "${WORK_ORDER_STATUS_LABELS[fromStatus]}"). Actualiza la vista.`,
       );
@@ -153,7 +154,11 @@ export class WorkOrderStatusService {
     }
 
     const automatic = input.source === WorkOrderStatusChangeSource.AUTO;
-    if (!automatic && !input.force && !isAllowedTransition(fromStatus, toStatus)) {
+    if (
+      !automatic &&
+      !input.force &&
+      !isAllowedTransition(fromStatus, toStatus)
+    ) {
       throw new BadRequestException(
         `No se puede pasar de "${WORK_ORDER_STATUS_LABELS[fromStatus]}" a "${WORK_ORDER_STATUS_LABELS[toStatus]}".`,
       );

@@ -1,9 +1,4 @@
-import {
-  Body,
-  Controller,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Post, UseGuards } from '@nestjs/common';
 import { createValidationPipe } from '../common/pipes/validation.pipe';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';

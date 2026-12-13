@@ -21,7 +21,9 @@ import { SupplierReturnsService } from './supplier-returns.service';
 @Controller('supplier-returns')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 export class SupplierReturnsController {
-  constructor(private readonly supplierReturnsService: SupplierReturnsService) {}
+  constructor(
+    private readonly supplierReturnsService: SupplierReturnsService,
+  ) {}
 
   @Get()
   @Roles('ADMIN', 'MECHANIC')

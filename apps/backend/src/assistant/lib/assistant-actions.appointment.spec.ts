@@ -129,10 +129,12 @@ describe('parser · CREATE_APPOINTMENT', () => {
 
     it('un nombre que el LLM escribe sin marcador se descarta (SEC-29)', () => {
       expect(contactOf({ name: 'Luis García' })).toBeNull();
-      expect(contactOf({ name: 'Luis García', phone: '[TELEFONO_1]' })).toEqual({
-        name: null,
-        phone: '600 12 34 56',
-      });
+      expect(contactOf({ name: 'Luis García', phone: '[TELEFONO_1]' })).toEqual(
+        {
+          name: null,
+          phone: '600 12 34 56',
+        },
+      );
       // un marcador de otro tipo tampoco sirve de nombre
       expect(contactOf({ name: '[TELEFONO_1]' })).toBeNull();
     });
@@ -217,31 +219,49 @@ describe('parser · vehicle (marca y modelo del temporal)', () => {
     parseAssistantActions(
       JSON.stringify({
         plate: '[MATRICULA_1]',
-        actions: [{ type: 'CREATE_WORK_ORDER', jobs: [{ name: 'aceite' }], ...extra }],
+        actions: [
+          { type: 'CREATE_WORK_ORDER', jobs: [{ name: 'aceite' }], ...extra },
+        ],
       }),
       MAP,
     ).actions[0];
 
   it('marca y modelo en orden y en cita', () => {
-    expect(parseWo({ vehicle: { brand: 'Seat', model: 'Ibiza' } })).toMatchObject({
+    expect(
+      parseWo({ vehicle: { brand: 'Seat', model: 'Ibiza' } }),
+    ).toMatchObject({
       vehicle: { brand: 'Seat', model: 'Ibiza' },
     });
-    const [a] = parse({ jobs: [{ name: 'x1' }], when: WHEN, vehicle: { brand: 'Seat', model: null } }).actions;
+    const [a] = parse({
+      jobs: [{ name: 'x1' }],
+      when: WHEN,
+      vehicle: { brand: 'Seat', model: null },
+    }).actions;
     expect(a).toMatchObject({ vehicle: { brand: 'Seat', model: null } });
   });
 
   it('solo modelo se conserva; nada dicho no añade el campo (orden) o es null (cita)', () => {
-    expect(parseWo({ vehicle: { brand: null, model: 'Ibiza' } })).toMatchObject({
-      vehicle: { brand: null, model: 'Ibiza' },
-    });
-    expect(parseWo({ vehicle: { brand: null, model: ' ' } })).not.toHaveProperty('vehicle');
+    expect(parseWo({ vehicle: { brand: null, model: 'Ibiza' } })).toMatchObject(
+      {
+        vehicle: { brand: null, model: 'Ibiza' },
+      },
+    );
+    expect(
+      parseWo({ vehicle: { brand: null, model: ' ' } }),
+    ).not.toHaveProperty('vehicle');
     expect(parseWo({})).not.toHaveProperty('vehicle');
-    const [a] = parse({ jobs: [{ name: 'x1' }], when: WHEN, vehicle: null }).actions;
+    const [a] = parse({
+      jobs: [{ name: 'x1' }],
+      when: WHEN,
+      vehicle: null,
+    }).actions;
     expect(a).toMatchObject({ vehicle: null });
   });
 
   it('una línea, acotado a 60 y sin marcadores sueltos', () => {
-    const out = parseWo({ vehicle: { brand: `Seat\n${'a'.repeat(100)}`, model: '[NOMBRE_9]' } });
+    const out = parseWo({
+      vehicle: { brand: `Seat\n${'a'.repeat(100)}`, model: '[NOMBRE_9]' },
+    });
     expect(out).toMatchObject({ vehicle: { model: null } });
     const brand = (out as { vehicle: { brand: string } }).vehicle.brand;
     expect(brand).not.toMatch(/\n/);

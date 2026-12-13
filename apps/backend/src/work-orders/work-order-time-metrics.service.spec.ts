@@ -33,7 +33,9 @@ describe('WorkOrderTimeMetricsService', () => {
       ],
     }).compile();
 
-    service = module.get<WorkOrderTimeMetricsService>(WorkOrderTimeMetricsService);
+    service = module.get<WorkOrderTimeMetricsService>(
+      WorkOrderTimeMetricsService,
+    );
   });
 
   it('recalculates OT and service totals from labors and time entries', async () => {
@@ -68,7 +70,12 @@ describe('WorkOrderTimeMetricsService', () => {
       },
     ]);
 
-    const result = await service.recalculateForWorkOrder('tenant-1', 'wo-1', undefined, now);
+    const result = await service.recalculateForWorkOrder(
+      'tenant-1',
+      'wo-1',
+      undefined,
+      now,
+    );
 
     expect(result).toEqual({
       estimatedMinutes: 140,
@@ -82,7 +89,11 @@ describe('WorkOrderTimeMetricsService', () => {
     expect(prismaMock.workOrderService.updateMany).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
-        where: expect.objectContaining({ tenantId: 'tenant-1', id: 'srv-1', workOrderId: 'wo-1' }),
+        where: expect.objectContaining({
+          tenantId: 'tenant-1',
+          id: 'srv-1',
+          workOrderId: 'wo-1',
+        }),
         data: {
           billedMinutes: 75,
           workedMinutes: 60,
@@ -92,7 +103,11 @@ describe('WorkOrderTimeMetricsService', () => {
     expect(prismaMock.workOrderService.updateMany).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        where: expect.objectContaining({ tenantId: 'tenant-1', id: 'srv-2', workOrderId: 'wo-1' }),
+        where: expect.objectContaining({
+          tenantId: 'tenant-1',
+          id: 'srv-2',
+          workOrderId: 'wo-1',
+        }),
         data: {
           billedMinutes: 30,
           workedMinutes: 90,
@@ -128,9 +143,15 @@ describe('WorkOrderTimeMetricsService', () => {
       workedMinutes: 50,
     });
     const byService = Object.fromEntries(
-      prismaMock.workOrderService.updateMany.mock.calls.map(([args]: any) => [args.where.id, args.data]),
+      prismaMock.workOrderService.updateMany.mock.calls.map(([args]: any) => [
+        args.where.id,
+        args.data,
+      ]),
     );
-    expect(byService['srv-main']).toEqual({ billedMinutes: 0, workedMinutes: 50 });
+    expect(byService['srv-main']).toEqual({
+      billedMinutes: 0,
+      workedMinutes: 50,
+    });
     expect(byService['srv-2']).toEqual({ billedMinutes: 30, workedMinutes: 0 });
   });
 

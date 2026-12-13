@@ -3,8 +3,6 @@ import { Prisma, type TimeEntry } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantPrisma } from '../prisma/tenant-prisma';
 
-type DbClient = PrismaService | Prisma.TransactionClient;
-
 @Injectable()
 export class WorkOrderTimeMetricsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -67,7 +65,10 @@ export class WorkOrderTimeMetricsService {
     for (const entry of timeEntries) {
       const key = entry.workOrderServiceId ?? null;
       const current = workedTotals.get(key) ?? 0;
-      workedTotals.set(key, current + this.durationMinutes(entry, referenceTime));
+      workedTotals.set(
+        key,
+        current + this.durationMinutes(entry, referenceTime),
+      );
     }
 
     const workOrderMetrics = {

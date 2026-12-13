@@ -8,6 +8,9 @@ Toda decisión que condiciona trabajo futuro (producto, diseño, arquitectura, s
 
 | ID | Fecha | Área | Decisión | Por qué | Origen | ADR |
 |---|---|---|---|---|---|---|
+| D-391 | 2026-12-13 | gestión | `.git-blame-ignore-revs` en la raíz para los commits de formato masivo (`git config blame.ignoreRevsFile .git-blame-ignore-revs`) | `git blame` sigue apuntando al cambio real tras reformatear | T-0040 | — |
+| D-390 | 2026-12-13 | arquitectura | `@typescript-eslint/no-unused-vars` con `ignoreRestSiblings: true` en el backend | Omitir propiedades con `...rest` (credenciales, datos privados de la TV) es intencionado; evita renombrados o `eslint-disable` | T-0040 | — |
+| D-389 | 2026-12-13 | operativa | `pnpm lint` del backend solo comprueba; `pnpm lint:fix` arregla y formatea | Que el gate de release no ensucie el árbol (en v0.5.0 reformateaba ~134 ficheros) | T-0040 | — |
 | D-388 | 2026-12-12 | diseño | Ningún `error.message` en crudo en `src/features`: siempre `getErrorMessage` | Barrido de cierre: el texto en inglés y «Unauthorized» no deben llegar al taller | T-0061 (usuario) | 0009 |
 | D-387 | 2026-12-12 | arquitectura | Límites del lote 3 en DTO (empresa 200/20/300/100/20/50/254, pie 2000; email de usuario 254; contraseña de usuario 8–128; iCloud usuario 254 y contraseña de app 8–100; modelo de asistente 120, clave 500; elevador 60; columna 80) alineados con el contador del formulario; sin migración (columnas `text`) | La contraseña de usuario igual que el login (128) evita usuarios que no pueden entrar; alinear contador y DTO | T-0061 (usuario) | 0009 |
 | D-386 | 2026-12-12 | diseño | `card-customize-dialog.tsx` con esquema mínimo y banner, como D-379; no queda ningún diálogo fuera del patrón | Uniformidad: el usuario quiere que no quede ningún formulario sin el patrón | T-0061 (usuario) | 0009 |

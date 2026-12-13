@@ -42,7 +42,9 @@ export class DocumentSequenceService {
     documentType: DocumentType,
     date = new Date(),
   ) {
-    return this.prisma.$transaction((tx) => this.next(tx, tenantId, documentType, date));
+    return this.prisma.$transaction((tx) =>
+      this.next(tx, tenantId, documentType, date),
+    );
   }
 
   private async allocate(

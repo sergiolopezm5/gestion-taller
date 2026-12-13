@@ -3,7 +3,9 @@ import { BadRequestException } from '@nestjs/common';
 
 const DECIMAL_RE = /^-?\d+(\.\d+)?$/;
 
-export function toDecimal(value: Prisma.Decimal | string | number | null | undefined) {
+export function toDecimal(
+  value: Prisma.Decimal | string | number | null | undefined,
+) {
   if (value === null || value === undefined) return null;
   if (value instanceof Prisma.Decimal) return value;
   if (typeof value === 'number') return new Prisma.Decimal(value);

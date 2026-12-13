@@ -6,4 +6,3 @@ export class GetScheduleResourcesQueryDto {
   @IsEnum(ScheduleResourceType)
   type?: ScheduleResourceType;
 }
-

@@ -29,7 +29,9 @@ export class InventorySkuService {
       const r = input.tireRim ?? '0';
       tokenA = sanitizeSkuToken(`${w}${p}R${r}`) || 'NEU';
     } else {
-      tokenA = sanitizeSkuToken(input.subcategoryName || input.categoryName || 'MAT');
+      tokenA = sanitizeSkuToken(
+        input.subcategoryName || input.categoryName || 'MAT',
+      );
     }
     const tokenB = sanitizeSkuToken(input.brand || 'GEN');
     const prefix = [tokenA || 'MAT', tokenB || 'GEN'].join('-');

@@ -15,6 +15,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ### Interno
 - 2026-12-14 · T-0071 · F-FLUIDS · Interno: base para consultar los fluidos y capacidades de un vehículo por su matrícula (aún sin pantalla; se activa por plan).
+- 2026-12-14 · T-0072 · F-FLUIDS · Interno: se añade IADA a la consulta de fluidos (capacidad del filtro y refrigerante) con cruce automático del vehículo.
 
 ## v0.6.0 · 2026-12-13
 

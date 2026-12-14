@@ -8,6 +8,9 @@ import { TenantGuard } from '../common/guards/tenant.guard';
 import { createValidationPipe } from '../common/pipes/validation.pipe';
 import {
   FluidsPlateQueryDto,
+  IadaModelsQueryDto,
+  IadaSelectDto,
+  IadaTypesQueryDto,
   LookupFluidsDto,
   SelectFluidsDto,
 } from './dto/fluids.dto';
@@ -54,6 +57,27 @@ describe('VehicleFluidsController (metadatos)', () => {
     expect(guard.canActivate(ctx('ADMINISTRATION', proto.list))).toBe(true);
     expect(guard.canActivate(ctx('SUPERADMIN', proto.lookup))).toBe(true);
   });
+
+  it.each(['iadaMakes', 'iadaModels', 'iadaTypes', 'iadaSelect'] as const)(
+    '%s (IADA): solo ADMIN, RECEPTIONIST y MECHANIC, y ADMINISTRATION queda fuera',
+    (name) => {
+      expect(rolesOf(proto[name])).toEqual([
+        'ADMIN',
+        'MECHANIC',
+        'RECEPTIONIST',
+      ]);
+      const guard = new RolesGuard(new Reflector());
+      const ctx = (role: string) =>
+        ({
+          getHandler: () => proto[name],
+          getClass: () => VehicleFluidsController,
+          switchToHttp: () => ({ getRequest: () => ({ user: { role } }) }),
+        }) as never;
+      expect(guard.canActivate(ctx('ADMINISTRATION'))).toBe(false);
+      expect(guard.canActivate(ctx('SUPERADMIN'))).toBe(true);
+      expect(guard.canActivate(ctx('MECHANIC'))).toBe(true);
+    },
+  );
 });
 
 describe('DTO de fluidos con createValidationPipe', () => {
@@ -165,6 +189,91 @@ describe('DTO de fluidos con createValidationPipe', () => {
         tenantId: 'otro',
       })) as Record<string, unknown>;
       expect(out).not.toHaveProperty('tenantId');
+    });
+  });
+});
+
+describe('DTO de IADA con createValidationPipe', () => {
+  const pipe = createValidationPipe();
+  const run = (type: new () => object, value: unknown) =>
+    pipe.transform(value, { type: 'query', metatype: type, data: '' });
+  const rejects = async (type: new () => object, value: unknown) => {
+    await expect(run(type, value)).rejects.toMatchObject({ status: 400 });
+  };
+  const goodIds = ['d9fe4c31099efeab', 'A1', 'a'.repeat(32), '0'];
+  const badIds = [
+    undefined,
+    null,
+    '',
+    '   ',
+    'a'.repeat(33),
+    'a b',
+    '../x',
+    'a-b',
+    'a_b',
+    "x'y",
+    '1;DROP',
+    '<script>',
+    'id\n1',
+    'a&action=Evil',
+    'ñ',
+    12,
+    ['a', 'b'],
+    { $ne: 'x' },
+  ];
+
+  it.each([
+    ['IadaModelsQueryDto', IadaModelsQueryDto, 'makeId'],
+    ['IadaTypesQueryDto', IadaTypesQueryDto, 'modelId'],
+  ] as const)('%s acepta ids y recorta espacios', async (_n, dto, field) => {
+    for (const id of goodIds)
+      await expect(run(dto, { [field]: id })).resolves.toMatchObject({
+        [field]: id,
+      });
+    await expect(run(dto, { [field]: ' ab12 ' })).resolves.toMatchObject({
+      [field]: 'ab12',
+    });
+  });
+
+  it.each([
+    ['IadaModelsQueryDto', IadaModelsQueryDto, 'makeId'],
+    ['IadaTypesQueryDto', IadaTypesQueryDto, 'modelId'],
+  ] as const)(
+    '%s rechaza ids con caracteres raros o de más de 32',
+    async (_n, dto, field) => {
+      for (const id of badIds) await rejects(dto, { [field]: id });
+    },
+  );
+
+  describe('IadaSelectDto', () => {
+    const ok = { plate: '5502 NCV', typeId: '709ab9376fa8ca99' };
+    it('acepta matrícula con espacios y typeId válido', async () => {
+      await expect(run(IadaSelectDto, ok)).resolves.toMatchObject(ok);
+    });
+    it('rechaza typeId raro o largo', async () => {
+      for (const typeId of badIds)
+        await rejects(IadaSelectDto, { ...ok, typeId });
+    });
+    it('rechaza matrícula inválida o ausente', async () => {
+      for (const plate of [
+        undefined,
+        '',
+        'HOLA',
+        '55NCV',
+        'x'.repeat(16),
+        5502,
+      ])
+        await rejects(IadaSelectDto, { ...ok, plate });
+    });
+    it('whitelist: tenantId, source o vehicleLabel del cliente se descartan', async () => {
+      const out = (await run(IadaSelectDto, {
+        ...ok,
+        tenantId: 'otro',
+        source: 'CASTROL',
+        vehicleLabel: 'falsa',
+        label: 'x',
+      })) as Record<string, unknown>;
+      expect(Object.keys(out).sort()).toEqual(['plate', 'typeId']);
     });
   });
 });

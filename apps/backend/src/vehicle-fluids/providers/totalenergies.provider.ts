@@ -17,16 +17,13 @@ import {
   num,
   str,
 } from '../lib/guards';
+import { fold } from '../lib/fluid-kind';
 import { cleanText, finalizeComponents } from '../lib/text';
 
 /** Sin `exp` en el JWT, el token se reutiliza este tiempo. */
 const DEFAULT_TOKEN_MS = 10 * 60 * 1000;
 /** Margen antes del `exp`. */
 const TOKEN_MARGIN_MS = 60 * 1000;
-
-function fold(value: string): string {
-  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-}
 
 export function totalKind(typeOriginal: string, appName: string): FluidKind {
   const type = fold(typeOriginal);

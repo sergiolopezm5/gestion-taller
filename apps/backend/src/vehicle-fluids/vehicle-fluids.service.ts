@@ -3,24 +3,21 @@ import {
   Inject,
   Injectable,
   Logger,
-  Optional,
 } from '@nestjs/common';
-import { FluidSource, Prisma } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { FluidProfileStore } from './fluid-profile.store';
 import { FluidsLimiterService } from './fluids-limiter.service';
+import { IadaService } from './iada.service';
 import {
-  FLUIDS_NOW,
   FLUIDS_PROVIDERS,
   FluidComponent,
-  FluidProfileData,
   FluidSourceName,
   FluidsProvider,
   FluidsSourceError,
   FluidVariant,
+  IadaCross,
   SavedFluidProfile,
 } from './lib/fluid-profile.types';
-import { isRecord } from './lib/guards';
-import { isSpanishPlate, normalizeFluidPlate } from './lib/plate';
+import { requireFluidPlate } from './lib/plate';
 import { VariantCache } from './variant-cache';
 
 export type LookupResult =
@@ -30,7 +27,7 @@ export type LookupResult =
   | { status: 'DISABLED' };
 
 export type SelectResult =
-  | { status: 'OK'; profile: SavedFluidProfile }
+  | { status: 'OK'; profile: SavedFluidProfile; iada: IadaCross }
   | { status: 'UNAVAILABLE' }
   | { status: 'DISABLED' };
 
@@ -43,45 +40,24 @@ export class VehicleFluidsService {
   private readonly logger = new Logger(VehicleFluidsService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly store: FluidProfileStore,
     private readonly limiter: FluidsLimiterService,
     private readonly cache: VariantCache,
     @Inject(FLUIDS_PROVIDERS) private readonly providers: FluidsProvider[],
-    @Optional()
-    @Inject(FLUIDS_NOW)
-    private readonly now: () => number = Date.now,
+    private readonly iada: IadaService,
   ) {}
-
-  /** Plan (`Allowed`) y taller (`Enabled`): los dos deben estar activos. */
-  private async isEnabled(tenantId: string): Promise<boolean> {
-    const settings = await this.prisma.tenantSettings.findUnique({
-      where: { tenantId },
-      select: { fluidsLookupAllowed: true, fluidsLookupEnabled: true },
-    });
-    return !!settings?.fluidsLookupAllowed && !!settings?.fluidsLookupEnabled;
-  }
-
-  private requirePlate(raw: string): string {
-    const plate = normalizeFluidPlate(raw);
-    if (!isSpanishPlate(plate))
-      throw new BadRequestException('Matrícula no válida');
-    return plate;
-  }
 
   /** Perfiles guardados de la matrícula; se sirven aunque los interruptores estén apagados. */
   async list(
     tenantId: string,
     rawPlate: string,
   ): Promise<{ enabled: boolean; profiles: SavedFluidProfile[] }> {
-    const plate = this.requirePlate(rawPlate);
-    const [enabled, rows] = await Promise.all([
-      this.isEnabled(tenantId),
-      this.prisma.vehicleFluidProfile.findMany({
-        where: { tenantId, plate },
-        orderBy: { fetchedAt: 'desc' },
-      }),
+    const plate = requireFluidPlate(rawPlate);
+    const [enabled, profiles] = await Promise.all([
+      this.store.isEnabled(tenantId),
+      this.store.listByPlate(tenantId, plate),
     ]);
-    return { enabled, profiles: rows.map((row) => this.toSaved(row)) };
+    return { enabled, profiles };
   }
 
   async lookup(
@@ -89,8 +65,8 @@ export class VehicleFluidsService {
     rawPlate: string,
     forced?: FluidSourceName,
   ): Promise<LookupResult> {
-    if (!(await this.isEnabled(tenantId))) return { status: 'DISABLED' };
-    const plate = this.requirePlate(rawPlate);
+    if (!(await this.store.isEnabled(tenantId))) return { status: 'DISABLED' };
+    const plate = requireFluidPlate(rawPlate);
     this.limiter.acquire(tenantId);
 
     const order = this.providers.filter((p) => !forced || p.source === forced);
@@ -125,8 +101,8 @@ export class VehicleFluidsService {
     source: FluidSourceName,
     sourceVehicleId: string,
   ): Promise<SelectResult> {
-    if (!(await this.isEnabled(tenantId))) return { status: 'DISABLED' };
-    const plate = this.requirePlate(rawPlate);
+    if (!(await this.store.isEnabled(tenantId))) return { status: 'DISABLED' };
+    const plate = requireFluidPlate(rawPlate);
     this.limiter.acquire(tenantId);
 
     const variant = this.cache.find(tenantId, source, plate, sourceVehicleId);
@@ -153,48 +129,24 @@ export class VehicleFluidsService {
     // Una recomendación sin ningún dato aprovechable no se guarda.
     if (components.length === 0) return { status: 'UNAVAILABLE' };
 
-    const fetchedAt = new Date(this.now());
-    const data: FluidProfileData = { v: 1, components };
-    const row = await this.prisma.vehicleFluidProfile.upsert({
-      where: { tenantId_plate_source: { tenantId, plate, source } },
-      create: {
-        tenantId,
-        plate,
-        source,
-        sourceVehicleId: variant.sourceVehicleId,
-        vehicleLabel: variant.label,
-        data: data as unknown as Prisma.InputJsonValue,
-        fetchedAt,
-        createdById: actor.userId,
-      },
-      update: {
-        sourceVehicleId: variant.sourceVehicleId,
-        vehicleLabel: variant.label,
-        data: data as unknown as Prisma.InputJsonValue,
-        fetchedAt,
-      },
-    });
-    return { status: 'OK', profile: this.toSaved(row) };
-  }
-
-  private toSaved(row: {
-    source: FluidSource;
-    sourceVehicleId: string;
-    vehicleLabel: string;
-    fetchedAt: Date;
-    data: Prisma.JsonValue;
-  }): SavedFluidProfile {
-    const components =
-      isRecord(row.data) && Array.isArray(row.data.components)
-        ? (row.data.components as unknown as FluidComponent[])
-        : [];
-    return {
-      source: row.source as FluidSourceName,
-      sourceVehicleId: row.sourceVehicleId,
-      vehicleLabel: row.vehicleLabel,
-      fetchedAt: row.fetchedAt.toISOString(),
+    const profile = await this.store.save({
+      tenantId,
+      userId: actor.userId,
+      plate,
+      source,
+      sourceVehicleId: variant.sourceVehicleId,
+      vehicleLabel: variant.label,
       components,
-    };
+    });
+    // El perfil principal ya está guardado: el cruce con IADA no puede estropearlo.
+    const iada = await this.iada.crossFrom(
+      tenantId,
+      actor,
+      plate,
+      source,
+      variant,
+    );
+    return { status: 'OK', profile, iada };
   }
 
   /** Solo la fuente, el tipo y el estado HTTP: nunca la matrícula ni el cuerpo. */

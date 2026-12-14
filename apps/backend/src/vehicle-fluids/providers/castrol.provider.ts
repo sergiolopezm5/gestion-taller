@@ -3,7 +3,6 @@ import {
   FLUIDS_LIMITS,
   FLUIDS_NOW,
   FluidComponent,
-  FluidKind,
   FluidsProvider,
   FluidsSourceError,
   FluidVariant,
@@ -17,41 +16,14 @@ import {
   num,
   str,
 } from '../lib/guards';
+import { upperBound } from '../lib/capacity';
+import { classifyFluidKind } from '../lib/fluid-kind';
 import { cleanText, finalizeComponents } from '../lib/text';
 
 const SETTINGS_TTL_MS = 60 * 60 * 1000;
 const MAX_ALTERNATES = 5;
 
-/** Texto sin tildes y en minúsculas, para clasificar por nombre. */
-function fold(value: string): string {
-  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-}
-
-export function castrolKind(name: string): FluidKind {
-  const n = fold(name);
-  if (/diferencial|transferencia/.test(n)) return 'OTHER';
-  if (/transmision|caja de cambio|cambio/.test(n)) {
-    if (/manual/.test(n)) return 'MANUAL_GEARBOX';
-    if (/automatic/.test(n)) return 'AUTO_GEARBOX';
-    return 'OTHER';
-  }
-  if (/refrigera/.test(n)) return 'COOLANT';
-  if (/freno|embrague/.test(n)) return 'BRAKE';
-  if (/direccion/.test(n)) return 'POWER_STEERING';
-  if (/aire|climatiza/.test(n)) return 'AC';
-  if (/grasa|engrase/.test(n)) return 'GREASE';
-  if (/^motor/.test(n)) return 'ENGINE_OIL';
-  return 'OTHER';
-}
-
-/** «3,6-3,9» -> 3.9 (límite superior); «2,2» -> 2.2. */
-function upperBound(value: string): number | undefined {
-  const parts = value
-    .split('-')
-    .map((p) => Number(p.trim().replace(',', '.')))
-    .filter((n) => Number.isFinite(n));
-  return parts.length ? Math.max(...parts) : undefined;
-}
+export const castrolKind = classifyFluidKind;
 
 function unitLabel(unit: string): string {
   return /^litro/i.test(unit) ? 'L' : unit;

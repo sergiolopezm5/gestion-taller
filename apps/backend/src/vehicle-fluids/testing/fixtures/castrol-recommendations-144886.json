@@ -1,0 +1,302 @@
+{
+  "vehicle": {
+    "id": 144886,
+    "make": "Audi (EU)",
+    "model": "A5, S5, RS 5",
+    "type": "A5 50 TDI quattro (210 kW)",
+    "yearFrom": 2020,
+    "yearTo": 2025,
+    "fuleType": "Diésel + eléctrico (híbrido)"
+  },
+  "components": [
+    {
+      "id": 933339,
+      "name": "Motor",
+      "code": "DMGA",
+      "appOrder": 1,
+      "vehicleComponentVolumes": [
+        {
+          "name": "Capacidad",
+          "value": "6,1",
+          "unit": "litro",
+          "condition": ""
+        }
+      ],
+      "consumables": null,
+      "recommendedProduct": {
+        "id": 470183,
+        "name": "Castrol EDGE 0W-30 LL",
+        "productAppOrder": 84,
+        "useAppOrder": 2,
+        "serviceIntervals": [],
+        "productCategoryId": 1,
+        "productFamilyId": 8,
+        "productViscosityId": null,
+        "packartUrl": [
+          "https://www.castrol.com/content/dam/castrol/country-sites-new/en_gb/united-kingdom/home/oil-finder-images/oil-finder/edge_0w-30ll.jpg?variant=1",
+          "https://www.castrol.com/content/dam/castrol/country-sites-new/es_es/spain/home/edge/EDGE_1L.jpg",
+          "https://www.castrol.com/content/dam/castrol/country-sites-new/es_es/spain/home/edge/EDGE_4-5L.jpg",
+          "https://www.castrol.com/content/dam/castrol/country-sites-new/es_es/spain/home/edge/EDGE_BrandMessage.jpg",
+          "https://www.castrol.com/content/dam/castrol/country-sites-new/es_es/spain/home/edge/EDGE_Claim_Banner.jpg"
+        ],
+        "description": "<p>Las normativas anticontaminación, cada vez más restrictivas, implican un reto continuo en el que se exige producir más\npotencia mecánica a la vez que se optimiza la eficiencia de los motores y se reduce su uso de combustible. El\nlubricante de motor tiene un papel fundamental para mejorar este rendimiento.\nLos motores son complejos, con muchas piezas móviles. El movimiento de éstas puede ser una fuente de pérdidas\nenergéticas si existen ineficiencias, como las generadas por la fricción. Estas pérdidas derivan, inequívocamente, en\nun peor desempeño del motor. El principal reto es mantener la alta eficiencia que demanda el conductor y, a la vez,\ncumplir con los límites legales de contaminación.\nLa gama Castrol EDGE es más fuerte bajo presión, liberando el rendimiento y eficiencia de tu motor para entregar más\npotencia con la misma cantidad de combustible*.\nCastrol EDGE: libera el verdadero rendimiento de tu motor.</p>",
+        "contents": [],
+        "sku": null,
+        "rank": 371,
+        "msdsUrl": "https://msdspds.castrol.com/ussds/amersdsf.nsf/Files/64855303E2B6814D80258E0900528488/$File/3294334.pdf",
+        "pdsUrl": "https://msdspds.castrol.com/bpglis/FusionPDS.nsf/Files/E22F9640ABFB1C7480258AF2003E27D1/$File/wepp-cr6l3t.pdf",
+        "productVolumeIds": [null, 6, 4, 2, 1, 5],
+        "links": [
+          {
+            "id": 139385,
+            "link": "https://www.amazon.es/dp/B0CR6SBXJM",
+            "displayText": "Amazon 5L",
+            "isMarketing": false,
+            "volumeId": null
+          },
+          {
+            "id": 139386,
+            "link": "https://www.amazon.es/dp/B0CR6T8Y46",
+            "displayText": "Amazon 1L",
+            "isMarketing": false,
+            "volumeId": null
+          }
+        ]
+      },
+      "alternateProducts": []
+    },
+    {
+      "id": 933334,
+      "name": "Diferencial, atrás",
+      "code": "0G2",
+      "appOrder": 3,
+      "vehicleComponentVolumes": [
+        {
+          "name": "Capacidad",
+          "value": "0,85-0,95",
+          "unit": "litro",
+          "condition": ""
+        }
+      ],
+      "consumables": null,
+      "alternateProducts": []
+    },
+    {
+      "id": 933337,
+      "name": "Diferencial, trasero, secciones exteriores",
+      "code": "0D3",
+      "appOrder": 3,
+      "vehicleComponentVolumes": [
+        {
+          "name": "Capacidad",
+          "value": "0,93",
+          "unit": "litro",
+          "condition": ""
+        }
+      ],
+      "consumables": null,
+      "alternateProducts": []
+    },
+    {
+      "id": 933333,
+      "name": "Diferencial, atrás",
+      "code": "0D3",
+      "appOrder": 3,
+      "vehicleComponentVolumes": [
+        {
+          "name": "Capacidad",
+          "value": "0,95",
+          "unit": "litro",
+          "condition": ""
+        }
+      ],
+      "consumables": null,
+      "recommendedProduct": {
+        "id": 469698,
+        "name": "Castrol TRANSMAX Axle Long Life 75W-90",
+        "productAppOrder": 156,
+        "useAppOrder": 13,
+        "serviceIntervals": [],
+        "productCategoryId": 25,
+        "productFamilyId": 8,
+        "productViscosityId": 16,
+        "packartUrl": "https://castrol.com/content/dam/castrol/country-sites-new/en_gb/united-kingdom/home/car-engine-oils/transmax_axle_longlife_75w90.jpg?variant=2",
+        "description": "<p><b>Castrol Transmax Axle Long Life 75W-90</b>, formulado con Smooth Drive Technology™, es un fluido de eje trasero totalmente sintético. Proporciona una protección superior, especialmente cuando se conduce en condiciones de parada-arranque o extremas, p. remolque. Esto permite una operación del eje más suave y reducción de ruido, lo que resulta en una conducción más cómoda durante toda la vida útil del vehículo. Especialmente diseñado y aprobado por BMW para su uso en todas las transmisiones finales BMW equipadas con diferenciales convencionales (no de deslizamiento limitado). Es la principal recomendación de Castrol para transmisiones finales en vehículos comerciales pesados, y está aprobada por MAN, Scania y ZF.</p>",
+        "contents": [],
+        "sku": null,
+        "rank": 52,
+        "msdsUrl": "https://msdspds.castrol.com/msdspds/msdspds.nsf/CastrolResults?OpenForm&c=Spain%20(ES)&l=Spanish%20(ES)&p=Castrol Transmax Axle Long Life 75W-90&t=MSDS",
+        "pdsUrl": "https://msdspds.castrol.com/msdspds/msdspds.nsf/CastrolResults?OpenForm&c=Spain%20(ES)&l=Spanish%20(ES)&p=Castrol%20Radicool%20NF&t=PDS",
+        "productVolumeIds": [null, 6, 5, 2],
+        "links": [
+          {
+            "id": 139482,
+            "link": "https://www.amazon.es/dp/B0C816H6CM",
+            "displayText": "Amazon 1L",
+            "isMarketing": false,
+            "volumeId": null
+          }
+        ]
+      },
+      "alternateProducts": []
+    },
+    {
+      "id": 933338,
+      "name": "Diferencial, del cambio automático",
+      "code": "",
+      "appOrder": 3,
+      "vehicleComponentVolumes": [],
+      "consumables": null,
+      "recommendedProduct": {
+        "id": 469698,
+        "name": "Castrol TRANSMAX Axle Long Life 75W-90",
+        "productAppOrder": 156,
+        "useAppOrder": 13,
+        "serviceIntervals": [],
+        "productCategoryId": 25,
+        "productFamilyId": 8,
+        "productViscosityId": 16,
+        "packartUrl": "https://castrol.com/content/dam/castrol/country-sites-new/en_gb/united-kingdom/home/car-engine-oils/transmax_axle_longlife_75w90.jpg?variant=2",
+        "description": "<p><b>Castrol Transmax Axle Long Life 75W-90</b>, formulado con Smooth Drive Technology™, es un fluido de eje trasero totalmente sintético. Proporciona una protección superior, especialmente cuando se conduce en condiciones de parada-arranque o extremas, p. remolque. Esto permite una operación del eje más suave y reducción de ruido, lo que resulta en una conducción más cómoda durante toda la vida útil del vehículo. Especialmente diseñado y aprobado por BMW para su uso en todas las transmisiones finales BMW equipadas con diferenciales convencionales (no de deslizamiento limitado). Es la principal recomendación de Castrol para transmisiones finales en vehículos comerciales pesados, y está aprobada por MAN, Scania y ZF.</p>",
+        "contents": [],
+        "sku": null,
+        "rank": 52,
+        "msdsUrl": "https://msdspds.castrol.com/msdspds/msdspds.nsf/CastrolResults?OpenForm&c=Spain%20(ES)&l=Spanish%20(ES)&p=Castrol Transmax Axle Long Life 75W-90&t=MSDS",
+        "pdsUrl": "https://msdspds.castrol.com/msdspds/msdspds.nsf/CastrolResults?OpenForm&c=Spain%20(ES)&l=Spanish%20(ES)&p=Castrol%20Radicool%20NF&t=PDS",
+        "productVolumeIds": [null, 6, 5, 2],
+        "links": [
+          {
+            "id": 139482,
+            "link": "https://www.amazon.es/dp/B0C816H6CM",
+            "displayText": "Amazon 1L",
+            "isMarketing": false,
+            "volumeId": null
+          }
+        ]
+      },
+      "alternateProducts": []
+    },
+    {
+      "id": 933336,
+      "name": "Transmisión, automática",
+      "code": "0D5 8/1",
+      "appOrder": 3,
+      "vehicleComponentVolumes": [
+        {
+          "name": "Capacidad",
+          "value": "8,6-9",
+          "unit": "litro",
+          "condition": "Llenado en seco"
+        },
+        {
+          "name": "Capacidad",
+          "value": "3,6-4",
+          "unit": "litro",
+          "condition": "Llenado tras el mantenimiento"
+        }
+      ],
+      "consumables": null,
+      "recommendedProduct": {
+        "id": 469577,
+        "name": "Castrol TRANSMAX ATF DEXRON®-VI MERCON® LV Multivehicle",
+        "productAppOrder": 147,
+        "useAppOrder": 13,
+        "serviceIntervals": [],
+        "productCategoryId": 25,
+        "productFamilyId": 8,
+        "productViscosityId": null,
+        "packartUrl": "https://castrol.com/content/dam/castrol/country-sites-new/en_gb/united-kingdom/home/car-engine-oils/transmax_atf_dexron_vi_mercon_lv_multivehicle.jpg?variant=2",
+        "description": "<p><b>Castrol Transmax ATF DEXRON®-VI MERCON® LV</b>, formulado con Smooth Drive Technology™, está diseñado para su uso en las modernas transmisiones automáticas. Su avanzada tecnología proporciona una mayor duración de la transmisión. <b>Castrol Transmax ATF DEXRON®-VI MERCON® LV</b> está aprobado y recomendado por GM y Ford para su uso en vehículos que requieren sus últimas especificaciones ATF y también excede los requisitos de la JASO-1A para su uso en la mayoría de las transmisiones automáticas de Asia. <b>Castrol Transmax ATF DEXRON®-VI MERCON® LV</b>, es también adecuado a su uso en la mayoría de las transmisiones automáticas de 6, 7, 8 y 9 cambios de los automóviles Europeos. Formulado con Smooth Drive Technology™, ofrece una protección mejorada y proporciona a los conductores una conducción más suave durante más tiempo.</p>",
+        "contents": [],
+        "sku": null,
+        "rank": 39,
+        "msdsUrl": "https://msdspds.castrol.com/msdspds/msdspds.nsf/CastrolResults?OpenForm&c=Spain%20(ES)&l=Spanish%20(ES)&p=Castrol Transmax ATF DEXRON®-VI MERCON® LV Multivehicle&t=MSDS",
+        "pdsUrl": "https://msdspds.castrol.com/msdspds/msdspds.nsf/CastrolResults?OpenForm&c=Spain%20(ES)&l=Spanish%20(ES)&p=Castrol%20Motorcycle%20Coolant&t=PDS",
+        "productVolumeIds": [null, 5, 6, 2],
+        "links": [
+          {
+            "id": 139479,
+            "link": "https://www.amazon.es/dp/B0C818PTFS",
+            "displayText": "Amazon 1L",
+            "isMarketing": false,
+            "volumeId": null
+          }
+        ]
+      },
+      "alternateProducts": []
+    },
+    {
+      "id": 933331,
+      "name": "Caja de transferencia, de automático",
+      "code": "",
+      "appOrder": 3,
+      "vehicleComponentVolumes": [],
+      "consumables": null,
+      "recommendedProduct": {
+        "id": 469687,
+        "name": "Castrol TRANSMAX Limited Slip LL 75W-140",
+        "productAppOrder": 160,
+        "useAppOrder": 13,
+        "serviceIntervals": [],
+        "productCategoryId": 25,
+        "productFamilyId": 8,
+        "productViscosityId": 14,
+        "packartUrl": "https://castrol.com/content/dam/castrol/country-sites-new/en_gb/united-kingdom/home/car-engine-oils/transmax_limited_slip_ll_75w140.jpg?variant=2",
+        "description": "<p><b>Castrol Transmax Limited Slip LL 75W-140</b>, formulado con Smooth Drive Technology™, es un aceite sintético de engranajes hipoidales formulado para su uso en diferenciales convencionales y de deslizamiento limitado. Ha demostrado un rendimiento excepcional en vehículos de competición que emplean diferenciales de deslizamiento limitado. Está aprobado para su uso en los diferenciales de deslizamiento limitado de alto rendimiento de BMW-M Series y Mercedes Benz AMG.</p>",
+        "contents": [],
+        "sku": null,
+        "rank": 54,
+        "msdsUrl": "https://msdspds.castrol.com/msdspds/msdspds.nsf/CastrolResults?OpenForm&c=Spain%20(ES)&l=Spanish%20(ES)&p=Castrol Transmax Limited Slip LL 75W-140&t=MSDS",
+        "pdsUrl": "https://msdspds.castrol.com/msdspds/msdspds.nsf/CastrolResults?OpenForm&c=Spain%20(ES)&l=Spanish%20(ES)&p=Castrol%20POWER1%20Racing%204T%2010W-30&t=PDS",
+        "productVolumeIds": [null, 5, 6, 2],
+        "links": [
+          {
+            "id": 139485,
+            "link": "https://www.amazon.es/dp/B0C8JQXW4J",
+            "displayText": "Amazon 1L",
+            "isMarketing": false,
+            "volumeId": null
+          }
+        ]
+      },
+      "alternateProducts": []
+    },
+    {
+      "id": 933335,
+      "name": "Sistema de frenos hidráulico",
+      "code": "",
+      "appOrder": 5,
+      "vehicleComponentVolumes": [],
+      "consumables": null,
+      "recommendedProduct": {
+        "id": 467285,
+        "name": "Castrol React DOT 4 Low Temp",
+        "productAppOrder": 197,
+        "useAppOrder": 13,
+        "serviceIntervals": [{ "name": "24 meses", "type": "Cambiar cada" }],
+        "productCategoryId": 17,
+        "productFamilyId": 5,
+        "productViscosityId": null,
+        "packartUrl": "https://www.castrol.com/content/dam/castrol/country-sites-new/en_gb/united-kingdom/home/oil-selector-images/drum_packshot2.png",
+        "description": "<p><b>Castrol React DOT 4 Low Temp</b> es un líquido de frenos sintético con alto punto de ebullición que excede ampliamente los requerimientos técnicos marcados por las normas SAE J1704, FMVSS 116 DOT 3 y DOT 4, ISO 4925 y JIS K2233. Este producto ha sido formulado con una mezcla polialcalina de éteres de glicol y esteres de Boro, conjuntamente, con otros aditivos de alto rendimiento e inhibidores que proporcionan una protección esencial frente a los efectos de la corrosión y el bloqueo del sistema por la formación de burbujas debido a las altas temperaturas.</p><p><b>Castrol React DOT 4 Low Temp</b> es un líquido de frenos diseñado para su uso en todos los sistemas de frenos, particularmente, aquellos que estén expuestos a condiciones de servicio extremas tales como vehículos de alto rendimiento y en condiciones de carrera.</p><p>Cumple con la norma UNE 26 109 88 (Certificado nº 205).</p>",
+        "contents": [],
+        "sku": null,
+        "rank": 349,
+        "msdsUrl": "https://msdspds.castrol.com/msdspds/msdspds.nsf/CastrolResults?OpenForm&c=Spain%20(ES)&l=Spanish%20(ES)&n=&b=All&p=Castrol%20React%20DOT%204%20Low%20Temp&t=MSDS",
+        "pdsUrl": "https://msdspds.castrol.com/msdspds/msdspds.nsf/CastrolResults?OpenForm&c=Spain%20(ES)&l=Spanish%20(ES)&n=&b=All&p=Castrol%20React%20DOT%204%20Low%20Temp&t=PDS",
+        "productVolumeIds": [null, 1, 11],
+        "links": []
+      },
+      "alternateProducts": []
+    },
+    {
+      "id": 933332,
+      "name": "Sistema de refrigeración",
+      "code": "",
+      "appOrder": 8,
+      "vehicleComponentVolumes": [],
+      "consumables": null,
+      "alternateProducts": []
+    }
+  ]
+}

@@ -13,6 +13,9 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-14 · T-0070 · F-APPT · Editar una cita: al añadir o cambiar servicios, la duración de la visita en «¿Cuándo?» se actualiza con la suma de los tiempos; si no cuadra, se avisa de lo que falta o sobra con un botón para ajustarlo.
 - 2026-12-14 · T-0070 · F-AGENDA · Agenda en el móvil: al abrir el detalle de una cita ya no se despliega solo el selector de mecánico.
 
+### Interno
+- 2026-12-14 · T-0071 · F-FLUIDS · Interno: base para consultar los fluidos y capacidades de un vehículo por su matrícula (aún sin pantalla; se activa por plan).
+
 ## v0.6.0 · 2026-12-13
 
 ### Novedades

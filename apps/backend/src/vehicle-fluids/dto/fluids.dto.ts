@@ -1,0 +1,67 @@
+import { Transform } from 'class-transformer';
+import {
+  IsIn,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  registerDecorator,
+  ValidationOptions,
+} from 'class-validator';
+import { FLUID_SOURCES, FluidSourceName } from '../lib/fluid-profile.types';
+import { isSpanishPlate, normalizeFluidPlate } from '../lib/plate';
+
+/** Matrícula española una vez normalizada (se acepta con espacios o guiones). */
+export function IsFluidPlate(options?: ValidationOptions) {
+  return (object: object, propertyName: string) =>
+    registerDecorator({
+      name: 'isFluidPlate',
+      target: object.constructor,
+      propertyName,
+      options: { message: 'Matrícula no válida', ...options },
+      validator: {
+        validate: (value: unknown) =>
+          typeof value === 'string' &&
+          isSpanishPlate(normalizeFluidPlate(value)),
+      },
+    });
+}
+
+const trim = () =>
+  Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  );
+
+export class FluidsPlateQueryDto {
+  @IsString()
+  @MaxLength(15)
+  @IsFluidPlate()
+  plate!: string;
+}
+
+export class LookupFluidsDto {
+  @IsString()
+  @MaxLength(15)
+  @IsFluidPlate()
+  plate!: string;
+
+  @IsOptional()
+  @IsIn(FLUID_SOURCES)
+  source?: FluidSourceName;
+}
+
+export class SelectFluidsDto {
+  @IsString()
+  @MaxLength(15)
+  @IsFluidPlate()
+  plate!: string;
+
+  @IsIn(FLUID_SOURCES)
+  source!: FluidSourceName;
+
+  @trim()
+  @IsString()
+  @MaxLength(64)
+  @Matches(/^[A-Za-z0-9_-]+$/, { message: 'Identificador no válido' })
+  sourceVehicleId!: string;
+}

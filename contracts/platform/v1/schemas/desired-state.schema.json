@@ -47,12 +47,16 @@
             },
             "voiceAi": {
               "type": "boolean"
+            },
+            "fluidsLookup": {
+              "type": "boolean"
             }
           },
           "required": [
             "plateLookup",
             "aiEstimation",
-            "voiceAi"
+            "voiceAi",
+            "fluidsLookup"
           ],
           "additionalProperties": {
             "type": "boolean"
@@ -144,12 +148,16 @@
                   },
                   "voiceAi": {
                     "type": "boolean"
+                  },
+                  "fluidsLookup": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
                   "plateLookup",
                   "aiEstimation",
-                  "voiceAi"
+                  "voiceAi",
+                  "fluidsLookup"
                 ],
                 "additionalProperties": {
                   "type": "boolean"

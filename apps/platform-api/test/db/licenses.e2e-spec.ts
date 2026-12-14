@@ -198,6 +198,7 @@ describe('licencias y licencia automática (Postgres real)', () => {
         plateLookup: { value: true, source: 'override' },
         aiEstimation: { value: false, source: 'plan' },
         voiceAi: { value: false, source: 'plan' },
+        fluidsLookup: { value: false, source: 'plan' },
       });
       const keys = allKeys(res.body);
       expect(keys.filter((k) => /hash|key|jws|token|secret/i.test(k))).toEqual(

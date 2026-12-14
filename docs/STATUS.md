@@ -5,6 +5,7 @@
 **Actualizado:** 2026-12-14 · **Último tag:** v0.6.0 (2026-12-13; pendiente del merge, el tag y el despliegue, que hace el usuario) · **Producción:** v0.5.0 (confirmado por el usuario el 2026-12-13) · **Fase actual:** F1-seguridad
 
 ## En curso
+- Épica E-08 (fluidos por matrícula, F5) en curso: T-0071 **hecha** (backend Castrol y TotalEnergies; D-417 a D-421; SEC-55 con riesgo activo: `equipment` de TotalEnergies da 403 por WAF). Pendiente del usuario: commit y merge de `feat/T-0071-fluidos-backend-castrol-total`. Siguiente: T-0072.
 - Épica E-05 (deuda de v0.5.0) en curso: T-0040, T-0041, T-0042, T-0044 y T-0046 **hechas** (D-389 a D-394, D-400 a D-406; SEC-02, SEC-05 y SEC-51 cerrados). Fuera de v0.6.0 (D-407, v0.7.0 sin excepciones): T-0043, T-0045, T-0047 y T-0048. Nuevas, sin preparar: T-0065 (SEC-52, P1), T-0066 (SEC-53, P2), T-0067 (SEC-54), T-0068 (tests), T-0069 (bundle).
 - Épica E-07 (errores de producción) **hecha** (T-0056 a T-0064; D-358 a D-399; ADR 0009 y 0010). Pendiente del usuario: prueba manual de T-0060 y T-0061, commit y merge de T-0061; T-0062 sin prueba con IA real; T-0063 sin prueba manual; T-0064 en dispositivos reales tras desplegar (TLS, SEC-48)
 - Épica E-02 (asistente de voz) **hecha** (D-090; T-0017 a T-0025 y T-0020, D-092 a D-183). Pendiente del usuario: prueba con IA real y en móvil (guion F en `work/F5-features/E-02-asistente-voz/T-0020-seguridad-regresion-asistente-voz/log.md`), que exige HTTPS en el VPS (`deployment-vps.md` §10).
@@ -15,7 +16,7 @@
 
 ## Siguiente (por orden)
 
-0c0. Épica E-08 (fluidos por matrícula, F5) preparada: T-0071 y T-0072 listas (`/ejecutar T-0071`, opus/high/plan); T-0073 en borrador; T-0074 preparada, para después de T-0073. Acceso oficial a los datos: pedirlo al distribuidor u Olyslager (D-413)
+0c0. E-08 (fluidos, F5): **siguiente T-0072** (IADA y cruce con Castrol), en conversación nueva (`/ejecutar T-0072`, opus/high/plan). Después T-0073 (borrador) y T-0074 (seguridad; revisar el 403 de TotalEnergies). Acceso oficial a los datos: pedirlo al distribuidor u Olyslager (D-413)
 00. Usuario: merge de v0.6.0, tag `v0.6.0` y despliegue (con backup). Antes, `JWT_EXPIRES_IN` de `.env.prod` en 15m o sin esa línea (`deployment-vps.md`, Sesión). Cada dispositivo vuelve a entrar una vez T-0070 **hecha** (`fix/T-0070-visita-sigue-servicios-al-editar`): commit y merge del usuario; prueba en iPhone del detalle de cita.
 0. Siguiente: E-05 restante para v0.7.0, empezando por la fuga de la TV (SEC-52, T-0065); después SEC-53 (T-0066). Tareas por crear con `/nuevo-prompt`
 0a. E-06 (detalle de OT, F2-ui) **hecha** con T-0055 (vista «Trabajos», totales y «General de la OT»; D-346 a D-356; T-0049 a T-0055). Pendiente del usuario: probar en iPhone el teclado del EntityPicker y el arrastre del diálogo de reordenar. Commit y merge de T-0055 pendientes. Preguntas abiertas: ninguna. Riesgos en `work/F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/log.md`
@@ -55,7 +56,5 @@
 | Deuda UI | 298 colores de paleta en features (T-0055; 326 en T-0053), 31 tablas nativas, 7 ficheros >600 líneas (`architecture/design-system.md`) |
 | Flags API | 25 (`_generated/api-endpoints.md`) |
 ## Últimas entregas
+- 2026-12-14 (backend, F-FLUIDS/E-08) · T-0071 · Fluidos por matrícula: módulo `vehicle-fluids` con Castrol (principal) y TotalEnergies (respaldo), perfiles guardados por matrícula en el taller, interruptores de plan y taller, límite de 30 consultas por hora. Sin pantalla aún. D-417 a D-421. Log en `work/F5-features/E-08-fluidos-por-matricula/T-0071-fluidos-backend-castrol-total/log.md`
 - 2026-12-14 (frontend, F-APPT/F-AGENDA) · T-0070 · Editar cita: la visita sigue a los servicios (crece o mengua si no se tocó a mano), con avisos «faltan X»/«sobran X» y botones de ajuste; el detalle de la agenda ya no despliega «Mecánico» en iPhone. D-408 a D-412. Log en `work/F4-lanzamiento/T-0070-visita-sigue-servicios-al-editar/log.md`
-- 2026-12-13 (gestión, release-check) · v0.6.0 · Publicar v0.6.0 con puntos abiertos aceptados solo para esa versión; todos a v0.7.0 sin excepciones: SEC-52 (P1, fuga de datos de clientes en la TV), SEC-53 (P2, sin baja de empleados), SEC-54 (P3), tests inestables y bundle. D-407. Riesgos en `architecture/security.md`; plan en `work/F4-lanzamiento/E-05-deuda-v0-5-0/README.md`
-- 2026-12-13 (security, F-DASH/E-05) · T-0044 · Arreglos P3 de la revisión de v0.5.0 (SEC-51): alertas de flujo con tope de 200 OT leídas y total con `count`; marca y modelo del vehículo sin saltos de línea ni caracteres de control (`@IsSingleLineText`, también en el asistente); `mechanicName` de la TV sin hora aceptado y anotado en SEC-37. D-405 y D-406. Log en `work/F4-lanzamiento/E-05-deuda-v0-5-0/T-0044-p3-revision-v0-5-0/log.md`
-

@@ -50,13 +50,13 @@ Petición (`heartbeat.request.json, todo opcional salvo `nonce`):
 | `backup` | `{ lastOkAt }` (ISO 8601) |
 | `disk` | `{ freeMb }` |
 | `update` | `{ deploymentId, state, step, error }`; `state`: `PENDING DOWNLOADING APPLYING SUCCEEDED ROLLED_BACK FAILED`; `step`: `DOWNLOAD VERIFY BACKUP MIGRATE SWITCH HEALTH CLEANUP`; `error`: **enum** `HEALTH_TIMEOUT MIGRATION_FAILED BACKUP_FAILED VERIFY_FAILED DOWNLOAD_FAILED DISK_FULL UNKNOWN` (nunca texto libre) |
-| `tenants` | array ≤ 500 de `{ ref (uuid en minúsculas), activeUsers?, featuresInUse? (enum: plateLookup, aiEstimation, voiceAi), ownerActivated? }` |
+| `tenants` | array ≤ 500 de `{ ref (uuid en minúsculas), activeUsers?, featuresInUse? (enum: plateLookup, aiEstimation, voiceAi, fluidsLookup), ownerActivated? }` |
 
 Respuesta (`heartbeat.response.json`): `{ contractVersion: 1, desiredState: "<JWS>" }`. Un JWS **nuevo en cada latido**.
 
 - Cabecera JWS: `{ "alg": "EdDSA", "typ": "JWT", "kid": "<kid>" }`. Payload (`desired-state.example.payload.json`): `iss: "platform"`, `kid`, `instanceId`, `mode`, `suspended`, `license`, `tenants[]`, `update: null`, `registryToken: null`, `rotateKeyPending`, `nonce` (el recibido), `seq`, `iat` y `exp = iat + 30 d`. Todavía sin `update` real (T-0010). El ejemplo de la SaaS está en `desired-state.saas.example.payload.json`.
 - **`license`** (T-0006):
-  - **Forma:** `{ plan: "<code del plan>", features: { plateLookup: bool, aiEstimation: bool, voiceAi: bool } }` o `null`. `features` trae **siempre todas** las claves del catálogo: son las features efectivas (las del plan con las sobrescrituras de la licencia aplicadas). La instancia no conoce los planes.
+  - **Forma:** `{ plan: "<code del plan>", features: { plateLookup: bool, aiEstimation: bool, voiceAi: bool, fluidsLookup: bool } }` o `null`. `features` trae **siempre todas** las claves del catálogo: son las features efectivas (las del plan con las sobrescrituras de la licencia aplicadas). La instancia no conoce los planes.
   - **Dónde va:** en `dedicated`, arriba, y `tenants[].license` es siempre `null`. En `saas`, la de arriba es `null` y cada taller lleva la suya en `tenants[].license` (D-040).
   - **`license: null` = sin licencia: la instancia no cambia nada** en ese taller o instancia mientras no la tenga y conserva sus indicadores locales. Esto protege al taller en producción y lo aplica T-0008a.
   - **Campos futuros:** `state`, `expiresAt`, `graceDays` y `limits` llegarán como campos **aditivos** con T-0014. Un agente que no los conozca, o que reciba una feature nueva, los ignora; el esquema los permite (`additionalProperties`).

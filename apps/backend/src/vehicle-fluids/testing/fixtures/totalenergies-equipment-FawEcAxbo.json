@@ -1,0 +1,519 @@
+{
+  "family": { "slug": "cars/cars", "name": "Automóviles" },
+  "familygroup": { "slug": "cars", "name": "Automóviles" },
+  "manufacturer": "AUDI",
+  "manufacturer_original": "AUDI",
+  "model": "A4 B5 (8D2) 1.9 TDI 55kW (AFF)",
+  "alt_fueltype": "Diesel",
+  "alt_fueltype_original": "Diesel",
+  "series": "A4",
+  "displacement": ["1.9"],
+  "yearfrom": "1995",
+  "yearto": "2000",
+  "display_year": "1995-2000",
+  "capacity_unit": "Litros",
+  "display_name_long": "A4 B5 (8D2) 1.9 TDI 55kW (AFF) (D) (1995-2000)",
+  "capacity_unit_original": "litres",
+  "id": "FawEcAxbo",
+  "language": "es",
+  "application_type": [
+    {
+      "name": "Motor",
+      "name_original": "Engine",
+      "application": [
+        {
+          "name": "Motor",
+          "capacity": 3.8,
+          "display_capacity": "3,8",
+          "fueltype": "D",
+          "option": "AFF",
+          "display_name": "Motor (D) (AFF) (Longlife Service:Flexible interval, o Mantenimiento de larga duración)",
+          "display_coption": "Longlife Service:Flexible interval, o Mantenimiento de larga duración",
+          "app_original": "Engine",
+          "display_name_original": "Engine (D) (AFF) (Longlife Service, or Longlife Service:Flexible interval)",
+          "products": [
+            {
+              "id": 725,
+              "name": "EVOLUTION FULL-TECH LLX 0W-30",
+              "uid": "5282dfa97a068e4f54cc6020f8db8686",
+              "businesses": [{ "id": 100580 }],
+              "ripCode": "FM3",
+              "whereToBuyUrl": null,
+              "whereToBuyUrls": null,
+              "failoverMatching": false,
+              "matchingSpecificationLevel": 4,
+              "brandName": "ELF EVOLUTION FULL-TECH LLX 0W-30",
+              "brandNameOnly": "ELF",
+              "shortText": "ELF EVOLUTION FULL-TECH LLX 0W-30 es un lubricante sintético de altas prestaciones para la lubricación de motores diesel y gasolina que requieran un lubricante ACEA C3 y de grado SAE 0W-30\r\nELF EVOLUTION FULL-TECH LLX 0W-30 fue formulado para garantizar la compatibilidad con sistemas de postratamiento. Cumple con la norma ACEA C3 y los requisitos técnicos de fabricantes de vehículos como Volkswagen, Porsche y BMW.\r\n\r\nGarantiza una excelente protección contra el desgaste y un rendimiento óptimo en el consumo de combustible.\r\n",
+              "tds": "https://apirestricted.lubadmin.totalenergies.com/v2/product/tds/es_ES/cca3d9c6e0b95d9a44ac64249c555c14/5282dfa97a068e4f54cc6020f8db8686/1",
+              "sds": null,
+              "packshot": "https://total-cdn-lmdb.afineo.io/PREVIEWS/visuels/HIGH/8000/8374_bjVzZmlCU29nc0o1ZmJSUm9vMWNLbEhUdENKK25QZXpKV0pYUVB4UGs4Yz0=.jpg?1701954508",
+              "ruuid": "05cda771-2f09-4e8d-9005-e6010de62033",
+              "condition": [],
+              "interval": []
+            },
+            {
+              "id": 314,
+              "name": "EVOLUTION FULL-TECH LLX 5W-30",
+              "uid": "ec856d3c0325ab5d32618a91242d61fa",
+              "businesses": [{ "id": 100580 }],
+              "ripCode": "BUN",
+              "whereToBuyUrl": null,
+              "whereToBuyUrls": null,
+              "failoverMatching": false,
+              "matchingSpecificationLevel": 4,
+              "brandName": "ELF EVOLUTION FULL-TECH LLX 5W-30",
+              "brandNameOnly": "ELF",
+              "shortText": "Lubricante sintético de alto rendimiento para motores diésel y gasolina. Especialmente formulado para asegurar la compatibilidad con los sistemas de post-tratamiento de los gases en especial los filtros de partículas.Recomendado particularmente para los motores que cumplen con las normas EURO 5 y 6 de reducción de emisiones. Lubricante particularmente formulado para cumplir las especificaciones  más recientes de Volkswagen, cumpliendo además las de otros fabricantes. Es adecuado para todo tipo de conducción, en particular para conducciones deportivas y de altos regímenes.",
+              "tds": "https://apirestricted.lubadmin.totalenergies.com/v2/product/tds/es_ES/cca3d9c6e0b95d9a44ac64249c555c14/ec856d3c0325ab5d32618a91242d61fa/2",
+              "sds": null,
+              "packshot": "https://total-cdn-lmdb.afineo.io/PREVIEWS/visuels/HIGH/40500/40672_cm9ZM1BkMGRyNWVPWTNqbi9Nb0lNK3JncmhXbld4a0FvbEt0NVpwdG5pMD0=.jpg?1580481746",
+              "ruuid": "199e67f0-e454-4c2c-84a6-afb377ff044b",
+              "condition": [],
+              "interval": []
+            },
+            {
+              "id": 810,
+              "name": "SPORTI 9 LONG LIFE 5W-30",
+              "uid": "1119ddddef3e4010599d361b286e2747",
+              "businesses": [{ "id": 100580 }],
+              "ripCode": "GC0",
+              "whereToBuyUrl": null,
+              "whereToBuyUrls": null,
+              "failoverMatching": false,
+              "matchingSpecificationLevel": 2,
+              "brandName": "ELF SPORTI 9 LONG LIFE 5W-30",
+              "brandNameOnly": "ELF",
+              "shortText": "Lubricante sintético de altas prestaciones para motorizaciones diesel y gasolina de vehículo ligero. Especialmente formulado para asegurar la compatibilidad con los sistemas de post-tratamiento.",
+              "tds": "https://apirestricted.lubadmin.totalenergies.com/v2/product/tds/es_ES/cca3d9c6e0b95d9a44ac64249c555c14/1119ddddef3e4010599d361b286e2747/3",
+              "sds": null,
+              "packshot": "https://total-cdn-lmdb.afineo.io/PREVIEWS/visuels/HIGH/11500/11526_TDdMeU4zL0dnemFSZkhDU3l0SUtYWlB3N0FQblROdUYyMTMvc3Z0YTNpRT0=.jpg?1553703480",
+              "ruuid": "199e67f0-e454-4c2c-84a6-afb377ff044b",
+              "condition": [],
+              "interval": []
+            }
+          ],
+          "partConditions": [
+            {
+              "regime": {
+                "name": "Régimen",
+                "value": "Mantenimiento de larga duración"
+              }
+            },
+            {
+              "regime": {
+                "name": "Régimen",
+                "value": "Longlife Service:Flexible interval"
+              }
+            }
+          ],
+          "name_option": "Motor (AFF)",
+          "note_ref": [],
+          "capacity_max": null
+        },
+        {
+          "name": "Motor",
+          "capacity": 3.8,
+          "display_capacity": "3,8",
+          "note_ref": ["Todas las temperaturas"],
+          "fueltype": "D",
+          "option": "AFF",
+          "display_name": "Motor (D) (AFF) (Fixed interval:Time/Distance Dependent Service)",
+          "display_coption": "Fixed interval:Time/Distance Dependent Service",
+          "app_original": "Engine",
+          "display_name_original": "Engine (D) (AFF) (Fixed interval:Time/Distance Dependent Service)",
+          "products": [
+            {
+              "id": 318,
+              "name": "EVOLUTION FULL-TECH LSX 5W-40",
+              "uid": "a9852a78d1e162e47dfeb7f3c3850de3",
+              "businesses": [{ "id": 100580 }],
+              "ripCode": "BUO",
+              "whereToBuyUrl": null,
+              "whereToBuyUrls": null,
+              "failoverMatching": false,
+              "matchingSpecificationLevel": 4,
+              "brandName": "ELF EVOLUTION FULL-TECH LSX 5W-40",
+              "brandNameOnly": "ELF",
+              "shortText": "Lubricante Sintético de altas prestaciones, destinado a la lubricación de motores de turismos gasolina y diésel. Especialmente diseñado para asegurar la compatibilidad con los sistemas de post-tratamiento de gases. Recomendado para todos los motores recientes, multiválvulas, turboalimentados, inyección directa, equipados o no con catalizadores. Particularmente adaptado a los nuevos vehículos de Mercedes-Benz equipados con sistemas de post-tratamiento. Adaptado a las motorizaciones VW con inyección directa sin DPF.Satisface las condiciones de utilización más severas (ciudad, carretera, autopista) en particular para las deportivas y las de alto régimen, utilizable todo el año.",
+              "tds": "https://apirestricted.lubadmin.totalenergies.com/v2/product/tds/es_ES/cca3d9c6e0b95d9a44ac64249c555c14/a9852a78d1e162e47dfeb7f3c3850de3/1",
+              "sds": null,
+              "packshot": "https://total-cdn-lmdb.afineo.io/PREVIEWS/visuels/HIGH/40500/40674_cm9ZM1BkMGRyNWVPWTNqbi9Nb0lNN2ZjQzExQ2ttSDFwNEJTRkVMZGZDMD0=.jpg?1701954256",
+              "ruuid": "49f2445d-9fcf-4390-a802-95f93710946d",
+              "condition": [
+                {
+                  "name": "climate",
+                  "low": "",
+                  "high": "",
+                  "text": "Todas las temperaturas"
+                }
+              ],
+              "interval": [
+                {
+                  "display_unit": "Km",
+                  "max": "15000",
+                  "unit": "km",
+                  "display_max": "15.000"
+                },
+                {
+                  "display_unit": "Meses",
+                  "max": "12",
+                  "unit": "months",
+                  "display_max": "12"
+                }
+              ]
+            },
+            {
+              "id": 320,
+              "name": "EVOLUTION 900 FT 5W-40",
+              "uid": "a967a314df48e29e389e69d9c50310a5",
+              "businesses": [{ "id": 100580 }],
+              "ripCode": "BUX",
+              "whereToBuyUrl": null,
+              "whereToBuyUrls": null,
+              "failoverMatching": false,
+              "matchingSpecificationLevel": 4,
+              "brandName": "ELF EVOLUTION 900 FT 5W-40",
+              "brandNameOnly": "ELF",
+              "shortText": "Lubricante sintético para motores de gasolina y diésel, en particular los más recientes. Satisface las condiciones de uso más difíciles (ciudad, carretera y autopista), y en todos los estilos de conducción, especialmente de alto régimen y deportivas.",
+              "tds": "https://apirestricted.lubadmin.totalenergies.com/v2/product/tds/es_ES/cca3d9c6e0b95d9a44ac64249c555c14/a967a314df48e29e389e69d9c50310a5/2",
+              "sds": null,
+              "packshot": "https://total-cdn-lmdb.afineo.io/PREVIEWS/visuels/HIGH/1500/1560_UUh4MGlYUGFvdWRja0xGbEtKc0dzY1VaYUpXOXl5aWd3NlhKSWplRjBaYz0=.jpg?1622036120",
+              "ruuid": "49f2445d-9fcf-4390-a802-95f93710946d",
+              "condition": [
+                {
+                  "name": "climate",
+                  "low": "",
+                  "high": "",
+                  "text": "Todas las temperaturas"
+                }
+              ],
+              "interval": [
+                {
+                  "display_unit": "Km",
+                  "max": "15000",
+                  "unit": "km",
+                  "display_max": "15.000"
+                },
+                {
+                  "display_unit": "Meses",
+                  "max": "12",
+                  "unit": "months",
+                  "display_max": "12"
+                }
+              ]
+            },
+            {
+              "id": 321,
+              "name": "EVOLUTION 900 SXR 5W-40",
+              "uid": "18c31466b2d9eb11bfd28b8f31966ee1",
+              "businesses": [{ "id": 100580 }],
+              "ripCode": "BUV",
+              "whereToBuyUrl": null,
+              "whereToBuyUrls": null,
+              "failoverMatching": false,
+              "matchingSpecificationLevel": 4,
+              "brandName": "ELF EVOLUTION 900 SXR 5W-40",
+              "brandNameOnly": "ELF",
+              "shortText": "Lubricante sintético de altas prestaciones para todos los motores gasolina y diésel. Recomendado para todos los motores de gasolina (multiválvulas, turbos, equipados o no con catalizadores) y diésel turbo alimentados, o no, de turismos y furgonetas. Recomendado para todo tipo de recorrido (ciudad, carretera o autopista) y particularmente para condiciones severas de uso. Todo tipo de uso, incluso las conducciones a alto régimen y deportivas.",
+              "tds": "https://apirestricted.lubadmin.totalenergies.com/v2/product/tds/es_ES/cca3d9c6e0b95d9a44ac64249c555c14/18c31466b2d9eb11bfd28b8f31966ee1/3",
+              "sds": null,
+              "packshot": "https://total-cdn-lmdb.afineo.io/PREVIEWS/visuels/HIGH/1500/1558_UUh4MGlYUGFvdWRja0xGbEtKc0dzVTg4ZzlRZ2lyOHBOYjBUdWdlUWxhdz0=.jpg?1580480220",
+              "ruuid": "49f2445d-9fcf-4390-a802-95f93710946d",
+              "condition": [
+                {
+                  "name": "climate",
+                  "low": "",
+                  "high": "",
+                  "text": "Todas las temperaturas"
+                }
+              ],
+              "interval": [
+                {
+                  "display_unit": "Km",
+                  "max": "15000",
+                  "unit": "km",
+                  "display_max": "15.000"
+                },
+                {
+                  "display_unit": "Meses",
+                  "max": "12",
+                  "unit": "months",
+                  "display_max": "12"
+                }
+              ]
+            },
+            {
+              "id": 284,
+              "name": "EVOLUTION 700 STI 10W-40 (SN)",
+              "uid": "c8bbab3246eb7e887ff1f2e1908d90ae",
+              "businesses": [{ "id": 100580 }],
+              "ripCode": "DFE",
+              "whereToBuyUrl": null,
+              "whereToBuyUrls": null,
+              "failoverMatching": false,
+              "matchingSpecificationLevel": 4,
+              "brandName": "ELF EVOLUTION 700 STI 10W-40 (SN)",
+              "brandNameOnly": "ELF",
+              "shortText": "Lubricante semi-sintético de altas prestaciones, especialmente desarrollado para las motorizaciones de gasolina y diésel de turismos y furgonetas.Cumple con las exigencias de los motores diésel de tecnología reciente, especialmente en las motorizaciones de inyección directa, con o sin Common Rail. Completamente adaptado atodos los tipos de servicio, incluso en las conciones más severas.",
+              "tds": "https://apirestricted.lubadmin.totalenergies.com/v2/product/tds/es_ES/cca3d9c6e0b95d9a44ac64249c555c14/c8bbab3246eb7e887ff1f2e1908d90ae/4",
+              "sds": null,
+              "packshot": "https://total-cdn-lmdb.afineo.io/PREVIEWS/visuels/HIGH/58000/58278_RTdHZGloRUlMZ0J2ckw5MjlQS3RmS0VxbW1FN2ZJMk1rZmYzaGoxOFQzMD0=.jpg?1722844006",
+              "ruuid": "0857e5f1-5067-473c-868f-2cf97d0f4ee4",
+              "condition": [
+                {
+                  "name": "climate",
+                  "low": "",
+                  "high": "",
+                  "text": "Todas las temperaturas"
+                }
+              ],
+              "interval": [
+                {
+                  "display_unit": "Km",
+                  "max": "15000",
+                  "unit": "km",
+                  "display_max": "15.000"
+                },
+                {
+                  "display_unit": "Meses",
+                  "max": "12",
+                  "unit": "months",
+                  "display_max": "12"
+                }
+              ]
+            },
+            {
+              "id": 78,
+              "name": "EVOLUTION 700 TURBO DIESEL 10W-40",
+              "uid": "e853f0d8d78669106244a2f7f9b31ec0",
+              "businesses": [{ "id": 100580 }],
+              "ripCode": "DFF",
+              "whereToBuyUrl": null,
+              "whereToBuyUrls": null,
+              "failoverMatching": false,
+              "matchingSpecificationLevel": 4,
+              "brandName": "ELF EVOLUTION 700 TURBO DIESEL 10W-40",
+              "brandNameOnly": "ELF",
+              "shortText": "Lubricante semi-sintético de altas prestaciones, especialmente desarrollado para los motores diésel de turismos y furgonetas.Cumple con las exigencias de los motores diésel de tecnología reciente, especialmente en las motorizaciones de inyección directa, con o sin Common Rail. Completamente adaptado atodos los tipos de servicio, incluso en las conciones más severas.",
+              "tds": "https://apirestricted.lubadmin.totalenergies.com/v2/product/tds/es_ES/cca3d9c6e0b95d9a44ac64249c555c14/e853f0d8d78669106244a2f7f9b31ec0/5",
+              "sds": null,
+              "packshot": "https://total-cdn-lmdb.afineo.io/PREVIEWS/visuels/HIGH/5500/5888_engrZmZESy8rd253empNUVBXTUh3QjhzZ2V1c2RESWVMMWVidWRMK21LWT0=.jpg?1622215370",
+              "ruuid": "0857e5f1-5067-473c-868f-2cf97d0f4ee4",
+              "condition": [
+                {
+                  "name": "climate",
+                  "low": "",
+                  "high": "",
+                  "text": "Todas las temperaturas"
+                }
+              ],
+              "interval": [
+                {
+                  "display_unit": "Km",
+                  "max": "15000",
+                  "unit": "km",
+                  "display_max": "15.000"
+                },
+                {
+                  "display_unit": "Meses",
+                  "max": "12",
+                  "unit": "months",
+                  "display_max": "12"
+                }
+              ]
+            }
+          ],
+          "partConditions": [
+            {
+              "regime": {
+                "name": "Régimen",
+                "value": "Fixed interval:Time/Distance Dependent Service"
+              }
+            }
+          ],
+          "name_option": "Motor (AFF)",
+          "capacity_max": null
+        }
+      ],
+      "slug": "engine"
+    },
+    {
+      "name": "Transmisión",
+      "name_original": "Transmission",
+      "application": [
+        {
+          "name": "Transmisión (Manual)",
+          "capacity": 2.25,
+          "display_capacity": "2,25",
+          "option": "[012|01W|0A9]",
+          "display_name": "Transmisión (Manual) ([012|01W|0A9])",
+          "app_original": "Transmission (Manual)",
+          "display_name_original": "Transmission (Manual) ([012|01W|0A9])",
+          "products": [],
+          "partConditions": [],
+          "name_option": "Transmisión (Manual) ([012|01W|0A9])",
+          "note_ref": [],
+          "capacity_max": null
+        },
+        {
+          "name": "Transmisión (automática)",
+          "capacity": 9,
+          "display_capacity": "9,0",
+          "display_name": "Transmisión (automática)",
+          "app_original": "Transmission (Automatic)",
+          "display_name_original": "Transmission (Automatic)",
+          "products": [
+            {
+              "id": 14856,
+              "name": "ELFMATIC DVI MV",
+              "uid": "a634cc91fe926997ab1a8d6fd5f13cc1",
+              "businesses": [{ "id": 100580 }],
+              "ripCode": "Z0G",
+              "whereToBuyUrl": null,
+              "whereToBuyUrls": null,
+              "failoverMatching": false,
+              "matchingSpecificationLevel": 1,
+              "brandName": "ELF ELFMATIC DVI MV",
+              "brandNameOnly": "ELF",
+              "shortText": "ELFMATIC DVI MV es un líquido de transmisión automática con tecnología ATF de última generación para ofrecer un rendimiento excepcional. ELFMATIC DVI MV está aprobado por DEXRON® VI.\r\n\r\nELFMATIC DVI MV presenta una formulación de baja viscosidad que cumple y supera las especificaciones OEM más exigentes. Está diseñado para satisfacer las exigencias de las transmisiones modernas que requieren una mayor eficiencia.",
+              "tds": "https://apirestricted.lubadmin.totalenergies.com/v2/product/tds/es_ES/cca3d9c6e0b95d9a44ac64249c555c14/a634cc91fe926997ab1a8d6fd5f13cc1/1",
+              "sds": null,
+              "packshot": "https://total-cdn-lmdb.afineo.io/PREVIEWS/visuels/HIGH/63000/63274_T1Y4S2tSUGpFdjF6UDVLY29MYmJPNTdRaUdwWmdZdnMyd0hRU2xlUXA3OD0=.jpg?1787302951",
+              "ruuid": "e932ac80-5df0-4aab-99e9-188055be9930",
+              "condition": [],
+              "interval": []
+            }
+          ],
+          "partConditions": [],
+          "name_option": "Transmisión (automática)",
+          "note_ref": [],
+          "capacity_max": null
+        }
+      ],
+      "slug": "transmission"
+    },
+    {
+      "name": "Refrigerante",
+      "name_original": "Coolant",
+      "application": [
+        {
+          "name": "Refrigerante",
+          "capacity": 7,
+          "display_capacity": "7,0",
+          "note_ref": ["Agua desionizada con 60% anticongelante y >-40°C"],
+          "display_name": "Refrigerante",
+          "app_original": "Coolant",
+          "display_name_original": "Coolant",
+          "products": [],
+          "partConditions": [],
+          "name_option": "Refrigerante",
+          "capacity_max": null
+        }
+      ],
+      "slug": "coolant"
+    },
+    {
+      "name": "Líquido de freno y embrague",
+      "name_original": "Brake and Clutch",
+      "application": [
+        {
+          "name": "Sistema de freno",
+          "capacity": 1,
+          "display_capacity": "1,0",
+          "display_name": "Sistema de freno",
+          "app_original": "Brake system",
+          "display_name_original": "Brake system",
+          "products": [
+            {
+              "id": 619,
+              "name": "MOTO BRAKE FLUID DOT 4",
+              "uid": "233e7d563d4caad2dcdb087067de4f06",
+              "businesses": [{ "id": 100580 }],
+              "ripCode": "2EM",
+              "whereToBuyUrl": null,
+              "whereToBuyUrls": null,
+              "failoverMatching": true,
+              "matchingSpecificationLevel": 0,
+              "brandName": "ELF MOTO BRAKE FLUID DOT 4",
+              "brandNameOnly": "ELF",
+              "shortText": "Líquido de frenos sintético de altas prestaciones. Estable e incompresible a todas las temperaturas, lo cual brinda una óptima seguridad.\nEste fluido sintético es miscible con todos los otros líquidos sintéticos de tipo DOT 3, DOT 4\ny DOT 5.1 salvo los fluidos DOT 5 de silicona y los líquidos especiales de tipo LHM.",
+              "tds": "https://apirestricted.lubadmin.totalenergies.com/v2/product/tds/es_ES/cca3d9c6e0b95d9a44ac64249c555c14/233e7d563d4caad2dcdb087067de4f06/1",
+              "sds": null,
+              "packshot": "https://total-cdn-lmdb.afineo.io/PREVIEWS/visuels/HIGH/45000/45305_czU3dEllak9QR0Z6TW9kWUpCbklSUWxISWkxZGdnb0diRURGN0FuQW54MD0=.jpg?1622038697",
+              "ruuid": "30f4660b-7bf4-474f-a359-33ba83d58efc",
+              "condition": [],
+              "interval": [
+                {
+                  "display_unit": "Meses",
+                  "max": "24",
+                  "unit": "months",
+                  "display_max": "24"
+                }
+              ]
+            }
+          ],
+          "partConditions": [],
+          "name_option": "Sistema de freno",
+          "note_ref": [],
+          "capacity_max": null
+        }
+      ],
+      "slug": "brake-and-clutch"
+    },
+    {
+      "name": "Dirección",
+      "name_original": "Steering",
+      "application": [
+        {
+          "name": "Dirección asistida",
+          "display_name": "Dirección asistida",
+          "app_original": "Power Steering",
+          "display_name_original": "Power Steering",
+          "products": [],
+          "partConditions": [],
+          "name_option": "Dirección asistida",
+          "display_capacity": "",
+          "note_ref": []
+        }
+      ],
+      "slug": "steering"
+    },
+    {
+      "name": "Grasa",
+      "name_original": "Greases",
+      "application": [
+        {
+          "name": "Puntos de Engrase",
+          "display_name": "Puntos de Engrase",
+          "app_original": "Grease points",
+          "display_name_original": "Grease points",
+          "products": [],
+          "partConditions": [],
+          "name_option": "Puntos de Engrase",
+          "display_capacity": "",
+          "note_ref": []
+        }
+      ],
+      "slug": "greases"
+    },
+    {
+      "name": "Otros",
+      "name_original": "Other",
+      "application": [
+        {
+          "name": "Aire acondicionado",
+          "display_name": "Aire acondicionado",
+          "app_original": "Air conditioning",
+          "display_name_original": "Air conditioning",
+          "products": [],
+          "partConditions": [],
+          "name_option": "Aire acondicionado",
+          "display_capacity": "",
+          "note_ref": []
+        }
+      ],
+      "slug": "other"
+    }
+  ]
+}

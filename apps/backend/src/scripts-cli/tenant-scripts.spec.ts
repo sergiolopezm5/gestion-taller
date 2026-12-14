@@ -143,6 +143,29 @@ describe('parseSetFeaturesArgs', () => {
       voiceAi: false,
     });
   });
+  it('--fluids-lookup solo y combinado', () => {
+    expect(
+      parseSetFeaturesArgs(['--tenant', 't1', '--fluids-lookup', 'on']),
+    ).toEqual({ mode: 'set', tenantId: 't1', fluidsLookup: true });
+    expect(
+      parseSetFeaturesArgs([
+        '--tenant',
+        't1',
+        '--fluids-lookup',
+        'off',
+        '--voice-ai',
+        'on',
+      ]),
+    ).toEqual({
+      mode: 'set',
+      tenantId: 't1',
+      voiceAi: true,
+      fluidsLookup: false,
+    });
+    expect(() =>
+      parseSetFeaturesArgs(['--tenant', 't1', '--fluids-lookup', 'yes']),
+    ).toThrow(ArgsError);
+  });
   it.each([
     ['sin tenant', ['--plate-lookup', 'on']],
     ['valor no válido', ['--tenant', 't1', '--plate-lookup', 'yes']],

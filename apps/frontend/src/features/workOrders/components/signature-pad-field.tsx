@@ -8,18 +8,31 @@ export function SignaturePadField({
   description,
   disabled,
   resetKey,
+  value,
   onChange,
 }: {
   label?: string
   description?: string
   disabled?: boolean
+  /** Al cambiar (nunca al montarse) vacía el pad y emite `null`. */
   resetKey?: number | string
+  /**
+   * Firma actual (dataURL; `''` o `null` = sin firmar). Si se pasa, el pad la pinta al montarse y
+   * sigue sus cambios desde fuera (p. ej. un `reset` del formulario): volver a montarse no la borra (T-0079).
+   */
+  value?: string | null
   onChange: (signatureImageDataUrl: string | null) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const signaturePadRef = useRef<SignaturePad | null>(null)
-  const [isSigned, setIsSigned] = useState(false)
+  const controlled = value !== undefined
+  const normalizedValue = value || null
+  const [isSigned, setIsSigned] = useState(Boolean(normalizedValue))
   const [prevResetKey, setPrevResetKey] = useState(resetKey)
+  // Último valor que el canvas ya refleja (lo emitido por el pad o lo pintado desde `value`).
+  const shownValue = useRef<string | null>(null)
+  const appliedResetKey = useRef(resetKey)
+  const initialValue = useRef(normalizedValue)
 
   // Al cambiar resetKey, la etiqueta vuelve a «Pendiente» en el mismo render (sin setState en el efecto).
   if (resetKey !== prevResetKey) {
@@ -33,9 +46,10 @@ export function SignaturePadField({
 
     const resizeCanvas = () => {
       const ratio = Math.max(window.devicePixelRatio || 1, 1)
+      // La firma conocida manda: si se acaba de pintar desde un dataURL, el canvas aún puede estar en blanco.
       const previousSignature = signaturePadRef.current?.isEmpty()
         ? null
-        : signaturePadRef.current?.toDataURL('image/png')
+        : (shownValue.current ?? signaturePadRef.current?.toDataURL('image/png'))
 
       canvas.width = Math.floor(canvas.offsetWidth * ratio)
       canvas.height = Math.floor(canvas.offsetHeight * ratio)
@@ -56,6 +70,10 @@ export function SignaturePadField({
     })
     signaturePadRef.current = pad
     resizeCanvas()
+    if (initialValue.current) {
+      shownValue.current = initialValue.current
+      void pad.fromDataURL(initialValue.current)
+    }
 
     window.addEventListener('resize', resizeCanvas)
     return () => {
@@ -65,27 +83,51 @@ export function SignaturePadField({
     }
   }, [])
 
-  // Lo externo (canvas y el formulario del padre) se sincroniza en el efecto.
+  // Lo externo (canvas y el formulario del padre) se sincroniza en el efecto, y solo si la clave cambia.
   useEffect(() => {
+    if (appliedResetKey.current === resetKey) return
+    appliedResetKey.current = resetKey
     signaturePadRef.current?.clear()
+    shownValue.current = null
     onChange(null)
   }, [onChange, resetKey])
+
+  // Controlado: si el valor cambia desde fuera, el canvas lo sigue (vaciarlo o pintar otra firma).
+  const [prevValue, setPrevValue] = useState(normalizedValue)
+  if (controlled && normalizedValue !== prevValue) {
+    setPrevValue(normalizedValue)
+    setIsSigned(Boolean(normalizedValue))
+  }
+  useEffect(() => {
+    if (!controlled || normalizedValue === shownValue.current) return
+    const pad = signaturePadRef.current
+    if (!pad) return
+    shownValue.current = normalizedValue
+    pad.clear()
+    if (normalizedValue) void pad.fromDataURL(normalizedValue)
+  }, [controlled, normalizedValue])
+
+  const emit = (dataUrl: string | null) => {
+    shownValue.current = dataUrl
+    setIsSigned(Boolean(dataUrl))
+    onChange(dataUrl)
+  }
 
   const emitChange = () => {
     const pad = signaturePadRef.current
     if (!pad || pad.isEmpty()) {
-      setIsSigned(false)
-      onChange(null)
+      emit(null)
       return
     }
-    setIsSigned(true)
-    onChange(pad.toDataURL('image/png'))
+    // Firma pintada desde un dataURL y sin trazos nuevos: no ha cambiado (y la imagen puede no
+    // haberse cargado aún en el canvas, así que `toDataURL` daría un lienzo en blanco).
+    if (pad.toData().length === 0 && shownValue.current) return
+    emit(pad.toDataURL('image/png'))
   }
 
   const clear = () => {
     signaturePadRef.current?.clear()
-    setIsSigned(false)
-    onChange(null)
+    emit(null)
   }
 
   return (

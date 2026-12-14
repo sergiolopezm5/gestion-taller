@@ -15,6 +15,7 @@ import { canChangeWorkOrderStatus, isAdminLike, isOperativeRole } from '@/featur
 import { getCustomersRequest } from '@/features/customers/api/customers-api'
 import { getVehiclesRequest } from '@/features/vehicles/api/vehicles-api'
 import { CreateWorkOrderForm } from '@/features/workOrders/components/create-work-order-form'
+import { useCreateWorkOrderForm } from '@/features/workOrders/hooks/use-create-work-order-form'
 import { invalidateWorkOrderLifecycle } from '@/features/workOrders/hooks/use-work-order-lifecycle'
 import { CardCustomizeDialog } from '@/features/workflow/components/card-customize-dialog'
 import { WorkflowBoardView } from '@/features/workflow/components/workflow-board-view'
@@ -61,6 +62,7 @@ const VIEW_PARAM: Record<string, WorkflowViewSwitchValue> = {
 }
 
 const SHOW_TODAY_VIEW = true
+const CREATE_FORM_ID = 'workflow-create-work-order-form'
 
 export function WorkflowPage() {
   const { user } = useAuth()
@@ -77,8 +79,6 @@ export function WorkflowPage() {
   const [columnsDialogOpen, setColumnsDialogOpen] = useState(false)
   const [customizeOpen, setCustomizeOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
-  const [createSubmitting, setCreateSubmitting] = useState(false)
-  const [createError, setCreateError] = useState<string>()
   // Hueco de la barra donde la vista Hoy pinta su fecha y su modo.
   const [todaySlot, setTodaySlot] = useState<HTMLDivElement | null>(null)
   // Hoy no tiene nada para este usuario (en el móvil, sin trabajo asignado): se abre el Tablero.
@@ -100,6 +100,16 @@ export function WorkflowPage() {
   const boardQuery = useWorkflowBoard(boardFilters, view !== 'today')
 
   const createModalOpen = createOpen || createIntent.requested
+  // El formulario vive aquí, por encima del modal: girar el móvil no lo vacía (T-0079).
+  const createForm = useCreateWorkOrderForm({
+    open: createModalOpen,
+    formId: CREATE_FORM_ID,
+    onCreated: async () => {
+      await invalidateWorkOrderLifecycle()
+      setCreateOpen(false)
+      createIntent.clear()
+    },
+  })
   const customersQuery = useQuery({
     queryKey: queryKeys.customers(),
     queryFn: () => getCustomersRequest(),
@@ -262,33 +272,23 @@ export function WorkflowPage() {
         open={createModalOpen}
         onOpenChange={(open) => {
           setCreateOpen(open)
-          if (!open) {
-            createIntent.clear()
-            setCreateError(undefined)
-            setCreateSubmitting(false)
-          }
+          if (!open) createIntent.clear()
         }}
         title="Nueva orden de trabajo"
         description="Puedes dejar cliente y vehículo sin asignar y completarlos después."
-        formId="workflow-create-work-order-form"
+        formId={CREATE_FORM_ID}
         submitLabel="Crear OT"
-        isSubmitting={createSubmitting}
-        errorMessage={createError}
+        isSubmitting={createForm.isSaving}
+        errorMessage={createForm.serverMessage}
+        isDirty={createForm.form.formState.isDirty}
+        guardNavigation
         maxWidthClassName="max-w-3xl"
       >
         <CreateWorkOrderForm
+          state={createForm}
           customers={customersQuery.data ?? []}
           vehicles={vehiclesQuery.data ?? []}
-          formId="workflow-create-work-order-form"
           hideSubmitButton
-          onSuccess={async () => {
-            await invalidateWorkOrderLifecycle()
-            setCreateOpen(false)
-            createIntent.clear()
-            setCreateError(undefined)
-          }}
-          onSubmittingChange={setCreateSubmitting}
-          onErrorMessageChange={setCreateError}
         />
       </FormModal>
     </PageContainer>

@@ -21,6 +21,7 @@ export function VehiclePicker({
   createDisabled,
   invalid,
   ariaDescribedBy,
+  searchMaxLength,
   placeholder = 'Sin asignar por ahora',
   clearOptionLabel = 'Sin asignar',
   onSelectVehicle,
@@ -40,6 +41,8 @@ export function VehiclePicker({
   createDisabled?: boolean
   invalid?: boolean
   ariaDescribedBy?: string
+  /** Tope de la búsqueda, que al cerrar se convierte en la matrícula temporal (su límite). */
+  searchMaxLength?: number
   placeholder?: string
   clearOptionLabel?: string
   onSelectVehicle: (id: string | null) => void
@@ -86,6 +89,7 @@ export function VehiclePicker({
       )}
       onSelect={onSelectVehicle}
       searchPlaceholder="Buscar vehículo..."
+      searchMaxLength={searchMaxLength}
       clearOptionLabel={clearOptionLabel}
       disabled={disabled}
       createDisabled={createDisabled}

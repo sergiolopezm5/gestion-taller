@@ -8,7 +8,7 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
-| E-09 | 2026-12-14 | F4 | No perder los datos al crear o recibir una OT (giro del móvil, reinicios, errores invisibles, borrador autoguardado, guardia al actualizar) | T-0079 a T-0080 | preparado | `F4-lanzamiento/E-09-no-perder-datos-ot/` |
+| E-09 | 2026-12-14 | F4 | No perder los datos al crear o recibir una OT (giro del móvil, reinicios, errores invisibles, borrador autoguardado, guardia al actualizar) | T-0079 a T-0080 | en-curso | `F4-lanzamiento/E-09-no-perder-datos-ot/` |
 | E-08 | 2026-12-14 | F5 | Fluidos y capacidades por matrícula (Castrol, TotalEnergies/ELF, IADA) en la OT y la ficha del vehículo | T-0071 a T-0074 | en-curso | `F5-features/E-08-fluidos-por-matricula/` |
 | E-07 | 2026-12-12 | F4 | Errores vistos en producción (sesión caducada, citas sin hora y límites, base de formularios RHF + zod, asistente, ICS, sesión larga) | T-0056 a T-0064 | hecho | `F4-lanzamiento/E-07-errores-produccion/` |
 | E-06 | 2026-12-10 | F2 | Detalle de OT usable en móvil y escritorio (shell fijo, modales seguros, OT facturada bloqueada, cabecera compacta, trabajo simplificado) | T-0049 a T-0055 | hecho | `F2-ui/E-06-detalle-ot/` |
@@ -25,7 +25,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
 | T-0080 | 2026-12-14 | F4 | E-09 | feature | P1 | Borrador autoguardado de «Nueva OT» y «Recibir vehículo» (con firma) y guardia al actualizar la app | preparado | `F4-lanzamiento/E-09-no-perder-datos-ot/T-0080-borrador-ot-y-recepcion/` |
-| T-0079 | 2026-12-14 | F4 | E-09 | bug | P1 | Formularios de OT estables al girar, sin reinicios y con errores visibles | preparado | `F4-lanzamiento/E-09-no-perder-datos-ot/T-0079-formularios-ot-estables/` |
+| T-0079 | 2026-12-14 | F4 | E-09 | bug | P1 | Formularios de OT estables al girar, sin reinicios y con errores visibles | hecho | `F4-lanzamiento/E-09-no-perder-datos-ot/T-0079-formularios-ot-estables/` |
 | T-0078 | 2026-12-14 | F4 | — | ui | P3 | Citas: ocultar «Añadir descripción» del servicio y placeholder de fecha y hora en iPhone | preparado | `F4-lanzamiento/T-0078-cita-sin-descripcion-y-fecha-ios/` |
 | T-0077 | 2026-12-14 | F4 | — | bug | P2 | Selectores: conservar lo escrito al cancelar el alta y permitir crear cliente y vehículo al recibir una cita | preparado | `F4-lanzamiento/T-0077-selectores-texto-y-crear-en-recepcion/` |
 | T-0076 | 2026-12-14 | F4 | — | bug | P2 | Fichajes: mostrar la matrícula y el vehículo temporal de la OT | preparado | `F4-lanzamiento/T-0076-fichajes-matricula-temporal/` |

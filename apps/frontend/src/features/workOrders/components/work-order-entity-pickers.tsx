@@ -1,5 +1,6 @@
 import { Input } from '@/components/ui/input'
 import type { Customer } from '@/features/customers/model/types'
+import { WORK_ORDER_LIMITS as L } from '@/features/workOrders/model/limits'
 import { EntityPicker } from '@/shared/ui/entity-picker'
 
 export function WorkOrderCustomerPicker({
@@ -8,6 +9,8 @@ export function WorkOrderCustomerPicker({
   temporaryName,
   temporaryPhone,
   disabled,
+  invalid,
+  ariaDescribedBy,
   onSelectCustomer,
   onTemporaryNameChange,
   onTemporaryPhoneChange,
@@ -20,6 +23,8 @@ export function WorkOrderCustomerPicker({
   temporaryName: string
   temporaryPhone: string
   disabled?: boolean
+  invalid?: boolean
+  ariaDescribedBy?: string
   onSelectCustomer: (id: string | null) => void
   onTemporaryNameChange: (value: string) => void
   onTemporaryPhoneChange: (value: string) => void
@@ -60,6 +65,9 @@ export function WorkOrderCustomerPicker({
       )}
       onSelect={onSelectCustomer}
       searchPlaceholder="Buscar cliente..."
+      searchMaxLength={L.customerContactName}
+      invalid={invalid}
+      ariaDescribedBy={ariaDescribedBy}
       clearOptionLabel="Sin asignar"
       disabled={disabled}
       createLabel={(search) => (search ? `Nuevo cliente "${search}"` : 'Nuevo cliente')}
@@ -88,6 +96,8 @@ export function WorkOrderCustomerPicker({
           <div className="mt-1.5">
             <Input
               value={temporaryPhone}
+              maxLength={L.customerContactPhone}
+              aria-label="Teléfono temporal (opcional)"
               onChange={(event) => onTemporaryPhoneChange(event.target.value)}
               placeholder="Teléfono temporal (opcional)"
               onKeyDown={(event) => event.stopPropagation()}

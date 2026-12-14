@@ -116,7 +116,7 @@ Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg
 
 | Métrica | Valor | Comando de recuento |
 |---|---|---|
-| Colores de paleta en features | 298 (T-0055; T-0053: 326 en 48 ficheros; T-0022: 372 en 53) | `grep -rEo "(slate|gray|zinc|emerald|amber|red|blue|rose|green)-[0-9]{2,3}" apps/frontend/src/features \| wc -l` |
+| Colores de paleta en features | 257 (T-0073; T-0055: 298; T-0053: 326 en 48 ficheros; T-0022: 372 en 53) | `grep -rEo "(slate|gray|zinc|emerald|amber|red|blue|rose|green)-[0-9]{2,3}" apps/frontend/src/features \| wc -l` |
 | `<table>` nativas | 31 | `grep -rc "<table" apps/frontend/src/features` |
 | `<button>` nativos | 84 | `grep -rc "<button" apps/frontend/src/features` |
 | `text-[Npx]` | 86 | `grep -rEo "text-\[[0-9]+px\]" apps/frontend/src \| wc -l` |

@@ -10,6 +10,7 @@ import { EditVehicleForm } from "@/features/vehicles/components/edit-vehicle-for
 import { getWorkOrdersRequestWithSearch } from "@/features/workOrders/api/work-orders-api";
 import { useAuth } from "@/features/auth/model/auth-store";
 import { canWriteAdminFeatures } from "@/features/auth/lib/permissions";
+import { VehicleFluidsCard } from "@/features/vehicleFluids/components/vehicle-fluids-card";
 import { queryKeys } from "@/shared/api/query-keys";
 import { FormModal } from "@/shared/ui/form-modal";
 import { PageContainer } from "@/shared/ui/page-container";
@@ -37,7 +38,7 @@ function InfoRow({
 }) {
   return (
     <div className="flex gap-2 border-b py-1.5 last:border-0">
-      <span className="w-36 shrink-0 text-[13px] text-muted-foreground">
+      <span className="w-36 shrink-0 text-xs text-muted-foreground">
         {label}
       </span>
       <span className="text-sm">{value || "-"}</span>
@@ -85,13 +86,13 @@ function ExpiryBadge({
   let badge = null;
   if (diffDays < 0) {
     badge = (
-      <span className="ml-2 inline-flex rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+      <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
         Vencida
       </span>
     );
   } else if (diffDays <= 30) {
     badge = (
-      <span className="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
+      <span className="ml-2 inline-flex rounded-full bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
         Vence en {diffDays}d
       </span>
     );
@@ -273,6 +274,11 @@ export function VehicleDetailPage() {
               }
             />
           </Panel>
+
+          <VehicleFluidsCard
+            plate={vehicle.plate}
+            frame={(body) => <Panel title="Fluidos y capacidades">{body}</Panel>}
+          />
 
           {/* Documentación */}
           <Panel title="Documentación">

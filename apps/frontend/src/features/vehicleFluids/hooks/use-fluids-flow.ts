@@ -1,0 +1,187 @@
+import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  lookupFluidsRequest,
+  selectFluidsRequest,
+  selectIadaTypeRequest,
+} from '@/features/vehicleFluids/api/vehicle-fluids-api'
+import {
+  fluidsFlowReducer,
+  initialFluidsFlowState,
+} from '@/features/vehicleFluids/hooks/fluids-flow-reducer'
+import type { FluidSourceName, SelectResult } from '@/features/vehicleFluids/model/types'
+import { ApiError, getErrorMessage } from '@/shared/api/http-client'
+import { queryKeys } from '@/shared/api/query-keys'
+
+function payloadOf(error: unknown): { code?: string; retryAfterSeconds?: number } {
+  if (error instanceof ApiError && error.payload && typeof error.payload === 'object') {
+    return error.payload as { code?: string; retryAfterSeconds?: number }
+  }
+  return {}
+}
+
+/**
+ * Flujo de consulta de fluidos de una matrícula válida. Nada se pide solo: cada paso sale de un
+ * botón. `start` busca; con una sola variante se elige sola; con varias abre el diálogo. Tras
+ * elegir, el cruce con IADA decide si hace falta otro diálogo.
+ */
+export function useFluidsFlow(plate: string | null) {
+  const queryClient = useQueryClient()
+  const [state, dispatch] = useReducer(fluidsFlowReducer, initialFluidsFlowState)
+  /** Un 400 «no verificado» repite la búsqueda una sola vez por acción del usuario. */
+  const retriedRef = useRef(false)
+  const lastSourceRef = useRef<FluidSourceName | undefined>(undefined)
+
+  const refresh = useCallback(
+    async () => {
+      if (plate) await queryClient.invalidateQueries({ queryKey: queryKeys.vehicleFluids(plate) })
+    },
+    [plate, queryClient],
+  )
+
+  const handleError = useCallback(
+    (error: unknown, retry?: () => Promise<void>) => {
+      const { code, retryAfterSeconds } = payloadOf(error)
+      if (error instanceof ApiError && error.status === 429) {
+        dispatch({ type: 'RATE_LIMITED', retryAt: Date.now() + (retryAfterSeconds ?? 3600) * 1000 })
+        return
+      }
+      if (code === 'FLUIDS_VARIANT_NOT_VERIFIED' || code === 'FLUIDS_IADA_NOT_VERIFIED') {
+        // Los ids de IADA caducaron: se tiran las listas para que la cascada pida ids nuevos.
+        if (code === 'FLUIDS_IADA_NOT_VERIFIED') queryClient.removeQueries({ queryKey: queryKeys.fluidsIadaAll })
+        if (!retriedRef.current && retry) {
+          retriedRef.current = true
+          void retry()
+        } else {
+          dispatch({ type: 'STALE' })
+        }
+        return
+      }
+      dispatch({ type: 'ERROR', message: getErrorMessage(error) })
+    },
+    [queryClient],
+  )
+
+  const applySelect = useCallback(
+    async (result: SelectResult) => {
+      if (result.status !== 'OK') {
+        if (result.status === 'DISABLED') {
+          dispatch({ type: 'RESET' })
+          await refresh()
+        } else {
+          dispatch({ type: 'UNAVAILABLE', tried: lastSourceRef.current ? [lastSourceRef.current] : [] })
+        }
+        return
+      }
+      await refresh()
+      const iada = result.iada
+      if (iada.status === 'AMBIGUOUS') dispatch({ type: 'IADA_CHOOSE', candidates: iada.candidates, preselect: iada.preselect })
+      else if (iada.status === 'NONE') dispatch({ type: 'IADA_CHOOSE', candidates: [], preselect: iada.preselect })
+      else if (iada.status === 'UNAVAILABLE') dispatch({ type: 'IADA_UNAVAILABLE' })
+      else dispatch({ type: 'DONE' })
+    },
+    [refresh],
+  )
+
+  const lookup = useCallback(
+    async (source?: FluidSourceName): Promise<void> => {
+      if (!plate) return
+      dispatch({ type: 'LOOKUP_START' })
+      try {
+        const result = await lookupFluidsRequest({ plate, source })
+        if (result.status === 'DISABLED') {
+          dispatch({ type: 'RESET' })
+          await refresh()
+        } else if (result.status !== 'OK') {
+          dispatch({ type: 'UNAVAILABLE', tried: result.tried })
+        } else if (result.variants.length === 1) {
+          await selectVariant(result.source, result.variants[0].sourceVehicleId)
+        } else if (result.variants.length === 0) {
+          dispatch({ type: 'UNAVAILABLE', tried: [result.source] })
+        } else {
+          dispatch({ type: 'VARIANTS', source: result.source, variants: result.variants })
+        }
+      } catch (error) {
+        handleError(error)
+      }
+    },
+    // `selectVariant` se declara después y solo usa refs y callbacks estables.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [plate, refresh, handleError],
+  )
+
+  const selectVariant = useCallback(
+    async (source: FluidSourceName, sourceVehicleId: string): Promise<void> => {
+      if (!plate) return
+      lastSourceRef.current = source
+      dispatch({ type: 'SELECT_START' })
+      try {
+        await applySelect(await selectFluidsRequest({ plate, source, sourceVehicleId }))
+      } catch (error) {
+        handleError(error, () => lookup(source))
+      }
+    },
+    [plate, applySelect, handleError, lookup],
+  )
+
+  const selectIadaType = useCallback(
+    async (typeId: string): Promise<void> => {
+      if (!plate) return
+      dispatch({ type: 'SELECT_START' })
+      try {
+        const result = await selectIadaTypeRequest({ plate, typeId })
+        if (result.status === 'OK') {
+          await refresh()
+          dispatch({ type: 'DONE' })
+        } else if (result.status === 'DISABLED') {
+          dispatch({ type: 'RESET' })
+          await refresh()
+        } else {
+          dispatch({ type: 'IADA_UNAVAILABLE' })
+        }
+      } catch (error) {
+        handleError(error, () => lookup())
+      }
+    },
+    [plate, refresh, handleError, lookup],
+  )
+
+  /** Acción del usuario (botón): reinicia el reintento de «no verificado». */
+  const start = useCallback(
+    (source?: FluidSourceName) => {
+      retriedRef.current = false
+      void lookup(source)
+    },
+    [lookup],
+  )
+
+  const chooseVariant = useCallback(
+    (source: FluidSourceName, sourceVehicleId: string) => {
+      retriedRef.current = false
+      void selectVariant(source, sourceVehicleId)
+    },
+    [selectVariant],
+  )
+
+  const chooseIadaType = useCallback(
+    (typeId: string) => {
+      retriedRef.current = false
+      void selectIadaType(typeId)
+    },
+    [selectIadaType],
+  )
+
+  /** «Elegir en IADA»: abre la cascada marca → modelo → tipo sin candidatos. */
+  const openIada = useCallback(() => dispatch({ type: 'IADA_CHOOSE', candidates: [] }), [])
+  const cancel = useCallback(() => dispatch({ type: 'RESET' }), [])
+
+  // El 429 deja la tarjeta sin botón hasta que pasa el tiempo indicado.
+  const retryAt = state.step === 'rate-limited' ? state.retryAt : null
+  useEffect(() => {
+    if (retryAt == null) return
+    const timer = setTimeout(() => dispatch({ type: 'RESET' }), Math.max(0, retryAt - Date.now()))
+    return () => clearTimeout(timer)
+  }, [retryAt])
+
+  return { state, start, chooseVariant, chooseIadaType, openIada, cancel }
+}

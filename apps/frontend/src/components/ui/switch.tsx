@@ -8,6 +8,7 @@ type SwitchProps = {
   id?: string
   'aria-invalid'?: boolean
   'aria-describedby'?: string
+  'aria-label'?: string
 }
 
 function Switch({ checked = false, disabled = false, onCheckedChange, className, id, ...aria }: SwitchProps) {
@@ -19,6 +20,7 @@ function Switch({ checked = false, disabled = false, onCheckedChange, className,
       aria-checked={checked}
       aria-invalid={aria['aria-invalid'] || undefined}
       aria-describedby={aria['aria-describedby']}
+      aria-label={aria['aria-label']}
       disabled={disabled}
       onClick={() => onCheckedChange?.(!checked)}
       className={cn(

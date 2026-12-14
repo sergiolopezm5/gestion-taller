@@ -74,3 +74,8 @@ export function canSearchInventory(role: UserRole | null | undefined) {
 export function canCreatePurchaseRequest(role: UserRole | null | undefined) {
   return isOperativeRole(role);
 }
+
+/** Consultar fluidos por matrícula (gasta cupo del taller). ADMINISTRATION solo ve lo guardado. */
+export function canConsultFluids(role: UserRole | null | undefined) {
+  return hasRequiredRole(role, ["SUPERADMIN", "ADMIN", "RECEPTIONIST", "MECHANIC"]);
+}

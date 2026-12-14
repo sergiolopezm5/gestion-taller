@@ -37,3 +37,34 @@ describe('withSessionLock (SEC-50)', () => {
     expect(order).toEqual(['refresh', 'logout'])
   })
 })
+
+describe('refreshSession: declara la app instalada (T-0075, D-436)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    clearAccessToken()
+  })
+
+  function stubFetch() {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ access_token: 'nuevo' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function standalone(value: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: value && query === '(display-mode: standalone)' }))
+  }
+
+  it.each([
+    ['en la PWA instalada', true],
+    ['en el navegador', false],
+  ])('%s manda isApp=%s en el cuerpo JSON', async (_n, isApp) => {
+    standalone(isApp)
+    const fetchMock = stubFetch()
+    await expect(refreshSession()).resolves.toEqual({ status: 'ok', token: 'nuevo' })
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(init.method).toBe('POST')
+    expect(init.credentials).toBe('include')
+    expect(init.headers).toMatchObject({ 'X-Requested-With': 'gestion-taller', 'Content-Type': 'application/json' })
+    expect(JSON.parse(String(init.body))).toEqual({ isApp })
+  })
+})

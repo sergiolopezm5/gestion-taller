@@ -29,7 +29,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | T-0078 | 2026-12-14 | F4 | — | ui | P3 | Citas: ocultar «Añadir descripción» del servicio y placeholder de fecha y hora en iPhone | preparado | `F4-lanzamiento/T-0078-cita-sin-descripcion-y-fecha-ios/` |
 | T-0077 | 2026-12-14 | F4 | — | bug | P2 | Selectores: conservar lo escrito al cancelar el alta y permitir crear cliente y vehículo al recibir una cita | preparado | `F4-lanzamiento/T-0077-selectores-texto-y-crear-en-recepcion/` |
 | T-0076 | 2026-12-14 | F4 | — | bug | P2 | Fichajes: mostrar la matrícula y el vehículo temporal de la OT | preparado | `F4-lanzamiento/T-0076-fichajes-matricula-temporal/` |
-| T-0075 | 2026-12-14 | F4 | — | bug | P1 | Sesión sin «Recordarme» de 7 días y cierre a los 15 min en la PWA de iOS | preparado | `F4-lanzamiento/T-0075-sesion-sin-recordarme-7-dias/` |
+| T-0075 | 2026-12-14 | F4 | — | bug | P1 | Sesión sin «Recordarme» de 7 días y cierre a los 15 min en la PWA de iOS | hecho | `F4-lanzamiento/T-0075-sesion-sin-recordarme-7-dias/` |
 | T-0074 | 2026-12-14 | F5 | E-08 | security | P2 | Fluidos: revisión de seguridad de la épica (SSRF, tenant, datos a terceros, degradación) | preparado | `F5-features/E-08-fluidos-por-matricula/T-0074-fluidos-seguridad-epica/` |
 | T-0073 | 2026-12-14 | F5 | E-08 | feature | P2 | Fluidos: tarjeta «Fluidos y capacidades» en la OT y en la ficha del vehículo, selectores de IADA e interruptor en Integraciones | hecho | `F5-features/E-08-fluidos-por-matricula/T-0073-fluidos-tarjeta-ot-vehiculo/` |
 | T-0072 | 2026-12-14 | F5 | E-08 | feature | P2 | Fluidos: proveedor IADA (parser HTML) y cruce con Castrol | hecho | `F5-features/E-08-fluidos-por-matricula/T-0072-fluidos-iada-cruce/` |

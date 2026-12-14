@@ -87,10 +87,10 @@ POST   /assistant/drafts/:id/discard                      M,R,AD,A   discard  :2
 
 ## /auth  ·  src/auth/auth.controller.ts  ·  guards: —
 ```
-POST   /auth/register                                     *          register body:RegisterDto  ⚠ PÚBLICO  :39
-POST   /auth/login                                        *          login body:LoginDto  ⚠ PÚBLICO  :50
-POST   /auth/refresh                                      *          refresh  ⚠ PÚBLICO  :79
-POST   /auth/logout                                       *          logout  ⚠ PÚBLICO  :101
+POST   /auth/register                                     *          register body:RegisterDto  ⚠ PÚBLICO  :40
+POST   /auth/login                                        *          login body:LoginDto  ⚠ PÚBLICO  :51
+POST   /auth/refresh                                      *          refresh body:RefreshDto  ⚠ PÚBLICO  :83
+POST   /auth/logout                                       *          logout  ⚠ PÚBLICO  :107
 ```
 
 ## /calendar-integrations  ·  src/calendar-integrations/calendar-integrations.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A

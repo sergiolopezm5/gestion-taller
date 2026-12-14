@@ -5,7 +5,7 @@ import * as bcrypt from 'bcryptjs';
 import * as request from 'supertest';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { AuthSessionsService } from './auth-sessions.service';
+import { AuthSessionsService, REFRESH_GRACE_MS } from './auth-sessions.service';
 import { SessionConfig, SESSION_CONFIG } from './session-config';
 import {
   SESSION_REQUESTS_PER_MINUTE,
@@ -27,7 +27,7 @@ const ORIGIN = 'https://taller.example.com';
 const UA = 'Mozilla/5.0 (Test)';
 
 const baseConfig: SessionConfig = {
-  idleTtlMs: 12 * HOUR,
+  idleTtlMs: 7 * DAY,
   rememberTtlMs: 30 * DAY,
   appTtlMs: 90 * DAY,
   absoluteTtlMs: 365 * DAY,
@@ -117,7 +117,7 @@ describe('Sesión de refresco (HTTP)', () => {
   describe('login', () => {
     beforeEach(() => boot());
 
-    it('responde {access_token} y pone la cookie de sesión (sin Max-Age) con no-store', async () => {
+    it('responde {access_token} y, sin casilla, pone la cookie persistente de 7 d con no-store', async () => {
       const res = await login();
       expect(res.status).toBe(201);
       expect(res.body).toEqual({ access_token: 'jwt.u1.3' });
@@ -127,7 +127,9 @@ describe('Sesión de refresco (HTTP)', () => {
       expect(cookie).toContain('HttpOnly');
       expect(cookie).toContain('SameSite=Strict');
       expect(cookie).toContain('Path=/auth');
-      expect(cookie).not.toContain('Max-Age');
+      const maxAge = Number(/Max-Age=(\d+)/.exec(cookie)?.[1]);
+      expect(maxAge).toBeGreaterThan(7 * 86400 - 5);
+      expect(maxAge).toBeLessThanOrEqual(7 * 86400);
       expect(cookie).not.toContain('Domain');
       expect(cookie).not.toContain('Secure'); // auto + HTTP
     });
@@ -201,7 +203,7 @@ describe('Sesión de refresco (HTTP)', () => {
       const second = cookieOf(await post('/auth/refresh', first));
       const sessions = app.get(AuthSessionsService);
       const real = sessions.now;
-      sessions.now = () => new Date(real().getTime() + 60_000);
+      sessions.now = () => new Date(real().getTime() + REFRESH_GRACE_MS + 1000);
       const reuse = await post('/auth/refresh', first);
       expect(reuse.status).toBe(401);
       expect(reuse.headers['set-cookie'][0]).toContain('Max-Age=0');
@@ -248,7 +250,7 @@ describe('Sesión de refresco (HTTP)', () => {
       const cookie = cookieOf(await login());
       const sessions = app.get(AuthSessionsService);
       const real = sessions.now;
-      sessions.now = () => new Date(real().getTime() + 13 * HOUR);
+      sessions.now = () => new Date(real().getTime() + 7 * DAY + 1000);
       expect((await post('/auth/refresh', cookie)).status).toBe(401);
     });
   });
@@ -256,12 +258,49 @@ describe('Sesión de refresco (HTTP)', () => {
   describe('cookies y JWT de la renovación', () => {
     beforeEach(() => boot());
 
-    it('refresh sin rememberMe ni isApp: cookie de sesión, sin Max-Age ni Domain', async () => {
+    it('refresh sin rememberMe ni isApp: cookie persistente de 7 d y sin Domain (D-427)', async () => {
       const res = await post('/auth/refresh', cookieOf(await login()));
       expect(res.status).toBe(200);
       const header = res.headers['set-cookie'][0];
-      expect(header).not.toContain('Max-Age');
+      const value = Number(/Max-Age=(\d+)/.exec(header)?.[1]);
+      expect(value).toBeGreaterThan(7 * 86400 - 5);
+      expect(value).toBeLessThanOrEqual(7 * 86400);
       expect(header).not.toContain('Domain');
+    });
+
+    it('refresh con {isApp:true} sube una sesión normal a 90 d (D-436)', async () => {
+      const res = await post('/auth/refresh', cookieOf(await login())).send({
+        isApp: true,
+      });
+      expect(res.status).toBe(200);
+      const value = Number(
+        /Max-Age=(\d+)/.exec(res.headers['set-cookie'][0])?.[1],
+      );
+      expect(value).toBeGreaterThan(90 * 86400 - 5);
+      expect(value).toBeLessThanOrEqual(90 * 86400);
+      expect([...fake.sessions.values()].find((s) => !s.rotatedAt)?.isApp).toBe(
+        true,
+      );
+    });
+
+    it('refresh con {isApp:false} no baja una sesión de app', async () => {
+      const res = await post(
+        '/auth/refresh',
+        cookieOf(await login({ isApp: true })),
+      ).send({ isApp: false });
+      expect(res.status).toBe(200);
+      const value = Number(
+        /Max-Age=(\d+)/.exec(res.headers['set-cookie'][0])?.[1],
+      );
+      expect(value).toBeGreaterThan(90 * 86400 - 5);
+    });
+
+    it('refresh con isApp no booleano → 400 y no consume el refresh', async () => {
+      const cookie = cookieOf(await login());
+      const bad = await post('/auth/refresh', cookie).send({ isApp: 'sí' });
+      expect(bad.status).toBe(400);
+      expect([...fake.sessions.values()][0].rotatedAt).toBeNull();
+      expect((await post('/auth/refresh', cookie)).status).toBe(200);
     });
 
     it('refresh con isApp: Max-Age de 90 días y sin Domain', async () => {

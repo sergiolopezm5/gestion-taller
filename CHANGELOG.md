@@ -13,6 +13,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-14 · T-0073 · F-FLUIDS · Nuevo: «Fluidos y capacidades» en la OT y en la ficha del vehículo: aceite, capacidades, refrigerante, caja, frenos y dirección a partir de la matrícula (se activa por plan; el taller lo enciende en Ajustes → Integraciones).
 
 ### Correcciones
+- 2026-12-14 · T-0075 · F-AUTH · La sesión ya no se cierra a los pocos minutos: sin "Recordarme" dura una semana sin usar la app, también si cierras el navegador; en la app instalada del iPhone se mantiene abierta.
 - 2026-12-14 · T-0070 · F-APPT · Editar una cita: al añadir o cambiar servicios, la duración de la visita en «¿Cuándo?» se actualiza con la suma de los tiempos; si no cuadra, se avisa de lo que falta o sobra con un botón para ajustarlo.
 - 2026-12-14 · T-0070 · F-AGENDA · Agenda en el móvil: al abrir el detalle de una cita ya no se despliega solo el selector de mecánico.
 

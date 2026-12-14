@@ -42,6 +42,15 @@ react-hook-form + zod (`@hookform/resolvers`). **Todos los formularios** siguen 
 - **Pickers de entidad** dentro de un campo: `FormEntityPicker` (`shared/ui/form-entity-picker.tsx`) les pasa `invalid` y `aria-describedby`. **Números como texto**: `intString` (`shared/forms/number-fields.ts`) y `decimalString` (`shared/forms/decimal-fields.ts`, la misma regex que los DTO).
 - **Mensajes**: en español y sin el nombre del campo, con el mismo tono en zod (`shared/forms/zod-es.ts`, D-375) y en el backend (`createValidationPipe`). Fuera de un formulario (listados, `ErrorState`, acciones sueltas) el error se enseña siempre con `getErrorMessage`, nunca con `error.message` en crudo: da el primer `errors[].message`, más «(y N más)» (D-377, D-388).
 
+## Borradores de formularios (T-0080, D-441 a D-445)
+
+- **Hook** `useFormDraft({ form, formName, scopeId?, enabled, schemaVersion, fields?, signatureField?, meta? })` (`shared/forms/use-form-draft.ts`) → `{ restore, flush, clear, restoredAt, signatureDropped }`. Guarda con debounce de 500 ms, en `visibilitychange→hidden`, `pagehide`, al desmontar y al cambiar de clave. No escribe si el formulario está limpio, tras `clear()` (hasta el siguiente cambio) ni con las escrituras bloqueadas.
+- **Almacén** `shared/forms/form-draft-storage.ts`: clave `gt-draft:v1:<tenantId>:<userId>:<form>[:<scopeId>]`. Al leer comprueba versión, esquema, usuario, taller y caducidad de 24 h; el JSON corrupto se borra. Quita los campos de tipo token. Con cuota llena purga caducados; si la firma no cabe se guarda sin ella (`signatureDropped`).
+- **Cuándo se borra**: al crear, al descartar con confirmación (X, «Cancelar» o Escape), al cerrar sesión (del usuario) y al entrar (caducados y de otros talleres). Salir con cambios (gesto atrás, push, cambio de ruta) lo guarda (D-441). La sesión caducada no borra.
+- **Registro** `shared/forms/open-forms.ts` (`hasOpenDirtyForms`, `allHaveDrafts`, `flushAllDrafts`). Lo alimenta `ResponsiveModal`; «Actualizar» (`shared/ui/app-update-notice.tsx`) y `shared/pwa/use-sw-navigate.ts` hacen flush antes de recargar o navegar.
+- **Modal**: la prop `draft` de `ResponsiveModal` pinta `DraftRestoredNotice` («Empezar de cero») y activa la pregunta «¿Salir?».
+- **Tests**: `test/setup.ts` borra los `gt-draft:*` tras cada test.
+
 ## Roles en UI
 
 Guards en `router.tsx` (`RequireAuth`, `RequireRole allowed={isOperativeRole|canAccessWorkflow|…}`). La UI oculta; **el backend es quien autoriza**. Nunca confiar en un guard de frontend para seguridad.

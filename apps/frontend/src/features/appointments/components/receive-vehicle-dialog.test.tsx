@@ -7,6 +7,8 @@ import type { Appointment } from '@/features/appointments/model/types'
 import { ApiError } from '@/shared/api/http-client'
 import { AppAlertProvider } from '@/shared/ui/app-alert-provider'
 
+vi.mock('@/features/auth/model/auth-store', async () => (await import('@/test/auth-mock')).authStoreMock())
+
 vi.mock('@/features/workOrders/components/signature-pad-field', () => ({ SignaturePadField: () => null }))
 
 const APPOINTMENT = {

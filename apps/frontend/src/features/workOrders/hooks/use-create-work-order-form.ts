@@ -13,9 +13,13 @@ import {
   mapCreateWorkOrderServerPath,
   type CreateWorkOrderFormValues,
 } from '@/features/workOrders/model/create-work-order-schema'
+import { useFormDraft } from '@/shared/forms/use-form-draft'
 import { focusFirstError } from '@/shared/forms/focus-first-error'
 import { applyServerErrors } from '@/shared/forms/server-errors'
 import { formSubmitHandler } from '@/shared/forms/submit'
+
+/** Súbela si cambia la forma de `CreateWorkOrderFormValues`: los borradores guardados se descartan. */
+const DRAFT_SCHEMA = 1
 
 /** Nombres que ve el usuario de los campos sin control propio (para el aviso del banner). */
 const FIELD_LABELS: Record<string, string> = {
@@ -61,11 +65,38 @@ export function useCreateWorkOrderForm({
   const [quickCreate, setQuickCreate] = useState<WorkOrderQuickCreateState>(null)
   const [pendingVehicleInitialValue, setPendingVehicleInitialValue] = useState<string | null>(null)
 
-  const wasOpen = useRef(open)
+  // Borrador autoguardado (T-0080). Los clientes y vehículos creados al vuelo no se guardan: sus
+  // altas ya invalidan las listas, que se recargan con ellos.
+  const draft = useFormDraft({
+    form,
+    formName: 'work-order-create',
+    enabled: open,
+    schemaVersion: DRAFT_SCHEMA,
+    signatureField: 'signatureImageDataUrl',
+    meta: () => ({ signerNameManuallyEdited: signerNameManuallyEdited.current }),
+  })
+  const { restore: restoreDraft } = draft
+
+  // Si se monta ya abierto (F5 o vuelta del login con `?create=work-order`) también se mira el
+  // borrador (T-0080); sin borrador no se reinicia: el formulario ya está con sus valores iniciales.
+  const wasOpen = useRef(false)
+  const mounted = useRef(false)
   useLayoutEffect(() => {
+    const firstRun = !mounted.current
+    mounted.current = true
     if (open && !wasOpen.current) {
-      form.reset(createWorkOrderFormDefaults())
-      signerNameManuallyEdited.current = false
+      const restored = restoreDraft()
+      if (!restored && firstRun) {
+        wasOpen.current = open
+        return
+      }
+      if (restored) {
+        form.reset({ ...createWorkOrderFormDefaults(), ...restored.values }, { keepDefaultValues: true })
+        signerNameManuallyEdited.current = restored.meta?.signerNameManuallyEdited === true
+      } else {
+        form.reset(createWorkOrderFormDefaults())
+        signerNameManuallyEdited.current = false
+      }
       setServerMessage(undefined)
       setIsSaving(false)
       setCreatedCustomers([])
@@ -74,7 +105,7 @@ export function useCreateWorkOrderForm({
       setPendingVehicleInitialValue(null)
     }
     wasOpen.current = open
-  }, [open, form])
+  }, [open, form, restoreDraft])
 
   const mutation = useMutation({
     mutationFn: createWorkOrderRequest,
@@ -99,6 +130,7 @@ export function useCreateWorkOrderForm({
           void focusFirstError(document.getElementById(formId))
           return
         }
+        draft.clear()
         await onCreated?.()
       } finally {
         setIsSaving(false)
@@ -114,6 +146,16 @@ export function useCreateWorkOrderForm({
     isSaving,
     serverMessage,
     signerNameManuallyEdited,
+    draft: {
+      restoredAt: draft.restoredAt,
+      signatureDropped: draft.signatureDropped,
+      flush: draft.flush,
+      clear: draft.clear,
+      onStartOver: () => {
+        form.reset(createWorkOrderFormDefaults())
+        signerNameManuallyEdited.current = false
+      },
+    },
     createdCustomers,
     setCreatedCustomers,
     createdVehicles,

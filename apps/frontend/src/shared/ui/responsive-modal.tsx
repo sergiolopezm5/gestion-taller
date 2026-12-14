@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -23,6 +23,8 @@ import { useKeyboardInset } from '@/shared/hooks/use-keyboard-inset'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
 import { FORM_CLIENT_ERROR_EVENT, type FormClientErrorDetail } from '@/shared/forms/describe-errors'
 import { FormErrorBoundary } from '@/shared/ui/form-error-boundary'
+import { registerOpenForm } from '@/shared/forms/open-forms'
+import { DraftRestoredNotice, type DraftModalState } from '@/shared/ui/draft-restored-notice'
 import { ModalNavigationGuard } from '@/shared/ui/modal-navigation-guard'
 import { useDirtyGuard } from '@/shared/ui/use-dirty-guard'
 
@@ -65,6 +67,7 @@ export function ResponsiveModal({
   isDirty,
   secondaryAction,
   guardNavigation,
+  draft,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -88,6 +91,12 @@ export function ResponsiveModal({
    * largos (nueva OT, recibir vehículo); no bloquea la ida al login.
    */
   guardNavigation?: boolean
+  /**
+   * Borrador autoguardado del formulario (T-0080, `useFormDraft`). Pinta el aviso «Recuperado el
+   * borrador», borra el borrador al descartar con confirmación y hace que salir de la pantalla lo
+   * guarde en vez de descartarlo (D-441).
+   */
+  draft?: DraftModalState
 }) {
   // Drawer o Dialog se decide al abrir y no cambia mientras siga abierto: girar el móvil o cruzar
   // los 767 px volvería a montar los hijos y vaciaría el formulario (T-0079).
@@ -95,7 +104,28 @@ export function ResponsiveModal({
   const [isMobile, setIsMobile] = useState(liveIsMobile)
   if (!open && isMobile !== liveIsMobile) setIsMobile(liveIsMobile)
   const keyboardInset = useKeyboardInset(open && isMobile)
-  const { requestClose, dirtyProps, isDirty: dirty } = useDirtyGuard({ open, onOpenChange, isDirty, onCancel })
+  const draftRef = useRef(draft)
+  useEffect(() => {
+    draftRef.current = draft
+  })
+  const hasDraft = Boolean(draft)
+  const cancelAndDiscard = useCallback(() => {
+    draftRef.current?.clear()
+    onCancel?.()
+  }, [onCancel])
+  const { requestClose, dirtyProps, isDirty: dirty } = useDirtyGuard({
+    open,
+    onOpenChange,
+    isDirty,
+    onCancel: cancelAndDiscard,
+  })
+
+  // «Actualizar» y los avisos push consultan los formularios con cambios (D-444).
+  const registered = open && dirty
+  useEffect(() => {
+    if (!registered) return
+    return registerOpenForm(hasDraft ? { flush: () => draftRef.current?.flush() } : {})
+  }, [registered, hasDraft])
 
   // Errores de validación sin campo que enfocar: los avisa `formSubmitHandler` con un evento DOM.
   const [body, setBody] = useState<HTMLDivElement | null>(null)
@@ -112,7 +142,9 @@ export function ResponsiveModal({
     return () => body.removeEventListener(FORM_CLIENT_ERROR_EVENT, handler)
   }, [body])
   const bannerMessage = errorMessage ?? clientError
-  const navigationGuard = open && guardNavigation && dirty ? <ModalNavigationGuard /> : null
+  const guardDraft = useMemo(() => (hasDraft ? { flush: () => draftRef.current?.flush() } : undefined), [hasDraft])
+  const navigationGuard = open && guardNavigation && dirty ? <ModalNavigationGuard draft={guardDraft} /> : null
+  const draftNotice = draft ? <DraftRestoredNotice draft={draft} /> : null
   const secondaryButton = secondaryAction ? (
     <Button
       type="button"
@@ -165,6 +197,7 @@ export function ResponsiveModal({
               {...dirtyProps}
               className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-4 [-webkit-overflow-scrolling:touch]"
             >
+              {draftNotice}
               <ModalErrorBanner message={bannerMessage} />
               <FormErrorBoundary>{children}</FormErrorBoundary>
             </div>
@@ -198,6 +231,7 @@ export function ResponsiveModal({
           </DialogHeader>
 
           <div ref={setBody} {...dirtyProps} className="max-h-[calc(92vh-160px)] overflow-y-auto p-4">
+            {draftNotice}
             <ModalErrorBanner message={bannerMessage} />
             <FormErrorBoundary>{children}</FormErrorBoundary>
           </div>

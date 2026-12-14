@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, TextFormField } from '@/components/ui/form'
@@ -23,9 +23,16 @@ import type { Customer } from '@/features/customers/model/types'
 import type { Vehicle } from '@/features/vehicles/model/types'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { SignaturePadField } from '@/features/workOrders/components/signature-pad-field'
+import { useFormDraft } from '@/shared/forms/use-form-draft'
 import { focusFirstError } from '@/shared/forms/focus-first-error'
 import { applyServerErrors } from '@/shared/forms/server-errors'
 import { formSubmitHandler } from '@/shared/forms/submit'
+
+/** Súbela si cambia la forma de `ReceiveVehicleFormValues`: los borradores guardados se descartan. */
+const DRAFT_SCHEMA = 1
+
+/** Solo se puede recibir una cita pendiente (D-443). */
+const RECEIVABLE_STATUSES = ['SCHEDULED', 'CONFIRMED']
 
 export function ReceiveVehicleDialog({
   open,
@@ -64,15 +71,37 @@ export function ReceiveVehicleDialog({
   // Cita con la que ya se ha rellenado el formulario. El diálogo sigue montado entre citas: se
   // reinicia al abrirlo o si cambia de cita, nunca porque se recarguen los datos de la misma (T-0079).
   const initializedFor = useRef<string | null>(null)
-  useEffect(() => {
+  // Borrador por cita (T-0080). `enabled` solo con una cita que aún se puede recibir.
+  const receivable = Boolean(appointment && RECEIVABLE_STATUSES.includes(appointment.status))
+  const draft = useFormDraft({
+    form,
+    formName: 'appointment-receive',
+    scopeId: appointment?.id,
+    enabled: open && receivable,
+    schemaVersion: DRAFT_SCHEMA,
+    signatureField: 'signature',
+    meta: () => ({ workOrderId: appointment?.workOrderId ?? null }),
+  })
+  const { restore: restoreDraft, clear: clearDraft } = draft
+  useLayoutEffect(() => {
     if (!open) {
       initializedFor.current = null
       return
     }
     if (!appointment || initializedFor.current === appointment.id) return
     initializedFor.current = appointment.id
-    form.reset(receiveVehicleDefaults(appointment))
-  }, [appointment, open, form])
+    const defaults = receiveVehicleDefaults(appointment)
+    const restored = receivable ? restoreDraft() : null
+    // Cita ya recibida o con otra OT que al guardar: el borrador ya no sirve (D-443).
+    const stale = restored && (restored.meta?.workOrderId ?? null) !== (appointment.workOrderId ?? null)
+    if (restored && !stale) {
+      form.reset(defaults)
+      form.reset({ ...defaults, ...restored.values }, { keepDefaultValues: true })
+      return
+    }
+    if (restored || !receivable) clearDraft()
+    form.reset(defaults)
+  }, [appointment, open, receivable, form, restoreDraft, clearDraft])
 
   const setSignature = useCallback(
     (dataUrl: string | null) => form.setValue('signature', dataUrl ?? '', { shouldDirty: true }),
@@ -88,6 +117,7 @@ export function ReceiveVehicleDialog({
     onServerError?.(undefined)
     try {
       await onSubmit(receiveVehiclePayload(values, Boolean(appointment?.workOrderId)))
+      clearDraft()
     } catch (error) {
       onServerError?.(applyServerErrors(form, error, mapReceiveServerPath))
       void focusFirstError(document.getElementById(formId))
@@ -112,6 +142,17 @@ export function ReceiveVehicleDialog({
       errorMessage={errorMessage}
       isDirty={form.formState.isDirty}
       guardNavigation
+      draft={
+        receivable
+          ? {
+              restoredAt: draft.restoredAt,
+              signatureDropped: draft.signatureDropped,
+              flush: draft.flush,
+              clear: draft.clear,
+              onStartOver: () => form.reset(receiveVehicleDefaults(appointment)),
+            }
+          : undefined
+      }
       maxWidthClassName="max-w-3xl"
     >
       <Form {...form}>

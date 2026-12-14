@@ -9,6 +9,8 @@ import { useCreateWorkOrderForm } from '@/features/workOrders/hooks/use-create-w
 import { ApiError } from '@/shared/api/http-client'
 import { AppAlertProvider } from '@/shared/ui/app-alert-provider'
 
+vi.mock('@/features/auth/model/auth-store', async () => (await import('@/test/auth-mock')).authStoreMock())
+
 const createWorkOrderRequest = vi.fn()
 vi.mock('@/features/workOrders/api/work-orders-api', () => ({
   createWorkOrderRequest: (...args: unknown[]) => createWorkOrderRequest(...args),

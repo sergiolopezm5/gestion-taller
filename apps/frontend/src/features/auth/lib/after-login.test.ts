@@ -25,6 +25,12 @@ describe('vuelta tras el login (spec §7.4)', () => {
     expect(afterLoginTarget(storage)).toBe('/work-orders/abc?tab=1')
   })
 
+  it('tras la sesión caducada vuelve a «Nueva OT» con `?create=work-order` y el modal reabre con el borrador (T-0080)', () => {
+    const storage = memoryStorage()
+    rememberAfterLogin('/workflow?create=work-order', storage)
+    expect(afterLoginTarget(storage)).toBe('/workflow?create=work-order')
+  })
+
   it('no guarda rutas fuera de la lista y borra la anterior', () => {
     const storage = memoryStorage()
     rememberAfterLogin('/asistente', storage)

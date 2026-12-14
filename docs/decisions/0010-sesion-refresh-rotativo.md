@@ -18,10 +18,13 @@
    - Cada `POST /auth/refresh` consume el token y crea su sucesor en la misma familia.
    - Presentar un token ya rotado, o uno revocado, **revoca la familia** (detección de robo).
    - **Gracia de 10 s**, para una respuesta perdida o un F5 con la renovación en vuelo: el token padre se acepta una sola vez, con el mismo user-agent y si su sucesor no se ha usado. Entonces se reemite el sucesor.
+     > **Modificado por D-435 (T-0075):** la gracia pasa a 24 h, con las mismas condiciones, para cubrir la PWA de iOS suspendida con la renovación en vuelo.
 4. **Duraciones**, renovadas con cada uso y todas por entorno (D-360):
    - 12 h de inactividad con cookie de sesión, sin «Recordarme»;
+     > **Modificado por D-427 (T-0075):** 7 días de inactividad con cookie persistente (`Max-Age`); ya no hay cookies de sesión.
    - 30 d con «Recordarme»;
    - 90 d en la PWA instalada, donde la casilla viene marcada;
+     > **Ampliado por D-436 (T-0075):** el refresh también puede declarar `isApp` y sube la familia a app (nunca la baja).
    - tope absoluto de 365 d.
 5. **Revalidación en cada refresh**: el usuario existe, el tenant coincide y la `tokenVersion` es la misma. El rol y el tenant del JWT nuevo salen de la BD. El logout revoca la familia; cambiar el rol o borrar el usuario corta la renovación.
 6. **CSRF en refresh y logout**, además de SameSite:

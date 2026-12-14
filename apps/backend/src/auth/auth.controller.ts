@@ -15,6 +15,7 @@ import { AuthService, AuthResult } from './auth.service';
 import { AuthSessionsService } from './auth-sessions.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { RefreshDto } from './dto/refresh.dto';
 import { LoginThrottledException } from './login-throttled.exception';
 import { PublicSignupGuard } from './public-signup.guard';
 import { CsrfHeaderGuard, SessionRequestGuard } from './session-request.guard';
@@ -75,11 +76,15 @@ export class AuthController {
     }
   }
 
-  /** Sin JWT: se autentica con la cookie `gt_refresh`. Cualquier 401 borra la cookie. */
+  /**
+   * Sin JWT: se autentica con la cookie `gt_refresh`. Cualquier 401 borra la cookie. El cuerpo es
+   * opcional: `{ isApp: true }` sube la familia a app instalada (D-436).
+   */
   @Post('refresh')
   @HttpCode(200)
   @UseGuards(SessionRequestGuard)
   async refresh(
+    @Body(pipe) dto: RefreshDto,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
@@ -89,6 +94,7 @@ export class AuthController {
       const result = await this.authService.refresh(raw, {
         userAgent: req.headers['user-agent'],
         ip: req.ip,
+        isApp: dto.isApp === true,
       });
       return this.respondWithSession(req, res, result);
     } catch (error) {

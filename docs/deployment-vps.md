@@ -129,15 +129,17 @@ La sesión es un token de acceso corto (`JWT_EXPIRES_IN`, 15 min) que se renueva
 
 | Variable | Por defecto | Qué hace |
 |---|---|---|
-| `SESSION_IDLE_TTL` | `12h` | Sin «Recordarme»: inactividad máxima. La cookie es de sesión (se borra al cerrar el navegador) |
+| `SESSION_IDLE_TTL` | `7d` | Sin «Recordarme»: inactividad máxima. La cookie es persistente (sobrevive a cerrar el navegador) y se renueva con cada uso (T-0075, D-427) |
 | `SESSION_REMEMBER_TTL` | `30d` | Con «Recordarme»: se renueva con cada uso |
-| `SESSION_APP_TTL` | `90d` | En la PWA instalada (la casilla viene marcada) |
+| `SESSION_APP_TTL` | `90d` | En la PWA instalada (la casilla viene marcada). También si la app se detecta en una renovación posterior al login (D-436) |
 | `SESSION_ABSOLUTE_TTL` | `365d` | Tope de toda la sesión: pasado, hay que volver a entrar |
 | `SESSION_COOKIE_SECURE` | `auto` | `auto` = `Secure` solo si la petición llega por HTTPS · `true` (recomendado con TLS activo: `auto` o `external`) · `false` |
 | `SESSION_COOKIE_PATH` | `/api/auth` | Ruta de la cookie tal como la ve el navegador. Caddy quita el `/api`: no cambiarla salvo que cambie el proxy. Si no coincide, todos salen al recargar |
 
 Con `TALLER_TLS_MODE=off`, la cookie viaja sin cifrar por la red (riesgo aceptado en `security.md`); se recomienda activar TLS (§10). Tras desplegar esta versión, cada dispositivo vuelve a iniciar sesión una vez.
 
+> **Antes de desplegar la versión con T-0075:** si `.env.prod` fija `SESSION_IDLE_TTL=12h` (o cualquier `SESSION_*` o `JWT_EXPIRES_IN` distinto de los valores por defecto), esa línea pisa el compose; bórrala salvo que se quiera a propósito. Comprobación: `grep -E "SESSION_|JWT_EXPIRES" .env.prod`.
+>
 > **Antes de desplegar v0.6.0:** si `.env.prod` tiene `JWT_EXPIRES_IN=1d` (valor anterior de `.env.prod.example`), esa línea pisa los 15 min por defecto del compose. Cámbiala a `JWT_EXPIRES_IN=15m` o bórrala. Con TLS activo, fija también `SESSION_COOKIE_SECURE=true`.
 >
 > **Después de desplegar v0.6.0:** el login nuevo exige una cabecera que el frontend de v0.5.0 no envía. Un navegador o una PWA que aún tenga en caché la versión anterior y llegue a la pantalla de entrada verá «Petición no permitida»: hay que **cerrar la app o la pestaña del todo y volver a abrirla** (recargar no basta, el service worker es de tipo `prompt` y su aviso de versión nueva solo sale con la sesión iniciada). Ensayo sobre una copia de producción en el `/release-check` de v0.6.0.

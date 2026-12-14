@@ -16,8 +16,7 @@
 ## Siguiente (por orden)
 
 0-v061. Fallos de v0.6.1 (preparados el 2026-12-14, cada uno en conversación nueva desde `dev`), por orden:
-  - **T-0075**: sesión sin «Recordarme», 7 días (D-427). Paso 0: SQL de `AuthSession` y logs del VPS. `opus/high/plan`.
-  - **E-09**: no perder datos en la OT (PWA de iOS). Primero **T-0079** (modal estable, firma, errores visibles; `opus/high/plan`) y después **T-0080** (borrador en `localStorage`, D-429; `opus/high/plan`).
+  - **E-09**: no perder datos en la OT (PWA de iOS). Primero **T-0079** (modal estable, firma, errores visibles; `opus/high/plan`) y después **T-0080** (borrador en `localStorage`, D-429; `opus/high/plan`). T-0075 **hecha** (D-435, D-436): tras desplegar, comprobar `.env.prod` (H3) y el iPhone.
   - Después, T-0076 (fichajes con vehículo temporal), T-0077 (selectores: texto al cancelar y crear en «Recibir») y T-0078 (citas sin «Añadir descripción», fecha y hora en iOS; D-428).
 0c0. E-08 (fluidos, F5): **siguiente T-0074** (revisión de seguridad de la épica; revisar el 403 de TotalEnergies), en conversación nueva. Acceso oficial a los datos: pedirlo al distribuidor u Olyslager (D-413)
 00. Usuario: merge de v0.6.0, tag `v0.6.0` y despliegue (con backup). Antes, `JWT_EXPIRES_IN` de `.env.prod` en 15m o sin esa línea (`deployment-vps.md`, Sesión). Cada dispositivo vuelve a entrar una vez T-0070 **hecha** (`fix/T-0070-visita-sigue-servicios-al-editar`): commit y merge del usuario; prueba en iPhone del detalle de cita.
@@ -52,10 +51,10 @@
 |---|---|
 | Seguridad | 0 P0 (SEC-02 **cerrado** en T-0042, D-400 a D-404). P1 abiertos: SEC-03, SEC-04, SEC-06 (parcial; X-Forwarded-For aceptado), SEC-07 y SEC-52 (fuga de datos de la TV, v0.7.0). P2 nuevo: SEC-53 (baja de empleados, v0.7.0). SEC-05 **cerrado** en T-0046 (D-394). SEC-14 cerrado en tiempos (residual P3). SEC-48 (P2, TLS) y SEC-49/50 (P3) abiertos por T-0064. SEC-09 P2 abierta; SEC-15…21 de diseño sin implementar salvo SEC-20; SEC-45 (Node 20, P2) abierta; E-02, E-04 y E-07 cerradas (`architecture/security.md`) |
 | Lint | Back 0 errores y front 0 (T-0040); `pnpm lint` solo comprueba, `pnpm lint:fix` arregla (D-389) |
-| Tests back | T-0072: 186 suites / 4368 ✅ (lint, build ✅); T-0042: 171 suites / 3931 ✅ (lint, build ✅); T-0046: 166 suites / 3807 ✅; T-0041: suite en verde y estable (D-392, D-393) |
+| Tests back | T-0075: 186 suites / 4387 ✅ (lint, build ✅); T-0072: 186 suites / 4368 ✅ (lint, build ✅); T-0042: 171 suites / 3931 ✅ (lint, build ✅); T-0046: 166 suites / 3807 ✅; T-0041: suite en verde y estable (D-392, D-393) |
 | Tests front | Vitest 1248 + server.test (T-0073, 145 ficheros, +76) · Vitest 1180 (T-0070, 138 ficheros) · Vitest 1162 + node:test 7 (T-0042, `login-form` y `login-error`); Vitest 1135 (T-0061, 134 ficheros, +113 con 16 ficheros nuevos; lint con 1 error previo de signature-pad); Vitest 1020 (T-0060, 118 ficheros); Vitest 813 (T-0059, +131); Vitest 682 (T-0058); Vitest 601 (T-0063); Vitest 593 (T-0057); Vitest 584 (T-0056); Vitest 566 (T-0055); Vitest 459 (T-0054); Vitest 444 (T-0053); Vitest 396 (T-0052); Vitest 373 (T-0051) y node:test 7 (T-0050); Vitest 310 (T-0039); Vitest 211 (T-0036); Vitest 143 (T-0035); platform-web: 113 (T-0006); `server.cjs` node:test 3 (T-0011) |
 | CI | solo `release.yml` (T-0007, manual, runner self-hosted): sin probar contra GitHub real; no hay CI por push ni PR |
 | Deuda UI | 257 colores de paleta en features (T-0073; 298 en T-0055; 326 en T-0053), 31 tablas nativas, 7 ficheros >600 líneas (`architecture/design-system.md`) |
 ## Últimas entregas
+- 2026-12-14 (fullstack, F-AUTH) · T-0075 · Sesión sin «Recordarme» de 7 días (cookie persistente), gracia de refresh de 24 h (D-435) y subida a `isApp` desde el front (D-436; ADR 0010). Log en `work/F4-lanzamiento/T-0075-sesion-sin-recordarme-7-dias/log.md`
 - 2026-12-14 (frontend, F-FLUIDS/E-08) · T-0073 · Tarjeta «Fluidos y capacidades» en la OT (sección Vehículo, también con matrícula temporal) y en la ficha del vehículo: consulta bajo demanda, variantes, selectores de IADA y fuentes; interruptor en Integraciones. D-430 a D-434. Log en `work/F5-features/E-08-fluidos-por-matricula/T-0073-fluidos-tarjeta-ot-vehiculo/log.md`
-- 2026-12-14 (backend, F-FLUIDS/E-08) · T-0072 · IADA como tercera fuente: cruce automático con Castrol o TotalEnergies dentro de `select` (desempate D-422), selectores manuales y `iada/select`; 15 s de presupuesto. Sin pantalla aún. D-422 a D-426 (ADR 0011). Log en `work/F5-features/E-08-fluidos-por-matricula/T-0072-fluidos-iada-cruce/log.md`

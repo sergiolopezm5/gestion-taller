@@ -28,7 +28,7 @@ services:
       CORS_ALLOWED_ORIGINS: http://localhost:5173,http://localhost:8080
       SESSION_COOKIE_PATH: /auth
       # Duraciones de la sesión (s|m|h|d). Descomenta para probar la renovación con rapidez.
-      # SESSION_IDLE_TTL: 12h
+      # SESSION_IDLE_TTL: 7d
       # SESSION_REMEMBER_TTL: 30d
       # SESSION_APP_TTL: 90d
       # SESSION_ABSOLUTE_TTL: 365d

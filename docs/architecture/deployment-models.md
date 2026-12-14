@@ -59,6 +59,8 @@ Fluidos por matrícula (E-08, D-413) usa endpoints públicos sin contrato. Todo 
 | `FLUIDS_TOTAL_SITE_URL` | URL del sitio que pide el token anónimo (`…/ELFSPAIN`) |
 | `FLUIDS_TOTAL_CONFIGURATION` | Configuración del sitio (cabecera `X-Configuration`) |
 | `FLUIDS_USER_AGENT` | `User-Agent` genérico de las peticiones (sin datos del taller) |
+| `FLUIDS_IADA_URL` | Endpoint del buscador de IADA (POST form-urlencoded; marca → modelo → tipo → recomendación). Vacía = IADA desactivada: el cruce de `select` responde `UNAVAILABLE` y los selectores manuales, `UNAVAILABLE` sin red |
+| `FLUIDS_IADA_REFERER` | Cabecera `Referer` fija (la página del buscador de IADA); opcional |
 
 ## Pendiente en el roadmap (F4)
 

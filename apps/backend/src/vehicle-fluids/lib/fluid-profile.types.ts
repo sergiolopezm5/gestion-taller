@@ -1,6 +1,8 @@
-/** Fuentes que el endpoint acepta hoy (IADA existe en Prisma, pero llega con T-0072). */
+/** Fuentes que buscan por matrícula; `lookup` y `select` solo aceptan estas. */
 export const FLUID_SOURCES = ['CASTROL', 'TOTALENERGIES'] as const;
 export type FluidSourceName = (typeof FLUID_SOURCES)[number];
+/** Fuentes de un perfil guardado: IADA no busca por matrícula, se cruza o se elige a mano. */
+export type FluidProfileSource = FluidSourceName | 'IADA';
 
 export type FluidKind =
   | 'ENGINE_OIL'
@@ -44,7 +46,7 @@ export interface FluidVariant {
 }
 
 export interface SavedFluidProfile {
-  source: FluidSourceName;
+  source: FluidProfileSource;
   sourceVehicleId: string;
   vehicleLabel: string;
   fetchedAt: string;
@@ -101,5 +103,55 @@ export const FLUIDS_LIMITS = {
   TIMEOUT_MS: 8000,
   /** Tiempo que una variante devuelta por `lookup` vale para `select`. */
   VARIANT_TTL_MS: 15 * 60 * 1000,
+  /** Catálogo público de IADA (marcas, modelos, tipos) en memoria. */
+  IADA_CATALOG_TTL_MS: 6 * 60 * 60 * 1000,
+  /** Presupuesto total del cruce automático con IADA. */
+  IADA_CROSS_BUDGET_MS: 15_000,
+  /** Modelos de IADA de los que se traen tipos en un cruce. */
+  IADA_MAX_MODELS: 3,
   MAX_VARIANTS: 20,
 } as const;
+
+/** Opción de un selector de IADA (marca, modelo o tipo), ya como texto plano. */
+export interface IadaOption {
+  id: string;
+  /** Texto de la opción, con el sufijo de años si lo trae. */
+  label: string;
+  /** El texto sin el sufijo de años. */
+  name: string;
+  yearFrom?: number;
+  yearTo?: number;
+}
+
+/** Tipo de IADA que puede ser el vehículo; el mecánico elige uno si no es único. */
+export interface IadaCandidate {
+  typeId: string;
+  label: string;
+  make: string;
+  model: string;
+  type: string;
+  yearFrom?: number;
+  yearTo?: number;
+}
+
+/** Marca y modelos de IADA que se sugieren cuando el cruce no es automático. */
+export interface IadaPreselect {
+  makeId: string;
+  make: string;
+  models: Array<{
+    modelId: string;
+    label: string;
+    yearFrom?: number;
+    yearTo?: number;
+  }>;
+}
+
+export type IadaCross =
+  | { status: 'MATCHED'; profile: SavedFluidProfile }
+  | {
+      status: 'AMBIGUOUS';
+      candidates: IadaCandidate[];
+      preselect?: IadaPreselect;
+    }
+  | { status: 'NONE'; preselect?: IadaPreselect }
+  | { status: 'UNAVAILABLE' };

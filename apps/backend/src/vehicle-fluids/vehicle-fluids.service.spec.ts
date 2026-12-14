@@ -1,6 +1,10 @@
 import { BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { FluidProfileStore } from './fluid-profile.store';
 import { FluidsLimiterService } from './fluids-limiter.service';
+import { IadaCatalogCache, IadaTenantCache } from './iada-cache';
+import { IadaService } from './iada.service';
+import { IadaFluidsProvider } from './providers/iada.provider';
 import { FluidsRateLimitException } from './fluids-rate-limit.exception';
 import {
   FluidComponent,
@@ -65,12 +69,21 @@ function build(
   const prisma = new FakeFluidsPrisma();
   const limiter = new FluidsLimiterService(now);
   const cache = new VariantCache(now);
+  const store = new FluidProfileStore(prisma as unknown as PrismaService, now);
+  // IADA sin configurar (FLUIDS_IADA_URL vacía): el cruce responde UNAVAILABLE sin red.
+  const iada = new IadaService(
+    store,
+    limiter,
+    new IadaFluidsProvider(),
+    new IadaCatalogCache(now),
+    new IadaTenantCache(now),
+  );
   const service = new VehicleFluidsService(
-    prisma as unknown as PrismaService,
+    store,
     limiter,
     cache,
     providers,
-    now,
+    iada,
   );
   prisma.setSettings(T1, true, true);
   prisma.setSettings(T2, true, true);

@@ -20,10 +20,14 @@ import { TenantGuard } from '../common/guards/tenant.guard';
 import { createValidationPipe } from '../common/pipes/validation.pipe';
 import {
   FluidsPlateQueryDto,
+  IadaModelsQueryDto,
+  IadaSelectDto,
+  IadaTypesQueryDto,
   LookupFluidsDto,
   SelectFluidsDto,
 } from './dto/fluids.dto';
 import { FluidsErrorsFilter } from './fluids-rate-limit.exception';
+import { IadaService } from './iada.service';
 import { VehicleFluidsService } from './vehicle-fluids.service';
 
 const READ_ROLES: Role[] = [
@@ -38,7 +42,10 @@ const CONSULT_ROLES: Role[] = ['ADMIN', 'RECEPTIONIST', 'MECHANIC'];
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 @UseFilters(FluidsErrorsFilter)
 export class VehicleFluidsController {
-  constructor(private readonly service: VehicleFluidsService) {}
+  constructor(
+    private readonly service: VehicleFluidsService,
+    private readonly iada: IadaService,
+  ) {}
 
   @Get()
   @Roles(...READ_ROLES)
@@ -71,6 +78,45 @@ export class VehicleFluidsController {
       dto.plate,
       dto.source,
       dto.sourceVehicleId,
+    );
+  }
+
+  @Get('iada/makes')
+  @Roles(...CONSULT_ROLES)
+  iadaMakes(@TenantId() tenantId: string) {
+    return this.iada.listMakes(tenantId);
+  }
+
+  @Get('iada/models')
+  @Roles(...CONSULT_ROLES)
+  iadaModels(
+    @TenantId() tenantId: string,
+    @Query(createValidationPipe()) query: IadaModelsQueryDto,
+  ) {
+    return this.iada.listModels(tenantId, query.makeId);
+  }
+
+  @Get('iada/types')
+  @Roles(...CONSULT_ROLES)
+  iadaTypes(
+    @TenantId() tenantId: string,
+    @Query(createValidationPipe()) query: IadaTypesQueryDto,
+  ) {
+    return this.iada.listTypes(tenantId, query.modelId);
+  }
+
+  @Post('iada/select')
+  @Roles(...CONSULT_ROLES)
+  iadaSelect(
+    @TenantId() tenantId: string,
+    @CurrentUserDecorator() user: CurrentUser,
+    @Body(createValidationPipe()) dto: IadaSelectDto,
+  ) {
+    return this.iada.selectType(
+      tenantId,
+      { userId: user.userId },
+      dto.plate,
+      dto.typeId,
     );
   }
 }

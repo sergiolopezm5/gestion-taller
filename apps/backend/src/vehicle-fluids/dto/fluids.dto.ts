@@ -65,3 +65,32 @@ export class SelectFluidsDto {
   @Matches(/^[A-Za-z0-9_-]+$/, { message: 'Identificador no válido' })
   sourceVehicleId!: string;
 }
+
+const IADA_ID = /^[A-Za-z0-9]{1,32}$/;
+const IADA_ID_MESSAGE = 'Identificador no válido';
+
+export class IadaModelsQueryDto {
+  @trim()
+  @IsString()
+  @Matches(IADA_ID, { message: IADA_ID_MESSAGE })
+  makeId!: string;
+}
+
+export class IadaTypesQueryDto {
+  @trim()
+  @IsString()
+  @Matches(IADA_ID, { message: IADA_ID_MESSAGE })
+  modelId!: string;
+}
+
+export class IadaSelectDto {
+  @IsString()
+  @MaxLength(15)
+  @IsFluidPlate()
+  plate!: string;
+
+  @trim()
+  @IsString()
+  @Matches(IADA_ID, { message: IADA_ID_MESSAGE })
+  typeId!: string;
+}

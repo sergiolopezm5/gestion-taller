@@ -8,6 +8,7 @@ import { AppAlertProvider } from '@/shared/ui/app-alert-provider'
 import { getWorkOrderServicesRequest } from '@/features/workOrderServices/api/work-order-services-api'
 import type { WorkOrderService } from '@/features/workOrderServices/model/types'
 import { startOwnEntryRequest } from '../api/time-entries-api'
+import { getWorkOrdersRequestWithSearch } from '@/features/workOrders/api/work-orders-api'
 import { StartTimerModal } from './start-timer-modal'
 
 vi.mock('@/features/auth/model/auth-store', () => ({
@@ -140,5 +141,44 @@ describe('StartTimerModal · formulario (T-0059)', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Iniciar' }))
     expect(await screen.findByText('No permitido')).toBeInTheDocument()
+  })
+})
+
+describe('StartTimerModal · OT con vehículo temporal (T-0076)', () => {
+  it('se ve la matrícula temporal y se encuentra buscando por matrícula o marca', async () => {
+    vi.mocked(getWorkOrdersRequestWithSearch).mockResolvedValueOnce([
+      { id: 'wo7', internalNumber: '7', status: 'IN_PROGRESS', vehicle: { plate: '9999XYZ' }, customer: null },
+      {
+        id: 'wo8',
+        internalNumber: '8',
+        status: 'IN_PROGRESS',
+        vehicle: null,
+        vehiclePlateText: '1234ABC',
+        vehicleBrandText: 'Seat',
+        vehicleModelText: 'Ibiza',
+        customer: null,
+      },
+    ] as unknown as Awaited<ReturnType<typeof getWorkOrdersRequestWithSearch>>)
+    vi.mocked(getWorkOrderServicesRequest).mockResolvedValue([svc('s1', '', true)])
+    renderModal({})
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /Selecciona una OT/ }))
+    const search = await screen.findByPlaceholderText('Buscar por matrícula, nº OT o cliente...')
+
+    // Marca y modelo en la línea secundaria.
+    expect(await screen.findByText('1234ABC')).toBeInTheDocument()
+    expect(screen.getByText('#8 · Seat Ibiza')).toBeInTheDocument()
+
+    await user.type(search, '1234')
+    expect(screen.getByText('1234ABC')).toBeInTheDocument()
+    expect(screen.queryByText('9999XYZ')).toBeNull()
+
+    await user.clear(search)
+    await user.type(search, 'seat')
+    expect(screen.getByText('1234ABC')).toBeInTheDocument()
+    expect(screen.queryByText('9999XYZ')).toBeNull()
+
+    await user.click(screen.getByText('1234ABC'))
+    expect(await screen.findByRole('button', { name: /1234ABC · Seat Ibiza · #8/ })).toBeInTheDocument()
   })
 })

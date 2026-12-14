@@ -16,6 +16,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-14 · T-0080 · F-WO · Nueva OT y Recibir vehículo guardan un borrador mientras escribes, firma incluida: si la app se cierra, se recarga o caduca la sesión, al volver a abrir el formulario recuperas lo que tenías. Al actualizar la app con un formulario a medias, te avisa antes.
 
 ### Correcciones
+- 2026-12-14 · T-0076 · F-TIME · Fichajes: el selector de OT y el fichaje activo vuelven a mostrar la matrícula y el vehículo aunque el vehículo no esté dado de alta.
 - 2026-12-14 · T-0079 · F-WO · Nueva OT y Recibir vehículo: girar el móvil ya no borra lo escrito ni la firma, el formulario no se vacía solo, el gesto atrás pide confirmación y, si algo impide crear la orden, se indica qué es.
 - 2026-12-14 · T-0075 · F-AUTH · La sesión ya no se cierra a los pocos minutos: sin "Recordarme" dura una semana sin usar la app, también si cierras el navegador; en la app instalada del iPhone se mantiene abierta.
 - 2026-12-14 · T-0070 · F-APPT · Editar una cita: al añadir o cambiar servicios, la duración de la visita en «¿Cuándo?» se actualiza con la suma de los tiempos; si no cuadra, se avisa de lo que falta o sobra con un botón para ajustarlo.

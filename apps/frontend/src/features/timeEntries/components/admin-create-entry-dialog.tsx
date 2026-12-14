@@ -10,6 +10,7 @@ import { queryKeys } from "@/shared/api/query-keys";
 import { getTenantUsersRequest } from "@/features/users/api/users-api";
 import { getWorkOrdersRequestWithSearch } from "@/features/workOrders/api/work-orders-api";
 import type { WorkOrderListItem } from "@/features/workOrders/model/types";
+import { getWorkOrderSearchText, getWorkOrderVehicleLabel } from "@/features/workOrders/lib/work-order-display";
 import { getWorkOrderServicesRequest } from "@/features/workOrderServices/api/work-order-services-api";
 import { focusFirstError } from "@/shared/forms/focus-first-error";
 import { applyServerErrors } from "@/shared/forms/server-errors";
@@ -156,10 +157,8 @@ export function AdminCreateEntryDialog({
                     value={field.value || null}
                     items={workOrders}
                     getItemId={(wo) => wo.id}
-                    getItemLabel={(wo) => `${wo.vehicle?.plate ?? "—"} · #${wo.internalNumber}`}
-                    getItemSearchText={(wo) =>
-                      `${wo.vehicle?.plate ?? ""} ${wo.internalNumber} ${wo.customer?.name ?? ""}`
-                    }
+                    getItemLabel={(wo) => `${getWorkOrderVehicleLabel(wo, "—")} · #${wo.internalNumber}`}
+                    getItemSearchText={getWorkOrderSearchText}
                     onSelect={(id) => {
                       field.onChange(id ?? "");
                       form.setValue("serviceId", "");

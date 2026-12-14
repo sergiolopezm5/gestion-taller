@@ -3,7 +3,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useEffect } from 'react'
 import { CreateWorkOrderForm } from '@/features/workOrders/components/create-work-order-form'
+import { useCreateWorkOrderForm } from '@/features/workOrders/hooks/use-create-work-order-form'
 import { ApiError } from '@/shared/api/http-client'
 import { AppAlertProvider } from '@/shared/ui/app-alert-provider'
 
@@ -18,6 +20,19 @@ function badRequest(errors: Array<{ field: string; message: string }>) {
   return new ApiError(errors[0].message, 400, { statusCode: 400, errors })
 }
 
+/** El estado vive por encima del formulario (T-0079): el arnés hace de página. */
+function Standalone({
+  onSuccess,
+  onErrorMessageChange,
+}: {
+  onSuccess: () => void
+  onErrorMessageChange: (message?: string) => void
+}) {
+  const state = useCreateWorkOrderForm({ open: true, formId: 'create-work-order-form', onCreated: onSuccess })
+  useEffect(() => onErrorMessageChange(state.serverMessage), [state.serverMessage, onErrorMessageChange])
+  return <CreateWorkOrderForm state={state} customers={[]} vehicles={[]} />
+}
+
 function setup() {
   const onErrorMessageChange = vi.fn()
   const onSuccess = vi.fn()
@@ -26,7 +41,7 @@ function setup() {
   render(
     <QueryClientProvider client={client}>
       <AppAlertProvider>
-        <CreateWorkOrderForm customers={[]} vehicles={[]} onSuccess={onSuccess} onErrorMessageChange={onErrorMessageChange} />
+        <Standalone onSuccess={onSuccess} onErrorMessageChange={onErrorMessageChange} />
       </AppAlertProvider>
     </QueryClientProvider>,
   )

@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, useWatch } from 'react-hook-form'
+import { useWatch } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -18,74 +16,63 @@ import { Input } from '@/components/ui/input'
 import type { Customer } from '@/features/customers/model/types'
 import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
 import type { Vehicle } from '@/features/vehicles/model/types'
-import { createWorkOrderRequest } from '@/features/workOrders/api/work-orders-api'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { SignaturePadField } from '@/features/workOrders/components/signature-pad-field'
 import { WorkOrderCustomerPicker } from '@/features/workOrders/components/work-order-entity-pickers'
-import {
-  CreateWorkOrderQuickCreate,
-  type WorkOrderQuickCreateState,
-} from '@/features/workOrders/components/create-work-order-quick-create'
-import {
-  createWorkOrderFormDefaults,
-  createWorkOrderFormSchema,
-  buildCreateWorkOrderPayload,
-  mapCreateWorkOrderServerPath,
-  type CreateWorkOrderFormValues,
-} from '@/features/workOrders/model/create-work-order-schema'
+import { CreateWorkOrderQuickCreate } from '@/features/workOrders/components/create-work-order-quick-create'
+import type { CreateWorkOrderFormState } from '@/features/workOrders/hooks/use-create-work-order-form'
+import type { CreateWorkOrderFormValues } from '@/features/workOrders/model/create-work-order-schema'
 import { WORK_ORDER_LIMITS as L } from '@/features/workOrders/model/limits'
 import {
   PlannedServicesEditor,
   type PlannedServiceFieldErrors,
 } from '@/features/workOrderServices/components/planned-services-editor'
 import type { PlannedServiceDraft } from '@/features/workOrderServices/lib/planned-services'
-import { focusFirstError } from '@/shared/forms/focus-first-error'
-import { formSubmitHandler } from '@/shared/forms/submit'
-import { applyServerErrors } from '@/shared/forms/server-errors'
 import { useAppAlert } from '@/shared/ui/use-app-alert'
 
+/**
+ * Campos de «Nueva OT». El estado (formulario, altas rápidas y envío) llega de
+ * `useCreateWorkOrderForm`, que vive por encima del modal: volver a montar esto no pierde nada (T-0079).
+ */
 export function CreateWorkOrderForm({
+  state,
   customers,
   vehicles,
-  formId = 'create-work-order-form',
   hideSubmitButton = false,
-  onSuccess,
-  onSubmittingChange,
-  onErrorMessageChange,
 }: {
+  state: CreateWorkOrderFormState
   customers: Customer[]
   vehicles: Vehicle[]
-  formId?: string
   hideSubmitButton?: boolean
-  onSuccess?: () => void
-  onSubmittingChange?: (isSubmitting: boolean) => void
-  onErrorMessageChange?: (message?: string) => void
 }) {
-  const queryClient = useQueryClient()
-  const form = useForm<CreateWorkOrderFormValues>({
-    resolver: zodResolver(createWorkOrderFormSchema),
-    defaultValues: createWorkOrderFormDefaults(),
-    mode: 'onTouched',
-    shouldFocusError: false,
-  })
+  const {
+    form,
+    formId,
+    submit,
+    isSaving,
+    serverMessage,
+    signerNameManuallyEdited,
+    createdCustomers,
+    setCreatedCustomers,
+    createdVehicles,
+    setCreatedVehicles,
+    quickCreate,
+    setQuickCreate,
+    pendingVehicleInitialValue,
+    setPendingVehicleInitialValue,
+  } = state
   const { errors, isSubmitted } = form.formState
   const values = useWatch({ control: form.control }) as CreateWorkOrderFormValues
   const { customerId, vehicleId, jobs = [] } = values
-
-  // Estado de interfaz (no son campos): contador para vaciar la firma, altas rápidas y aviso del servidor.
-  const [signatureResetKey, setSignatureResetKey] = useState(0)
-  const signerNameManuallyEdited = useRef(false)
-  const [serverMessage, setServerMessage] = useState<string>()
-  const [createdCustomers, setCreatedCustomers] = useState<Customer[]>([])
-  const [createdVehicles, setCreatedVehicles] = useState<Vehicle[]>([])
-  const [quickCreate, setQuickCreate] = useState<WorkOrderQuickCreateState>(null)
-  const [pendingVehicleInitialValue, setPendingVehicleInitialValue] = useState<string | null>(null)
   const { confirm } = useAppAlert()
 
   /** Cambia valores del formulario sin pasar por un campo (pickers, altas rápidas). */
   const setValues = (patch: Partial<CreateWorkOrderFormValues>) => {
     for (const [name, value] of Object.entries(patch)) {
-      form.setValue(name as keyof CreateWorkOrderFormValues, value as never, { shouldDirty: true })
+      form.setValue(name as keyof CreateWorkOrderFormValues, value as never, {
+        shouldDirty: true,
+        shouldValidate: isSubmitted,
+      })
     }
   }
   /** Rellena el firmante con el cliente mientras nadie lo haya escrito a mano. */
@@ -98,7 +85,7 @@ export function CreateWorkOrderForm({
     if (isSubmitted) void form.trigger('jobs')
   }
   const setSignatureImage = useCallback(
-    (dataUrl: string | null) => form.setValue('signatureImageDataUrl', dataUrl),
+    (dataUrl: string | null) => form.setValue('signatureImageDataUrl', dataUrl, { shouldDirty: true }),
     [form],
   )
 
@@ -121,6 +108,12 @@ export function CreateWorkOrderForm({
       | undefined
     return { name: error?.name?.message, duration: error?.duration?.message, description: error?.description?.message }
   })
+  // Los datos temporales no tienen campo propio: su error se pinta junto al picker, que lleva `aria-invalid`.
+  const vehicleError =
+    errors.vehiclePlateText?.message ?? errors.vehicleBrandText?.message ?? errors.vehicleModelText?.message
+  const customerError = errors.customerContactName?.message ?? errors.customerContactPhone?.message
+  const vehicleErrorId = `${formId}-vehicle-error`
+  const customerErrorId = `${formId}-customer-error`
 
   const openCreateVehicleFlow = async (initialValue: string) => {
     if (customerId) {
@@ -140,40 +133,6 @@ export function CreateWorkOrderForm({
     setPendingVehicleInitialValue(initialValue)
     setQuickCreate({ mode: 'customer', initialValue: values.customerContactName ?? '' })
   }
-
-  const mutation = useMutation({
-    mutationFn: createWorkOrderRequest,
-    onSuccess: async () => {
-      form.reset(createWorkOrderFormDefaults())
-      signerNameManuallyEdited.current = false
-      setPendingVehicleInitialValue(null)
-      setSignatureResetKey((prev) => prev + 1)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['work-orders'] }),
-        queryClient.invalidateQueries({ queryKey: ['workflow-board'] }),
-      ])
-      onSuccess?.()
-    },
-  })
-
-  useEffect(() => {
-    onSubmittingChange?.(mutation.isPending)
-  }, [mutation.isPending, onSubmittingChange])
-
-  const showServerMessage = (message?: string) => {
-    setServerMessage(message)
-    onErrorMessageChange?.(message)
-  }
-
-  const submit = formSubmitHandler(form, async (data) => {
-    showServerMessage(undefined)
-    try {
-      await mutation.mutateAsync(buildCreateWorkOrderPayload(data))
-    } catch (error) {
-      showServerMessage(applyServerErrors(form, error, mapCreateWorkOrderServerPath))
-      void focusFirstError(document.getElementById(formId))
-    }
-  })
 
   return (
     <Form {...form}>
@@ -199,6 +158,9 @@ export function CreateWorkOrderForm({
         <div className="space-y-2">
           <p className="text-[13px] font-medium">Vehículo</p>
           <VehiclePicker
+            searchMaxLength={L.vehiclePlateText}
+            invalid={Boolean(vehicleError)}
+            ariaDescribedBy={vehicleError ? vehicleErrorId : undefined}
             vehicles={filteredVehicles}
             vehicleId={vehicleId || null}
             temporaryPlate={values.vehiclePlateText ?? ''}
@@ -225,11 +187,18 @@ export function CreateWorkOrderForm({
             onTemporaryModelChange={(value) => setValues({ vehicleModelText: value })}
             onCreateNew={openCreateVehicleFlow}
           />
+          {vehicleError ? (
+            <p id={vehicleErrorId} className="text-xs text-destructive">
+              {vehicleError}
+            </p>
+          ) : null}
         </div>
 
         <div className="space-y-2">
           <p className="text-[13px] font-medium">Cliente</p>
           <WorkOrderCustomerPicker
+            invalid={Boolean(customerError)}
+            ariaDescribedBy={customerError ? customerErrorId : undefined}
             customers={allCustomers}
             customerId={customerId || null}
             temporaryName={values.customerContactName ?? ''}
@@ -255,6 +224,11 @@ export function CreateWorkOrderForm({
             onTemporaryPhoneChange={(value) => setValues({ customerContactPhone: value })}
             onCreateNew={(search) => setQuickCreate({ mode: 'customer', initialValue: search })}
           />
+          {customerError ? (
+            <p id={customerErrorId} className="text-xs text-destructive">
+              {customerError}
+            </p>
+          ) : null}
         </div>
 
         <FormField
@@ -275,7 +249,7 @@ export function CreateWorkOrderForm({
           <FuelLevelSelector
             value={values.fuelLevel ?? null}
             onChange={(level) => setValues({ fuelLevel: level })}
-            disabled={mutation.isPending}
+            disabled={isSaving}
           />
         </div>
 
@@ -328,14 +302,14 @@ export function CreateWorkOrderForm({
           />
           <SignaturePadField
             description="Opcional. Si no se firma ahora, la OT quedará con consentimiento pendiente."
-            resetKey={signatureResetKey}
+            value={values.signatureImageDataUrl ?? null}
             onChange={setSignatureImage}
           />
         </div>
 
         {!hideSubmitButton ? (
-          <Button type="submit" disabled={mutation.isPending} className="md:col-span-2">
-            {mutation.isPending ? 'Guardando...' : 'Crear orden de trabajo'}
+          <Button type="submit" disabled={isSaving} className="md:col-span-2">
+            {isSaving ? 'Guardando...' : 'Crear orden de trabajo'}
           </Button>
         ) : null}
 

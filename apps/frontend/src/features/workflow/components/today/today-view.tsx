@@ -44,6 +44,7 @@ import { getErrorMessage } from '@/shared/api/http-client'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
 import { useIsMobile } from '@/shared/hooks/use-is-mobile'
+import { useUnavailableNotice } from '@/features/workflow/hooks/use-unavailable-notice'
 import { formatClock, formatRelativeDay, toDateOnly } from '@/shared/lib/date-time'
 import { readStorage, writeStorage } from '@/shared/lib/storage'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
@@ -158,10 +159,11 @@ export function TodayView({
   const preferred: TodayMode = storedMode ?? (isMechanic ? 'mine' : SHOW_SHOP_MODE ? 'shop' : 'plan')
   const mode: TodayMode | null = modes.includes(preferred) ? preferred : (modes[0] ?? null)
   const unavailable = Boolean(day) && mode === null
+  const dialogOpen = Boolean(
+    selected || receivingId || plannerTarget || visitsWorkOrderId || reserve || leftover || autoPlanOpen,
+  )
 
-  useEffect(() => {
-    if (unavailable) onUnavailable?.()
-  }, [unavailable, onUnavailable])
+  useUnavailableNotice(unavailable, dialogOpen, onUnavailable)
 
   function changeMode(next: TodayMode) {
     setStoredMode(next)

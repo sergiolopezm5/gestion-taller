@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, TextFormField } from '@/components/ui/form'
@@ -59,12 +59,19 @@ export function ReceiveVehicleDialog({
   })
   const customerId = useWatch({ control: form.control, name: 'customerId' })
   const fuelLevel = useWatch({ control: form.control, name: 'fuelLevel' })
-  // Cada apertura (o cita distinta) reinicia el pad de firma.
-  const signatureResetKey = `${appointment?.id ?? ''}-${open}`
+  const signature = useWatch({ control: form.control, name: 'signature' })
 
+  // Cita con la que ya se ha rellenado el formulario. El diálogo sigue montado entre citas: se
+  // reinicia al abrirlo o si cambia de cita, nunca porque se recarguen los datos de la misma (T-0079).
+  const initializedFor = useRef<string | null>(null)
   useEffect(() => {
-    // El diálogo sigue montado entre citas: se reinicia el borrador al abrirlo.
-    if (open && appointment) form.reset(receiveVehicleDefaults(appointment))
+    if (!open) {
+      initializedFor.current = null
+      return
+    }
+    if (!appointment || initializedFor.current === appointment.id) return
+    initializedFor.current = appointment.id
+    form.reset(receiveVehicleDefaults(appointment))
   }, [appointment, open, form])
 
   const setSignature = useCallback(
@@ -104,6 +111,7 @@ export function ReceiveVehicleDialog({
       isSubmitting={isSubmitting}
       errorMessage={errorMessage}
       isDirty={form.formState.isDirty}
+      guardNavigation
       maxWidthClassName="max-w-3xl"
     >
       <Form {...form}>
@@ -255,7 +263,7 @@ export function ReceiveVehicleDialog({
             />
             <SignaturePadField
               description="Opcional. Si no se firma ahora, la OT quedará con consentimiento pendiente."
-              resetKey={signatureResetKey}
+              value={signature}
               onChange={setSignature}
             />
           </div>

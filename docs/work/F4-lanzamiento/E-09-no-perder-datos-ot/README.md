@@ -3,7 +3,7 @@ id: E-09
 titulo: No perder los datos al crear o recibir una OT
 fase: F4-lanzamiento
 features: [F-WO, F-APPT, F-SIGN, F-PWA]
-estado: preparado
+estado: en-curso
 creado: 2026-12-14
 ---
 
@@ -40,7 +40,7 @@ Descartado: el envío es atómico (una petición con la firma) y los diálogos a
 
 | Orden | Tarea | Qué entrega | Depende de | Estado |
 |---|---|---|---|---|
-| 1 | T-0079 · Formularios de OT estables y con errores visibles | Modal estable al girar, firma que sobrevive a volver a montarse, «Recibir» sin reinicios, `isDirty` completo, atrás con guardia, errores de validación visibles, ErrorBoundary local | — | preparado |
+| 1 | T-0079 · Formularios de OT estables y con errores visibles | Modal estable al girar, firma que sobrevive a volver a montarse, «Recibir» sin reinicios, `isDirty` completo, atrás con guardia, errores de validación visibles, ErrorBoundary local | — | hecho |
 | 2 | T-0080 · Borrador autoguardado de la OT y protecciones de salida | Borrador de «Nueva OT» y «Recibir» (con la firma) que se restaura; «Actualizar» y avisos push con guardia | T-0079 | preparado |
 
 - Cada tarea se lanza sola, en su propia conversación.

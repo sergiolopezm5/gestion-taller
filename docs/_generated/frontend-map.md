@@ -80,7 +80,7 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **assistant** (97 ficheros, 8803 líneas) · pages: assistant-inbox-page · api: 16 fns → /assistant · components: 52
 - **auth** (13 ficheros, 1323 líneas) · pages: login-page · api: 3 fns → /auth /me · components: 3
 - **calendarIntegrations** (10 ficheros, 1496 líneas) · pages: — · api: 6 fns → /calendar-integrations · components: 4
-- **customers** (10 ficheros, 1302 líneas) · pages: customer-detail-page, customers-page · api: 5 fns → /customers · components: 4
+- **customers** (10 ficheros, 1303 líneas) · pages: customer-detail-page, customers-page · api: 5 fns → /customers · components: 4
 - **dashboard** (7 ficheros, 1453 líneas) · pages: dashboard-page · api: 4 fns → /dashboard · components: 4
 - **documents** (8 ficheros, 564 líneas) · pages: documents-invoices-page, documents-page, documents-quotes-page, documents-rectifications-page, documents-repair-orders-page · api: 0 fns → — · components: 3
 - **estimations** (8 ficheros, 605 líneas) · pages: — · api: 4 fns → /estimations /ai-settings · components: 3
@@ -100,7 +100,7 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **supplierRectificationInvoices** (6 ficheros, 794 líneas) · pages: — · api: 4 fns → /supplier-rectification-invoices · components: 3
 - **supplierReturns** (6 ficheros, 720 líneas) · pages: — · api: 6 fns → /supplier-returns · components: 3
 - **suppliers** (21 ficheros, 1896 líneas) · pages: supplier-goods-receipt-detail-page, supplier-goods-receipts-page, supplier-invoice-detail-page, supplier-invoices-page, supplier-purchase-order-detail-page, supplier-purchase-orders-page, supplier-purchase-request-detail-page, supplier-purchase-requests-page, supplier-rectification-invoices-page, supplier-returns-page, suppliers-create-page, suppliers-list-page, suppliers-page · api: 2 fns → /suppliers · components: 4
-- **timeEntries** (23 ficheros, 3172 líneas) · pages: time-tracking-page · api: 8 fns → /time-entries · components: 14
+- **timeEntries** (24 ficheros, 3282 líneas) · pages: time-tracking-page · api: 8 fns → /time-entries · components: 15
 - **tv** (16 ficheros, 2385 líneas) · pages: tv-page · api: 7 fns → /display-screens /display · components: 5
 - **users** (8 ficheros, 1119 líneas) · pages: — · api: 5 fns → /users · components: 4
 - **vehicleFluids** (20 ficheros, 1982 líneas) · pages: — · api: 7 fns → /vehicle-fluids · components: 8
@@ -108,7 +108,7 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **workOrderInspections** (15 ficheros, 1620 líneas) · pages: — · api: 11 fns → /work-orders · components: 12
 - **workOrderParts** (8 ficheros, 1031 líneas) · pages: — · api: 5 fns → /work-orders · components: 4
 - **workOrderServices** (46 ficheros, 7537 líneas) · pages: — · api: 17 fns → /work-orders · components: 31
-- **workOrders** (66 ficheros, 8894 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 39
+- **workOrders** (67 ficheros, 8960 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 39
 - **workflow** (46 ficheros, 6644 líneas) · pages: workflow-page · api: 19 fns → /shop-day /work-slots /appointments /work-orders /users · components: 25
 
 ## UI compartida

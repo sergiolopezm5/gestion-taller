@@ -2,6 +2,7 @@ import { Square, Link2 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { stopEntryRequest } from "../api/time-entries-api";
+import { getWorkOrderVehicleLabel } from "@/features/workOrders/lib/work-order-display";
 import type { TimeEntry } from "../model/types";
 import { useLiveDuration } from "../hooks/use-live-duration";
 
@@ -38,7 +39,7 @@ export function ActiveTimerWidget({
               {duration}
             </p>
             <p className="text-sm text-foreground font-medium">
-              {entry.workOrder.vehicle?.plate ?? "—"}{" "}
+              {getWorkOrderVehicleLabel(entry.workOrder, "—")}{" "}
               <span className="text-muted-foreground font-normal text-xs">
                 #{entry.workOrder.internalNumber}
               </span>

@@ -19,6 +19,7 @@ import { PageContainer } from "@/shared/ui/page-container";
 import { ErrorState, LoadingState } from "@/shared/ui/states";
 import { useMobileDetailTopbar } from "@/shared/ui/app-shell/mobile-detail-topbar";
 import { WorkOrderStatusBadge } from "@/features/workOrders/components/work-order-status-badge";
+import { getWorkOrderVehicleLabel } from "@/features/workOrders/lib/work-order-display";
 import { getErrorMessage } from "@/shared/api/http-client";
 
 
@@ -320,7 +321,7 @@ export function CustomerDetailPage() {
                         <WorkOrderStatusBadge status={wo.status} showDot={false} className="px-2 py-0.5" />
                       </td>
                       <td className="py-1.5 pr-4 text-muted-foreground">
-                        {wo.vehicle?.plate ?? "-"}
+                        {getWorkOrderVehicleLabel(wo, "-")}
                       </td>
                       <td className="py-1.5 text-muted-foreground">
                         {new Date(wo.createdAt).toLocaleDateString("es-ES")}

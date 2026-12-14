@@ -17,7 +17,7 @@
 ## Siguiente (por orden)
 
 0-v061. Fallos de v0.6.1 (preparados el 2026-12-14, cada uno en conversación nueva desde `dev`), por orden:
-  - T-0075 **hecha** (D-435, D-436): tras desplegar, comprobar `.env.prod` (H3) y el iPhone. Después, T-0076 (fichajes con vehículo temporal), T-0077 (selectores: texto al cancelar y crear en «Recibir») y T-0078 (citas sin «Añadir descripción», fecha y hora en iOS; D-428).
+  - T-0075 **hecha** (D-435, D-436): tras desplegar, comprobar `.env.prod` (H3) y el iPhone. T-0076 **hecha** (fichajes con vehículo temporal). Siguiente: T-0077 (selectores: texto al cancelar y crear en «Recibir») y T-0078 (citas sin «Añadir descripción», fecha y hora en iOS; D-428).
 0c0. E-08 (fluidos, F5): **siguiente T-0074** (revisión de seguridad de la épica; revisar el 403 de TotalEnergies), en conversación nueva. Acceso oficial a los datos: pedirlo al distribuidor u Olyslager (D-413)
 00. Usuario: merge de v0.6.0, tag `v0.6.0` y despliegue (con backup). Antes, `JWT_EXPIRES_IN` de `.env.prod` en 15m o sin esa línea (`deployment-vps.md`, Sesión). Cada dispositivo vuelve a entrar una vez T-0070 **hecha** (`fix/T-0070-visita-sigue-servicios-al-editar`): commit y merge del usuario; prueba en iPhone del detalle de cita.
 0. Siguiente: E-05 restante para v0.7.0, empezando por la fuga de la TV (SEC-52, T-0065); después SEC-53 (T-0066). Tareas por crear con `/nuevo-prompt`
@@ -56,5 +56,5 @@
 | CI | solo `release.yml` (T-0007, manual, runner self-hosted): sin probar contra GitHub real; no hay CI por push ni PR |
 | Deuda UI | 257 colores de paleta en features (T-0073; 298 en T-0055; 326 en T-0053), 31 tablas nativas, 7 ficheros >600 líneas (`architecture/design-system.md`) |
 ## Últimas entregas
+- 2026-12-14 (frontend, F-TIME) · T-0076 · Fichajes: el selector de OT y el fichaje activo muestran matrícula, marca y modelo del vehículo temporal y se busca por ellos. Log en `work/F4-lanzamiento/T-0076-fichajes-matricula-temporal/log.md`
 - 2026-12-14 (frontend, F-WO/E-09) · T-0080 · Borrador de «Nueva OT» y «Recibir vehículo» (firma incluida, 24 h, por taller y usuario) y guardia al actualizar la app y al salir con cambios. D-441 a D-445; SEC-57. Log en `work/F4-lanzamiento/E-09-no-perder-datos-ot/T-0080-borrador-ot-y-recepcion/log.md`
-- 2026-12-14 (frontend, F-WO/E-09) · T-0079 · Nueva OT y Recibir vehículo estables: el modal no se vacía al girar, la firma sobrevive, el gesto atrás pregunta, «¿Descartar cambios?» completo y los errores de validación se muestran. D-437 a D-440. Log en `work/F4-lanzamiento/E-09-no-perder-datos-ot/T-0079-formularios-ot-estables/log.md`

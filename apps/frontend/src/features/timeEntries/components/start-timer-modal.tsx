@@ -8,6 +8,13 @@ import { FormEntityPicker } from "@/shared/ui/form-entity-picker";
 import { queryKeys } from "@/shared/api/query-keys";
 import { getWorkOrdersRequestWithSearch } from "@/features/workOrders/api/work-orders-api";
 import type { WorkOrderListItem } from "@/features/workOrders/model/types";
+import {
+  getWorkOrderCustomerName,
+  getWorkOrderSearchText,
+  getWorkOrderVehicleBrandModel,
+  getWorkOrderVehicleLabel,
+  getWorkOrderVehiclePlate,
+} from "@/features/workOrders/lib/work-order-display";
 import { getWorkOrderServicesRequest } from "@/features/workOrderServices/api/work-order-services-api";
 import { getServiceDisplayName } from "@/features/workOrderServices/lib/service-labels";
 import { Form, FormField, FormItem, FormMessage, TextFormField } from "@/components/ui/form";
@@ -115,8 +122,7 @@ export function StartTimerModal({
   );
 
   function getWoLabel(wo: WorkOrderListItem) {
-    const plate = wo.vehicle?.plate ?? "—";
-    return `${plate} · #${wo.internalNumber}`;
+    return `${getWorkOrderVehicleLabel(wo, "—")} · #${wo.internalNumber}`;
   }
 
   return (
@@ -147,15 +153,18 @@ export function StartTimerModal({
               items={workOrders}
               getItemId={(wo) => wo.id}
               getItemLabel={getWoLabel}
-              getItemSearchText={(wo) =>
-                `${wo.vehicle?.plate ?? ""} ${wo.internalNumber} ${wo.customer?.name ?? ""}`
-              }
+              getItemSearchText={getWorkOrderSearchText}
               renderItem={(wo) => (
                 <div className="flex flex-col">
-                  <span className="font-medium">{wo.vehicle?.plate ?? "—"}</span>
+                  <span className="font-medium">{getWorkOrderVehiclePlate(wo) || "—"}</span>
                   <span className="text-xs text-muted-foreground">
-                    #{wo.internalNumber}
-                    {wo.customer?.name ? ` · ${wo.customer.name}` : ""}
+                    {[
+                      `#${wo.internalNumber}`,
+                      getWorkOrderVehicleBrandModel(wo),
+                      getWorkOrderCustomerName(wo),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 </div>
               )}

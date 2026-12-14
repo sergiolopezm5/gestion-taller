@@ -1,4 +1,8 @@
 import { Logger } from '@nestjs/common';
+import {
+  fetchWithTimeout as fetchOutbound,
+  OutboundHttpError,
+} from '../../common/http/fetch-with-timeout';
 import { AiProviderError } from '../ai.types';
 
 const logger = new Logger('AiHttp');
@@ -18,26 +22,16 @@ export async function fetchWithTimeout(
   init: RequestInit,
   timeoutMs: number,
 ) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, {
-      ...init,
-      // Sin seguir redirecciones: un proveedor (o una base URL propia) no puede saltar a una
-      // IP interna tras pasar la comprobación de destino (SEC-09, SEC-34).
-      redirect: 'error',
-      signal: controller.signal,
-    });
+    return await fetchOutbound(url, init, timeoutMs);
   } catch (error) {
-    if ((error as Error)?.name === 'AbortError') {
+    if (error instanceof OutboundHttpError && error.kind === 'TIMEOUT') {
       throw new AiProviderError(
         'La IA tardó demasiado en responder',
         'TIMEOUT',
       );
     }
     throw new AiProviderError('No se pudo contactar con la IA', 'NETWORK');
-  } finally {
-    clearTimeout(timer);
   }
 }
 

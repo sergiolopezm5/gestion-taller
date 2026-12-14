@@ -72,6 +72,7 @@ describe('effectiveFeatures', () => {
         plateLookup: a,
         aiEstimation: b,
         voiceAi: false,
+        fluidsLookup: false,
       });
     },
   );
@@ -82,16 +83,19 @@ describe('effectiveFeatures', () => {
         plateLookup: true,
         aiEstimation: true,
         voiceAi: true,
+        fluidsLookup: true,
       }),
     ).toEqual({
       plateLookup: { value: true, source: 'override' },
       aiEstimation: { value: true, source: 'override' },
       voiceAi: { value: true, source: 'override' },
+      fluidsLookup: { value: true, source: 'override' },
     });
     expect(effectiveFeatures(['plateLookup'], {})).toEqual({
       plateLookup: { value: true, source: 'plan' },
       aiEstimation: { value: false, source: 'plan' },
       voiceAi: { value: false, source: 'plan' },
+      fluidsLookup: { value: false, source: 'plan' },
     });
   });
 
@@ -102,18 +106,25 @@ describe('effectiveFeatures', () => {
         aiEstimation: 'true',
         plateLookup: null,
       }),
-    ).toEqual({ plateLookup: true, aiEstimation: false, voiceAi: false });
+    ).toEqual({
+      plateLookup: true,
+      aiEstimation: false,
+      voiceAi: false,
+      fluidsLookup: false,
+    });
     for (const weird of [null, undefined, 3, 'x', [], [true]]) {
       expect(value(['aiEstimation'], weird)).toEqual({
         plateLookup: false,
         aiEstimation: true,
         voiceAi: false,
+        fluidsLookup: false,
       });
     }
     expect(value(null, {})).toEqual({
       plateLookup: false,
       aiEstimation: false,
       voiceAi: false,
+      fluidsLookup: false,
     });
   });
 
@@ -122,7 +133,12 @@ describe('effectiveFeatures', () => {
     expect(value([], inherited).plateLookup).toBe(false);
     expect(
       value([], JSON.parse('{"__proto__": {"plateLookup": true}}')),
-    ).toEqual({ plateLookup: false, aiEstimation: false, voiceAi: false });
+    ).toEqual({
+      plateLookup: false,
+      aiEstimation: false,
+      voiceAi: false,
+      fluidsLookup: false,
+    });
   });
 });
 

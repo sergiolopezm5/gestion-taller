@@ -86,7 +86,13 @@ export function generatePassword(): string {
 
 export type SetFeaturesArgs =
   | { mode: 'list' }
-  | { mode: 'set'; tenantId: string; plateLookup?: boolean; voiceAi?: boolean };
+  | {
+      mode: 'set';
+      tenantId: string;
+      plateLookup?: boolean;
+      voiceAi?: boolean;
+      fluidsLookup?: boolean;
+    };
 
 function parseOnOff(flags: RawFlags, name: string): boolean | undefined {
   const value = flags.get(name);
@@ -100,7 +106,7 @@ function parseOnOff(flags: RawFlags, name: string): boolean | undefined {
 export function parseSetFeaturesArgs(argv: string[]): SetFeaturesArgs {
   const flags = readFlags(
     argv,
-    ['tenant', 'plate-lookup', 'voice-ai'],
+    ['tenant', 'plate-lookup', 'voice-ai', 'fluids-lookup'],
     ['list'],
   );
 
@@ -115,12 +121,17 @@ export function parseSetFeaturesArgs(argv: string[]): SetFeaturesArgs {
   if (!tenantId) throw new ArgsError('Falta --tenant <id>.');
   const plateLookup = parseOnOff(flags, 'plate-lookup');
   const voiceAi = parseOnOff(flags, 'voice-ai');
-  if (plateLookup === undefined && voiceAi === undefined) {
+  const fluidsLookup = parseOnOff(flags, 'fluids-lookup');
+  if (
+    plateLookup === undefined &&
+    voiceAi === undefined &&
+    fluidsLookup === undefined
+  ) {
     throw new ArgsError(
-      'Indica al menos --plate-lookup <on|off> o --voice-ai <on|off>.',
+      'Indica al menos --plate-lookup <on|off>, --voice-ai <on|off> o --fluids-lookup <on|off>.',
     );
   }
-  return { mode: 'set', tenantId, plateLookup, voiceAi };
+  return { mode: 'set', tenantId, plateLookup, voiceAi, fluidsLookup };
 }
 
 export interface AppKeyArgs {

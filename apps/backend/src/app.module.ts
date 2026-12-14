@@ -39,6 +39,7 @@ import { DisplayScreensModule } from './display-screens/display-screens.module';
 import { EstimationsModule } from './estimations/estimations.module';
 import { AssistantModule } from './assistant/assistant.module';
 import { PushModule } from './push/push.module';
+import { VehicleFluidsModule } from './vehicle-fluids/vehicle-fluids.module';
 
 @Module({
   imports: [
@@ -79,6 +80,7 @@ import { PushModule } from './push/push.module';
     EstimationsModule,
     AssistantModule,
     PushModule,
+    VehicleFluidsModule,
     MaintenanceModule,
   ],
   controllers: [AppController],

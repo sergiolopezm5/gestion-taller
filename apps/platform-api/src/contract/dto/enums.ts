@@ -27,7 +27,12 @@ export const UPDATE_ERRORS = [
   'DISK_FULL',
   'UNKNOWN',
 ] as const;
-export const FEATURES = ['plateLookup', 'aiEstimation', 'voiceAi'] as const;
+export const FEATURES = [
+  'plateLookup',
+  'aiEstimation',
+  'voiceAi',
+  'fluidsLookup',
+] as const;
 
 export const LOWER_UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

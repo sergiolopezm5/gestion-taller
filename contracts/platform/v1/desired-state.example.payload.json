@@ -9,7 +9,8 @@
     "features": {
       "aiEstimation": true,
       "plateLookup": true,
-      "voiceAi": true
+      "voiceAi": true,
+      "fluidsLookup": true
     }
   },
   "tenants": [

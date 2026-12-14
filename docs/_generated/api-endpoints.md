@@ -1,7 +1,7 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/src/**/*.controller.ts. NO EDITAR A MANO. -->
 # API · índice de endpoints
 
-Total: 295 endpoints en 46 controladores. Sin prefijo global (en producción el proxy añade `/api`).
+Total: 298 endpoints en 47 controladores. Sin prefijo global (en producción el proxy añade `/api`).
 
 Formato: `MÉTODO ruta roles handler body:Dto ⚠flags :línea`. Roles: SA=SUPERADMIN (implica A), A=ADMIN, AD=ADMINISTRATION, R=RECEPTIONIST, M=MECHANIC, *=cualquier usuario autenticado.
 Flags: `PÚBLICO` sin JwtAuthGuard · `sin-Tenant` sin TenantGuard · `cualquier-rol` sin @Roles efectivo · `body-sin-validar` @Body sin ValidationPipe (no hay pipe global).
@@ -429,6 +429,13 @@ GET    /users                                             SA         list  :31
 POST   /users                                             SA         create body:CreateTenantUserDto  :36
 PATCH  /users/:id                                         SA         update body:UpdateTenantUserDto  :45
 DELETE /users/:id                                         SA         remove  :55
+```
+
+## /vehicle-fluids  ·  src/vehicle-fluids/vehicle-fluids.controller.ts  ·  guards: Jwt+Tenant+Roles
+```
+GET    /vehicle-fluids                                    A,R,AD,M   list body:FluidsPlateQueryDto  :43
+POST   /vehicle-fluids/lookup                             A,R,M      lookup body:LookupFluidsDto  :52
+POST   /vehicle-fluids/select                             A,R,M      select body:SelectFluidsDto  :61
 ```
 
 ## /vehicles  ·  src/vehicles/vehicles.controller.ts  ·  guards: Jwt+Tenant+Roles

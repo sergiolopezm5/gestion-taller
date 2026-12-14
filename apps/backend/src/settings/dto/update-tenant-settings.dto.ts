@@ -164,4 +164,10 @@ export class UpdateTenantSettingsDto {
   @IsOptional()
   @IsBoolean()
   plateLookupEnabled?: boolean;
+
+  // Fluidos y capacidades por matrícula (T-0071): el ADMIN del taller activa o desactiva
+  // (solo si fluidsLookupAllowed=true en DB, que lo fija el plan).
+  @IsOptional()
+  @IsBoolean()
+  fluidsLookupEnabled?: boolean;
 }

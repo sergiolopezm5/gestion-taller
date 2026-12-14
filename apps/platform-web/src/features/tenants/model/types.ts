@@ -38,6 +38,7 @@ export const FEATURE_LABEL: Record<string, string> = {
   plateLookup: 'Consulta de matrículas',
   aiEstimation: 'Presupuestos con IA',
   voiceAi: 'Asistente de voz con IA',
+  fluidsLookup: 'Fluidos y capacidades por matrícula',
 }
 
 export const NO_OWNER_TEXT = 'Sin dueño asignado'

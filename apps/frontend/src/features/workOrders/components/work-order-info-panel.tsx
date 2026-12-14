@@ -13,6 +13,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Textarea } from '@/components/ui/textarea'
+import { FluidsSection } from '@/features/vehicleFluids/components/fluids-section'
 import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { WorkOrderCustomerPicker } from '@/features/workOrders/components/work-order-entity-pickers'
@@ -201,6 +202,7 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
     <span className="px-2 text-xs font-medium text-muted-foreground">Guardando…</span>
   ) : null
   const missing = getWorkOrderMissingInfo(order)
+  const vehiclePlate = order.vehicle?.plate ?? order.vehiclePlateText
   const fuelLevel = useWatch({ control: form.control, name: 'fuelLevel' })
 
   return (
@@ -288,6 +290,7 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
                     : 'Sin asignar'}
               </div>
               {order.vehicle?.vin ? <PanelField label="VIN" value={order.vehicle.vin} /> : null}
+              <FluidsSection plate={vehiclePlate} />
             </div>
           ) : (
             <div>
@@ -314,6 +317,9 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
                   Selecciona primero un cliente para crear un vehículo nuevo.
                 </p>
               ) : null}
+              <div className="mt-3 empty:hidden">
+                <FluidsSection plate={vehiclePlate} />
+              </div>
             </div>
           )}
         </CollapsibleSection>

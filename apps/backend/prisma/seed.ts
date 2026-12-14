@@ -14,7 +14,8 @@ async function main() {
   await prisma.tenantSettings.upsert({
     where: { tenantId: tenant.id },
     update: {},
-    create: { tenantId: tenant.id },
+    // Solo desarrollo (el seed no corre al desplegar): fluidos por matrícula de serie (T-0073).
+    create: { tenantId: tenant.id, fluidsLookupAllowed: true },
   });
 
   await prisma.scheduleResource.upsert({

@@ -9,8 +9,13 @@ export type VisitDraft = {
   id?: string
   label: string
   durationMinutes: number
-  /** El usuario cambió la duración a mano (si no, la primera sigue a los servicios). */
+  /**
+   * El usuario cambió la duración a mano en esta sesión. Si no, la visita sigue a los servicios:
+   * al crear, la primera dura lo que suman; al editar, la única visita editable crece o mengua lo que cambian.
+   */
   durationTouched?: boolean
+  /** Duración sin el mínimo de 5 min mientras sigue a los servicios al editar (para no acumular el redondeo). */
+  followMinutes?: number
   requiresBay: boolean
   /** YYYY-MM-DD (vacío = sin fecha). */
   date: string
@@ -63,7 +68,6 @@ export function visitFromSlot(slot: WorkSlot): VisitDraft {
     id: slot.id,
     label: slot.label,
     durationMinutes: slot.durationMinutes,
-    durationTouched: true,
     requiresBay: slot.requiresBay,
     ...(dayOnlyParts ?? localDateTimeParts(slot.startAt)),
     mechanicId: slot.mechanic?.id ?? null,

@@ -2,6 +2,7 @@ import { buildAppointmentTitle, sumAppointmentJobMinutes } from '@/features/appo
 import type { AppointmentFormValues } from '@/features/appointments/model/appointment-form-schema'
 import type { Appointment, AppointmentJobInput } from '@/features/appointments/model/types'
 import {
+  isVisitLocked,
   isVisitPlaced,
   newVisit,
   sortVisits,
@@ -135,6 +136,24 @@ export function withDerivedFirstVisitDuration(visits: VisitDraft[], totalDuratio
       ? { ...visit, durationMinutes: Math.max(5, totalDurationMinutes || 60) }
       : visit,
   )
+}
+
+/**
+ * Al editar, cuando cambia el total de los servicios en `delta` minutos, la única visita editable
+ * (ni empezada ni terminada) crece o mengua esa diferencia, nunca por debajo de 5 min. Si hay varias,
+ * o se cambió su duración a mano, no se toca: el editor avisa de lo que falta o sobra.
+ */
+export function followServicesDelta(visits: VisitDraft[], delta: number): VisitDraft[] {
+  if (!delta) return visits
+  const editable = visits.filter((visit) => !isVisitLocked(visit))
+  if (editable.length !== 1 || editable[0].durationTouched) return visits
+  const target = editable[0]
+  const base =
+    target.followMinutes !== undefined && Math.max(5, target.followMinutes) === target.durationMinutes
+      ? target.followMinutes
+      : target.durationMinutes
+  const raw = base + delta
+  return visits.map((visit) => (visit === target ? { ...visit, durationMinutes: Math.max(5, raw), followMinutes: raw } : visit))
 }
 
 export function appointmentTitleAndMinutes(jobs: AppointmentJobInput[]) {

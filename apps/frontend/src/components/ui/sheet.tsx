@@ -29,6 +29,11 @@ type SheetContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.C
   onRequestClose?: () => void
   /** Pulsar fuera cierra. Solo para superficies de navegación, nunca para formularios. */
   closeOnOutside?: boolean
+  /**
+   * Foco al abrir. `content` (por defecto): el propio panel, sin enfocar ningún campo (en el móvil
+   * enfocar un `<select>` lo despliega y un `<input>` abre el teclado). `first`: el primer enfocable.
+   */
+  initialFocus?: 'content' | 'first'
 }
 
 const sideClasses: Record<NonNullable<SheetContentProps['side']>, string> = {
@@ -48,6 +53,8 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Co
       children,
       onRequestClose,
       closeOnOutside = false,
+      initialFocus = 'content',
+      onOpenAutoFocus,
       onPointerDownOutside,
       onInteractOutside,
       onEscapeKeyDown,
@@ -55,6 +62,15 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Co
     },
     ref,
   ) => {
+    const contentRef = React.useRef<React.ElementRef<typeof DialogPrimitive.Content> | null>(null)
+    const setRefs = React.useCallback(
+      (node: React.ElementRef<typeof DialogPrimitive.Content> | null) => {
+        contentRef.current = node
+        if (typeof ref === 'function') ref(node)
+        else if (ref) ref.current = node
+      },
+      [ref],
+    )
     const closeClassName =
       'absolute right-2 top-[calc(0.5rem+var(--safe-area-top))] inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-control opacity-70 transition-colors hover:bg-accent hover:opacity-100 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none lg:right-4 lg:top-4 lg:h-[30px] lg:w-[30px]'
     const closeContent = (
@@ -67,13 +83,21 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Co
     <SheetPortal>
       <SheetOverlay />
       <DialogPrimitive.Content
-        ref={ref}
+        ref={setRefs}
         className={cn(
           'fixed z-50 bg-background p-4 shadow-card transition ease-in-out',
           'data-[state=open]:animate-in data-[state=closed]:animate-out',
           sideClasses[side],
           className,
         )}
+        onOpenAutoFocus={(event) => {
+          onOpenAutoFocus?.(event)
+          if (initialFocus === 'content' && !event.defaultPrevented) {
+            // Radix deja el contenido con tabIndex=-1: el foco queda dentro del diálogo sin tocar ningún campo.
+            event.preventDefault()
+            contentRef.current?.focus({ preventScroll: true })
+          }
+        }}
         onPointerDownOutside={(event) => {
           onPointerDownOutside?.(event)
           if (!closeOnOutside) event.preventDefault()

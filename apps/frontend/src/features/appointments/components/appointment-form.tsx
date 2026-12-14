@@ -17,6 +17,7 @@ import {
   buildAppointmentDefaults,
   buildAppointmentJobs,
   buildVisitSlots,
+  followServicesDelta,
   mapAppointmentServerPath,
   mergeUniqueById,
   withDerivedFirstVisitDuration,
@@ -111,13 +112,21 @@ export function AppointmentForm({
     }
     if (revalidate && isSubmitted) void form.trigger(revalidate)
   }
-  const setJobs: Dispatch<SetStateAction<PlannedServiceDraft[]>> = (action) => {
-    const current = form.getValues('jobs')
-    setValues({ jobs: typeof action === 'function' ? action(current) : action }, 'jobs')
-  }
   const setVisits = (action: VisitDraft[] | ((current: VisitDraft[]) => VisitDraft[])) => {
     const current = form.getValues('visits')
     setValues({ visits: typeof action === 'function' ? action(current) : action }, 'visits')
+  }
+  const setJobs: Dispatch<SetStateAction<PlannedServiceDraft[]>> = (action) => {
+    const current = form.getValues('jobs')
+    const next = typeof action === 'function' ? action(current) : action
+    setValues({ jobs: next }, 'jobs')
+    // Al editar, la visita sigue a los servicios con un cambio puntual (no un derivado: el editor de
+    // visitas escribe de vuelta lo que pinta y la diferencia se aplicaría dos veces).
+    if (mode === 'edit') {
+      const minutes = (list: PlannedServiceDraft[]) => appointmentTitleAndMinutes(buildAppointmentJobs(list)).totalDurationMinutes
+      const delta = minutes(next) - minutes(current)
+      if (delta) setVisits((visits) => followServicesDelta(visits, delta))
+    }
   }
 
   const allCustomers = useMemo(() => mergeUniqueById(customers, createdCustomers), [customers, createdCustomers])
@@ -129,7 +138,11 @@ export function AppointmentForm({
 
   const normalizedJobs = useMemo(() => buildAppointmentJobs(jobs), [jobs])
   const { title, totalDurationMinutes } = useMemo(() => appointmentTitleAndMinutes(normalizedJobs), [normalizedJobs])
-  const effectiveVisits = useMemo(() => withDerivedFirstVisitDuration(visits, totalDurationMinutes), [visits, totalDurationMinutes])
+  // Al crear, la primera visita dura lo que suman los servicios; al editar se ajusta en `setJobs`.
+  const effectiveVisits = useMemo(
+    () => (mode === 'create' ? withDerivedFirstVisitDuration(visits, totalDurationMinutes) : visits),
+    [mode, visits, totalDurationMinutes],
+  )
   const existingSlotIds = useMemo(() => (initialAppointment?.slots ?? []).map((slot) => slot.id), [initialAppointment])
   const visitConflicts = useVisitConflicts(effectiveVisits, existingSlotIds, title || 'Cita')
 

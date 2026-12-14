@@ -48,7 +48,7 @@ Revisión de `security` de toda la épica E-08 y corrección de lo que salga. Ca
 - [ ] **Registros**: ningún log con cuerpo de respuesta, token anónimo de Castrol/TotalEnergies ni matrícula junto a datos del cliente.
 - [ ] **Roles**: `@Roles()` explícito en cada endpoint, coherente con T-0071; el interruptor de Integraciones solo lo cambia ADMIN.
 - [ ] Hallazgos P0/P1/P2 corregidos en esta tarea, cada uno con su test de regresión; los P3 aceptados con motivo.
-- [ ] Docs: hallazgos como `SEC-55…` en `docs/architecture/security.md` (el último actual es SEC-54); `node scripts/docs/generate.mjs --check`; decisiones nuevas como `D-NNN` (siguiente libre: D-417).
+- [ ] Docs: hallazgos como `SEC-56…` (SEC-55 ya existe) en `docs/architecture/security.md` (el último actual es SEC-55); `node scripts/docs/generate.mjs --check`; decisiones nuevas como `D-NNN` (siguiente libre: D-417).
 - [ ] Changelog: `- AAAA-MM-DD · T-0074 · F-FLUIDS · Interno: revisión de seguridad de la consulta de fluidos por matrícula y correcciones.` (fecha de cierre).
 
 ## Fuera de alcance
@@ -65,7 +65,7 @@ Revisión de `security` de toda la épica E-08 y corrección de lo que salga. Ca
 1. **security**: auditoría de los puntos de arriba, informe con severidades.
 2. **backend**: corregir P0/P1/P2.
 3. **qa**: tests de regresión de cada corrección.
-4. **security**: segunda pasada y alta de SEC-55… en `security.md`.
+4. **security**: segunda pasada y alta de SEC-56… en `security.md`.
 
 ## Verificación
 

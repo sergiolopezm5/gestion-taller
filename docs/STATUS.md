@@ -15,7 +15,7 @@
 
 ## Siguiente (por orden)
 
-00. Usuario: merge de v0.6.0, tag `v0.6.0` y despliegue (con backup). Antes, `JWT_EXPIRES_IN` de `.env.prod` en 15m o sin esa línea (`deployment-vps.md`, Sesión). Cada dispositivo vuelve a entrar una vez
+00. Usuario: merge de v0.6.0, tag `v0.6.0` y despliegue (con backup). Antes, `JWT_EXPIRES_IN` de `.env.prod` en 15m o sin esa línea (`deployment-vps.md`, Sesión). Cada dispositivo vuelve a entrar una vez Bug P1 visto tras v0.6.0: T-0070 (editar cita: la visita no sigue a los servicios; en iPhone el detalle de la cita despliega «Mecánico» al abrirse; `claude --model sonnet --effort medium --permission-mode acceptEdits`, rama desde `dev`).
 0. Siguiente: E-05 restante para v0.7.0, empezando por la fuga de la TV (SEC-52, T-0065); después SEC-53 (T-0066). Tareas por crear con `/nuevo-prompt`
 0a. E-06 (detalle de OT, F2-ui) **hecha** con T-0055 (vista «Trabajos», totales y «General de la OT»; D-346 a D-356; T-0049 a T-0055). Pendiente del usuario: probar en iPhone el teclado del EntityPicker y el arrastre del diálogo de reordenar. Commit y merge de T-0055 pendientes. Preguntas abiertas: ninguna. Riesgos en `work/F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/log.md`
 0b. T-0029 en `dev` (publicar con la próxima versión). Riesgo: marca fuera de `CAR_BRANDS` (p. ej. Lancia) se pierde sin aviso (`estimations/lib/job-text.ts`)

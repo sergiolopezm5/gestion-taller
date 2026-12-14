@@ -22,6 +22,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0070 | 2026-12-14 | F4 | — | bug | P1 | Agenda: la visita sigue a los servicios al editar la cita y el detalle no despliega «Mecánico» al abrirse en iPhone (bugs vistos tras v0.6.0) | preparado | `F4-lanzamiento/T-0070-visita-sigue-servicios-al-editar/` |
 | T-0069 | 2026-12-13 | F4 | E-05 | perf | P3 | Bundle del frontend de 2,6 MB: code-splitting (aviso de Vite) | pendiente de preparar (/nuevo-prompt) | — |
 | T-0068 | 2026-12-13 | F4 | E-05 | bug | P2 | Tests inestables del asistente (`assistant-upload.http.spec.ts`, timeout de 5 s con la suite completa) | pendiente de preparar (/nuevo-prompt) | — |
 | T-0067 | 2026-12-13 | F4 | E-05 | security | P3 | P3 de la revisión de v0.6.0: desbloqueo del login, mensaje genérico ICS, límites de `tags` y email del mecánico en la TV (SEC-54) | pendiente de preparar (/nuevo-prompt) | — |

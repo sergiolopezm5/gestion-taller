@@ -29,9 +29,9 @@ El análisis completo (cómo funciona cada web, endpoints, riesgos, diseño) est
 | 1 | T-0071 · Fluidos por matrícula: backend con Castrol y TotalEnergies | Módulo `vehicle-fluids`, `VehicleFluidProfile`, interruptores de plan y taller, endpoints lookup/select/get, límite de consultas | — | preparado |
 | 2 | T-0072 · Fluidos: proveedor IADA y cruce con Castrol | Cascada de selectores, parser del HTML, cruce automático y selectores manuales | T-0071 | preparado |
 | 3 | T-0073 · Fluidos: tarjeta en la OT y en la ficha del vehículo | Tarjeta «Fluidos y capacidades» con todos sus estados, diálogo de variantes, selectores de IADA, interruptor en Integraciones | T-0071, T-0072 | borrador |
-| 4 | T-0074 · Fluidos: revisión de seguridad de la épica | Informe de `security` y correcciones | T-0073 | borrador |
+| 4 | T-0074 · Fluidos: revisión de seguridad de la épica | Informe de `security` y correcciones | T-0073 | preparado (tras T-0073) |
 
-- `borrador` = depende de los endpoints reales de T-0071 y T-0072. Antes de lanzarla, se afina con `/nuevo-prompt T-NNNN`.
+- `borrador` = depende de los endpoints reales de T-0071 y T-0072 (T-0073). Antes de lanzarla, se afina con `/nuevo-prompt T-NNNN`.
 - Una conversación por tarea.
 
 ## Preguntas abiertas de la épica

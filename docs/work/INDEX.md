@@ -23,7 +23,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
-| T-0074 | 2026-12-14 | F5 | E-08 | security | P2 | Fluidos: revisión de seguridad de la épica (SSRF, tenant, datos a terceros, degradación) | borrador | `F5-features/E-08-fluidos-por-matricula/T-0074-fluidos-seguridad-epica/` |
+| T-0074 | 2026-12-14 | F5 | E-08 | security | P2 | Fluidos: revisión de seguridad de la épica (SSRF, tenant, datos a terceros, degradación) | preparado | `F5-features/E-08-fluidos-por-matricula/T-0074-fluidos-seguridad-epica/` |
 | T-0073 | 2026-12-14 | F5 | E-08 | feature | P2 | Fluidos: tarjeta «Fluidos y capacidades» en la OT y en la ficha del vehículo, selectores de IADA e interruptor en Integraciones | borrador | `F5-features/E-08-fluidos-por-matricula/T-0073-fluidos-tarjeta-ot-vehiculo/` |
 | T-0072 | 2026-12-14 | F5 | E-08 | feature | P2 | Fluidos: proveedor IADA (parser HTML) y cruce con Castrol | preparado | `F5-features/E-08-fluidos-por-matricula/T-0072-fluidos-iada-cruce/` |
 | T-0071 | 2026-12-14 | F5 | E-08 | feature | P2 | Fluidos por matrícula: backend con Castrol y TotalEnergies (módulo, caché por matrícula, interruptores plan/taller) | preparado | `F5-features/E-08-fluidos-por-matricula/T-0071-fluidos-backend-castrol-total/` |

@@ -282,6 +282,7 @@ export function WorkflowPage() {
         errorMessage={createForm.serverMessage}
         isDirty={createForm.form.formState.isDirty}
         guardNavigation
+        draft={createForm.draft}
         maxWidthClassName="max-w-3xl"
       >
         <CreateWorkOrderForm

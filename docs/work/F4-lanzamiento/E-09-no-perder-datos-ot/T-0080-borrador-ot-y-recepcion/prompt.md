@@ -5,7 +5,7 @@ fase: F4-lanzamiento
 tipo: feature
 feature: F-WO
 prioridad: P1
-estado: preparado
+estado: hecho
 creado: 2026-12-14
 epica: E-09
 lanzar:

@@ -7,6 +7,10 @@ const hasDom = typeof window !== 'undefined'
 afterEach(() => {
   if (!hasDom) return
   cleanup()
+  // Al desmontar, los formularios con borrador lo guardan (T-0080): no debe pasar al test siguiente.
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith('gt-draft:')) localStorage.removeItem(key)
+  }
 })
 
 /** Alterna móvil (<768px) / escritorio para `useIsMobile`. Solo existe con DOM. */

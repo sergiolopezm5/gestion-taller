@@ -6,6 +6,8 @@ import { ReceiveVehicleDialog } from '@/features/appointments/components/receive
 import type { Appointment } from '@/features/appointments/model/types'
 import { AppAlertProvider } from '@/shared/ui/app-alert-provider'
 
+vi.mock('@/features/auth/model/auth-store', async () => (await import('@/test/auth-mock')).authStoreMock())
+
 vi.mock('@/features/workOrders/components/signature-pad-field', () => ({
   SignaturePadField: ({ value, onChange }: { value?: string | null; onChange: (v: string | null) => void }) => (
     <div>

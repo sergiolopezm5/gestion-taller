@@ -15,6 +15,10 @@
 
 ## Siguiente (por orden)
 
+0-v061. Fallos de v0.6.1 (preparados el 2026-12-14, cada uno en conversación nueva desde `dev`), por orden:
+  - **T-0075**: sesión sin «Recordarme», 7 días (D-427). Paso 0: SQL de `AuthSession` y logs del VPS. `opus/high/plan`.
+  - **E-09**: no perder datos en la OT (PWA de iOS). Primero **T-0079** (modal estable, firma, errores visibles; `opus/high/plan`) y después **T-0080** (borrador en `localStorage`, D-429; `opus/high/plan`).
+  - Después, T-0076 (fichajes con vehículo temporal), T-0077 (selectores: texto al cancelar y crear en «Recibir») y T-0078 (citas sin «Añadir descripción», fecha y hora en iOS; D-428).
 0c0. E-08 (fluidos, F5): **siguiente T-0074** (revisión de seguridad de la épica; revisar el 403 de TotalEnergies), en conversación nueva. Acceso oficial a los datos: pedirlo al distribuidor u Olyslager (D-413)
 00. Usuario: merge de v0.6.0, tag `v0.6.0` y despliegue (con backup). Antes, `JWT_EXPIRES_IN` de `.env.prod` en 15m o sin esa línea (`deployment-vps.md`, Sesión). Cada dispositivo vuelve a entrar una vez T-0070 **hecha** (`fix/T-0070-visita-sigue-servicios-al-editar`): commit y merge del usuario; prueba en iPhone del detalle de cita.
 0. Siguiente: E-05 restante para v0.7.0, empezando por la fuga de la TV (SEC-52, T-0065); después SEC-53 (T-0066). Tareas por crear con `/nuevo-prompt`

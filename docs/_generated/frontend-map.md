@@ -76,7 +76,7 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 
 - **account** (6 ficheros, 546 líneas) · pages: account-app-page · api: 0 fns → — · components: 2
 - **agenda** (7 ficheros, 678 líneas) · pages: — · api: 5 fns → /agenda · components: 2
-- **appointments** (14 ficheros, 1856 líneas) · pages: — · api: 7 fns → /appointments · components: 7
+- **appointments** (15 ficheros, 2089 líneas) · pages: — · api: 7 fns → /appointments · components: 7
 - **assistant** (97 ficheros, 8803 líneas) · pages: assistant-inbox-page · api: 16 fns → /assistant · components: 52
 - **auth** (13 ficheros, 1172 líneas) · pages: login-page · api: 3 fns → /auth /me · components: 3
 - **calendarIntegrations** (10 ficheros, 1496 líneas) · pages: — · api: 6 fns → /calendar-integrations · components: 4
@@ -89,10 +89,10 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **inventory** (34 ficheros, 4119 líneas) · pages: inventory-item-detail-page, inventory-low-stock-page, inventory-materials-page, inventory-page, inventory-tires-page · api: 26 fns → /inventory · components: 20
 - **maintenance** (7 ficheros, 684 líneas) · pages: — · api: 5 fns → /maintenance · components: 2
 - **materials** (10 ficheros, 1121 líneas) · pages: — · api: 5 fns → /materials · components: 5
-- **planning** (27 ficheros, 3810 líneas) · pages: — · api: 17 fns → /capacity /work-orders /bays /work-slots · components: 12
+- **planning** (27 ficheros, 3842 líneas) · pages: — · api: 17 fns → /capacity /work-orders /bays /work-slots · components: 12
 - **purchaseOrders** (11 ficheros, 1129 líneas) · pages: — · api: 6 fns → /purchase-orders · components: 6
 - **purchaseRequests** (13 ficheros, 1515 líneas) · pages: — · api: 6 fns → /purchase-requests · components: 8
-- **schedule** (13 ficheros, 2798 líneas) · pages: schedule-page · api: 0 fns → — · components: 9
+- **schedule** (14 ficheros, 2864 líneas) · pages: schedule-page · api: 0 fns → — · components: 10
 - **serviceTemplates** (21 ficheros, 2353 líneas) · pages: service-templates-settings-page · api: 14 fns → /service-templates · components: 15
 - **settings** (39 ficheros, 3161 líneas) · pages: settings-agenda-page.test, settings-agenda-page, settings-ai-page, settings-apariencia-page.test, settings-apariencia-page, settings-assistant-page, settings-cleanup-page.test, settings-cleanup-page, settings-empresa-page.test, settings-empresa-page, settings-inspection-templates-page, settings-integraciones-page, settings-inventory-categories-page, settings-inventory-configuration-page, settings-page, settings-screens-page, settings-service-templates-page, settings-shelves-page, settings-users-page · api: 8 fns → /settings · components: 8
 - **shelves** (9 ficheros, 613 líneas) · pages: — · api: 7 fns → /shelves /work-orders · components: 4
@@ -112,5 +112,5 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 
 ## UI compartida
 
-- `src/components/ui/` (primitivas shadcn): alert-dialog.tsx, badge-number.tsx, badge.tsx, button.tsx, dialog.tsx, drawer.tsx, dropdown-menu.tsx, form.test.tsx, form.tsx, input.tsx, label.tsx, popover.tsx, select.tsx, sheet.tsx, skeleton.tsx, switch.tsx, table.tsx, tabs.tsx, textarea.tsx
+- `src/components/ui/` (primitivas shadcn): alert-dialog.tsx, badge-number.tsx, badge.tsx, button.tsx, dialog.tsx, drawer.tsx, dropdown-menu.tsx, form.test.tsx, form.tsx, input.tsx, label.tsx, popover.tsx, select.tsx, sheet.test.tsx, sheet.tsx, skeleton.tsx, switch.tsx, table.tsx, tabs.tsx, textarea.tsx
 - `src/shared/ui/` (componentes de app): adaptive-drawer.test.tsx, adaptive-drawer.tsx, add-button.tsx, app-alert-context.ts, app-alert-modal.tsx, app-alert-provider.tsx, app-shell/create-action-button.tsx, app-shell/mobile-bottom-nav.tsx, app-shell/mobile-create-actions.tsx, app-shell/mobile-detail-topbar.tsx, app-shell/navigation.ts, app-shell/sidebar.tsx, app-shell/topbar.test.tsx, app-shell/topbar.tsx, app-shell/use-lock-document-scroll.test.ts, app-shell/use-lock-document-scroll.ts, app-update-notice.tsx, char-count.test.tsx, char-count.tsx, collapsible-section.test.tsx, collapsible-section.tsx, duration-input.tsx, entity-badge.tsx, entity-picker.test.tsx, entity-picker.tsx, form-entity-picker.tsx, form-modal.tsx, install-app.tsx, ios-install-dialog.tsx, kanban/kanban-board.tsx, kanban/kanban-card.tsx, kanban/kanban-column.tsx, kanban/types.ts, list-page-header.tsx, number-form-field.tsx, page-container.tsx, page-surface.tsx, page-toolbar.tsx, responsive-modal-error.test.tsx, responsive-modal.test.tsx, responsive-modal.tsx, section-page-layout.tsx, section-with-subnav-layout.tsx, side-panel.tsx, states.tsx, status-badge.tsx, time-input.test.tsx, time-input.tsx, toast-context.ts, toast.tsx, use-app-alert.ts, use-dirty-guard.ts, use-toast.ts

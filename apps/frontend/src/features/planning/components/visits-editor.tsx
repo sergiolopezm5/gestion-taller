@@ -136,6 +136,10 @@ export function VisitsEditor({
 
   const plannedMinutes = visits.reduce((sum, visit) => sum + visit.durationMinutes, 0)
   const missing = servicesMinutes ? servicesMinutes - plannedMinutes : 0
+  const surplus = Math.max(0, -missing)
+  // Lo que falta va a la primera visita que se puede cambiar; lo que sobra se quita de la que elija la persona.
+  const missingTargetIndex = missing > 0 ? visits.findIndex((visit) => !isVisitLocked(visit)) : -1
+  const missingTarget = missingTargetIndex >= 0 ? visits[missingTargetIndex] : null
 
   const planner = active ? (
     <DayPlanner
@@ -179,6 +183,16 @@ export function VisitsEditor({
           <p className="text-xs text-muted-foreground">
             Servicios {formatDurationShort(servicesMinutes)} · Visitas {formatDurationShort(plannedMinutes)}
             {missing > 0 ? <span className="ml-1 font-medium text-warning">· faltan {formatDurationShort(missing)}</span> : null}
+            {surplus > 0 ? <span className="ml-1 font-medium text-warning">· sobran {formatDurationShort(surplus)}</span> : null}
+            {missingTarget ? (
+              <button
+                type="button"
+                className="ml-2 font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                onClick={() => update(missingTarget.key, { durationMinutes: missingTarget.durationMinutes + missing })}
+              >
+                Añadir {formatDurationShort(missing)} a la visita {missingTargetIndex + 1}
+              </button>
+            ) : null}
           </p>
         ) : null}
       </div>
@@ -199,6 +213,7 @@ export function VisitsEditor({
             const labelError = labelErrors[visit.key]
             const labelErrorId = `${id}-label-error`
             const unscheduled = !locked && !isVisitPlaced(visit) && !visit.date && !visit.time
+            const removable = showSummary && !locked ? Math.min(surplus, visit.durationMinutes - 5) : 0
             return (
               <div key={visit.key} className="space-y-2" ref={visit.key === initialActiveKey ? focusRef : undefined}>
                 <div
@@ -356,13 +371,26 @@ export function VisitsEditor({
                     ) : !visit.date && !visit.time ? (
                       <p className="text-muted-foreground">Sin fecha: quedará en “Por organizar” hasta que la coloques.</p>
                     ) : null}
-                    {index === 0 && visit.durationTouched && servicesMinutes && !visit.id && visit.durationMinutes !== servicesMinutes ? (
+                    {index === 0 &&
+                    !locked &&
+                    servicesMinutes &&
+                    (visit.durationTouched || visit.id) &&
+                    visit.durationMinutes !== servicesMinutes ? (
                       <button
                         type="button"
                         className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-2 hover:text-foreground"
                         onClick={() => update(visit.key, { durationTouched: false, durationMinutes: servicesMinutes })}
                       >
                         <RotateCcw className="h-3 w-3" /> Ajustar a los servicios ({formatDurationShort(servicesMinutes)})
+                      </button>
+                    ) : null}
+                    {removable > 0 ? (
+                      <button
+                        type="button"
+                        className="block text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                        onClick={() => update(visit.key, { durationMinutes: visit.durationMinutes - removable })}
+                      >
+                        Quitar {formatDurationShort(removable)} de la visita {index + 1}
                       </button>
                     ) : null}
                     {visitError ? <p id={errorId} className="text-destructive" role="alert">{visitError}</p> : null}

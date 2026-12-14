@@ -7,6 +7,8 @@ import { AppointmentForm } from '@/features/appointments/components/appointment-
 import { ApiError } from '@/shared/api/http-client'
 import { AppAlertProvider } from '@/shared/ui/app-alert-provider'
 import type { Vehicle } from '@/features/vehicles/model/types'
+import type { Appointment } from '@/features/appointments/model/types'
+import type { WorkSlot } from '@/features/planning/model/types'
 
 // Sin peticiones: agenda, recursos, plantillas y estimaciones.
 const blocking: Array<{ key: string; conflict: { message: string } }> = []
@@ -185,5 +187,163 @@ describe('AppointmentForm (piloto T-0058)', () => {
     await submit()
     await user.click(await screen.findByRole('button', { name: 'Continuar' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Error interno')
+  })
+})
+
+// T-0070: al editar, la visita sigue a los servicios con un cambio puntual (no un derivado).
+function slot(id: string, durationMinutes: number, overrides: Partial<WorkSlot> = {}): WorkSlot {
+  const startAt = new Date('2026-12-15T08:00:00').toISOString()
+  return {
+    id,
+    label: 'Revisión',
+    startAt,
+    endAt: new Date(new Date(startAt).getTime() + durationMinutes * 60_000).toISOString(),
+    scheduledDate: null,
+    durationMinutes,
+    status: 'PLANNED',
+    requiresBay: false,
+    notes: null,
+    mechanic: null,
+    bay: null,
+    ...overrides,
+  } as WorkSlot
+}
+
+function appointment(jobMinutes: number[], slots: WorkSlot[]): Appointment {
+  return {
+    id: 'a1',
+    title: 'Revisión',
+    notes: null,
+    startAt: slots[0]?.startAt ?? '',
+    endAt: slots[0]?.endAt ?? '',
+    customerId: null,
+    vehicleId: 'v1',
+    customerContactName: 'Ana',
+    status: 'SCHEDULED',
+    jobs: jobMinutes.map((durationMinutes, index) => ({
+      id: `j${index + 1}`,
+      name: `Trabajo ${index + 1}`,
+      description: null,
+      durationMinutes,
+      position: index,
+    })),
+    slots,
+  } as unknown as Appointment
+}
+
+function editSetup(initialAppointment: Appointment) {
+  const utils = setup({ mode: 'edit', initialAppointment })
+  const field = (kind: 'Horas' | 'Minutos', label: string) => screen.getByLabelText(`${kind} · ${label}`) as HTMLInputElement
+  const minutesOf = (label: string) => Number(field('Horas', label).value || 0) * 60 + Number(field('Minutos', label).value || 0)
+  return {
+    ...utils,
+    visitMinutes: (n: number) => minutesOf(`Duración de la visita ${n}`),
+    async addService(name: string) {
+      await utils.user.click(screen.getByRole('button', { name: /Añadir servicio/ }))
+      const inputs = screen.getAllByLabelText(/^Servicio \d+$/)
+      await utils.user.type(inputs[inputs.length - 1], name)
+    },
+    async setHours(label: string, hours: string) {
+      await utils.user.clear(field('Horas', label))
+      if (hours) await utils.user.type(field('Horas', label), hours)
+    },
+    async setMinutes(label: string, minutes: string) {
+      await utils.user.clear(field('Minutos', label))
+      if (minutes) await utils.user.type(field('Minutos', label), minutes)
+    },
+    save: () => utils.user.click(screen.getByRole('button', { name: 'Guardar cambios' })),
+  }
+}
+
+describe('AppointmentForm al editar: la visita sigue a los servicios (T-0070)', () => {
+  it('añadir un servicio de 1 h lleva la visita a 1 h 30, y se guarda con su id', async () => {
+    const { addService, visitMinutes, save, onSubmit } = editSetup(appointment([30], [slot('s1', 30)]))
+    expect(visitMinutes(1)).toBe(30)
+    await addService('Frenos')
+    expect(visitMinutes(1)).toBe(90)
+    expect(screen.getByText(/Servicios 1 h 30 · Visitas 1 h 30/)).toBeInTheDocument()
+    expect(screen.queryByText(/faltan/)).not.toBeInTheDocument()
+
+    await save()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect((onSubmit.mock.calls[0][0] as { slots: unknown[] }).slots[0]).toMatchObject({ id: 's1', durationMinutes: 90 })
+  })
+
+  it('cambiar el servicio a 2 h lleva la visita a 2 h 30; quitarlo la devuelve a 30 min', async () => {
+    const { user, addService, setHours, visitMinutes } = editSetup(appointment([30], [slot('s1', 30)]))
+    await addService('Frenos')
+    await setHours('Duración del servicio 2', '2')
+    expect(visitMinutes(1)).toBe(150)
+    await user.click(screen.getByRole('button', { name: 'Eliminar servicio 2' }))
+    expect(visitMinutes(1)).toBe(30)
+  })
+
+  it('borrar el tiempo de un servicio y volver a escribirlo no arrastra el mínimo de 5 min', async () => {
+    const { setMinutes, visitMinutes } = editSetup(appointment([30], [slot('s1', 30)]))
+    await setMinutes('Duración del servicio 1', '')
+    expect(visitMinutes(1)).toBe(5)
+    await setMinutes('Duración del servicio 1', '45')
+    expect(visitMinutes(1)).toBe(45)
+  })
+
+  it('con la duración de la visita cambiada a mano no la toca y ofrece «Añadir X a la visita 1»', async () => {
+    const { user, addService, setMinutes, visitMinutes } = editSetup(appointment([30], [slot('s1', 30)]))
+    await setMinutes('Duración de la visita 1', '40')
+    await addService('Frenos')
+    expect(visitMinutes(1)).toBe(40)
+    expect(screen.getByText(/faltan 50 min/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Añadir 50 min a la visita 1' }))
+    expect(visitMinutes(1)).toBe(90)
+    expect(screen.queryByText(/faltan/)).not.toBeInTheDocument()
+  })
+
+  it('«Ajustar a los servicios» también sale al editar y la visita vuelve a seguir a los servicios', async () => {
+    const { user, addService, setMinutes, visitMinutes } = editSetup(appointment([30], [slot('s1', 30)]))
+    await setMinutes('Duración de la visita 1', '40')
+    await user.click(screen.getByRole('button', { name: /Ajustar a los servicios \(30 min\)/ }))
+    expect(visitMinutes(1)).toBe(30)
+    await addService('Frenos')
+    expect(visitMinutes(1)).toBe(90)
+  })
+
+  it('una visita empezada no cambia y no se ofrece añadirle tiempo', async () => {
+    const { addService, visitMinutes } = editSetup(appointment([30], [slot('s1', 30, { status: 'IN_PROGRESS' })]))
+    await addService('Frenos')
+    expect(visitMinutes(1)).toBe(30)
+    expect(screen.getByText(/faltan 1 h/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Añadir 1 h a la visita/ })).not.toBeInTheDocument()
+  })
+
+  it('con dos visitas editables no reparte solo: el botón añade lo que falta a la primera', async () => {
+    const later = new Date('2026-12-16T08:00:00').toISOString()
+    const { user, addService, visitMinutes } = editSetup(appointment([60], [slot('s1', 30), slot('s2', 30, { startAt: later })]))
+    await addService('Frenos')
+    expect(visitMinutes(1)).toBe(30)
+    expect(visitMinutes(2)).toBe(30)
+    await user.click(screen.getByRole('button', { name: 'Añadir 1 h a la visita 1' }))
+    expect(visitMinutes(1)).toBe(90)
+    expect(visitMinutes(2)).toBe(30)
+  })
+
+  it('si sobra tiempo lo avisa y deja quitarlo de la visita que se elija', async () => {
+    const later = new Date('2026-12-16T08:00:00').toISOString()
+    const { user, visitMinutes } = editSetup(appointment([60], [slot('s1', 60), slot('s2', 30, { startAt: later })]))
+    expect(screen.getByText(/sobran 30 min/)).toBeInTheDocument()
+    // La segunda no puede bajar de 5 min: solo se le pueden quitar 25.
+    expect(screen.getByRole('button', { name: 'Quitar 25 min de la visita 2' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Quitar 30 min de la visita 1' }))
+    expect(visitMinutes(1)).toBe(30)
+    expect(visitMinutes(2)).toBe(30)
+    expect(screen.queryByText(/sobran/)).not.toBeInTheDocument()
+  })
+
+  it('abrir y guardar sin tocar nada no cambia la visita, aunque no cuadre con los servicios', async () => {
+    const { save, onSubmit, visitMinutes } = editSetup(appointment([60], [slot('s1', 30)]))
+    expect(visitMinutes(1)).toBe(30)
+    expect(screen.getByText(/faltan 30 min/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Añadir 30 min a la visita 1' })).toBeInTheDocument()
+    await save()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect((onSubmit.mock.calls[0][0] as { slots: unknown[] }).slots[0]).toMatchObject({ id: 's1', durationMinutes: 30 })
   })
 })

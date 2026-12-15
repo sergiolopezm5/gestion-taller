@@ -27,7 +27,7 @@ Tras probar la tarjeta de T-0073, hacerla más rápida y visual: «Fluidos y cap
 
 | Orden | Tarea | Qué entrega | Depende de | Estado |
 |---|---|---|---|---|
-| 1 | T-0081 · Fluidos: contrato de proveedores y productos | Productos con id, rol (recomendado o alternativa) e imagen de origen; proveedores configurados en `GET`; categoría de IADA | — | en-curso |
+| 1 | T-0081 · Fluidos: contrato de proveedores y productos | Productos con id, rol (recomendado o alternativa) e imagen de origen; proveedores configurados en `GET`; categoría de IADA | — | hecho |
 | 2 | T-0082 · Fluidos: estructura de la UI y acceso rápido | Sección propia en el sidebar, sin buscador, tipos colapsables, recomendado y alternativas, drawer desde el panel principal | T-0073 | preparado |
 | 3 | T-0083 · Fluidos: proveedores con logos y categoría de IADA | Selector de proveedor con logos, restantes al final, selector Turismos / Comerciales | T-0081, T-0082 | borrador |
 | 4 | T-0084 · Fluidos: imágenes de botes (backend) | Tabla global, descarga segura, endpoint autenticado | T-0081 | borrador |

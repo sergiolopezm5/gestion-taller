@@ -98,10 +98,17 @@ describe('parseIadaRecommendation', () => {
       filterCapacityL: 0.5,
     });
     expect(motor.notes).toContain('Código: AEH, AKL');
+    // El slug sale del enlace a la página del producto; la imagen, en T-0084.
     expect(motor.products[0]).toEqual({
       name: 'ALTIOR 5W30 FULLY SYNTHETIC',
       note: 'todo clima',
+      productId: 'altior-5w30-fully-snthetic',
+      role: 'RECOMMENDED',
     });
+    expect(motor.products.slice(1).every((p) => p.role === 'ALTERNATIVE')).toBe(
+      true,
+    );
+    expect(motor.products.every((p) => p.imageUrl === undefined)).toBe(true);
     const cold = motor.products.find(
       (p) => p.name === 'MULTIGRADO 15W40 TDI-GTI',
     );
@@ -186,6 +193,35 @@ describe('parseIadaRecommendation', () => {
     expect(motor).toMatchObject({ capacityL: 5, filterCapacityL: 0.5 });
     const coolant = list.find((c) => c.kind === 'COOLANT');
     expect(coolant?.products[0].name).toBe('AR GLYCOGEL ORGANICO 50%');
+    // `javascript:` y `href="x"` no son páginas de producto de IADA: sin id.
+    expect(
+      list.flatMap((c) => c.products).every((p) => p.productId === undefined),
+    ).toBe(true);
+  });
+
+  it('solo se guarda el slug de enlaces https://www.iada.es/product/<slug>/', () => {
+    const li = (href: string) =>
+      `<li><a href="${href}"><u>ACEITE</u></a> nota</li>`;
+    const html = (hrefs: string[]) =>
+      `<button class="accordion"><b>Motor</b></button><div class="panel"><div class="item-box"><div class="item-panel"><div class="item-literal">Producto/s</div><div class="item"><ul>${hrefs
+        .map((h, i) => li(h).replace('ACEITE', `ACEITE ${i}`))
+        .join('')}</ul></div></div></div></div>`;
+    const [motor] = parseIadaRecommendation(
+      html([
+        'https://www.iada.es/product/techplus-0w30-fully-synthetic/',
+        'https://www.iada.es.evil.com/product/x/',
+        'http://www.iada.es/product/x/',
+        'https://www.iada.es/product/X_Y/',
+        'https://www.iada.es/product/x/../../admin/',
+      ]),
+    );
+    expect(motor.products.map((p) => p.productId)).toEqual([
+      'techplus-0w30-fully-synthetic',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 
   it('páginas que no son una recomendación (login, error, doc completo) son BAD_RESPONSE', () => {

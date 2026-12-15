@@ -1,4 +1,12 @@
-import { FluidComponent } from './fluid-profile.types';
+import {
+  FluidComponent,
+  FluidKind,
+  FluidProduct,
+  RawFluidComponent,
+  RawFluidProduct,
+} from './fluid-profile.types';
+import { isRecord } from './guards';
+import { safeImageUrl, safeProductId } from './product';
 
 export const MAX_TEXT_LENGTH = 200;
 export const MAX_COMPONENTS = 30;
@@ -88,20 +96,30 @@ function uniqueLimited(values: string[], limit: number): string[] {
 }
 
 /**
- * Última pasada común a los dos proveedores: limpia todos los textos, aplica los topes,
- * y descarta los componentes sin capacidad, sin productos y sin notas.
+ * Última pasada común a los proveedores (y a lo guardado al leerlo): limpia todos los textos,
+ * valida id e imagen de cada producto, aplica los topes y descarta los componentes sin capacidad,
+ * sin productos y sin notas. El rol sale de la posición: el primer producto es el único
+ * `RECOMMENDED` y el resto son `ALTERNATIVE`, en el orden de la fuente (D-453).
  */
 export function finalizeComponents(
-  components: FluidComponent[],
+  components: RawFluidComponent[],
 ): FluidComponent[] {
   const out: FluidComponent[] = [];
   for (const raw of components) {
-    const products: FluidComponent['products'] = [];
+    const products: FluidProduct[] = [];
     for (const product of raw.products) {
       const name = cleanText(product.name);
       if (!name || products.some((p) => p.name === name)) continue;
       const note = cleanText(product.note);
-      products.push(note ? { name, note } : { name });
+      const productId = safeProductId(product.productId);
+      const imageUrl = safeImageUrl(product.imageUrl);
+      products.push({
+        name,
+        ...(note ? { note } : {}),
+        ...(productId ? { productId } : {}),
+        role: products.length === 0 ? 'RECOMMENDED' : 'ALTERNATIVE',
+        ...(imageUrl ? { imageUrl } : {}),
+      });
       if (products.length >= MAX_PRODUCTS) break;
     }
     const notes = uniqueLimited(
@@ -130,4 +148,81 @@ export function finalizeComponents(
     if (out.length >= MAX_COMPONENTS) break;
   }
   return out;
+}
+
+const FLUID_KINDS: readonly FluidKind[] = [
+  'ENGINE_OIL',
+  'MANUAL_GEARBOX',
+  'AUTO_GEARBOX',
+  'COOLANT',
+  'BRAKE',
+  'POWER_STEERING',
+  'AC',
+  'GREASE',
+  'OTHER',
+];
+
+/** Nota con la que Castrol marcaba el recomendado antes de `role` (perfiles `v: 1`). */
+const LEGACY_RECOMMENDED_NOTE = 'Recomendado';
+
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : undefined;
+}
+
+function storedProduct(value: unknown): RawFluidProduct | null {
+  if (!isRecord(value)) return null;
+  const productId = safeProductId(value.productId);
+  const imageUrl = safeImageUrl(value.imageUrl);
+  return {
+    name: typeof value.name === 'string' ? value.name : '',
+    ...(typeof value.note === 'string' ? { note: value.note } : {}),
+    ...(productId ? { productId } : {}),
+    ...(imageUrl ? { imageUrl } : {}),
+  };
+}
+
+function storedComponent(
+  value: unknown,
+  legacy: boolean,
+): RawFluidComponent | null {
+  if (!isRecord(value)) return null;
+  const kind = FLUID_KINDS.find((k) => k === value.kind) ?? 'OTHER';
+  const products = (Array.isArray(value.products) ? value.products : [])
+    .map(storedProduct)
+    .filter((p): p is RawFluidProduct => p !== null);
+  if (legacy && products[0]?.note === LEGACY_RECOMMENDED_NOTE)
+    delete products[0].note;
+  const capacityL = finiteNumber(value.capacityL);
+  const filterCapacityL = finiteNumber(value.filterCapacityL);
+  return {
+    kind,
+    label: typeof value.label === 'string' ? value.label : '',
+    capacityText:
+      typeof value.capacityText === 'string' ? value.capacityText : '',
+    ...(capacityL !== undefined ? { capacityL } : {}),
+    ...(filterCapacityL !== undefined ? { filterCapacityL } : {}),
+    notes: (Array.isArray(value.notes) ? value.notes : []).filter(
+      (n): n is string => typeof n === 'string',
+    ),
+    ...(typeof value.interval === 'string' ? { interval: value.interval } : {}),
+    products,
+  };
+}
+
+/**
+ * Componentes de un `VehicleFluidProfile.data` guardado, de cualquier versión. Se recomponen con
+ * tolerancia (un `data` raro da `[]` o descarta lo que no encaja, nunca lanza) y pasan por
+ * `finalizeComponents`: los perfiles `v: 1` reciben así el rol (el primero, recomendado) sin
+ * migrar datos, y pierden la nota «Recomendado» de Castrol, que ya expresa el rol (D-453).
+ */
+export function readStoredComponents(data: unknown): FluidComponent[] {
+  if (!isRecord(data) || !Array.isArray(data.components)) return [];
+  const legacy = data.v !== 2;
+  const components = data.components
+    .slice(0, MAX_COMPONENTS * 2)
+    .map((c) => storedComponent(c, legacy))
+    .filter((c): c is RawFluidComponent => c !== null);
+  return finalizeComponents(components);
 }

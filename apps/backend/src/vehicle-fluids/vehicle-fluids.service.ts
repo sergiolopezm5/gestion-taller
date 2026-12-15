@@ -8,8 +8,10 @@ import { FluidProfileStore } from './fluid-profile.store';
 import { FluidsLimiterService } from './fluids-limiter.service';
 import { IadaService } from './iada.service';
 import {
+  FLUID_SOURCES,
   FLUIDS_PROVIDERS,
   FluidComponent,
+  FluidProviderStatus,
   FluidSourceName,
   FluidsProvider,
   FluidsSourceError,
@@ -47,17 +49,38 @@ export class VehicleFluidsService {
     private readonly iada: IadaService,
   ) {}
 
-  /** Perfiles guardados de la matrícula; se sirven aunque los interruptores estén apagados. */
+  /**
+   * Perfiles guardados de la matrícula; se sirven aunque los interruptores estén apagados. Con
+   * `providers`, el front ofrece solo las fuentes que tienen sus variables `FLUIDS_*`.
+   */
   async list(
     tenantId: string,
     rawPlate: string,
-  ): Promise<{ enabled: boolean; profiles: SavedFluidProfile[] }> {
+  ): Promise<{
+    enabled: boolean;
+    profiles: SavedFluidProfile[];
+    providers: FluidProviderStatus[];
+  }> {
     const plate = requireFluidPlate(rawPlate);
     const [enabled, profiles] = await Promise.all([
       this.store.isEnabled(tenantId),
       this.store.listByPlate(tenantId, plate),
     ]);
-    return { enabled, profiles };
+    return { enabled, profiles, providers: this.providerStatus() };
+  }
+
+  /** Orden fijo: Castrol, TotalEnergies e IADA. Solo mira el entorno, sin red. */
+  providerStatus(): FluidProviderStatus[] {
+    const bySource = FLUID_SOURCES.map((source) => ({
+      source,
+      configured: !!this.providers
+        .find((p) => p.source === source)
+        ?.isConfigured(),
+    }));
+    return [
+      ...bySource,
+      { source: 'IADA', configured: this.iada.isConfigured() },
+    ];
   }
 
   async lookup(

@@ -15,10 +15,23 @@ export type FluidKind =
   | 'GREASE'
   | 'OTHER';
 
+/** El primer producto de cada componente es el recomendado; el resto, alternativas (D-453). */
+export type FluidProductRole = 'RECOMMENDED' | 'ALTERNATIVE';
+
 export interface FluidProduct {
   name: string;
   note?: string;
+  /** Id del producto en su fuente: Castrol `id`, TotalEnergies `uid`, IADA el slug de su página. */
+  productId?: string;
+  role: FluidProductRole;
+  /** URL https de la imagen que da la fuente (solo texto validado; nunca se descarga aquí). */
+  imageUrl?: string;
 }
+
+/** Producto tal como lo entrega un proveedor, antes de `finalizeComponents` (que pone el rol). */
+export type RawFluidProduct = Omit<FluidProduct, 'role'> & {
+  role?: FluidProductRole;
+};
 
 export interface FluidComponent {
   kind: FluidKind;
@@ -32,6 +45,11 @@ export interface FluidComponent {
   interval?: string;
   products: FluidProduct[];
 }
+
+/** Componente tal como lo entrega un proveedor, antes de `finalizeComponents`. */
+export type RawFluidComponent = Omit<FluidComponent, 'products'> & {
+  products: RawFluidProduct[];
+};
 
 export interface FluidVariant {
   sourceVehicleId: string;
@@ -53,10 +71,19 @@ export interface SavedFluidProfile {
   components: FluidComponent[];
 }
 
-/** Forma guardada en `VehicleFluidProfile.data`. */
+/**
+ * Forma guardada en `VehicleFluidProfile.data`. `v: 1` (antes de T-0081) no tiene rol, id ni
+ * imagen en los productos: se sigue leyendo y se normaliza al leer, sin migración (D-453).
+ */
 export interface FluidProfileData {
-  v: 1;
+  v: 2;
   components: FluidComponent[];
+}
+
+/** Fuentes que el front puede ofrecer; `configured` = tiene sus variables `FLUIDS_*`. */
+export interface FluidProviderStatus {
+  source: FluidProfileSource;
+  configured: boolean;
 }
 
 export type FluidsSourceErrorKind =
@@ -112,6 +139,16 @@ export const FLUIDS_LIMITS = {
   MAX_VARIANTS: 20,
 } as const;
 
+/**
+ * Categorías del buscador de IADA (`params[CategoryID]`). Comprobado el 2026-12-15 con
+ * `order=get_categories`: 1 «Automóviles», 2 «Vehículos comerciales ligeros (< 7,5t)» (furgonetas,
+ * p. ej. Renault Master y Kangoo), 3 camiones (fuera de alcance). Los ids de marca, modelo y tipo
+ * son distintos en cada categoría (D-451, D-454).
+ */
+export const IADA_CATEGORY_IDS = { CARS: '1', LCV: '2' } as const;
+export type IadaCategory = keyof typeof IADA_CATEGORY_IDS;
+export const IADA_CATEGORIES = Object.keys(IADA_CATEGORY_IDS) as IadaCategory[];
+
 /** Opción de un selector de IADA (marca, modelo o tipo), ya como texto plano. */
 export interface IadaOption {
   id: string;
@@ -126,6 +163,7 @@ export interface IadaOption {
 /** Tipo de IADA que puede ser el vehículo; el mecánico elige uno si no es único. */
 export interface IadaCandidate {
   typeId: string;
+  category: IadaCategory;
   label: string;
   make: string;
   model: string;
@@ -136,6 +174,7 @@ export interface IadaCandidate {
 
 /** Marca y modelos de IADA que se sugieren cuando el cruce no es automático. */
 export interface IadaPreselect {
+  category: IadaCategory;
   makeId: string;
   make: string;
   models: Array<{

@@ -8,7 +8,12 @@ import {
   registerDecorator,
   ValidationOptions,
 } from 'class-validator';
-import { FLUID_SOURCES, FluidSourceName } from '../lib/fluid-profile.types';
+import {
+  FLUID_SOURCES,
+  FluidSourceName,
+  IADA_CATEGORIES,
+  IadaCategory,
+} from '../lib/fluid-profile.types';
 import { isSpanishPlate, normalizeFluidPlate } from '../lib/plate';
 
 /** Matrícula española una vez normalizada (se acepta con espacios o guiones). */
@@ -68,6 +73,13 @@ export class SelectFluidsDto {
 
 const IADA_ID = /^[A-Za-z0-9]{1,32}$/;
 const IADA_ID_MESSAGE = 'Identificador no válido';
+
+/** Turismos (`CARS`, por defecto) o comerciales ligeros < 7,5 t (`LCV`), D-451. */
+export class IadaMakesQueryDto {
+  @IsOptional()
+  @IsIn(IADA_CATEGORIES)
+  category?: IadaCategory;
+}
 
 export class IadaModelsQueryDto {
   @trim()

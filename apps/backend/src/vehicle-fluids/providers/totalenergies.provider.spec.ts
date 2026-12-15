@@ -166,6 +166,15 @@ describe('TotalEnergiesFluidsProvider', () => {
         'ELF EVOLUTION FULL-TECH LLX 5W-30',
         'ELF SPORTI 9 LONG LIFE 5W-30',
       ]);
+      // `uid` como id, `packshot` como imagen y el orden de la fuente decide el rol (T-0081).
+      expect(llx.products.map((p) => [p.productId, p.role])).toEqual([
+        ['5282dfa97a068e4f54cc6020f8db8686', 'RECOMMENDED'],
+        ['ec856d3c0325ab5d32618a91242d61fa', 'ALTERNATIVE'],
+        ['1119ddddef3e4010599d361b286e2747', 'ALTERNATIVE'],
+      ]);
+      expect(llx.products[0].imageUrl).toBe(
+        'https://total-cdn-lmdb.afineo.io/PREVIEWS/visuels/HIGH/8000/8374_bjVzZmlCU29nc0o1ZmJSUm9vMWNLbEhUdENKK25QZXpKV0pYUVB4UGs4Yz0=.jpg?1701954508',
+      );
       expect(llx.interval).toBeUndefined();
       expect(fixedInterval.notes).toContain('Todas las temperaturas');
       expect(fixedInterval.interval).toBe('15.000 Km / 12 Meses');

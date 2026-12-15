@@ -3,6 +3,9 @@ import { fetchText, fluidsUserAgent, readBaseUrl } from '../lib/fetch-json';
 import {
   FluidComponent,
   FluidsSourceError,
+  IADA_CATEGORIES,
+  IADA_CATEGORY_IDS,
+  IadaCategory,
   IadaOption,
 } from '../lib/fluid-profile.types';
 import {
@@ -12,7 +15,7 @@ import {
 } from '../lib/iada-html';
 
 /**
- * Buscador de IADA (turismos). No busca por matrícula, así que no entra en `FLUIDS_PROVIDERS`:
+ * Buscador de IADA (turismos y comerciales ligeros, D-451). No busca por matrícula, así que no entra en `FLUIDS_PROVIDERS`:
  * se llega a él por marca -> modelo -> tipo. Responde fragmentos HTML que se reducen a texto.
  * Solo se envían ids que ya salieron de sus propias listas (formato comprobado aquí también).
  */
@@ -48,11 +51,14 @@ export class IadaFluidsProvider {
     return id;
   }
 
-  async listMakes(): Promise<IadaOption[]> {
+  /** La categoría solo se elige aquí: modelos y tipos cuelgan del id de su marca o modelo. */
+  async listMakes(category: IadaCategory): Promise<IadaOption[]> {
+    if (!IADA_CATEGORIES.includes(category))
+      throw new FluidsSourceError('BAD_RESPONSE');
     const html = await this.post({
       action: 'GetMakeList',
       endpoint: 'Makes',
-      'params[CategoryID]': '1',
+      'params[CategoryID]': IADA_CATEGORY_IDS[category],
     });
     return parseIadaOptions(html, true);
   }

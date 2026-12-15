@@ -18,7 +18,7 @@
 
 0-v061. Fallos de v0.6.1 (preparados el 2026-12-14, cada uno en conversación nueva desde `dev`), por orden:
   - T-0075 **hecha** (D-435, D-436): tras desplegar, comprobar `.env.prod` (H3) y el iPhone. T-0076 **hecha** (fichajes con vehículo temporal). T-0077 **hecha** (D-446; prueba en Docker local aprobada por el usuario). T-0078 **hecha** (D-428 y D-447: citas sin «Añadir descripción»; placeholder de fecha y hora en iOS). Fallos v0.6.1 completos.
-0c1. E-10 (fluidos, mejoras de uso, F5) preparada: T-0081 y T-0082 listas y en paralelo (`/ejecutar T-0081`, opus/high/plan; `/ejecutar T-0082`, sonnet/high/plan); T-0083 a T-0085 en borrador. T-0074 pasa al final de E-10.
+0c1. E-10 (fluidos, mejoras de uso, F5), T-0081 **hecha** (D-453, D-454; en `dev`). Siguiente: T-0082 (`/ejecutar T-0082`, sonnet/high/plan; puede estar en curso en otra conversación). Con T-0081 hecha, afinar T-0083 y T-0084 con `/nuevo-prompt` (ya tienen el contrato real). T-0074 al final de E-10.
 0c0. E-08 (fluidos, F5): **T-0074 al final de E-10** (revisión de seguridad de la épica; revisar el 403 de TotalEnergies), en conversación nueva. Acceso oficial a los datos: pedirlo al distribuidor u Olyslager (D-413)
 00. Usuario: merge de v0.6.0, tag `v0.6.0` y despliegue (con backup). Antes, `JWT_EXPIRES_IN` de `.env.prod` en 15m o sin esa línea (`deployment-vps.md`, Sesión). Cada dispositivo vuelve a entrar una vez T-0070 **hecha** (`fix/T-0070-visita-sigue-servicios-al-editar`): commit y merge del usuario; prueba en iPhone del detalle de cita.
 0. Siguiente: E-05 restante para v0.7.0, empezando por la fuga de la TV (SEC-52, T-0065); después SEC-53 (T-0066). Tareas por crear con `/nuevo-prompt`
@@ -57,5 +57,4 @@
 | CI | solo `release.yml` (T-0007, manual, runner self-hosted): sin probar contra GitHub real; no hay CI por push ni PR |
 | Deuda UI | 257 colores de paleta en features (T-0073; 298 en T-0055; 326 en T-0053), 31 tablas nativas, 7 ficheros >600 líneas (`architecture/design-system.md`) |
 ## Últimas entregas
-- 2026-12-15 (frontend, F-APPT) · T-0078 · Citas: sin «Añadir descripción» en los servicios (las existentes se ven); fecha y hora vacías con placeholder en iOS. D-447. Log en `work/F4-lanzamiento/T-0078-cita-sin-descripcion-y-fecha-ios/log.md`
-- 2026-12-15 (frontend, F-APPT) · T-0077 · Selectores: lo escrito se conserva al cancelar el alta; «Recibir» crea cliente y vehículo con las altas rápidas. D-446. Log en `work/F4-lanzamiento/T-0077-selectores-texto-y-crear-en-recepcion/log.md`
+- 2026-12-15 (backend, E-10) · T-0081 · Fluidos: cada producto con id, rol (recomendado o alternativa) e imagen de origen; IADA con categoría CARS y LCV. D-453, D-454. Log en `work/F5-features/E-10-fluidos-mejoras/T-0081-fluidos-contrato-proveedores-productos/log.md`

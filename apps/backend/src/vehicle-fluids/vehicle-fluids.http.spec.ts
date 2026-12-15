@@ -218,7 +218,16 @@ describe('/vehicle-fluids (HTTP, controlador y guards reales)', () => {
       .get('/vehicle-fluids?plate=5502NCV')
       .set(as('tenant-a'))
       .expect(200);
-    expect(list.body).toEqual({ enabled: false, profiles: [] });
+    // Sin datos del cliente: solo qué fuentes tienen variables (aquí, el Castrol falso).
+    expect(list.body).toEqual({
+      enabled: false,
+      profiles: [],
+      providers: [
+        { source: 'CASTROL', configured: true },
+        { source: 'TOTALENERGIES', configured: false },
+        { source: 'IADA', configured: false },
+      ],
+    });
   });
 
   it('fuente caída: 201 con UNAVAILABLE, nunca 500', async () => {
@@ -395,6 +404,38 @@ describe('/vehicle-fluids/iada (HTTP, controlador y guards reales)', () => {
       400,
     );
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('categoría: sin parámetro CategoryID 1, con LCV CategoryID 2; un valor no válido es 400 sin red', async () => {
+    const category = () =>
+      fetchSpy.mock.calls.map(([, init]) =>
+        new URLSearchParams(String((init as RequestInit).body)).get(
+          'params[CategoryID]',
+        ),
+      );
+    for (const bad of ['TRUCKS', '1', 'cars', 'LCV,CARS'])
+      await http()
+        .get('/vehicle-fluids/iada/makes')
+        .query({ category: bad })
+        .set(as('tenant-a'))
+        .expect(400);
+    await http()
+      .get('/vehicle-fluids/iada/makes?category=LCV&category=CARS')
+      .set(as('tenant-a'))
+      .expect(400);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    await makes('tenant-a').expect(200);
+    await http()
+      .get('/vehicle-fluids/iada/makes')
+      .query({ category: 'LCV' })
+      .set(as('tenant-a'))
+      .expect(200);
+    await http()
+      .get('/vehicle-fluids/iada/makes')
+      .query({ category: 'CARS' })
+      .set(as('tenant-a'))
+      .expect(200); // ya en caché
+    expect(category()).toEqual(['1', '2']);
   });
 
   it('forma de las respuestas: listas con id, label y años; sin el campo interno name', async () => {

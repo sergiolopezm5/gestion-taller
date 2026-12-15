@@ -205,3 +205,11 @@ describe('CreateWorkOrderForm · crear vehículo y cancelar conserva la matrícu
     expect(await screen.findByRole('button', { name: /Temporal · 1234ABC/ })).toBeInTheDocument()
   })
 })
+
+describe('CreateWorkOrderForm: descripción del servicio (T-0078)', () => {
+  it('sigue ofreciendo «Añadir descripción» en cada servicio', async () => {
+    const { addJob } = setup()
+    await addJob()
+    expect(screen.getByRole('button', { name: /Añadir descripción/ })).toBeInTheDocument()
+  })
+})

@@ -331,6 +331,7 @@ export function AppointmentForm({
             rows={jobs}
             onRowsChange={setJobs}
             showValidationErrors={false}
+            allowAddDescription={false}
             errors={jobErrors}
             onRowBlur={(index) => void form.trigger(`jobs.${index}.name`)}
             estimation={{

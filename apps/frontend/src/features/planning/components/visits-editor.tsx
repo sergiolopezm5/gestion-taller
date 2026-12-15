@@ -21,6 +21,7 @@ import {
 } from '@/features/planning/lib/visits'
 import type { PlacementConflict } from '@/features/planning/model/types'
 import { CharCount } from '@/shared/ui/char-count'
+import { DateInput } from '@/shared/ui/date-input'
 import { DurationInput } from '@/shared/ui/duration-input'
 import { TimeInput } from '@/shared/ui/time-input'
 import { formatDurationShort } from '@/shared/lib/date-time'
@@ -281,9 +282,8 @@ export function VisitsEditor({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 sm:pl-8">
-                    <Input
+                    <DateInput
                       id={`${id}-date`}
-                      type="date"
                       value={visit.date}
                       disabled={locked}
                       aria-label={`Día de la visita ${index + 1}`}
@@ -291,7 +291,8 @@ export function VisitsEditor({
                       aria-describedby={dateInvalid ? errorId : undefined}
                       onChange={(event) => update(visit.key, { date: event.target.value })}
                       onBlur={() => onRowBlur?.(index)}
-                      className="h-9 w-[9.75rem] lg:h-9"
+                      className="w-[9.75rem]"
+                      inputClassName="h-9 lg:h-9"
                     />
                     <TimeInput
                       id={`${id}-time`}
@@ -301,7 +302,8 @@ export function VisitsEditor({
                       label={`Hora de la visita ${index + 1}`}
                       // Sin hora = visita de solo día: sin elevador asignado (D-362).
                       onChange={(time) => update(visit.key, time ? { time } : clearVisitTime())}
-                      inputClassName="h-9 w-[6.75rem] lg:h-9"
+                      fieldClassName="w-[6.75rem] flex-none"
+                      inputClassName="h-9 lg:h-9"
                     />
                     <DurationInput
                       variant="inline"

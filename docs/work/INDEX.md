@@ -26,7 +26,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 |---|---|---|---|---|---|---|---|---|
 | T-0080 | 2026-12-14 | F4 | E-09 | feature | P1 | Borrador autoguardado de «Nueva OT» y «Recibir vehículo» (con firma) y guardia al actualizar la app | hecho | `F4-lanzamiento/E-09-no-perder-datos-ot/T-0080-borrador-ot-y-recepcion/` |
 | T-0079 | 2026-12-14 | F4 | E-09 | bug | P1 | Formularios de OT estables al girar, sin reinicios y con errores visibles | hecho | `F4-lanzamiento/E-09-no-perder-datos-ot/T-0079-formularios-ot-estables/` |
-| T-0078 | 2026-12-14 | F4 | — | ui | P3 | Citas: ocultar «Añadir descripción» del servicio y placeholder de fecha y hora en iPhone | en-curso | `F4-lanzamiento/T-0078-cita-sin-descripcion-y-fecha-ios/` |
+| T-0078 | 2026-12-14 | F4 | — | ui | P3 | Citas: ocultar «Añadir descripción» del servicio y placeholder de fecha y hora en iPhone | hecho | `F4-lanzamiento/T-0078-cita-sin-descripcion-y-fecha-ios/` |
 | T-0077 | 2026-12-14 | F4 | — | bug | P2 | Selectores: conservar lo escrito al cancelar el alta y permitir crear cliente y vehículo al recibir una cita | hecho | `F4-lanzamiento/T-0077-selectores-texto-y-crear-en-recepcion/` |
 | T-0076 | 2026-12-14 | F4 | — | bug | P2 | Fichajes: mostrar la matrícula y el vehículo temporal de la OT | hecho | `F4-lanzamiento/T-0076-fichajes-matricula-temporal/` |
 | T-0075 | 2026-12-14 | F4 | — | bug | P1 | Sesión sin «Recordarme» de 7 días y cierre a los 15 min en la PWA de iOS | hecho | `F4-lanzamiento/T-0075-sesion-sin-recordarme-7-dias/` |

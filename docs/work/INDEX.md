@@ -8,6 +8,7 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
+| E-10 | 2026-12-15 | F5 | Fluidos, mejoras de uso (sección propia, proveedor elegido con logos, alternativas, IADA comerciales e imágenes de botes) | T-0081 a T-0085 | en-curso | `F5-features/E-10-fluidos-mejoras/` |
 | E-09 | 2026-12-14 | F4 | No perder los datos al crear o recibir una OT (giro del móvil, reinicios, errores invisibles, borrador autoguardado, guardia al actualizar) | T-0079 a T-0080 | hecho | `F4-lanzamiento/E-09-no-perder-datos-ot/` |
 | E-08 | 2026-12-14 | F5 | Fluidos y capacidades por matrícula (Castrol, TotalEnergies/ELF, IADA) en la OT y la ficha del vehículo | T-0071 a T-0074 | en-curso | `F5-features/E-08-fluidos-por-matricula/` |
 | E-07 | 2026-12-12 | F4 | Errores vistos en producción (sesión caducada, citas sin hora y límites, base de formularios RHF + zod, asistente, ICS, sesión larga) | T-0056 a T-0064 | hecho | `F4-lanzamiento/E-07-errores-produccion/` |
@@ -24,6 +25,11 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0085 | 2026-12-15 | F5 | E-10 | ui | P2 | Fluidos: imágenes de botes en la interfaz (miniatura, nombre y ampliar) | borrador | `F5-features/E-10-fluidos-mejoras/T-0085-fluidos-imagenes-botes-ui/` |
+| T-0084 | 2026-12-15 | F5 | E-10 | feature | P2 | Fluidos: imágenes de botes en el backend (global por instancia, descarga segura) | borrador | `F5-features/E-10-fluidos-mejoras/T-0084-fluidos-imagenes-botes-backend/` |
+| T-0083 | 2026-12-15 | F5 | E-10 | ui | P2 | Fluidos: proveedores con logos, restantes al final y categoría de IADA | borrador | `F5-features/E-10-fluidos-mejoras/T-0083-fluidos-ui-proveedores-iada-categoria/` |
+| T-0082 | 2026-12-15 | F5 | E-10 | ui | P2 | Fluidos: sección propia en el sidebar, tipos colapsables, alternativas y acceso rápido con drawer | preparado | `F5-features/E-10-fluidos-mejoras/T-0082-fluidos-ui-estructura-acceso-rapido/` |
+| T-0081 | 2026-12-15 | F5 | E-10 | feature | P2 | Fluidos: contrato de proveedores y productos (recomendado, alternativas, imagen de origen, categoría IADA) | hecho | `F5-features/E-10-fluidos-mejoras/T-0081-fluidos-contrato-proveedores-productos/` |
 | T-0080 | 2026-12-14 | F4 | E-09 | feature | P1 | Borrador autoguardado de «Nueva OT» y «Recibir vehículo» (con firma) y guardia al actualizar la app | hecho | `F4-lanzamiento/E-09-no-perder-datos-ot/T-0080-borrador-ot-y-recepcion/` |
 | T-0079 | 2026-12-14 | F4 | E-09 | bug | P1 | Formularios de OT estables al girar, sin reinicios y con errores visibles | hecho | `F4-lanzamiento/E-09-no-perder-datos-ot/T-0079-formularios-ot-estables/` |
 | T-0078 | 2026-12-14 | F4 | — | ui | P3 | Citas: ocultar «Añadir descripción» del servicio y placeholder de fecha y hora en iPhone | hecho | `F4-lanzamiento/T-0078-cita-sin-descripcion-y-fecha-ios/` |

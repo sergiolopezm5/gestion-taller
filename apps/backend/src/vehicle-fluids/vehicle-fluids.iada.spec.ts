@@ -56,7 +56,7 @@ const CASTROL_COMPONENTS: FluidComponent[] = [
     capacityText: '5,2 L',
     capacityL: 5.2,
     notes: [],
-    products: [{ name: 'Edge 5W-30' }],
+    products: [{ name: 'Edge 5W-30', role: 'RECOMMENDED' }],
   },
 ];
 
@@ -216,7 +216,7 @@ describe('VehicleFluidsService.select con cruce IADA', () => {
       expect(ctx.prisma.profiles[0]).toMatchObject({
         source: 'CASTROL',
         sourceVehicleId: '144886',
-        data: { v: 1, components: CASTROL_COMPONENTS },
+        data: { v: 2, components: CASTROL_COMPONENTS },
       });
     },
   );

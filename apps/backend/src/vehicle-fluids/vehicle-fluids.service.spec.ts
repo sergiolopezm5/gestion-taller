@@ -40,7 +40,7 @@ const component = (label = 'Motor'): FluidComponent => ({
   capacityText: '5,2 L',
   capacityL: 5.2,
   notes: [],
-  products: [{ name: 'Edge 5W-30' }],
+  products: [{ name: 'Edge 5W-30', role: 'RECOMMENDED' }],
 });
 
 class FakeProvider implements FluidsProvider {
@@ -254,6 +254,94 @@ describe('VehicleFluidsService (proveedores falsos)', () => {
     it('list con ambos interruptores activos -> enabled:true', async () => {
       expect((await ctx.service.list(T1, PLATE)).enabled).toBe(true);
     });
+
+    it('list lee un perfil guardado antes de T-0081 (v:1): primero recomendado, sin nota «Recomendado»', async () => {
+      ctx.prisma.profiles.push({
+        id: 'old',
+        tenantId: T1,
+        plate: PLATE,
+        source: 'CASTROL',
+        sourceVehicleId: '66212',
+        vehicleLabel: 'Audi A5',
+        fetchedAt: new Date(ctx.clock.now),
+        createdById: U1.userId,
+        data: {
+          v: 1,
+          components: [
+            {
+              kind: 'ENGINE_OIL',
+              label: 'Motor',
+              capacityText: '5,2 L',
+              notes: [],
+              products: [
+                { name: 'Castrol EDGE 5W-30 LL', note: 'Recomendado' },
+                { name: 'Castrol EDGE 0W-30 LL' },
+              ],
+            },
+          ],
+        },
+      });
+      const [profile] = (await ctx.service.list(T1, PLATE)).profiles;
+      expect(profile.components[0].products).toEqual([
+        { name: 'Castrol EDGE 5W-30 LL', role: 'RECOMMENDED' },
+        { name: 'Castrol EDGE 0W-30 LL', role: 'ALTERNATIVE' },
+      ]);
+      // Sin migración: lo guardado no se reescribe al leer.
+      expect(ctx.prisma.profiles[0].data).toMatchObject({ v: 1 });
+    });
+  });
+
+  describe('providers (qué fuentes tienen variables FLUIDS_*)', () => {
+    const ENV = [
+      'FLUIDS_CASTROL_BASE_URL',
+      'FLUIDS_TOTAL_BASE_URL',
+      'FLUIDS_TOTAL_SITE_URL',
+      'FLUIDS_TOTAL_CONFIGURATION',
+      'FLUIDS_IADA_URL',
+    ];
+    const real = () =>
+      build([new CastrolFluidsProvider(), new TotalEnergiesFluidsProvider()]);
+    beforeEach(() => ENV.forEach((k) => delete process.env[k]));
+    afterEach(() => ENV.forEach((k) => delete process.env[k]));
+
+    it('sin variables: las tres fuentes sin configurar, en orden fijo y sin red', async () => {
+      const r = await real().service.list(T1, PLATE);
+      expect(r.providers).toEqual([
+        { source: 'CASTROL', configured: false },
+        { source: 'TOTALENERGIES', configured: false },
+        { source: 'IADA', configured: false },
+      ]);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('cada fuente sigue a sus variables (TotalEnergies necesita las tres)', async () => {
+      process.env.FLUIDS_CASTROL_BASE_URL = 'https://castrol.test/api';
+      process.env.FLUIDS_TOTAL_BASE_URL = 'https://total.test';
+      process.env.FLUIDS_IADA_URL = 'https://iada.test/b.php';
+      const ctxReal = real();
+      expect((await ctxReal.service.list(T1, PLATE)).providers).toEqual([
+        { source: 'CASTROL', configured: true },
+        { source: 'TOTALENERGIES', configured: false },
+        { source: 'IADA', configured: true },
+      ]);
+      process.env.FLUIDS_TOTAL_SITE_URL = 'https://total.test/ES';
+      process.env.FLUIDS_TOTAL_CONFIGURATION = '356';
+      delete process.env.FLUIDS_IADA_URL;
+      expect((await ctxReal.service.list(T1, PLATE)).providers).toEqual([
+        { source: 'CASTROL', configured: true },
+        { source: 'TOTALENERGIES', configured: true },
+        { source: 'IADA', configured: false },
+      ]);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('se devuelve aunque el taller tenga los interruptores apagados', async () => {
+      const ctxReal = real();
+      ctxReal.prisma.setSettings(T1, false, false);
+      const r = await ctxReal.service.list(T1, PLATE);
+      expect(r.enabled).toBe(false);
+      expect(r.providers).toHaveLength(3);
+    });
   });
 
   describe('límite por taller', () => {
@@ -360,7 +448,7 @@ describe('VehicleFluidsService (proveedores falsos)', () => {
       });
     });
 
-    it('OK guarda {v:1,components} y devuelve el perfil; la etiqueta sale de la caché', async () => {
+    it('OK guarda {v:2,components} y devuelve el perfil; la etiqueta sale de la caché', async () => {
       await lookupAs();
       const r = await ctx.service.select(T1, U1, '5502-ncv', 'CASTROL', 'V1');
       expect(r.status).toBe('OK');
@@ -378,7 +466,7 @@ describe('VehicleFluidsService (proveedores falsos)', () => {
         plate: PLATE,
         source: 'CASTROL',
         createdById: 'user-1',
-        data: { v: 1, components: [component()] },
+        data: { v: 2, components: [component()] },
       });
       expect(castrol.getProfile).toHaveBeenCalledWith('V1');
     });

@@ -1,4 +1,4 @@
-import { FluidComponent } from './fluid-profile.types';
+import { RawFluidComponent } from './fluid-profile.types';
 import {
   cleanText,
   finalizeComponents,
@@ -6,9 +6,10 @@ import {
   MAX_NOTES,
   MAX_PRODUCTS,
   MAX_TEXT_LENGTH,
+  readStoredComponents,
 } from './text';
 
-const base = (over: Partial<FluidComponent> = {}): FluidComponent => ({
+const base = (over: Partial<RawFluidComponent> = {}): RawFluidComponent => ({
   kind: 'OTHER',
   label: 'X',
   capacityText: '1 L',
@@ -71,5 +72,164 @@ describe('finalizeComponents', () => {
     expect(out).toHaveLength(MAX_COMPONENTS);
     expect(out[0].notes).toHaveLength(MAX_NOTES);
     expect(out[0].products).toHaveLength(MAX_PRODUCTS);
+  });
+});
+
+describe('finalizeComponents: rol, id e imagen de los productos (T-0081)', () => {
+  it('el primero es el único RECOMMENDED y el resto ALTERNATIVE, en orden', () => {
+    const [out] = finalizeComponents([
+      base({
+        products: [
+          { name: 'A', role: 'ALTERNATIVE' },
+          { name: 'B', role: 'RECOMMENDED' },
+          { name: 'A' },
+          { name: 'C' },
+        ],
+      }),
+    ]);
+    expect(out.products.map((p) => [p.name, p.role])).toEqual([
+      ['A', 'RECOMMENDED'],
+      ['B', 'ALTERNATIVE'],
+      ['C', 'ALTERNATIVE'],
+    ]);
+  });
+
+  it('un producto sin nombre no se queda el rol de recomendado', () => {
+    const [out] = finalizeComponents([
+      base({ products: [{ name: '<b></b>' }, { name: 'B' }] }),
+    ]);
+    expect(out.products).toEqual([{ name: 'B', role: 'RECOMMENDED' }]);
+  });
+
+  it('conserva id e imagen válidos y descarta los que no lo son', () => {
+    const [out] = finalizeComponents([
+      base({
+        products: [
+          {
+            name: 'Bueno',
+            productId: '468567',
+            imageUrl: 'https://cdn.example.com/a.jpg?v=1',
+          },
+          {
+            name: 'Malo',
+            productId: '../etc/passwd',
+            imageUrl: 'http://cdn.example.com/a.jpg',
+          },
+          { name: 'Script', imageUrl: 'javascript:alert(1)' },
+        ],
+      }),
+    ]);
+    expect(out.products).toEqual([
+      {
+        name: 'Bueno',
+        productId: '468567',
+        role: 'RECOMMENDED',
+        imageUrl: 'https://cdn.example.com/a.jpg?v=1',
+      },
+      { name: 'Malo', role: 'ALTERNATIVE' },
+      { name: 'Script', role: 'ALTERNATIVE' },
+    ]);
+  });
+});
+
+describe('readStoredComponents (perfiles guardados, sin migración)', () => {
+  const legacyEngine = {
+    kind: 'ENGINE_OIL',
+    label: 'Motor',
+    capacityText: '5,2 L',
+    capacityL: 5.2,
+    notes: ['Código: X'],
+    interval: 'Cada 30.000 km',
+    products: [
+      { name: 'Castrol EDGE 5W-30 LL', note: 'Recomendado' },
+      { name: 'Castrol EDGE 0W-30 LL' },
+    ],
+  };
+
+  it('v: 1 antiguo: el primero recomendado, sin id y sin la nota «Recomendado»', () => {
+    const out = readStoredComponents({ v: 1, components: [legacyEngine] });
+    expect(out).toEqual([
+      {
+        kind: 'ENGINE_OIL',
+        label: 'Motor',
+        capacityText: '5,2 L',
+        capacityL: 5.2,
+        notes: ['Código: X'],
+        interval: 'Cada 30.000 km',
+        products: [
+          { name: 'Castrol EDGE 5W-30 LL', role: 'RECOMMENDED' },
+          { name: 'Castrol EDGE 0W-30 LL', role: 'ALTERNATIVE' },
+        ],
+      },
+    ]);
+  });
+
+  it('v: 1 de IADA conserva sus notas de producto (solo se quita «Recomendado»)', () => {
+    const [out] = readStoredComponents({
+      v: 1,
+      components: [
+        {
+          ...legacyEngine,
+          products: [{ name: 'ALTIOR 5W30', note: 'todo clima' }],
+        },
+      ],
+    });
+    expect(out.products).toEqual([
+      { name: 'ALTIOR 5W30', note: 'todo clima', role: 'RECOMMENDED' },
+    ]);
+  });
+
+  it('v: 2 se lee tal cual, con id, rol e imagen', () => {
+    const product = {
+      name: 'ELF EVOLUTION',
+      productId: '5282dfa97a068e4f54cc6020f8db8686',
+      role: 'RECOMMENDED',
+      imageUrl: 'https://total-cdn.example.com/x.jpg',
+    };
+    const [out] = readStoredComponents({
+      v: 2,
+      components: [{ ...legacyEngine, products: [product] }],
+    });
+    expect(out.products).toEqual([product]);
+  });
+
+  it('v: 2 con la nota «Recomendado» en un producto la respeta (no es legado)', () => {
+    const [out] = readStoredComponents({
+      v: 2,
+      components: [
+        { ...legacyEngine, products: [{ name: 'X', note: 'Recomendado' }] },
+      ],
+    });
+    expect(out.products[0].note).toBe('Recomendado');
+  });
+
+  it('un data raro no rompe: sin components, tipos erróneos o kind desconocido', () => {
+    expect(readStoredComponents(null)).toEqual([]);
+    expect(readStoredComponents('x')).toEqual([]);
+    expect(readStoredComponents({ v: 1 })).toEqual([]);
+    expect(readStoredComponents({ components: 'x' })).toEqual([]);
+    const out = readStoredComponents({
+      components: [
+        null,
+        42,
+        {
+          kind: 'HACK',
+          label: '<script>x</script>Caja',
+          capacityText: 7,
+          capacityL: 'NaN',
+          notes: 'no-array',
+          products: [null, { name: 3 }, { name: 'P', imageUrl: 5 }],
+        },
+      ],
+    });
+    expect(out).toEqual([
+      {
+        kind: 'OTHER',
+        label: 'Caja',
+        capacityText: '',
+        notes: [],
+        products: [{ name: 'P', role: 'RECOMMENDED' }],
+      },
+    ]);
   });
 });

@@ -43,7 +43,7 @@ describe('IadaFluidsProvider (petición saliente)', () => {
 
   it('marcas: POST form-urlencoded con lang, action, endpoint y CategoryID', async () => {
     const spy = spyFetch();
-    await provider.listMakes();
+    await provider.listMakes('CARS');
     const { url, init, headers, form } = sent(spy);
     expect(url).toBe(URL); // sin la barra final
     expect(init.method).toBe('POST');
@@ -92,13 +92,13 @@ describe('IadaFluidsProvider (petición saliente)', () => {
 
   it('Referer solo si FLUIDS_IADA_REFERER está puesta', async () => {
     const spy = spyFetch();
-    await provider.listMakes();
+    await provider.listMakes('CARS');
     expect(sent(spy, 0).headers).not.toHaveProperty('Referer');
     process.env.FLUIDS_IADA_REFERER = '   ';
-    await provider.listMakes();
+    await provider.listMakes('CARS');
     expect(sent(spy, 1).headers).not.toHaveProperty('Referer');
     process.env.FLUIDS_IADA_REFERER = ' https://iada.test/buscador/ ';
-    await provider.listMakes();
+    await provider.listMakes('CARS');
     expect(sent(spy, 2).headers.Referer).toBe('https://iada.test/buscador/');
   });
 
@@ -139,7 +139,7 @@ describe('IadaFluidsProvider (petición saliente)', () => {
   it('sin URL no hay petición y el error es NOT_CONFIGURED', async () => {
     delete process.env.FLUIDS_IADA_URL;
     const spy = spyFetch();
-    await expect(provider.listMakes()).rejects.toMatchObject({
+    await expect(provider.listMakes('CARS')).rejects.toMatchObject({
       kind: 'NOT_CONFIGURED',
     });
     expect(spy).not.toHaveBeenCalled();
@@ -147,38 +147,40 @@ describe('IadaFluidsProvider (petición saliente)', () => {
 
   it('500, 403, 429, red caída y timeout se traducen sin filtrar el cuerpo', async () => {
     const spy = spyFetch('<h1>secreto interno</h1>', 500);
-    await expect(provider.listMakes()).rejects.toMatchObject({
+    await expect(provider.listMakes('CARS')).rejects.toMatchObject({
       kind: 'UNAVAILABLE',
       status: 500,
     });
     spy.mockImplementation(async () => htmlResponse('x', 403));
-    await expect(provider.listMakes()).rejects.toMatchObject({ kind: 'AUTH' });
+    await expect(provider.listMakes('CARS')).rejects.toMatchObject({
+      kind: 'AUTH',
+    });
     spy.mockImplementation(async () => htmlResponse('x', 429));
-    await expect(provider.listMakes()).rejects.toMatchObject({
+    await expect(provider.listMakes('CARS')).rejects.toMatchObject({
       kind: 'RATE_LIMIT',
     });
     spy.mockRejectedValue(new Error('ECONNRESET'));
-    await expect(provider.listMakes()).rejects.toMatchObject({
+    await expect(provider.listMakes('CARS')).rejects.toMatchObject({
       kind: 'NETWORK',
     });
     spy.mockRejectedValue(
       Object.assign(new Error('aborted'), { name: 'AbortError' }),
     );
-    await expect(provider.listMakes()).rejects.toMatchObject({
+    await expect(provider.listMakes('CARS')).rejects.toMatchObject({
       kind: 'TIMEOUT',
     });
   });
 
   it('no sigue redirecciones (la petición lleva redirect: error y señal de timeout)', async () => {
     const spy = spyFetch();
-    await provider.listMakes();
+    await provider.listMakes('CARS');
     expect(sent(spy).init).toMatchObject({ redirect: 'error' });
     expect(sent(spy).init.signal).toBeInstanceOf(AbortSignal);
   });
 
   it('HTML inesperado (200 con otra página) es BAD_RESPONSE', async () => {
     spyFetch('<html><body>Mantenimiento</body></html>');
-    await expect(provider.listMakes()).rejects.toMatchObject({
+    await expect(provider.listMakes('CARS')).rejects.toMatchObject({
       kind: 'BAD_RESPONSE',
     });
     await expect(provider.getRecommendation('ab12')).rejects.toMatchObject({

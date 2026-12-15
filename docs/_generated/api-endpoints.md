@@ -433,13 +433,13 @@ DELETE /users/:id                                         SA         remove  :55
 
 ## /vehicle-fluids  ·  src/vehicle-fluids/vehicle-fluids.controller.ts  ·  guards: Jwt+Tenant+Roles
 ```
-GET    /vehicle-fluids                                    A,R,AD,M   list body:FluidsPlateQueryDto  :50
-POST   /vehicle-fluids/lookup                             A,R,M      lookup body:LookupFluidsDto  :59
-POST   /vehicle-fluids/select                             A,R,M      select body:SelectFluidsDto  :68
-GET    /vehicle-fluids/iada/makes                         A,R,M      iadaMakes  :84
-GET    /vehicle-fluids/iada/models                        A,R,M      iadaModels body:IadaModelsQueryDto  :90
-GET    /vehicle-fluids/iada/types                         A,R,M      iadaTypes body:IadaTypesQueryDto  :99
-POST   /vehicle-fluids/iada/select                        A,R,M      iadaSelect body:IadaSelectDto  :108
+GET    /vehicle-fluids                                    A,R,AD,M   list body:FluidsPlateQueryDto  :51
+POST   /vehicle-fluids/lookup                             A,R,M      lookup body:LookupFluidsDto  :60
+POST   /vehicle-fluids/select                             A,R,M      select body:SelectFluidsDto  :69
+GET    /vehicle-fluids/iada/makes                         A,R,M      iadaMakes body:IadaMakesQueryDto  :85
+GET    /vehicle-fluids/iada/models                        A,R,M      iadaModels body:IadaModelsQueryDto  :94
+GET    /vehicle-fluids/iada/types                         A,R,M      iadaTypes body:IadaTypesQueryDto  :103
+POST   /vehicle-fluids/iada/select                        A,R,M      iadaSelect body:IadaSelectDto  :112
 ```
 
 ## /vehicles  ·  src/vehicles/vehicles.controller.ts  ·  guards: Jwt+Tenant+Roles

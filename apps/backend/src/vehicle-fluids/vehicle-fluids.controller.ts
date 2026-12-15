@@ -20,6 +20,7 @@ import { TenantGuard } from '../common/guards/tenant.guard';
 import { createValidationPipe } from '../common/pipes/validation.pipe';
 import {
   FluidsPlateQueryDto,
+  IadaMakesQueryDto,
   IadaModelsQueryDto,
   IadaSelectDto,
   IadaTypesQueryDto,
@@ -83,8 +84,11 @@ export class VehicleFluidsController {
 
   @Get('iada/makes')
   @Roles(...CONSULT_ROLES)
-  iadaMakes(@TenantId() tenantId: string) {
-    return this.iada.listMakes(tenantId);
+  iadaMakes(
+    @TenantId() tenantId: string,
+    @Query(createValidationPipe()) query: IadaMakesQueryDto,
+  ) {
+    return this.iada.listMakes(tenantId, query.category ?? 'CARS');
   }
 
   @Get('iada/models')

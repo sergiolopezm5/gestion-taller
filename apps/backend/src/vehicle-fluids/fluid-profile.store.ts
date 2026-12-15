@@ -8,7 +8,7 @@ import {
   FluidProfileSource,
   SavedFluidProfile,
 } from './lib/fluid-profile.types';
-import { isRecord } from './lib/guards';
+import { readStoredComponents } from './lib/text';
 
 export interface ProfileToSave {
   tenantId: string;
@@ -54,7 +54,7 @@ export class FluidProfileStore {
   async save(input: ProfileToSave): Promise<SavedFluidProfile> {
     const { tenantId, plate, source } = input;
     const fetchedAt = new Date(this.now());
-    const data: FluidProfileData = { v: 1, components: input.components };
+    const data: FluidProfileData = { v: 2, components: input.components };
     const json = data as unknown as Prisma.InputJsonValue;
     const row = await this.prisma.vehicleFluidProfile.upsert({
       where: { tenantId_plate_source: { tenantId, plate, source } },
@@ -78,6 +78,7 @@ export class FluidProfileStore {
     return this.toSaved(row);
   }
 
+  /** Lo guardado se normaliza al leer (cualquier versión de `data`, sin migración; D-453). */
   toSaved(row: {
     source: string;
     sourceVehicleId: string;
@@ -85,10 +86,7 @@ export class FluidProfileStore {
     fetchedAt: Date;
     data: Prisma.JsonValue;
   }): SavedFluidProfile {
-    const components =
-      isRecord(row.data) && Array.isArray(row.data.components)
-        ? (row.data.components as unknown as FluidComponent[])
-        : [];
+    const components = readStoredComponents(row.data);
     return {
       source: row.source as FluidProfileSource,
       sourceVehicleId: row.sourceVehicleId,

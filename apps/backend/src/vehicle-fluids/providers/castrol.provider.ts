@@ -4,6 +4,8 @@ import {
   FLUIDS_NOW,
   FluidComponent,
   FluidsProvider,
+  RawFluidComponent,
+  RawFluidProduct,
   FluidsSourceError,
   FluidVariant,
 } from '../lib/fluid-profile.types';
@@ -65,7 +67,22 @@ function normalizeVariant(raw: unknown): FluidVariant {
   return variant;
 }
 
-function normalizeComponent(raw: unknown): FluidComponent | null {
+/** Producto de Castrol: nombre, `id` y la primera imagen de `packartUrl` (se valida al final). */
+function normalizeProduct(
+  raw: Record<string, unknown>,
+): RawFluidProduct | null {
+  const name = cleanText(raw.name);
+  if (!name) return null;
+  const id = num(raw.id) ?? str(raw.id);
+  const image = arr(raw.packartUrl).find((u) => typeof u === 'string');
+  return {
+    name,
+    ...(id !== undefined ? { productId: String(id) } : {}),
+    ...(typeof image === 'string' ? { imageUrl: image } : {}),
+  };
+}
+
+function normalizeComponent(raw: unknown): RawFluidComponent | null {
   const item = expectRecord(raw);
   const name = cleanText(item.name);
   if (!name) return null;
@@ -87,14 +104,15 @@ function normalizeComponent(raw: unknown): FluidComponent | null {
   const capacityL =
     volumes.length === 1 ? upperBound(volumes[0].value ?? '') : undefined;
 
-  const products: FluidComponent['products'] = [];
+  // El recomendado va primero: `finalizeComponents` le da el rol por la posición (D-453).
+  const products: RawFluidProduct[] = [];
   let interval: string | undefined;
   const recommended = isRecord(item.recommendedProduct)
     ? item.recommendedProduct
     : undefined;
   if (recommended) {
-    const productName = cleanText(recommended.name);
-    if (productName) products.push({ name: productName, note: 'Recomendado' });
+    const product = normalizeProduct(recommended);
+    if (product) products.push(product);
     const first = arr(recommended.serviceIntervals).find(isRecord);
     if (first) {
       const text = [cleanText(first.type), cleanText(first.name)]
@@ -104,8 +122,8 @@ function normalizeComponent(raw: unknown): FluidComponent | null {
     }
   }
   for (const alt of arr(item.alternateProducts).filter(isRecord)) {
-    const productName = cleanText(alt.name);
-    if (productName) products.push({ name: productName });
+    const product = normalizeProduct(alt);
+    if (product) products.push(product);
     if (products.length >= 1 + MAX_ALTERNATES) break;
   }
 
@@ -195,7 +213,7 @@ export class CastrolFluidsProvider implements FluidsProvider {
     );
     const components = expectArray(raw.components)
       .map(normalizeComponent)
-      .filter((c): c is FluidComponent => c !== null);
+      .filter((c): c is RawFluidComponent => c !== null);
     return finalizeComponents(components);
   }
 }

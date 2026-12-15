@@ -18,7 +18,7 @@
 ## Siguiente (por orden)
 
 0-v061. Fallos de v0.6.1 **hechos** (T-0075 a T-0078; D-428, D-435 a D-447; tras desplegar, comprobar `.env.prod` H3 y el iPhone).
-0c1. Siguiente, E-10 (fluidos, F5): **T-0085** (imágenes de botes en la UI, borrador: afinar con `/nuevo-prompt T-0085` usando el contrato de T-0084, D-463 a D-466). Después **T-0074** (seguridad de E-08 y E-10; revisar el 403 de TotalEnergies; acceso oficial a los datos, D-413).
+0c1. Siguiente, E-10 (fluidos, F5): **T-0085** (imágenes de botes en la UI; preparada: `/ejecutar T-0085`, sonnet/medium/plan; contrato de T-0084, D-463 a D-466). Después **T-0074** (seguridad de E-08 y E-10; revisar el 403 de TotalEnergies; acceso oficial a los datos, D-413).
 00. Usuario: merge de v0.6.0, tag `v0.6.0` y despliegue (con backup). Antes, `JWT_EXPIRES_IN` de `.env.prod` en 15m o sin esa línea (`deployment-vps.md`, Sesión). Cada dispositivo vuelve a entrar una vez T-0070 **hecha** (`fix/T-0070-visita-sigue-servicios-al-editar`): commit y merge del usuario; prueba en iPhone del detalle de cita.
 0. Siguiente: E-05 restante para v0.7.0, empezando por la fuga de la TV (SEC-52, T-0065); después SEC-53 (T-0066). Tareas por crear con `/nuevo-prompt`
 0a. E-06 (detalle de OT, F2-ui) **hecha** con T-0055 (vista «Trabajos», totales y «General de la OT»; D-346 a D-356; T-0049 a T-0055). Pendiente del usuario: probar en iPhone el teclado del EntityPicker y el arrastre del diálogo de reordenar. Commit y merge de T-0055 pendientes. Preguntas abiertas: ninguna. Riesgos en `work/F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/log.md`

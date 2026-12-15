@@ -9,6 +9,8 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+## v0.6.3 · 2026-12-15
+
 ### Novedades
 - 2026-12-15 · T-0085 · F-FLUIDS · Nuevo: «Fluidos y capacidades» muestra la imagen del bote de cada aceite de motor y refrigerante (se amplía al pulsarla), con el nombre enlazado a su ficha en Castrol o IADA; la tarjeta enseña capacidad, cambio y motor una sola vez y ordena los proveedores según el fluido.
 

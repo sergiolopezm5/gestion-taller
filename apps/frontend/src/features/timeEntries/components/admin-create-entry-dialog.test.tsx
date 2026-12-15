@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/http-client'
 import { AppAlertProvider } from '@/shared/ui/app-alert-provider'
 import { adminCreateEntryRequest, adminUpdateEntryRequest } from '../api/time-entries-api'
+import { getWorkOrdersRequestWithSearch } from '@/features/workOrders/api/work-orders-api'
 import type { TimeEntry } from '../model/types'
 import { AdminCreateEntryDialog } from './admin-create-entry-dialog'
 
@@ -151,5 +152,36 @@ describe('AdminCreateEntryDialog (T-0059)', () => {
     expect(await screen.findByText('Inicio no válido')).toBeInTheDocument()
     expect(start()).toHaveAttribute('aria-invalid', 'true')
     expect(await screen.findByText('No permitido')).toBeInTheDocument()
+  })
+})
+
+describe('AdminCreateEntryDialog · OT con vehículo temporal (T-0076)', () => {
+  it('se ve la matrícula temporal y se encuentra buscando por matrícula o marca', async () => {
+    vi.mocked(getWorkOrdersRequestWithSearch).mockResolvedValueOnce([
+      { id: 'wo7', internalNumber: '7', status: 'IN_PROGRESS', vehicle: { plate: '9999XYZ' }, customer: null },
+      {
+        id: 'wo8',
+        internalNumber: '8',
+        status: 'IN_PROGRESS',
+        vehicle: null,
+        vehiclePlateText: '1234ABC',
+        vehicleBrandText: 'Seat',
+        vehicleModelText: null,
+        customer: null,
+      },
+    ] as unknown as Awaited<ReturnType<typeof getWorkOrdersRequestWithSearch>>)
+    const { user } = renderDialog(null)
+    await user.click(await screen.findByRole('button', { name: /Selecciona una OT/ }))
+    const search = await screen.findByPlaceholderText('Buscar por matrícula, nº OT o cliente...')
+    expect(await screen.findByRole('button', { name: '1234ABC · Seat · #8' })).toBeInTheDocument()
+
+    await user.type(search, '1234')
+    expect(screen.getByRole('button', { name: '1234ABC · Seat · #8' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /9999XYZ/ })).toBeNull()
+
+    await user.clear(search)
+    await user.type(search, 'Seat')
+    expect(screen.getByRole('button', { name: '1234ABC · Seat · #8' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /9999XYZ/ })).toBeNull()
   })
 })

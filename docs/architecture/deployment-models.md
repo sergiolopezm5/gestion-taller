@@ -11,7 +11,7 @@
 | Plataforma (ADR 0003) | Gestiona la instancia SaaS y sus tenants | Gestiona la instancia (alta, features, suspensión, versión). La plataforma no se instala en el cliente |
 | Actualizaciones | El proveedor las lanza desde la plataforma | La plataforma asigna la versión objetivo y el SUPERADMIN la aplica desde la vista de actualizaciones en un plazo (7 días); si vence, la aplica sola el `updater` en la ventana nocturna; el proveedor puede forzarla. Soporte N-2 (D-022, D-023, D-033, ADR 0004) |
 | Licencia | Por taller, firmada por la plataforma (`tenants[].license`: plan + features efectivas, T-0006) | Por instancia, firmada por la plataforma (`license` arriba, T-0006); sin contacto: aviso a los 7 días y solo lectura a los 30 (D-021, ADR 0004) |
-| Integraciones externas (IA, matrícula, iCloud) | Activas según el plan | Opcionales; con la instalación offline deben degradarse sin romper nada |
+| Integraciones externas (IA, matrícula, fluidos, iCloud) | Activas según el plan | Opcionales; con la instalación offline deben degradarse sin romper nada |
 | TLS / dominio | Dominio propio + certificado automático (`TALLER_TLS_MODE=auto`) | Dominio del cliente (`auto`), LAN con CA interna de Caddy (`internal`), detrás del proxy TLS del cliente (`external`) o HTTP sin micrófono (`off`). Proxy Caddy único, mismo código (T-0021, `deployment-vps.md` §10) |
 | Backups | Los hace el proveedor | Instalador o cliente (`scripts/production/backup-db.sh`) |
 
@@ -46,6 +46,21 @@ Una instancia (SaaS o dedicada) se enlaza con la plataforma por el contrato `/v1
 - **`.env.instance.example`** es la plantilla del `.env` de la instancia: solo valores `CAMBIAR_*` (más `COMPOSE_PROJECT_NAME`, `HTTP_PORT` y las variables de `x-backend-env`). Las imágenes `backend` y `migrate` se niegan a arrancar con un `CAMBIAR*` (D-085), y `deploy.sh` también aborta.
 - El proxy (Caddy, T-0021) y el nginx de la imagen frontend no exponen `/api/health` ni `/api/internal/` (404): la versión solo se ve por la red interna (D-080). El backend informa `{ status, version }` en `GET /health`.
 - Uso en el VPS: `deployment-vps.md` §12. Cómo se verifican y publican: `release-chain.md`.
+
+
+## Variables de las integraciones de fluidos (T-0071)
+
+Fluidos por matrícula (E-08, D-413) usa endpoints públicos sin contrato. Todo va por entorno y vacío por defecto en los tres compose y en `.env.prod.example` / `.env.instance.example`; un proveedor sin URL queda desactivado y la consulta responde «fuente no disponible» sin red. Además hace falta el plan (`fluidsLookupAllowed`, `pnpm tenant:features --fluids-lookup on` o la feature `fluidsLookup` del contrato) y que el taller no lo haya apagado (`fluidsLookupEnabled`).
+
+| Variable | Para qué |
+|---|---|
+| `FLUIDS_CASTROL_BASE_URL` | Base del API del buscador de Castrol (`…/oil-selector-experience-api/api/v1`) |
+| `FLUIDS_TOTAL_BASE_URL` | Origen de la app de TotalEnergies/ELF (las rutas `/api/lubadvisor/…` cuelgan de aquí) |
+| `FLUIDS_TOTAL_SITE_URL` | URL del sitio que pide el token anónimo (`…/ELFSPAIN`) |
+| `FLUIDS_TOTAL_CONFIGURATION` | Configuración del sitio (cabecera `X-Configuration`) |
+| `FLUIDS_USER_AGENT` | `User-Agent` genérico de las peticiones (sin datos del taller) |
+| `FLUIDS_IADA_URL` | Endpoint del buscador de IADA (POST form-urlencoded; marca → modelo → tipo → recomendación). Vacía = IADA desactivada: el cruce de `select` responde `UNAVAILABLE` y los selectores manuales, `UNAVAILABLE` sin red |
+| `FLUIDS_IADA_REFERER` | Cabecera `Referer` fija (la página del buscador de IADA); opcional |
 
 ## Pendiente en el roadmap (F4)
 

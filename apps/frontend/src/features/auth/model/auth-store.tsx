@@ -10,13 +10,20 @@ import {
 } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getMeRequest, loginRequest, logoutRequest } from '@/features/auth/api/auth-api'
-import type { CurrentUser, LoginDto } from '@/features/auth/model/types'
+import type { CurrentUser, LoginDto, MeResponse } from '@/features/auth/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
 import { clearAccessToken, getAccessToken, setAccessToken, subscribeAccessToken } from '@/shared/api/access-token'
 import { refreshSession, withSessionLock } from '@/shared/api/session-refresh'
 import { cleanupPushOnLogout, closeShownNotifications } from '@/shared/pwa/push-client'
 import { forgetAfterLoginOnLogout } from '@/features/auth/lib/after-login'
 import { clearSessionExpiredNotice, expireSession, onSessionExpired } from '@/shared/api/session-expiry'
+import {
+  blockDraftWrites,
+  clearUserDrafts,
+  purgeDraftsOnSignIn,
+  purgeExpiredDrafts,
+  unblockDraftWrites,
+} from '@/shared/forms/form-draft-storage'
 import { decodeJwtPayload } from '@/shared/lib/jwt'
 
 /** La baja del push nunca retrasa el cierre de sesión más de esto (el DELETE ya corta a los 3 s). */
@@ -56,6 +63,19 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
+/**
+ * Cerrar sesión: sin borradores del usuario y sin poder crear otros hasta el siguiente login (T-0080).
+ * El usuario sale de `me` o, si aún no está (o ya se borró), del token en memoria (`sub`, `tenantId`).
+ */
+function discardDraftsOnLogout(user: Pick<CurrentUser, 'tenantId' | 'userId'> | null | undefined) {
+  blockDraftWrites()
+  const claims = user ? null : decodeJwtPayload(getAccessToken())
+  const tenantId = user?.tenantId ?? (typeof claims?.tenantId === 'string' ? claims.tenantId : undefined)
+  const userId = user?.userId ?? (typeof claims?.sub === 'string' ? claims.sub : undefined)
+  if (tenantId && userId) clearUserDrafts(tenantId, userId)
+  purgeExpiredDrafts()
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const token = useSyncExternalStore(subscribeAccessToken, getAccessToken, getAccessToken)
@@ -90,17 +110,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [booting])
 
+  // Al entrar (login o arranque con la cookie): fuera los borradores caducados y los de otros talleres (T-0080).
+  const signedInTenant = meQuery.data?.user?.tenantId
+  useEffect(() => {
+    if (signedInTenant) purgeDraftsOnSignIn(signedInTenant)
+  }, [signedInTenant])
+
   // Sesión caducada (T-0056): un 401 con sesión cuya renovación falló. El token ya está borrado;
   // `RequireAuth` guarda la ruta y lleva al login. La suscripción push se queda (D-366).
   useEffect(() => {
     const unsubscribe = onSessionExpired(() => {
       queryClient.clear()
       void closeShownNotifications()
+      // Los borradores se conservan: es cuando más falta hacen (T-0080).
     })
 
     // Otra pestaña cerró la sesión: esta tampoco la tiene ya (sin aviso de caducada).
     const onChannel = (event: MessageEvent) => {
       if ((event.data as { type?: unknown } | null)?.type !== 'logout') return
+      discardDraftsOnLogout(queryClient.getQueryData<MeResponse>(queryKeys.me)?.user)
       if (getAccessToken()) queryClient.clear()
       clearAccessToken()
     }
@@ -133,6 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const response = await loginRequest(payload)
         clearSessionExpiredNotice()
         setAccessToken(response.access_token)
+        unblockDraftWrites()
         // El token ya está en memoria y `me` aún no se pidió (estaba deshabilitada): se carga aquí
         // para que el login no termine antes de saber quién es.
         await queryClient
@@ -140,6 +169,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .catch(() => undefined)
       },
       logout: async () => {
+        // Los borradores se borran lo primero, antes de cualquier espera: si el cierre se corta (se cierra
+        // la ventana, iOS mata la PWA) o la sesión caduca mientras, no quedan en el equipo (T-0080).
+        discardDraftsOnLogout(queryClient.getQueryData<MeResponse>(queryKeys.me)?.user)
         // §6.7 y D-263: antes de borrar el token, que el DELETE del push lo necesita. Si falla, se cierra igual.
         await Promise.race([
           cleanupPushOnLogout().catch(() => undefined),

@@ -94,6 +94,8 @@ export function AppointmentForm({
   const [createCustomerModalOpen, setCreateCustomerModalOpen] = useState(false)
   const [createVehicleModalOpen, setCreateVehicleModalOpen] = useState(false)
   const [openVehicleAfterCustomerCreate, setOpenVehicleAfterCustomerCreate] = useState(false)
+  // Con qué se abren las altas rápidas: lo escrito en el picker o el contacto temporal de la cita.
+  const [quickCreateInitial, setQuickCreateInitial] = useState({ customerName: '', customerPhone: '', vehiclePlate: '' })
   const [localServerError, setLocalServerError] = useState<string>()
   const { confirm } = useAppAlert()
   const reportServerError = onServerError ?? setLocalServerError
@@ -192,7 +194,17 @@ export function AppointmentForm({
     )
   }
 
-  const openCreateVehicleFlow = async () => {
+  const openCreateCustomer = (search: string) => {
+    setQuickCreateInitial((current) => ({
+      ...current,
+      customerName: search || values.customerContactName,
+      customerPhone: values.customerContactPhone,
+    }))
+    setCreateCustomerModalOpen(true)
+  }
+
+  const openCreateVehicleFlow = async (search: string) => {
+    setQuickCreateInitial((current) => ({ ...current, vehiclePlate: search }))
     if (!customerId) {
       const shouldCreateCustomer = await confirm({
         tone: 'warning',
@@ -202,7 +214,7 @@ export function AppointmentForm({
       })
       if (!shouldCreateCustomer) return
       setOpenVehicleAfterCustomerCreate(true)
-      setCreateCustomerModalOpen(true)
+      openCreateCustomer('')
       return
     }
     setCreateVehicleModalOpen(true)
@@ -307,7 +319,7 @@ export function AppointmentForm({
                   onSelectCustomer={handleCustomerSelect}
                   onTemporaryNameChange={(value) => setValues({ customerContactName: value })}
                   onTemporaryPhoneChange={(value) => setValues({ customerContactPhone: value })}
-                  onCreateNew={() => setCreateCustomerModalOpen(true)}
+                  onCreateNew={openCreateCustomer}
                 />
                 {customerError ? <p className="text-xs text-destructive">{customerError}</p> : null}
               </div>
@@ -319,6 +331,7 @@ export function AppointmentForm({
             rows={jobs}
             onRowsChange={setJobs}
             showValidationErrors={false}
+            allowAddDescription={false}
             errors={jobErrors}
             onRowBlur={(index) => void form.trigger(`jobs.${index}.name`)}
             estimation={{
@@ -376,6 +389,9 @@ export function AppointmentForm({
         formId={formId}
         customers={allCustomers}
         customerId={customerId}
+        customerInitialName={quickCreateInitial.customerName}
+        customerInitialPhone={quickCreateInitial.customerPhone}
+        vehicleInitialPlate={quickCreateInitial.vehiclePlate}
         customerOpen={createCustomerModalOpen}
         onCustomerOpenChange={setCreateCustomerModalOpen}
         vehicleOpen={createVehicleModalOpen}

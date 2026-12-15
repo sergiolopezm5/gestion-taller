@@ -3,9 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useEffect } from 'react'
 import { CreateWorkOrderForm } from '@/features/workOrders/components/create-work-order-form'
+import { useCreateWorkOrderForm } from '@/features/workOrders/hooks/use-create-work-order-form'
 import { ApiError } from '@/shared/api/http-client'
 import { AppAlertProvider } from '@/shared/ui/app-alert-provider'
+
+vi.mock('@/features/auth/model/auth-store', async () => (await import('@/test/auth-mock')).authStoreMock())
 
 const createWorkOrderRequest = vi.fn()
 vi.mock('@/features/workOrders/api/work-orders-api', () => ({
@@ -18,6 +22,19 @@ function badRequest(errors: Array<{ field: string; message: string }>) {
   return new ApiError(errors[0].message, 400, { statusCode: 400, errors })
 }
 
+/** El estado vive por encima del formulario (T-0079): el arnés hace de página. */
+function Standalone({
+  onSuccess,
+  onErrorMessageChange,
+}: {
+  onSuccess: () => void
+  onErrorMessageChange: (message?: string) => void
+}) {
+  const state = useCreateWorkOrderForm({ open: true, formId: 'create-work-order-form', onCreated: onSuccess })
+  useEffect(() => onErrorMessageChange(state.serverMessage), [state.serverMessage, onErrorMessageChange])
+  return <CreateWorkOrderForm state={state} customers={[]} vehicles={[]} />
+}
+
 function setup() {
   const onErrorMessageChange = vi.fn()
   const onSuccess = vi.fn()
@@ -26,7 +43,7 @@ function setup() {
   render(
     <QueryClientProvider client={client}>
       <AppAlertProvider>
-        <CreateWorkOrderForm customers={[]} vehicles={[]} onSuccess={onSuccess} onErrorMessageChange={onErrorMessageChange} />
+        <Standalone onSuccess={onSuccess} onErrorMessageChange={onErrorMessageChange} />
       </AppAlertProvider>
     </QueryClientProvider>,
   )
@@ -173,5 +190,26 @@ describe('CreateWorkOrderForm (T-0059)', () => {
     await waitFor(() => expect(onSuccess).toHaveBeenCalled())
     expect(createWorkOrderRequest.mock.calls[0][0]).toMatchObject({ title: 'Embrague' })
     expect(createWorkOrderRequest.mock.calls[0][0].notes).toBeUndefined()
+  })
+})
+
+describe('CreateWorkOrderForm · crear vehículo y cancelar conserva la matrícula (T-0077)', () => {
+  it('escribir «1234ABC», crear y cancelar: el selector enseña la matrícula temporal', async () => {
+    const { user } = setup()
+    // El primer selector «Sin asignar por ahora» es el de vehículo.
+    await user.click(screen.getAllByRole('button', { name: /Sin asignar por ahora/ })[0])
+    await user.type(await screen.findByPlaceholderText('Buscar vehículo...'), '1234abc')
+    await user.click(screen.getByRole('button', { name: 'Nuevo vehículo "1234abc"' }))
+    // Sin cliente se pregunta si crear uno: se cancela.
+    await user.click(await screen.findByRole('button', { name: 'Cancelar' }))
+    expect(await screen.findByRole('button', { name: /Temporal · 1234ABC/ })).toBeInTheDocument()
+  })
+})
+
+describe('CreateWorkOrderForm: descripción del servicio (T-0078)', () => {
+  it('sigue ofreciendo «Añadir descripción» en cada servicio', async () => {
+    const { addJob } = setup()
+    await addJob()
+    expect(screen.getByRole('button', { name: /Añadir descripción/ })).toBeInTheDocument()
   })
 })

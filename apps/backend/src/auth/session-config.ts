@@ -5,7 +5,7 @@ export const SESSION_CONFIG = 'SESSION_CONFIG';
 export type CookieSecureMode = 'auto' | boolean;
 
 export type SessionConfig = {
-  /** Sin «Recordarme»: inactividad máxima. La cookie es de sesión. */
+  /** Sin «Recordarme»: inactividad máxima. La cookie es persistente (`Max-Age`) y se desliza con el uso (D-427). */
   idleTtlMs: number;
   rememberTtlMs: number;
   appTtlMs: number;
@@ -62,7 +62,7 @@ export function loadSessionConfig(
   const duration = (key: string, fallback: string) =>
     parseDuration(get(key)?.trim() || fallback, key);
   return {
-    idleTtlMs: duration('SESSION_IDLE_TTL', '12h'),
+    idleTtlMs: duration('SESSION_IDLE_TTL', '7d'),
     rememberTtlMs: duration('SESSION_REMEMBER_TTL', '30d'),
     appTtlMs: duration('SESSION_APP_TTL', '90d'),
     absoluteTtlMs: duration('SESSION_ABSOLUTE_TTL', '365d'),

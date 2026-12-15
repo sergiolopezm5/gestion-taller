@@ -9,6 +9,28 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+## v0.6.2 · 2026-12-15
+
+### Novedades
+- 2026-12-14 · T-0073 · F-FLUIDS · Nuevo: «Fluidos y capacidades» en la OT y en la ficha del vehículo: aceite, capacidades, refrigerante, caja, frenos y dirección a partir de la matrícula (se activa por plan; el taller lo enciende en Ajustes → Integraciones).
+
+### Mejoras
+- 2026-12-15 · T-0078 · F-APPT · Citas: los servicios ya no muestran "Añadir descripción". En iPhone, los campos de fecha y hora vacíos indican el formato.
+- 2026-12-15 · T-0077 · F-APPT · Al recibir el vehículo de una cita ya puedes crear el cliente y el vehículo desde el mismo formulario.
+- 2026-12-14 · T-0080 · F-WO · Nueva OT y Recibir vehículo guardan un borrador mientras escribes, firma incluida: si la app se cierra, se recarga o caduca la sesión, al volver a abrir el formulario recuperas lo que tenías. Al actualizar la app con un formulario a medias, te avisa antes.
+
+### Correcciones
+- 2026-12-15 · T-0077 · F-APPT · Selectores de vehículo, cliente y material: si pulsas crear y cancelas, lo que habías escrito (por ejemplo la matrícula) se conserva.
+- 2026-12-14 · T-0076 · F-TIME · Fichajes: el selector de OT y el fichaje activo vuelven a mostrar la matrícula y el vehículo aunque el vehículo no esté dado de alta.
+- 2026-12-14 · T-0079 · F-WO · Nueva OT y Recibir vehículo: girar el móvil ya no borra lo escrito ni la firma, el formulario no se vacía solo, el gesto atrás pide confirmación y, si algo impide crear la orden, se indica qué es.
+- 2026-12-14 · T-0075 · F-AUTH · La sesión ya no se cierra a los pocos minutos: sin "Recordarme" dura una semana sin usar la app, también si cierras el navegador; en la app instalada del iPhone se mantiene abierta.
+
+### Interno
+- 2026-12-14 · T-0071 · F-FLUIDS · Interno: base para consultar los fluidos y capacidades de un vehículo por su matrícula (aún sin pantalla; se activa por plan).
+- 2026-12-14 · T-0072 · F-FLUIDS · Interno: se añade IADA a la consulta de fluidos (capacidad del filtro y refrigerante) con cruce automático del vehículo.
+
+## v0.6.1 · 2026-12-14
+
 ### Correcciones
 - 2026-12-14 · T-0070 · F-APPT · Editar una cita: al añadir o cambiar servicios, la duración de la visita en «¿Cuándo?» se actualiza con la suma de los tiempos; si no cuadra, se avisa de lo que falta o sobra con un botón para ajustarlo.
 - 2026-12-14 · T-0070 · F-AGENDA · Agenda en el móvil: al abrir el detalle de una cita ya no se despliega solo el selector de mecánico.

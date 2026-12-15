@@ -12,6 +12,9 @@ import { WorkOrderInfoPanel } from './work-order-info-panel'
 vi.mock('@/features/workOrders/components/work-order-entity-pickers', () => ({
   WorkOrderCustomerPicker: () => <div data-testid="customer-picker" />,
 }))
+vi.mock('@/features/vehicleFluids/components/fluids-section', () => ({
+  FluidsSection: () => <div data-testid="fluids-section" />,
+}))
 vi.mock('@/features/vehicles/components/vehicle-picker', () => ({
   VehiclePicker: () => <div data-testid="vehicle-picker" />,
 }))

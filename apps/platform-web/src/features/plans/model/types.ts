@@ -1,7 +1,7 @@
 import { FEATURE_LABEL } from '@/features/tenants/model/types'
 
 /** Catálogo de features del contrato v1. Una clave nueva del servidor se muestra tal cual. */
-export const FEATURE_CATALOG = ['plateLookup', 'aiEstimation', 'voiceAi'] as const
+export const FEATURE_CATALOG = ['plateLookup', 'aiEstimation', 'voiceAi', 'fluidsLookup'] as const
 export type FeatureKey = (typeof FEATURE_CATALOG)[number]
 
 export function featureLabel(key: string): string {

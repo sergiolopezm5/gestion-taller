@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, TextFormField } from '@/components/ui/form'
@@ -23,9 +23,21 @@ import type { Customer } from '@/features/customers/model/types'
 import type { Vehicle } from '@/features/vehicles/model/types'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { SignaturePadField } from '@/features/workOrders/components/signature-pad-field'
+import {
+  CreateWorkOrderQuickCreate,
+  type WorkOrderQuickCreateState,
+} from '@/features/workOrders/components/create-work-order-quick-create'
+import { useFormDraft } from '@/shared/forms/use-form-draft'
 import { focusFirstError } from '@/shared/forms/focus-first-error'
 import { applyServerErrors } from '@/shared/forms/server-errors'
 import { formSubmitHandler } from '@/shared/forms/submit'
+import { useAppAlert } from '@/shared/ui/use-app-alert'
+
+/** Súbela si cambia la forma de `ReceiveVehicleFormValues`: los borradores guardados se descartan. */
+const DRAFT_SCHEMA = 1
+
+/** Solo se puede recibir una cita pendiente (D-443). */
+const RECEIVABLE_STATUSES = ['SCHEDULED', 'CONFIRMED']
 
 export function ReceiveVehicleDialog({
   open,
@@ -59,28 +71,111 @@ export function ReceiveVehicleDialog({
   })
   const customerId = useWatch({ control: form.control, name: 'customerId' })
   const fuelLevel = useWatch({ control: form.control, name: 'fuelLevel' })
-  // Cada apertura (o cita distinta) reinicia el pad de firma.
-  const signatureResetKey = `${appointment?.id ?? ''}-${open}`
+  const signature = useWatch({ control: form.control, name: 'signature' })
 
-  useEffect(() => {
-    // El diálogo sigue montado entre citas: se reinicia el borrador al abrirlo.
-    if (open && appointment) form.reset(receiveVehicleDefaults(appointment))
-  }, [appointment, open, form])
+  // Cita con la que ya se ha rellenado el formulario. El diálogo sigue montado entre citas: se
+  // reinicia al abrirlo o si cambia de cita, nunca porque se recarguen los datos de la misma (T-0079).
+  const initializedFor = useRef<string | null>(null)
+  // Borrador por cita (T-0080). `enabled` solo con una cita que aún se puede recibir.
+  const receivable = Boolean(appointment && RECEIVABLE_STATUSES.includes(appointment.status))
+  const draft = useFormDraft({
+    form,
+    formName: 'appointment-receive',
+    scopeId: appointment?.id,
+    enabled: open && receivable,
+    schemaVersion: DRAFT_SCHEMA,
+    signatureField: 'signature',
+    meta: () => ({ workOrderId: appointment?.workOrderId ?? null }),
+  })
+  const { restore: restoreDraft, clear: clearDraft } = draft
+  useLayoutEffect(() => {
+    if (!open) {
+      initializedFor.current = null
+      return
+    }
+    if (!appointment || initializedFor.current === appointment.id) return
+    initializedFor.current = appointment.id
+    const defaults = receiveVehicleDefaults(appointment)
+    const restored = receivable ? restoreDraft() : null
+    // Cita ya recibida o con otra OT que al guardar: el borrador ya no sirve (D-443).
+    const stale = restored && (restored.meta?.workOrderId ?? null) !== (appointment.workOrderId ?? null)
+    if (restored && !stale) {
+      form.reset(defaults)
+      form.reset({ ...defaults, ...restored.values }, { keepDefaultValues: true })
+      return
+    }
+    if (restored || !receivable) clearDraft()
+    form.reset(defaults)
+  }, [appointment, open, receivable, form, restoreDraft, clearDraft])
 
   const setSignature = useCallback(
     (dataUrl: string | null) => form.setValue('signature', dataUrl ?? '', { shouldDirty: true }),
     [form],
   )
 
-  const filteredVehicles = useMemo(
-    () => (customerId ? vehicles.filter((vehicle) => vehicle.customerId === customerId) : vehicles),
-    [customerId, vehicles],
+  // Altas rápidas de cliente y vehículo, como en «Nueva OT» (T-0077). Lo creado se añade a la lista
+  // al momento; la consulta de clientes y vehículos se refresca después por su cuenta.
+  const { confirm } = useAppAlert()
+  const [quickCreate, setQuickCreate] = useState<WorkOrderQuickCreateState>(null)
+  const [pendingVehicle, setPendingVehicle] = useState<Extract<WorkOrderQuickCreateState, { mode: 'vehicle' }> | null>(
+    null,
   )
+  const [createdCustomers, setCreatedCustomers] = useState<Customer[]>([])
+  const [createdVehicles, setCreatedVehicles] = useState<Vehicle[]>([])
+  const allCustomers = useMemo(
+    () => [...customers, ...createdCustomers.filter((c) => !customers.some((x) => x.id === c.id))],
+    [customers, createdCustomers],
+  )
+  const allVehicles = useMemo(
+    () => [...vehicles, ...createdVehicles.filter((v) => !vehicles.some((x) => x.id === v.id))],
+    [vehicles, createdVehicles],
+  )
+
+  const filteredVehicles = useMemo(
+    () => (customerId ? allVehicles.filter((vehicle) => vehicle.customerId === customerId) : allVehicles),
+    [customerId, allVehicles],
+  )
+
+  /** Alta de cliente: con lo escrito en el picker o, si no, con el contacto de la cita. */
+  const openCreateCustomer = (search: string) => {
+    setQuickCreate({
+      mode: 'customer',
+      initialValue: search || appointment?.customerContactName || '',
+      initialPhone: appointment?.customerContactPhone ?? undefined,
+    })
+  }
+
+  /** Alta de vehículo: con lo escrito o con el vehículo temporal de la cita. Sin cliente, se crea antes. */
+  const openCreateVehicle = async (search: string) => {
+    const temporaryPlate = appointment?.vehicleId ? '' : (appointment?.vehiclePlateText ?? '')
+    const fromAppointment = !search || search.toUpperCase() === temporaryPlate.toUpperCase()
+    const next = {
+      mode: 'vehicle' as const,
+      initialValue: search || temporaryPlate,
+      initialBrand: fromAppointment && !appointment?.vehicleId ? (appointment?.vehicleBrandText ?? undefined) : undefined,
+      initialModel: fromAppointment && !appointment?.vehicleId ? (appointment?.vehicleModelText ?? undefined) : undefined,
+    }
+    if (form.getValues('customerId')) {
+      setQuickCreate(next)
+      return
+    }
+    const shouldCreateCustomer = await confirm({
+      tone: 'warning',
+      title: 'Crear vehículo nuevo',
+      description:
+        'Para crear un vehículo real necesitas un cliente asociado. ¿Quieres crear un cliente rápido ahora?',
+      confirmAction: { label: 'Crear cliente rápido' },
+    })
+    if (!shouldCreateCustomer) return
+    setPendingVehicle(next)
+    openCreateCustomer('')
+  }
 
   const submit = formSubmitHandler(form, async (values) => {
     onServerError?.(undefined)
     try {
       await onSubmit(receiveVehiclePayload(values, Boolean(appointment?.workOrderId)))
+      clearDraft()
     } catch (error) {
       onServerError?.(applyServerErrors(form, error, mapReceiveServerPath))
       void focusFirstError(document.getElementById(formId))
@@ -92,7 +187,13 @@ export function ReceiveVehicleDialog({
   return (
     <FormModal
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next) {
+          setQuickCreate(null)
+          setPendingVehicle(null)
+        }
+        onOpenChange(next)
+      }}
       title={appointment.workOrderId ? 'Recibir vehículo (continuación)' : 'Recibir vehículo'}
       description={
         appointment.workOrderId
@@ -104,6 +205,18 @@ export function ReceiveVehicleDialog({
       isSubmitting={isSubmitting}
       errorMessage={errorMessage}
       isDirty={form.formState.isDirty}
+      guardNavigation
+      draft={
+        receivable
+          ? {
+              restoredAt: draft.restoredAt,
+              signatureDropped: draft.signatureDropped,
+              flush: draft.flush,
+              clear: draft.clear,
+              onStartOver: () => form.reset(receiveVehicleDefaults(appointment)),
+            }
+          : undefined
+      }
       maxWidthClassName="max-w-3xl"
     >
       <Form {...form}>
@@ -127,7 +240,7 @@ export function ReceiveVehicleDialog({
                   label="Cliente"
                   placeholder={appointment.customerContactName ?? 'Sin cliente enlazado'}
                   value={field.value || null}
-                  items={customers}
+                  items={allCustomers}
                   getItemId={(customer) => customer.id}
                   getItemLabel={(customer) => customer.name}
                   getItemSearchText={(customer) =>
@@ -143,13 +256,16 @@ export function ReceiveVehicleDialog({
                   )}
                   onSelect={(id) => {
                     field.onChange(id ?? '')
-                    const selectedVehicle = vehicles.find((vehicle) => vehicle.id === form.getValues('vehicleId'))
+                    const selectedVehicle = allVehicles.find((vehicle) => vehicle.id === form.getValues('vehicleId'))
                     if (selectedVehicle && selectedVehicle.customerId !== id) {
                       form.setValue('vehicleId', '', { shouldDirty: true })
                     }
                   }}
                   searchPlaceholder="Buscar cliente..."
                   clearOptionLabel="Sin asignar"
+                  createLabel={(search) => (search ? `Nuevo cliente "${search}"` : 'Nuevo cliente')}
+                  onCreateNew={(search) => openCreateCustomer(search ?? '')}
+                  inlineCreate
                 />
                 <FormMessage />
               </FormItem>
@@ -187,11 +303,14 @@ export function ReceiveVehicleDialog({
                   )}
                   onSelect={(id) => {
                     field.onChange(id ?? '')
-                    const selected = vehicles.find((vehicle) => vehicle.id === id)
+                    const selected = allVehicles.find((vehicle) => vehicle.id === id)
                     if (selected) form.setValue('customerId', selected.customerId, { shouldDirty: true })
                   }}
                   searchPlaceholder="Buscar vehículo..."
                   clearOptionLabel="Sin asignar"
+                  createLabel={(search) => (search ? `Nuevo vehículo "${search}"` : 'Nuevo vehículo')}
+                  onCreateNew={(search) => void openCreateVehicle(search ?? '')}
+                  inlineCreate
                 />
                 <FormMessage />
               </FormItem>
@@ -255,11 +374,44 @@ export function ReceiveVehicleDialog({
             />
             <SignaturePadField
               description="Opcional. Si no se firma ahora, la OT quedará con consentimiento pendiente."
-              resetKey={signatureResetKey}
+              value={signature}
               onChange={setSignature}
             />
           </div>
         </form>
+
+        <CreateWorkOrderQuickCreate
+          quickCreate={quickCreate}
+          customerId={customerId}
+          customers={allCustomers}
+          onClose={() => setQuickCreate(null)}
+          onCancelCustomer={() => {
+            setQuickCreate(null)
+            setPendingVehicle(null)
+          }}
+          onCustomerCreated={(customer) => {
+            setCreatedCustomers((prev) => [customer, ...prev])
+            form.setValue('customerId', customer.id, { shouldDirty: true })
+            form.setValue('vehicleId', '', { shouldDirty: true })
+            // El firmante sugerido (contacto de la cita) pasa a ser el cliente creado; uno escrito a mano se respeta.
+            const signerName = form.getValues('signerName')
+            if (!signerName.trim() || signerName === receiveVehicleDefaults(appointment).signerName) {
+              form.setValue('signerName', customer.name, { shouldDirty: true })
+            }
+            setQuickCreate(null)
+            if (pendingVehicle) {
+              const next = pendingVehicle
+              setPendingVehicle(null)
+              setTimeout(() => setQuickCreate(next), 0)
+            }
+          }}
+          onVehicleCreated={(vehicle) => {
+            setCreatedVehicles((prev) => [vehicle, ...prev])
+            form.setValue('vehicleId', vehicle.id, { shouldDirty: true })
+            form.setValue('customerId', vehicle.customerId, { shouldDirty: true })
+            setQuickCreate(null)
+          }}
+        />
       </Form>
     </FormModal>
   )

@@ -12,7 +12,7 @@ const DAY = 24 * HOUR;
 const UA = 'Mozilla/5.0 (Test)';
 
 const config: SessionConfig = {
-  idleTtlMs: 12 * HOUR,
+  idleTtlMs: 7 * DAY,
   rememberTtlMs: 30 * DAY,
   appTtlMs: 90 * DAY,
   absoluteTtlMs: 365 * DAY,
@@ -40,6 +40,7 @@ describe('AuthSessionsService', () => {
     clock = Date.parse('2026-12-13T10:00:00Z');
     service.now = () => new Date(clock);
     jest.spyOn(service['logger'], 'warn').mockImplementation();
+    jest.spyOn(service['logger'], 'log').mockImplementation();
   });
 
   const family = (id: string) =>
@@ -64,7 +65,7 @@ describe('AuthSessionsService', () => {
     });
 
     it.each([
-      ['sin casilla', {}, 12 * HOUR, undefined],
+      ['sin casilla: 7 d y cookie persistente', {}, 7 * DAY, 7 * 86400],
       ['rememberMe', { rememberMe: true }, 30 * DAY, 30 * 86400],
       ['isApp', { isApp: true }, 90 * DAY, 90 * 86400],
       [
@@ -148,7 +149,7 @@ describe('AuthSessionsService', () => {
 
     it('caduca por inactividad: 401 sin revocar', async () => {
       const first = await service.issue(user);
-      clock += 12 * HOUR + 1;
+      clock += 7 * DAY + 1;
       await rejects(service.rotate(first.refreshToken, {}));
       expect(live()).toHaveLength(1);
     });
@@ -225,7 +226,7 @@ describe('AuthSessionsService', () => {
   });
 
   describe('margen de gracia', () => {
-    it('dentro de 10 s y con el mismo UA reemite un sucesor, una sola vez', async () => {
+    it('dentro de la gracia y con el mismo UA reemite un sucesor, una sola vez', async () => {
       const first = await service.issue(user, { userAgent: UA });
       const second = await service.rotate(first.refreshToken, {
         userAgent: UA,
@@ -273,13 +274,194 @@ describe('AuthSessionsService', () => {
       expect(live()).toHaveLength(0);
     });
 
-    it('justo en el límite de 10 s aún vale; pasado, no', async () => {
+    it('justo en el límite de la gracia aún vale', async () => {
       const first = await service.issue(user, { userAgent: UA });
       await service.rotate(first.refreshToken, { userAgent: UA });
       clock += REFRESH_GRACE_MS;
       await expect(
         service.rotate(first.refreshToken, { userAgent: UA }),
       ).resolves.toBeDefined();
+    });
+  });
+
+  describe('T-0075: sin «Recordarme», 7 d con cookie persistente (D-427)', () => {
+    it('la renovación desliza los 7 d y siempre manda Max-Age', async () => {
+      const first = await service.issue(user, { userAgent: UA });
+      clock += 6 * DAY;
+      const second = await service.rotate(first.refreshToken, {
+        userAgent: UA,
+      });
+      expect(second.expiresAt.getTime()).toBe(clock + 7 * DAY);
+      expect(second.maxAgeSeconds).toBe(7 * 86400);
+    });
+
+    it('una sesión abierta con el plazo viejo de 12 h toma los 7 d y la cookie persistente al renovar', async () => {
+      const legacy = new AuthSessionsService(fake.prisma as never, {
+        ...config,
+        idleTtlMs: 12 * HOUR,
+      });
+      legacy.now = service.now;
+      const first = await legacy.issue(user, { userAgent: UA });
+      expect(first.expiresAt.getTime()).toBe(clock + 12 * HOUR);
+      clock += 11 * HOUR;
+      const out = await service.rotate(first.refreshToken, { userAgent: UA });
+      expect(out.expiresAt.getTime()).toBe(clock + 7 * DAY);
+      expect(out.maxAgeSeconds).toBe(7 * 86400);
+      expect(live()[0]).toMatchObject({ rememberMe: false, isApp: false });
+    });
+
+    it('Max-Age con lo que quede hasta el tope absoluto', async () => {
+      const short = new AuthSessionsService(fake.prisma as never, {
+        ...config,
+        absoluteTtlMs: 10 * DAY,
+      });
+      short.now = service.now;
+      const first = await short.issue(user);
+      clock += 5 * DAY;
+      const out = await short.rotate(first.refreshToken, {});
+      expect(out.maxAgeSeconds).toBe(5 * 86400);
+    });
+  });
+
+  describe('T-0075 H1: subir la familia a app en el refresh (D-436)', () => {
+    it('isApp en el refresh sube a 90 d y el sucesor queda como app', async () => {
+      const first = await service.issue(user, { userAgent: UA });
+      const out = await service.rotate(first.refreshToken, {
+        userAgent: UA,
+        isApp: true,
+      });
+      expect(out.expiresAt.getTime()).toBe(clock + 90 * DAY);
+      expect(out.maxAgeSeconds).toBe(90 * 86400);
+      expect(live()[0]).toMatchObject({ isApp: true, rememberMe: false });
+      // y lo mantiene aunque el siguiente refresh no lo declare
+      const next = await service.rotate(out.refreshToken, { userAgent: UA });
+      expect(next.expiresAt.getTime()).toBe(clock + 90 * DAY);
+      expect(live()[0].isApp).toBe(true);
+    });
+
+    it('nunca baja una familia de app', async () => {
+      const first = await service.issue(user, { isApp: true, userAgent: UA });
+      const out = await service.rotate(first.refreshToken, {
+        userAgent: UA,
+        isApp: false,
+      });
+      expect(out.expiresAt.getTime()).toBe(clock + 90 * DAY);
+      expect(live()[0].isApp).toBe(true);
+    });
+
+    it('no pasa del tope absoluto de la familia', async () => {
+      const short = new AuthSessionsService(fake.prisma as never, {
+        ...config,
+        absoluteTtlMs: 20 * DAY,
+      });
+      short.now = service.now;
+      const first = await short.issue(user);
+      const out = await short.rotate(first.refreshToken, { isApp: true });
+      expect(out.expiresAt.getTime()).toBe(clock + 20 * DAY);
+    });
+
+    it('también sube si entra por la gracia', async () => {
+      const first = await service.issue(user, { userAgent: UA });
+      await service.rotate(first.refreshToken, { userAgent: UA });
+      clock += HOUR;
+      const out = await service.rotate(first.refreshToken, {
+        userAgent: UA,
+        isApp: true,
+      });
+      expect(out.maxAgeSeconds).toBe(90 * 86400);
+      expect(live()[0].isApp).toBe(true);
+    });
+  });
+
+  describe('T-0075 H2: gracia de 24 h por respuesta perdida (D-435)', () => {
+    it('la gracia es de 24 h', () => {
+      expect(REFRESH_GRACE_MS).toBe(24 * HOUR);
+    });
+
+    it.each([
+      ['2 h', 2 * HOUR],
+      ['23 h 59 min', 24 * HOUR - 60_000],
+    ])(
+      'a las %s con el sucesor sin usar reemite el sucesor',
+      async (_n, wait) => {
+        const first = await service.issue(user, { userAgent: UA });
+        const lost = await service.rotate(first.refreshToken, {
+          userAgent: UA,
+        });
+        clock += wait;
+        const out = await service.rotate(first.refreshToken, {
+          userAgent: UA,
+        });
+        expect(out.refreshToken).not.toBe(lost.refreshToken);
+        expect(live()).toHaveLength(1);
+        // el sucesor perdido ya no vale y su uso revoca la familia
+        await rejects(service.rotate(lost.refreshToken, { userAgent: UA }));
+        expect(live()).toHaveLength(0);
+      },
+    );
+
+    it('pasadas 24 h revoca la familia', async () => {
+      const first = await service.issue(user, { userAgent: UA });
+      await service.rotate(first.refreshToken, { userAgent: UA });
+      clock += 24 * HOUR + 1000;
+      await rejects(service.rotate(first.refreshToken, { userAgent: UA }));
+      expect(live()).toHaveLength(0);
+    });
+
+    it('a las 2 h, con el sucesor ya usado, revoca la familia', async () => {
+      const first = await service.issue(user, { userAgent: UA });
+      const second = await service.rotate(first.refreshToken, {
+        userAgent: UA,
+      });
+      clock += HOUR;
+      await service.rotate(second.refreshToken, { userAgent: UA });
+      clock += HOUR;
+      await rejects(service.rotate(first.refreshToken, { userAgent: UA }));
+      expect(live()).toHaveLength(0);
+    });
+
+    it('a las 2 h, con otro user-agent, revoca la familia', async () => {
+      const first = await service.issue(user, { userAgent: UA });
+      await service.rotate(first.refreshToken, { userAgent: UA });
+      clock += 2 * HOUR;
+      await rejects(
+        service.rotate(first.refreshToken, { userAgent: 'Otro/1.0' }),
+      );
+      expect(live()).toHaveLength(0);
+    });
+
+    it('a las 2 h, un segundo uso del mismo padre revoca la familia', async () => {
+      const first = await service.issue(user, { userAgent: UA });
+      await service.rotate(first.refreshToken, { userAgent: UA });
+      clock += 2 * HOUR;
+      await service.rotate(first.refreshToken, { userAgent: UA });
+      clock += 60_000;
+      await rejects(service.rotate(first.refreshToken, { userAgent: UA }));
+      expect(live()).toHaveLength(0);
+    });
+
+    it('pasado el minuto deja un warn con los segundos desde la rotación, sin el token (SEC-56)', async () => {
+      const warn = jest.spyOn(service['logger'], 'warn');
+      const first = await service.issue(user, { userAgent: UA });
+      await service.rotate(first.refreshToken, { userAgent: UA });
+      clock += 2 * HOUR;
+      await service.rotate(first.refreshToken, { userAgent: UA });
+      const message = warn.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(message).toContain('Refresh por gracia tras 7200 s');
+      expect(message).not.toContain(first.refreshToken);
+    });
+
+    it('dentro del minuto (F5, dos pestañas) se queda en log', async () => {
+      const warn = jest.spyOn(service['logger'], 'warn');
+      const log = jest.spyOn(service['logger'], 'log');
+      const first = await service.issue(user, { userAgent: UA });
+      await service.rotate(first.refreshToken, { userAgent: UA });
+      clock += 3000;
+      await service.rotate(first.refreshToken, { userAgent: UA });
+      expect(warn).not.toHaveBeenCalled();
+      expect(log.mock.calls.map((c) => String(c[0])).join('\n')).toContain(
+        'Refresh por gracia tras 3 s',
+      );
     });
   });
 
@@ -365,8 +547,8 @@ describe('AuthSessionsService', () => {
       const c = await service.issue(user); // rotada hace tiempo, pero viva
       const d = await service.issue(user); // viva
       await service.revokeFamily(b.refreshToken);
-      clock += 8 * DAY;
-      await service.rotate(c.refreshToken, {}).catch(() => undefined); // caducada por inactividad (12 h)
+      clock += 15 * DAY;
+      await service.rotate(c.refreshToken, {}).catch(() => undefined); // caducada por inactividad (7 d)
       const rows = [...fake.sessions.values()];
       rows.find(
         (r) => r.tokenHash === hashRefreshToken(d.refreshToken),

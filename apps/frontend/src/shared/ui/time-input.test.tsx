@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TimeInput } from './time-input'
 
 function Harness({ initial, onChange }: { initial: string; onChange?: (value: string) => void }) {
@@ -38,5 +38,23 @@ describe('TimeInput', () => {
   it('deshabilitado no ofrece borrar', () => {
     render(<TimeInput value="10:00" disabled onChange={() => {}} label="Hora" />)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+})
+
+describe('TimeInput: placeholder en iOS (T-0078)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('en iOS y vacío pinta «--:--»; con hora no', () => {
+    vi.stubGlobal('CSS', { supports: () => true })
+    const { rerender } = render(<TimeInput value="" onChange={() => {}} label="Hora" />)
+    expect(screen.getByTestId('picker-placeholder')).toHaveTextContent('--:--')
+    rerender(<TimeInput value="10:00" onChange={() => {}} label="Hora" />)
+    expect(screen.queryByTestId('picker-placeholder')).not.toBeInTheDocument()
+  })
+
+  it('fuera de iOS no se duplica el placeholder nativo', () => {
+    vi.stubGlobal('CSS', { supports: () => false })
+    render(<TimeInput value="" onChange={() => {}} label="Hora" />)
+    expect(screen.queryByTestId('picker-placeholder')).not.toBeInTheDocument()
   })
 })

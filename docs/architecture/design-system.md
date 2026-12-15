@@ -56,14 +56,15 @@ Cada tag son tres variables HSL: `--tag-N` (fondo), `--tag-N-foreground` (texto 
 | Título de página | Topbar vía `shared/config/app-route-meta.ts` (sin `<h1>` en página) | — |
 | Lista | Móvil: tarjetas `rounded-surface border bg-card shadow-card`; escritorio: tabla en `overflow-x-auto rounded-surface border bg-card`, cabecera `bg-muted/40` | `features/customers/components/customer-list.tsx` |
 | Detalle | `PageContainer` + `useMobileDetailTopbar`. La flecha de volver la pone el topbar en las rutas `isDetail` (móvil y escritorio); la página no lleva botón propio (los «Volver a …» con texto de Proveedores son acciones, se quedan) | `features/customers/pages/customer-detail-page.tsx` |
-| Formulario / alta / edición | `FormModal` (Drawer en móvil, Dialog en escritorio; footer Cancelar/Guardar; `errorMessage`; `isDirty?`) | 43 usos en 34 ficheros |
+| Formulario / alta / edición | `FormModal` (Drawer en móvil, Dialog en escritorio, fijado al abrir; footer Cancelar/Guardar; `errorMessage`; `isDirty?`; `guardNavigation?`) | 43 usos en 34 ficheros |
 | Panel lateral / detalle flotante | `AdaptiveDrawer`; panel sin formulario: `SidePanel` (`shared/ui/side-panel.tsx`; AdaptiveDrawer en móvil, Sheet en escritorio) | work-order detail; asistente |
 | Confirmación / aviso | `useAppAlert().confirm/alert` (tonos info/warning/danger/success) | — |
 | Aviso no invasivo (se va solo) | `useToast()` de `shared/ui/use-toast.ts`: `toast({ title, tone: 'success' \| 'info', action?: { label, to } | { label, onClick }, persistent? })`. `ToastProvider` (`shared/ui/toast.tsx`, sobre `@radix-ui/react-toast`) está montado en `private-layout`; dura 4 s (salvo `persistent`, p. ej. «Hay una versión nueva · Actualizar»), `aria-live` polite, con botón de cerrar. Para confirmar un resultado sin cortar el flujo; los errores y las decisiones siguen en `useAppAlert` o en línea | `features/assistant/hooks/use-assistant-flow.ts` |
 | Tarjeta plegable / sección con avisos | `CollapsibleSection` (`shared/ui/collapsible-section.tsx`): cabecera-botón con icono, título, descripción o `warning` (icono y texto en `text-warning`, visible aunque esté plegada), flecha arriba/abajo, `aria-expanded`/`aria-controls`; el contenido solo se monta abierto; `action` va fuera del botón. Datos que faltan en la OT: `getWorkOrderMissingInfo` + `formatMissingInfo` (D-317, D-334) | firma pendiente y panel derecho de la OT |
 | Carga / vacío / error | `LoadingState` / `EmptyState` / `ErrorState` de `shared/ui/states.tsx` | — |
-| Selector buscable con alta | `EntityPicker` | — |
+| Selector buscable con alta | `EntityPicker`. Al pulsar crear (en línea o en la lista), lo escrito no se pierde si el alta se cancela (T-0077): con `onCloseWithSearch` se avisa con el texto **antes** de `onCreateNew(texto)`, así queda como valor temporal (la entidad creada lo reemplaza); sin él, el picker lo recuerda y lo pone en la búsqueda al reabrir, hasta que se elija algo o cambie el valor. Las altas rápidas de cliente y vehículo son `CreateWorkOrderQuickCreate` («Nueva OT», «Recibir vehículo») | `features/appointments/components/receive-vehicle-dialog.tsx` |
 | Duración | `DurationInput` | — |
+| Fecha y hora | `DateInput` (`yyyy-mm-dd`) y `TimeInput` (`HH:mm`, con botón para borrar) de `shared/ui`, no `<Input type="date"/"time">`. En iOS/WebKit móvil, que no pinta placeholder en los vacíos, superponen «dd/mm/aaaa» / «--:--» (`picker-placeholder.tsx`, detección con `CSS.supports('-webkit-touch-callout','none')`). `datetime-local` aún usa `Input` | `features/planning/components/visits-editor.tsx` |
 | Ajustes | `SectionWithSubnavLayout` | `/settings/*` |
 | Crear desde móvil | intent `?create=<x>` (`shared/hooks/use-create-intent.ts`, `shared/config/create-actions.ts`). Con el asistente activo, el «+» va en el topbar móvil (`shared/ui/app-shell/create-action-button.tsx`) y el centro de la barra inferior es el micrófono; con el asistente desactivado, el «+» vuelve al centro | — |
 | Dato extraído de una frase | `EntityBadge` (`inline` en la frase, `row` en la lista) con los tokens `tag-*`; control del dato abierto en acordeón bajo su fila, con «Listo» y Escape | `features/assistant/components/entity-list.tsx` |
@@ -95,12 +96,21 @@ Referencia: `features/workOrders/components/work-order-detail-header.tsx`. Móvi
 - **Solo se cierran de forma explícita:** con la X de arriba a la derecha, con sus botones (Cancelar, Guardar) o con Escape. Nunca al deslizar el drawer ni al pulsar fuera: `Drawer` va con `dismissible={false}` y `DialogContent`/`SheetContent` bloquean `onPointerDownOutside`/`onInteractOutside`.
 - **Cambios sin guardar:** `useDirtyGuard({ open, onOpenChange, isDirty?, onCancel? })` (`shared/ui/use-dirty-guard.ts`) devuelve `{ requestClose, dirtyProps, isDirty }`. La X, Cancelar y Escape llaman a `requestClose()`, que pregunta «¿Descartar cambios?» si el usuario ha tocado algo (eventos `input`/`change` sobre el cuerpo vía `dirtyProps`; `EntityPicker` emite un `input` al elegir). Cerrar desde código (`open=false` tras guardar) no pregunta.
 - **`isDirty` explícito** manda sobre la detección automática: `false` en paneles con autoguardado o de solo lectura (panel lateral de la OT, fichajes), o un valor calculado si un control no emite `input`/`change`. `ResponsiveModal`/`FormModal`, `AdaptiveDrawer` y `SidePanel` lo aceptan; `AdaptiveDrawer`/`SidePanel` conservan `onRequestClose` (confirmación propia que sustituye a la alerta, como el asistente).
+- **Atrás y cambios de ruta (T-0079, D-438):** `guardNavigation` en `ResponsiveModal`/`FormModal` (formularios largos: nueva OT, recibir vehículo). Con el modal abierto y con cambios, monta `ModalNavigationGuard` (`shared/ui/modal-navigation-guard.tsx`, `useBlocker`), que pregunta «¿Descartar cambios?» ante el gesto atrás (POP) o un cambio de ruta. No bloquea la ida a `/login` ni los cambios de búsqueda en la misma ruta (quitar `?create=` al cerrar). Se monta solo mientras hace falta: React Router atiende a un único blocker.
 - **Contenido crudo:** con `DialogContent`/`SheetContent`/`DrawerContent` propios, pasa `onRequestClose={guard.requestClose}` y `{...guard.dirtyProps}`. En drawers los botones de cierre llevan `onClick`, no `DrawerClose` (vaul ignora los cierres de Radix con `dismissible={false}`).
 - **`closeOnOutside`** en `DialogContent`/`SheetContent`: solo para superficies de navegación (sidebar móvil), nunca para formularios.
 - **Foco al abrir (T-0070):** `SheetContent` enfoca el propio panel (`initialFocus='content'`, por defecto), nunca un campo: en iOS enfocar un `<select>` lo despliega y un `<input>` abre el teclado. `initialFocus='first'` solo si se pide expresamente. Los `Drawer` de vaul ya no enfocan nada (`autoFocus=false`); `DialogContent` (escritorio) mantiene el primer campo (D-412).
 - **Icono de «más acciones»:** `EllipsisVertical` (⋮), no `MoreHorizontal` (D-314).
 
-Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg`. En móvil los modales son drawers inferiores. El documento no hace scroll y los drawers siguen al teclado: ver «Shell móvil y teclado» en `frontend.md`.
+Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg`. En móvil los modales son drawers inferiores.
+
+### Formularios en modal que no pierden datos (T-0079)
+
+- **Modo fijo al abrir (D-437):** `ResponsiveModal` decide Drawer o Dialog al abrirse y no cambia mientras siga abierto. Girar el móvil o cruzar los 767 px volvería a montar los hijos. Cerrado, sigue a `useIsMobile()`.
+- **Estado por encima del modal (D-440):** en los formularios largos, `useForm` y el estado de interfaz viven en quien abre el modal, no en sus hijos (`useCreateWorkOrderForm` en `workflow-page`; `ReceiveVehicleDialog` crea el formulario fuera de `FormModal`). «Nueva OT» se reinicia **al abrir**, no al crear: tras guardar se cierra con los datos a la vista.
+- **`FormErrorBoundary`** (`shared/ui/form-error-boundary.tsx`) envuelve el contenido de `ResponsiveModal`. Un error de render muestra «Algo ha fallado en este formulario» con «Reintentar» dentro del modal, sin tumbar la página.
+- **Errores sin campo (D-439):** si al enviar ningún error se puede enfocar, `formSubmitHandler` emite el evento DOM `FORM_CLIENT_ERROR_EVENT` (`shared/forms/describe-errors.ts`). El `ResponsiveModal` que lo contiene lo pinta en su banner («No se puede guardar. Revisa: …»). `errorMessage` del servidor tiene prioridad.
+- **`SignaturePadField`:** con `value` (dataURL) es controlado. Lo pinta al montarse y sigue sus cambios (un `reset` lo vacía), así que volver a montarse no borra la firma. `resetKey` solo vacía cuando **cambia**, nunca al montarse. El documento no hace scroll y los drawers siguen al teclado: ver «Shell móvil y teclado» en `frontend.md`.
 
 ## Copy (UX writing)
 
@@ -116,7 +126,7 @@ Responsive: `useIsMobile()` (<768px). Controles `h-11` en móvil, 30px desde `lg
 
 | Métrica | Valor | Comando de recuento |
 |---|---|---|
-| Colores de paleta en features | 298 (T-0055; T-0053: 326 en 48 ficheros; T-0022: 372 en 53) | `grep -rEo "(slate|gray|zinc|emerald|amber|red|blue|rose|green)-[0-9]{2,3}" apps/frontend/src/features \| wc -l` |
+| Colores de paleta en features | 257 (T-0073; T-0055: 298; T-0053: 326 en 48 ficheros; T-0022: 372 en 53) | `grep -rEo "(slate|gray|zinc|emerald|amber|red|blue|rose|green)-[0-9]{2,3}" apps/frontend/src/features \| wc -l` |
 | `<table>` nativas | 31 | `grep -rc "<table" apps/frontend/src/features` |
 | `<button>` nativos | 84 | `grep -rc "<button" apps/frontend/src/features` |
 | `text-[Npx]` | 86 | `grep -rEo "text-\[[0-9]+px\]" apps/frontend/src \| wc -l` |

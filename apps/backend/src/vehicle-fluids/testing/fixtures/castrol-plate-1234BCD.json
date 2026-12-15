@@ -1,0 +1,42 @@
+[
+  {
+    "id": 7034,
+    "vehicleType": "Automóviles",
+    "make": "Audi (EU)",
+    "model": "A4, S4, RS 4",
+    "type": "A4 1.9 TDI (81 kW)",
+    "yearFrom": 1996,
+    "yearTo": 2000,
+    "full": "Automóviles - Audi (EU) - A4 1.9 TDI (81 kW)  - (1996 - 2000)"
+  },
+  {
+    "id": 6162,
+    "vehicleType": "Automóviles",
+    "make": "Audi (EU)",
+    "model": "A4, S4, RS 4",
+    "type": "A4 1.9 DI (55 kW)",
+    "yearFrom": 1996,
+    "yearTo": 2000,
+    "full": "Automóviles - Audi (EU) - A4 1.9 DI (55 kW)  - (1996 - 2000)"
+  },
+  {
+    "id": 7952,
+    "vehicleType": "Automóviles",
+    "make": "Audi (EU)",
+    "model": "A4, S4, RS 4",
+    "type": "A4 1.9 TDI quattro (81 kW)",
+    "yearFrom": 1996,
+    "yearTo": 2000,
+    "full": "Automóviles - Audi (EU) - A4 1.9 TDI quattro (81 kW)  - (1996 - 2000)"
+  },
+  {
+    "id": 4955,
+    "vehicleType": "Automóviles",
+    "make": "Audi (EU)",
+    "model": "A4, S4, RS 4",
+    "type": "A4 1.9 TDI (66 kW)",
+    "yearFrom": 1994,
+    "yearTo": 2001,
+    "full": "Automóviles - Audi (EU) - A4 1.9 TDI (66 kW)  - (1994 - 2001)"
+  }
+]

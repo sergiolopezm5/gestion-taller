@@ -1,7 +1,7 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/src/**/*.controller.ts. NO EDITAR A MANO. -->
 # API · índice de endpoints
 
-Total: 295 endpoints en 46 controladores. Sin prefijo global (en producción el proxy añade `/api`).
+Total: 302 endpoints en 47 controladores. Sin prefijo global (en producción el proxy añade `/api`).
 
 Formato: `MÉTODO ruta roles handler body:Dto ⚠flags :línea`. Roles: SA=SUPERADMIN (implica A), A=ADMIN, AD=ADMINISTRATION, R=RECEPTIONIST, M=MECHANIC, *=cualquier usuario autenticado.
 Flags: `PÚBLICO` sin JwtAuthGuard · `sin-Tenant` sin TenantGuard · `cualquier-rol` sin @Roles efectivo · `body-sin-validar` @Body sin ValidationPipe (no hay pipe global).
@@ -87,10 +87,10 @@ POST   /assistant/drafts/:id/discard                      M,R,AD,A   discard  :2
 
 ## /auth  ·  src/auth/auth.controller.ts  ·  guards: —
 ```
-POST   /auth/register                                     *          register body:RegisterDto  ⚠ PÚBLICO  :39
-POST   /auth/login                                        *          login body:LoginDto  ⚠ PÚBLICO  :50
-POST   /auth/refresh                                      *          refresh  ⚠ PÚBLICO  :79
-POST   /auth/logout                                       *          logout  ⚠ PÚBLICO  :101
+POST   /auth/register                                     *          register body:RegisterDto  ⚠ PÚBLICO  :40
+POST   /auth/login                                        *          login body:LoginDto  ⚠ PÚBLICO  :51
+POST   /auth/refresh                                      *          refresh body:RefreshDto  ⚠ PÚBLICO  :83
+POST   /auth/logout                                       *          logout  ⚠ PÚBLICO  :107
 ```
 
 ## /calendar-integrations  ·  src/calendar-integrations/calendar-integrations.controller.ts  ·  guards: Jwt+Tenant+Roles  ·  roles clase: A
@@ -429,6 +429,17 @@ GET    /users                                             SA         list  :31
 POST   /users                                             SA         create body:CreateTenantUserDto  :36
 PATCH  /users/:id                                         SA         update body:UpdateTenantUserDto  :45
 DELETE /users/:id                                         SA         remove  :55
+```
+
+## /vehicle-fluids  ·  src/vehicle-fluids/vehicle-fluids.controller.ts  ·  guards: Jwt+Tenant+Roles
+```
+GET    /vehicle-fluids                                    A,R,AD,M   list body:FluidsPlateQueryDto  :50
+POST   /vehicle-fluids/lookup                             A,R,M      lookup body:LookupFluidsDto  :59
+POST   /vehicle-fluids/select                             A,R,M      select body:SelectFluidsDto  :68
+GET    /vehicle-fluids/iada/makes                         A,R,M      iadaMakes  :84
+GET    /vehicle-fluids/iada/models                        A,R,M      iadaModels body:IadaModelsQueryDto  :90
+GET    /vehicle-fluids/iada/types                         A,R,M      iadaTypes body:IadaTypesQueryDto  :99
+POST   /vehicle-fluids/iada/select                        A,R,M      iadaSelect body:IadaSelectDto  :108
 ```
 
 ## /vehicles  ·  src/vehicles/vehicles.controller.ts  ·  guards: Jwt+Tenant+Roles

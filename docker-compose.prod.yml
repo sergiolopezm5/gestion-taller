@@ -4,8 +4,8 @@ x-backend-env: &backend-env
   # Token de acceso (JWT): corto, se renueva solo con el refresh.
   JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
   # Sesión (T-0064): token de acceso corto + refresh opaco en la cookie httpOnly gt_refresh.
-  # Duraciones con unidad s|m|h|d. Sin «Recordarme»: inactividad máxima y cookie de sesión.
-  SESSION_IDLE_TTL: ${SESSION_IDLE_TTL:-12h}
+  # Duraciones con unidad s|m|h|d. Sin «Recordarme»: inactividad máxima (cookie persistente, T-0075).
+  SESSION_IDLE_TTL: ${SESSION_IDLE_TTL:-7d}
   SESSION_REMEMBER_TTL: ${SESSION_REMEMBER_TTL:-30d}
   SESSION_APP_TTL: ${SESSION_APP_TTL:-90d}
   # Tope de toda la cadena de renovaciones: pasado este plazo hay que volver a entrar.
@@ -20,6 +20,14 @@ x-backend-env: &backend-env
   # Opcional: sin ellas, la búsqueda automática de matrícula queda desactivada.
   PLATE_LOOKUP_PROVIDER: ${PLATE_LOOKUP_PROVIDER:-}
   PLATE_LOOKUP_API_KEY: ${PLATE_LOOKUP_API_KEY:-}
+  # Fluidos y capacidades por matrícula (opcional, T-0071): sin URL, cada fuente queda desactivada.
+  FLUIDS_CASTROL_BASE_URL: ${FLUIDS_CASTROL_BASE_URL:-}
+  FLUIDS_TOTAL_BASE_URL: ${FLUIDS_TOTAL_BASE_URL:-}
+  FLUIDS_TOTAL_SITE_URL: ${FLUIDS_TOTAL_SITE_URL:-}
+  FLUIDS_TOTAL_CONFIGURATION: ${FLUIDS_TOTAL_CONFIGURATION:-}
+  FLUIDS_USER_AGENT: ${FLUIDS_USER_AGENT:-}
+  FLUIDS_IADA_URL: ${FLUIDS_IADA_URL:-}
+  FLUIDS_IADA_REFERER: ${FLUIDS_IADA_REFERER:-}
   # Opcional: avisos push (T-0037). Las tres o ninguna; sin ellas quedan desactivados. Ver docs/deployment-vps.md §3.
   WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
   WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}

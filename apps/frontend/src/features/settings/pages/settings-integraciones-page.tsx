@@ -6,6 +6,8 @@ import {
 import { getErrorMessage } from '@/shared/api/http-client'
 import { queryClient } from '@/shared/api/query-client'
 import { queryKeys } from '@/shared/api/query-keys'
+import { Switch } from '@/components/ui/switch'
+import { StatusBadge } from '@/shared/ui/status-badge'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 import { CalendarMigrationPanel } from '@/features/calendarIntegrations/components/calendar-migration-panel'
 
@@ -19,6 +21,7 @@ export function SettingsIntegracionesPage() {
     mutationFn: updateIntegrationSettingsRequest,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.vehicleFluidsAll })
     },
   })
 
@@ -47,42 +50,19 @@ export function SettingsIntegracionesPage() {
               isSaving={enabledMutation.isPending}
               onToggle={(enabled) => enabledMutation.mutate({ plateLookupEnabled: enabled })}
             />
+            <IntegrationRow
+              title="Consulta de fluidos por matrícula"
+              description="Consulta las capacidades y los productos recomendados (aceite, refrigerante, caja…) desde la OT y la ficha del vehículo. Solo se envía la matrícula a Castrol, TotalEnergies e IADA."
+              allowed={settings.fluidsLookupAllowed}
+              enabled={settings.fluidsLookupEnabled}
+              isSaving={enabledMutation.isPending}
+              onToggle={(enabled) => enabledMutation.mutate({ fluidsLookupEnabled: enabled })}
+            />
             <CalendarMigrationPanel />
           </div>
         ) : null}
       </div>
     </div>
-  )
-}
-
-function Toggle({
-  checked,
-  disabled,
-  onChange,
-}: {
-  checked: boolean
-  disabled: boolean
-  onChange: (checked: boolean) => void
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={[
-        'relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-        checked ? 'bg-primary' : 'bg-input',
-      ].join(' ')}
-    >
-      <span
-        className={[
-          'pointer-events-none inline-block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform',
-          checked ? 'translate-x-5' : 'translate-x-0.5',
-        ].join(' ')}
-      />
-    </button>
   )
 }
 
@@ -116,13 +96,16 @@ function IntegrationRow({
               <span className="text-sm text-muted-foreground">
                 {enabled ? 'Activado' : 'Desactivado'}
               </span>
-              <Toggle checked={enabled} disabled={isSaving} onChange={onToggle} />
+              <Switch
+                checked={enabled}
+                disabled={isSaving}
+                onCheckedChange={onToggle}
+                aria-label={title}
+              />
             </>
           ) : (
             <div className="text-right">
-              <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
-                No contratado
-              </span>
+              <StatusBadge tone="warning">No contratado</StatusBadge>
               <p className="mt-1.5 text-xs text-muted-foreground">
                 Contacta con tu proveedor para activarla.
               </p>

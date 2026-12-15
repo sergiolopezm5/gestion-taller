@@ -30,6 +30,28 @@ export function getWorkOrderVehicleBrandModel(order: WorkOrderDisplaySource) {
 }
 
 /**
+ * «1234ABC · Seat Ibiza»: matrícula y vehículo, de la ficha o, si es temporal,
+ * de lo apuntado en la OT. Sin matrícula devuelve `fallback` en su lugar.
+ */
+export function getWorkOrderVehicleLabel(order: WorkOrderDisplaySource, fallback = 'Sin matrícula') {
+  const plate = getWorkOrderVehiclePlate(order) || fallback
+  const brandModel = getWorkOrderVehicleBrandModel(order)
+  return brandModel ? `${plate} · ${brandModel}` : plate
+}
+
+/** Texto para buscar una OT: número, matrícula, marca, modelo y cliente (reales o temporales). */
+export function getWorkOrderSearchText(order: WorkOrderDisplaySource & { internalNumber: string }) {
+  return [
+    order.internalNumber,
+    getWorkOrderVehiclePlate(order),
+    getWorkOrderVehicleBrandModel(order),
+    getWorkOrderCustomerName(order),
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+/**
  * Título visible de la OT: el título que haya puesto el usuario; si no, la
  * matrícula, el cliente o el número de la orden.
  */

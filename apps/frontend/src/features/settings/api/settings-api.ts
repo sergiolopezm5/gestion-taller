@@ -30,7 +30,10 @@ export function updateSettingsRequest(
   })
 }
 
-export function updateIntegrationSettingsRequest(payload: { plateLookupEnabled: boolean }) {
+export function updateIntegrationSettingsRequest(payload: {
+  plateLookupEnabled?: boolean
+  fluidsLookupEnabled?: boolean
+}) {
   return httpRequest<TenantSettings>('/settings', {
     method: 'PUT',
     body: payload,

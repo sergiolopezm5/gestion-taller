@@ -34,6 +34,7 @@ model Tenant {
   userWorkOrderCardPrefs            UserWorkOrderCardPrefs[]
   timeEntries                       TimeEntry[]
   settings                          TenantSettings?
+  vehicleFluidProfiles              VehicleFluidProfile[]
   branding                          TenantBranding?
   pushSubscriptions                 PushSubscription[]
   pushPreferences                   UserPushPreference[]
@@ -116,6 +117,7 @@ model User {
   pushSubscriptions                 PushSubscription[]
   pushPreferences                   UserPushPreference[]
   authSessions                      AuthSession[]
+  vehicleFluidProfiles              VehicleFluidProfile[]
 
   // Planificación: solo los usuarios planificables reciben trabajo en la agenda.
   isSchedulable       Boolean @default(false)
@@ -629,6 +631,10 @@ model TenantSettings {
   // Funcionalidades de pago (habilitadas por tenant desde el panel SaaS; activadas por el ADMIN del taller)
   plateLookupAllowed Boolean @default(false)
   plateLookupEnabled Boolean @default(true)
+
+  // Fluidos y capacidades por matrícula (T-0071): `Allowed` lo fija el plan; `Enabled`, el ADMIN del taller.
+  fluidsLookupAllowed Boolean @default(false)
+  fluidsLookupEnabled Boolean @default(true)
 
   // Asistente de voz: `voiceAiAllowed` lo fija el plan (script/plataforma); el resto, el ADMIN del taller.
   voiceAssistantEnabled   Boolean          @default(true)
@@ -2298,4 +2304,33 @@ model LoginThrottle {
   lastFailedAt DateTime
 
   @@index([lastFailedAt])
+}
+
+enum FluidSource {
+  CASTROL
+  TOTALENERGIES
+  IADA
+}
+
+/// Fluidos y capacidades de un vehículo por matrícula (T-0071). Una fila por (taller, matrícula, fuente).
+model VehicleFluidProfile {
+  id              String      @id @default(uuid())
+  tenantId        String
+  tenant          Tenant      @relation(fields: [tenantId], references: [id])
+  /// Matrícula normalizada: mayúsculas, solo A-Z0-9.
+  plate           String
+  source          FluidSource
+  sourceVehicleId String
+  vehicleLabel    String
+  /// `{ v: 1, components: FluidComponent[] }`
+  data            Json
+  fetchedAt       DateTime
+  createdById     String?
+  createdBy       User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, plate, source])
+  @@index([tenantId])
 }

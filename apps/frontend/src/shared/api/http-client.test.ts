@@ -171,7 +171,7 @@ describe('renovación de la sesión ante un 401 (T-0064)', () => {
     expect(events).toBe(0)
   })
 
-  it('el refresh va con credenciales y la cabecera anti-CSRF, sin cuerpo ni Authorization', async () => {
+  it('el refresh va con credenciales y la cabecera anti-CSRF, sin Authorization y con solo isApp en el cuerpo', async () => {
     setAccessToken('token-viejo')
     const calls = mockWithRefresh(() => refreshOk())
     await httpRequest('/a')
@@ -180,7 +180,7 @@ describe('renovación de la sesión ante un 401 (T-0064)', () => {
     expect(refresh.init.method).toBe('POST')
     expect(new Headers(refresh.init.headers).get('X-Requested-With')).toBe('gestion-taller')
     expect(refresh.auth).toBeNull()
-    expect(refresh.init.body).toBeUndefined()
+    expect(JSON.parse(String(refresh.init.body))).toEqual({ isApp: false }) // T-0075, D-436
   })
 
   it('reintenta una vez un cuerpo JSON y FormData', async () => {

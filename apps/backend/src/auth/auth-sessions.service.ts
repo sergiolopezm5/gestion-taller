@@ -9,8 +9,13 @@ import { createHash, randomBytes, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_CONFIG, SessionConfig } from './session-config';
 
-/** Margen para reutilizar un refresh recién rotado (respuesta perdida, F5, dos pestañas). */
-export const REFRESH_GRACE_MS = 10_000;
+/**
+ * Margen para reutilizar una vez el refresh anterior si su sucesor no se ha usado nunca: respuesta
+ * perdida (iOS suspende la PWA con la renovación en vuelo), F5 o dos pestañas. 24 h (D-435).
+ */
+export const REFRESH_GRACE_MS = 24 * 60 * 60 * 1000;
+/** Usos de la gracia más tardíos que esto se registran como `warn` (SEC-56). */
+const GRACE_WARN_AFTER_SECONDS = 60;
 export const USER_AGENT_MAX_LENGTH = 512;
 const REFRESH_TOKEN_FORMAT = /^[A-Za-z0-9_-]{43}$/;
 
@@ -20,14 +25,21 @@ export type IssueOptions = {
   userAgent?: string;
 };
 
-export type RequestContext = { userAgent?: string; ip?: string };
+export type RequestContext = {
+  userAgent?: string;
+  ip?: string;
+  /** El cliente se declara app instalada: sube la familia a `isApp`, nunca la baja (D-436). */
+  isApp?: boolean;
+};
+
+type SessionFlags = { rememberMe: boolean; isApp: boolean };
 
 export type IssuedRefresh = {
   /** Valor opaco para la cookie. Solo existe aquí: en la BD va su hash. */
   refreshToken: string;
   expiresAt: Date;
-  /** `Max-Age` de la cookie, o `undefined` si es de sesión (sin «Recordarme» ni app). */
-  maxAgeSeconds?: number;
+  /** `Max-Age` de la cookie: siempre persistente (D-427). */
+  maxAgeSeconds: number;
 };
 
 export type RotatedSession = IssuedRefresh & {
@@ -92,7 +104,7 @@ export class AuthSessionsService {
         absoluteExpiresAt,
       },
     });
-    return this.result(raw, expiresAt, now, { rememberMe, isApp });
+    return this.result(raw, expiresAt, now);
   }
 
   /**
@@ -195,7 +207,8 @@ export class AuthSessionsService {
   ): Promise<IssuedRefresh> {
     const successorId = randomUUID();
     const next = this.newToken();
-    const expiresAt = this.slideExpiry(now, session, session.absoluteExpiresAt);
+    const flags = this.effectiveFlags(session, ctx);
+    const expiresAt = this.slideExpiry(now, flags, session.absoluteExpiresAt);
     const claimed = await this.prisma.$transaction(async (tx: Tx) => {
       const { count } = await tx.authSession.updateMany({
         where: { id: session.id, rotatedAt: null, revokedAt: null },
@@ -210,11 +223,15 @@ export class AuthSessionsService {
           successorId,
           next.hash,
           expiresAt,
+          flags,
         ),
       });
       return true;
     });
-    if (claimed) return this.result(next.raw, expiresAt, now, session);
+    if (claimed) {
+      this.logUpgrade(session, flags, ctx);
+      return this.result(next.raw, expiresAt, now);
+    }
 
     const fresh = await this.prisma.authSession.findUnique({
       where: { id: session.id },
@@ -226,8 +243,8 @@ export class AuthSessionsService {
   }
 
   /**
-   * Gracia: el refresh padre T0 ya se rotó hace menos de 10 s. Se acepta una sola vez, con el mismo
-   * user-agent y si su sucesor S sigue sin usar: se revoca S y se emite S' en su lugar.
+   * Gracia: el refresh padre T0 ya se rotó hace menos de REFRESH_GRACE_MS. Se acepta una sola vez,
+   * con el mismo user-agent y si su sucesor S sigue sin usar: se revoca S y se emite S' en su lugar.
    */
   private async rotateViaGrace(
     session: AuthSession,
@@ -238,7 +255,8 @@ export class AuthSessionsService {
     const successorId = randomUUID();
     const replacedById = session.replacedById;
     const next = this.newToken();
-    const expiresAt = this.slideExpiry(now, session, session.absoluteExpiresAt);
+    const flags = this.effectiveFlags(session, ctx);
+    const expiresAt = this.slideExpiry(now, flags, session.absoluteExpiresAt);
     await this.prisma.$transaction(async (tx: Tx) => {
       const grace = await tx.authSession.updateMany({
         where: { id: session.id, graceUsedAt: null, revokedAt: null },
@@ -258,10 +276,42 @@ export class AuthSessionsService {
           successorId,
           next.hash,
           expiresAt,
+          flags,
         ),
       });
     });
-    return this.result(next.raw, expiresAt, now, session);
+    const elapsedSeconds = session.rotatedAt
+      ? Math.round((now.getTime() - session.rotatedAt.getTime()) / 1000)
+      : 0;
+    // Pasado el minuto ya no es un F5 ni dos pestañas: `warn` para poder alertar (SEC-56).
+    const message = `Refresh por gracia tras ${elapsedSeconds} s: sucesor reemitido (${this.describe(session, ctx)})`;
+    if (elapsedSeconds > GRACE_WARN_AFTER_SECONDS) this.logger.warn(message);
+    else this.logger.log(message);
+    this.logUpgrade(session, flags, ctx);
+    return this.result(next.raw, expiresAt, now);
+  }
+
+  /** `isApp` solo sube: lo que la familia ya tenía, o lo que declara ahora el cliente. */
+  private effectiveFlags(
+    session: AuthSession,
+    ctx: RequestContext,
+  ): SessionFlags {
+    return {
+      rememberMe: session.rememberMe,
+      isApp: session.isApp || ctx.isApp === true,
+    };
+  }
+
+  private logUpgrade(
+    session: AuthSession,
+    flags: SessionFlags,
+    ctx: RequestContext,
+  ) {
+    if (flags.isApp && !session.isApp) {
+      this.logger.log(
+        `Sesión marcada como app en el refresh (${this.describe(session, ctx)})`,
+      );
+    }
   }
 
   private graceAllowed(
@@ -314,6 +364,7 @@ export class AuthSessionsService {
     id: string,
     tokenHash: string,
     expiresAt: Date,
+    flags: SessionFlags,
   ) {
     return {
       id,
@@ -321,8 +372,8 @@ export class AuthSessionsService {
       userId: parent.userId,
       tokenHash,
       familyId: parent.familyId,
-      rememberMe: parent.rememberMe,
-      isApp: parent.isApp,
+      rememberMe: flags.rememberMe,
+      isApp: flags.isApp,
       userAgent: this.truncateUserAgent(ctx.userAgent),
       tokenVersion: parent.tokenVersion,
       createdAt: now,
@@ -332,7 +383,7 @@ export class AuthSessionsService {
     };
   }
 
-  private ttlMs(flags: { rememberMe: boolean; isApp: boolean }): number {
+  private ttlMs(flags: SessionFlags): number {
     if (flags.isApp) return this.config.appTtlMs;
     if (flags.rememberMe) return this.config.rememberTtlMs;
     return this.config.idleTtlMs;
@@ -340,7 +391,7 @@ export class AuthSessionsService {
 
   private slideExpiry(
     now: Date,
-    flags: { rememberMe: boolean; isApp: boolean },
+    flags: SessionFlags,
     absoluteExpiresAt: Date,
   ): Date {
     return new Date(
@@ -348,19 +399,14 @@ export class AuthSessionsService {
     );
   }
 
-  private result(
-    raw: string,
-    expiresAt: Date,
-    now: Date,
-    flags: { rememberMe: boolean; isApp: boolean },
-  ): IssuedRefresh {
-    const persistent = flags.rememberMe || flags.isApp;
+  private result(raw: string, expiresAt: Date, now: Date): IssuedRefresh {
     return {
       refreshToken: raw,
       expiresAt,
-      maxAgeSeconds: persistent
-        ? Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / 1000))
-        : undefined,
+      maxAgeSeconds: Math.max(
+        0,
+        Math.ceil((expiresAt.getTime() - now.getTime()) / 1000),
+      ),
     };
   }
 

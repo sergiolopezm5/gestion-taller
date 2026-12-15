@@ -39,15 +39,13 @@ function attributes(secure: boolean, path: string): string[] {
   return attrs;
 }
 
-/** `Max-Age` solo en sesiones persistentes; sin él, la cookie es de sesión. */
+/** Siempre persistente: `Max-Age` con lo que le queda a la sesión (D-427, sin cookies de sesión). */
 export function buildRefreshCookie(
   value: string,
-  opts: { secure: boolean; path: string; maxAgeSeconds?: number },
+  opts: { secure: boolean; path: string; maxAgeSeconds: number },
 ): string {
   const attrs = attributes(opts.secure, opts.path);
-  if (opts.maxAgeSeconds !== undefined) {
-    attrs.push(`Max-Age=${opts.maxAgeSeconds}`);
-  }
+  attrs.push(`Max-Age=${opts.maxAgeSeconds}`);
   return `${REFRESH_COOKIE}=${value}; ${attrs.join('; ')}`;
 }
 

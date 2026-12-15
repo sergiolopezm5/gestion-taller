@@ -347,3 +347,19 @@ describe('AppointmentForm al editar: la visita sigue a los servicios (T-0070)', 
     expect((onSubmit.mock.calls[0][0] as { slots: unknown[] }).slots[0]).toMatchObject({ id: 's1', durationMinutes: 30 })
   })
 })
+
+describe('AppointmentForm: sin «Añadir descripción» (T-0078, D-428)', () => {
+  it('al crear, el servicio no ofrece añadir descripción', () => {
+    setup()
+    expect(screen.getByLabelText('Servicio 1')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Añadir descripción/ })).not.toBeInTheDocument()
+  })
+
+  it('al editar, un servicio con descripción la sigue mostrando y editando', () => {
+    const base = appointment([30], [slot('s1', 30)])
+    const withDescription = { ...base, jobs: [{ ...base.jobs![0], description: 'Revisar frenos' }] } as Appointment
+    setup({ mode: 'edit', initialAppointment: withDescription })
+    expect(screen.getByLabelText('Descripción del servicio 1')).toHaveValue('Revisar frenos')
+    expect(screen.queryByRole('button', { name: /Añadir descripción/ })).not.toBeInTheDocument()
+  })
+})

@@ -11,7 +11,7 @@ import {
   FormMessage,
   TextFormField,
 } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
+import { DateInput } from '@/shared/ui/date-input'
 import { Select } from '@/components/ui/select'
 import {
   createGoodsReceiptRequest,
@@ -228,7 +228,7 @@ export function GoodsReceiptEditorDialog({
                 <FormItem>
                   <FormLabel required>Fecha recepción</FormLabel>
                   <FormControl>
-                    <Input {...field} type="date" />
+                    <DateInput {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

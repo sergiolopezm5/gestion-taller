@@ -14,6 +14,8 @@ export type TenantSettings = {
   allowNegativeStock: boolean
   plateLookupAllowed: boolean
   plateLookupEnabled: boolean
+  fluidsLookupAllowed: boolean
+  fluidsLookupEnabled: boolean
   brandColor: string
   ctaColor: string
   timeZone: string

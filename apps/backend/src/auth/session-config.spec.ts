@@ -13,7 +13,7 @@ import {
 describe('session-config', () => {
   it('trae los valores por defecto', () => {
     expect(loadSessionConfig(() => undefined)).toEqual({
-      idleTtlMs: 12 * 3_600_000,
+      idleTtlMs: 7 * 86_400_000,
       rememberTtlMs: 30 * 86_400_000,
       appTtlMs: 90 * 86_400_000,
       absoluteTtlMs: 365 * 86_400_000,
@@ -72,9 +72,15 @@ describe('session-cookie', () => {
     expect(parseCookies(undefined).size).toBe(0);
   });
 
-  it('cookie de sesión sin Max-Age y persistente con él', () => {
-    expect(buildRefreshCookie('v', { secure: false, path: '/auth' })).toBe(
-      'gt_refresh=v; HttpOnly; SameSite=Strict; Path=/auth',
+  it('la cookie siempre es persistente, con Max-Age (D-427)', () => {
+    expect(
+      buildRefreshCookie('v', {
+        secure: false,
+        path: '/auth',
+        maxAgeSeconds: 7 * 86400,
+      }),
+    ).toBe(
+      'gt_refresh=v; HttpOnly; SameSite=Strict; Path=/auth; Max-Age=604800',
     );
     expect(
       buildRefreshCookie('v', {

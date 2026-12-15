@@ -1,5 +1,6 @@
 import { env } from '@/shared/config/env'
 import { setAccessToken } from '@/shared/api/access-token'
+import { isAppMode } from '@/shared/pwa/display-mode'
 
 /** Cabecera obligatoria en login, refresh y logout: fuerza el preflight (defensa CSRF, T-0064). */
 export const CSRF_HEADER = 'X-Requested-With'
@@ -53,7 +54,10 @@ async function doRefresh(): Promise<RefreshResult> {
     const response = await fetch(`${env.apiBaseUrl}/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
-      headers: { [CSRF_HEADER]: CSRF_VALUE },
+      headers: { [CSRF_HEADER]: CSRF_VALUE, 'Content-Type': 'application/json' },
+      // La PWA se declara en cada renovación (arranque, vuelta a la app, 401): si el login no la
+      // detectó, el servidor sube la sesión a app instalada y nunca la baja (T-0075, D-436).
+      body: JSON.stringify({ isApp: isAppMode() }),
     })
     if (response.status === 401) return { status: 'unauthorized' }
     if (!response.ok) return { status: 'transient', retryAfter: parseRetryAfter(response) }

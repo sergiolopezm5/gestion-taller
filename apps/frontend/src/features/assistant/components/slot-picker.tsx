@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { DateInput } from '@/shared/ui/date-input'
 import { Label } from '@/components/ui/label'
 import { ChoiceList } from '@/features/assistant/components/choice-list'
 import {
@@ -143,9 +143,8 @@ export function SlotPicker({
               <Label htmlFor={`${id}-date`} className="text-xs text-muted-foreground">
                 Día
               </Label>
-              <Input
+              <DateInput
                 id={`${id}-date`}
-                type="date"
                 value={date}
                 disabled={disabled}
                 aria-invalid={error ? true : undefined}

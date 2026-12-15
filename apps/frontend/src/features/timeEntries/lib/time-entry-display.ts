@@ -1,3 +1,4 @@
+import { getWorkOrderVehicleLabel } from "@/features/workOrders/lib/work-order-display";
 import type { TimeEntry } from "../model/types";
 
 export function getTimeEntryUserLabel(entry: TimeEntry) {
@@ -5,17 +6,7 @@ export function getTimeEntryUserLabel(entry: TimeEntry) {
 }
 
 export function getTimeEntryVehicleLabel(entry: TimeEntry) {
-  const plate =
-    entry.workOrder.vehicle?.plate ??
-    entry.workOrder.vehiclePlateText ??
-    "Sin matrícula";
-  const model = [
-    entry.workOrder.vehicle ? entry.workOrder.vehicle.brand : entry.workOrder.vehicleBrandText,
-    entry.workOrder.vehicle ? entry.workOrder.vehicle.model : entry.workOrder.vehicleModelText,
-  ]
-    .filter(Boolean)
-    .join(" ");
-  return model ? `${plate} · ${model}` : plate;
+  return getWorkOrderVehicleLabel(entry.workOrder);
 }
 
 export function getTimeEntryWorkOrderLabel(entry: TimeEntry) {

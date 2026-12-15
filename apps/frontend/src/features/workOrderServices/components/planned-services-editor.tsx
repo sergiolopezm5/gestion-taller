@@ -38,6 +38,7 @@ export function PlannedServicesEditor({
   onRowsChange,
   showValidationErrors,
   allowEmpty = false,
+  allowAddDescription = true,
   estimation,
   errors,
   onRowBlur,
@@ -47,6 +48,8 @@ export function PlannedServicesEditor({
   onRowsChange: Dispatch<SetStateAction<PlannedServiceDraft[]>>
   showValidationErrors: boolean
   allowEmpty?: boolean
+  /** Muestra «Añadir descripción» en cada servicio. Las descripciones ya existentes se ven siempre (D-428). */
+  allowAddDescription?: boolean
   /**
    * Errores que pinta el formulario padre (por posición). Si se pasan, sustituyen a la validación
    * interna que se activa con `showValidationErrors`; quien no los pasa no cambia.
@@ -234,7 +237,7 @@ export function PlannedServicesEditor({
                 <CharCount id={countId} value={row.name} max={SERVICE_NAME_MAX} className="ml-auto" />
               </div>
 
-              {matchedTemplate || job || !showDescription(row) ? (
+              {matchedTemplate || job || (allowAddDescription && !showDescription(row)) ? (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   {matchedTemplate ? (
                     <span className="inline-flex h-7 items-center rounded-full bg-primary/10 px-2 text-xs text-primary lg:h-[30px]">
@@ -248,7 +251,7 @@ export function PlannedServicesEditor({
                       onAccept={() => acceptEstimate(row.rowId, job)}
                     />
                   ) : null}
-                  {!showDescription(row) ? (
+                  {allowAddDescription && !showDescription(row) ? (
                     <button
                       type="button"
                       className={DASHED_CHIP_CLASS}

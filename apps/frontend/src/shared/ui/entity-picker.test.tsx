@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { EntityPicker } from './entity-picker'
 
 const items = [
@@ -87,5 +87,90 @@ describe('EntityPicker · foco y teclado', () => {
     await user.type(search, 'zzz')
     await user.keyboard('{ArrowDown}')
     expect(document.activeElement).toBe(search)
+  })
+})
+
+describe('EntityPicker · crear conserva lo escrito (T-0077)', () => {
+  async function typeAndOpen(user: ReturnType<typeof userEvent.setup>, text: string) {
+    await user.click(screen.getByRole('button', { name: /Elige cliente/ }))
+    const search = await screen.findByPlaceholderText('Buscar cliente...')
+    await user.type(search, text)
+  }
+
+  it('crear en línea: avisa a onCloseWithSearch con el texto antes de onCreateNew', async () => {
+    const calls: string[] = []
+    renderPicker({
+      inlineCreate: true,
+      createLabel: 'Nuevo cliente',
+      onCloseWithSearch: (text: string) => calls.push(`close:${text}`),
+      onCreateNew: (text?: string) => calls.push(`create:${text}`),
+    })
+    const user = userEvent.setup()
+    await typeAndOpen(user, 'Dani')
+    await user.click(screen.getByRole('button', { name: 'Nuevo cliente' }))
+    expect(calls).toEqual(['close:Dani', 'create:Dani'])
+    await waitFor(() => expect(screen.queryByPlaceholderText('Buscar cliente...')).toBeNull())
+  })
+
+  it('crear desde la lista: también deja el texto como valor temporal', async () => {
+    const onCloseWithSearch = vi.fn()
+    const onCreateNew = vi.fn()
+    renderPicker({ createLabel: 'Nuevo cliente', onCloseWithSearch, onCreateNew })
+    const user = userEvent.setup()
+    await typeAndOpen(user, 'Dani')
+    await user.click(screen.getByRole('button', { name: /Nuevo cliente/ }))
+    expect(onCloseWithSearch).toHaveBeenCalledWith('Dani')
+    expect(onCreateNew).toHaveBeenCalledWith('Dani')
+    expect(onCloseWithSearch.mock.invocationCallOrder[0]).toBeLessThan(onCreateNew.mock.invocationCallOrder[0])
+  })
+
+  it('crear sin texto no llama a onCloseWithSearch', async () => {
+    const onCloseWithSearch = vi.fn()
+    const onCreateNew = vi.fn()
+    renderPicker({ inlineCreate: true, createLabel: 'Nuevo cliente', onCloseWithSearch, onCreateNew })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /Elige cliente/ }))
+    await user.click(await screen.findByRole('button', { name: 'Nuevo cliente' }))
+    expect(onCloseWithSearch).not.toHaveBeenCalled()
+    expect(onCreateNew).toHaveBeenCalledWith('')
+  })
+
+  it('sin onCloseWithSearch: crear y cancelar, al reabrir la búsqueda conserva el texto hasta elegir algo', async () => {
+    renderPicker({ inlineCreate: true, createLabel: 'Nuevo cliente', onCreateNew: () => {} })
+    const user = userEvent.setup()
+    await typeAndOpen(user, 'Dani')
+    await user.click(screen.getByRole('button', { name: 'Nuevo cliente' }))
+    await waitFor(() => expect(screen.queryByPlaceholderText('Buscar cliente...')).toBeNull())
+
+    await user.click(screen.getByRole('button', { name: /Elige cliente/ }))
+    expect(await screen.findByPlaceholderText('Buscar cliente...')).toHaveValue('Dani')
+
+    // Elegir una opción olvida el texto recordado.
+    await user.clear(screen.getByPlaceholderText('Buscar cliente...'))
+    await user.click(screen.getByRole('button', { name: 'Ana' }))
+    await waitFor(() => expect(screen.queryByPlaceholderText('Buscar cliente...')).toBeNull())
+    await user.click(screen.getByRole('button', { name: /Elige cliente/ }))
+    expect(await screen.findByPlaceholderText('Buscar cliente...')).toHaveValue('')
+  })
+
+  it('sin onCloseWithSearch: si el valor cambió (se creó la entidad), al reabrir no vuelve el texto', async () => {
+    const props = {
+      placeholder: 'Elige cliente',
+      searchPlaceholder: 'Buscar cliente...',
+      items,
+      getItemId: (item: (typeof items)[number]) => item.id,
+      getItemLabel: (item: (typeof items)[number]) => item.name,
+      onSelect: () => {},
+      inlineCreate: true,
+      createLabel: 'Nuevo cliente',
+      onCreateNew: () => {},
+    }
+    const { rerender } = render(<EntityPicker {...props} value={null} />)
+    const user = userEvent.setup()
+    await typeAndOpen(user, 'Dani')
+    await user.click(screen.getByRole('button', { name: 'Nuevo cliente' }))
+    rerender(<EntityPicker {...props} value="b" />)
+    await user.click(screen.getByRole('button', { name: /Beto/ }))
+    expect(await screen.findByPlaceholderText('Buscar cliente...')).toHaveValue('')
   })
 })

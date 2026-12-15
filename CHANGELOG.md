@@ -9,6 +9,9 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+### Interno
+- 2026-12-15 · T-0086 · F-FLUIDS · Interno: la guía de despliegue en VPS documenta cómo activar «Fluidos y capacidades» a un taller (`tenant:features --fluids-lookup`) y sus variables `FLUIDS_*`.
+
 ## v0.6.3 · 2026-12-15
 
 ### Novedades

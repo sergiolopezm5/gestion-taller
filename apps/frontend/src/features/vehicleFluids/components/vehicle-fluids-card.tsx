@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { Droplet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { canConsultFluids } from '@/features/auth/lib/permissions'
 import { useAuth } from '@/features/auth/model/auth-store'
+import { FluidsProviderButtons } from '@/features/vehicleFluids/components/fluids-provider-buttons'
 import { FluidsResult } from '@/features/vehicleFluids/components/fluids-result'
 import { FluidsSourceLinks } from '@/features/vehicleFluids/components/fluids-source-links'
 import { VehicleFluidsProvider } from '@/features/vehicleFluids/components/vehicle-fluids-provider'
@@ -11,8 +11,28 @@ import {
   useVehicleFluidsContext,
   type VehicleFluidsContextValue,
 } from '@/features/vehicleFluids/hooks/vehicle-fluids-context'
+import { configuredSources, consultedBySource, providerPrivacyNote } from '@/features/vehicleFluids/lib/providers'
+import { FLUID_SOURCE_LABELS, type FluidProfileSource } from '@/features/vehicleFluids/model/types'
 import { getErrorMessage } from '@/shared/api/http-client'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
+
+const NOTICE_CLASS = 'space-y-1 rounded-control border border-warning/30 bg-warning/10 p-3'
+
+/** Fuentes que acaban de fallar: se nombran en el aviso y no se ofrecen otra vez mientras dura. */
+function failedSources(state: FluidsFlowState): FluidProfileSource[] {
+  if (state.step === 'unavailable') return state.tried
+  if (state.step === 'iada-unavailable') return ['IADA']
+  return []
+}
+
+function unavailableText(state: Extract<FluidsFlowState, { step: 'unavailable' }>) {
+  if (state.tried.length === 0) return 'No hemos podido obtener los fluidos de esta matrícula.'
+  const names = state.tried.map((source) => FLUID_SOURCE_LABELS[source]).join(' y ')
+  const plural = state.tried.length > 1
+  return state.reason === 'not-found'
+    ? `${names} no ${plural ? 'tienen' : 'tiene'} datos de esta matrícula.`
+    : `${names} no ${plural ? 'están disponibles' : 'está disponible'} ahora.`
+}
 
 function FlowNotice({ state }: { state: FluidsFlowState }) {
   switch (state.step) {
@@ -21,17 +41,19 @@ function FlowNotice({ state }: { state: FluidsFlowState }) {
       return <LoadingState label={state.step === 'looking' ? 'Consultando fluidos…' : 'Cargando capacidades…'} />
     case 'unavailable':
       return (
-        <div className="space-y-1 rounded-control border border-warning/30 bg-warning/10 p-3" role="status" data-testid="fluids-unavailable">
+        <div className={NOTICE_CLASS} role="status" data-testid="fluids-unavailable">
           <p className="text-sm text-foreground">
-            No hemos podido obtener los fluidos de esta matrícula. Puedes consultarlos a mano en el buscador oficial.
+            {unavailableText(state)} Prueba con otro proveedor o consúltalo a mano en el buscador oficial.
           </p>
           {state.tried.length > 0 ? <FluidsSourceLinks sources={state.tried} /> : null}
         </div>
       )
     case 'iada-unavailable':
       return (
-        <div className="space-y-1 rounded-control border border-warning/30 bg-warning/10 p-3" role="status" data-testid="fluids-iada-unavailable">
-          <p className="text-sm text-foreground">IADA no está disponible ahora. Puedes buscar el vehículo a mano en su web.</p>
+        <div className={NOTICE_CLASS} role="status" data-testid="fluids-iada-unavailable">
+          <p className="text-sm text-foreground">
+            IADA no está disponible ahora. Prueba con otro proveedor o busca el vehículo a mano en su web.
+          </p>
           <FluidsSourceLinks sources={['IADA']} />
         </div>
       )
@@ -44,7 +66,7 @@ function FlowNotice({ state }: { state: FluidsFlowState }) {
     case 'stale':
       return (
         <p className="rounded-control border border-warning/30 bg-warning/10 p-3 text-sm text-foreground" role="status" data-testid="fluids-stale">
-          La selección ha caducado. Pulsa de nuevo en «Consultar fluidos».
+          La selección ha caducado. Vuelve a elegir el proveedor.
         </p>
       )
     case 'error':
@@ -109,32 +131,30 @@ function CardBody({ context, frame }: { context: VehicleFluidsContextValue; fram
 
   const { state } = flow
   const busy = state.step === 'looking' || state.step === 'selecting' || state.step === 'rate-limited'
+  const consulted = consultedBySource(profiles).map(([source]) => source)
+  const offered = canConsult ? configuredSources(query.data?.providers) : []
 
   return wrap(
     <div className="min-w-0 space-y-3" data-testid="vehicle-fluids-card">
       {profiles.length > 0 ? (
-        <FluidsResult
-          profiles={profiles}
-          providers={query.data?.providers}
-          canConsult={canConsult && state.step !== 'rate-limited'}
-          busy={busy}
-          onConsult={(source) => flow.start(source)}
-          onPickIada={flow.openIada}
-        />
+        <FluidsResult profiles={profiles} />
       ) : (
-        <div className="space-y-2" data-testid="fluids-empty">
-          <p className="text-sm text-muted-foreground">
-            Aún no se han consultado los fluidos de esta matrícula. Se pide solo la matrícula a Castrol, TotalEnergies e IADA.
-          </p>
-          {state.step !== 'rate-limited' ? (
-            <Button type="button" variant="outline" disabled={busy} onClick={() => flow.start()} data-testid="fluids-consult">
-              <Droplet aria-hidden="true" />
-              Consultar fluidos
-            </Button>
-          ) : null}
-        </div>
+        <p className="text-sm text-muted-foreground" data-testid="fluids-empty">
+          Aún no se han consultado los fluidos de esta matrícula.
+          {offered.length > 0 ? ` Elige dónde consultarlos. ${providerPrivacyNote(offered)}` : null}
+        </p>
       )}
       <FlowNotice state={state} />
+      {canConsult && state.step !== 'rate-limited' ? (
+        <FluidsProviderButtons
+          providers={query.data?.providers}
+          consulted={consulted}
+          exclude={failedSources(state)}
+          busy={busy}
+          onConsult={flow.start}
+          onPickIada={flow.openIada}
+        />
+      ) : null}
     </div>,
   )
 }

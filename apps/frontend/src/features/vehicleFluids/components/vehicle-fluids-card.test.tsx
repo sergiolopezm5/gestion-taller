@@ -75,7 +75,7 @@ describe('VehicleFluidsCard · estados', () => {
     const { container } = setup(list([], false))
     await waitFor(() => expect(api.getVehicleFluidsRequest).toHaveBeenCalledWith(PLATE))
     expect(container.querySelector('[data-testid="vehicle-fluids-card"]')).toBeNull()
-    expect(screen.queryByText('Consultar fluidos')).toBeNull()
+    expect(screen.queryByTestId('fluids-providers')).toBeNull()
   })
 
   it('normaliza la matrícula antes de pedir (con espacios y minúsculas)', async () => {
@@ -85,9 +85,58 @@ describe('VehicleFluidsCard · estados', () => {
     expect(api.getVehicleFluidsRequest).toHaveBeenCalledWith('1234BCD')
   })
 
-  it('vacío: botón «Consultar fluidos» y no consulta solo (cupo)', async () => {
+  it('vacío: los tres logos como «Consultar en X», sin botón único y sin consultar solo (cupo)', async () => {
     setup(list([]))
-    expect(await screen.findByRole('button', { name: 'Consultar fluidos' })).toBeEnabled()
+    const pending = await screen.findByRole('group', { name: 'Consultar en' })
+    expect(within(pending).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Consultar en Castrol',
+      'Consultar en TotalEnergies',
+      'Elegir en IADA',
+    ])
+    expect(pending.querySelectorAll('img')).toHaveLength(3)
+    expect(screen.queryByRole('group', { name: 'Actualizar con' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Consultar fluidos' })).toBeNull()
+    // Qué recibe cada uno: la matrícula solo Castrol y TotalEnergies; IADA no.
+    expect(screen.getByTestId('fluids-empty')).toHaveTextContent(
+      'Castrol y TotalEnergies reciben solo la matrícula. En IADA eliges tú el vehículo; no recibe la matrícula.',
+    )
+    expect(api.lookupFluidsRequest).not.toHaveBeenCalled()
+  })
+
+  it('vacío: solo los proveedores configurados, y el texto nombra solo esos', async () => {
+    setup({
+      enabled: true,
+      profiles: [],
+      providers: [
+        { source: 'CASTROL', configured: true },
+        { source: 'TOTALENERGIES', configured: false },
+        { source: 'IADA', configured: true },
+      ],
+    })
+    const pending = await screen.findByRole('group', { name: 'Consultar en' })
+    expect(within(pending).getAllByRole('button').map((b) => b.getAttribute('data-testid'))).toEqual([
+      'fluids-provider-CASTROL',
+      'fluids-provider-IADA',
+    ])
+    expect(screen.getByTestId('fluids-empty')).toHaveTextContent('Castrol recibe solo la matrícula.')
+    expect(screen.getByTestId('fluids-empty')).not.toHaveTextContent('TotalEnergies')
+  })
+
+  it.each([
+    ['Consultar en Castrol', 'CASTROL'],
+    ['Consultar en TotalEnergies', 'TOTALENERGIES'],
+  ] as const)('vacío: «%s» consulta con su `source`', async (name, source) => {
+    api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source, variants })
+    const { user } = setup(list([]))
+    await user.click(await screen.findByRole('button', { name }))
+    await waitFor(() => expect(api.lookupFluidsRequest).toHaveBeenCalledWith({ plate: PLATE, source }))
+  })
+
+  it('vacío: «Elegir en IADA» abre la cascada sin consultar la matrícula', async () => {
+    api.getIadaMakesRequest.mockResolvedValue({ status: 'OK', items: [] })
+    const { user } = setup(list([]))
+    await user.click(await screen.findByRole('button', { name: 'Elegir en IADA' }))
+    expect(await screen.findByRole('dialog', { name: /IADA/ })).toBeInTheDocument()
     expect(api.lookupFluidsRequest).not.toHaveBeenCalled()
   })
 
@@ -95,9 +144,10 @@ describe('VehicleFluidsCard · estados', () => {
     let release!: (value: unknown) => void
     api.lookupFluidsRequest.mockReturnValue(new Promise((resolve) => (release = resolve)))
     const { user } = setup(list([]))
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     expect(await screen.findByText('Consultando fluidos…')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Consultar fluidos' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Consultar en Castrol' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Elegir en IADA' })).toBeDisabled()
     await act(async () => release({ status: 'DISABLED' }))
   })
 
@@ -116,7 +166,7 @@ describe('VehicleFluidsCard · estados', () => {
     async (status) => {
       api.lookupFluidsRequest.mockResolvedValue({ status, tried: ['CASTROL', 'TOTALENERGIES'] })
       const { user } = setup(list([]))
-      await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+      await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
       const notice = await screen.findByTestId('fluids-unavailable')
       const links = within(notice).getAllByRole('link')
       expect(links.map((l) => l.textContent)).toEqual([
@@ -138,9 +188,9 @@ describe('VehicleFluidsCard · estados', () => {
       new ApiError('Too many', 429, { code: 'FLUIDS_RATE_LIMITED', retryAfterSeconds: 600 }),
     )
     const { user } = setup(list([]))
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     expect(await screen.findByText(/Inténtalo en 10 min/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Consultar fluidos' })).toBeNull()
+    expect(screen.queryByTestId('fluids-providers')).toBeNull()
   })
 
   it('429 con perfil guardado: desaparecen los botones de proveedor', async () => {
@@ -157,7 +207,7 @@ describe('VehicleFluidsCard · estados', () => {
     api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'CASTROL', variants: [variants[0]] })
     api.selectFluidsRequest.mockRejectedValue(stale)
     const { user } = setup(list([]))
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     expect(await screen.findByTestId('fluids-stale')).toBeInTheDocument()
     expect(api.lookupFluidsRequest).toHaveBeenCalledTimes(2)
     expect(api.selectFluidsRequest).toHaveBeenCalledTimes(2)
@@ -171,7 +221,7 @@ describe('VehicleFluidsCard · estados', () => {
       .mockRejectedValueOnce(new ApiError('Caducado', 400, { code: 'FLUIDS_VARIANT_NOT_VERIFIED' }))
       .mockResolvedValueOnce(matched())
     const { user } = setup(list([]))
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     await waitFor(() => expect(api.selectFluidsRequest).toHaveBeenCalledTimes(2))
     expect(screen.queryByTestId('fluids-stale')).toBeNull()
   })
@@ -179,14 +229,14 @@ describe('VehicleFluidsCard · estados', () => {
   it('un error cualquiera (500) se muestra', async () => {
     api.lookupFluidsRequest.mockRejectedValue(new ApiError('Boom interno', 500))
     const { user } = setup(list([]))
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     expect(await screen.findByText('Boom interno')).toBeInTheDocument()
   })
 
   it('DISABLED en el lookup: refresca la lista (la tarjeta se oculta si queda apagada)', async () => {
     api.lookupFluidsRequest.mockResolvedValue({ status: 'DISABLED' })
     const { user, container } = setup(list([]))
-    const consult = await screen.findByRole('button', { name: 'Consultar fluidos' })
+    const consult = await screen.findByRole('button', { name: 'Consultar en Castrol' })
     api.getVehicleFluidsRequest.mockResolvedValue(list([], false))
     await user.click(consult)
     await waitFor(() => expect(api.getVehicleFluidsRequest).toHaveBeenCalledTimes(2))
@@ -199,7 +249,7 @@ describe('VehicleFluidsCard · flujos', () => {
     api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'CASTROL', variants: [variants[0]] })
     api.selectFluidsRequest.mockResolvedValue(matched())
     const { user } = setup(list([]))
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     await waitFor(() =>
       expect(api.selectFluidsRequest).toHaveBeenCalledWith({ plate: PLATE, source: 'CASTROL', sourceVehicleId: 'v1' }),
     )
@@ -211,7 +261,7 @@ describe('VehicleFluidsCard · flujos', () => {
     api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'CASTROL', variants })
     api.selectFluidsRequest.mockResolvedValue(matched())
     const { user } = setup(list([]))
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     const dialog = await screen.findByRole('dialog')
     expect(api.selectFluidsRequest).not.toHaveBeenCalled()
     const submit = within(dialog).getByRole('button', { name: 'Ver fluidos' })
@@ -228,7 +278,7 @@ describe('VehicleFluidsCard · flujos', () => {
   it('cancelar el diálogo de variantes no llama a select', async () => {
     api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'CASTROL', variants })
     const { user } = setup(list([]))
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -243,14 +293,14 @@ describe('VehicleFluidsCard · flujos', () => {
       iada: {
         status: 'AMBIGUOUS',
         candidates: [
-          { typeId: 't1', label: 'Seat León 1.6 TDI 90', make: 'SEAT', model: 'León', type: '1.6 TDI' },
-          { typeId: 't2', label: 'Seat León 1.6 TDI 105', make: 'SEAT', model: 'León', type: '1.6 TDI' },
+          { typeId: 't1', category: 'CARS', label: 'Seat León 1.6 TDI 90', make: 'SEAT', model: 'León', type: '1.6 TDI' },
+          { typeId: 't2', category: 'CARS', label: 'Seat León 1.6 TDI 105', make: 'SEAT', model: 'León', type: '1.6 TDI' },
         ],
       },
     })
     api.selectIadaTypeRequest.mockResolvedValue({ status: 'OK', profile: iadaProfile })
     const { user } = setup(list([]))
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     const dialog = await screen.findByRole('dialog')
     const submit = within(dialog).getByRole('button', { name: 'Ver capacidades' })
     expect(submit).toBeDisabled()
@@ -278,16 +328,17 @@ describe('VehicleFluidsCard · flujos', () => {
       profile: castrolProfile,
       iada: {
         status: 'NONE',
-        preselect: { makeId: 'm1', make: 'SEAT', models: [{ modelId: 'mo2', label: 'León' }] },
+        preselect: { category: 'CARS', makeId: 'm1', make: 'SEAT', models: [{ modelId: 'mo2', label: 'León' }] },
       },
     })
     api.selectIadaTypeRequest.mockResolvedValue({ status: 'OK', profile: iadaProfile })
     const { user } = setup(list([]))
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     const dialog = await screen.findByRole('dialog')
     // Marca preseleccionada: el selector ya muestra SEAT y aparece el de modelo.
     await within(dialog).findByRole('button', { name: /SEAT/ })
     expect(api.getIadaModelsRequest).toHaveBeenCalledWith('m1')
+    expect(api.getIadaMakesRequest).toHaveBeenCalledWith('CARS')
     const submit = within(dialog).getByRole('button', { name: 'Ver capacidades' })
     expect(submit).toBeDisabled()
 
@@ -310,7 +361,7 @@ describe('VehicleFluidsCard · flujos', () => {
       iada: { status: 'UNAVAILABLE' },
     })
     const { user } = setup(list([]))
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     const notice = await screen.findByTestId('fluids-iada-unavailable')
     expect(within(notice).getByRole('link')).toHaveAttribute('href', expect.stringContaining('iada.es'))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -320,7 +371,7 @@ describe('VehicleFluidsCard · flujos', () => {
     api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'TOTALENERGIES', variants: [variants[0]] })
     api.selectFluidsRequest.mockResolvedValue({ status: 'UNAVAILABLE' })
     const { user } = setup(list([]))
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en TotalEnergies' }))
     const notice = await screen.findByTestId('fluids-unavailable')
     expect(within(notice).getByRole('link')).toHaveTextContent('TotalEnergies')
   })
@@ -328,7 +379,7 @@ describe('VehicleFluidsCard · flujos', () => {
   it('lookup OK sin variantes: aviso de no disponible, nunca select', async () => {
     api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'CASTROL', variants: [] })
     const { user } = setup(list([]))
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     expect(await screen.findByTestId('fluids-unavailable')).toBeInTheDocument()
     expect(api.selectFluidsRequest).not.toHaveBeenCalled()
   })
@@ -343,7 +394,7 @@ describe('VehicleFluidsCard · flujos', () => {
     expect(api.lookupFluidsRequest).not.toHaveBeenCalled()
   })
 
-  it('FLUIDS_IADA_NOT_VERIFIED: purga las listas de IADA (D-423) y repite el lookup', async () => {
+  it('FLUIDS_IADA_NOT_VERIFIED: purga las listas de IADA (D-423) y repite el lookup con la fuente del cruce', async () => {
     api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'CASTROL', variants })
     api.selectIadaTypeRequest.mockRejectedValue(new ApiError('No verificado', 400, { code: 'FLUIDS_IADA_NOT_VERIFIED' }))
     api.selectFluidsRequest.mockResolvedValue({
@@ -351,17 +402,18 @@ describe('VehicleFluidsCard · flujos', () => {
       profile: castrolProfile,
       iada: {
         status: 'AMBIGUOUS',
-        candidates: [{ typeId: 't1', label: 'Candidato A', make: 'S', model: 'L', type: 'T' }],
+        candidates: [{ typeId: 't1', category: 'CARS', label: 'Candidato A', make: 'S', model: 'L', type: 'T' }],
       },
     })
     const { user, client } = setup(list([]))
     // Listas cacheadas con ids que van a caducar.
-    client.setQueryData(queryKeys.fluidsIadaMakes, { status: 'OK', items: [] })
-    client.setQueryData(queryKeys.fluidsIadaModels('m1'), { status: 'OK', items: [] })
-    client.setQueryData(queryKeys.fluidsIadaTypes('mo1'), { status: 'OK', items: [] })
+    client.setQueryData(queryKeys.fluidsIadaMakes('CARS'), { status: 'OK', items: [] })
+    client.setQueryData(queryKeys.fluidsIadaMakes('LCV'), { status: 'OK', items: [] })
+    client.setQueryData(queryKeys.fluidsIadaModels('CARS', 'm1'), { status: 'OK', items: [] })
+    client.setQueryData(queryKeys.fluidsIadaTypes('LCV', 'mo1'), { status: 'OK', items: [] })
     client.setQueryData(queryKeys.vehicleFluids('OTRA'), list([]))
 
-    await user.click(await screen.findByRole('button', { name: 'Consultar fluidos' }))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     let dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('radio', { name: variants[0].label }))
     await user.click(within(dialog).getByRole('button', { name: 'Ver fluidos' }))
@@ -370,10 +422,11 @@ describe('VehicleFluidsCard · flujos', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Ver capacidades' }))
 
     await waitFor(() => expect(api.lookupFluidsRequest).toHaveBeenCalledTimes(2))
-    expect(api.lookupFluidsRequest).toHaveBeenLastCalledWith({ plate: PLATE, source: undefined })
-    expect(client.getQueryData(queryKeys.fluidsIadaMakes)).toBeUndefined()
-    expect(client.getQueryData(queryKeys.fluidsIadaModels('m1'))).toBeUndefined()
-    expect(client.getQueryData(queryKeys.fluidsIadaTypes('mo1'))).toBeUndefined()
+    expect(api.lookupFluidsRequest).toHaveBeenLastCalledWith({ plate: PLATE, source: 'CASTROL' })
+    expect(client.getQueryData(queryKeys.fluidsIadaMakes('CARS'))).toBeUndefined()
+    expect(client.getQueryData(queryKeys.fluidsIadaMakes('LCV'))).toBeUndefined()
+    expect(client.getQueryData(queryKeys.fluidsIadaModels('CARS', 'm1'))).toBeUndefined()
+    expect(client.getQueryData(queryKeys.fluidsIadaTypes('LCV', 'mo1'))).toBeUndefined()
     // Solo se purga IADA: lo demás sigue en caché.
     expect(client.getQueryData(queryKeys.vehicleFluids('OTRA'))).toBeDefined()
   })
@@ -385,7 +438,7 @@ describe('VehicleFluidsCard · permisos y función apagada', () => {
     expect(await screen.findByTestId('fluids-result')).toBeInTheDocument()
     expect(screen.queryByTestId('fluids-provider-CASTROL')).toBeNull()
     expect(screen.queryByTestId('fluids-provider-IADA')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Consultar fluidos' })).toBeNull()
+    expect(screen.queryByTestId('fluids-providers')).toBeNull()
   })
 
   it('ADMINISTRATION con enabled:true y perfil: solo ve, sin botones', async () => {
@@ -418,8 +471,7 @@ describe('VehicleFluidsCard · permisos y función apagada', () => {
 
   it('los botones llevan el logo de cada proveedor (imagen decorativa, nombre en el botón)', async () => {
     setup(list([castrolProfile], true))
-    const group = await screen.findByRole('group', { name: 'Consultar en otro proveedor' })
-    const images = group.querySelectorAll('img')
+    const images = (await screen.findByTestId('fluids-providers')).querySelectorAll('img')
     expect(images).toHaveLength(3)
     images.forEach((img) => expect(img).toHaveAttribute('alt', ''))
   })
@@ -433,12 +485,14 @@ describe('VehicleFluidsCard · permisos y función apagada', () => {
     )
     unmount()
 
-    api.lookupFluidsRequest.mockClear()
+    api.lookupFluidsRequest.mockReset()
+    api.lookupFluidsRequest.mockResolvedValue({ status: 'UNAVAILABLE', tried: ['CASTROL'] })
     const total = profile('TOTALENERGIES', [oil])
     const second = setup(list([total]))
     await second.user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     await waitFor(() => expect(api.lookupFluidsRequest).toHaveBeenCalledWith({ plate: PLATE, source: 'CASTROL' }))
-    expect(screen.getByRole('button', { name: 'Actualizar con TotalEnergies' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Actualizar con TotalEnergies' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Consultar en Castrol' })).toBeNull()
   })
 
   it('ningún proveedor configurado: aviso en lugar de botones', async () => {
@@ -630,11 +684,259 @@ describe('VehicleFluidsCard · resultado', () => {
     const { container } = setup(list([bad]))
     await screen.findByTestId('fluids-result')
     // Las únicas imágenes son los logos de los botones de proveedor; nada del texto de terceros.
-    const logos = screen.getByRole('group', { name: 'Consultar en otro proveedor' })
+    const logos = screen.getByTestId('fluids-providers')
     container.querySelectorAll('img').forEach((img) => expect(logos.contains(img)).toBe(true))
     expect(container.querySelector('img[src="x"], [onerror]')).toBeNull()
     expect(container.querySelector('script')).toBeNull()
     expect(screen.getAllByText(evil, { exact: false }).length).toBeGreaterThan(0)
     expect(screen.getByText('<script>alert(2)</script>')).toBeInTheDocument()
+  })
+})
+
+describe('VehicleFluidsCard · proveedor elegido y restantes (D-450)', () => {
+  const sourcesOfCalls = () => api.lookupFluidsRequest.mock.calls.map(([payload]) => payload.source)
+
+  it.each([
+    ['UNAVAILABLE', 'Castrol no está disponible ahora.'],
+    ['NOT_FOUND', 'Castrol no tiene datos de esta matrícula.'],
+  ] as const)('%s de Castrol: aviso con su nombre y enlace; TotalEnergies e IADA siguen ofrecidos', async (status, text) => {
+    api.lookupFluidsRequest.mockResolvedValue({ status, tried: ['CASTROL'] })
+    const { user } = setup(list([]))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
+    const notice = await screen.findByTestId('fluids-unavailable')
+    expect(notice).toHaveTextContent(text)
+    expect(within(notice).getAllByRole('link').map((l) => l.textContent)).toEqual(['Abrir buscador de Castrol'])
+    // No se ofrece repetir a ciegas el mismo; los demás, sí.
+    expect(screen.queryByRole('button', { name: 'Consultar en Castrol' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Consultar en TotalEnergies' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Elegir en IADA' })).toBeEnabled()
+  })
+
+  it('TotalEnergies bloqueado (403/WAF → UNAVAILABLE) con perfil de Castrol: aviso y el resto a mano', async () => {
+    api.lookupFluidsRequest.mockResolvedValue({ status: 'UNAVAILABLE', tried: ['TOTALENERGIES'] })
+    const { user } = setup(list([castrolProfile]))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en TotalEnergies' }))
+    expect(await screen.findByTestId('fluids-unavailable')).toHaveTextContent('TotalEnergies no está disponible ahora.')
+    expect(screen.queryByTestId('fluids-provider-TOTALENERGIES')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Actualizar con Castrol' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Elegir en IADA' })).toBeEnabled()
+    expect(screen.getByTestId('fluids-result')).toBeInTheDocument()
+  })
+
+  it('IADA caída tras el cruce: el aviso la nombra y no se ofrece IADA mientras dura', async () => {
+    api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'CASTROL', variants: [variants[0]] })
+    api.selectFluidsRequest.mockResolvedValue({ status: 'OK', profile: castrolProfile, iada: { status: 'UNAVAILABLE' } })
+    const { user } = setup(list([]))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
+    expect(await screen.findByTestId('fluids-iada-unavailable')).toHaveTextContent('IADA no está disponible ahora.')
+    expect(screen.queryByTestId('fluids-provider-IADA')).toBeNull()
+    expect(screen.getByTestId('fluids-provider-TOTALENERGIES')).toBeEnabled()
+  })
+
+  it('cancelar el diálogo de variante devuelve los proveedores', async () => {
+    api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'TOTALENERGIES', variants })
+    const { user } = setup(list([]))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en TotalEnergies' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    for (const name of ['Consultar en Castrol', 'Consultar en TotalEnergies', 'Elegir en IADA']) {
+      expect(screen.getByRole('button', { name })).toBeEnabled()
+    }
+  })
+
+  it('cancelar el diálogo de IADA devuelve los proveedores', async () => {
+    api.getIadaMakesRequest.mockResolvedValue({ status: 'OK', items: [] })
+    const { user } = setup(list([castrolProfile]))
+    await user.click(await screen.findByRole('button', { name: 'Elegir en IADA' }))
+    const dialog = await screen.findByRole('dialog', { name: /IADA/ })
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('button', { name: 'Elegir en IADA' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Consultar en TotalEnergies' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Actualizar con Castrol' })).toBeEnabled()
+  })
+
+  it('con perfil: pendientes en «Consultar en» (primero) y consultados en «Actualizar con»', async () => {
+    setup(list([castrolProfile]))
+    const pending = await screen.findByRole('group', { name: 'Consultar en' })
+    const done = screen.getByRole('group', { name: 'Actualizar con' })
+    expect(within(pending).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Consultar en TotalEnergies',
+      'Elegir en IADA',
+    ])
+    expect(within(done).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Actualizar con Castrol'])
+    expect(pending.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('todos consultados: solo «Actualizar con», sin grupo de pendientes ni «otro proveedor»', async () => {
+    setup(list([castrolProfile, profile('TOTALENERGIES', [oil]), iadaProfile]))
+    const done = await screen.findByRole('group', { name: 'Actualizar con' })
+    expect(within(done).getAllByRole('button')).toHaveLength(3)
+    expect(screen.queryByRole('group', { name: 'Consultar en' })).toBeNull()
+    expect(screen.queryByText(/otro proveedor/)).toBeNull()
+  })
+
+  it('stale: sin «Consultar fluidos» y con los proveedores a mano', async () => {
+    const stale = new ApiError('Caducado', 400, { code: 'FLUIDS_VARIANT_NOT_VERIFIED' })
+    api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'CASTROL', variants: [variants[0]] })
+    api.selectFluidsRequest.mockRejectedValue(stale)
+    const { user } = setup(list([]))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
+    const notice = await screen.findByTestId('fluids-stale')
+    expect(notice).not.toHaveTextContent('Consultar fluidos')
+    expect(notice).toHaveTextContent('Vuelve a elegir el proveedor')
+    expect(screen.getByRole('button', { name: 'Consultar en Castrol' })).toBeEnabled()
+  })
+
+  it('IADA abierta a mano y FLUIDS_IADA_NOT_VERIFIED: no consulta la matrícula, queda caducado', async () => {
+    api.getIadaMakesRequest.mockResolvedValue({ status: 'OK', items: [{ id: 'm1', label: 'SEAT', name: 'SEAT' }] })
+    api.getIadaModelsRequest.mockResolvedValue({ status: 'OK', items: [{ id: 'mo1', label: 'León', name: 'León' }] })
+    api.getIadaTypesRequest.mockResolvedValue({ status: 'OK', items: [{ id: 'ty1', label: '1.6 TDI', name: '1.6' }] })
+    api.selectIadaTypeRequest.mockRejectedValue(new ApiError('No verificado', 400, { code: 'FLUIDS_IADA_NOT_VERIFIED' }))
+    const { user } = setup(list([castrolProfile]))
+    await user.click(await screen.findByRole('button', { name: 'Elegir en IADA' }))
+    const dialog = await screen.findByRole('dialog', { name: /IADA/ })
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /Elige la marca/ })).toBeEnabled())
+    await user.click(within(dialog).getByRole('button', { name: /Elige la marca/ }))
+    await user.click(await screen.findByRole('button', { name: 'SEAT' }))
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /Elige el modelo/ })).toBeEnabled())
+    await user.click(within(dialog).getByRole('button', { name: /Elige el modelo/ }))
+    await user.click(await screen.findByRole('button', { name: 'León' }))
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /Elige el tipo/ })).toBeEnabled())
+    await user.click(within(dialog).getByRole('button', { name: /Elige el tipo/ }))
+    await user.click(await screen.findByRole('button', { name: '1.6 TDI' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Ver capacidades' }))
+    expect(await screen.findByTestId('fluids-stale')).toBeInTheDocument()
+    expect(api.lookupFluidsRequest).not.toHaveBeenCalled()
+  })
+
+  it('nunca se consulta sin `source` desde la pantalla', async () => {
+    api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'CASTROL', variants: [variants[0]] })
+    api.selectFluidsRequest
+      .mockRejectedValueOnce(new ApiError('Caducado', 400, { code: 'FLUIDS_VARIANT_NOT_VERIFIED' }))
+      .mockResolvedValue(matched())
+    const { user } = setup(list([]))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
+    await waitFor(() => expect(api.selectFluidsRequest).toHaveBeenCalledTimes(2))
+    api.lookupFluidsRequest.mockResolvedValue({ status: 'UNAVAILABLE', tried: ['TOTALENERGIES'] })
+    await user.click(await screen.findByRole('button', { name: 'Consultar en TotalEnergies' }))
+    await screen.findByTestId('fluids-unavailable')
+    expect(sourcesOfCalls()).toEqual(['CASTROL', 'CASTROL', 'TOTALENERGIES'])
+  })
+})
+
+describe('VehicleFluidsCard · categoría de IADA (D-451)', () => {
+  const seat: IadaOption = { id: 'm1', label: 'SEAT', name: 'SEAT' }
+  const renault: IadaOption = { id: 'r2', label: 'Renault (EU)', name: 'Renault (EU)' }
+
+  function mockCatalog() {
+    api.getIadaMakesRequest.mockImplementation((category: string) =>
+      Promise.resolve({ status: 'OK', items: category === 'LCV' ? [renault] : [seat] }),
+    )
+    api.getIadaModelsRequest.mockResolvedValue({ status: 'OK', items: [{ id: 'mo1', label: 'Master', name: 'Master' }] })
+  }
+
+  async function openIadaManually() {
+    mockCatalog()
+    const view = setup(list([castrolProfile]))
+    await view.user.click(await screen.findByRole('button', { name: 'Elegir en IADA' }))
+    const dialog = await screen.findByRole('dialog', { name: /IADA/ })
+    return { ...view, dialog }
+  }
+
+  it('por defecto turismos: selector de dos opciones y marcas con ?category=CARS', async () => {
+    const { dialog } = await openIadaManually()
+    const group = within(dialog).getByRole('radiogroup', { name: 'Tipo de vehículo' })
+    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Turismos', 'Comerciales < 7,5 t'])
+    expect(within(group).getByRole('radio', { name: 'Turismos' })).toHaveAttribute('aria-checked', 'true')
+    await waitFor(() => expect(api.getIadaMakesRequest).toHaveBeenCalledWith('CARS'))
+    expect(api.getIadaMakesRequest).not.toHaveBeenCalledWith('LCV')
+  })
+
+  it('cambiar a comerciales vacía marca y modelo, pide ?category=LCV y cada lista va en su clave', async () => {
+    const { dialog, user, client } = await openIadaManually()
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /Elige la marca/ })).toBeEnabled())
+    await user.click(within(dialog).getByRole('button', { name: /Elige la marca/ }))
+    await user.click(await screen.findByRole('button', { name: 'SEAT' }))
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /Elige el modelo/ })).toBeInTheDocument())
+
+    await user.click(within(dialog).getByRole('radio', { name: 'Comerciales < 7,5 t' }))
+    expect(within(dialog).getByRole('radio', { name: 'Comerciales < 7,5 t' })).toHaveAttribute('aria-checked', 'true')
+    await waitFor(() => expect(api.getIadaMakesRequest).toHaveBeenCalledWith('LCV'))
+    expect(within(dialog).queryByRole('button', { name: /Elige el modelo/ })).toBeNull()
+    expect(within(dialog).getByRole('button', { name: 'Ver capacidades' })).toBeDisabled()
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /Elige la marca/ })).toBeEnabled())
+    await user.click(within(dialog).getByRole('button', { name: /Elige la marca/ }))
+    expect(await screen.findByRole('button', { name: 'Renault (EU)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'SEAT' })).toBeNull()
+
+    expect(client.getQueryData(queryKeys.fluidsIadaMakes('CARS'))).toEqual({ status: 'OK', items: [seat] })
+    expect(client.getQueryData(queryKeys.fluidsIadaMakes('LCV'))).toEqual({ status: 'OK', items: [renault] })
+    expect(client.getQueryData(queryKeys.fluidsIadaModels('CARS', 'm1'))).toBeDefined()
+  })
+
+  it('un cruce que acabó en comerciales abre en comerciales con la marca sugerida', async () => {
+    mockCatalog()
+    api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'CASTROL', variants: [variants[0]] })
+    api.selectFluidsRequest.mockResolvedValue({
+      status: 'OK',
+      profile: castrolProfile,
+      iada: {
+        status: 'NONE',
+        preselect: { category: 'LCV', makeId: 'r2', make: 'Renault (EU)', models: [{ modelId: 'mo1', label: 'Master' }] },
+      },
+    })
+    const { user } = setup(list([]))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
+    const dialog = await screen.findByRole('dialog', { name: /IADA/ })
+    expect(within(dialog).getByRole('radio', { name: 'Comerciales < 7,5 t' })).toHaveAttribute('aria-checked', 'true')
+    await within(dialog).findByRole('button', { name: /Renault \(EU\)/ })
+    expect(api.getIadaMakesRequest).toHaveBeenCalledWith('LCV')
+    expect(api.getIadaModelsRequest).toHaveBeenCalledWith('r2')
+    expect(api.getIadaMakesRequest).not.toHaveBeenCalledWith('CARS')
+  })
+
+  it('candidatos de las dos categorías: cada uno dice «Turismo» o «Comercial»', async () => {
+    api.getIadaMakesRequest.mockResolvedValue({ status: 'OK', items: [] })
+    api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'CASTROL', variants: [variants[0]] })
+    api.selectFluidsRequest.mockResolvedValue({
+      status: 'OK',
+      profile: castrolProfile,
+      iada: {
+        status: 'AMBIGUOUS',
+        candidates: [
+          { typeId: 't1', category: 'CARS', label: 'Renault Trafic 2.0 dCi', make: 'R', model: 'Trafic', type: '2.0' },
+          { typeId: 't2', category: 'LCV', label: 'Renault Master 2.3 dCi', make: 'R', model: 'Master', type: '2.3' },
+        ],
+      },
+    })
+    const { user } = setup(list([]))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
+    const dialog = await screen.findByRole('dialog', { name: /IADA/ })
+    expect(within(dialog).getByRole('radio', { name: /Trafic/ })).toHaveTextContent('Turismo')
+    expect(within(dialog).getByRole('radio', { name: /Master/ })).toHaveTextContent('Comercial')
+    // «Ninguno coincide» abre la cascada en la categoría del primer candidato.
+    await user.click(within(dialog).getByRole('button', { name: 'Ninguno coincide: buscar a mano' }))
+    expect(within(dialog).getByRole('radio', { name: 'Turismos' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('candidatos de una sola categoría: sin insignia', async () => {
+    api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'CASTROL', variants: [variants[0]] })
+    api.selectFluidsRequest.mockResolvedValue({
+      status: 'OK',
+      profile: castrolProfile,
+      iada: {
+        status: 'AMBIGUOUS',
+        candidates: [
+          { typeId: 't1', category: 'LCV', label: 'Master A', make: 'R', model: 'Master', type: 'A' },
+          { typeId: 't2', category: 'LCV', label: 'Master B', make: 'R', model: 'Master', type: 'B' },
+        ],
+      },
+    })
+    const { user } = setup(list([]))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
+    const dialog = await screen.findByRole('dialog', { name: /IADA/ })
+    expect(within(dialog).getByRole('radio', { name: 'Master A' })).not.toHaveTextContent('Comercial')
   })
 })

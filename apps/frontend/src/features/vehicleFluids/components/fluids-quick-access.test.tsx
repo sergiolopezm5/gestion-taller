@@ -90,12 +90,12 @@ describe('Acceso rápido a fluidos (D-448)', () => {
     await user.click(screen.getByTestId('fluids-quick-button'))
     const drawer = await screen.findByRole('dialog', { name: 'Fluidos y capacidades' })
 
-    await user.click(await within(drawer).findByTestId('fluids-consult'))
+    await user.click(await within(drawer).findByTestId('fluids-provider-CASTROL'))
     expect(api.lookupFluidsRequest).toHaveBeenCalledTimes(1)
     // El estado de la consulta se ve en los dos sitios.
     expect(await within(drawer).findByText('Consultando fluidos…')).toBeInTheDocument()
     expect(within(sidebar).getByText('Consultando fluidos…')).toBeInTheDocument()
-    expect(within(sidebar).getByTestId('fluids-consult')).toBeDisabled()
+    expect(within(sidebar).getByTestId('fluids-provider-CASTROL')).toBeDisabled()
 
     resolveLookup({ status: 'OK', source: 'CASTROL', variants })
     expect(await screen.findAllByRole('dialog', { name: 'Elige la variante del vehículo' })).toHaveLength(1)

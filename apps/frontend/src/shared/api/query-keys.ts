@@ -26,9 +26,11 @@ export const queryKeys = {
   vehicleFluidsAll: ["vehicle-fluids"] as const,
   vehicleFluids: (plate: string) => ["vehicle-fluids", plate] as const,
   fluidsIadaAll: ["vehicle-fluids-iada"] as const,
-  fluidsIadaMakes: ["vehicle-fluids-iada", "makes"] as const,
-  fluidsIadaModels: (makeId: string) => ["vehicle-fluids-iada", "models", makeId] as const,
-  fluidsIadaTypes: (modelId: string) => ["vehicle-fluids-iada", "types", modelId] as const,
+  fluidsIadaMakes: (category: string) => ["vehicle-fluids-iada", "makes", category] as const,
+  fluidsIadaModels: (category: string, makeId: string) =>
+    ["vehicle-fluids-iada", "models", category, makeId] as const,
+  fluidsIadaTypes: (category: string, modelId: string) =>
+    ["vehicle-fluids-iada", "types", category, modelId] as const,
   materials: (active?: "true" | "false" | "all") =>
     ["materials", { active: active ?? null }] as const,
   materialSkuPreview: (payload: object) =>

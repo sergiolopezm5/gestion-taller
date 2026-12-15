@@ -76,8 +76,22 @@ export type IadaOption = {
   yearTo?: number
 }
 
+/** Categorías del buscador de IADA (D-451): turismos y comerciales ligeros (< 7,5 t). */
+export type IadaCategory = 'CARS' | 'LCV'
+export const IADA_CATEGORIES: IadaCategory[] = ['CARS', 'LCV']
+export const IADA_CATEGORY_LABELS: Record<IadaCategory, string> = {
+  CARS: 'Turismos',
+  LCV: 'Comerciales < 7,5 t',
+}
+/** Etiqueta en singular para un candidato. */
+export const IADA_CATEGORY_ITEM_LABELS: Record<IadaCategory, string> = {
+  CARS: 'Turismo',
+  LCV: 'Comercial',
+}
+
 export type IadaCandidate = {
   typeId: string
+  category: IadaCategory
   label: string
   make: string
   model: string
@@ -87,6 +101,7 @@ export type IadaCandidate = {
 }
 
 export type IadaPreselect = {
+  category: IadaCategory
   makeId: string
   make: string
   models: Array<{ modelId: string; label: string; yearFrom?: number; yearTo?: number }>

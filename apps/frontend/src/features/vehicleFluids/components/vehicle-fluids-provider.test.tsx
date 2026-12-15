@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FluidsQuickButton, FluidsQuickDrawer } from '@/features/vehicleFluids/components/fluids-quick-access'
 import { FluidsSection } from '@/features/vehicleFluids/components/fluids-section'
 import { VehicleFluidsProvider } from '@/features/vehicleFluids/components/vehicle-fluids-provider'
+import { ApiError } from '@/shared/api/http-client'
 import { castrolProfile, variants } from '@/features/vehicleFluids/testing/fixtures'
 import { renderApp } from '@/test/render-app'
 
@@ -76,7 +77,7 @@ describe('VehicleFluidsProvider: cambios en la OT con el drawer o el flujo abier
     const user = userEvent.setup()
     renderApp(<Harness initial="1234BCD" />)
     await user.click(await screen.findByTestId('fluids-quick-button'))
-    await user.click(await screen.findByTestId('fluids-consult'))
+    await user.click(await screen.findByTestId('fluids-provider-CASTROL'))
     await screen.findByRole('dialog', { name: 'Elige la variante del vehículo' })
     fireEvent.click(screen.getByText('cambiar-matricula'))
     expect(screen.queryByRole('dialog', { name: 'Elige la variante del vehículo' })).toBeNull()
@@ -89,7 +90,7 @@ describe('VehicleFluidsProvider: cambios en la OT con el drawer o el flujo abier
     const user = userEvent.setup()
     renderApp(<Harness initial="1234BCD" />)
     await user.click(await screen.findByTestId('fluids-quick-button'))
-    await user.click(await screen.findByTestId('fluids-consult'))
+    await user.click(await screen.findByTestId('fluids-provider-CASTROL'))
     expect(await screen.findAllByText('Consultando fluidos…')).not.toHaveLength(0)
 
     fireEvent.click(screen.getByText('cambiar-matricula'))
@@ -98,6 +99,46 @@ describe('VehicleFluidsProvider: cambios en la OT con el drawer o el flujo abier
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(screen.queryByRole('dialog', { name: 'Elige la variante del vehículo' })).toBeNull()
     expect(api.selectFluidsRequest).not.toHaveBeenCalled()
+  })
+
+  it('una selección en vuelo de la matrícula anterior no cambia el origen de IADA de la nueva (no consulta Castrol a ciegas)', async () => {
+    api.getVehicleFluidsRequest.mockResolvedValue({ enabled: true, profiles: [] })
+    api.lookupFluidsRequest.mockResolvedValue({ status: 'OK', source: 'CASTROL', variants: [variants[0]] })
+    let resolveSelect: (value: unknown) => void = () => {}
+    api.selectFluidsRequest.mockReturnValue(new Promise((resolve) => (resolveSelect = resolve)))
+    api.getIadaMakesRequest.mockResolvedValue({ status: 'OK', items: [{ id: 'm1', label: 'SEAT', name: 'SEAT' }] })
+    api.getIadaModelsRequest.mockResolvedValue({ status: 'OK', items: [{ id: 'mo1', label: 'León', name: 'León' }] })
+    api.getIadaTypesRequest.mockResolvedValue({ status: 'OK', items: [{ id: 'ty1', label: '1.6 TDI', name: '1.6' }] })
+    api.selectIadaTypeRequest.mockRejectedValue(new ApiError('No verificado', 400, { code: 'FLUIDS_IADA_NOT_VERIFIED' }))
+    const user = userEvent.setup()
+    renderApp(<Harness initial="1234BCD" />)
+    await user.click(await screen.findByTestId('fluids-quick-button'))
+    await user.click(await screen.findByTestId('fluids-provider-CASTROL'))
+    await waitFor(() => expect(api.selectFluidsRequest).toHaveBeenCalledTimes(1))
+
+    // La OT cambia de vehículo y el usuario abre IADA a mano en la nueva matrícula.
+    fireEvent.click(screen.getByText('cambiar-matricula'))
+    await user.click(await screen.findByTestId('fluids-provider-IADA'))
+    const dialog = await screen.findByRole('dialog', { name: /IADA/ })
+    // Llega la respuesta de la matrícula anterior (OK con IADA sin cruce).
+    resolveSelect({ status: 'OK', profile: castrolProfile, iada: { status: 'NONE' } })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /Elige la marca/ })).toBeEnabled())
+    await user.click(within(dialog).getByRole('button', { name: /Elige la marca/ }))
+    await user.click(await screen.findByRole('button', { name: 'SEAT' }))
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /Elige el modelo/ })).toBeEnabled())
+    await user.click(within(dialog).getByRole('button', { name: /Elige el modelo/ }))
+    await user.click(await screen.findByRole('button', { name: 'León' }))
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /Elige el tipo/ })).toBeEnabled())
+    await user.click(within(dialog).getByRole('button', { name: /Elige el tipo/ }))
+    await user.click(await screen.findByRole('button', { name: '1.6 TDI' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Ver capacidades' }))
+
+    await waitFor(() => expect(api.selectIadaTypeRequest).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    // Solo la consulta original de la matrícula anterior; la nueva no debe lanzar otra.
+    expect(api.lookupFluidsRequest).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -109,7 +150,7 @@ describe('Roles', () => {
     renderApp(<Harness initial="1234BCD" />)
     await user.click(await screen.findByTestId('fluids-quick-button'))
     await screen.findByTestId('fluids-result')
-    expect(screen.queryByTestId('fluids-consult')).toBeNull()
+    expect(screen.queryByTestId('fluids-provider-CASTROL')).toBeNull()
     expect(screen.queryByRole('button', { name: /Actualizar|Volver a consultar|Consultar/i })).toBeNull()
   })
 

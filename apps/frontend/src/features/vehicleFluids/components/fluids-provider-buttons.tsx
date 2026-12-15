@@ -1,7 +1,9 @@
+import { useId } from 'react'
 import { Button } from '@/components/ui/button'
 import castrolLogo from '@/features/vehicleFluids/assets/castrol.svg'
 import iadaLogo from '@/features/vehicleFluids/assets/iada.png'
 import totalEnergiesLogo from '@/features/vehicleFluids/assets/totalenergies.png'
+import { configuredSources } from '@/features/vehicleFluids/lib/providers'
 import {
   FLUID_SOURCE_LABELS,
   type FluidProfileSource,
@@ -16,46 +18,40 @@ const PROVIDER_LOGOS: Record<FluidProfileSource, string> = {
   IADA: iadaLogo,
 }
 
-const ALL_PROVIDERS: FluidProfileSource[] = ['CASTROL', 'TOTALENERGIES', 'IADA']
-
 function actionLabel(source: FluidProfileSource, consulted: boolean) {
   const name = FLUID_SOURCE_LABELS[source]
   if (source === 'IADA') return consulted ? `Cambiar en ${name}` : `Elegir en ${name}`
   return consulted ? `Actualizar con ${name}` : `Consultar en ${name}`
 }
 
-/**
- * Un botón con el logo por proveedor configurado (todos si el backend aún no lo dice): Castrol y
- * TotalEnergies repiten la consulta en esa fuente; IADA abre su cascada marca → modelo → tipo.
- */
-export function FluidsProviderButtons({
-  providers,
+function ProviderGroup({
+  title,
+  sources,
   consulted,
   busy,
   onConsult,
   onPickIada,
 }: {
-  providers?: FluidProviderStatus[]
-  consulted: FluidProfileSource[]
+  title: string
+  sources: FluidProfileSource[]
+  consulted: boolean
   busy: boolean
   onConsult: (source: FluidSourceName) => void
   onPickIada: () => void
 }) {
-  const sources = providers
-    ? ALL_PROVIDERS.filter((source) => providers.some((p) => p.source === source && p.configured))
-    : ALL_PROVIDERS
-  if (sources.length === 0) {
-    return (
-      <p className="text-xs text-muted-foreground" data-testid="fluids-no-providers">
-        No hay proveedores de fluidos configurados en este servidor. Avisa al administrador.
-      </p>
-    )
-  }
-
+  const titleId = useId()
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="Consultar en otro proveedor">
+    <div
+      className="flex min-w-0 flex-wrap items-center gap-2"
+      role="group"
+      aria-labelledby={titleId}
+      data-testid={consulted ? 'fluids-providers-consulted' : 'fluids-providers-pending'}
+    >
+      <span id={titleId} className="text-xs text-muted-foreground">
+        {title}
+      </span>
       {sources.map((source) => {
-        const label = actionLabel(source, consulted.includes(source))
+        const label = actionLabel(source, consulted)
         return (
           <Button
             key={source}
@@ -72,6 +68,51 @@ export function FluidsProviderButtons({
           </Button>
         )
       })}
+    </div>
+  )
+}
+
+/**
+ * Un botón con el logo por proveedor configurado (D-450): primero los no consultados («Consultar
+ * en X»), después los ya consultados («Actualizar con X»). Castrol y TotalEnergies consultan esa
+ * fuente; IADA abre su cascada marca → modelo → tipo. `exclude` quita la fuente que acaba de
+ * fallar, para no ofrecer repetirla a ciegas mientras dura su aviso.
+ */
+export function FluidsProviderButtons({
+  providers,
+  consulted,
+  exclude = [],
+  busy,
+  onConsult,
+  onPickIada,
+}: {
+  providers?: FluidProviderStatus[]
+  consulted: FluidProfileSource[]
+  exclude?: FluidProfileSource[]
+  busy: boolean
+  onConsult: (source: FluidSourceName) => void
+  onPickIada: () => void
+}) {
+  const configured = configuredSources(providers)
+  if (configured.length === 0) {
+    return (
+      <p className="text-xs text-muted-foreground" data-testid="fluids-no-providers">
+        No hay proveedores de fluidos configurados en este servidor. Avisa al administrador.
+      </p>
+    )
+  }
+  const offered = configured.filter((source) => !exclude.includes(source))
+  const pending = offered.filter((source) => !consulted.includes(source))
+  const done = offered.filter((source) => consulted.includes(source))
+  if (offered.length === 0) return null
+
+  const groupProps = { busy, onConsult, onPickIada }
+  return (
+    <div className="min-w-0 space-y-2" data-testid="fluids-providers">
+      {pending.length > 0 ? (
+        <ProviderGroup title="Consultar en" sources={pending} consulted={false} {...groupProps} />
+      ) : null}
+      {done.length > 0 ? <ProviderGroup title="Actualizar con" sources={done} consulted {...groupProps} /> : null}
     </div>
   )
 }

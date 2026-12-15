@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { groupComponents, splitProducts, summarizeProfiles } from '@/features/vehicleFluids/lib/group-components'
+import {
+  blocksByKind,
+  groupComponents,
+  sharedInfo,
+  splitProducts,
+  summarizeProfiles,
+} from '@/features/vehicleFluids/lib/group-components'
 import {
   ac,
   auto,
@@ -79,5 +85,48 @@ describe('splitProducts (D-449)', () => {
       { name: 'C', role: 'ALTERNATIVE' as const },
     ]
     expect(splitProducts(products)).toEqual({ recommended: products[1], alternatives: [products[0], products[2]] })
+  })
+})
+
+describe('orden de proveedores y bloque común (T-0085)', () => {
+  const oilOf = (over: Partial<Parameters<typeof component>[0]> = {}) => component({ kind: 'ENGINE_OIL', ...over })
+  const coolantOf = (over: Partial<Parameters<typeof component>[0]> = {}) => component({ kind: 'COOLANT', ...over })
+
+  it('aceite Castrol → TotalEnergies → IADA y refrigerante IADA → Castrol → TotalEnergies', () => {
+    const groups = groupComponents([
+      profile('IADA', [oilOf(), coolantOf()]),
+      profile('TOTALENERGIES', [oilOf(), coolantOf()]),
+      profile('CASTROL', [oilOf(), coolantOf()]),
+    ])
+    const order = (key: string) => groups.find((g) => g.key === key)?.entries.map((e) => e.source)
+    expect(order('ENGINE_OIL')).toEqual(['CASTROL', 'TOTALENERGIES', 'IADA'])
+    expect(order('COOLANT')).toEqual(['IADA', 'CASTROL', 'TOTALENERGIES'])
+  })
+
+  it('sharedInfo: cada dato del primero que lo da, motor de «Código:» y notas sin repetir', () => {
+    const [group] = groupComponents([
+      profile('CASTROL', [oilOf({ capacityText: ' ', notes: ['Código: OM642', 'Con filtro'] })]),
+      profile('IADA', [oilOf({ capacityText: '8 L', interval: '25000 km', notes: ['código: OTRO', 'Con filtro', 'Uso: Flexible'] })]),
+    ])
+    expect(sharedInfo(group.entries)).toEqual({
+      capacity: '8 L',
+      interval: '25000 km',
+      engineCode: 'OM642',
+      notes: ['Con filtro', 'Uso: Flexible'],
+    })
+  })
+
+  it('sharedInfo sin datos: todo vacío', () => {
+    const [group] = groupComponents([profile('CASTROL', [oilOf()])])
+    expect(sharedInfo(group.entries)).toEqual({ capacity: null, interval: null, engineCode: null, notes: [] })
+  })
+
+  it('blocksByKind: un bloque en los habituales y uno por tipo en «Otros»', () => {
+    const groups = groupComponents([profile('CASTROL', [grease, ac]), profile('IADA', [component({ kind: 'GREASE', label: 'Grasa' })])])
+    const others = groups.find((g) => g.key === 'OTHERS')
+    expect(others && blocksByKind(others).map((b) => [b.kind, b.entries.length])).toEqual([
+      ['GREASE', 2],
+      ['AC', 1],
+    ])
   })
 })

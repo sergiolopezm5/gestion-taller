@@ -137,7 +137,7 @@ function CardBody({ context, frame }: { context: VehicleFluidsContextValue; fram
   return wrap(
     <div className="min-w-0 space-y-3" data-testid="vehicle-fluids-card">
       {profiles.length > 0 ? (
-        <FluidsResult profiles={profiles} />
+        <FluidsResult profiles={profiles} plate={plate} />
       ) : (
         <p className="text-sm text-muted-foreground" data-testid="fluids-empty">
           Aún no se han consultado los fluidos de esta matrícula.

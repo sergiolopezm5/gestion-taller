@@ -45,6 +45,10 @@ export interface DownloadDeps {
   lookup?: PublicLookup;
 }
 
+/** Saltos de redirección que se siguen como mucho; cada uno pasa las mismas comprobaciones. */
+export const MAX_REDIRECTS = 3;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
 function statusError(status: number): DownloadError {
   if (status >= 300 && status < 400)
     return new DownloadError('definitive', 'redirect', status);
@@ -75,18 +79,55 @@ function parseTarget(rawUrl: string, allowedHosts: readonly string[]): URL {
 }
 
 /**
+ * Destino de una redirección (relativo a la URL actual) o el fallo. Un destino `https:` bien
+ * formado cuyo único problema es que su host no está en la lista es transitorio (`redirect-host`,
+ * sin caché negativa: corregir el entorno surte efecto al momento, D-464); sin `Location` o con
+ * esquema, puerto, credenciales o IP literal no válidos, definitivo (`redirect`).
+ */
+function redirectTarget(
+  current: URL,
+  location: string | undefined,
+  allowedHosts: readonly string[],
+  status: number,
+): URL | DownloadError {
+  const invalid = new DownloadError('definitive', 'redirect', status);
+  if (!location) return invalid;
+  let next: URL;
+  try {
+    next = new URL(location, current);
+  } catch {
+    return invalid;
+  }
+  if (isValidTarget(next, allowedHosts)) return next;
+  return isValidTarget(next, [next.hostname.toLowerCase()])
+    ? new DownloadError('transient', 'redirect-host', status)
+    : invalid;
+}
+
+function isValidTarget(url: URL, allowedHosts: readonly string[]): boolean {
+  try {
+    parseTarget(url.toString(), allowedHosts);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * GET a un tercero con todas las defensas de salida: `https:` y puerto por defecto, host exacto
  * de la lista, DNS que solo admite IP públicas (`lookup` del propio socket: la IP validada es la
- * de la conexión), sin redirecciones, solo `User-Agent` y `Accept`, sin compresión, tiempo total
- * limitado y lectura en streaming que aborta al pasar `maxBytes` (también si `Content-Length`
- * ya lo supera). No interpreta el contenido.
+ * de la conexión), solo `User-Agent` y `Accept`, sin compresión, tiempo total limitado y lectura
+ * en streaming que aborta al pasar `maxBytes` (también si `Content-Length` ya lo supera). Sigue
+ * hasta `MAX_REDIRECTS` redirecciones (p. ej. `castrol.com` → `www.castrol.com`), y cada destino
+ * pasa las mismas comprobaciones que la URL inicial; si no, es fallo definitivo `redirect`. El
+ * tiempo cuenta para la descarga entera. No interpreta el contenido.
  */
 export async function downloadLimited(
   rawUrl: string,
   options: DownloadOptions,
   deps: DownloadDeps = {},
 ): Promise<DownloadResult> {
-  const url = parseTarget(rawUrl, options.allowedHosts);
+  const first = parseTarget(rawUrl, options.allowedHosts);
   const request = deps.request ?? httpsRequest;
   const lookup = deps.lookup ?? publicOnlyLookup;
 
@@ -107,78 +148,104 @@ export async function downloadLimited(
       options.timeoutMs,
     );
 
-    try {
-      req = request(
-        {
-          protocol: 'https:',
-          hostname: url.hostname,
-          path: `${url.pathname}${url.search}`,
-          method: 'GET',
-          agent: false,
-          lookup: lookup as RequestOptions['lookup'],
-          headers: {
-            'User-Agent': options.userAgent,
-            Accept: options.accept,
-            'Accept-Encoding': 'identity',
+    const hop = (url: URL, redirectsLeft: number) => {
+      try {
+        req = request(
+          {
+            protocol: 'https:',
+            hostname: url.hostname,
+            path: `${url.pathname}${url.search}`,
+            method: 'GET',
+            agent: false,
+            lookup: lookup as RequestOptions['lookup'],
+            headers: {
+              'User-Agent': options.userAgent,
+              Accept: options.accept,
+              'Accept-Encoding': 'identity',
+            },
           },
-        },
-        (res) => {
-          const status = res.statusCode ?? 0;
-          if (status < 200 || status >= 300) {
-            res.destroy();
-            finish(statusError(status));
-            return;
-          }
-          const encoding = String(res.headers['content-encoding'] ?? '')
-            .trim()
-            .toLowerCase();
-          if (encoding && encoding !== 'identity') {
-            res.destroy();
-            finish(new DownloadError('definitive', 'encoding', status));
-            return;
-          }
-          const declared = Number(res.headers['content-length']);
-          if (Number.isFinite(declared) && declared > options.maxBytes) {
-            res.destroy();
-            finish(new DownloadError('definitive', 'too-large', status));
-            return;
-          }
-          const chunks: Buffer[] = [];
-          let total = 0;
-          res.on('data', (chunk: Buffer) => {
-            if (settled) return;
-            total += chunk.length;
-            if (total > options.maxBytes) {
+          (res) => {
+            if (settled) {
+              res.destroy();
+              return;
+            }
+            const status = res.statusCode ?? 0;
+            if (REDIRECT_STATUSES.has(status)) {
+              res.destroy();
+              const next = redirectTarget(
+                url,
+                res.headers.location,
+                options.allowedHosts,
+                status,
+              );
+              if (next instanceof DownloadError) {
+                finish(next);
+                return;
+              }
+              if (redirectsLeft <= 0) {
+                finish(new DownloadError('definitive', 'redirect', status));
+                return;
+              }
+              hop(next, redirectsLeft - 1);
+              return;
+            }
+            if (status < 200 || status >= 300) {
+              res.destroy();
+              finish(statusError(status));
+              return;
+            }
+            const encoding = String(res.headers['content-encoding'] ?? '')
+              .trim()
+              .toLowerCase();
+            if (encoding && encoding !== 'identity') {
+              res.destroy();
+              finish(new DownloadError('definitive', 'encoding', status));
+              return;
+            }
+            const declared = Number(res.headers['content-length']);
+            if (Number.isFinite(declared) && declared > options.maxBytes) {
               res.destroy();
               finish(new DownloadError('definitive', 'too-large', status));
               return;
             }
-            chunks.push(chunk);
-          });
-          res.on('end', () =>
-            finish(null, {
-              status,
-              contentType: String(res.headers['content-type'] ?? ''),
-              body: Buffer.concat(chunks),
-            }),
-          );
-          const broken = () =>
-            finish(new DownloadError('transient', 'network', status));
-          res.on('error', broken);
-          res.on('aborted', broken);
-        },
-      );
-      req.on('error', (error: NodeJS.ErrnoException) =>
-        finish(
-          new DownloadError(
-            'transient',
-            error?.code === 'ENOTPUBLIC' ? 'not-public' : 'network',
+            const chunks: Buffer[] = [];
+            let total = 0;
+            res.on('data', (chunk: Buffer) => {
+              if (settled) return;
+              total += chunk.length;
+              if (total > options.maxBytes) {
+                res.destroy();
+                finish(new DownloadError('definitive', 'too-large', status));
+                return;
+              }
+              chunks.push(chunk);
+            });
+            res.on('end', () =>
+              finish(null, {
+                status,
+                contentType: String(res.headers['content-type'] ?? ''),
+                body: Buffer.concat(chunks),
+              }),
+            );
+            const broken = () =>
+              finish(new DownloadError('transient', 'network', status));
+            res.on('error', broken);
+            res.on('aborted', broken);
+          },
+        );
+        req.on('error', (error: NodeJS.ErrnoException) =>
+          finish(
+            new DownloadError(
+              'transient',
+              error?.code === 'ENOTPUBLIC' ? 'not-public' : 'network',
+            ),
           ),
-        ),
-      );
-      req.end();
-    } catch {
-      finish(new DownloadError('transient', 'network'));
-    }
+        );
+        req.end();
+      } catch {
+        finish(new DownloadError('transient', 'network'));
+      }
+    };
+    hop(first, MAX_REDIRECTS);
   });
 }

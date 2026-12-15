@@ -1,5 +1,6 @@
-import { httpRequest } from '@/shared/api/http-client'
+import { httpBlobRequest, httpRequest } from '@/shared/api/http-client'
 import type {
+  FluidProfileSource,
   FluidSourceName,
   IadaCategory,
   IadaListResult,
@@ -11,6 +12,16 @@ import type {
 
 export function getVehicleFluidsRequest(plate: string) {
   return httpRequest<VehicleFluidsList>(`/vehicle-fluids?plate=${encodeURIComponent(plate)}`)
+}
+
+/** Imagen del bote (WebP) por el endpoint autenticado; 404 = sin imagen, sea cual sea el motivo. */
+export function getFluidProductImageRequest(params: {
+  plate: string
+  source: FluidProfileSource
+  productId: string
+}) {
+  const path = `/vehicle-fluids/images/${encodeURIComponent(params.source)}/${encodeURIComponent(params.productId)}`
+  return httpBlobRequest(`${path}?plate=${encodeURIComponent(params.plate)}`)
 }
 
 /** La pantalla siempre elige la fuente (D-450); la cascada sin `source` queda solo en el backend. */

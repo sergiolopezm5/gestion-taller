@@ -255,7 +255,7 @@ describe('VehicleFluidsService (proveedores falsos)', () => {
       expect((await ctx.service.list(T1, PLATE)).enabled).toBe(true);
     });
 
-    it('list no devuelve imageUrl y marca imageAvailable solo en aceite de motor con imagen posible (T-0084)', async () => {
+    it('list no devuelve imageUrl y marca imageAvailable solo en aceite de motor y refrigerante con imagen posible (T-0084, T-0085)', async () => {
       const product = (extra: object) => ({
         name: 'Producto',
         role: 'RECOMMENDED',
@@ -288,6 +288,7 @@ describe('VehicleFluidsService (proveedores falsos)', () => {
             product({ name: 'Sin imagen', productId: '13' }),
           ]),
           component('COOLANT', [product({ productId: '14', imageUrl: url })]),
+          component('BRAKE', [product({ productId: '16', imageUrl: url })]),
         ]),
         row('IADA', [
           component('ENGINE_OIL', [product({ productId: 'techplus-0w30' })]),
@@ -302,7 +303,7 @@ describe('VehicleFluidsService (proveedores falsos)', () => {
           ?.components.flatMap((c) =>
             c.products.map((pr) => pr.imageAvailable),
           );
-      expect(flags('CASTROL')).toEqual([true, false, false, false]);
+      expect(flags('CASTROL')).toEqual([true, false, false, true, false]);
       expect(flags('IADA')).toEqual([true]);
       // Lo guardado no cambia: la URL sigue en la BD para el servidor.
       expect(JSON.stringify(ctx.prisma.profiles[0].data)).toContain(url);

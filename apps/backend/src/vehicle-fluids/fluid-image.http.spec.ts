@@ -122,6 +122,10 @@ describe('GET /vehicle-fluids/images/:source/:productId (HTTP, guards reales)', 
         ...oil([prod({ name: 'Líquido', productId: '99', imageUrl: IMG })]),
         kind: 'COOLANT',
       },
+      {
+        ...oil([prod({ name: 'Frenos', productId: '98', imageUrl: IMG })]),
+        kind: 'BRAKE',
+      },
     ]);
     const module = await Test.createTestingModule({
       controllers: [VehicleFluidsController],
@@ -304,7 +308,7 @@ describe('GET /vehicle-fluids/images/:source/:productId (HTTP, guards reales)', 
   });
 
   describe('404 uniforme', () => {
-    it('producto ajeno, desconocido, no ENGINE_OIL y MISSING: mismo cuerpo exacto', async () => {
+    it('producto ajeno, desconocido, sin imagen por tipo y MISSING: mismo cuerpo exacto', async () => {
       // MISSING: el segundo producto del taller, con la fuente devolviendo 404.
       fake.profiles[0].data.components[0].products.push(
         prod({ name: 'Roto', productId: '13', imageUrl: IMG }),
@@ -315,7 +319,7 @@ describe('GET /vehicle-fluids/images/:source/:productId (HTTP, guards reales)', 
       const missingAgain = await img('CASTROL/13').expect(404);
       const foreign = await img('CASTROL/12', 'tenant-b').expect(404);
       const unknown = await img('CASTROL/777').expect(404);
-      const notOil = await img('CASTROL/99').expect(404);
+      const notOil = await img('CASTROL/98').expect(404);
       for (const res of [missing, missingAgain, foreign, unknown, notOil]) {
         expect(res.body).toEqual(NOT_FOUND);
         expect(res.headers['cache-control'] ?? '').not.toContain(
@@ -414,7 +418,8 @@ describe('GET /vehicle-fluids/images/:source/:productId (HTTP, guards reales)', 
         ['Aceite', true],
         ['Sin id', false],
         ['Sin imagen', false],
-        ['Líquido', false],
+        ['Líquido', true],
+        ['Frenos', false],
       ]);
       expect(flags('IADA')).toEqual([['Aceite', true]]);
     });

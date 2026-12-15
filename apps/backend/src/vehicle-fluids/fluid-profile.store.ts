@@ -10,12 +10,13 @@ import {
   FluidProfileSource,
   SavedFluidProfile,
 } from './lib/fluid-profile.types';
+import { FLUID_IMAGE_KINDS } from './lib/fluid-kind';
 import { readStoredComponents } from './lib/text';
 
 /**
  * Lo que ve el cliente de un componente: ningún producto lleva `imageUrl`, y `imageAvailable` es
- * `true` solo en aceite de motor con id y, salvo IADA (cuya imagen sale de su página de producto),
- * con `imageUrl` guardada.
+ * `true` solo en aceite de motor o refrigerante (`FLUID_IMAGE_KINDS`) con id y, salvo IADA (cuya
+ * imagen sale de su página de producto), con `imageUrl` guardada.
  */
 export function toComponentView(
   components: FluidComponent[],
@@ -28,7 +29,7 @@ export function toComponentView(
       return {
         ...rest,
         imageAvailable:
-          component.kind === 'ENGINE_OIL' &&
+          FLUID_IMAGE_KINDS.has(component.kind) &&
           !!product.productId &&
           (source === 'IADA' || !!imageUrl),
       };
@@ -125,10 +126,10 @@ export class FluidProfileStore {
 
   /**
    * El producto guardado (con su `imageUrl` interna) del perfil `(taller, matrícula, fuente)`, solo
-   * si está en un componente `ENGINE_OIL`. Es la autorización de la imagen: sin perfil del taller
-   * no hay producto (SEC-58).
+   * si está en un componente con imagen (`FLUID_IMAGE_KINDS`). Es la autorización de la imagen: sin
+   * perfil del taller no hay producto (SEC-58).
    */
-  async findEngineOilProduct(
+  async findImageProduct(
     tenantId: string,
     plate: string,
     source: FluidProfileSource,
@@ -140,7 +141,7 @@ export class FluidProfileStore {
     });
     if (!row) return null;
     for (const component of readStoredComponents(row.data)) {
-      if (component.kind !== 'ENGINE_OIL') continue;
+      if (!FLUID_IMAGE_KINDS.has(component.kind)) continue;
       const product = component.products.find((p) => p.productId === productId);
       if (product) return product;
     }

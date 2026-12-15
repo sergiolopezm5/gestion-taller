@@ -25,6 +25,9 @@ export const queryKeys = {
   vehicleDetail: (id: string) => ["vehicle-detail", id] as const,
   vehicleFluidsAll: ["vehicle-fluids"] as const,
   vehicleFluids: (plate: string) => ["vehicle-fluids", plate] as const,
+  // Prefijo propio: invalidar `vehicleFluidsAll` no vuelve a bajar las imágenes; `fetchedAt` sí.
+  vehicleFluidsImage: (source: string, productId: string, plate: string, fetchedAt: string) =>
+    ["vehicle-fluids-image", source, productId, plate, fetchedAt] as const,
   fluidsIadaAll: ["vehicle-fluids-iada"] as const,
   fluidsIadaMakes: (category: string) => ["vehicle-fluids-iada", "makes", category] as const,
   fluidsIadaModels: (category: string, makeId: string) =>

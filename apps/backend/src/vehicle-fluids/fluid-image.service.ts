@@ -118,7 +118,7 @@ export class FluidImageService {
     ifNoneMatch?: string,
   ): Promise<FluidImageResult> {
     const plate = requireFluidPlate(rawPlate);
-    const product = await this.store.findEngineOilProduct(
+    const product = await this.store.findImageProduct(
       tenantId,
       plate,
       source,
@@ -284,8 +284,9 @@ export class FluidImageService {
 
   /**
    * `og:image` de la página de producto de IADA, validada como URL de imagen. La página se pide
-   * con la misma descarga segura que las imágenes (DNS público, sin redirecciones, tope de 2 MB,
-   * sin compresión); su host es el de `FLUIDS_IADA_SITE_URL`.
+   * con la misma descarga segura que las imágenes (DNS público, redirecciones solo dentro de su
+   * host, como `/product/x/` → `/en/product/x/`, tope de 2 MB, sin compresión); su host es el de
+   * `FLUIDS_IADA_SITE_URL`.
    */
   private async resolveIadaImage(slug: string): Promise<string> {
     const site = iadaSite();

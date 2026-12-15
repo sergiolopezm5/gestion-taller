@@ -61,6 +61,8 @@ export function CreateVehicleForm({
   initialData,
   initialCustomerId,
   initialPlate,
+  initialBrand,
+  initialModel,
   lockCustomer = false,
   onSuccess,
   onSubmittingChange,
@@ -72,6 +74,9 @@ export function CreateVehicleForm({
   initialData?: Vehicle
   initialCustomerId?: string
   initialPlate?: string
+  /** Marca y modelo sugeridos en un alta rápida (p. ej. los del vehículo temporal de la cita). */
+  initialBrand?: string
+  initialModel?: string
   lockCustomer?: boolean
   onSuccess?: (vehicle?: Vehicle) => void
   onSubmittingChange?: (isSubmitting: boolean) => void
@@ -85,7 +90,7 @@ export function CreateVehicleForm({
   const schema = useMemo(() => vehicleFormSchema(!isEditMode), [isEditMode])
   const form = useForm<VehicleFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: vehicleFormDefaults({ initialData, initialCustomerId, initialPlate }),
+    defaultValues: vehicleFormDefaults({ initialData, initialCustomerId, initialPlate, initialBrand, initialModel }),
     mode: 'onTouched',
     shouldFocusError: false,
   })
@@ -121,6 +126,12 @@ export function CreateVehicleForm({
   useEffect(() => {
     if (!isEditMode) form.setValue('plate', initialPlate ?? '')
   }, [form, initialPlate, isEditMode])
+
+  useEffect(() => {
+    if (isEditMode) return
+    if (initialBrand !== undefined) form.setValue('brand', initialBrand)
+    if (initialModel !== undefined) form.setValue('model', initialModel)
+  }, [form, initialBrand, initialModel, isEditMode])
 
   const handleLookup = async () => {
     const currentPlate = form.getValues('plate')

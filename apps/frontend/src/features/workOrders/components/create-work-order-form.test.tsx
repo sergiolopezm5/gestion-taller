@@ -192,3 +192,16 @@ describe('CreateWorkOrderForm (T-0059)', () => {
     expect(createWorkOrderRequest.mock.calls[0][0].notes).toBeUndefined()
   })
 })
+
+describe('CreateWorkOrderForm · crear vehículo y cancelar conserva la matrícula (T-0077)', () => {
+  it('escribir «1234ABC», crear y cancelar: el selector enseña la matrícula temporal', async () => {
+    const { user } = setup()
+    // El primer selector «Sin asignar por ahora» es el de vehículo.
+    await user.click(screen.getAllByRole('button', { name: /Sin asignar por ahora/ })[0])
+    await user.type(await screen.findByPlaceholderText('Buscar vehículo...'), '1234abc')
+    await user.click(screen.getByRole('button', { name: 'Nuevo vehículo "1234abc"' }))
+    // Sin cliente se pregunta si crear uno: se cancela.
+    await user.click(await screen.findByRole('button', { name: 'Cancelar' }))
+    expect(await screen.findByRole('button', { name: /Temporal · 1234ABC/ })).toBeInTheDocument()
+  })
+})

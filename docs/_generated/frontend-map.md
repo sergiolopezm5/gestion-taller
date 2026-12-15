@@ -76,11 +76,11 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 
 - **account** (6 ficheros, 546 líneas) · pages: account-app-page · api: 0 fns → — · components: 2
 - **agenda** (7 ficheros, 678 líneas) · pages: — · api: 5 fns → /agenda · components: 2
-- **appointments** (17 ficheros, 2316 líneas) · pages: — · api: 7 fns → /appointments · components: 9
+- **appointments** (18 ficheros, 2591 líneas) · pages: — · api: 7 fns → /appointments · components: 10
 - **assistant** (97 ficheros, 8803 líneas) · pages: assistant-inbox-page · api: 16 fns → /assistant · components: 52
 - **auth** (13 ficheros, 1323 líneas) · pages: login-page · api: 3 fns → /auth /me · components: 3
 - **calendarIntegrations** (10 ficheros, 1496 líneas) · pages: — · api: 6 fns → /calendar-integrations · components: 4
-- **customers** (10 ficheros, 1303 líneas) · pages: customer-detail-page, customers-page · api: 5 fns → /customers · components: 4
+- **customers** (10 ficheros, 1314 líneas) · pages: customer-detail-page, customers-page · api: 5 fns → /customers · components: 4
 - **dashboard** (7 ficheros, 1453 líneas) · pages: dashboard-page · api: 4 fns → /dashboard · components: 4
 - **documents** (8 ficheros, 564 líneas) · pages: documents-invoices-page, documents-page, documents-quotes-page, documents-rectifications-page, documents-repair-orders-page · api: 0 fns → — · components: 3
 - **estimations** (8 ficheros, 605 líneas) · pages: — · api: 4 fns → /estimations /ai-settings · components: 3
@@ -104,11 +104,11 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **tv** (16 ficheros, 2385 líneas) · pages: tv-page · api: 7 fns → /display-screens /display · components: 5
 - **users** (8 ficheros, 1119 líneas) · pages: — · api: 5 fns → /users · components: 4
 - **vehicleFluids** (20 ficheros, 1982 líneas) · pages: — · api: 7 fns → /vehicle-fluids · components: 8
-- **vehicles** (12 ficheros, 1739 líneas) · pages: vehicle-detail-page, vehicles-page · api: 6 fns → /vehicles · components: 5
+- **vehicles** (12 ficheros, 1752 líneas) · pages: vehicle-detail-page, vehicles-page · api: 6 fns → /vehicles · components: 5
 - **workOrderInspections** (15 ficheros, 1620 líneas) · pages: — · api: 11 fns → /work-orders · components: 12
 - **workOrderParts** (8 ficheros, 1031 líneas) · pages: — · api: 5 fns → /work-orders · components: 4
 - **workOrderServices** (46 ficheros, 7537 líneas) · pages: — · api: 17 fns → /work-orders · components: 31
-- **workOrders** (67 ficheros, 8960 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 39
+- **workOrders** (67 ficheros, 8982 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 39
 - **workflow** (46 ficheros, 6644 líneas) · pages: workflow-page · api: 19 fns → /shop-day /work-slots /appointments /work-orders /users · components: 25
 
 ## UI compartida

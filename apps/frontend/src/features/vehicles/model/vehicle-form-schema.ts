@@ -40,14 +40,16 @@ export function vehicleFormDefaults(opts: {
   initialData?: Vehicle
   initialCustomerId?: string
   initialPlate?: string
+  initialBrand?: string
+  initialModel?: string
 }): VehicleFormValues {
-  const { initialData, initialCustomerId, initialPlate } = opts
+  const { initialData, initialCustomerId, initialPlate, initialBrand, initialModel } = opts
   return {
     customerId: initialData?.customerId ?? initialCustomerId ?? '',
     plate: initialData?.plate ?? initialPlate ?? '',
     vin: initialData?.vin ?? '',
-    brand: initialData?.brand ?? '',
-    model: initialData?.model ?? '',
+    brand: initialData?.brand ?? initialBrand ?? '',
+    model: initialData?.model ?? initialModel ?? '',
     year: initialData?.year ? String(initialData.year) : '',
     color: initialData?.color ?? '',
     fuelType: initialData?.fuelType ?? '',

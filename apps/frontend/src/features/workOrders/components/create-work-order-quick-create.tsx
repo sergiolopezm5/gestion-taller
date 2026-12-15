@@ -3,12 +3,12 @@ import { WorkOrderQuickCreateEntityDialog } from '@/features/workOrders/componen
 import type { Vehicle } from '@/features/vehicles/model/types'
 
 export type WorkOrderQuickCreateState =
-  | { mode: 'customer'; initialValue: string }
-  | { mode: 'vehicle'; initialValue: string }
+  | { mode: 'customer'; initialValue: string; initialPhone?: string }
+  | { mode: 'vehicle'; initialValue: string; initialBrand?: string; initialModel?: string }
   | null
 
 /**
- * Altas rápidas de cliente y vehículo que abre el formulario de nueva OT. Quien lo usa decide qué
+ * Altas rápidas de cliente y vehículo que abren «Nueva OT» y «Recibir vehículo». Quien lo usa decide qué
  * hacer con lo creado (rellenar los campos); aquí solo se pintan los diálogos.
  */
 export function CreateWorkOrderQuickCreate({
@@ -36,6 +36,7 @@ export function CreateWorkOrderQuickCreate({
         mode="customer"
         open
         initialValue={quickCreate.initialValue}
+        initialPhone={quickCreate.initialPhone}
         onOpenChange={(open) => {
           if (!open) onCancelCustomer()
         }}
@@ -49,6 +50,8 @@ export function CreateWorkOrderQuickCreate({
         mode="vehicle"
         open
         initialValue={quickCreate.initialValue}
+        initialBrand={quickCreate.initialBrand}
+        initialModel={quickCreate.initialModel}
         customerId={customerId}
         customers={customers}
         onOpenChange={(open) => {

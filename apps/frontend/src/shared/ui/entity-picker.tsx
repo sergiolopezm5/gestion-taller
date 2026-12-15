@@ -292,6 +292,11 @@ export function EntityPicker<T>({
               searchInputRef.current?.focus({ preventScroll: true })
             }
           }}
+          // Dentro de un modal, su bloqueo de scroll (react-remove-scroll en el overlay de Radix) no
+          // reconoce esta lista, que vive en un portal, y le cancelaría la rueda y el arrastre. Que no
+          // le lleguen: la lista hace scroll y el fondo sigue bloqueado (T-0085).
+          onWheel={(event) => event.stopPropagation()}
+          onTouchMove={(event) => event.stopPropagation()}
           className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-[240px] p-0"
         >
           <div className="border-b p-2">

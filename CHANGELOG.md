@@ -9,9 +9,15 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+### Novedades
+- 2026-12-15 · T-0085 · F-FLUIDS · Nuevo: «Fluidos y capacidades» muestra la imagen del bote de cada aceite de motor y refrigerante (se amplía al pulsarla), con el nombre enlazado a su ficha en Castrol o IADA; la tarjeta enseña capacidad, cambio y motor una sola vez y ordena los proveedores según el fluido.
+
 ### Mejoras
 - 2026-12-15 · T-0082 · F-FLUIDS · «Vehículo» y «Fluidos y capacidades» van juntos en una misma tarjeta de la OT, con cada fluido plegable, el producto recomendado primero y sus alternativas aparte; botones con el logo de Castrol, TotalEnergies e IADA para consultar en otro proveedor, y un botón de acceso rápido a los fluidos junto al vehículo.
 - 2026-12-15 · T-0083 · F-FLUIDS · Los fluidos se consultan eligiendo el proveedor (Castrol, TotalEnergies o IADA) y, si uno falla, quedan los demás a mano; IADA permite elegir turismos o comerciales de menos de 7,5 t (furgonetas).
+
+### Correcciones
+- 2026-12-15 · T-0085 · F-FLUIDS · Los desplegables de marca, modelo y tipo de IADA ya permiten desplazarse por la lista, en el móvil y en el ordenador.
 
 ### Interno
 - 2026-12-15 · T-0081 · F-FLUIDS · Interno: los fluidos distinguen producto recomendado y alternativas, y IADA admite vehículos comerciales ligeros (aún sin pantalla).

@@ -24,8 +24,11 @@ export type FluidProduct = {
   productId?: string
   /** Opcional en el front: los perfiles anteriores a T-0081 no lo traen hasta normalizarse. */
   role?: FluidProductRole
-  /** URL https de la imagen que da la fuente. */
-  imageUrl?: string
+  /**
+   * El servidor tiene (o puede descargar) la imagen del bote: se pide a
+   * `GET /vehicle-fluids/images/:source/:productId` (T-0084). Nunca llega la URL de origen (D-465).
+   */
+  imageAvailable?: boolean
 }
 
 export type FluidComponent = {
@@ -143,6 +146,16 @@ export const FLUID_SOURCE_URLS: Record<FluidProfileSource, string> = {
   TOTALENERGIES:
     'https://services.totalenergies.es/nuestros-productos/gamas-de-aceites-y-lubricantes/que-aceite-lleva-mi-vehiculo/aceite-motor-TotalEnergies',
   IADA: 'https://www.iada.es/buscador-de-lubricantes/',
+}
+
+/**
+ * Ficha pública de cada producto en su fuente (T-0085), construida con su `productId`. TotalEnergies
+ * no tiene página pública por producto (su ficha técnica está en una API restringida).
+ */
+export const FLUID_PRODUCT_PAGE_URLS: Record<FluidProfileSource, ((productId: string) => string) | null> = {
+  CASTROL: (id) => `${FLUID_SOURCE_URLS.CASTROL}?page=product&id=${encodeURIComponent(id)}`,
+  TOTALENERGIES: null,
+  IADA: (slug) => `https://www.iada.es/product/${encodeURIComponent(slug)}/`,
 }
 
 /** Orden de las filas; todo lo que no esté aquí va en «Otros». */

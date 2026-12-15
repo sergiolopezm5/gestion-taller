@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { DownloadError, downloadLimited } from './safe-download';
+import { DownloadError, downloadLimited, MAX_REDIRECTS } from './safe-download';
 
 const OPTIONS = {
   allowedHosts: ['img.example.com'],
@@ -60,6 +60,56 @@ function fakeTransport(response: FakeResponse) {
   return { request: request as never, calls, destroyed };
 }
 
+/** Como `fakeTransport`, pero con una respuesta distinta por petición (para las redirecciones). */
+function sequenceTransport(responses: FakeResponse[]) {
+  const calls: any[] = [];
+  const destroyed = { req: false, res: false };
+  let index = 0;
+  const request = (options: any, cb: (res: any) => void) => {
+    calls.push(options);
+    const response = responses[Math.min(index++, responses.length - 1)];
+    const single = fakeTransport(response);
+    const req = (single.request as any)(options, cb);
+    const destroy = req.destroy;
+    req.destroy = () => {
+      destroyed.req = true;
+      destroy();
+    };
+    return req;
+  };
+  return { request: request as never, calls, destroyed };
+}
+
+/** Respuestas que llegan tras `delay` ms (con temporizadores falsos), una por petición. */
+function delayedSequence(
+  steps: Array<{ delay: number; response: FakeResponse }>,
+) {
+  const calls: any[] = [];
+  let index = 0;
+  const request = (options: any, cb: (res: any) => void) => {
+    calls.push(options);
+    const step = steps[Math.min(index++, steps.length - 1)];
+    const req: any = new EventEmitter();
+    req.destroy = () => undefined;
+    req.end = () => {
+      setTimeout(() => {
+        const res: any = new EventEmitter();
+        res.statusCode = step.response.status ?? 200;
+        res.headers = step.response.headers ?? {};
+        res.destroy = () => undefined;
+        cb(res);
+        setTimeout(() => {
+          for (const chunk of step.response.chunks ?? [])
+            res.emit('data', chunk);
+          res.emit('end');
+        }, 0);
+      }, step.delay);
+    };
+    return req;
+  };
+  return { request: request as never, calls };
+}
+
 const failure = async (url: string, response: FakeResponse) => {
   const t = fakeTransport(response);
   const error = await downloadLimited(url, OPTIONS, {
@@ -117,7 +167,7 @@ describe('downloadLimited', () => {
     expect(t.calls).toHaveLength(1);
   });
 
-  it('una redirección es fallo definitivo y no se sigue', async () => {
+  it('una redirección a una IP literal es fallo definitivo y no se sigue', async () => {
     const { error, t } = await failure(URL_OK, {
       status: 302,
       headers: { location: 'https://127.0.0.1/' },
@@ -178,17 +228,198 @@ describe('downloadLimited', () => {
     expect(slow.t.destroyed.req).toBe(true);
   });
 
-  it.each([301, 302, 303, 307, 308])(
-    'redirección %i: definitiva, sin segunda petición',
-    async (status) => {
-      const { error, t } = await failure(URL_OK, {
-        status,
-        headers: { location: 'https://img.example.com/b.png' },
+  describe('redirecciones (T-0085: castrol.com → www.castrol.com, IADA → /en/)', () => {
+    const HOSTS = {
+      ...OPTIONS,
+      allowedHosts: ['castrol.com', 'www.castrol.com'],
+    };
+    const redirect = (status: number, location?: string): FakeResponse => ({
+      status,
+      headers: location ? { location } : {},
+    });
+    const image: FakeResponse = {
+      status: 200,
+      headers: { 'content-type': 'image/jpeg' },
+      chunks: [Buffer.from('img')],
+    };
+    const run = (
+      responses: FakeResponse[],
+      url = 'https://castrol.com/a.jpg?v=1',
+    ) => {
+      const t = sequenceTransport(responses);
+      const result = downloadLimited(url, HOSTS, { request: t.request });
+      return { t, result };
+    };
+
+    it.each([301, 302, 303, 307, 308])(
+      '%i a un host permitido: se sigue con las mismas cabeceras y el mismo lookup',
+      async (status) => {
+        const lookup = jest.fn() as never;
+        const t = sequenceTransport([
+          redirect(status, 'https://www.castrol.com/a.jpg?v=1'),
+          image,
+        ]);
+        const result = await downloadLimited(
+          'https://castrol.com/a.jpg?v=1',
+          HOSTS,
+          {
+            request: t.request,
+            lookup,
+          },
+        );
+        expect(result.body.toString()).toBe('img');
+        expect(t.calls).toHaveLength(2);
+        expect(t.calls[1]).toMatchObject({
+          protocol: 'https:',
+          hostname: 'www.castrol.com',
+          path: '/a.jpg?v=1',
+          lookup,
+          headers: {
+            'User-Agent': 'Test/1.0',
+            Accept: 'image/*',
+            'Accept-Encoding': 'identity',
+          },
+        });
+      },
+    );
+
+    it('Location relativa: se resuelve contra la URL actual (IADA /product/x/ → /en/product/x/)', async () => {
+      const { t, result } = run(
+        [redirect(301, '/en/product/x/'), image],
+        'https://www.castrol.com/product/x/',
+      );
+      await expect(result).resolves.toMatchObject({ status: 200 });
+      expect(t.calls[1]).toMatchObject({
+        hostname: 'www.castrol.com',
+        path: '/en/product/x/',
       });
-      expect(error).toMatchObject({ kind: 'definitive', reason: 'redirect' });
+    });
+
+    it.each([
+      ['http', 'http://www.castrol.com/a.jpg'],
+      ['IP literal', 'https://10.0.0.1/a.jpg'],
+      ['IP en hexadecimal', 'https://0x7f000001/a.jpg'],
+      ['IPv6 literal', 'https://[::1]/a.jpg'],
+      ['puerto', 'https://www.castrol.com:8443/a.jpg'],
+      ['credenciales', 'https://user:pw@www.castrol.com/a.jpg'],
+      ['esquema raro', 'file:///etc/passwd'],
+      ['javascript', 'javascript:alert(1)'],
+      [
+        'usuario que imita el host',
+        'https://www.castrol.com@evil.example.com/',
+      ],
+    ])('a %s: definitiva, sin segunda petición', async (_label, location) => {
+      const { t, result } = run([redirect(302, location), image]);
+      await expect(result).rejects.toMatchObject({
+        kind: 'definitive',
+        reason: 'redirect',
+        status: 302,
+      });
       expect(t.calls).toHaveLength(1);
-    },
-  );
+    });
+
+    it.each([
+      ['otro host', 'https://evil.example.com/a.jpg'],
+      ['protocol-relative', '//evil.example.com/a'],
+      ['barras invertidas', 'https:\\\\evil.example.com\\a'],
+      ['punto final', 'https://www.castrol.com./a'],
+      ['homógrafo IDN', 'https://www.саstrol.com/a'],
+    ])(
+      'a %s (https válido fuera de la lista): transitoria sin caché negativa, sin segunda petición',
+      async (_label, location) => {
+        const { t, result } = run([redirect(301, location), image]);
+        await expect(result).rejects.toMatchObject({
+          kind: 'transient',
+          reason: 'redirect-host',
+          status: 301,
+        });
+        expect(t.calls).toHaveLength(1);
+      },
+    );
+
+    it('host en mayúsculas: se normaliza y se sigue', async () => {
+      const { t, result } = run([
+        redirect(301, 'HTTPS://WWW.CASTROL.COM/a.jpg'),
+        image,
+      ]);
+      await expect(result).resolves.toMatchObject({ status: 200 });
+      expect(t.calls[1]).toMatchObject({
+        hostname: 'www.castrol.com',
+        path: '/a.jpg',
+      });
+    });
+
+    it('sin Location: definitiva', async () => {
+      const { t, result } = run([redirect(301), image]);
+      await expect(result).rejects.toMatchObject({
+        kind: 'definitive',
+        reason: 'redirect',
+      });
+      expect(t.calls).toHaveLength(1);
+    });
+
+    it(`sigue como mucho ${MAX_REDIRECTS} saltos`, async () => {
+      const loop = redirect(301, 'https://www.castrol.com/a.jpg');
+      const ok = run([...Array(MAX_REDIRECTS).fill(loop), image]);
+      await expect(ok.result).resolves.toMatchObject({ status: 200 });
+      const tooMany = run([...Array(MAX_REDIRECTS + 1).fill(loop), image]);
+      await expect(tooMany.result).rejects.toMatchObject({
+        kind: 'definitive',
+        reason: 'redirect',
+      });
+      expect(tooMany.t.calls).toHaveLength(MAX_REDIRECTS + 1);
+    });
+
+    it('un destino no público tras la redirección es transitorio (el lookup valida cada conexión)', async () => {
+      const { result } = run([
+        redirect(301, 'https://www.castrol.com/a.jpg'),
+        { netError: true, errorCode: 'ENOTPUBLIC' },
+      ]);
+      await expect(result).rejects.toMatchObject({
+        kind: 'transient',
+        reason: 'not-public',
+      });
+    });
+
+    it('el tiempo cuenta para la descarga entera, no por salto', async () => {
+      jest.useFakeTimers();
+      try {
+        // El 301 llega al 60 % del tiempo y el segundo salto tardaría otro 50 %: debe agotarse en
+        // `timeoutMs` (50 ms), no en 30 + 50.
+        const t = delayedSequence([
+          {
+            delay: 30,
+            response: redirect(301, 'https://www.castrol.com/a.jpg'),
+          },
+          { delay: 25, response: image },
+        ]);
+        const result = downloadLimited('https://castrol.com/a.jpg', HOSTS, {
+          request: t.request,
+        });
+        const outcome = result.catch((e: unknown) => e);
+        await jest.advanceTimersByTimeAsync(30);
+        expect(t.calls).toHaveLength(2);
+        await jest.advanceTimersByTimeAsync(20);
+        await expect(outcome).resolves.toMatchObject({
+          kind: 'transient',
+          reason: 'timeout',
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('el tope de tamaño se aplica a la respuesta final', async () => {
+      const { result } = run([
+        redirect(301, 'https://www.castrol.com/a.jpg'),
+        { status: 200, chunks: [Buffer.alloc(101)] },
+      ]);
+      await expect(result).rejects.toMatchObject({
+        kind: 'definitive',
+        reason: 'too-large',
+      });
+    });
+  });
 
   it('Content-Encoding gzip y br se rechazan; identity se acepta', async () => {
     for (const encoding of ['gzip', 'br', 'GZIP']) {

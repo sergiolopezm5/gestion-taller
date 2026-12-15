@@ -174,3 +174,56 @@ describe('EntityPicker · crear conserva lo escrito (T-0077)', () => {
     expect(await screen.findByPlaceholderText('Buscar cliente...')).toHaveValue('')
   })
 })
+
+describe('EntityPicker · scroll dentro de un modal (T-0085, desplegables de IADA)', () => {
+  // El bloqueo de scroll de Radix Dialog (react-remove-scroll) está en el overlay y solo reconoce
+  // como suyo el contenido del diálogo: la lista, en un portal, quedaba fuera y le cancelaba la
+  // rueda (escritorio) y el arrastre (móvil, el Drawer usa el mismo overlay).
+  const many = Array.from({ length: 30 }, (_, index) => ({ id: `m${index}`, name: `Marca ${index}` }))
+
+  async function openInsideDialog() {
+    const { Dialog, DialogContent, DialogTitle } = await import('@/components/ui/dialog')
+    render(
+      <Dialog open>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>IADA</DialogTitle>
+          <EntityPicker
+            placeholder="Elige la marca"
+            searchPlaceholder="Buscar marca…"
+            value={null}
+            items={many}
+            getItemId={(item) => item.id}
+            getItemLabel={(item) => item.name}
+            onSelect={() => {}}
+            maxVisibleItems={4}
+            autoFocusSearch={false}
+          />
+        </DialogContent>
+      </Dialog>,
+    )
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /Elige la marca/ }))
+    return screen.findByRole('button', { name: 'Marca 10' })
+  }
+
+  it('la rueda sobre la lista no se cancela', async () => {
+    const item = await openInsideDialog()
+    const wheel = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 120 })
+    item.dispatchEvent(wheel)
+    expect(wheel.defaultPrevented).toBe(false)
+  })
+
+  it('el arrastre táctil sobre la lista no se cancela', async () => {
+    const item = await openInsideDialog()
+    const touch = new Event('touchmove', { bubbles: true, cancelable: true })
+    item.dispatchEvent(touch)
+    expect(touch.defaultPrevented).toBe(false)
+  })
+
+  it('fuera de la lista el modal sigue bloqueando el scroll del fondo', async () => {
+    await openInsideDialog()
+    const wheel = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 120 })
+    document.body.dispatchEvent(wheel)
+    expect(wheel.defaultPrevented).toBe(true)
+  })
+})

@@ -35,6 +35,7 @@ const api = vi.hoisted(() => ({
   getIadaMakesRequest: vi.fn(),
   getIadaModelsRequest: vi.fn(),
   getIadaTypesRequest: vi.fn(),
+  getFluidProductImageRequest: vi.fn(),
 }))
 vi.mock('@/features/vehicleFluids/api/vehicle-fluids-api', () => api)
 
@@ -62,6 +63,30 @@ function setup(initial: VehicleFluidsList, plate: string | null = PLATE) {
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset())
   auth.role = 'MECHANIC'
+})
+
+describe('VehicleFluidsCard · imagen del bote (T-0085)', () => {
+  it('pasa la matrícula de la tarjeta y la fuente del perfil a la imagen del aceite de motor', async () => {
+    const createObjectURL = vi.fn(() => 'blob:http://localhost/bote')
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }))
+    api.getFluidProductImageRequest.mockResolvedValue(new Blob(['webp'], { type: 'image/webp' }))
+    const withImage = profile('CASTROL', [
+      component({
+        kind: 'ENGINE_OIL',
+        label: 'Aceite de motor',
+        capacityText: '4,3 L',
+        products: [{ name: 'Castrol EDGE 0W-30', productId: 'edge-0w30', role: 'RECOMMENDED', imageAvailable: true }],
+      }),
+    ])
+    setup(list([withImage]))
+    expect(await screen.findByRole('button', { name: 'Ampliar imagen de Castrol EDGE 0W-30' })).toBeInTheDocument()
+    expect(api.getFluidProductImageRequest).toHaveBeenCalledWith({
+      plate: PLATE,
+      source: 'CASTROL',
+      productId: 'edge-0w30',
+    })
+    vi.unstubAllGlobals()
+  })
 })
 
 describe('VehicleFluidsCard · estados', () => {
@@ -580,28 +605,125 @@ describe('VehicleFluidsCard · resultado', () => {
     expect(screen.getByTestId('fluid-entry-COOLANT')).toBeInTheDocument()
   })
 
-  it('Castrol e IADA con el mismo kind: salen las dos filas con su insignia', async () => {
-    setup(list([castrolProfile, iadaProfile]))
-    const group = await screen.findByTestId('fluid-group-ENGINE_OIL')
-    const rows = within(group).getAllByTestId('fluid-entry-ENGINE_OIL')
-    expect(rows).toHaveLength(2)
-    expect(within(rows[0]).getByText('Castrol')).toBeInTheDocument()
-    expect(within(rows[1]).getByText('IADA')).toBeInTheDocument()
-    expect(within(rows[0]).getByText('4,3 L')).toBeInTheDocument()
-    expect(within(rows[1]).getByText('4,5 L')).toBeInTheDocument()
+  it('aceite: lo común una vez y cada proveedor en orden Castrol → TotalEnergies → IADA (T-0085)', async () => {
+    const totalOil = component({
+      kind: 'ENGINE_OIL',
+      capacityText: '4,4 L',
+      notes: ['Normal: 30000 km'],
+      products: [{ name: 'ELF EVOLUTION 5W-30' }],
+    })
+    const iadaOil = component({
+      kind: 'ENGINE_OIL',
+      capacityText: '4,5 L',
+      notes: ['Código: CZCA', 'Uso: Flexible (máx.)'],
+      products: [{ name: 'IADA 5W-30' }],
+    })
+    // Llegan en otro orden: la tarjeta los ordena.
+    setup(list([profile('IADA', [iadaOil]), profile('TOTALENERGIES', [totalOil]), castrolProfile]))
+    const block = await screen.findByTestId('fluid-entry-ENGINE_OIL')
+    expect(within(block).getAllByTestId(/^fluid-provider-/).map((el) => el.dataset.testid)).toEqual([
+      'fluid-provider-CASTROL',
+      'fluid-provider-TOTALENERGIES',
+      'fluid-provider-IADA',
+    ])
+    const shared = within(block).getByTestId('fluid-shared-info')
+    // Capacidad y cambio, del primero que los da (Castrol); el motor, de IADA, el único que lo da.
+    expect(shared).toHaveTextContent('Capacidad: 4,3 L')
+    expect(shared).toHaveTextContent('Cambio: 15.000 km o 1 año')
+    expect(shared).toHaveTextContent('Motor: CZCA')
+    expect(within(block).queryByText('4,5 L')).toBeNull()
+    expect(within(block).queryByText('4,4 L')).toBeNull()
+    // El resto de notas, sin repetir, en el bloque común.
+    for (const note of ['Con filtro incluido', 'Normal: 30000 km', 'Uso: Flexible (máx.)']) {
+      expect(within(shared).getByText(note)).toBeInTheDocument()
+    }
+    expect(within(block).getAllByText('Recomendado')).toHaveLength(3)
   })
 
-  it('con una sola fuente no hay insignia; pinta capacidad, recomendado, intervalo y notas', async () => {
+  it('refrigerante: el orden es IADA → Castrol → TotalEnergies (T-0085)', async () => {
+    const coolantOf = (name: string, capacityText: string) =>
+      component({ kind: 'COOLANT', label: 'Refrigerante', capacityText, products: [{ name }] })
+    const { user } = setup(
+      list([
+        profile('CASTROL', [coolantOf('Radicool', '6,0 L')]),
+        profile('TOTALENERGIES', [coolantOf('Glacelf', '6,1 L')]),
+        profile('IADA', [coolantOf('GLYCO eCOOL', '6,4 L')]),
+      ]),
+    )
+    const header = await screen.findByRole('button', { name: /Refrigerante/ })
+    // La capacidad plegada es la del primero del orden (IADA).
+    expect(header).toHaveTextContent('6,4 L')
+    await user.click(header)
+    const block = screen.getByTestId('fluid-entry-COOLANT')
+    expect(within(block).getAllByTestId(/^fluid-provider-/).map((el) => el.dataset.testid)).toEqual([
+      'fluid-provider-IADA',
+      'fluid-provider-CASTROL',
+      'fluid-provider-TOTALENERGIES',
+    ])
+  })
+
+  it('una sola fuente: su nombre con «Recomendado» a la derecha, el producto y lo común arriba', async () => {
     setup(list([castrolProfile]))
-    const row = await screen.findByTestId('fluid-entry-ENGINE_OIL')
-    expect(within(row).queryByText('Castrol')).toBeNull()
-    expect(within(row).getByText('4,3 L')).toBeInTheDocument()
-    const recommended = within(row).getByTestId('fluid-recommended')
+    const block = await screen.findByTestId('fluid-entry-ENGINE_OIL')
+    const provider = within(block).getByTestId('fluid-provider-CASTROL')
+    expect(provider.firstElementChild).toHaveTextContent(/^CastrolRecomendado$/)
+    expect(provider.firstElementChild).toHaveClass('justify-between')
+    const recommended = within(provider).getByTestId('fluid-recommended')
     expect(recommended).toHaveTextContent('Castrol EDGE 5W-30 LL')
     // La nota «Recomendado» de los perfiles antiguos no se repite junto a la insignia.
-    expect(within(recommended).getAllByText(/Recomendado/)).toHaveLength(1)
-    expect(within(row).getByText('Cambio: 15.000 km o 1 año')).toBeInTheDocument()
-    expect(within(row).getByText('Con filtro incluido')).toBeInTheDocument()
+    expect(within(provider).getAllByText(/Recomendado/)).toHaveLength(1)
+    const shared = within(block).getByTestId('fluid-shared-info')
+    expect(shared).toHaveTextContent('Capacidad: 4,3 L')
+    expect(shared).toHaveTextContent('Cambio: 15.000 km o 1 año')
+    expect(within(shared).getByText('Con filtro incluido')).toBeInTheDocument()
+    expect(shared).not.toHaveTextContent('Motor')
+  })
+
+  it('sin capacidad, cambio, motor ni notas en ningún proveedor: no hay bloque común', async () => {
+    setup(list([profile('CASTROL', [component({ kind: 'ENGINE_OIL', products: [{ name: 'EDGE' }] })])]))
+    const block = await screen.findByTestId('fluid-entry-ENGINE_OIL')
+    expect(within(block).queryByTestId('fluid-shared-info')).toBeNull()
+    expect(within(block).getByTestId('fluid-recommended')).toHaveTextContent('EDGE')
+  })
+
+  it('cabecera: una sola identificación del vehículo, la de la consulta por matrícula', async () => {
+    setup(
+      list([
+        profile('IADA', [oil], { vehicleLabel: 'Mégane IV (elegido en IADA)' }),
+        profile('CASTROL', [oil], { vehicleLabel: 'Renault Mégane IV 1.5 dCi (por matrícula)' }),
+      ]),
+    )
+    expect(await screen.findByTestId('fluids-vehicle-label')).toHaveTextContent(
+      /^Renault Mégane IV 1\.5 dCi \(por matrícula\)$/,
+    )
+  })
+
+  it('enlace a la ficha: Castrol e IADA en pestaña nueva; TotalEnergies sin enlace', async () => {
+    const oilWith = (name: string, productId: string) =>
+      component({ kind: 'ENGINE_OIL', products: [{ name, productId, role: 'RECOMMENDED' }] })
+    setup(
+      list([
+        profile('CASTROL', [oilWith('Castrol EDGE 5W-30 M', '469579')]),
+        profile('TOTALENERGIES', [oilWith('ELF EVOLUTION', '5282dfa9')]),
+        profile('IADA', [oilWith('GLYCO eCOOL', 'glyco-e-cool')]),
+      ]),
+    )
+    const block = await screen.findByTestId('fluid-entry-ENGINE_OIL')
+    const castrol = within(within(block).getByTestId('fluid-provider-CASTROL')).getByRole('link', {
+      name: /Castrol EDGE 5W-30 M/,
+    })
+    expect(castrol).toHaveAttribute(
+      'href',
+      'https://www.castrol.com/es_es/spain/home/product-finder.html?page=product&id=469579',
+    )
+    expect(castrol).toHaveAttribute('target', '_blank')
+    expect(castrol).toHaveAttribute('rel', 'noopener noreferrer')
+    const iada = within(within(block).getByTestId('fluid-provider-IADA')).getByRole('link', { name: /GLYCO eCOOL/ })
+    expect(iada).toHaveAttribute('href', 'https://www.iada.es/product/glyco-e-cool/')
+    expect(iada).toHaveAttribute('target', '_blank')
+    const total = within(block).getByTestId('fluid-provider-TOTALENERGIES')
+    expect(within(total).queryByRole('link')).toBeNull()
+    expect(within(total).getByText('ELF EVOLUTION')).toBeInTheDocument()
   })
 
   it('alternativas: plegadas y contadas; al abrir, la lista completa', async () => {

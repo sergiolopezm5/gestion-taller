@@ -75,6 +75,7 @@ describe('FluidImageService', () => {
           product({ productId: '12', imageUrl: URL_IMG }),
         ]),
         component('COOLANT', [product({ productId: '99', imageUrl: URL_IMG })]),
+        component('BRAKE', [product({ productId: '98', imageUrl: URL_IMG })]),
       ],
       plate,
     );
@@ -214,6 +215,78 @@ describe('FluidImageService', () => {
       });
     });
 
+    it('Castrol con castrol.com: sigue el 301 a www.castrol.com y guarda la imagen (T-0085)', async () => {
+      process.env.FLUIDS_IMAGE_HOSTS = 'castrol.com,www.castrol.com';
+      addProfile(T1, 'CASTROL', [
+        component('ENGINE_OIL', [
+          product({
+            productId: '463737',
+            imageUrl: 'https://castrol.com/dam/edge_0w30.jpg?variant=1',
+          }),
+        ]),
+      ]);
+      setTransport((o) =>
+        o.hostname === 'castrol.com'
+          ? {
+              status: 301,
+              headers: {
+                location: 'https://www.castrol.com/dam/edge_0w30.jpg?variant=1',
+              },
+            }
+          : { body: png },
+      );
+      const result = await get(T1, 'CASTROL', '463737');
+      expect(result.etag).toBeTruthy();
+      expect(transport.calls.map((c) => `${c.hostname}${c.path}`)).toEqual([
+        'castrol.com/dam/edge_0w30.jpg?variant=1',
+        'www.castrol.com/dam/edge_0w30.jpg?variant=1',
+      ]);
+      expect(prisma.images[0]).toMatchObject({
+        productId: '463737',
+        status: 'OK',
+      });
+    });
+
+    it('IADA: la página de producto que redirige a /en/ se sigue (GLYCO eCOOL, T-0085)', async () => {
+      addProfile(T1, 'IADA', [
+        component('COOLANT', [product({ productId: 'glyco-e-cool' })]),
+      ]);
+      let pageHits = 0;
+      page = () =>
+        pageHits++ === 0
+          ? {
+              status: 301,
+              headers: {
+                location: 'https://www.iada.test/en/product/glyco-e-cool/',
+              },
+            }
+          : html(
+              '<html><head><meta property="og:image" content="https://img.example.com/iada/g.png"></head></html>',
+            );
+      setTransport(() => ({ body: png }));
+      const result = await get(T1, 'IADA', 'glyco-e-cool');
+      expect(result.etag).toBeTruthy();
+      expect(pageCalls().map((c) => c.path)).toEqual([
+        '/product/glyco-e-cool/',
+        '/en/product/glyco-e-cool/',
+      ]);
+      expect(prisma.images[0]).toMatchObject({
+        productId: 'glyco-e-cool',
+        status: 'OK',
+      });
+    });
+
+    it('redirección a un host fuera de la lista: 404 sin seguirla y sin caché negativa (D-464)', async () => {
+      castrolProfile();
+      setTransport(() => ({
+        status: 302,
+        headers: { location: 'https://evil.example.com/x.png' },
+      }));
+      await notFound(get());
+      expect(imageCalls()).toHaveLength(1);
+      expect(prisma.images).toHaveLength(0);
+    });
+
     it('JPEG de la fuente también se convierte a WebP', async () => {
       castrolProfile();
       const jpeg = await solidJpeg(600, 600);
@@ -250,9 +323,16 @@ describe('FluidImageService', () => {
       await notFound(get(T2));
     });
 
-    it('producto que no es ENGINE_OIL: 404 sin tabla ni red', async () => {
+    it('refrigerante (T-0085): se descarga y se sirve como el aceite', async () => {
       castrolProfile();
-      await notFound(get(T1, 'CASTROL', '99'));
+      const result = await get(T1, 'CASTROL', '99');
+      expect(result.etag).toBeTruthy();
+      expect(imageCalls()).toHaveLength(1);
+    });
+
+    it('producto que no es aceite de motor ni refrigerante: 404 sin tabla ni red', async () => {
+      castrolProfile();
+      await notFound(get(T1, 'CASTROL', '98'));
       expect(prisma.fluidProductImage.findUnique).not.toHaveBeenCalled();
       expect(imageCalls()).toHaveLength(0);
     });

@@ -1,7 +1,7 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/src/**/*.controller.ts. NO EDITAR A MANO. -->
 # API · índice de endpoints
 
-Total: 302 endpoints en 47 controladores. Sin prefijo global (en producción el proxy añade `/api`).
+Total: 303 endpoints en 47 controladores. Sin prefijo global (en producción el proxy añade `/api`).
 
 Formato: `MÉTODO ruta roles handler body:Dto ⚠flags :línea`. Roles: SA=SUPERADMIN (implica A), A=ADMIN, AD=ADMINISTRATION, R=RECEPTIONIST, M=MECHANIC, *=cualquier usuario autenticado.
 Flags: `PÚBLICO` sin JwtAuthGuard · `sin-Tenant` sin TenantGuard · `cualquier-rol` sin @Roles efectivo · `body-sin-validar` @Body sin ValidationPipe (no hay pipe global).
@@ -433,13 +433,14 @@ DELETE /users/:id                                         SA         remove  :55
 
 ## /vehicle-fluids  ·  src/vehicle-fluids/vehicle-fluids.controller.ts  ·  guards: Jwt+Tenant+Roles
 ```
-GET    /vehicle-fluids                                    A,R,AD,M   list body:FluidsPlateQueryDto  :51
-POST   /vehicle-fluids/lookup                             A,R,M      lookup body:LookupFluidsDto  :60
-POST   /vehicle-fluids/select                             A,R,M      select body:SelectFluidsDto  :69
-GET    /vehicle-fluids/iada/makes                         A,R,M      iadaMakes body:IadaMakesQueryDto  :85
-GET    /vehicle-fluids/iada/models                        A,R,M      iadaModels body:IadaModelsQueryDto  :94
-GET    /vehicle-fluids/iada/types                         A,R,M      iadaTypes body:IadaTypesQueryDto  :103
-POST   /vehicle-fluids/iada/select                        A,R,M      iadaSelect body:IadaSelectDto  :112
+GET    /vehicle-fluids                                    A,R,AD,M   list body:FluidsPlateQueryDto  :58
+GET    /vehicle-fluids/images/:source/:productId          A,R,AD,M   image body:FluidImageParamsDto|FluidsPlateQueryDto  :71
+POST   /vehicle-fluids/lookup                             A,R,M      lookup body:LookupFluidsDto  :101
+POST   /vehicle-fluids/select                             A,R,M      select body:SelectFluidsDto  :110
+GET    /vehicle-fluids/iada/makes                         A,R,M      iadaMakes body:IadaMakesQueryDto  :126
+GET    /vehicle-fluids/iada/models                        A,R,M      iadaModels body:IadaModelsQueryDto  :135
+GET    /vehicle-fluids/iada/types                         A,R,M      iadaTypes body:IadaTypesQueryDto  :144
+POST   /vehicle-fluids/iada/select                        A,R,M      iadaSelect body:IadaSelectDto  :153
 ```
 
 ## /vehicles  ·  src/vehicles/vehicles.controller.ts  ·  guards: Jwt+Tenant+Roles

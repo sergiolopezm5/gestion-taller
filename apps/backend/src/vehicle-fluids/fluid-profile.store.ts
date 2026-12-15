@@ -4,11 +4,37 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   FLUIDS_NOW,
   FluidComponent,
+  FluidComponentView,
+  FluidProduct,
   FluidProfileData,
   FluidProfileSource,
   SavedFluidProfile,
 } from './lib/fluid-profile.types';
 import { readStoredComponents } from './lib/text';
+
+/**
+ * Lo que ve el cliente de un componente: ningún producto lleva `imageUrl`, y `imageAvailable` es
+ * `true` solo en aceite de motor con id y, salvo IADA (cuya imagen sale de su página de producto),
+ * con `imageUrl` guardada.
+ */
+export function toComponentView(
+  components: FluidComponent[],
+  source: FluidProfileSource,
+): FluidComponentView[] {
+  return components.map((component) => ({
+    ...component,
+    products: component.products.map((product) => {
+      const { imageUrl, ...rest } = product;
+      return {
+        ...rest,
+        imageAvailable:
+          component.kind === 'ENGINE_OIL' &&
+          !!product.productId &&
+          (source === 'IADA' || !!imageUrl),
+      };
+    }),
+  }));
+}
 
 export interface ProfileToSave {
   tenantId: string;
@@ -86,13 +112,38 @@ export class FluidProfileStore {
     fetchedAt: Date;
     data: Prisma.JsonValue;
   }): SavedFluidProfile {
-    const components = readStoredComponents(row.data);
+    const source = row.source as FluidProfileSource;
+    const components = toComponentView(readStoredComponents(row.data), source);
     return {
-      source: row.source as FluidProfileSource,
+      source,
       sourceVehicleId: row.sourceVehicleId,
       vehicleLabel: row.vehicleLabel,
       fetchedAt: row.fetchedAt.toISOString(),
       components,
     };
+  }
+
+  /**
+   * El producto guardado (con su `imageUrl` interna) del perfil `(taller, matrícula, fuente)`, solo
+   * si está en un componente `ENGINE_OIL`. Es la autorización de la imagen: sin perfil del taller
+   * no hay producto (SEC-58).
+   */
+  async findEngineOilProduct(
+    tenantId: string,
+    plate: string,
+    source: FluidProfileSource,
+    productId: string,
+  ): Promise<FluidProduct | null> {
+    const row = await this.prisma.vehicleFluidProfile.findUnique({
+      where: { tenantId_plate_source: { tenantId, plate, source } },
+      select: { data: true },
+    });
+    if (!row) return null;
+    for (const component of readStoredComponents(row.data)) {
+      if (component.kind !== 'ENGINE_OIL') continue;
+      const product = component.products.find((p) => p.productId === productId);
+      if (product) return product;
+    }
+    return null;
   }
 }

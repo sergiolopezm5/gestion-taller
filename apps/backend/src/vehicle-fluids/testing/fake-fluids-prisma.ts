@@ -14,8 +14,19 @@ function matches(row: Row, where: Row = {}): boolean {
   });
 }
 
+/** Respeta `select`: solo devuelve las columnas pedidas (sin `select`, la fila entera). */
+function pick(row: Row, select?: Row): Row {
+  if (!select) return { ...row };
+  return Object.fromEntries(
+    Object.keys(select)
+      .filter((k) => select[k])
+      .map((k) => [k, row[k]]),
+  );
+}
+
 export class FakeFluidsPrisma {
   profiles: Row[] = [];
+  images: Row[] = [];
   settings: Row[] = [];
   readonly wheres: { op: string; where: Row }[] = [];
   private seq = 0;
@@ -38,6 +49,20 @@ export class FakeFluidsPrisma {
   };
 
   vehicleFluidProfile = {
+    findUnique: jest.fn(
+      async ({
+        where,
+        select,
+      }: {
+        where: { tenantId_plate_source: Row };
+        select?: Row;
+      }) => {
+        const key = where.tenantId_plate_source;
+        this.wheres.push({ op: 'profile.findUnique', where: key });
+        const row = this.profiles.find((p) => matches(p, key));
+        return row ? pick(row, select) : null;
+      },
+    ),
     findMany: jest.fn(async ({ where }: { where: Row }) => {
       this.wheres.push({ op: 'profile.findMany', where });
       return this.profiles
@@ -65,6 +90,48 @@ export class FakeFluidsPrisma {
         const row = { id: `fp-${++this.seq}`, ...create };
         this.profiles.push(row);
         return { ...row };
+      },
+    ),
+  };
+
+  /** Tabla global `FluidProductImage` (clave `source_productId`; sin `tenantId`). */
+  fluidProductImage = {
+    findUnique: jest.fn(
+      async ({
+        where,
+        select,
+      }: {
+        where: { source_productId: Row };
+        select?: Row;
+      }) => {
+        const key = where.source_productId;
+        this.wheres.push({ op: 'image.findUnique', where: key });
+        const row = this.images.find((i) => matches(i, key));
+        return row ? pick(row, select) : null;
+      },
+    ),
+    upsert: jest.fn(
+      async ({
+        where,
+        create,
+        update,
+        select,
+      }: {
+        where: { source_productId: Row };
+        create: Row;
+        update: Row;
+        select?: Row;
+      }) => {
+        const key = where.source_productId;
+        this.wheres.push({ op: 'image.upsert', where: key });
+        const found = this.images.find((i) => matches(i, key));
+        if (found) {
+          Object.assign(found, update);
+          return pick(found, select);
+        }
+        const row = { id: `fi-${++this.seq}`, ...create };
+        this.images.push(row);
+        return pick(row, select);
       },
     ),
   };

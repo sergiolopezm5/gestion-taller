@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { FluidProfileStore } from './fluid-profile.store';
+import { FluidImageService } from './fluid-image.service';
 import { FluidsLimiterService } from './fluids-limiter.service';
 import { IadaCatalogCache, IadaTenantCache } from './iada-cache';
 import { IadaService } from './iada.service';
@@ -81,6 +82,7 @@ describe('/vehicle-fluids (HTTP, controlador y guards reales)', () => {
         FluidsLimiterService,
         VariantCache,
         FluidProfileStore,
+        FluidImageService,
         IadaService,
         IadaCatalogCache,
         IadaTenantCache,
@@ -331,6 +333,7 @@ describe('/vehicle-fluids/iada (HTTP, controlador y guards reales)', () => {
         FluidsLimiterService,
         VariantCache,
         FluidProfileStore,
+        FluidImageService,
         IadaService,
         IadaCatalogCache,
         IadaTenantCache,

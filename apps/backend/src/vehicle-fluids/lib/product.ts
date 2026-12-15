@@ -6,6 +6,9 @@
 const PRODUCT_ID = /^[A-Za-z0-9_-]{1,100}$/;
 export const MAX_IMAGE_URL_LENGTH = 300;
 
+/** Slug de una página de producto de IADA (minúsculas, dígitos y guiones). */
+export const IADA_SLUG = /^[a-z0-9-]{1,100}$/;
+
 /** Página de producto de IADA: `https://www.iada.es/product/<slug>/` y nada más. */
 const IADA_PRODUCT_URL =
   /^https:\/\/www\.iada\.es\/product\/([a-z0-9-]{1,100})\/$/;

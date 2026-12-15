@@ -90,3 +90,38 @@ describe('FluidsLimiterService', () => {
     });
   });
 });
+
+describe('FluidsLimiterService: semáforo de imágenes (T-0084)', () => {
+  it('una descarga a la vez y cola de 8; con la cola llena imageQueueFull', async () => {
+    const limiter = new FluidsLimiterService();
+    const releases: Array<() => void> = [];
+    let active = 0;
+    let maxActive = 0;
+    const job = () =>
+      limiter.runImage(
+        () =>
+          new Promise<void>((resolve) => {
+            active += 1;
+            maxActive = Math.max(maxActive, active);
+            releases.push(() => {
+              active -= 1;
+              resolve();
+            });
+          }),
+      );
+    expect(limiter.imageQueueFull()).toBe(false);
+    const jobs = Array.from({ length: 9 }, () => job());
+    await new Promise((r) => setImmediate(r));
+    expect(releases).toHaveLength(1);
+    expect(limiter.imageQueueFull()).toBe(true);
+    // lookup/select siguen teniendo sus propios huecos
+    await expect(limiter.run(async () => 'ok')).resolves.toBe('ok');
+    for (let i = 0; i < 9; i++) {
+      releases[i]();
+      await new Promise((r) => setImmediate(r));
+    }
+    await Promise.all(jobs);
+    expect(maxActive).toBe(1);
+    expect(limiter.imageQueueFull()).toBe(false);
+  });
+});

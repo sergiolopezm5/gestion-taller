@@ -26,7 +26,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
 | T-0085 | 2026-12-15 | F5 | E-10 | ui | P2 | Fluidos: imágenes de botes en la interfaz (miniatura, nombre y ampliar) | borrador | `F5-features/E-10-fluidos-mejoras/T-0085-fluidos-imagenes-botes-ui/` |
-| T-0084 | 2026-12-15 | F5 | E-10 | feature | P2 | Fluidos: imágenes de botes en el backend (global por instancia, descarga segura) | preparado | `F5-features/E-10-fluidos-mejoras/T-0084-fluidos-imagenes-botes-backend/` |
+| T-0084 | 2026-12-15 | F5 | E-10 | feature | P2 | Fluidos: imágenes de botes en el backend (global por instancia, descarga segura) | hecho | `F5-features/E-10-fluidos-mejoras/T-0084-fluidos-imagenes-botes-backend/` |
 | T-0083 | 2026-12-15 | F5 | E-10 | ui | P2 | Fluidos: proveedores con logos, restantes al final y categoría de IADA | hecho | `F5-features/E-10-fluidos-mejoras/T-0083-fluidos-ui-proveedores-iada-categoria/` |
 | T-0082 | 2026-12-15 | F5 | E-10 | ui | P2 | Fluidos: sección propia en el sidebar, tipos colapsables, alternativas y acceso rápido con drawer | hecho | `F5-features/E-10-fluidos-mejoras/T-0082-fluidos-ui-estructura-acceso-rapido/` |
 | T-0081 | 2026-12-15 | F5 | E-10 | feature | P2 | Fluidos: contrato de proveedores y productos (recomendado, alternativas, imagen de origen, categoría IADA) | hecho | `F5-features/E-10-fluidos-mejoras/T-0081-fluidos-contrato-proveedores-productos/` |

@@ -10,6 +10,7 @@ import {
 } from 'class-validator';
 import {
   FLUID_SOURCES,
+  FluidProfileSource,
   FluidSourceName,
   IADA_CATEGORIES,
   IadaCategory,
@@ -105,4 +106,21 @@ export class IadaSelectDto {
   @IsString()
   @Matches(IADA_ID, { message: IADA_ID_MESSAGE })
   typeId!: string;
+}
+
+/** Fuentes de las que puede haber imagen guardada (T-0084). */
+export const FLUID_IMAGE_SOURCES = [
+  'CASTROL',
+  'TOTALENERGIES',
+  'IADA',
+] as const;
+
+export class FluidImageParamsDto {
+  @IsIn(FLUID_IMAGE_SOURCES)
+  source!: FluidProfileSource;
+
+  @trim()
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{1,100}$/, { message: 'Identificador no válido' })
+  productId!: string;
 }

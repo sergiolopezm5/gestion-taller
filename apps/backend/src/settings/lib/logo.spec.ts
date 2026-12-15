@@ -4,7 +4,7 @@ import {
   UnprocessableEntityException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { sharp } from './sharp';
+import { sharp } from '../../common/image/sharp';
 import {
   LOGO_MAX_BYTES,
   MSG_LOGO_DIMENSIONS,

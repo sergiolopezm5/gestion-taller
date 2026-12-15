@@ -2334,3 +2334,33 @@ model VehicleFluidProfile {
   @@unique([tenantId, plate, source])
   @@index([tenantId])
 }
+
+enum FluidImageStatus {
+  OK
+  MISSING
+}
+
+/// Imagen del bote de un producto de fluidos, una por instancia (T-0084, D-452). EXCEPCIÓN A LA REGLA DE
+/// TENANT: sin `tenantId` a propósito, porque solo guarda datos públicos de catálogo (la imagen de un producto
+/// de una fuente externa), compartidos por todos los talleres para no descargarla una vez por taller. Nunca se
+/// sirve sin comprobar antes que el producto está en un perfil guardado del taller que la pide. `MISSING` es
+/// caché negativa (se reintenta a los 7 días). Siempre `select` explícito: `data` solo al enviar el fichero.
+model FluidProductImage {
+  id          String           @id @default(uuid())
+  source      FluidSource
+  productId   String
+  status      FluidImageStatus
+  /// Siempre `image/webp` cuando `status = OK`.
+  contentType String?
+  data        Bytes?
+  width       Int?
+  height      Int?
+  byteSize    Int?
+  etag        String?
+  fetchedAt   DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([source, productId])
+}

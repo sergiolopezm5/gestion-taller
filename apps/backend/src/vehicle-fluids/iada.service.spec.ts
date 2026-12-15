@@ -4,7 +4,8 @@ import { FluidProfileStore } from './fluid-profile.store';
 import { FluidsLimiterService } from './fluids-limiter.service';
 import { IadaCatalogCache, IadaTenantCache } from './iada-cache';
 import { IadaService } from './iada.service';
-import { FluidVariant } from './lib/fluid-profile.types';
+
+import { FLUIDS_LIMITS, FluidVariant } from './lib/fluid-profile.types';
 import { IadaFluidsProvider } from './providers/iada.provider';
 import { FakeFluidsPrisma } from './testing/fake-fluids-prisma';
 import { fixture, htmlFixture, htmlResponse } from './testing/helpers';
@@ -17,7 +18,13 @@ const URL = 'https://iada.test/buscador.php';
 
 const RECOMMENDATION_A5 = 'iada-recommendation-audi-a5-50tdi.html';
 
-/** Responde como IADA según `action` y el id pedido; cuenta las llamadas. */
+/** Marcas de comerciales ligeros (CategoryID 2): otros ids y sin Audi, como en IADA. */
+const LCV_MAKES_HTML =
+  '<option value="0">Seleccione una Opción</option>' +
+  '<option value="5fbe067848028380">Renault (EU)</option>' +
+  '<option value="baf3949629dc7783">Ford (EU)</option>';
+
+/** Responde como IADA según `action` (y la categoría en marcas); cuenta las llamadas. */
 function mockIada(
   overrides: Record<string, () => Response | Promise<Response>> = {},
 ) {
@@ -28,7 +35,11 @@ function mockIada(
     if (override) return override();
     switch (action) {
       case 'GetMakeList':
-        return htmlResponse(htmlFixture('iada-makes-cat1.html'));
+        return htmlResponse(
+          body.get('params[CategoryID]') === '2'
+            ? LCV_MAKES_HTML
+            : htmlFixture('iada-makes-cat1.html'),
+        );
       case 'GetModelList':
         return htmlResponse(htmlFixture('iada-models-audi-eu.html'));
       case 'GetTypeList':
@@ -373,10 +384,20 @@ describe('IadaService (QA T-0072)', () => {
       });
       expect(result).toEqual({
         status: 'NONE',
-        preselect: { makeId: MAKE_ID, make: 'Audi (EU)', models: [] },
+        preselect: {
+          category: 'CARS',
+          makeId: MAKE_ID,
+          make: 'Audi (EU)',
+          models: [],
+        },
       });
-      // marcas + modelos: ningún tipo ni recomendación
-      expect(actions(spy)).toEqual(['GetMakeList', 'GetModelList']);
+      // marcas + modelos de turismos; sin tipo único se prueban las marcas de comerciales
+      // (sin Audi): ningún tipo ni recomendación
+      expect(actions(spy)).toEqual([
+        'GetMakeList',
+        'GetModelList',
+        'GetMakeList',
+      ]);
     });
 
     it('NONE por años que no solapan con ningún tipo del modelo', async () => {
@@ -445,7 +466,7 @@ describe('IadaService (QA T-0072)', () => {
       expect(prisma.profiles).toHaveLength(0);
     });
 
-    it('marca sin equivalente en IADA: NONE sin preselect y solo se pide el catálogo de marcas', async () => {
+    it('marca sin equivalente en IADA: NONE sin preselect y solo se piden las marcas de turismos y comerciales', async () => {
       const spy = mockIada();
       const { service } = build();
       const result = await service.crossFrom(
@@ -459,7 +480,7 @@ describe('IadaService (QA T-0072)', () => {
         },
       );
       expect(result).toEqual({ status: 'NONE' });
-      expect(actions(spy)).toEqual(['GetMakeList']);
+      expect(actions(spy)).toEqual(['GetMakeList', 'GetMakeList']);
     });
   });
 
@@ -554,7 +575,94 @@ describe('IadaService (QA T-0072)', () => {
     });
   });
 
+  describe('turno por taller con el limitador saturado (H2)', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it('el cruce de T2 sale en el siguiente turno, no detrás de la cola de T1, y termina dentro de los 15 s', async () => {
+      jest.useFakeTimers();
+      const t0 = Date.now();
+      const events: string[] = [];
+      // IADA con latencia controlada: 500 ms por llamada
+      jest.spyOn(global, 'fetch').mockImplementation(async (_u, init) => {
+        const action = new URLSearchParams(String(init?.body)).get('action');
+        events.push(`fetch:${action}@${Date.now() - t0}`);
+        await new Promise((r) => setTimeout(r, 500));
+        const file: Record<string, string> = {
+          GetMakeList: 'iada-makes-cat1.html',
+          GetModelList: 'iada-models-audi-eu.html',
+          GetTypeList: 'iada-types-audi-a5-f5.html',
+          TypeID2Recommendation: RECOMMENDATION_A5,
+        };
+        return htmlResponse(htmlFixture(file[action ?? '']));
+      });
+      const { service, limiter, prisma } = build();
+
+      // Otro taller ocupa un hueco global hasta el final del test
+      let freeOther: () => void = () => undefined;
+      const other = limiter.run(
+        'tenant-other',
+        () => new Promise<void>((r) => (freeOther = r)),
+      );
+      // T1 satura: 1 operación activa y 3 en cola (el máximo por taller), cada una dura 1 s
+      const t1Started: number[] = [];
+      const t1 = [0, 1, 2, 3].map((i) =>
+        limiter.run(T1, async () => {
+          t1Started.push(i);
+          events.push(`t1-${i}@${Date.now() - t0}`);
+          await new Promise((r) => setTimeout(r, 1000));
+        }),
+      );
+      await jest.advanceTimersByTimeAsync(0);
+      expect(t1Started).toEqual([0]);
+
+      let result: unknown;
+      let finishedAt = -1;
+      const cross = service
+        .crossFrom(T2, { userId: 'user-2' }, PLATE, 'CASTROL', castrolVariant())
+        .then((r) => {
+          result = r;
+          finishedAt = Date.now() - t0;
+        });
+
+      // Turnos: la operación 0 de T1 acaba y entra la 1 (T1 iba antes en la rotación)...
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(t1Started).toEqual([0, 1]);
+      expect(events.some((e) => e.startsWith('fetch'))).toBe(false);
+      // ...y cuando acaba la 1 le toca a T2: su primera llamada sale antes que la 2 y la 3 de T1
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(events.filter((e) => e.startsWith('fetch:'))[0]).toBe(
+        'fetch:GetMakeList@2000',
+      );
+      expect(t1Started).toEqual([0, 1]);
+
+      await jest.advanceTimersByTimeAsync(12_000);
+      await cross;
+      expect(result).toMatchObject({ status: 'MATCHED' });
+      expect(finishedAt).toBeLessThan(15_000);
+      expect(prisma.profiles).toHaveLength(1);
+      expect(prisma.profiles[0]).toMatchObject({ tenantId: T2 });
+
+      // T1 no se ha quedado atrás ni ha perdido operaciones: todas terminan
+      await Promise.all(t1);
+      expect(t1Started).toEqual([0, 1, 2, 3]);
+      freeOther();
+      await other;
+      expect(prisma.profiles.every((p) => p.tenantId === T2)).toBe(true);
+    });
+  });
+
   describe('presupuesto de 15 s del cruce', () => {
+    // Estas fuentes «nunca responden»: el plazo por llamada (8 s) se alarga para medir solo el
+    // presupuesto del cruce.
+    const limits = FLUIDS_LIMITS as { TIMEOUT_MS: number };
+    const callTimeout = limits.TIMEOUT_MS;
+    beforeEach(() => {
+      limits.TIMEOUT_MS = 60_000;
+    });
+    afterEach(() => {
+      limits.TIMEOUT_MS = callTimeout;
+    });
+
     it('una marca que nunca responde: UNAVAILABLE a los 15 s y, si responde tarde, no sale ninguna llamada más', async () => {
       jest.useFakeTimers();
       let release: (r: Response) => void = () => undefined;
@@ -709,8 +817,12 @@ describe('IadaService (QA T-0072)', () => {
       expect(await code(service.selectType(T2, U1, PLATE, TYPE_NEW))).toBe(
         'FLUIDS_IADA_NOT_VERIFIED',
       );
+      expect(await code(service.listModels(T2, MAKE_ID))).toBe(
+        'FLUIDS_IADA_NOT_VERIFIED',
+      );
       expect(spy).not.toHaveBeenCalled();
       // T2 sigue su propia cascada con el catálogo compartido y sin red
+      expect((await service.listMakes(T2)).status).toBe('OK');
       expect((await service.listModels(T2, MAKE_ID)).status).toBe('OK');
       expect((await service.listTypes(T2, MODEL_A5)).status).toBe('OK');
       expect(
@@ -771,6 +883,7 @@ describe('IadaService (QA T-0072)', () => {
       expect((await service.listMakes(T2)).status).toBe('OK');
       clock.now += 3_600_001;
       // lo servido caducó a los 15 min: se vuelve a elegir (desde caché, sin cupo)
+      await service.listMakes(T1);
       await service.listModels(T1, MAKE_ID);
       await service.listTypes(T1, MODEL_A5);
       expect((await service.selectType(T1, U1, PLATE, TYPE_NEW)).status).toBe(
@@ -886,13 +999,17 @@ describe('IadaService (QA T-0072)', () => {
       });
     });
 
-    it('una operación manual con varias llamadas de red (marcas+modelos) gasta 1, no 2', async () => {
-      mockIada();
+    it('cada lista en frío gasta 1 operación y desde caché ninguna; modelos ya no piden marcas', async () => {
+      const spy = mockIada();
       const { service, limiter } = build();
       const acquire = jest.spyOn(limiter, 'acquire');
-      // modelos en frío: pide marcas y modelos dentro de la misma operación
+      await service.listMakes(T1);
       await service.listModels(T1, MAKE_ID);
-      expect(acquire).toHaveBeenCalledTimes(1);
+      expect(acquire).toHaveBeenCalledTimes(2);
+      expect(actions(spy)).toEqual(['GetMakeList', 'GetModelList']);
+      await service.listMakes(T1);
+      await service.listModels(T1, MAKE_ID);
+      expect(acquire).toHaveBeenCalledTimes(2);
     });
 
     it('un 429 en una lista no se disfraza de UNAVAILABLE', async () => {
@@ -903,5 +1020,376 @@ describe('IadaService (QA T-0072)', () => {
         status: 429,
       });
     });
+  });
+});
+
+describe('IadaService (T-0081): turismos y comerciales ligeros', () => {
+  const CARS_RENAULT = '2fe16d62b7251a3c';
+  const LCV_RENAULT = '5fbe067848028380';
+  const LCV_MASTER = 'a1b2c3d4e5f60718';
+  const LCV_TYPE = 'f0e1d2c3b4a59687';
+  const CARS_MEGANE = 'c0ffee0000000001';
+  const CARS_MASTER_TYPE = 'c0ffee0000000002';
+  const opts = (list: Array<[string, string]>) =>
+    '<option value="0">Seleccione una Opción</option>' +
+    list
+      .map(([id, label]) => `<option value="${id}">${label}</option>`)
+      .join('');
+
+  const vanVariant = (): FluidVariant => ({
+    sourceVehicleId: '999',
+    make: 'Renault (EU)', // Castrol trae la marca como IADA (cf. «Audi (EU)»)
+    model: 'Master',
+    type: 'Master 2.3 dCi (100 kW)',
+    yearFrom: 2019,
+    yearTo: 2024,
+    label: 'Renault Master 2.3 dCi (100 kW) (2019-2024)',
+  });
+
+  interface Catalog {
+    carsModels?: string;
+    carsTypes?: string;
+    lcvModels?: string;
+    lcvTypes?: string;
+    lcvMakes?: () => Response | Promise<Response>;
+  }
+
+  /** IADA con catálogos distintos por categoría; registra la acción y el id pedido. */
+  function mockCatalog(c: Catalog = {}) {
+    return jest.spyOn(global, 'fetch').mockImplementation(async (_u, init) => {
+      const body = new URLSearchParams(String(init?.body));
+      switch (body.get('action')) {
+        case 'GetMakeList':
+          if (body.get('params[CategoryID]') === '2')
+            return c.lcvMakes
+              ? c.lcvMakes()
+              : htmlResponse(
+                  opts([
+                    [LCV_RENAULT, 'Renault (EU)'],
+                    ['baf3949629dc7783', 'Ford (EU)'],
+                    ['1fec0000000000aa', 'Furgonetas Prueba'],
+                  ]),
+                );
+          return htmlResponse(htmlFixture('iada-makes-cat1.html'));
+        case 'GetModelList': {
+          const make = body.get('params[MakeID]');
+          if (make === LCV_RENAULT)
+            return htmlResponse(
+              c.lcvModels ?? opts([[LCV_MASTER, 'Master III, X62 (2010- )']]),
+            );
+          return htmlResponse(
+            c.carsModels ?? opts([[CARS_MEGANE, 'Megane IV (2016- )']]),
+          );
+        }
+        case 'GetTypeList': {
+          const model = body.get('params[ModelID]');
+          if (model === LCV_MASTER)
+            return htmlResponse(
+              c.lcvTypes ??
+                opts([[LCV_TYPE, 'Master 2.3 dCi (100 kW) (2019-2024)']]),
+            );
+          return htmlResponse(c.carsTypes ?? opts([]));
+        }
+        case 'TypeID2Recommendation':
+          return htmlResponse(
+            htmlFixture('iada-recommendation-seat-leon-1.6.html'),
+          );
+        default:
+          return htmlResponse('', 404);
+      }
+    });
+  }
+
+  const sent = (spy: jest.SpyInstance) =>
+    spy.mock.calls.map(([, init]) => {
+      const b = new URLSearchParams(String((init as RequestInit).body));
+      return [
+        b.get('action'),
+        b.get('params[CategoryID]') ??
+          b.get('params[MakeID]') ??
+          b.get('params[ModelID]') ??
+          b.get('params[Type]'),
+      ];
+    });
+  const code = async (p: Promise<unknown>) =>
+    p.then(
+      () => 'OK',
+      (e: BadRequestException) => (e.getResponse() as any).code ?? e.message,
+    );
+
+  beforeEach(() => {
+    process.env.FLUIDS_IADA_URL = URL;
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+  });
+  const callTimeout = FLUIDS_LIMITS.TIMEOUT_MS;
+  afterEach(() => {
+    delete process.env.FLUIDS_IADA_URL;
+    (FLUIDS_LIMITS as { TIMEOUT_MS: number }).TIMEOUT_MS = callTimeout;
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  describe('cruce desde Castrol', () => {
+    it('sin coincidencia en turismos, la furgoneta se encuentra en comerciales (CategoryID 2) y se guarda', async () => {
+      const spy = mockCatalog();
+      const { service, prisma } = build();
+      const r = await service.crossFrom(T1, U1, PLATE, 'CASTROL', vanVariant());
+      expect(r.status).toBe('MATCHED');
+      if (r.status !== 'MATCHED') return;
+      expect(r.profile).toMatchObject({
+        source: 'IADA',
+        sourceVehicleId: LCV_TYPE,
+        vehicleLabel: 'Renault (EU) Master 2.3 dCi (100 kW) (2019-2024)',
+      });
+      expect(prisma.profiles).toHaveLength(1);
+      expect(sent(spy)).toEqual([
+        ['GetMakeList', '1'],
+        ['GetModelList', CARS_RENAULT],
+        ['GetMakeList', '2'],
+        ['GetModelList', LCV_RENAULT],
+        ['GetTypeList', LCV_MASTER],
+        ['TypeID2Recommendation', LCV_TYPE],
+      ]);
+    });
+
+    it('con coincidencia única en turismos no se pregunta por comerciales', async () => {
+      const spy = mockCatalog({
+        carsModels: opts([[CARS_MEGANE, 'Master (2010- )']]),
+        carsTypes: opts([
+          [CARS_MASTER_TYPE, 'Master 2.3 dCi (100 kW) (2019-2024)'],
+        ]),
+      });
+      const { service } = build();
+      const r = await service.crossFrom(T1, U1, PLATE, 'CASTROL', vanVariant());
+      expect(r).toMatchObject({
+        status: 'MATCHED',
+        profile: { sourceVehicleId: CARS_MASTER_TYPE },
+      });
+      expect(sent(spy)).not.toContainEqual(['GetMakeList', '2']);
+    });
+
+    it('ambiguo en turismos y uno en comerciales: AMBIGUOUS con los de ambas categorías, todos elegibles', async () => {
+      mockCatalog({
+        carsModels: opts([[CARS_MEGANE, 'Master (2010- )']]),
+        carsTypes: opts([
+          ['c0ffee00000000a1', 'Master 2.3 dCi (100 kW) (2018-2020)'],
+          ['c0ffee00000000a2', 'Master 2.3 dCi (100 kW) (2020-2025)'],
+        ]),
+      });
+      const { service, prisma } = build();
+      const r = await service.crossFrom(T1, U1, PLATE, 'CASTROL', vanVariant());
+      expect(r.status).toBe('AMBIGUOUS');
+      if (r.status !== 'AMBIGUOUS') return;
+      expect(r.candidates.map((c) => [c.typeId, c.category])).toEqual([
+        ['c0ffee00000000a1', 'CARS'],
+        ['c0ffee00000000a2', 'CARS'],
+        [LCV_TYPE, 'LCV'],
+      ]);
+      expect(r.preselect).toMatchObject({
+        category: 'CARS',
+        makeId: CARS_RENAULT,
+      });
+      expect(prisma.profiles).toHaveLength(0);
+      for (const c of r.candidates)
+        expect(await code(service.selectType(T1, U1, PLATE, c.typeId))).toBe(
+          'OK',
+        );
+      // y no para otro taller
+      expect(await code(service.selectType(T2, U1, PLATE, LCV_TYPE))).toBe(
+        'FLUIDS_IADA_NOT_VERIFIED',
+      );
+    });
+
+    it('NONE en las dos: la preselección es la de la categoría que sugiere modelos, con su category', async () => {
+      mockCatalog({
+        lcvTypes: opts([
+          ['f0e1d2c3b4a50000', 'Master 2.3 dCi (81 kW) (2019-2024)'],
+        ]),
+      });
+      const { service } = build();
+      const r = await service.crossFrom(T1, U1, PLATE, 'CASTROL', vanVariant());
+      expect(r).toEqual({
+        status: 'NONE',
+        preselect: {
+          category: 'LCV',
+          makeId: LCV_RENAULT,
+          make: 'Renault (EU)',
+          models: [
+            {
+              modelId: LCV_MASTER,
+              label: 'Master III, X62 (2010- )',
+              yearFrom: 2010,
+            },
+          ],
+        },
+      });
+      // la marca y el modelo sugeridos quedan servidos al taller en su categoría
+      expect((await service.listModels(T1, LCV_RENAULT)).status).toBe('OK');
+      expect((await service.listTypes(T1, LCV_MASTER)).status).toBe('OK');
+    });
+
+    it('si comerciales falla después de un AMBIGUOUS en turismos, se conserva lo de turismos', async () => {
+      mockCatalog({
+        carsModels: opts([[CARS_MEGANE, 'Master (2010- )']]),
+        carsTypes: opts([
+          ['c0ffee00000000a1', 'Master 2.3 dCi (100 kW) (2018-2020)'],
+          ['c0ffee00000000a2', 'Master 2.3 dCi (100 kW) (2020-2025)'],
+        ]),
+        lcvMakes: () => htmlResponse('', 500),
+      });
+      const { service } = build();
+      const r = await service.crossFrom(T1, U1, PLATE, 'CASTROL', vanVariant());
+      expect(r.status).toBe('AMBIGUOUS');
+      if (r.status === 'AMBIGUOUS')
+        expect(r.candidates.every((c) => c.category === 'CARS')).toBe(true);
+    });
+
+    it('presupuesto: si comerciales no responde, UNAVAILABLE a los 15 s y ninguna llamada más', async () => {
+      jest.useFakeTimers();
+      const limits = FLUIDS_LIMITS as { TIMEOUT_MS: number };
+      limits.TIMEOUT_MS = 60_000; // solo se mide el presupuesto del cruce
+      const spy = mockCatalog({
+        lcvMakes: () => new Promise<Response>(() => undefined),
+      });
+      const { service, prisma } = build();
+      let done: unknown;
+      const pending = service
+        .crossFrom(T1, U1, PLATE, 'CASTROL', vanVariant())
+        .then((r) => (done = r));
+      await jest.advanceTimersByTimeAsync(14_999);
+      expect(done).toBeUndefined();
+      await jest.advanceTimersByTimeAsync(2);
+      await pending;
+      expect(done).toEqual({ status: 'UNAVAILABLE' });
+      expect(spy).toHaveBeenCalledTimes(3); // marcas y modelos de turismos + marcas de comerciales
+      expect(prisma.profiles).toHaveLength(0);
+    });
+  });
+
+  describe('presupuesto y cola del limitador', () => {
+    it('una llamada que esperaba turno no sale si el presupuesto venció mientras tanto', async () => {
+      jest.useFakeTimers();
+      const spy = mockCatalog();
+      const { service, limiter, prisma } = build();
+      // Los 2 huecos globales ocupados por otras operaciones que tardan
+      const release: Array<() => void> = [];
+      const busy = [0, 1].map((i) =>
+        limiter.run(`T${i}9`, () => new Promise<void>((r) => release.push(r))),
+      );
+      let done: unknown;
+      const pending = service
+        .crossFrom(T1, U1, PLATE, 'CASTROL', vanVariant())
+        .then((r) => (done = r));
+      await jest.advanceTimersByTimeAsync(15_001);
+      await pending;
+      expect(done).toEqual({ status: 'UNAVAILABLE' });
+      // se liberan los huecos: la llamada encolada del cruce ya no sale a la red
+      release.forEach((r) => r());
+      await Promise.all(busy);
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(spy).not.toHaveBeenCalled();
+      expect(prisma.profiles).toHaveLength(0);
+    });
+  });
+
+  describe('cruce desde TotalEnergies', () => {
+    it('marca que solo está en comerciales: preselección LCV', async () => {
+      const spy = mockCatalog();
+      const { service } = build();
+      const r = await service.crossFrom(T1, U1, PLATE, 'TOTALENERGIES', {
+        ...vanVariant(),
+        make: 'FURGONETAS PRUEBA',
+        model: 'Daily',
+      });
+      expect(r).toEqual({
+        status: 'NONE',
+        preselect: expect.objectContaining({
+          category: 'LCV',
+          makeId: '1fec0000000000aa',
+        }),
+      });
+      expect(sent(spy).slice(0, 2)).toEqual([
+        ['GetMakeList', '1'],
+        ['GetMakeList', '2'],
+      ]);
+    });
+  });
+
+  describe('selectores manuales', () => {
+    it('iada/makes con LCV envía CategoryID 2; sin categoría, 1; cada una con su caché', async () => {
+      const spy = mockCatalog();
+      const { service } = build();
+      const lcv = await service.listMakes(T1, 'LCV');
+      expect(lcv).toEqual({
+        status: 'OK',
+        items: [
+          { id: LCV_RENAULT, label: 'Renault (EU)' },
+          { id: 'baf3949629dc7783', label: 'Ford (EU)' },
+          { id: '1fec0000000000aa', label: 'Furgonetas Prueba' },
+        ],
+      });
+      await service.listMakes(T1);
+      expect(sent(spy)).toEqual([
+        ['GetMakeList', '2'],
+        ['GetMakeList', '1'],
+      ]);
+      spy.mockClear();
+      await service.listMakes(T1, 'LCV');
+      await service.listMakes(T1, 'CARS');
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('modelos y tipos heredan la categoría del id servido (caché models:LCV, no la de turismos)', async () => {
+      const spy = mockCatalog();
+      const { service } = build();
+      await service.listMakes(T1, 'LCV');
+      const models = await service.listModels(T1, LCV_RENAULT);
+      expect(models).toMatchObject({
+        status: 'OK',
+        items: [{ id: LCV_MASTER }],
+      });
+      const types = await service.listTypes(T1, LCV_MASTER);
+      expect(types).toMatchObject({ status: 'OK', items: [{ id: LCV_TYPE }] });
+      expect(await service.selectType(T1, U1, PLATE, LCV_TYPE)).toMatchObject({
+        status: 'OK',
+        profile: {
+          vehicleLabel: 'Renault (EU) Master 2.3 dCi (100 kW) (2019-2024)',
+        },
+      });
+      // T2 con la marca de turismos: el catálogo de comerciales no le sirve sin haberla pedido
+      spy.mockClear();
+      await service.listMakes(T2, 'CARS');
+      expect(await code(service.listModels(T2, LCV_RENAULT))).toBe(
+        'FLUIDS_IADA_NOT_VERIFIED',
+      );
+      expect(sent(spy)).toEqual([['GetMakeList', '1']]);
+    });
+
+    it('el id de una categoría no sirve en otra: la caché del catálogo lleva la categoría', async () => {
+      const spy = mockCatalog();
+      const { service } = build();
+      // Renault de turismos servido y sus modelos en caché bajo CARS
+      await service.listMakes(T1, 'CARS');
+      await service.listModels(T1, CARS_RENAULT);
+      spy.mockClear();
+      // Comerciales: la misma marca tiene otro id y sus modelos se piden aparte
+      await service.listMakes(T1, 'LCV');
+      await service.listModels(T1, LCV_RENAULT);
+      expect(sent(spy)).toEqual([
+        ['GetMakeList', '2'],
+        ['GetModelList', LCV_RENAULT],
+      ]);
+      // un id de modelo de turismos nunca se resuelve como de comerciales
+      expect(await code(service.listTypes(T1, LCV_TYPE))).toBe(
+        'FLUIDS_IADA_NOT_VERIFIED',
+      );
+    });
+  });
+
+  it('isConfigured sigue a FLUIDS_IADA_URL', () => {
+    const { service } = build();
+    expect(service.isConfigured()).toBe(true);
+    delete process.env.FLUIDS_IADA_URL;
+    expect(service.isConfigured()).toBe(false);
   });
 });

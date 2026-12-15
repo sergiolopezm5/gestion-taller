@@ -2,6 +2,7 @@ import { fold } from './fluid-kind';
 import {
   FluidVariant,
   IadaCandidate,
+  IadaCategory,
   IadaOption,
   IadaPreselect,
 } from './fluid-profile.types';
@@ -64,6 +65,7 @@ export function pickModels(
 }
 
 export interface IadaTypeGroup {
+  category: IadaCategory;
   make: IadaOption;
   model: IadaOption;
   types: IadaOption[];
@@ -80,12 +82,14 @@ export function iadaVehicleLabel(make: IadaOption, type: IadaOption): string {
 }
 
 function toCandidate(
+  category: IadaCategory,
   make: IadaOption,
   model: IadaOption,
   type: IadaOption,
 ): IadaCandidate {
   const candidate: IadaCandidate = {
     typeId: type.id,
+    category,
     label: iadaVehicleLabel(make, type),
     make: make.label,
     model: model.name,
@@ -108,11 +112,11 @@ export function pickType(
 ): IadaMatch {
   const wanted = fold(variant.type).replace(/\s+/g, ' ').trim();
   const found: Array<{ candidate: IadaCandidate; type: IadaOption }> = [];
-  for (const { make, model, types } of groups) {
+  for (const { category, make, model, types } of groups) {
     for (const type of types) {
       if (fold(type.name).replace(/\s+/g, ' ').trim() !== wanted) continue;
       if (!yearsOverlap(type, variant)) continue;
-      found.push({ candidate: toCandidate(make, model, type), type });
+      found.push({ candidate: toCandidate(category, make, model, type), type });
     }
   }
   if (found.length === 0) return { status: 'NONE' };
@@ -142,12 +146,14 @@ export function pickPreselectMake(
 
 /** Marca y modelos (serie o modelo del proveedor, años solapados) para precargar los selectores. */
 export function buildPreselect(
+  category: IadaCategory,
   make: IadaOption,
   series: string,
   years: Years,
   models: IadaOption[],
 ): IadaPreselect {
   return {
+    category,
     makeId: make.id,
     make: make.label,
     models: pickModels(series, years, models).map((m) => ({

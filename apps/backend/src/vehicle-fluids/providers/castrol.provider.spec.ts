@@ -149,12 +149,26 @@ describe('CastrolFluidsProvider', () => {
       expect(engine.capacityL).toBe(3.9);
       expect(engine.interval).toBe('Cambiar cada 30000 km/ 24 meses');
       expect(engine.notes).toEqual(['Código: CBZB']);
+      // Recomendado primero, con su id y la primera imagen de `packartUrl` (T-0081).
       expect(engine.products[0]).toEqual({
         name: 'Castrol EDGE 5W-30 LL',
-        note: 'Recomendado',
+        productId: '468567',
+        role: 'RECOMMENDED',
+        imageUrl:
+          'https://castrol.com/content/dam/castrol/country-sites-new/en_gb/united-kingdom/home/car-engine-oils/edge_5w30_ll.jpg?variant=1',
       });
-      expect(engine.products).toHaveLength(6); // recomendado + 5 alternativos
+      expect(engine.products).toHaveLength(6); // recomendado + 5 alternativos (MAX_ALTERNATES)
+      expect(engine.products.slice(1).map((p) => p.role)).toEqual(
+        Array(5).fill('ALTERNATIVE'),
+      );
+      expect(engine.products[1]).toMatchObject({
+        name: 'Castrol EDGE 0W-30 LL',
+        productId: '470183',
+        imageUrl:
+          'https://www.castrol.com/content/dam/castrol/country-sites-new/en_gb/united-kingdom/home/oil-finder-images/oil-finder/edge_0w-30ll.jpg?variant=1',
+      });
       expect(engine.products[2].name).toBe('Castrol GTX 5W-30 C3');
+      expect(engine.products.every((p) => p.note === undefined)).toBe(true);
       expect(gearbox.capacityText).toBe('2,2 L');
       expect(gearbox.capacityL).toBe(2.2);
       expect(brake.products[0].name).toContain('DOT 4');

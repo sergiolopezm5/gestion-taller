@@ -5,12 +5,17 @@ import {
   FluidComponent,
   FluidsSourceError,
   IadaOption,
+  RawFluidComponent,
+  RawFluidProduct,
 } from './fluid-profile.types';
+import { iadaProductSlug } from './product';
 import { cleanText, finalizeComponents } from './text';
 
 /**
  * Parser de los fragmentos HTML de IADA. Solo se lee `.text` de cada nodo y se pasa por
- * `cleanText`: ningún atributo ni etiqueta llega a lo que se guarda o se devuelve.
+ * `cleanText`: ninguna etiqueta llega a lo que se guarda o se devuelve. Los únicos atributos que
+ * se leen son el `value` de las opciones (id hexadecimal validado) y el `href` del enlace de cada
+ * producto, del que solo se guarda el slug si es exactamente `https://www.iada.es/product/<slug>/`.
  */
 
 const ID = /^[A-Za-z0-9]{1,32}$/;
@@ -114,11 +119,11 @@ function itemsOf(panelItem: HTMLElement): string[] {
 function parseComponent(
   title: string,
   panel: HTMLElement | null,
-): FluidComponent {
+): RawFluidComponent {
   const { label, code } = splitTitle(title);
   const capacities: CapacityLine[] = [];
   const notes: string[] = [];
-  const products: FluidComponent['products'] = [];
+  const products: RawFluidProduct[] = [];
   if (code) notes.push(`Código: ${code}`);
 
   for (const block of panel?.querySelectorAll('.item-panel') ?? []) {
@@ -141,14 +146,22 @@ function parseComponent(
           continue;
         }
         const note = full.replace(name, ' ').replace(/\s+/g, ' ').trim();
-        products.push(note ? { name, note } : { name });
+        // La imagen de IADA está en su página de producto (T-0084): aquí solo el slug.
+        const productId = iadaProductSlug(
+          li.querySelector('a')?.getAttribute('href'),
+        );
+        products.push({
+          name,
+          ...(note ? { note } : {}),
+          ...(productId ? { productId } : {}),
+        });
       }
     }
   }
 
   const volumes = capacities.filter((c) => !c.filter);
   const filters = capacities.filter((c) => c.filter);
-  const component: FluidComponent = {
+  const component: RawFluidComponent = {
     kind: classifyFluidKind(label),
     label,
     capacityText: capacities.map((c) => c.text).join('; '),
@@ -166,7 +179,7 @@ function parseComponent(
 export function parseIadaRecommendation(html: string): FluidComponent[] {
   const buttons = parse(html).querySelectorAll('button.accordion');
   if (buttons.length === 0) throw new FluidsSourceError('BAD_RESPONSE');
-  const components: FluidComponent[] = [];
+  const components: RawFluidComponent[] = [];
   for (const button of buttons) {
     const title = cleanText(button.querySelector('b')?.text);
     if (!title) continue;

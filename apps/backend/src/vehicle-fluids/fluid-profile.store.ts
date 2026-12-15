@@ -4,11 +4,38 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   FLUIDS_NOW,
   FluidComponent,
+  FluidComponentView,
+  FluidProduct,
   FluidProfileData,
   FluidProfileSource,
   SavedFluidProfile,
 } from './lib/fluid-profile.types';
-import { isRecord } from './lib/guards';
+import { FLUID_IMAGE_KINDS } from './lib/fluid-kind';
+import { readStoredComponents } from './lib/text';
+
+/**
+ * Lo que ve el cliente de un componente: ningún producto lleva `imageUrl`, y `imageAvailable` es
+ * `true` solo en aceite de motor o refrigerante (`FLUID_IMAGE_KINDS`) con id y, salvo IADA (cuya
+ * imagen sale de su página de producto), con `imageUrl` guardada.
+ */
+export function toComponentView(
+  components: FluidComponent[],
+  source: FluidProfileSource,
+): FluidComponentView[] {
+  return components.map((component) => ({
+    ...component,
+    products: component.products.map((product) => {
+      const { imageUrl, ...rest } = product;
+      return {
+        ...rest,
+        imageAvailable:
+          FLUID_IMAGE_KINDS.has(component.kind) &&
+          !!product.productId &&
+          (source === 'IADA' || !!imageUrl),
+      };
+    }),
+  }));
+}
 
 export interface ProfileToSave {
   tenantId: string;
@@ -54,7 +81,7 @@ export class FluidProfileStore {
   async save(input: ProfileToSave): Promise<SavedFluidProfile> {
     const { tenantId, plate, source } = input;
     const fetchedAt = new Date(this.now());
-    const data: FluidProfileData = { v: 1, components: input.components };
+    const data: FluidProfileData = { v: 2, components: input.components };
     const json = data as unknown as Prisma.InputJsonValue;
     const row = await this.prisma.vehicleFluidProfile.upsert({
       where: { tenantId_plate_source: { tenantId, plate, source } },
@@ -78,6 +105,7 @@ export class FluidProfileStore {
     return this.toSaved(row);
   }
 
+  /** Lo guardado se normaliza al leer (cualquier versión de `data`, sin migración; D-453). */
   toSaved(row: {
     source: string;
     sourceVehicleId: string;
@@ -85,16 +113,38 @@ export class FluidProfileStore {
     fetchedAt: Date;
     data: Prisma.JsonValue;
   }): SavedFluidProfile {
-    const components =
-      isRecord(row.data) && Array.isArray(row.data.components)
-        ? (row.data.components as unknown as FluidComponent[])
-        : [];
+    const source = row.source as FluidProfileSource;
+    const components = toComponentView(readStoredComponents(row.data), source);
     return {
-      source: row.source as FluidProfileSource,
+      source,
       sourceVehicleId: row.sourceVehicleId,
       vehicleLabel: row.vehicleLabel,
       fetchedAt: row.fetchedAt.toISOString(),
       components,
     };
+  }
+
+  /**
+   * El producto guardado (con su `imageUrl` interna) del perfil `(taller, matrícula, fuente)`, solo
+   * si está en un componente con imagen (`FLUID_IMAGE_KINDS`). Es la autorización de la imagen: sin
+   * perfil del taller no hay producto (SEC-58).
+   */
+  async findImageProduct(
+    tenantId: string,
+    plate: string,
+    source: FluidProfileSource,
+    productId: string,
+  ): Promise<FluidProduct | null> {
+    const row = await this.prisma.vehicleFluidProfile.findUnique({
+      where: { tenantId_plate_source: { tenantId, plate, source } },
+      select: { data: true },
+    });
+    if (!row) return null;
+    for (const component of readStoredComponents(row.data)) {
+      if (!FLUID_IMAGE_KINDS.has(component.kind)) continue;
+      const product = component.products.find((p) => p.productId === productId);
+      if (product) return product;
+    }
+    return null;
   }
 }

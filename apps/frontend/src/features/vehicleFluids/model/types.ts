@@ -14,7 +14,22 @@ export type FluidKind =
   | 'GREASE'
   | 'OTHER'
 
-export type FluidProduct = { name: string; note?: string }
+/** El primer producto de cada componente es el recomendado; el resto, alternativas (D-453). */
+export type FluidProductRole = 'RECOMMENDED' | 'ALTERNATIVE'
+
+export type FluidProduct = {
+  name: string
+  note?: string
+  /** Id del producto en su fuente (Castrol `id`, TotalEnergies `uid`, slug de IADA). */
+  productId?: string
+  /** Opcional en el front: los perfiles anteriores a T-0081 no lo traen hasta normalizarse. */
+  role?: FluidProductRole
+  /**
+   * El servidor tiene (o puede descargar) la imagen del bote: se pide a
+   * `GET /vehicle-fluids/images/:source/:productId` (T-0084). Nunca llega la URL de origen (D-465).
+   */
+  imageAvailable?: boolean
+}
 
 export type FluidComponent = {
   kind: FluidKind
@@ -47,7 +62,14 @@ export type SavedFluidProfile = {
   components: FluidComponent[]
 }
 
-export type VehicleFluidsList = { enabled: boolean; profiles: SavedFluidProfile[] }
+/** Fuentes que el front puede ofrecer; `configured` = tiene sus variables `FLUIDS_*` (T-0081). */
+export type FluidProviderStatus = { source: FluidProfileSource; configured: boolean }
+
+export type VehicleFluidsList = {
+  enabled: boolean
+  profiles: SavedFluidProfile[]
+  providers?: FluidProviderStatus[]
+}
 
 export type IadaOption = {
   id: string
@@ -57,8 +79,22 @@ export type IadaOption = {
   yearTo?: number
 }
 
+/** Categorías del buscador de IADA (D-451): turismos y comerciales ligeros (< 7,5 t). */
+export type IadaCategory = 'CARS' | 'LCV'
+export const IADA_CATEGORIES: IadaCategory[] = ['CARS', 'LCV']
+export const IADA_CATEGORY_LABELS: Record<IadaCategory, string> = {
+  CARS: 'Turismos',
+  LCV: 'Comerciales < 7,5 t',
+}
+/** Etiqueta en singular para un candidato. */
+export const IADA_CATEGORY_ITEM_LABELS: Record<IadaCategory, string> = {
+  CARS: 'Turismo',
+  LCV: 'Comercial',
+}
+
 export type IadaCandidate = {
   typeId: string
+  category: IadaCategory
   label: string
   make: string
   model: string
@@ -68,6 +104,7 @@ export type IadaCandidate = {
 }
 
 export type IadaPreselect = {
+  category: IadaCategory
   makeId: string
   make: string
   models: Array<{ modelId: string; label: string; yearFrom?: number; yearTo?: number }>
@@ -109,6 +146,16 @@ export const FLUID_SOURCE_URLS: Record<FluidProfileSource, string> = {
   TOTALENERGIES:
     'https://services.totalenergies.es/nuestros-productos/gamas-de-aceites-y-lubricantes/que-aceite-lleva-mi-vehiculo/aceite-motor-TotalEnergies',
   IADA: 'https://www.iada.es/buscador-de-lubricantes/',
+}
+
+/**
+ * Ficha pública de cada producto en su fuente (T-0085), construida con su `productId`. TotalEnergies
+ * no tiene página pública por producto (su ficha técnica está en una API restringida).
+ */
+export const FLUID_PRODUCT_PAGE_URLS: Record<FluidProfileSource, ((productId: string) => string) | null> = {
+  CASTROL: (id) => `${FLUID_SOURCE_URLS.CASTROL}?page=product&id=${encodeURIComponent(id)}`,
+  TOTALENERGIES: null,
+  IADA: (slug) => `https://www.iada.es/product/${encodeURIComponent(slug)}/`,
 }
 
 /** Orden de las filas; todo lo que no esté aquí va en «Otros». */

@@ -8,7 +8,13 @@ import {
   registerDecorator,
   ValidationOptions,
 } from 'class-validator';
-import { FLUID_SOURCES, FluidSourceName } from '../lib/fluid-profile.types';
+import {
+  FLUID_SOURCES,
+  FluidProfileSource,
+  FluidSourceName,
+  IADA_CATEGORIES,
+  IadaCategory,
+} from '../lib/fluid-profile.types';
 import { isSpanishPlate, normalizeFluidPlate } from '../lib/plate';
 
 /** Matrícula española una vez normalizada (se acepta con espacios o guiones). */
@@ -69,6 +75,13 @@ export class SelectFluidsDto {
 const IADA_ID = /^[A-Za-z0-9]{1,32}$/;
 const IADA_ID_MESSAGE = 'Identificador no válido';
 
+/** Turismos (`CARS`, por defecto) o comerciales ligeros < 7,5 t (`LCV`), D-451. */
+export class IadaMakesQueryDto {
+  @IsOptional()
+  @IsIn(IADA_CATEGORIES)
+  category?: IadaCategory;
+}
+
 export class IadaModelsQueryDto {
   @trim()
   @IsString()
@@ -93,4 +106,21 @@ export class IadaSelectDto {
   @IsString()
   @Matches(IADA_ID, { message: IADA_ID_MESSAGE })
   typeId!: string;
+}
+
+/** Fuentes de las que puede haber imagen guardada (T-0084). */
+export const FLUID_IMAGE_SOURCES = [
+  'CASTROL',
+  'TOTALENERGIES',
+  'IADA',
+] as const;
+
+export class FluidImageParamsDto {
+  @IsIn(FLUID_IMAGE_SOURCES)
+  source!: FluidProfileSource;
+
+  @trim()
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{1,100}$/, { message: 'Identificador no válido' })
+  productId!: string;
 }

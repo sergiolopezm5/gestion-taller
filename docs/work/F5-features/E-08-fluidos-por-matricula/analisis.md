@@ -35,7 +35,7 @@ App Next.js en un iframe: `https://lubconsult.totalenergies.com/ELFSPAIN?iframe&
 
 ### IADA: proxy PHP→SOAP que devuelve HTML; no busca por matrícula
 `POST https://www.iada.es/apiSoapController_buscador_vehiculo.php` (form-urlencoded, `lang=es`):
-- `order=get_categories` devuelve las categorías, y `action=GetMakeList&params[CategoryID]=1` las marcas, con ids hexadecimales.
+- `order=get_categories` devuelve las categorías (comprobado el 2026-12-15: `1` Automóviles, `2` Vehículos comerciales ligeros < 7,5 t, `3` Camiones y autobuses), y `action=GetMakeList&params[CategoryID]=1` las marcas, con ids hexadecimales. Los ids de marca cambian según la categoría (Renault (EU): `2fe1…` en 1 y `5fbe…` en 2). La app usa 1 y 2 (T-0081, D-454).
 - `action=GetModelList&params[MakeID]=…` devuelve los modelos y `action=GetTypeList&params[ModelID]=…` los tipos.
 - `action=TypeID2Recommendation&params[Type]=…` devuelve un **fragmento HTML**: motor (capacidad 4,5 L y **filtro 0,5 L**), caja, frenos, servodirección y refrigeración (**5 L, «AR GLYCOGEL ORGANICO 50%»**), con productos IADA y su rango de temperatura.
 - La matrícula del formulario parece reservada a usuarios con login. En público solo hay selectores.

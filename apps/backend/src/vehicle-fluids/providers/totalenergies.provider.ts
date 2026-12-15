@@ -7,6 +7,8 @@ import {
   FluidsProvider,
   FluidsSourceError,
   FluidVariant,
+  RawFluidComponent,
+  RawFluidProduct,
 } from '../lib/fluid-profile.types';
 import { fetchJson, fluidsUserAgent, readBaseUrl } from '../lib/fetch-json';
 import {
@@ -87,7 +89,7 @@ function normalizeVariant(raw: unknown): FluidVariant {
 function normalizeApplication(
   typeOriginal: string,
   raw: unknown,
-): FluidComponent {
+): RawFluidComponent {
   const app = expectRecord(raw);
   const label = cleanText(app.name) || cleanText(typeOriginal);
   const capacityShown = cleanText(app.display_capacity);
@@ -100,11 +102,19 @@ function normalizeApplication(
     if (value) notes.push(`${cleanText(regime?.name) || 'Régimen'}: ${value}`);
   }
 
-  const products: FluidComponent['products'] = [];
+  // En el orden de la fuente: el primero queda como recomendado en `finalizeComponents`.
+  const products: RawFluidProduct[] = [];
   let interval: string | undefined;
   for (const product of arr(app.products).filter(isRecord)) {
     const name = cleanText(product.brandName) || cleanText(product.name);
-    if (name) products.push({ name });
+    const uid = str(product.uid);
+    const packshot = str(product.packshot);
+    if (name)
+      products.push({
+        name,
+        ...(uid ? { productId: uid } : {}),
+        ...(packshot ? { imageUrl: packshot } : {}),
+      });
     if (!interval) {
       const text = arr(product.interval)
         .filter(isRecord)
@@ -260,7 +270,7 @@ export class TotalEnergiesFluidsProvider implements FluidsProvider {
         'GET',
       ),
     );
-    const components: FluidComponent[] = [];
+    const components: RawFluidComponent[] = [];
     for (const typeRaw of expectArray(raw.application_type)) {
       const type = expectRecord(typeRaw);
       const original = cleanText(type.name_original);

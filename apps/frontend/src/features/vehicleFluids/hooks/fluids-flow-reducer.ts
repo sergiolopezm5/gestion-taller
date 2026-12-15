@@ -5,6 +5,9 @@ import type {
   IadaPreselect,
 } from '@/features/vehicleFluids/model/types'
 
+/** Por qué una fuente no dio fluidos: no tiene la matrícula o no respondió (caída, WAF, 403). */
+export type FluidsUnavailableReason = 'not-found' | 'unavailable'
+
 /** Estado del flujo «consultar → elegir variante → cruzar con IADA». Solo avanza al pulsar. */
 export type FluidsFlowState =
   | { step: 'idle' }
@@ -12,7 +15,7 @@ export type FluidsFlowState =
   | { step: 'selecting' }
   | { step: 'choosing-variant'; source: FluidSourceName; variants: FluidVariant[] }
   | { step: 'choosing-iada'; candidates: IadaCandidate[]; preselect?: IadaPreselect }
-  | { step: 'unavailable'; tried: FluidSourceName[] }
+  | { step: 'unavailable'; tried: FluidSourceName[]; reason: FluidsUnavailableReason }
   | { step: 'iada-unavailable' }
   | { step: 'rate-limited'; retryAt: number }
   | { step: 'stale' }
@@ -23,7 +26,7 @@ export type FluidsFlowAction =
   | { type: 'SELECT_START' }
   | { type: 'VARIANTS'; source: FluidSourceName; variants: FluidVariant[] }
   | { type: 'IADA_CHOOSE'; candidates: IadaCandidate[]; preselect?: IadaPreselect }
-  | { type: 'UNAVAILABLE'; tried: FluidSourceName[] }
+  | { type: 'UNAVAILABLE'; tried: FluidSourceName[]; reason: FluidsUnavailableReason }
   | { type: 'IADA_UNAVAILABLE' }
   | { type: 'RATE_LIMITED'; retryAt: number }
   | { type: 'STALE' }
@@ -44,7 +47,7 @@ export function fluidsFlowReducer(state: FluidsFlowState, action: FluidsFlowActi
     case 'IADA_CHOOSE':
       return { step: 'choosing-iada', candidates: action.candidates, preselect: action.preselect }
     case 'UNAVAILABLE':
-      return { step: 'unavailable', tried: action.tried }
+      return { step: 'unavailable', tried: action.tried, reason: action.reason }
     case 'IADA_UNAVAILABLE':
       return { step: 'iada-unavailable' }
     case 'RATE_LIMITED':

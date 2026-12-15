@@ -55,12 +55,14 @@ Fluidos por matrícula (E-08, D-413) usa endpoints públicos sin contrato. Todo 
 | Variable | Para qué |
 |---|---|
 | `FLUIDS_CASTROL_BASE_URL` | Base del API del buscador de Castrol (`…/oil-selector-experience-api/api/v1`) |
-| `FLUIDS_TOTAL_BASE_URL` | Origen de la app de TotalEnergies/ELF (las rutas `/api/lubadvisor/…` cuelgan de aquí) |
+| `FLUIDS_TOTAL_BASE_URL` | Origen de la app de TotalEnergies/ELF (las rutas `/api/lubadvisor/…` cuelgan de aquí). **Dejar las tres `FLUIDS_TOTAL_*` sin definir** mientras `equipment` dé 403 desde el servidor (WAF): solo listaría variantes que fallan al elegirlas y enviaría la matrícula sin obtener nada (SEC-61, D-472) |
 | `FLUIDS_TOTAL_SITE_URL` | URL del sitio que pide el token anónimo (`…/ELFSPAIN`) |
 | `FLUIDS_TOTAL_CONFIGURATION` | Configuración del sitio (cabecera `X-Configuration`) |
 | `FLUIDS_USER_AGENT` | `User-Agent` genérico de las peticiones (sin datos del taller) |
 | `FLUIDS_IADA_URL` | Endpoint del buscador de IADA (POST form-urlencoded; marca → modelo → tipo → recomendación). Vacía = IADA desactivada: el cruce de `select` responde `UNAVAILABLE` y los selectores manuales, `UNAVAILABLE` sin red |
 | `FLUIDS_IADA_REFERER` | Cabecera `Referer` fija (la página del buscador de IADA); opcional |
+| `FLUIDS_IADA_SITE_URL` | Origen exacto del sitio de IADA (`https://` + host, sin barra final, ruta, puerto ni credenciales; si no, se ignora). Solo se reconocen los productos `<origen>/product/<slug>/`: de ahí sale el slug que se guarda (enlace a la ficha del producto) y el `og:image` del bote. Vacía = productos de IADA sin enlace ni imagen (D-473) |
+| `FLUIDS_IMAGE_HOSTS` | Hosts exactos (sin comodines, separados por comas) de los que el servidor descarga imágenes de botes. Vacía = imágenes desactivadas, sin llamadas de red. Esperados según las muestras de E-08: `castrol.com`, `www.castrol.com` (Castrol, `packartUrl`) y `total-cdn-lmdb.afineo.io` (CDN de TotalEnergies, `packshot`); el de IADA es el host del `og:image` (`www.iada.es`). Si la fuente redirige (Castrol `castrol.com` → `www.castrol.com`), el host de destino también tiene que estar en la lista: si no, la imagen no se sirve, pero tampoco se marca como inexistente, y añadirlo surte efecto al momento (T-0085, D-467) |
 
 ## Pendiente en el roadmap (F4)
 

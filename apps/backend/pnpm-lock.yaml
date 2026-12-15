@@ -59,7 +59,7 @@ importers:
         specifier: '9'
         version: 9.0.3
       node-html-parser:
-        specifier: ^9.0.22
+        specifier: 9.0.22
         version: 9.0.22
       passport:
         specifier: 0.7.0

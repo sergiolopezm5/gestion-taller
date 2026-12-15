@@ -8,8 +8,9 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
+| E-10 | 2026-12-15 | F5 | Fluidos, mejoras de uso (sección propia, proveedor elegido con logos, alternativas, IADA comerciales e imágenes de botes) | T-0081 a T-0085 | hecho | `F5-features/E-10-fluidos-mejoras/` |
 | E-09 | 2026-12-14 | F4 | No perder los datos al crear o recibir una OT (giro del móvil, reinicios, errores invisibles, borrador autoguardado, guardia al actualizar) | T-0079 a T-0080 | hecho | `F4-lanzamiento/E-09-no-perder-datos-ot/` |
-| E-08 | 2026-12-14 | F5 | Fluidos y capacidades por matrícula (Castrol, TotalEnergies/ELF, IADA) en la OT y la ficha del vehículo | T-0071 a T-0074 | en-curso | `F5-features/E-08-fluidos-por-matricula/` |
+| E-08 | 2026-12-14 | F5 | Fluidos y capacidades por matrícula (Castrol, TotalEnergies/ELF, IADA) en la OT y la ficha del vehículo | T-0071 a T-0074 | hecho | `F5-features/E-08-fluidos-por-matricula/` |
 | E-07 | 2026-12-12 | F4 | Errores vistos en producción (sesión caducada, citas sin hora y límites, base de formularios RHF + zod, asistente, ICS, sesión larga) | T-0056 a T-0064 | hecho | `F4-lanzamiento/E-07-errores-produccion/` |
 | E-06 | 2026-12-10 | F2 | Detalle de OT usable en móvil y escritorio (shell fijo, modales seguros, OT facturada bloqueada, cabecera compacta, trabajo simplificado) | T-0049 a T-0055 | hecho | `F2-ui/E-06-detalle-ot/` |
 | E-05 | 2026-12-06 | F4 | Gate de release en verde y riesgos abiertos de la app del taller (deuda de v0.5.0; v0.7.0 sin excepciones) | T-0040 a T-0069 | en-curso | `F4-lanzamiento/E-05-deuda-v0-5-0/` |
@@ -24,13 +25,18 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0085 | 2026-12-15 | F5 | E-10 | ui | P2 | Fluidos: imágenes de botes en la interfaz (miniatura, nombre y ampliar) | hecho | `F5-features/E-10-fluidos-mejoras/T-0085-fluidos-imagenes-botes-ui/` |
+| T-0084 | 2026-12-15 | F5 | E-10 | feature | P2 | Fluidos: imágenes de botes en el backend (global por instancia, descarga segura) | hecho | `F5-features/E-10-fluidos-mejoras/T-0084-fluidos-imagenes-botes-backend/` |
+| T-0083 | 2026-12-15 | F5 | E-10 | ui | P2 | Fluidos: proveedores con logos, restantes al final y categoría de IADA | hecho | `F5-features/E-10-fluidos-mejoras/T-0083-fluidos-ui-proveedores-iada-categoria/` |
+| T-0082 | 2026-12-15 | F5 | E-10 | ui | P2 | Fluidos: sección propia en el sidebar, tipos colapsables, alternativas y acceso rápido con drawer | hecho | `F5-features/E-10-fluidos-mejoras/T-0082-fluidos-ui-estructura-acceso-rapido/` |
+| T-0081 | 2026-12-15 | F5 | E-10 | feature | P2 | Fluidos: contrato de proveedores y productos (recomendado, alternativas, imagen de origen, categoría IADA) | hecho | `F5-features/E-10-fluidos-mejoras/T-0081-fluidos-contrato-proveedores-productos/` |
 | T-0080 | 2026-12-14 | F4 | E-09 | feature | P1 | Borrador autoguardado de «Nueva OT» y «Recibir vehículo» (con firma) y guardia al actualizar la app | hecho | `F4-lanzamiento/E-09-no-perder-datos-ot/T-0080-borrador-ot-y-recepcion/` |
 | T-0079 | 2026-12-14 | F4 | E-09 | bug | P1 | Formularios de OT estables al girar, sin reinicios y con errores visibles | hecho | `F4-lanzamiento/E-09-no-perder-datos-ot/T-0079-formularios-ot-estables/` |
 | T-0078 | 2026-12-14 | F4 | — | ui | P3 | Citas: ocultar «Añadir descripción» del servicio y placeholder de fecha y hora en iPhone | hecho | `F4-lanzamiento/T-0078-cita-sin-descripcion-y-fecha-ios/` |
 | T-0077 | 2026-12-14 | F4 | — | bug | P2 | Selectores: conservar lo escrito al cancelar el alta y permitir crear cliente y vehículo al recibir una cita | hecho | `F4-lanzamiento/T-0077-selectores-texto-y-crear-en-recepcion/` |
 | T-0076 | 2026-12-14 | F4 | — | bug | P2 | Fichajes: mostrar la matrícula y el vehículo temporal de la OT | hecho | `F4-lanzamiento/T-0076-fichajes-matricula-temporal/` |
 | T-0075 | 2026-12-14 | F4 | — | bug | P1 | Sesión sin «Recordarme» de 7 días y cierre a los 15 min en la PWA de iOS | hecho | `F4-lanzamiento/T-0075-sesion-sin-recordarme-7-dias/` |
-| T-0074 | 2026-12-14 | F5 | E-08 | security | P2 | Fluidos: revisión de seguridad de la épica (SSRF, tenant, datos a terceros, degradación) | preparado | `F5-features/E-08-fluidos-por-matricula/T-0074-fluidos-seguridad-epica/` |
+| T-0074 | 2026-12-14 | F5 | E-08 | security | P2 | Fluidos: revisión de seguridad de la épica (SSRF, tenant, datos a terceros, degradación) | hecho | `F5-features/E-08-fluidos-por-matricula/T-0074-fluidos-seguridad-epica/` |
 | T-0073 | 2026-12-14 | F5 | E-08 | feature | P2 | Fluidos: tarjeta «Fluidos y capacidades» en la OT y en la ficha del vehículo, selectores de IADA e interruptor en Integraciones | hecho | `F5-features/E-08-fluidos-por-matricula/T-0073-fluidos-tarjeta-ot-vehiculo/` |
 | T-0072 | 2026-12-14 | F5 | E-08 | feature | P2 | Fluidos: proveedor IADA (parser HTML) y cruce con Castrol | hecho | `F5-features/E-08-fluidos-por-matricula/T-0072-fluidos-iada-cruce/` |
 | T-0071 | 2026-12-14 | F5 | E-08 | feature | P2 | Fluidos por matrícula: backend con Castrol y TotalEnergies (módulo, caché por matrícula, interruptores plan/taller) | hecho | `F5-features/E-08-fluidos-por-matricula/T-0071-fluidos-backend-castrol-total/` |

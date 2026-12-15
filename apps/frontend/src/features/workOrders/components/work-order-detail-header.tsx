@@ -15,6 +15,7 @@ import {
   WorkOrderPriorityBadge,
   WorkOrderStatusBadge,
 } from '@/features/workOrders/components/work-order-status-badge'
+import { FluidsQuickButton } from '@/features/vehicleFluids/components/fluids-quick-access'
 import { WorkOrderConsentSection } from '@/features/workOrders/components/work-order-consent-section'
 import { WorkOrderStatusButton } from '@/features/workOrders/components/work-order-status-menu'
 import {
@@ -84,18 +85,28 @@ function SummaryLine({
   text,
   empty,
   warning,
+  trailing,
 }: {
   icon: LucideIcon
   text: string
   empty?: boolean
   warning?: string
+  /** Acción al final de la línea (p. ej. el acceso rápido a fluidos). */
+  trailing?: ReactNode
 }) {
-  return (
+  const line = (
     <p className="flex min-w-0 items-center gap-2 leading-5" title={warning || undefined}>
       <Icon className={cn('h-4 w-4 shrink-0', warning ? 'text-warning' : 'text-primary')} aria-hidden="true" />
       <span className={cn('min-w-0 truncate', empty ? 'text-muted-foreground' : 'text-foreground')}>{text}</span>
       {warning ? <span className="sr-only">. {warning}</span> : null}
     </p>
+  )
+  if (trailing == null) return line
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      <div className="min-w-0 flex-1">{line}</div>
+      {trailing}
+    </div>
   )
 }
 
@@ -365,6 +376,7 @@ export function WorkOrderDetailHeader({
               text={hasVehicle ? vehicleLine : 'Vehículo sin asignar'}
               empty={!hasVehicle}
               warning={formatMissingInfo(missing.vehicle)}
+              trailing={<FluidsQuickButton className="-my-3 lg:-my-1" />}
             />
             {notes ? (
               <div className="min-w-0 md:col-span-2">

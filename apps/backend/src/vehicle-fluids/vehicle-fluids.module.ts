@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FluidImageService } from './fluid-image.service';
 import { FluidProfileStore } from './fluid-profile.store';
 import { FluidsLimiterService } from './fluids-limiter.service';
 import { IadaCatalogCache, IadaTenantCache } from './iada-cache';
@@ -18,6 +19,7 @@ import { VehicleFluidsService } from './vehicle-fluids.service';
     FluidsLimiterService,
     VariantCache,
     FluidProfileStore,
+    FluidImageService,
     IadaService,
     IadaCatalogCache,
     IadaTenantCache,

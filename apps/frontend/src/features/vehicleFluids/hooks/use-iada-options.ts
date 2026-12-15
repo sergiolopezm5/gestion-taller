@@ -4,6 +4,7 @@ import {
   getIadaModelsRequest,
   getIadaTypesRequest,
 } from '@/features/vehicleFluids/api/vehicle-fluids-api'
+import type { IadaCategory } from '@/features/vehicleFluids/model/types'
 import { queryKeys } from '@/shared/api/query-keys'
 
 /**
@@ -20,22 +21,27 @@ const catalogOptions = {
   refetchOnWindowFocus: false,
 } as const
 
-export function useIadaMakes(enabled: boolean) {
-  return useQuery({ queryKey: queryKeys.fluidsIadaMakes, queryFn: getIadaMakesRequest, enabled, ...catalogOptions })
+/** Las listas de cada categoría van en su propia clave: los ids de IADA no se comparten (D-454). */
+export function useIadaMakes(category: IadaCategory) {
+  return useQuery({
+    queryKey: queryKeys.fluidsIadaMakes(category),
+    queryFn: () => getIadaMakesRequest(category),
+    ...catalogOptions,
+  })
 }
 
-export function useIadaModels(makeId: string | null) {
+export function useIadaModels(category: IadaCategory, makeId: string | null) {
   return useQuery({
-    queryKey: queryKeys.fluidsIadaModels(makeId ?? ''),
+    queryKey: queryKeys.fluidsIadaModels(category, makeId ?? ''),
     queryFn: () => getIadaModelsRequest(makeId as string),
     enabled: Boolean(makeId),
     ...catalogOptions,
   })
 }
 
-export function useIadaTypes(modelId: string | null) {
+export function useIadaTypes(category: IadaCategory, modelId: string | null) {
   return useQuery({
-    queryKey: queryKeys.fluidsIadaTypes(modelId ?? ''),
+    queryKey: queryKeys.fluidsIadaTypes(category, modelId ?? ''),
     queryFn: () => getIadaTypesRequest(modelId as string),
     enabled: Boolean(modelId),
     ...catalogOptions,

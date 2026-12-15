@@ -15,10 +15,23 @@ export type FluidKind =
   | 'GREASE'
   | 'OTHER';
 
+/** El primer producto de cada componente es el recomendado; el resto, alternativas (D-453). */
+export type FluidProductRole = 'RECOMMENDED' | 'ALTERNATIVE';
+
 export interface FluidProduct {
   name: string;
   note?: string;
+  /** Id del producto en su fuente: Castrol `id`, TotalEnergies `uid`, IADA el slug de su página. */
+  productId?: string;
+  role: FluidProductRole;
+  /** URL https de la imagen que da la fuente (solo texto validado; nunca se descarga aquí). */
+  imageUrl?: string;
 }
+
+/** Producto tal como lo entrega un proveedor, antes de `finalizeComponents` (que pone el rol). */
+export type RawFluidProduct = Omit<FluidProduct, 'role'> & {
+  role?: FluidProductRole;
+};
 
 export interface FluidComponent {
   kind: FluidKind;
@@ -33,6 +46,11 @@ export interface FluidComponent {
   products: FluidProduct[];
 }
 
+/** Componente tal como lo entrega un proveedor, antes de `finalizeComponents`. */
+export type RawFluidComponent = Omit<FluidComponent, 'products'> & {
+  products: RawFluidProduct[];
+};
+
 export interface FluidVariant {
   sourceVehicleId: string;
   make: string;
@@ -45,18 +63,39 @@ export interface FluidVariant {
   label: string;
 }
 
+/**
+ * Producto tal como lo ve el cliente: sin `imageUrl` (la URL de tercero no sale del servidor,
+ * SEC-55) y con `imageAvailable`, que dice si el front puede pedir la imagen del bote (T-0084).
+ */
+export type FluidProductView = Omit<FluidProduct, 'imageUrl'> & {
+  imageAvailable: boolean;
+};
+
+export type FluidComponentView = Omit<FluidComponent, 'products'> & {
+  products: FluidProductView[];
+};
+
 export interface SavedFluidProfile {
   source: FluidProfileSource;
   sourceVehicleId: string;
   vehicleLabel: string;
   fetchedAt: string;
+  components: FluidComponentView[];
+}
+
+/**
+ * Forma guardada en `VehicleFluidProfile.data`. `v: 1` (antes de T-0081) no tiene rol, id ni
+ * imagen en los productos: se sigue leyendo y se normaliza al leer, sin migración (D-453).
+ */
+export interface FluidProfileData {
+  v: 2;
   components: FluidComponent[];
 }
 
-/** Forma guardada en `VehicleFluidProfile.data`. */
-export interface FluidProfileData {
-  v: 1;
-  components: FluidComponent[];
+/** Fuentes que el front puede ofrecer; `configured` = tiene sus variables `FLUIDS_*`. */
+export interface FluidProviderStatus {
+  source: FluidProfileSource;
+  configured: boolean;
 }
 
 export type FluidsSourceErrorKind =
@@ -93,13 +132,22 @@ export const FLUIDS_PROVIDERS = Symbol('FLUIDS_PROVIDERS');
 /** Reloj inyectable (ms desde epoch); solo se sustituye en tests. */
 export const FLUIDS_NOW = Symbol('FLUIDS_NOW');
 
+/** Transporte (`request`, `lookup`) de las descargas de imágenes; solo se sustituye en tests. */
+export const FLUIDS_IMAGE_DEPS = Symbol('FLUIDS_IMAGE_DEPS');
+
 export const FLUIDS_LIMITS = {
   /** Operaciones (lookup + select) por taller y hora. */
   PER_TENANT_HOUR: 30,
   HOUR_MS: 60 * 60 * 1000,
   /** Llamadas simultáneas a los terceros, en todo el proceso. */
   MAX_CONCURRENT: 2,
-  /** Tiempo máximo de cada llamada a un tercero. */
+  /** Llamadas activas por taller (el resto espera en su cola). */
+  MAX_CONCURRENT_PER_TENANT: 1,
+  /** Entradas en cola por taller; con la cola llena, `UNAVAILABLE` sin esperar. */
+  MAX_QUEUE_PER_TENANT: 3,
+  /** Espera máxima en cola; al vencer, `TIMEOUT`. */
+  QUEUE_WAIT_MS: 10_000,
+  /** Tiempo máximo de cada llamada a un tercero (petición y lectura del cuerpo). */
   TIMEOUT_MS: 8000,
   /** Tiempo que una variante devuelta por `lookup` vale para `select`. */
   VARIANT_TTL_MS: 15 * 60 * 1000,
@@ -110,7 +158,31 @@ export const FLUIDS_LIMITS = {
   /** Modelos de IADA de los que se traen tipos en un cruce. */
   IADA_MAX_MODELS: 3,
   MAX_VARIANTS: 20,
+  /** Descargas nuevas de imágenes por taller y hora (servir lo ya guardado no cuenta). */
+  IMAGES_PER_TENANT_HOUR: 60,
+  /** Tope del fichero descargado de la fuente. */
+  IMAGE_MAX_BYTES: 1024 * 1024,
+  /** Una imagen `MISSING` (fallo definitivo) no se vuelve a pedir hasta pasado este tiempo. */
+  IMAGE_MISSING_RETRY_MS: 7 * 24 * 60 * 60 * 1000,
+  /** Tras un fallo transitorio (red, 429, 5xx) no se repite la descarga durante este tiempo. */
+  IMAGE_TRANSIENT_COOLDOWN_MS: 15 * 60 * 1000,
+  /** Descargas de imágenes a la vez (semáforo propio: no ocupan los huecos de lookup/select). */
+  IMAGE_MAX_CONCURRENT: 1,
+  /** Descargas de imágenes esperando hueco; con la cola llena, 404 sin gastar cupo. */
+  IMAGE_MAX_QUEUE: 8,
+  /** Lado máximo de la imagen guardada, en px. */
+  IMAGE_MAX_SIDE: 512,
 } as const;
+
+/**
+ * Categorías del buscador de IADA (`params[CategoryID]`). Comprobado el 2026-12-15 con
+ * `order=get_categories`: 1 «Automóviles», 2 «Vehículos comerciales ligeros (< 7,5t)» (furgonetas,
+ * p. ej. Renault Master y Kangoo), 3 camiones (fuera de alcance). Los ids de marca, modelo y tipo
+ * son distintos en cada categoría (D-451, D-454).
+ */
+export const IADA_CATEGORY_IDS = { CARS: '1', LCV: '2' } as const;
+export type IadaCategory = keyof typeof IADA_CATEGORY_IDS;
+export const IADA_CATEGORIES = Object.keys(IADA_CATEGORY_IDS) as IadaCategory[];
 
 /** Opción de un selector de IADA (marca, modelo o tipo), ya como texto plano. */
 export interface IadaOption {
@@ -126,6 +198,7 @@ export interface IadaOption {
 /** Tipo de IADA que puede ser el vehículo; el mecánico elige uno si no es único. */
 export interface IadaCandidate {
   typeId: string;
+  category: IadaCategory;
   label: string;
   make: string;
   model: string;
@@ -136,6 +209,7 @@ export interface IadaCandidate {
 
 /** Marca y modelos de IADA que se sugieren cuando el cruce no es automático. */
 export interface IadaPreselect {
+  category: IadaCategory;
   makeId: string;
   make: string;
   models: Array<{

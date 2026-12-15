@@ -66,10 +66,13 @@ describe('cruce desde Castrol (5502NCV)', () => {
     const v = castrol5502();
     const make = pickMake(v.make, makes)!;
     const model = models.find((m) => m.id === '03090538f0b00f47')!;
-    expect(pickType(v, [{ make, model, types }])).toMatchObject({
+    expect(
+      pickType(v, [{ category: 'CARS', make, model, types }]),
+    ).toMatchObject({
       status: 'MATCHED',
       candidate: {
         typeId: '709ab9376fa8ca99',
+        category: 'CARS',
         make: 'Audi (EU)',
         model: 'A5, S5, RS 5, F5',
         type: 'A5 50 TDI quattro (210 kW)',
@@ -84,13 +87,15 @@ describe('cruce desde Castrol (5502NCV)', () => {
     const v = { ...castrol5502(), yearFrom: 2019, yearTo: 2021 };
     const make = pickMake(v.make, makes)!;
     const model = models.find((m) => m.id === '03090538f0b00f47')!;
-    const match = pickType(v, [{ make, model, types }]);
+    const match = pickType(v, [{ category: 'LCV', make, model, types }]);
     expect(match.status).toBe('AMBIGUOUS');
-    if (match.status === 'AMBIGUOUS')
+    if (match.status === 'AMBIGUOUS') {
+      expect(match.candidates.every((c) => c.category === 'LCV')).toBe(true);
       expect(match.candidates.map((c) => c.typeId)).toEqual([
         '2d5f6023f0e8ac17',
         '709ab9376fa8ca99',
       ]);
+    }
   });
 
   it('NONE si el tipo no existe o los años no solapan', () => {
@@ -98,12 +103,13 @@ describe('cruce desde Castrol (5502NCV)', () => {
     const model = models[0];
     expect(
       pickType({ ...castrol5502(), type: 'Otro tipo' }, [
-        { make, model, types },
+        { category: 'CARS', make, model, types },
       ]).status,
     ).toBe('NONE');
     expect(
       pickType({ ...castrol5502(), yearFrom: 2030, yearTo: 2031 }, [
         {
+          category: 'CARS',
           make,
           model,
           types: [opt('a1', 'A5 50 TDI quattro (210 kW)', 2018, 2020)],
@@ -121,11 +127,13 @@ describe('preselección desde TotalEnergies (1234BCD)', () => {
     const make = pickPreselectMake(raw.manufacturer, makes)!;
     expect(make.label).toBe('Audi (EU)');
     const pre = buildPreselect(
+      'CARS',
       make,
       raw.series,
       { yearFrom: 1995, yearTo: 2000 },
       models,
     );
+    expect(pre.category).toBe('CARS');
     expect(pre.models.map((m) => m.label)).toEqual([
       'A4, S4, RS 4, 8D (1994-2001)',
     ]);

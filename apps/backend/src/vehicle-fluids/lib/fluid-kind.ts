@@ -5,6 +5,15 @@ export function fold(value: string): string {
   return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
+/**
+ * Tipos de fluido cuyos productos llevan imagen del bote: aceite de motor (D-452) y refrigerante
+ * (T-0085). El resto no se sirve aunque la fuente dé imagen.
+ */
+export const FLUID_IMAGE_KINDS: ReadonlySet<FluidKind> = new Set<FluidKind>([
+  'ENGINE_OIL',
+  'COOLANT',
+]);
+
 /** Tipo de fluido a partir del nombre del componente en español (Castrol e IADA). */
 export function classifyFluidKind(name: string): FluidKind {
   const n = fold(name);

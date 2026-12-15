@@ -1,11 +1,20 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { FluidsSourceLinks } from '@/features/vehicleFluids/components/fluids-source-links'
 import { useIadaMakes, useIadaModels, useIadaTypes } from '@/features/vehicleFluids/hooks/use-iada-options'
-import type { IadaCandidate, IadaOption, IadaPreselect } from '@/features/vehicleFluids/model/types'
+import {
+  IADA_CATEGORIES,
+  IADA_CATEGORY_ITEM_LABELS,
+  IADA_CATEGORY_LABELS,
+  type IadaCandidate,
+  type IadaCategory,
+  type IadaOption,
+  type IadaPreselect,
+} from '@/features/vehicleFluids/model/types'
 import { EntityPicker } from '@/shared/ui/entity-picker'
 import { ResponsiveModal } from '@/shared/ui/responsive-modal'
+import { StatusBadge } from '@/shared/ui/status-badge'
 
 const FORM_ID = 'fluids-iada-form'
 const getId = (option: IadaOption) => option.id
@@ -18,30 +27,68 @@ function useOptionItems(query: { data?: { status: string; items?: IadaOption[] }
   return { items, unavailable, loading: query.isFetching && !query.data }
 }
 
+/** Turismos o comerciales < 7,5 t (D-451): IADA tiene un catálogo distinto para cada uno. */
+function CategoryPicker({ value, onChange }: { value: IadaCategory; onChange: (category: IadaCategory) => void }) {
+  const titleId = useId()
+  return (
+    <div className="space-y-2">
+      <p id={titleId} className="text-sm font-medium">
+        Tipo de vehículo
+      </p>
+      <div role="radiogroup" aria-labelledby={titleId} className="grid grid-cols-2 gap-2" data-testid="fluids-iada-category">
+        {IADA_CATEGORIES.map((category) => {
+          const checked = category === value
+          return (
+            <Button
+              key={category}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              variant="outline"
+              onClick={() => onChange(category)}
+              className={cn(
+                'h-auto min-h-11 whitespace-normal break-words px-3 py-2 font-normal lg:min-h-9',
+                checked && 'border-primary bg-primary/5 font-medium',
+              )}
+              data-testid={`fluids-iada-category-${category}`}
+            >
+              {IADA_CATEGORY_LABELS[category]}
+            </Button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function Cascade({
+  category,
   preselect,
   typeId,
   onTypeChange,
   onUnavailable,
 }: {
+  category: IadaCategory
   preselect?: IadaPreselect
   typeId: string | null
   onTypeChange: (typeId: string | null) => void
   onUnavailable: (value: boolean) => void
 }) {
-  const [makeId, setMakeId] = useState<string | null>(preselect?.makeId ?? null)
+  // La marca sugerida solo vale en su categoría: los ids de IADA son distintos en cada una (D-454).
+  const suggestion = preselect?.category === category ? preselect : undefined
+  const [makeId, setMakeId] = useState<string | null>(suggestion?.makeId ?? null)
   const [modelId, setModelId] = useState<string | null>(null)
-  const makesQuery = useIadaMakes(true)
-  const modelsQuery = useIadaModels(makeId)
-  const typesQuery = useIadaTypes(modelId)
+  const makesQuery = useIadaMakes(category)
+  const modelsQuery = useIadaModels(category, makeId)
+  const typesQuery = useIadaTypes(category, modelId)
   const makes = useOptionItems(makesQuery)
   const models = useOptionItems(modelsQuery)
   const types = useOptionItems(typesQuery)
-  const suggested = useMemo(() => new Set(preselect?.models.map((model) => model.modelId) ?? []), [preselect])
+  const suggested = useMemo(() => new Set(suggestion?.models.map((model) => model.modelId) ?? []), [suggestion])
   const sortedModels = useMemo(() => {
-    if (!makeId || makeId !== preselect?.makeId) return models.items
+    if (!makeId || makeId !== suggestion?.makeId) return models.items
     return [...models.items].sort((a, b) => Number(suggested.has(b.id)) - Number(suggested.has(a.id)))
-  }, [models.items, makeId, preselect, suggested])
+  }, [models.items, makeId, suggestion, suggested])
   const unavailable = makes.unavailable || models.unavailable || types.unavailable
   useEffect(() => {
     onUnavailable(unavailable)
@@ -107,8 +154,9 @@ function Cascade({
 }
 
 /**
- * Elegir el tipo de IADA: lista de candidatos del cruce o cascada marca → modelo → tipo (con las
- * sugerencias del cruce). Las listas se piden al abrir la cascada, no antes.
+ * Elegir el tipo de IADA: lista de candidatos del cruce o cascada categoría → marca → modelo →
+ * tipo (con las sugerencias del cruce). La categoría empieza en la del cruce (un cruce que acabó en
+ * comerciales abre en comerciales) o en turismos. Las listas se piden al abrir la cascada, no antes.
  */
 export function FluidsIadaDialog({
   candidates,
@@ -124,6 +172,10 @@ export function FluidsIadaDialog({
   const [manual, setManual] = useState(candidates.length === 0)
   const [typeId, setTypeId] = useState<string | null>(null)
   const [listUnavailable, setListUnavailable] = useState(false)
+  const [category, setCategory] = useState<IadaCategory>(
+    () => preselect?.category ?? candidates[0]?.category ?? 'CARS',
+  )
+  const mixedCategories = new Set(candidates.map((candidate) => candidate.category)).size > 1
 
   return (
     <ResponsiveModal
@@ -151,7 +203,25 @@ export function FluidsIadaDialog({
         }}
       >
         {manual ? (
-          <Cascade preselect={preselect} typeId={typeId} onTypeChange={setTypeId} onUnavailable={setListUnavailable} />
+          <div className="space-y-3">
+            <CategoryPicker
+              value={category}
+              onChange={(next) => {
+                if (next === category) return
+                setCategory(next)
+                setTypeId(null)
+              }}
+            />
+            {/* Otra categoría vacía marca, modelo y tipo, y pide sus marcas. */}
+            <Cascade
+              key={category}
+              category={category}
+              preselect={preselect}
+              typeId={typeId}
+              onTypeChange={setTypeId}
+              onUnavailable={setListUnavailable}
+            />
+          </div>
         ) : (
           <div className="space-y-3">
             <div role="radiogroup" aria-label="Tipos posibles en IADA" className="space-y-2" data-testid="fluids-iada-candidates">
@@ -170,7 +240,10 @@ export function FluidsIadaDialog({
                       checked && 'border-primary bg-primary/5',
                     )}
                   >
-                    {candidate.label}
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="min-w-0 break-words">{candidate.label}</span>
+                      {mixedCategories ? <StatusBadge>{IADA_CATEGORY_ITEM_LABELS[candidate.category]}</StatusBadge> : null}
+                    </span>
                   </Button>
                 )
               })}

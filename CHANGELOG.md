@@ -13,6 +13,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-14 · T-0073 · F-FLUIDS · Nuevo: «Fluidos y capacidades» en la OT y en la ficha del vehículo: aceite, capacidades, refrigerante, caja, frenos y dirección a partir de la matrícula (se activa por plan; el taller lo enciende en Ajustes → Integraciones).
 
 ### Mejoras
+- 2026-12-15 · T-0078 · F-APPT · Citas: los servicios ya no muestran "Añadir descripción". En iPhone, los campos de fecha y hora vacíos indican el formato.
 - 2026-12-15 · T-0077 · F-APPT · Al recibir el vehículo de una cita ya puedes crear el cliente y el vehículo desde el mismo formulario.
 - 2026-12-14 · T-0080 · F-WO · Nueva OT y Recibir vehículo guardan un borrador mientras escribes, firma incluida: si la app se cierra, se recarga o caduca la sesión, al volver a abrir el formulario recuperas lo que tenías. Al actualizar la app con un formulario a medias, te avisa antes.
 

@@ -1,5 +1,5 @@
 import { FormControl, FormField, FormItem, FormLabel, FormMessage, TextFormField } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
+import { DateInput } from '@/shared/ui/date-input'
 import { Select } from '@/components/ui/select'
 import { PURCHASING_LIMITS as L } from '@/features/purchaseOrders/model/limits'
 import type { Supplier } from '@/features/suppliers/model/types'
@@ -46,7 +46,7 @@ export function SupplierInvoiceHeaderFields({
           <FormItem>
             <FormLabel required>Fecha factura</FormLabel>
             <FormControl>
-              <Input {...field} value={field.value ?? ''} type="date" />
+              <DateInput {...field} value={field.value ?? ''} />
             </FormControl>
             <FormMessage />
           </FormItem>

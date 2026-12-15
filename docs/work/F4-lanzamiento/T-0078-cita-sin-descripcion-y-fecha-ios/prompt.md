@@ -5,7 +5,7 @@ fase: F4-lanzamiento
 tipo: ui
 feature: F-APPT
 prioridad: P3
-estado: preparado
+estado: hecho
 creado: 2026-12-14
 epica: —
 lanzar:

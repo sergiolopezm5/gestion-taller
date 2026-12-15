@@ -12,6 +12,7 @@ import {
   FormMessage,
   TextFormField,
 } from '@/components/ui/form'
+import { DateInput } from '@/shared/ui/date-input'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { PURCHASING_LIMITS as L } from '@/features/purchaseOrders/model/limits'
@@ -210,7 +211,7 @@ export function SupplierRectificationInvoiceEditorDialog({
                 <FormItem>
                   <FormLabel required>Fecha</FormLabel>
                   <FormControl>
-                    <Input {...field} type="date" />
+                    <DateInput {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

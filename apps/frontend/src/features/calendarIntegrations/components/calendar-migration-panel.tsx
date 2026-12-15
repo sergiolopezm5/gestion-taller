@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowRight, CalendarCheck2, Cloud, FileUp, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DateInput } from '@/shared/ui/date-input'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -250,11 +251,11 @@ export function CalendarMigrationPanel() {
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1.5">
               <Label htmlFor={ids.from}>Desde</Label>
-              <Input id={ids.from} type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="w-auto" />
+              <DateInput id={ids.from} value={from} onChange={(event) => setFrom(event.target.value)} className="w-auto" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={ids.to}>Hasta</Label>
-              <Input id={ids.to} type="date" value={to} onChange={(event) => setTo(event.target.value)} className="w-auto" />
+              <DateInput id={ids.to} value={to} onChange={(event) => setTo(event.target.value)} className="w-auto" />
             </div>
             <div className="flex flex-wrap gap-1.5">
               <Button type="button" size="sm" variant="outline" onClick={() => {

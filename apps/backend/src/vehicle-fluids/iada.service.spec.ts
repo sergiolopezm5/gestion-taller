@@ -4,7 +4,8 @@ import { FluidProfileStore } from './fluid-profile.store';
 import { FluidsLimiterService } from './fluids-limiter.service';
 import { IadaCatalogCache, IadaTenantCache } from './iada-cache';
 import { IadaService } from './iada.service';
-import { FluidVariant } from './lib/fluid-profile.types';
+
+import { FLUIDS_LIMITS, FluidVariant } from './lib/fluid-profile.types';
 import { IadaFluidsProvider } from './providers/iada.provider';
 import { FakeFluidsPrisma } from './testing/fake-fluids-prisma';
 import { fixture, htmlFixture, htmlResponse } from './testing/helpers';
@@ -574,7 +575,94 @@ describe('IadaService (QA T-0072)', () => {
     });
   });
 
+  describe('turno por taller con el limitador saturado (H2)', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it('el cruce de T2 sale en el siguiente turno, no detrás de la cola de T1, y termina dentro de los 15 s', async () => {
+      jest.useFakeTimers();
+      const t0 = Date.now();
+      const events: string[] = [];
+      // IADA con latencia controlada: 500 ms por llamada
+      jest.spyOn(global, 'fetch').mockImplementation(async (_u, init) => {
+        const action = new URLSearchParams(String(init?.body)).get('action');
+        events.push(`fetch:${action}@${Date.now() - t0}`);
+        await new Promise((r) => setTimeout(r, 500));
+        const file: Record<string, string> = {
+          GetMakeList: 'iada-makes-cat1.html',
+          GetModelList: 'iada-models-audi-eu.html',
+          GetTypeList: 'iada-types-audi-a5-f5.html',
+          TypeID2Recommendation: RECOMMENDATION_A5,
+        };
+        return htmlResponse(htmlFixture(file[action ?? '']));
+      });
+      const { service, limiter, prisma } = build();
+
+      // Otro taller ocupa un hueco global hasta el final del test
+      let freeOther: () => void = () => undefined;
+      const other = limiter.run(
+        'tenant-other',
+        () => new Promise<void>((r) => (freeOther = r)),
+      );
+      // T1 satura: 1 operación activa y 3 en cola (el máximo por taller), cada una dura 1 s
+      const t1Started: number[] = [];
+      const t1 = [0, 1, 2, 3].map((i) =>
+        limiter.run(T1, async () => {
+          t1Started.push(i);
+          events.push(`t1-${i}@${Date.now() - t0}`);
+          await new Promise((r) => setTimeout(r, 1000));
+        }),
+      );
+      await jest.advanceTimersByTimeAsync(0);
+      expect(t1Started).toEqual([0]);
+
+      let result: unknown;
+      let finishedAt = -1;
+      const cross = service
+        .crossFrom(T2, { userId: 'user-2' }, PLATE, 'CASTROL', castrolVariant())
+        .then((r) => {
+          result = r;
+          finishedAt = Date.now() - t0;
+        });
+
+      // Turnos: la operación 0 de T1 acaba y entra la 1 (T1 iba antes en la rotación)...
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(t1Started).toEqual([0, 1]);
+      expect(events.some((e) => e.startsWith('fetch'))).toBe(false);
+      // ...y cuando acaba la 1 le toca a T2: su primera llamada sale antes que la 2 y la 3 de T1
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(events.filter((e) => e.startsWith('fetch:'))[0]).toBe(
+        'fetch:GetMakeList@2000',
+      );
+      expect(t1Started).toEqual([0, 1]);
+
+      await jest.advanceTimersByTimeAsync(12_000);
+      await cross;
+      expect(result).toMatchObject({ status: 'MATCHED' });
+      expect(finishedAt).toBeLessThan(15_000);
+      expect(prisma.profiles).toHaveLength(1);
+      expect(prisma.profiles[0]).toMatchObject({ tenantId: T2 });
+
+      // T1 no se ha quedado atrás ni ha perdido operaciones: todas terminan
+      await Promise.all(t1);
+      expect(t1Started).toEqual([0, 1, 2, 3]);
+      freeOther();
+      await other;
+      expect(prisma.profiles.every((p) => p.tenantId === T2)).toBe(true);
+    });
+  });
+
   describe('presupuesto de 15 s del cruce', () => {
+    // Estas fuentes «nunca responden»: el plazo por llamada (8 s) se alarga para medir solo el
+    // presupuesto del cruce.
+    const limits = FLUIDS_LIMITS as { TIMEOUT_MS: number };
+    const callTimeout = limits.TIMEOUT_MS;
+    beforeEach(() => {
+      limits.TIMEOUT_MS = 60_000;
+    });
+    afterEach(() => {
+      limits.TIMEOUT_MS = callTimeout;
+    });
+
     it('una marca que nunca responde: UNAVAILABLE a los 15 s y, si responde tarde, no sale ninguna llamada más', async () => {
       jest.useFakeTimers();
       let release: (r: Response) => void = () => undefined;
@@ -1033,8 +1121,10 @@ describe('IadaService (T-0081): turismos y comerciales ligeros', () => {
     process.env.FLUIDS_IADA_URL = URL;
     jest.spyOn(Logger.prototype, 'warn').mockImplementation();
   });
+  const callTimeout = FLUIDS_LIMITS.TIMEOUT_MS;
   afterEach(() => {
     delete process.env.FLUIDS_IADA_URL;
+    (FLUIDS_LIMITS as { TIMEOUT_MS: number }).TIMEOUT_MS = callTimeout;
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
@@ -1156,6 +1246,8 @@ describe('IadaService (T-0081): turismos y comerciales ligeros', () => {
 
     it('presupuesto: si comerciales no responde, UNAVAILABLE a los 15 s y ninguna llamada más', async () => {
       jest.useFakeTimers();
+      const limits = FLUIDS_LIMITS as { TIMEOUT_MS: number };
+      limits.TIMEOUT_MS = 60_000; // solo se mide el presupuesto del cruce
       const spy = mockCatalog({
         lcvMakes: () => new Promise<Response>(() => undefined),
       });
@@ -1181,8 +1273,8 @@ describe('IadaService (T-0081): turismos y comerciales ligeros', () => {
       const { service, limiter, prisma } = build();
       // Los 2 huecos globales ocupados por otras operaciones que tardan
       const release: Array<() => void> = [];
-      const busy = [0, 1].map(() =>
-        limiter.run(() => new Promise<void>((r) => release.push(r))),
+      const busy = [0, 1].map((i) =>
+        limiter.run(`T${i}9`, () => new Promise<void>((r) => release.push(r))),
       );
       let done: unknown;
       const pending = service

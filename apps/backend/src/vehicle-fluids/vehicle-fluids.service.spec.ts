@@ -461,6 +461,16 @@ describe('VehicleFluidsService (proveedores falsos)', () => {
       await ctx.service.lookup(tenant, PLATE, source);
     };
 
+    it('un id no verificado da 400 y no gasta cupo (T-0074)', async () => {
+      for (let i = 0; i < 40; i++)
+        await expect(
+          ctx.service.select(T1, U1, PLATE, 'CASTROL', `NOPE${i}`),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      // 40 rechazos no consumen nada: el cupo de 30 sigue entero
+      for (let i = 0; i < 30; i++) ctx.limiter.acquire(T1);
+      expect(() => ctx.limiter.acquire(T1)).toThrow(FluidsRateLimitException);
+    });
+
     it('id nunca buscado -> 400 FLUIDS_VARIANT_NOT_VERIFIED sin llamar al tercero', async () => {
       const error = await ctx.service
         .select(T1, U1, PLATE, 'CASTROL', 'INVENTADO')

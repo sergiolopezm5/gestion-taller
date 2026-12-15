@@ -42,7 +42,7 @@
     "class-validator": "0.14.0",
     "ical.js": "2.2.1",
     "jsonwebtoken": "9",
-    "node-html-parser": "^9.0.22",
+    "node-html-parser": "9.0.22",
     "passport": "0.7.0",
     "passport-jwt": "4.0.1",
     "pdfkit": "^0.19.1",

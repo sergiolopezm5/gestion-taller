@@ -1,20 +1,33 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { FluidsRateLimitException } from './fluids-rate-limit.exception';
-import { FLUIDS_LIMITS, FLUIDS_NOW } from './lib/fluid-profile.types';
+import {
+  FLUIDS_LIMITS,
+  FLUIDS_NOW,
+  FluidsSourceError,
+} from './lib/fluid-profile.types';
+
+interface Waiter {
+  resolve: () => void;
+  timer: ReturnType<typeof setTimeout>;
+}
 
 /**
  * Limitador en memoria (D-100): se reinicia con el proceso y no se comparte entre réplicas.
- * - Cupo por taller: 30 operaciones (lookup + select) por hora, en ventana deslizante. Lo
- *   rechazado no consume cupo. Las descargas de imágenes tienen un cubo aparte (60 por hora).
- * - Concurrencia global de salida: como mucho 2 llamadas a terceros a la vez; el resto espera
- *   en cola. El reloj es inyectable (`FLUIDS_NOW`) para probarlo sin esperas.
+ * - Cupo por taller: 30 operaciones (lookup + select) por hora, en ventana deslizante. El 429
+ *   no consume cupo; una operación ya reservada que luego no sale (cola del taller llena o 10 s
+ *   de espera) sí lo gasta, y solo afecta a ese taller. Las descargas de imágenes tienen un cubo aparte (60 por hora).
+ * - Concurrencia de salida: 2 llamadas a terceros a la vez en total y 1 por taller; el resto
+ *   espera en la cola de su taller (ver `run`). El reloj es inyectable (`FLUIDS_NOW`) para probarlo sin esperas.
  */
 @Injectable()
 export class FluidsLimiterService {
   private readonly perTenant = new Map<string, number[]>();
   private readonly imagesPerTenant = new Map<string, number[]>();
   private active = 0;
-  private readonly queue: Array<() => void> = [];
+  private readonly activeByTenant = new Map<string, number>();
+  private readonly tenantQueues = new Map<string, Waiter[]>();
+  /** Talleres con cola, en orden de turno. */
+  private readonly rotation: string[] = [];
   private imageActive = 0;
   private readonly imageQueue: Array<() => void> = [];
   private calls = 0;
@@ -84,21 +97,106 @@ export class FluidsLimiterService {
     map.set(key, list);
   }
 
-  /** Ejecuta `fn` respetando la concurrencia global de salida. */
-  async run<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.active >= FLUIDS_LIMITS.MAX_CONCURRENT) {
-      await new Promise<void>((resolve) => this.queue.push(resolve));
-    } else {
-      this.active += 1;
-    }
+  /**
+   * Ejecuta `fn` respetando la concurrencia de salida: 2 a la vez en todo el proceso y como mucho
+   * 1 por taller. Cada taller tiene su cola (3 entradas como máximo; si está llena, `UNAVAILABLE`
+   * al momento) y al liberarse un hueco se atiende por turno rotatorio entre talleres, de modo
+   * que uno que lanza muchas operaciones no adelanta a los demás. Esperar más de 10 s en cola da
+   * `TIMEOUT` y la entrada sale de la cola sin ejecutarse. `tenantId` siempre del JWT.
+   */
+  async run<T>(tenantId: string, fn: () => Promise<T>): Promise<T> {
+    await this.acquireSlot(tenantId);
     try {
       return await fn();
     } finally {
-      const next = this.queue.shift();
-      if (next)
-        next(); // el hueco pasa directo al siguiente de la cola
-      else this.active -= 1;
+      this.releaseSlot(tenantId);
     }
+  }
+
+  private acquireSlot(tenantId: string): Promise<void> {
+    const queue = this.tenantQueues.get(tenantId);
+    if (!queue?.length && this.canStart(tenantId)) {
+      this.start(tenantId);
+      return Promise.resolve();
+    }
+    if ((queue?.length ?? 0) >= FLUIDS_LIMITS.MAX_QUEUE_PER_TENANT)
+      return Promise.reject(new FluidsSourceError('UNAVAILABLE'));
+    return new Promise<void>((resolve, reject) => {
+      const waiter: Waiter = {
+        resolve,
+        timer: setTimeout(() => {
+          const list = this.tenantQueues.get(tenantId);
+          const i = list?.indexOf(waiter) ?? -1;
+          if (list && i >= 0) {
+            list.splice(i, 1);
+            if (list.length === 0) this.forget(tenantId);
+          }
+          reject(new FluidsSourceError('TIMEOUT'));
+        }, FLUIDS_LIMITS.QUEUE_WAIT_MS),
+      };
+      const list = this.tenantQueues.get(tenantId) ?? [];
+      list.push(waiter);
+      this.tenantQueues.set(tenantId, list);
+      if (!this.rotation.includes(tenantId)) this.rotation.push(tenantId);
+    });
+  }
+
+  private canStart(tenantId: string): boolean {
+    return (
+      this.active < FLUIDS_LIMITS.MAX_CONCURRENT &&
+      (this.activeByTenant.get(tenantId) ?? 0) <
+        FLUIDS_LIMITS.MAX_CONCURRENT_PER_TENANT
+    );
+  }
+
+  private start(tenantId: string): void {
+    this.active += 1;
+    this.activeByTenant.set(
+      tenantId,
+      (this.activeByTenant.get(tenantId) ?? 0) + 1,
+    );
+  }
+
+  private releaseSlot(tenantId: string): void {
+    this.active -= 1;
+    const left = (this.activeByTenant.get(tenantId) ?? 1) - 1;
+    if (left > 0) this.activeByTenant.set(tenantId, left);
+    else this.activeByTenant.delete(tenantId);
+    this.dispatch();
+  }
+
+  /** Reparte los huecos libres por turno rotatorio entre los talleres con cola. */
+  private dispatch(): void {
+    let scanned = 0;
+    while (
+      this.active < FLUIDS_LIMITS.MAX_CONCURRENT &&
+      scanned < this.rotation.length
+    ) {
+      const tenantId = this.rotation.shift() as string;
+      const list = this.tenantQueues.get(tenantId);
+      if (!list?.length) {
+        this.tenantQueues.delete(tenantId);
+        continue;
+      }
+      if (!this.canStart(tenantId)) {
+        this.rotation.push(tenantId);
+        scanned += 1;
+        continue;
+      }
+      const waiter = list.shift() as Waiter;
+      clearTimeout(waiter.timer);
+      this.start(tenantId);
+      if (list.length > 0) this.rotation.push(tenantId);
+      else this.tenantQueues.delete(tenantId);
+      scanned = 0;
+      waiter.resolve();
+    }
+  }
+
+  private forget(tenantId: string): void {
+    this.tenantQueues.delete(tenantId);
+    const i = this.rotation.indexOf(tenantId);
+    if (i >= 0) this.rotation.splice(i, 1);
   }
 
   private sweep(now: number) {

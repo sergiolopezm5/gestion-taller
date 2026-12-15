@@ -1,11 +1,12 @@
 import {
-  fetchWithTimeout,
+  fetchTextWithTimeout,
+  OutboundBodyTooLargeError,
   OutboundHttpError,
 } from '../../common/http/fetch-with-timeout';
 import { FLUIDS_LIMITS, FluidsSourceError } from './fluid-profile.types';
 
-/** Tope del cuerpo de una respuesta de un tercero. */
-const MAX_BODY_CHARS = 2_000_000;
+/** Tope del cuerpo (en bytes) de una respuesta de un tercero. */
+const MAX_BODY_BYTES = 2_000_000;
 
 /** Quita las barras finales de una URL base de entorno; `undefined` si está vacía. */
 export function readBaseUrl(value: string | undefined): string | undefined {
@@ -23,10 +24,18 @@ export function fluidsUserAgent(): string {
  * cuerpo ilegible o demasiado grande) como `FluidsSourceError` sin cuerpo ni datos del cliente.
  */
 async function fetchBody(url: string, init: RequestInit): Promise<string> {
-  let response: Response;
+  let response;
   try {
-    response = await fetchWithTimeout(url, init, FLUIDS_LIMITS.TIMEOUT_MS);
+    // El plazo de 8 s cubre la petición y la lectura del cuerpo, que se corta al pasar el tope.
+    response = await fetchTextWithTimeout(
+      url,
+      init,
+      FLUIDS_LIMITS.TIMEOUT_MS,
+      MAX_BODY_BYTES,
+    );
   } catch (error) {
+    if (error instanceof OutboundBodyTooLargeError)
+      throw new FluidsSourceError('BAD_RESPONSE');
     throw new FluidsSourceError(
       error instanceof OutboundHttpError && error.kind === 'TIMEOUT'
         ? 'TIMEOUT'
@@ -38,15 +47,7 @@ async function fetchBody(url: string, init: RequestInit): Promise<string> {
     throw new FluidsSourceError('AUTH', status);
   if (status === 429) throw new FluidsSourceError('RATE_LIMIT', status);
   if (!response.ok) throw new FluidsSourceError('UNAVAILABLE', status);
-  try {
-    const text = await response.text();
-    if (text.length > MAX_BODY_CHARS)
-      throw new FluidsSourceError('BAD_RESPONSE', status);
-    return text;
-  } catch (error) {
-    if (error instanceof FluidsSourceError) throw error;
-    throw new FluidsSourceError('BAD_RESPONSE', status);
-  }
+  return response.body;
 }
 
 /** Como `fetchBody`, y el cuerpo tiene que ser JSON. */

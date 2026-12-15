@@ -3,7 +3,7 @@ id: E-08
 titulo: Fluidos y capacidades por matrícula (Castrol, TotalEnergies/ELF, IADA)
 fase: F5-features
 features: [F-FLUIDS, F-PLATE, F-VEH]
-estado: en-curso
+estado: hecho
 creado: 2026-12-14
 ---
 
@@ -29,7 +29,7 @@ El análisis completo (cómo funciona cada web, endpoints, riesgos, diseño) est
 | 1 | T-0071 · Fluidos por matrícula: backend con Castrol y TotalEnergies | Módulo `vehicle-fluids`, `VehicleFluidProfile`, interruptores de plan y taller, endpoints lookup/select/get, límite de consultas | — | hecho |
 | 2 | T-0072 · Fluidos: proveedor IADA y cruce con Castrol | Cascada de selectores, parser del HTML, cruce automático y selectores manuales | T-0071 | hecho |
 | 3 | T-0073 · Fluidos: tarjeta en la OT y en la ficha del vehículo | Tarjeta «Fluidos y capacidades» con todos sus estados, diálogo de variantes, selectores de IADA, interruptor en Integraciones | T-0071, T-0072 | hecho |
-| 4 | T-0074 · Fluidos: revisión de seguridad de la épica | Informe de `security` y correcciones | T-0073 | preparado |
+| 4 | T-0074 · Fluidos: revisión de seguridad de la épica | Informe de `security` y correcciones | T-0073 | hecho |
 
 - `borrador` = depende de los endpoints reales de tareas anteriores; se afina con `/nuevo-prompt T-NNNN` antes de lanzarla.
 - Una conversación por tarea.

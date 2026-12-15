@@ -110,7 +110,7 @@ class IadaOperation {
     }
     // Se vuelve a mirar al salir de la cola: una llamada que esperaba turno no sale si el
     // presupuesto venció o se canceló mientras tanto.
-    return this.limiter.run(() => {
+    return this.limiter.run(this.tenantId, () => {
       if (this.expired()) throw new FluidsSourceError('TIMEOUT');
       return fn();
     });
@@ -442,7 +442,7 @@ export class IadaService {
     this.limiter.acquire(tenantId);
 
     try {
-      const components = await this.limiter.run(() =>
+      const components = await this.limiter.run(tenantId, () =>
         this.provider.getRecommendation(typeId),
       );
       const profile = await this.store.save({

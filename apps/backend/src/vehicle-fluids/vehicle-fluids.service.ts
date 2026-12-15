@@ -102,7 +102,7 @@ export class VehicleFluidsService {
       }
       tried.push(provider.source);
       try {
-        const variants = await this.limiter.run(() =>
+        const variants = await this.limiter.run(tenantId, () =>
           provider.searchByPlate(plate),
         );
         if (variants.length > 0) {
@@ -126,7 +126,6 @@ export class VehicleFluidsService {
   ): Promise<SelectResult> {
     if (!(await this.store.isEnabled(tenantId))) return { status: 'DISABLED' };
     const plate = requireFluidPlate(rawPlate);
-    this.limiter.acquire(tenantId);
 
     const variant = this.cache.find(tenantId, source, plate, sourceVehicleId);
     if (!variant) {
@@ -137,12 +136,13 @@ export class VehicleFluidsService {
           'La variante no está verificada o ha caducado. Vuelve a buscar el vehículo.',
       });
     }
+    this.limiter.acquire(tenantId);
     const provider = this.providers.find((p) => p.source === source);
     if (!provider?.isConfigured()) return { status: 'UNAVAILABLE' };
 
     let components: FluidComponent[];
     try {
-      components = await this.limiter.run(() =>
+      components = await this.limiter.run(tenantId, () =>
         provider.getProfile(variant.sourceVehicleId),
       );
     } catch (error) {

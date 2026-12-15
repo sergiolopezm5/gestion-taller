@@ -2,16 +2,13 @@
  * Identificador e imagen de un producto, tal como los da la fuente. Solo texto validado: aquí no
  * se descarga nada (las imágenes las pide el backend de T-0084 con su propia lista de dominios).
  */
+import { iadaSite } from './iada-site';
 
 const PRODUCT_ID = /^[A-Za-z0-9_-]{1,100}$/;
 export const MAX_IMAGE_URL_LENGTH = 300;
 
 /** Slug de una página de producto de IADA (minúsculas, dígitos y guiones). */
 export const IADA_SLUG = /^[a-z0-9-]{1,100}$/;
-
-/** Página de producto de IADA: `https://www.iada.es/product/<slug>/` y nada más. */
-const IADA_PRODUCT_URL =
-  /^https:\/\/www\.iada\.es\/product\/([a-z0-9-]{1,100})\/$/;
 
 /** El id si tiene la forma admitida (Castrol numérico, TotalEnergies hex, IADA slug). */
 export function safeProductId(value: unknown): string | undefined {
@@ -46,8 +43,18 @@ export function safeImageUrl(value: unknown): string | undefined {
   return url.href.length <= MAX_IMAGE_URL_LENGTH ? url.href : undefined;
 }
 
-/** Slug de la página de producto de IADA, o `undefined` si el enlace no es exactamente esa forma. */
+/**
+ * Slug de la página de producto de IADA, o `undefined` si el enlace no es exactamente
+ * `<FLUIDS_IADA_SITE_URL>/product/<slug>/`.
+ */
 export function iadaProductSlug(href: unknown): string | undefined {
   if (typeof href !== 'string') return undefined;
-  return IADA_PRODUCT_URL.exec(href.trim())?.[1];
+  // Origen exacto de `FLUIDS_IADA_SITE_URL` + `/product/<slug>/`; sin variable, ninguno.
+  const site = iadaSite();
+  if (!site) return undefined;
+  const prefix = `${site.base}/product/`;
+  const value = href.trim();
+  if (!value.startsWith(prefix) || !value.endsWith('/')) return undefined;
+  const slug = value.slice(prefix.length, -1);
+  return IADA_SLUG.test(slug) ? slug : undefined;
 }

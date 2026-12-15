@@ -5,7 +5,6 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { isIP } from 'node:net';
 import { parse } from 'node-html-parser';
 import {
   DownloadDeps,
@@ -21,7 +20,8 @@ import {
   FLUIDS_NOW,
   FluidProfileSource,
 } from './lib/fluid-profile.types';
-import { fluidsUserAgent, readBaseUrl } from './lib/fetch-json';
+import { fluidsUserAgent } from './lib/fetch-json';
+import { iadaSite } from './lib/iada-site';
 import { requireFluidPlate } from './lib/plate';
 import { processProductImage } from './lib/product-image';
 import { IADA_SLUG, safeImageUrl } from './lib/product';
@@ -61,20 +61,6 @@ function hostOf(url: string): string | undefined {
 }
 
 const IADA_PAGE_MAX_BYTES = 2_000_000;
-
-/** Origen de `FLUIDS_IADA_SITE_URL` si es `https:` con nombre de host (no IP); si no, `null`. */
-function iadaSite(): { base: string; host: string } | null {
-  const base = readBaseUrl(process.env.FLUIDS_IADA_SITE_URL);
-  if (!base) return null;
-  try {
-    const url = new URL(base);
-    if (url.protocol !== 'https:' || isIP(url.hostname.replace(/^\[|\]$/g, '')))
-      return null;
-    return { base, host: url.hostname.toLowerCase() };
-  } catch {
-    return null;
-  }
-}
 
 /** `If-None-Match` puede traer varios ETag, débiles (`W/`) o `*`. */
 function etagMatches(header: string | undefined, etag: string): boolean {

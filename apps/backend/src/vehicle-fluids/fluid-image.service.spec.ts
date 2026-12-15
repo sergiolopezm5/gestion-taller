@@ -608,7 +608,7 @@ describe('FluidImageService', () => {
       const pending = get();
       await new Promise((r) => setTimeout(r, 20));
       let ran = false;
-      await limiter.run(async () => {
+      await limiter.run('T1', async () => {
         ran = true;
       });
       expect(ran).toBe(true);

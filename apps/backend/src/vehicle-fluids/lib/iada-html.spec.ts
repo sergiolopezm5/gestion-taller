@@ -9,6 +9,15 @@ import {
 const byLabel = (components: ReturnType<typeof parseIadaRecommendation>) =>
   Object.fromEntries(components.map((c) => [c.label, c]));
 
+const SITE_BEFORE = process.env.FLUIDS_IADA_SITE_URL;
+beforeAll(() => {
+  process.env.FLUIDS_IADA_SITE_URL = 'https://www.iada.es';
+});
+afterAll(() => {
+  if (SITE_BEFORE === undefined) delete process.env.FLUIDS_IADA_SITE_URL;
+  else process.env.FLUIDS_IADA_SITE_URL = SITE_BEFORE;
+});
+
 describe('parseIadaOptions', () => {
   it('marcas: descarta «Seleccione una Opción» y conserva (EU)', () => {
     const makes = parseIadaOptions(htmlFixture('iada-makes-cat1.html'), true);

@@ -528,6 +528,19 @@ describe('/vehicle-fluids/iada (HTTP, controlador y guards reales)', () => {
     expect(fake.profiles.every((p) => p.tenantId === 'tenant-a')).toBe(true);
   });
 
+  it('aislamiento: las marcas servidas al taller A no dejan a B pedir models con ese makeId (400) hasta que las pide', async () => {
+    await makes('tenant-a').expect(200);
+    await models('tenant-a', MAKE).expect(200);
+    fetchSpy.mockClear();
+    const denied = await models('tenant-b', MAKE).expect(400);
+    expect(denied.body.code).toBe('FLUIDS_IADA_NOT_VERIFIED');
+    // ni siquiera sale una petición a IADA por un id que B no ha visto
+    expect(fetchSpy).not.toHaveBeenCalled();
+    // B pide sus propias marcas y entonces sí puede (desde la caché del catálogo)
+    await makes('tenant-b').expect(200);
+    await models('tenant-b', MAKE).expect(200);
+  });
+
   it('flujo desde el select de T-0071: iada MATCHED y los dos perfiles solo en el taller A', async () => {
     await http()
       .post('/vehicle-fluids/lookup')

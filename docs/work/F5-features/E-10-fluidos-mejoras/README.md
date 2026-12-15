@@ -3,7 +3,7 @@ id: E-10
 titulo: Fluidos, mejoras de uso (secciones, proveedor elegido, alternativas e imágenes de botes)
 fase: F5-features
 features: [F-FLUIDS]
-estado: en-curso
+estado: hecho
 creado: 2026-12-15
 ---
 
@@ -32,7 +32,7 @@ Tras probar la tarjeta de T-0073, hacerla más rápida y visual: «Fluidos y cap
 | 3 | T-0083 · Fluidos: proveedores con logos y categoría de IADA | Selector Turismos / Comerciales < 7,5 t de IADA y, si procede, logos en el estado vacío (los botones de proveedor con logo se adelantaron en T-0082) | T-0081, T-0082 | hecho |
 | 4 | T-0084 · Fluidos: imágenes de botes (backend) | Tabla global, descarga segura, endpoint autenticado | T-0081 | hecho |
 | 5 | T-0085 · Fluidos: imágenes de botes en la UI | Miniatura con nombre debajo y ampliación | T-0082, T-0084 | hecho |
-| 6 | T-0074 · Revisión de seguridad de E-08 y E-10 | Informe y correcciones (se amplía a esta épica) | T-0081 a T-0085 | preparado |
+| 6 | T-0074 · Revisión de seguridad de E-08 y E-10 | Informe y correcciones (se amplía a esta épica) | T-0081 a T-0085 | hecho |
 
 - T-0081 y T-0082 son independientes y se pueden hacer en paralelo (worktree por tarea, `docs/git-workflow.md`).
 - `borrador` = depende del contrato real de otra tarea de la épica. Antes de lanzarla, se afina con `/nuevo-prompt T-NNNN`.

@@ -40,7 +40,7 @@ describe('SettingsIntegracionesPage · fluidos (T-0073)', () => {
     api.getSettingsRequest.mockResolvedValue(settings)
     renderApp(<SettingsIntegracionesPage />, queryClient)
     await screen.findByText(TITLE)
-    expect(row()).toHaveTextContent('Solo se envía la matrícula a Castrol, TotalEnergies e IADA')
+    expect(row()).toHaveTextContent('La matrícula solo se envía a Castrol y TotalEnergies; a IADA solo la marca, el modelo y el motor elegidos')
   })
 
   it('permitido: el interruptor envía PUT {fluidsLookupEnabled} sin tocar la otra integración', async () => {

@@ -20,6 +20,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-15 · T-0085 · F-FLUIDS · Los desplegables de marca, modelo y tipo de IADA ya permiten desplazarse por la lista, en el móvil y en el ordenador.
 
 ### Interno
+- 2026-12-15 · T-0074 · F-FLUIDS · Interno: revisión de seguridad de la consulta de fluidos por matrícula y correcciones.
 - 2026-12-15 · T-0081 · F-FLUIDS · Interno: los fluidos distinguen producto recomendado y alternativas, y IADA admite vehículos comerciales ligeros (aún sin pantalla).
 - 2026-12-15 · T-0084 · F-FLUIDS · Interno: el servidor guarda la imagen de los botes de aceite de motor, una vez para todos los talleres (aún sin pantalla).
 

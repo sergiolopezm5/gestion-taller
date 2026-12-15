@@ -141,7 +141,13 @@ export const FLUIDS_LIMITS = {
   HOUR_MS: 60 * 60 * 1000,
   /** Llamadas simultáneas a los terceros, en todo el proceso. */
   MAX_CONCURRENT: 2,
-  /** Tiempo máximo de cada llamada a un tercero. */
+  /** Llamadas activas por taller (el resto espera en su cola). */
+  MAX_CONCURRENT_PER_TENANT: 1,
+  /** Entradas en cola por taller; con la cola llena, `UNAVAILABLE` sin esperar. */
+  MAX_QUEUE_PER_TENANT: 3,
+  /** Espera máxima en cola; al vencer, `TIMEOUT`. */
+  QUEUE_WAIT_MS: 10_000,
+  /** Tiempo máximo de cada llamada a un tercero (petición y lectura del cuerpo). */
   TIMEOUT_MS: 8000,
   /** Tiempo que una variante devuelta por `lookup` vale para `select`. */
   VARIANT_TTL_MS: 15 * 60 * 1000,

@@ -5,6 +5,15 @@ import {
   safeProductId,
 } from './product';
 
+const SITE_BEFORE = process.env.FLUIDS_IADA_SITE_URL;
+beforeAll(() => {
+  process.env.FLUIDS_IADA_SITE_URL = 'https://www.iada.es';
+});
+afterAll(() => {
+  if (SITE_BEFORE === undefined) delete process.env.FLUIDS_IADA_SITE_URL;
+  else process.env.FLUIDS_IADA_SITE_URL = SITE_BEFORE;
+});
+
 describe('safeProductId', () => {
   it('acepta ids de Castrol, TotalEnergies e IADA', () => {
     expect(safeProductId(468567)).toBe('468567');
@@ -55,6 +64,37 @@ describe('safeImageUrl', () => {
 });
 
 describe('iadaProductSlug', () => {
+  it('sin FLUIDS_IADA_SITE_URL no se reconoce ningún slug; el origen sale de la variable', () => {
+    const url = 'https://www.iada.es/product/techplus/';
+    delete process.env.FLUIDS_IADA_SITE_URL;
+    expect(iadaProductSlug(url)).toBeUndefined();
+    process.env.FLUIDS_IADA_SITE_URL = 'https://www.iada.test/';
+    expect(iadaProductSlug(url)).toBeUndefined();
+    expect(iadaProductSlug('https://www.iada.test/product/techplus/')).toBe(
+      'techplus',
+    );
+    process.env.FLUIDS_IADA_SITE_URL = 'http://www.iada.test';
+    expect(
+      iadaProductSlug('http://www.iada.test/product/techplus/'),
+    ).toBeUndefined();
+    process.env.FLUIDS_IADA_SITE_URL = 'https://www.iada.es';
+  });
+
+  it.each([
+    'https://www.iada.es/tienda',
+    'https://www.iada.es:8443',
+    'https://user:pass@www.iada.es',
+    'https://www.iada.es?x=1',
+    'https://203.0.113.5',
+  ])(
+    'FLUIDS_IADA_SITE_URL que no es un origen exacto (%s): ningún slug',
+    (site) => {
+      process.env.FLUIDS_IADA_SITE_URL = site;
+      expect(iadaProductSlug(`${site}/product/techplus/`)).toBeUndefined();
+      process.env.FLUIDS_IADA_SITE_URL = 'https://www.iada.es';
+    },
+  );
+
   it('solo la página de producto de IADA', () => {
     expect(
       iadaProductSlug(

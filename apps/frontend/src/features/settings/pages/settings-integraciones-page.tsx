@@ -52,7 +52,7 @@ export function SettingsIntegracionesPage() {
             />
             <IntegrationRow
               title="Consulta de fluidos por matrícula"
-              description="Consulta las capacidades y los productos recomendados (aceite, refrigerante, caja…) desde la OT y la ficha del vehículo. Solo se envía la matrícula a Castrol, TotalEnergies e IADA."
+              description="Consulta las capacidades y los productos recomendados (aceite, refrigerante, caja…) desde la OT y la ficha del vehículo. La matrícula solo se envía a Castrol y TotalEnergies; a IADA solo la marca, el modelo y el motor elegidos. Nunca se envían datos del cliente ni del taller."
               allowed={settings.fluidsLookupAllowed}
               enabled={settings.fluidsLookupEnabled}
               isSaving={enabledMutation.isPending}

@@ -25,6 +25,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0086 | 2026-12-15 | F5 | — | docs | P3 | Despliegue en VPS: `tenant:features --fluids-lookup` y variables `FLUIDS_*` en §3 y §5.1 | hecho | — (sin carpeta: solo `docs/deployment-vps.md`) |
 | T-0085 | 2026-12-15 | F5 | E-10 | ui | P2 | Fluidos: imágenes de botes en la interfaz (miniatura, nombre y ampliar) | hecho | `F5-features/E-10-fluidos-mejoras/T-0085-fluidos-imagenes-botes-ui/` |
 | T-0084 | 2026-12-15 | F5 | E-10 | feature | P2 | Fluidos: imágenes de botes en el backend (global por instancia, descarga segura) | hecho | `F5-features/E-10-fluidos-mejoras/T-0084-fluidos-imagenes-botes-backend/` |
 | T-0083 | 2026-12-15 | F5 | E-10 | ui | P2 | Fluidos: proveedores con logos, restantes al final y categoría de IADA | hecho | `F5-features/E-10-fluidos-mejoras/T-0083-fluidos-ui-proveedores-iada-categoria/` |

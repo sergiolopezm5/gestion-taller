@@ -255,6 +255,59 @@ describe('VehicleFluidsService (proveedores falsos)', () => {
       expect((await ctx.service.list(T1, PLATE)).enabled).toBe(true);
     });
 
+    it('list no devuelve imageUrl y marca imageAvailable solo en aceite de motor con imagen posible (T-0084)', async () => {
+      const product = (extra: object) => ({
+        name: 'Producto',
+        role: 'RECOMMENDED',
+        ...extra,
+      });
+      const component = (kind: string, products: object[]) => ({
+        kind,
+        label: kind,
+        capacityText: '1 L',
+        notes: [],
+        products,
+      });
+      const row = (source: string, components: object[]) => ({
+        id: `p-${source}`,
+        tenantId: T1,
+        plate: PLATE,
+        source,
+        sourceVehicleId: 'v',
+        vehicleLabel: 'Coche',
+        fetchedAt: new Date(ctx.clock.now),
+        createdById: U1.userId,
+        data: { v: 2, components },
+      });
+      const url = 'https://cdn.example.com/a.png';
+      ctx.prisma.profiles.push(
+        row('CASTROL', [
+          component('ENGINE_OIL', [
+            product({ productId: '12', imageUrl: url }),
+            product({ name: 'Sin id', imageUrl: url }),
+            product({ name: 'Sin imagen', productId: '13' }),
+          ]),
+          component('COOLANT', [product({ productId: '14', imageUrl: url })]),
+        ]),
+        row('IADA', [
+          component('ENGINE_OIL', [product({ productId: 'techplus-0w30' })]),
+        ]),
+      );
+      const { profiles } = await ctx.service.list(T1, PLATE);
+      expect(JSON.stringify(profiles)).not.toContain('imageUrl');
+      expect(JSON.stringify(profiles)).not.toContain('cdn.example.com');
+      const flags = (source: string) =>
+        profiles
+          .find((p) => p.source === source)
+          ?.components.flatMap((c) =>
+            c.products.map((pr) => pr.imageAvailable),
+          );
+      expect(flags('CASTROL')).toEqual([true, false, false, false]);
+      expect(flags('IADA')).toEqual([true]);
+      // Lo guardado no cambia: la URL sigue en la BD para el servidor.
+      expect(JSON.stringify(ctx.prisma.profiles[0].data)).toContain(url);
+    });
+
     it('list lee un perfil guardado antes de T-0081 (v:1): primero recomendado, sin nota «Recomendado»', async () => {
       ctx.prisma.profiles.push({
         id: 'old',
@@ -283,8 +336,16 @@ describe('VehicleFluidsService (proveedores falsos)', () => {
       });
       const [profile] = (await ctx.service.list(T1, PLATE)).profiles;
       expect(profile.components[0].products).toEqual([
-        { name: 'Castrol EDGE 5W-30 LL', role: 'RECOMMENDED' },
-        { name: 'Castrol EDGE 0W-30 LL', role: 'ALTERNATIVE' },
+        {
+          name: 'Castrol EDGE 5W-30 LL',
+          role: 'RECOMMENDED',
+          imageAvailable: false,
+        },
+        {
+          name: 'Castrol EDGE 0W-30 LL',
+          role: 'ALTERNATIVE',
+          imageAvailable: false,
+        },
       ]);
       // Sin migración: lo guardado no se reescribe al leer.
       expect(ctx.prisma.profiles[0].data).toMatchObject({ v: 1 });

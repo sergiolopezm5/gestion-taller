@@ -5,6 +5,7 @@
 **Actualizado:** 2026-12-15 · **Último tag:** v0.6.0 (2026-12-13; pendiente del merge, el tag y el despliegue, que hace el usuario) · **Producción:** v0.5.0 (confirmado por el usuario el 2026-12-13) · **Fase actual:** F1-seguridad
 
 ## En curso
+- Épica E-10 (fluidos, mejoras de uso, F5) en curso: T-0081 a T-0084 **hechas** (D-448 a D-466; T-0083 ya en `dev`). Faltan T-0085 y T-0074. Commit y merge de `feat/T-0084-fluidos-imagenes-botes-backend` a cargo del usuario.
 - Épica E-09 (no perder datos en la OT) **hecha**: T-0079 y T-0080 (D-437 a D-445; SEC-57 P3). Pendiente del usuario: probar en iPhone la firma, el giro y el borrador tras desplegar; commit y merge de `fix/T-0079-formularios-ot-estables` y `feat/T-0080-borrador-ot-y-recepcion`.
 - Épica E-08 (fluidos por matrícula, F5) en curso: T-0071, T-0072 y T-0073 **hechas** (backend Castrol/TotalEnergies, IADA con cruce, tarjeta en OT y ficha; D-417 a D-434; SEC-55 con riesgo activo: 403 de TotalEnergies). Pendiente del usuario: commit y merge de `feat/T-0073-fluidos-tarjeta-ot-vehiculo`, de `feat/T-0072-fluidos-iada-cruce` y de T-0071. Siguiente: T-0074.
 - Épica E-05 (deuda de v0.5.0) en curso: T-0040, T-0041, T-0042, T-0044 y T-0046 **hechas** (D-389 a D-394, D-400 a D-406; SEC-02, SEC-05 y SEC-51 cerrados). Fuera de v0.6.0 (D-407, v0.7.0 sin excepciones): T-0043, T-0045, T-0047 y T-0048. Nuevas, sin preparar: T-0065 (SEC-52, P1), T-0066 (SEC-53, P2), T-0067 (SEC-54), T-0068 (tests), T-0069 (bundle).
@@ -16,10 +17,8 @@
 
 ## Siguiente (por orden)
 
-0-v061. Fallos de v0.6.1 (preparados el 2026-12-14, cada uno en conversación nueva desde `dev`), por orden:
-  - T-0075 **hecha** (D-435, D-436): tras desplegar, comprobar `.env.prod` (H3) y el iPhone. T-0076 **hecha** (fichajes con vehículo temporal). T-0077 **hecha** (D-446; prueba en Docker local aprobada por el usuario). T-0078 **hecha** (D-428 y D-447: citas sin «Añadir descripción»; placeholder de fecha y hora en iOS). Fallos v0.6.1 completos.
-0c1. E-10 (fluidos, mejoras de uso, F5): T-0081 **hecha** (D-453, D-454) y T-0082 **hecha** (D-455 a D-459; ya en `dev`). T-0083 **hecha** (D-460 a D-462; ya en `dev`). Siguiente: T-0084 **preparada** (imágenes de botes en el backend; `/ejecutar T-0084`, opus/high/plan; tabla global por instancia, descarga con lista de dominios y revisión de `security`). T-0085 sigue en borrador (afinar con `/nuevo-prompt T-0085` al terminar T-0084). T-0074 al final de E-10.
-0c0. E-08 (fluidos, F5): **T-0074 al final de E-10** (revisión de seguridad de la épica; revisar el 403 de TotalEnergies), en conversación nueva. Acceso oficial a los datos: pedirlo al distribuidor u Olyslager (D-413)
+0-v061. Fallos de v0.6.1 **hechos** (T-0075 a T-0078; D-428, D-435 a D-447; tras desplegar, comprobar `.env.prod` H3 y el iPhone).
+0c1. Siguiente, E-10 (fluidos, F5): **T-0085** (imágenes de botes en la UI, borrador: afinar con `/nuevo-prompt T-0085` usando el contrato de T-0084, D-463 a D-466). Después **T-0074** (seguridad de E-08 y E-10; revisar el 403 de TotalEnergies; acceso oficial a los datos, D-413).
 00. Usuario: merge de v0.6.0, tag `v0.6.0` y despliegue (con backup). Antes, `JWT_EXPIRES_IN` de `.env.prod` en 15m o sin esa línea (`deployment-vps.md`, Sesión). Cada dispositivo vuelve a entrar una vez T-0070 **hecha** (`fix/T-0070-visita-sigue-servicios-al-editar`): commit y merge del usuario; prueba en iPhone del detalle de cita.
 0. Siguiente: E-05 restante para v0.7.0, empezando por la fuga de la TV (SEC-52, T-0065); después SEC-53 (T-0066). Tareas por crear con `/nuevo-prompt`
 0a. E-06 (detalle de OT, F2-ui) **hecha** con T-0055 (vista «Trabajos», totales y «General de la OT»; D-346 a D-356; T-0049 a T-0055). Pendiente del usuario: probar en iPhone el teclado del EntityPicker y el arrastre del diálogo de reordenar. Commit y merge de T-0055 pendientes. Preguntas abiertas: ninguna. Riesgos en `work/F2-ui/E-06-detalle-ot/T-0055-vista-trabajo-ot/log.md`
@@ -52,9 +51,10 @@
 |---|---|
 | Seguridad | 0 P0 (SEC-02 **cerrado** en T-0042, D-400 a D-404). P1 abiertos: SEC-03, SEC-04, SEC-06 (parcial; X-Forwarded-For aceptado), SEC-07 y SEC-52 (fuga de datos de la TV, v0.7.0). P2 nuevo: SEC-53 (baja de empleados, v0.7.0). P3 nuevo: SEC-57 (borradores en localStorage, aceptado). SEC-05 **cerrado** en T-0046 (D-394). SEC-14 cerrado en tiempos (residual P3). SEC-48 (P2, TLS) y SEC-49/50 (P3) abiertos por T-0064. SEC-09 P2 abierta; SEC-15…21 de diseño sin implementar salvo SEC-20; SEC-45 (Node 20, P2) abierta; E-02, E-04 y E-07 cerradas (`architecture/security.md`) |
 | Lint | Back 0 errores y front 0 (T-0040); `pnpm lint` solo comprueba, `pnpm lint:fix` arregla (D-389) |
-| Tests back | T-0075: 186 suites / 4387 ✅ (lint, build ✅); T-0072: 186 suites / 4368 ✅ (lint, build ✅); T-0042: 171 suites / 3931 ✅ (lint, build ✅); T-0046: 166 suites / 3807 ✅; T-0041: suite en verde y estable (D-392, D-393) |
+| Tests back | T-0084: 193 suites / 4611 ✅ (lint, build ✅); T-0075: 186 suites / 4387 ✅ (lint, build ✅); T-0072: 186 suites / 4368 ✅ (lint, build ✅); T-0042: 171 suites / 3931 ✅ (lint, build ✅); T-0046: 166 suites / 3807 ✅; T-0041: suite en verde y estable (D-392, D-393) |
 | Tests front | Vitest 1416 (T-0083, 168 ficheros, 104 de fluidos; lint y build ✅) · Vitest 1391 (T-0082, 167 ficheros) · Vitest 1367 (T-0077 y T-0078) · Vitest 1248 + server.test (T-0073, 145 ficheros) · Vitest 1135 (T-0061) · Vitest 1020 (T-0060) · resto en `work/INDEX.md` |
 | CI | solo `release.yml` (T-0007, manual, runner self-hosted): sin probar contra GitHub real; no hay CI por push ni PR |
 | Deuda UI | 257 colores de paleta en features (T-0073; 298 en T-0055; 326 en T-0053), 31 tablas nativas, 7 ficheros >600 líneas (`architecture/design-system.md`) |
 ## Últimas entregas
+- 2026-12-15 (backend, E-10) · T-0084 · Imágenes de botes de aceite de motor en el servidor: tabla global por instancia, descarga segura de terceros y endpoint autenticado (sin pantalla aún). D-463 a D-466. Log en `work/F5-features/E-10-fluidos-mejoras/T-0084-fluidos-imagenes-botes-backend/log.md`
 - 2026-12-15 (frontend, E-10) · T-0083 · Fluidos: consulta por proveedor desde el estado vacío, avisos que nombran la fuente, botones en dos grupos («Consultar en» / «Actualizar con»), IADA con Turismos o Comerciales < 7,5 t. D-460 a D-462. Log en `work/F5-features/E-10-fluidos-mejoras/T-0083-fluidos-ui-proveedores-iada-categoria/log.md`

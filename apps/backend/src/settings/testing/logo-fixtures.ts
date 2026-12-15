@@ -1,4 +1,4 @@
-import { sharp } from '../lib/sharp';
+import { sharp } from '../../common/image/sharp';
 
 /** Fixtures de imagen generados en memoria (sin ficheros en el repo). */
 

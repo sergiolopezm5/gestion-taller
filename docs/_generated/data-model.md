@@ -1,10 +1,10 @@
 <!-- GENERADO por scripts/docs/generate.mjs desde apps/backend/prisma/schema.prisma. NO EDITAR A MANO. -->
 # Modelo de datos · resumen
 
-71 modelos, 44 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
+72 modelos, 45 enums. Fuente de verdad: `schema.prisma` (léelo solo para atributos exactos, índices o defaults).
 Leyenda: `[T]` tiene tenantId (+relación Tenant) · `a→B` relación a B con FK `aId` · `a(fk)→B` FK con otro nombre · `?` opcional · `!u` único · se omiten id, createdAt, updatedAt y relaciones inversas (listas).
 
-Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query): Tenant, LoginThrottle
+Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query): Tenant, LoginThrottle, FluidProductImage
 
 ## Modelos
 
@@ -79,6 +79,7 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **AuthSession** [T]: tokenHash:Str!u, familyId:Str, rememberMe:Bool, isApp:Bool, userAgent:Str?, tokenVersion:Int, lastUsedAt:Date, expiresAt:Date, absoluteExpiresAt:Date, rotatedAt:Date?, replacedById:Str?, graceUsedAt:Date?, revokedAt:Date?, user→User
 - **LoginThrottle** [sin tenantId]: keyHash:Str, failedCount:Int, lockedUntil:Date?, lastFailedAt:Date
 - **VehicleFluidProfile** [T]: plate:Str, source:FluidSource, sourceVehicleId:Str, vehicleLabel:Str, data:Json, fetchedAt:Date, createdBy→User? · @@unique([tenantId,plate,source])
+- **FluidProductImage** [sin tenantId]: source:FluidSource, productId:Str, status:FluidImageStatus, contentType:Str?, data:Bytes?, width:Int?, height:Int?, byteSize:Int?, etag:Str?, fetchedAt:Date · @@unique([source,productId])
 
 ## Enums
 
@@ -126,3 +127,4 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **AssistantDraftSource**: VOICE_CLOUD | VOICE_BROWSER | TEXT
 - **PushKind**: ASSISTANT_APPROVAL_PENDING | ASSISTANT_RESULT | MECHANIC_ASSIGNMENT | STATUS_TIME_ALERT
 - **FluidSource**: CASTROL | TOTALENERGIES | IADA
+- **FluidImageStatus**: OK | MISSING

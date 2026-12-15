@@ -61,6 +61,8 @@ Fluidos por matrícula (E-08, D-413) usa endpoints públicos sin contrato. Todo 
 | `FLUIDS_USER_AGENT` | `User-Agent` genérico de las peticiones (sin datos del taller) |
 | `FLUIDS_IADA_URL` | Endpoint del buscador de IADA (POST form-urlencoded; marca → modelo → tipo → recomendación). Vacía = IADA desactivada: el cruce de `select` responde `UNAVAILABLE` y los selectores manuales, `UNAVAILABLE` sin red |
 | `FLUIDS_IADA_REFERER` | Cabecera `Referer` fija (la página del buscador de IADA); opcional |
+| `FLUIDS_IADA_SITE_URL` | Origen del sitio de IADA (`https://…`, sin barra final). De `<origen>/product/<slug>/` se lee el `og:image` del bote; vacía = sin imágenes de IADA |
+| `FLUIDS_IMAGE_HOSTS` | Hosts exactos (sin comodines, separados por comas) de los que el servidor descarga imágenes de botes. Vacía = imágenes desactivadas, sin llamadas de red. Esperados según las muestras de E-08: `castrol.com`, `www.castrol.com` (Castrol, `packartUrl`) y `total-cdn-lmdb.afineo.io` (CDN de TotalEnergies, `packshot`); el de IADA es el host del `og:image` (probablemente `www.iada.es`). A confirmar al probar en red real |
 
 ## Pendiente en el roadmap (F4)
 

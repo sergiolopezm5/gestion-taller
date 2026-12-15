@@ -5,25 +5,13 @@ import {
   UnprocessableEntityException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { sharp, SharpMetadata } from './sharp';
-
-/** Sin caché interna de libvips: el proceso sirve a muchos talleres y no debe retener imágenes. */
-sharp.cache(false);
-
-/**
- * Lista blanca de cargadores de libvips: solo PNG, JPEG y WebP desde memoria. Así, aunque algo
- * saltara la comprobación de la firma, GIF, TIFF, SVG, PDF, HEIF… no se llegan a decodificar.
- * Es global del proceso: este es el único uso de `sharp` del backend, y quien añada otro tendrá
- * que ampliar la lista.
- */
-sharp.block({ operation: ['VipsForeignLoad'] });
-sharp.unblock({
-  operation: [
-    'VipsForeignLoadPngBuffer',
-    'VipsForeignLoadJpegBuffer',
-    'VipsForeignLoadWebpBuffer',
-  ],
-});
+import {
+  baseMimeType,
+  DECLARED_IMAGE_FORMATS,
+  detectImageFormat,
+  ImageFormat,
+} from '../../common/image/image-format';
+import { sharp, SharpMetadata } from '../../common/image/sharp';
 
 /** Logo subido. Vive solo en el `Buffer` de la petición (multer con memoria). */
 export interface UploadedLogo {
@@ -32,7 +20,7 @@ export interface UploadedLogo {
   size: number;
 }
 
-export type LogoFormat = 'png' | 'jpeg' | 'webp';
+export type LogoFormat = ImageFormat;
 
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 export const LOGO_MIN_SIDE = 128;
@@ -46,38 +34,10 @@ export const MSG_LOGO_DIMENSIONS =
 export const MSG_LOGO_UNREADABLE = 'No se ha podido leer la imagen';
 export const MSG_LOGO_MISSING = 'Falta el fichero del logo (campo «logo»)';
 
-const DECLARED: Record<string, LogoFormat> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpeg',
-  'image/webp': 'webp',
-};
+const DECLARED = DECLARED_IMAGE_FORMATS;
 
 const WHITE = '#FFFFFF';
 const TRANSPARENT = { r: 0, g: 0, b: 0, alpha: 0 };
-
-/** Tipo declarado sin parámetros (`; charset=…`), en minúsculas. */
-export function baseMimeType(mimetype: string | undefined): string {
-  return (mimetype ?? '').split(';')[0].trim().toLowerCase();
-}
-
-const ascii = (buf: Buffer, offset: number, text: string) =>
-  buf.length >= offset + text.length &&
-  buf.toString('latin1', offset, offset + text.length) === text;
-
-/** Formato según los primeros bytes, o null si no es PNG, JPEG ni WebP. */
-export function detectLogoFormat(buf: Buffer): LogoFormat | null {
-  if (
-    buf.length >= 8 &&
-    buf
-      .subarray(0, 8)
-      .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
-  )
-    return 'png';
-  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff)
-    return 'jpeg';
-  if (ascii(buf, 0, 'RIFF') && ascii(buf, 8, 'WEBP')) return 'webp';
-  return null;
-}
 
 /**
  * Comprobaciones baratas, sin tocar `sharp`: tamaño, tipo declarado y firma (deben casar).
@@ -94,7 +54,7 @@ export function validateLogoBytes(file: UploadedLogo | undefined): {
   if (data.length > LOGO_MAX_BYTES)
     throw new PayloadTooLargeException(MSG_LOGO_TOO_LARGE);
   const declared = DECLARED[baseMimeType(file.mimetype)];
-  if (!declared || detectLogoFormat(data) !== declared)
+  if (!declared || detectImageFormat(data) !== declared)
     throw new UnsupportedMediaTypeException(MSG_LOGO_UNSUPPORTED);
   return { data, format: declared };
 }

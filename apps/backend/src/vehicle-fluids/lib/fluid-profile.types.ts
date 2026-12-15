@@ -63,12 +63,24 @@ export interface FluidVariant {
   label: string;
 }
 
+/**
+ * Producto tal como lo ve el cliente: sin `imageUrl` (la URL de tercero no sale del servidor,
+ * SEC-55) y con `imageAvailable`, que dice si el front puede pedir la imagen del bote (T-0084).
+ */
+export type FluidProductView = Omit<FluidProduct, 'imageUrl'> & {
+  imageAvailable: boolean;
+};
+
+export type FluidComponentView = Omit<FluidComponent, 'products'> & {
+  products: FluidProductView[];
+};
+
 export interface SavedFluidProfile {
   source: FluidProfileSource;
   sourceVehicleId: string;
   vehicleLabel: string;
   fetchedAt: string;
-  components: FluidComponent[];
+  components: FluidComponentView[];
 }
 
 /**
@@ -120,6 +132,9 @@ export const FLUIDS_PROVIDERS = Symbol('FLUIDS_PROVIDERS');
 /** Reloj inyectable (ms desde epoch); solo se sustituye en tests. */
 export const FLUIDS_NOW = Symbol('FLUIDS_NOW');
 
+/** Transporte (`request`, `lookup`) de las descargas de imágenes; solo se sustituye en tests. */
+export const FLUIDS_IMAGE_DEPS = Symbol('FLUIDS_IMAGE_DEPS');
+
 export const FLUIDS_LIMITS = {
   /** Operaciones (lookup + select) por taller y hora. */
   PER_TENANT_HOUR: 30,
@@ -137,6 +152,20 @@ export const FLUIDS_LIMITS = {
   /** Modelos de IADA de los que se traen tipos en un cruce. */
   IADA_MAX_MODELS: 3,
   MAX_VARIANTS: 20,
+  /** Descargas nuevas de imágenes por taller y hora (servir lo ya guardado no cuenta). */
+  IMAGES_PER_TENANT_HOUR: 60,
+  /** Tope del fichero descargado de la fuente. */
+  IMAGE_MAX_BYTES: 1024 * 1024,
+  /** Una imagen `MISSING` (fallo definitivo) no se vuelve a pedir hasta pasado este tiempo. */
+  IMAGE_MISSING_RETRY_MS: 7 * 24 * 60 * 60 * 1000,
+  /** Tras un fallo transitorio (red, 429, 5xx) no se repite la descarga durante este tiempo. */
+  IMAGE_TRANSIENT_COOLDOWN_MS: 15 * 60 * 1000,
+  /** Descargas de imágenes a la vez (semáforo propio: no ocupan los huecos de lookup/select). */
+  IMAGE_MAX_CONCURRENT: 1,
+  /** Descargas de imágenes esperando hueco; con la cola llena, 404 sin gastar cupo. */
+  IMAGE_MAX_QUEUE: 8,
+  /** Lado máximo de la imagen guardada, en px. */
+  IMAGE_MAX_SIDE: 512,
 } as const;
 
 /**

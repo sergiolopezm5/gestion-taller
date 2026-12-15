@@ -9,6 +9,9 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+### Mejoras
+- 2026-12-15 · T-0082 · F-FLUIDS · «Vehículo» y «Fluidos y capacidades» van juntos en una misma tarjeta de la OT, con cada fluido plegable, el producto recomendado primero y sus alternativas aparte; botones con el logo de Castrol, TotalEnergies e IADA para consultar en otro proveedor, y un botón de acceso rápido a los fluidos junto al vehículo.
+
 ### Interno
 - 2026-12-15 · T-0081 · F-FLUIDS · Interno: los fluidos distinguen producto recomendado y alternativas, y IADA admite vehículos comerciales ligeros (aún sin pantalla).
 

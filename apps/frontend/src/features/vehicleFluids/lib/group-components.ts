@@ -3,6 +3,7 @@ import {
   FLUID_KIND_LABELS,
   FLUID_KIND_ORDER,
   type FluidComponent,
+  type FluidProduct,
   type FluidProfileSource,
   type SavedFluidProfile,
 } from '@/features/vehicleFluids/model/types'
@@ -39,6 +40,19 @@ export function groupComponents(profiles: SavedFluidProfile[]): FluidGroup[] {
   return [...FLUID_KIND_ORDER, 'OTHERS' as const]
     .filter((key) => groups.has(key))
     .map((key) => ({ key, label: FLUID_KIND_LABELS[key], entries: groups.get(key) ?? [] }))
+}
+
+/**
+ * Recomendado y alternativas de un componente (D-449): el de `role` «RECOMMENDED» o, si ninguno
+ * lo trae, el primero; el resto, alternativas en su orden. Sin productos, `recommended` es `null`.
+ */
+export function splitProducts(products: FluidProduct[]): {
+  recommended: FluidProduct | null
+  alternatives: FluidProduct[]
+} {
+  if (products.length === 0) return { recommended: null, alternatives: [] }
+  const index = Math.max(0, products.findIndex((product) => product.role === 'RECOMMENDED'))
+  return { recommended: products[index], alternatives: products.filter((_, i) => i !== index) }
 }
 
 const VISCOSITY = /\b\d{1,2}W-?\d{2}\b/i

@@ -3,6 +3,7 @@ import type { FocusEventHandler, ReactNode } from 'react'
 import { Car, CheckCircle2, ClipboardPen, User, UserPen } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { FluidsQuickButton } from '@/features/vehicleFluids/components/fluids-quick-access'
 import { VehiclePicker } from '@/features/vehicles/components/vehicle-picker'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { WorkOrderCustomerPicker } from '@/features/workOrders/components/work-order-entity-pickers'
@@ -58,6 +59,7 @@ function CardContainer({
   onFocusCapture,
   children,
   multilineLines = false,
+  action,
 }: {
   variant: 'card' | 'inline'
   icon: ReactNode
@@ -74,6 +76,8 @@ function CardContainer({
   onFocusCapture?: FocusEventHandler<HTMLDivElement>
   children?: ReactNode
   multilineLines?: boolean
+  /** Botón arriba a la derecha, fuera del botón de la tarjeta (no se anidan botones). */
+  action?: ReactNode
 }) {
   const isInline = variant === 'inline'
   const wrapperClassName = cn(
@@ -85,6 +89,7 @@ function CardContainer({
       : (isInline ? 'min-h-[52px] py-2' : 'min-h-[120px]'),
     interactive && 'hover:border-primary/40 hover:bg-primary/5',
     expanded && interactive && 'border-primary/40 bg-primary/5',
+    action != null && (isInline ? 'pr-11' : 'pr-14'),
   )
   const iconClassName = cn(
     isInline
@@ -123,12 +128,22 @@ function CardContainer({
     </>
   )
 
+  const withAction = (card: ReactNode) =>
+    action != null ? (
+      <div className="relative min-w-0">
+        {card}
+        <div className={cn('absolute', isInline ? 'right-1 top-1' : 'right-2 top-2')}>{action}</div>
+      </div>
+    ) : (
+      card
+    )
+
   if (!expanded) {
     if (!interactive) {
-      return <div className={wrapperClassName}>{summaryContent}</div>
+      return withAction(<div className={wrapperClassName}>{summaryContent}</div>)
     }
 
-    return (
+    return withAction(
       <button
         type="button"
         onClick={onActivate}
@@ -137,11 +152,11 @@ function CardContainer({
         className={wrapperClassName}
       >
         {summaryContent}
-      </button>
+      </button>,
     )
   }
 
-  return (
+  return withAction(
     <div
       className={wrapperClassName}
       onMouseEnter={onMouseEnter}
@@ -154,7 +169,7 @@ function CardContainer({
         <p className={cn(isInline ? 'text-sm font-medium text-foreground' : 'font-semibold text-foreground')}>{title}</p>
         {children}
       </div>
-    </div>
+    </div>,
   )
 }
 
@@ -301,6 +316,7 @@ export function WorkOrderSummaryCards({ order, variant = 'card' }: Props) {
           icon={<Car className="h-5 w-5" />}
           warning={formatMissingInfo(missing.vehicle)}
           title={order.vehicle?.plate ?? order.vehiclePlateText ?? 'Vehículo sin asignar'}
+          action={<FluidsQuickButton />}
           lines={[
             order.vehicle
               ? [order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ') || 'Sin marca/modelo'

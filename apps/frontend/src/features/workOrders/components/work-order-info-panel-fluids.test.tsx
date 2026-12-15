@@ -50,7 +50,30 @@ function mount(over: Record<string, unknown>, readOnly = false) {
 
 beforeEach(() => api.getVehicleFluidsRequest.mockReset())
 
-describe('WorkOrderInfoPanel · fluidos (T-0073)', () => {
+describe('WorkOrderInfoPanel · fluidos (T-0073, T-0082)', () => {
+  it('«Vehículo» y «Fluidos y capacidades» van en una sola tarjeta, fluidos debajo y separados', async () => {
+    api.getVehicleFluidsRequest.mockResolvedValue({ enabled: true, profiles: [castrolProfile] })
+    mount({ vehicleId: 'v1', vehicle: { id: 'v1', plate: '5502NCV', vin: null } })
+    const fluids = (await screen.findByRole('button', { name: /Fluidos y capacidades/ })).closest('section')
+    const vehicle = screen.getByRole('button', { name: /^Vehículo/ }).closest('section')
+    const card = screen.getByTestId('vehicle-fluids-card-group')
+    // Una tarjeta (borde y línea divisoria) con las dos secciones sin marco propio, una tras otra.
+    expect(card).toHaveClass('divide-y', 'border')
+    expect(vehicle?.parentElement).toBe(card)
+    expect(fluids?.parentElement).toBe(card)
+    expect(vehicle?.nextElementSibling).toBe(fluids)
+    expect(vehicle).not.toHaveClass('border')
+    expect(fluids).not.toHaveClass('border')
+    expect(screen.getAllByRole('button', { name: /Fluidos y capacidades/ })).toHaveLength(1)
+  })
+
+  it('sin sección de fluidos la tarjeta solo lleva «Vehículo» (sin línea ni hueco)', async () => {
+    api.getVehicleFluidsRequest.mockResolvedValue({ enabled: false, profiles: [] })
+    mount({ vehicleId: 'v1', vehicle: { id: 'v1', plate: '5502NCV', vin: null } })
+    await waitFor(() => expect(api.getVehicleFluidsRequest).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByTestId('vehicle-fluids-card-group').children).toHaveLength(1))
+  })
+
   it('matrícula temporal: monta la sección con la matrícula normalizada, plegada y «Sin consultar»', async () => {
     api.getVehicleFluidsRequest.mockResolvedValue({ enabled: true, profiles: [] })
     mount({ vehiclePlateText: '1234-bcd' })

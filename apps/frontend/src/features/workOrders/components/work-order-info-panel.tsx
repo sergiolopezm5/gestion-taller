@@ -265,64 +265,65 @@ export function WorkOrderInfoPanel({ order }: { order: WorkOrderDetail }) {
           )}
         </CollapsibleSection>
 
-        <CollapsibleSection
-          defaultOpen
-          icon={<Car />}
-          title="Vehículo"
-          warning={formatMissingInfo(missing.vehicle)}
-        >
-          {vehicleLocked || isReadOnly ? (
-            <div className="space-y-2">
-              <div className="rounded-lg border bg-muted/10 px-3 py-2 text-sm font-medium text-foreground">
-                {order.vehicle
-                  ? `${order.vehicle.plate}${
-                      order.vehicle.brand || order.vehicle.model
-                        ? ` · ${[order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ')}`
-                        : ''
-                    }`
-                  : order.vehiclePlateText || order.vehicleBrandText || order.vehicleModelText
-                    ? [
-                        order.vehiclePlateText,
-                        [order.vehicleBrandText, order.vehicleModelText].filter(Boolean).join(' '),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : 'Sin asignar'}
+        {/* Vehículo y fluidos: una sola tarjeta, con una línea entre las dos cabeceras plegables. */}
+        <div className="divide-y rounded-surface border bg-card" data-testid="vehicle-fluids-card-group">
+          <CollapsibleSection
+            bare
+            defaultOpen
+            icon={<Car />}
+            title="Vehículo"
+            warning={formatMissingInfo(missing.vehicle)}
+          >
+            {vehicleLocked || isReadOnly ? (
+              <div className="space-y-2">
+                <div className="rounded-lg border bg-muted/10 px-3 py-2 text-sm font-medium text-foreground">
+                  {order.vehicle
+                    ? `${order.vehicle.plate}${
+                        order.vehicle.brand || order.vehicle.model
+                          ? ` · ${[order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ')}`
+                          : ''
+                      }`
+                    : order.vehiclePlateText || order.vehicleBrandText || order.vehicleModelText
+                      ? [
+                          order.vehiclePlateText,
+                          [order.vehicleBrandText, order.vehicleModelText].filter(Boolean).join(' '),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')
+                      : 'Sin asignar'}
+                </div>
+                {order.vehicle?.vin ? <PanelField label="VIN" value={order.vehicle.vin} /> : null}
               </div>
-              {order.vehicle?.vin ? <PanelField label="VIN" value={order.vehicle.vin} /> : null}
-              <FluidsSection plate={vehiclePlate} />
-            </div>
-          ) : (
-            <div>
-              <VehiclePicker
-                vehicles={visibleVehicles}
-                vehicleId={order.vehicleId}
-                temporaryPlate={temporaryVehiclePlate}
-                temporaryBrand={temporaryVehicleBrand}
-                temporaryModel={temporaryVehicleModel}
-                disabled={isSaving || vehiclesLoading}
-                createDisabled={!order.customerId}
-                onSelectVehicle={requestVehicleSelection}
-                onTemporaryPlateChange={setTemporaryVehiclePlate}
-                onTemporaryBrandChange={setTemporaryVehicleBrand}
-                onTemporaryModelChange={setTemporaryVehicleModel}
-                onTemporaryCommit={(value) => { void saveTemporaryVehicle(value) }}
-                onCreateNew={(search) => {
-                  if (!order.customerId) return
-                  setQuickCreate({ mode: 'vehicle', initialValue: search })
-                }}
-              />
-              {!order.customerId ? (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Selecciona primero un cliente para crear un vehículo nuevo.
-                </p>
-              ) : null}
-              <div className="mt-3 empty:hidden">
-                <FluidsSection plate={vehiclePlate} />
+            ) : (
+              <div>
+                <VehiclePicker
+                  vehicles={visibleVehicles}
+                  vehicleId={order.vehicleId}
+                  temporaryPlate={temporaryVehiclePlate}
+                  temporaryBrand={temporaryVehicleBrand}
+                  temporaryModel={temporaryVehicleModel}
+                  disabled={isSaving || vehiclesLoading}
+                  createDisabled={!order.customerId}
+                  onSelectVehicle={requestVehicleSelection}
+                  onTemporaryPlateChange={setTemporaryVehiclePlate}
+                  onTemporaryBrandChange={setTemporaryVehicleBrand}
+                  onTemporaryModelChange={setTemporaryVehicleModel}
+                  onTemporaryCommit={(value) => { void saveTemporaryVehicle(value) }}
+                  onCreateNew={(search) => {
+                    if (!order.customerId) return
+                    setQuickCreate({ mode: 'vehicle', initialValue: search })
+                  }}
+                />
+                {!order.customerId ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Selecciona primero un cliente para crear un vehículo nuevo.
+                  </p>
+                ) : null}
               </div>
-            </div>
-          )}
-        </CollapsibleSection>
+            )}
+          </CollapsibleSection>
+          <FluidsSection bare plate={vehiclePlate} />
+        </div>
 
         <CollapsibleSection
           defaultOpen

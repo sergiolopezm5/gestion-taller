@@ -1,7 +1,6 @@
 import { useId, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { FluidsProviderButtons } from '@/features/vehicleFluids/components/fluids-provider-buttons'
 import {
   groupComponents,
   splitProducts,
@@ -11,11 +10,9 @@ import {
 import {
   FLUID_SOURCE_LABELS,
   type FluidProduct,
-  type FluidProfileSource,
-  type FluidProviderStatus,
-  type FluidSourceName,
   type SavedFluidProfile,
 } from '@/features/vehicleFluids/model/types'
+import { consultedBySource } from '@/features/vehicleFluids/lib/providers'
 import { formatDateOnly } from '@/shared/lib/format'
 import { CollapsibleSection } from '@/shared/ui/collapsible-section'
 import { StatusBadge } from '@/shared/ui/status-badge'
@@ -116,29 +113,11 @@ function groupSummary(group: FluidGroup) {
   return unique.length > 0 ? unique.join(' · ') : 'Sin dato'
 }
 
-/** Fuente y fecha de cada perfil (una vez por fuente). */
-function consultedBySource(profiles: SavedFluidProfile[]) {
-  const bySource = new Map<FluidProfileSource, string>()
-  for (const profile of profiles) bySource.set(profile.source, profile.fetchedAt)
-  return [...bySource.entries()]
-}
-
-/** Capacidades y productos de los perfiles guardados, agrupados por tipo de fluido. */
-export function FluidsResult({
-  profiles,
-  providers,
-  canConsult,
-  busy,
-  onConsult,
-  onPickIada,
-}: {
-  profiles: SavedFluidProfile[]
-  providers?: FluidProviderStatus[]
-  canConsult: boolean
-  busy: boolean
-  onConsult: (source: FluidSourceName) => void
-  onPickIada: () => void
-}) {
+/**
+ * Capacidades y productos de los perfiles guardados, agrupados por tipo de fluido. Los botones de
+ * proveedor los pone la tarjeta debajo, tras el aviso del flujo si lo hay.
+ */
+export function FluidsResult({ profiles }: { profiles: SavedFluidProfile[] }) {
   const groups = useMemo(() => groupComponents(profiles), [profiles])
   const sources = consultedBySource(profiles)
 
@@ -171,22 +150,11 @@ export function FluidsResult({
           </div>
         ))}
       </div>
-      <div className="min-w-0 space-y-2">
-        <p className="min-w-0 break-words text-xs text-muted-foreground" data-testid="fluids-consulted">
-          {sources
-            .map(([source, fetchedAt]) => `${FLUID_SOURCE_LABELS[source]}: consultado el ${formatDateOnly(fetchedAt)}`)
-            .join(' · ')}
-        </p>
-        {canConsult ? (
-          <FluidsProviderButtons
-            providers={providers}
-            consulted={sources.map(([source]) => source)}
-            busy={busy}
-            onConsult={onConsult}
-            onPickIada={onPickIada}
-          />
-        ) : null}
-      </div>
+      <p className="min-w-0 break-words text-xs text-muted-foreground" data-testid="fluids-consulted">
+        {sources
+          .map(([source, fetchedAt]) => `${FLUID_SOURCE_LABELS[source]}: consultado el ${formatDateOnly(fetchedAt)}`)
+          .join(' · ')}
+      </p>
     </div>
   )
 }

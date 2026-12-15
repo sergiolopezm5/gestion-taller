@@ -23,9 +23,10 @@ describe('fluidsFlowReducer', () => {
       variants,
     })
     expect(r(s, { type: 'IADA_CHOOSE', candidates: [] })).toMatchObject({ step: 'choosing-iada', candidates: [] })
-    expect(r(s, { type: 'UNAVAILABLE', tried: ['CASTROL', 'TOTALENERGIES'] })).toEqual({
+    expect(r(s, { type: 'UNAVAILABLE', tried: ['CASTROL', 'TOTALENERGIES'], reason: 'unavailable' })).toEqual({
       step: 'unavailable',
       tried: ['CASTROL', 'TOTALENERGIES'],
+      reason: 'unavailable',
     })
     expect(r(s, { type: 'IADA_UNAVAILABLE' })).toEqual({ step: 'iada-unavailable' })
     expect(r(s, { type: 'RATE_LIMITED', retryAt: 5 })).toEqual({ step: 'rate-limited', retryAt: 5 })

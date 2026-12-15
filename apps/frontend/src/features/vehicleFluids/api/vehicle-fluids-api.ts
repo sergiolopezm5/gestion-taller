@@ -1,6 +1,7 @@
 import { httpRequest } from '@/shared/api/http-client'
 import type {
   FluidSourceName,
+  IadaCategory,
   IadaListResult,
   IadaSelectResult,
   LookupResult,
@@ -12,7 +13,8 @@ export function getVehicleFluidsRequest(plate: string) {
   return httpRequest<VehicleFluidsList>(`/vehicle-fluids?plate=${encodeURIComponent(plate)}`)
 }
 
-export function lookupFluidsRequest(payload: { plate: string; source?: FluidSourceName }) {
+/** La pantalla siempre elige la fuente (D-450); la cascada sin `source` queda solo en el backend. */
+export function lookupFluidsRequest(payload: { plate: string; source: FluidSourceName }) {
   return httpRequest<LookupResult>('/vehicle-fluids/lookup', { method: 'POST', body: payload })
 }
 
@@ -24,8 +26,8 @@ export function selectFluidsRequest(payload: {
   return httpRequest<SelectResult>('/vehicle-fluids/select', { method: 'POST', body: payload })
 }
 
-export function getIadaMakesRequest() {
-  return httpRequest<IadaListResult>('/vehicle-fluids/iada/makes')
+export function getIadaMakesRequest(category: IadaCategory) {
+  return httpRequest<IadaListResult>(`/vehicle-fluids/iada/makes?category=${category}`)
 }
 
 export function getIadaModelsRequest(makeId: string) {

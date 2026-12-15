@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, TextFormField } from '@/components/ui/form'
@@ -23,10 +23,15 @@ import type { Customer } from '@/features/customers/model/types'
 import type { Vehicle } from '@/features/vehicles/model/types'
 import { FuelLevelSelector } from '@/features/workOrders/components/fuel-level-selector'
 import { SignaturePadField } from '@/features/workOrders/components/signature-pad-field'
+import {
+  CreateWorkOrderQuickCreate,
+  type WorkOrderQuickCreateState,
+} from '@/features/workOrders/components/create-work-order-quick-create'
 import { useFormDraft } from '@/shared/forms/use-form-draft'
 import { focusFirstError } from '@/shared/forms/focus-first-error'
 import { applyServerErrors } from '@/shared/forms/server-errors'
 import { formSubmitHandler } from '@/shared/forms/submit'
+import { useAppAlert } from '@/shared/ui/use-app-alert'
 
 /** Súbela si cambia la forma de `ReceiveVehicleFormValues`: los borradores guardados se descartan. */
 const DRAFT_SCHEMA = 1
@@ -108,10 +113,63 @@ export function ReceiveVehicleDialog({
     [form],
   )
 
-  const filteredVehicles = useMemo(
-    () => (customerId ? vehicles.filter((vehicle) => vehicle.customerId === customerId) : vehicles),
-    [customerId, vehicles],
+  // Altas rápidas de cliente y vehículo, como en «Nueva OT» (T-0077). Lo creado se añade a la lista
+  // al momento; la consulta de clientes y vehículos se refresca después por su cuenta.
+  const { confirm } = useAppAlert()
+  const [quickCreate, setQuickCreate] = useState<WorkOrderQuickCreateState>(null)
+  const [pendingVehicle, setPendingVehicle] = useState<Extract<WorkOrderQuickCreateState, { mode: 'vehicle' }> | null>(
+    null,
   )
+  const [createdCustomers, setCreatedCustomers] = useState<Customer[]>([])
+  const [createdVehicles, setCreatedVehicles] = useState<Vehicle[]>([])
+  const allCustomers = useMemo(
+    () => [...customers, ...createdCustomers.filter((c) => !customers.some((x) => x.id === c.id))],
+    [customers, createdCustomers],
+  )
+  const allVehicles = useMemo(
+    () => [...vehicles, ...createdVehicles.filter((v) => !vehicles.some((x) => x.id === v.id))],
+    [vehicles, createdVehicles],
+  )
+
+  const filteredVehicles = useMemo(
+    () => (customerId ? allVehicles.filter((vehicle) => vehicle.customerId === customerId) : allVehicles),
+    [customerId, allVehicles],
+  )
+
+  /** Alta de cliente: con lo escrito en el picker o, si no, con el contacto de la cita. */
+  const openCreateCustomer = (search: string) => {
+    setQuickCreate({
+      mode: 'customer',
+      initialValue: search || appointment?.customerContactName || '',
+      initialPhone: appointment?.customerContactPhone ?? undefined,
+    })
+  }
+
+  /** Alta de vehículo: con lo escrito o con el vehículo temporal de la cita. Sin cliente, se crea antes. */
+  const openCreateVehicle = async (search: string) => {
+    const temporaryPlate = appointment?.vehicleId ? '' : (appointment?.vehiclePlateText ?? '')
+    const fromAppointment = !search || search.toUpperCase() === temporaryPlate.toUpperCase()
+    const next = {
+      mode: 'vehicle' as const,
+      initialValue: search || temporaryPlate,
+      initialBrand: fromAppointment && !appointment?.vehicleId ? (appointment?.vehicleBrandText ?? undefined) : undefined,
+      initialModel: fromAppointment && !appointment?.vehicleId ? (appointment?.vehicleModelText ?? undefined) : undefined,
+    }
+    if (form.getValues('customerId')) {
+      setQuickCreate(next)
+      return
+    }
+    const shouldCreateCustomer = await confirm({
+      tone: 'warning',
+      title: 'Crear vehículo nuevo',
+      description:
+        'Para crear un vehículo real necesitas un cliente asociado. ¿Quieres crear un cliente rápido ahora?',
+      confirmAction: { label: 'Crear cliente rápido' },
+    })
+    if (!shouldCreateCustomer) return
+    setPendingVehicle(next)
+    openCreateCustomer('')
+  }
 
   const submit = formSubmitHandler(form, async (values) => {
     onServerError?.(undefined)
@@ -129,7 +187,13 @@ export function ReceiveVehicleDialog({
   return (
     <FormModal
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next) {
+          setQuickCreate(null)
+          setPendingVehicle(null)
+        }
+        onOpenChange(next)
+      }}
       title={appointment.workOrderId ? 'Recibir vehículo (continuación)' : 'Recibir vehículo'}
       description={
         appointment.workOrderId
@@ -176,7 +240,7 @@ export function ReceiveVehicleDialog({
                   label="Cliente"
                   placeholder={appointment.customerContactName ?? 'Sin cliente enlazado'}
                   value={field.value || null}
-                  items={customers}
+                  items={allCustomers}
                   getItemId={(customer) => customer.id}
                   getItemLabel={(customer) => customer.name}
                   getItemSearchText={(customer) =>
@@ -192,13 +256,16 @@ export function ReceiveVehicleDialog({
                   )}
                   onSelect={(id) => {
                     field.onChange(id ?? '')
-                    const selectedVehicle = vehicles.find((vehicle) => vehicle.id === form.getValues('vehicleId'))
+                    const selectedVehicle = allVehicles.find((vehicle) => vehicle.id === form.getValues('vehicleId'))
                     if (selectedVehicle && selectedVehicle.customerId !== id) {
                       form.setValue('vehicleId', '', { shouldDirty: true })
                     }
                   }}
                   searchPlaceholder="Buscar cliente..."
                   clearOptionLabel="Sin asignar"
+                  createLabel={(search) => (search ? `Nuevo cliente "${search}"` : 'Nuevo cliente')}
+                  onCreateNew={(search) => openCreateCustomer(search ?? '')}
+                  inlineCreate
                 />
                 <FormMessage />
               </FormItem>
@@ -236,11 +303,14 @@ export function ReceiveVehicleDialog({
                   )}
                   onSelect={(id) => {
                     field.onChange(id ?? '')
-                    const selected = vehicles.find((vehicle) => vehicle.id === id)
+                    const selected = allVehicles.find((vehicle) => vehicle.id === id)
                     if (selected) form.setValue('customerId', selected.customerId, { shouldDirty: true })
                   }}
                   searchPlaceholder="Buscar vehículo..."
                   clearOptionLabel="Sin asignar"
+                  createLabel={(search) => (search ? `Nuevo vehículo "${search}"` : 'Nuevo vehículo')}
+                  onCreateNew={(search) => void openCreateVehicle(search ?? '')}
+                  inlineCreate
                 />
                 <FormMessage />
               </FormItem>
@@ -309,6 +379,39 @@ export function ReceiveVehicleDialog({
             />
           </div>
         </form>
+
+        <CreateWorkOrderQuickCreate
+          quickCreate={quickCreate}
+          customerId={customerId}
+          customers={allCustomers}
+          onClose={() => setQuickCreate(null)}
+          onCancelCustomer={() => {
+            setQuickCreate(null)
+            setPendingVehicle(null)
+          }}
+          onCustomerCreated={(customer) => {
+            setCreatedCustomers((prev) => [customer, ...prev])
+            form.setValue('customerId', customer.id, { shouldDirty: true })
+            form.setValue('vehicleId', '', { shouldDirty: true })
+            // El firmante sugerido (contacto de la cita) pasa a ser el cliente creado; uno escrito a mano se respeta.
+            const signerName = form.getValues('signerName')
+            if (!signerName.trim() || signerName === receiveVehicleDefaults(appointment).signerName) {
+              form.setValue('signerName', customer.name, { shouldDirty: true })
+            }
+            setQuickCreate(null)
+            if (pendingVehicle) {
+              const next = pendingVehicle
+              setPendingVehicle(null)
+              setTimeout(() => setQuickCreate(next), 0)
+            }
+          }}
+          onVehicleCreated={(vehicle) => {
+            setCreatedVehicles((prev) => [vehicle, ...prev])
+            form.setValue('vehicleId', vehicle.id, { shouldDirty: true })
+            form.setValue('customerId', vehicle.customerId, { shouldDirty: true })
+            setQuickCreate(null)
+          }}
+        />
       </Form>
     </FormModal>
   )

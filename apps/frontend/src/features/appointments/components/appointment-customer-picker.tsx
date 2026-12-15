@@ -23,7 +23,7 @@ export function AppointmentCustomerPicker({
   onSelectCustomer: (id: string | null) => void
   onTemporaryNameChange: (value: string) => void
   onTemporaryPhoneChange: (value: string) => void
-  onCreateNew: () => void
+  onCreateNew: (search: string) => void
 }) {
   const [pendingPhone, setPendingPhone] = useState('')
   const [isPendingPhone, setIsPendingPhone] = useState(false)
@@ -116,7 +116,7 @@ export function AppointmentCustomerPicker({
       searchMaxLength={200}
       clearOptionLabel="Cliente temporal"
       createLabel="Nuevo cliente"
-      onCreateNew={onCreateNew}
+      onCreateNew={(search) => onCreateNew(search ?? '')}
       autoFocusSearch
       inlineCreate
       displayValue={!customerId && temporaryName ? temporaryName : undefined}

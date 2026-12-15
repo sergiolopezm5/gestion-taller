@@ -13,6 +13,9 @@ export function AppointmentQuickCreateModals({
   formId,
   customers,
   customerId,
+  customerInitialName,
+  customerInitialPhone,
+  vehicleInitialPlate,
   customerOpen,
   onCustomerOpenChange,
   vehicleOpen,
@@ -25,6 +28,10 @@ export function AppointmentQuickCreateModals({
   formId: string
   customers: Customer[]
   customerId: string
+  /** Lo escrito en el picker (o el contacto temporal) con lo que se abre el alta. */
+  customerInitialName?: string
+  customerInitialPhone?: string
+  vehicleInitialPlate?: string
   customerOpen: boolean
   onCustomerOpenChange: (open: boolean) => void
   vehicleOpen: boolean
@@ -61,6 +68,8 @@ export function AppointmentQuickCreateModals({
         <CreateCustomerForm
           formId={`${formId}-quick-create-customer`}
           hideSubmitButton
+          initialName={customerInitialName}
+          initialPhone={customerInitialPhone}
           onSubmittingChange={setCustomerSubmitting}
           onErrorMessageChange={setCustomerError}
           onSuccess={(createdCustomer) => {
@@ -97,6 +106,7 @@ export function AppointmentQuickCreateModals({
           formId={`${formId}-quick-create-vehicle`}
           hideSubmitButton
           initialCustomerId={customerId || undefined}
+          initialPlate={vehicleInitialPlate}
           lockCustomer={Boolean(customerId)}
           onSubmittingChange={setVehicleSubmitting}
           onErrorMessageChange={setVehicleError}

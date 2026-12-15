@@ -104,6 +104,10 @@ export function EntityPicker<T>({
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [pendingId, setPendingId] = useState<string | null>(null)
+  // Texto con el que se pulsó «crear» en un picker sin `onCloseWithSearch`: vuelve a la búsqueda al
+  // reabrirlo si el alta se cancela. Se guarda con el valor de entonces: si cambia (se creó o se eligió
+  // algo), ya no aplica.
+  const rememberedSearch = useRef<{ text: string; value: string | null } | null>(null)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   // Input «proxy»: en iOS el teclado solo se abre si se enfoca un campo dentro del propio gesto. Se enfoca
   // al pulsar el selector y, al montarse el buscador real, el foco pasa a él sin cerrar el teclado.
@@ -200,6 +204,25 @@ export function EntityPicker<T>({
     else itemNodes[index - 1]?.focus()
   }
 
+  /**
+   * «Crear»: lo escrito no se pierde si el alta se cancela. Con `onCloseWithSearch` queda como valor
+   * temporal (la entidad creada lo reemplaza); sin él, vuelve a la búsqueda al reabrir el picker.
+   */
+  const startCreate = () => {
+    if (!onCreateNew) return
+    const currentSearch = search.trim()
+    searchInputRef.current?.blur()
+    setSearch('')
+    setOpen(false)
+    if (currentSearch && onCloseWithSearch) {
+      rememberedSearch.current = null
+      onCloseWithSearch(currentSearch)
+    } else {
+      rememberedSearch.current = currentSearch ? { text: currentSearch, value } : null
+    }
+    onCreateNew(currentSearch)
+  }
+
   return (
     <div className="space-y-2">
       {autoFocusSearch ? (
@@ -220,7 +243,9 @@ export function EntityPicker<T>({
           setOpen(nextOpen)
           onOpenChange?.(nextOpen)
           if (nextOpen) {
+            const remembered = rememberedSearch.current
             if (initialSearch) setSearch(initialSearch)
+            else if (remembered && remembered.value === value) setSearch(remembered.text)
           } else {
             if (pendingId) {
               onPendingClose?.(pendingId)
@@ -299,6 +324,7 @@ export function EntityPicker<T>({
                       event.preventDefault()
                       event.stopPropagation()
                       setSearch('')
+                      rememberedSearch.current = null
                       onSelect(null)
                       onClear?.()
                     }}
@@ -317,11 +343,7 @@ export function EntityPicker<T>({
                   onClick={(event) => {
                     event.preventDefault()
                     event.stopPropagation()
-                    const currentSearch = search.trim()
-                    searchInputRef.current?.blur()
-                    setSearch('')
-                    setOpen(false)
-                    onCreateNew(currentSearch)
+                    startCreate()
                   }}
                 >
                   <Plus className="h-4 w-4" />
@@ -342,6 +364,7 @@ export function EntityPicker<T>({
                 )}
                 onClick={(event) => {
                   announceChange(event.currentTarget)
+                  rememberedSearch.current = null
                   onSelect(null)
                   onClear?.()
                   setOpen(false)
@@ -379,6 +402,7 @@ export function EntityPicker<T>({
                           setOpen(false)
                           return
                         }
+                        rememberedSearch.current = null
                         onSelect(itemId)
                         if (onSelectMaybePending?.(itemId)) {
                           setPendingId(itemId)
@@ -415,13 +439,7 @@ export function EntityPicker<T>({
                   variant="ghost"
                   className="h-9 w-full justify-start text-primary"
                   disabled={createDisabled}
-                  onClick={() => {
-                    const currentSearch = search.trim()
-                    searchInputRef.current?.blur()
-                    setSearch('')
-                    setOpen(false)
-                    onCreateNew(currentSearch)
-                  }}
+                  onClick={startCreate}
                 >
                   <Plus className="mr-2 h-4 w-4" />
                   {resolvedCreateLabel ?? 'Crear nuevo'}

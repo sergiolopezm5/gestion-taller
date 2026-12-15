@@ -10,6 +10,7 @@ type QuickCreateEntityDialogProps =
       mode: 'customer'
       open: boolean
       initialValue: string
+      initialPhone?: string
       onOpenChange: (open: boolean) => void
       onCustomerCreated: (customer: Customer) => void
     }
@@ -17,6 +18,8 @@ type QuickCreateEntityDialogProps =
       mode: 'vehicle'
       open: boolean
       initialValue: string
+      initialBrand?: string
+      initialModel?: string
       customerId: string
       customers: Customer[]
       onOpenChange: (open: boolean) => void
@@ -44,6 +47,7 @@ export function WorkOrderQuickCreateEntityDialog(props: QuickCreateEntityDialogP
           formId={formId}
           hideSubmitButton
           initialName={props.initialValue}
+          initialPhone={props.initialPhone}
           onSubmittingChange={setIsSubmitting}
           onErrorMessageChange={setErrorMessage}
           onSuccess={(customer) => {
@@ -73,6 +77,8 @@ export function WorkOrderQuickCreateEntityDialog(props: QuickCreateEntityDialogP
         hideSubmitButton
         initialCustomerId={props.customerId}
         initialPlate={props.initialValue}
+        initialBrand={props.initialBrand}
+        initialModel={props.initialModel}
         lockCustomer
         onSubmittingChange={setIsSubmitting}
         onErrorMessageChange={setErrorMessage}

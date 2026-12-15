@@ -28,13 +28,17 @@ export const customerFormSchema = z.object({
 
 export type CustomerFormValues = z.infer<typeof customerFormSchema>
 
-export function customerFormDefaults(initialData?: Customer, initialName?: string): CustomerFormValues {
+export function customerFormDefaults(
+  initialData?: Customer,
+  initialName?: string,
+  initialPhone?: string,
+): CustomerFormValues {
   return {
     customerType: initialData?.customerType ?? 'INDIVIDUAL',
     name: initialData?.name ?? initialName ?? '',
     companyName: initialData?.companyName ?? '',
     nif: initialData?.nif ?? '',
-    phone: initialData?.phone ?? '',
+    phone: initialData?.phone ?? initialPhone ?? '',
     phone2: initialData?.phone2 ?? '',
     email: initialData?.email ?? '',
     address: initialData?.address ?? '',

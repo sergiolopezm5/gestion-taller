@@ -32,6 +32,7 @@ export function CreateCustomerForm({
   hideSubmitButton = false,
   initialData,
   initialName,
+  initialPhone,
   onSuccess,
   onSubmittingChange,
   onErrorMessageChange,
@@ -40,6 +41,8 @@ export function CreateCustomerForm({
   hideSubmitButton?: boolean
   initialData?: Customer
   initialName?: string
+  /** Teléfono sugerido en un alta rápida (p. ej. el de contacto de la cita). */
+  initialPhone?: string
   onSuccess?: (customer?: Customer) => void
   onSubmittingChange?: (isSubmitting: boolean) => void
   /** Error del servidor que no cae en ningún campo (banner del modal); `undefined` lo limpia. */
@@ -51,7 +54,7 @@ export function CreateCustomerForm({
 
   const form = useForm<CustomerFormValues>({
     resolver: zodResolver(customerFormSchema),
-    defaultValues: customerFormDefaults(initialData, initialName),
+    defaultValues: customerFormDefaults(initialData, initialName, initialPhone),
     mode: 'onTouched',
     shouldFocusError: false,
   })
@@ -61,6 +64,10 @@ export function CreateCustomerForm({
     // Quick-create can receive a new suggested name while the modal stays mounted.
     if (!isEditMode) form.setValue('name', initialName ?? '')
   }, [form, initialName, isEditMode])
+
+  useEffect(() => {
+    if (!isEditMode && initialPhone !== undefined) form.setValue('phone', initialPhone)
+  }, [form, initialPhone, isEditMode])
 
   const createMutation = useMutation({
     mutationFn: createCustomerRequest,

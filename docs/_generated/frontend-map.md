@@ -103,12 +103,12 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **timeEntries** (24 ficheros, 3282 líneas) · pages: time-tracking-page · api: 8 fns → /time-entries · components: 15
 - **tv** (16 ficheros, 2385 líneas) · pages: tv-page · api: 7 fns → /display-screens /display · components: 5
 - **users** (8 ficheros, 1119 líneas) · pages: — · api: 5 fns → /users · components: 4
-- **vehicleFluids** (20 ficheros, 1982 líneas) · pages: — · api: 7 fns → /vehicle-fluids · components: 8
+- **vehicleFluids** (26 ficheros, 2692 líneas) · pages: — · api: 7 fns → /vehicle-fluids · components: 13
 - **vehicles** (12 ficheros, 1752 líneas) · pages: vehicle-detail-page, vehicles-page · api: 6 fns → /vehicles · components: 5
 - **workOrderInspections** (15 ficheros, 1620 líneas) · pages: — · api: 11 fns → /work-orders · components: 12
 - **workOrderParts** (8 ficheros, 1031 líneas) · pages: — · api: 5 fns → /work-orders · components: 4
 - **workOrderServices** (46 ficheros, 7540 líneas) · pages: — · api: 17 fns → /work-orders · components: 31
-- **workOrders** (67 ficheros, 8990 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 39
+- **workOrders** (67 ficheros, 9104 líneas) · pages: work-order-detail-page · api: 13 fns → /work-orders · components: 39
 - **workflow** (46 ficheros, 6644 líneas) · pages: workflow-page · api: 19 fns → /shop-day /work-slots /appointments /work-orders /users · components: 25
 
 ## UI compartida

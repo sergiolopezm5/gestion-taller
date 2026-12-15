@@ -1,29 +1,81 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { groupComponents, type FluidEntry } from '@/features/vehicleFluids/lib/group-components'
+import { FluidsProviderButtons } from '@/features/vehicleFluids/components/fluids-provider-buttons'
+import {
+  groupComponents,
+  splitProducts,
+  type FluidEntry,
+  type FluidGroup,
+} from '@/features/vehicleFluids/lib/group-components'
 import {
   FLUID_SOURCE_LABELS,
+  type FluidProduct,
   type FluidProfileSource,
+  type FluidProviderStatus,
+  type FluidSourceName,
   type SavedFluidProfile,
 } from '@/features/vehicleFluids/model/types'
 import { formatDateOnly } from '@/shared/lib/format'
+import { CollapsibleSection } from '@/shared/ui/collapsible-section'
 import { StatusBadge } from '@/shared/ui/status-badge'
 
-const FILTER_MIN_ENTRIES = 5
+const RECOMMENDED_NOTE = /^recomendado$/i
 
-function entryText(entry: FluidEntry) {
-  const { component } = entry
-  return [
-    component.label,
-    component.capacityText,
-    component.interval,
-    ...component.notes,
-    ...component.products.flatMap((product) => [product.name, product.note]),
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase()
+function ProductName({ product }: { product: FluidProduct }) {
+  // La nota «Recomendado» de los perfiles antiguos ya la dice la insignia.
+  const note = product.note && !RECOMMENDED_NOTE.test(product.note.trim()) ? product.note : null
+  return (
+    <>
+      {product.name}
+      {note ? <span className="text-muted-foreground"> · {note}</span> : null}
+    </>
+  )
+}
+
+/** Producto recomendado arriba y el resto en «Alternativas (N)», plegada por defecto (D-449). */
+function ProductList({ products }: { products: FluidProduct[] }) {
+  const [open, setOpen] = useState(false)
+  const listId = useId()
+  const { recommended, alternatives } = splitProducts(products)
+  if (!recommended) return null
+
+  return (
+    <div className="min-w-0 space-y-1" data-testid="fluid-products">
+      <p className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-foreground" data-testid="fluid-recommended">
+        <span className="min-w-0 break-words">
+          <ProductName product={recommended} />
+        </span>
+        <StatusBadge tone="success">Recomendado</StatusBadge>
+      </p>
+      {alternatives.length > 0 ? (
+        <div className="min-w-0">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={open}
+            aria-controls={listId}
+            onClick={() => setOpen((current) => !current)}
+            className="-ml-2 h-auto min-h-9 gap-1 px-2 text-muted-foreground"
+            data-testid="fluid-alternatives-toggle"
+          >
+            Alternativas ({alternatives.length})
+            {open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+          </Button>
+          <ul id={listId} hidden={!open} className="space-y-0.5 pl-2 text-sm text-foreground" data-testid="fluid-alternatives">
+            {open
+              ? alternatives.map((product, index) => (
+                  <li key={`${product.name}-${index}`} className="break-words">
+                    <ProductName product={product} />
+                  </li>
+                ))
+              : null}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 function EntryRow({ title, entry, showSource }: { title: string; entry: FluidEntry; showSource: boolean }) {
@@ -37,16 +89,7 @@ function EntryRow({ title, entry, showSource }: { title: string; entry: FluidEnt
           {showSource ? <StatusBadge>{FLUID_SOURCE_LABELS[entry.source]}</StatusBadge> : null}
         </div>
       </div>
-      {component.products.length > 0 ? (
-        <ul className="space-y-0.5 text-sm text-foreground">
-          {component.products.map((product, index) => (
-            <li key={`${product.name}-${index}`} className="break-words">
-              {product.name}
-              {product.note ? <span className="text-muted-foreground"> · {product.note}</span> : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <ProductList products={component.products} />
       {component.interval ? (
         <p className="break-words text-xs text-muted-foreground">Cambio: {component.interval}</p>
       ) : null}
@@ -63,6 +106,16 @@ function EntryRow({ title, entry, showSource }: { title: string; entry: FluidEnt
   )
 }
 
+/** Lo que se ve con el tipo plegado: sus capacidades (o, en «Otros», qué fluidos lleva). */
+function groupSummary(group: FluidGroup) {
+  const texts =
+    group.key === 'OTHERS'
+      ? group.entries.map((entry) => entry.component.label)
+      : group.entries.map((entry) => entry.component.capacityText)
+  const unique = [...new Set(texts.map((text) => text.trim()).filter(Boolean))]
+  return unique.length > 0 ? unique.join(' · ') : 'Sin dato'
+}
+
 /** Fuente y fecha de cada perfil (una vez por fuente). */
 function consultedBySource(profiles: SavedFluidProfile[]) {
   const bySource = new Map<FluidProfileSource, string>()
@@ -73,81 +126,65 @@ function consultedBySource(profiles: SavedFluidProfile[]) {
 /** Capacidades y productos de los perfiles guardados, agrupados por tipo de fluido. */
 export function FluidsResult({
   profiles,
+  providers,
   canConsult,
   busy,
-  onRefresh,
+  onConsult,
   onPickIada,
 }: {
   profiles: SavedFluidProfile[]
+  providers?: FluidProviderStatus[]
   canConsult: boolean
   busy: boolean
-  onRefresh: () => void
+  onConsult: (source: FluidSourceName) => void
   onPickIada: () => void
 }) {
-  const [filter, setFilter] = useState('')
   const groups = useMemo(() => groupComponents(profiles), [profiles])
-  const total = groups.reduce((sum, group) => sum + group.entries.length, 0)
-  const term = filter.trim().toLowerCase()
-  const visible = groups
-    .map((group) => ({
-      ...group,
-      entries: term ? group.entries.filter((entry) => entryText(entry).includes(term)) : group.entries,
-    }))
-    .filter((group) => group.entries.length > 0)
   const sources = consultedBySource(profiles)
-  const hasIada = profiles.some((profile) => profile.source === 'IADA')
 
   return (
     <div className="min-w-0 space-y-3" data-testid="fluids-result">
       <p className="break-words text-xs text-muted-foreground" data-testid="fluids-vehicle-label">
         {profiles.map((profile) => profile.vehicleLabel).join(' · ')}
       </p>
-      {total >= FILTER_MIN_ENTRIES ? (
-        <Input
-          type="search"
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder="Filtrar fluidos…"
-          aria-label="Filtrar fluidos"
-        />
-      ) : null}
-      {visible.length === 0 ? (
-        <p className="text-sm text-muted-foreground" data-testid="fluids-no-match">
-          Ningún fluido coincide con el filtro.
-        </p>
-      ) : (
-        <div className="divide-y rounded-control border bg-background px-3">
-          {visible.map((group) => (
-            <section key={group.key} aria-label={group.label} data-testid={`fluid-group-${group.key}`}>
-              <ul className="divide-y">
+      <div className="min-w-0 space-y-2">
+        {groups.map((group) => (
+          <div key={group.key} data-testid={`fluid-group-${group.key}`}>
+            <CollapsibleSection
+              title={group.label}
+              description={groupSummary(group)}
+              defaultOpen={group.key === 'ENGINE_OIL'}
+              className="rounded-control bg-background"
+              contentClassName="space-y-0 pb-1 pt-0"
+            >
+              <ul className="divide-y" aria-label={group.label}>
                 {group.entries.map((entry, index) => (
                   <EntryRow
                     key={`${entry.source}-${index}`}
-                    title={group.key === 'OTHERS' ? entry.component.label : group.label}
+                    title={group.key === 'OTHERS' ? entry.component.label : 'Capacidad'}
                     entry={entry}
                     showSource={sources.length > 1}
                   />
                 ))}
               </ul>
-            </section>
-          ))}
-        </div>
-      )}
-      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            </CollapsibleSection>
+          </div>
+        ))}
+      </div>
+      <div className="min-w-0 space-y-2">
         <p className="min-w-0 break-words text-xs text-muted-foreground" data-testid="fluids-consulted">
           {sources
             .map(([source, fetchedAt]) => `${FLUID_SOURCE_LABELS[source]}: consultado el ${formatDateOnly(fetchedAt)}`)
             .join(' · ')}
         </p>
         {canConsult ? (
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onRefresh} data-testid="fluids-refresh">
-              Actualizar
-            </Button>
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onPickIada} data-testid="fluids-pick-iada">
-              {hasIada ? 'Cambiar en IADA' : 'Elegir en IADA'}
-            </Button>
-          </div>
+          <FluidsProviderButtons
+            providers={providers}
+            consulted={sources.map(([source]) => source)}
+            busy={busy}
+            onConsult={onConsult}
+            onPickIada={onPickIada}
+          />
         ) : null}
       </div>
     </div>

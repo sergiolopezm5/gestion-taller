@@ -143,13 +143,13 @@ describe('VehicleFluidsCard · estados', () => {
     expect(screen.queryByRole('button', { name: 'Consultar fluidos' })).toBeNull()
   })
 
-  it('429 con perfil guardado: desaparecen «Actualizar» y «Elegir en IADA»', async () => {
+  it('429 con perfil guardado: desaparecen los botones de proveedor', async () => {
     api.lookupFluidsRequest.mockRejectedValue(new ApiError('Too many', 429, { retryAfterSeconds: 90 }))
     const { user } = setup(list([castrolProfile]))
-    await user.click(await screen.findByTestId('fluids-refresh'))
+    await user.click(await screen.findByTestId('fluids-provider-CASTROL'))
     expect(await screen.findByText(/Inténtalo en 2 min/)).toBeInTheDocument()
-    expect(screen.queryByTestId('fluids-refresh')).toBeNull()
-    expect(screen.queryByTestId('fluids-pick-iada')).toBeNull()
+    expect(screen.queryByTestId('fluids-provider-CASTROL')).toBeNull()
+    expect(screen.queryByTestId('fluids-provider-IADA')).toBeNull()
   })
 
   it('400 caducado: repite el lookup una sola vez y, si vuelve a fallar, avisa', async () => {
@@ -333,10 +333,10 @@ describe('VehicleFluidsCard · flujos', () => {
     expect(api.selectFluidsRequest).not.toHaveBeenCalled()
   })
 
-  it('«Elegir en IADA» abre la cascada vacía; IADA caída en la lista avisa y bloquea', async () => {
+  it('el logo de IADA abre la cascada vacía; IADA caída en la lista avisa y bloquea', async () => {
     api.getIadaMakesRequest.mockResolvedValue({ status: 'UNAVAILABLE' })
     const { user } = setup(list([castrolProfile]))
-    await user.click(await screen.findByTestId('fluids-pick-iada'))
+    await user.click(await screen.findByTestId('fluids-provider-IADA'))
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByTestId('fluids-iada-list-unavailable')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Ver capacidades' })).toBeDisabled()
@@ -380,11 +380,11 @@ describe('VehicleFluidsCard · flujos', () => {
 })
 
 describe('VehicleFluidsCard · permisos y función apagada', () => {
-  it('enabled:false con perfil guardado: se ve el perfil sin «Actualizar» ni «Elegir en IADA»', async () => {
+  it('enabled:false con perfil guardado: se ve el perfil sin botones de proveedor', async () => {
     setup(list([castrolProfile], false))
     expect(await screen.findByTestId('fluids-result')).toBeInTheDocument()
-    expect(screen.queryByTestId('fluids-refresh')).toBeNull()
-    expect(screen.queryByTestId('fluids-pick-iada')).toBeNull()
+    expect(screen.queryByTestId('fluids-provider-CASTROL')).toBeNull()
+    expect(screen.queryByTestId('fluids-provider-IADA')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Consultar fluidos' })).toBeNull()
   })
 
@@ -392,8 +392,8 @@ describe('VehicleFluidsCard · permisos y función apagada', () => {
     auth.role = 'ADMINISTRATION'
     setup(list([castrolProfile], true))
     expect(await screen.findByTestId('fluids-result')).toBeInTheDocument()
-    expect(screen.queryByTestId('fluids-refresh')).toBeNull()
-    expect(screen.queryByTestId('fluids-pick-iada')).toBeNull()
+    expect(screen.queryByTestId('fluids-provider-CASTROL')).toBeNull()
+    expect(screen.queryByTestId('fluids-provider-IADA')).toBeNull()
   })
 
   it('ADMINISTRATION con enabled:true y sin perfil: no hay tarjeta', async () => {
@@ -406,20 +406,68 @@ describe('VehicleFluidsCard · permisos y función apagada', () => {
   it.each(['SUPERADMIN', 'ADMIN', 'RECEPTIONIST', 'MECHANIC'])('%s con enabled:true ve los botones', async (role) => {
     auth.role = role
     setup(list([castrolProfile], true))
-    expect(await screen.findByTestId('fluids-refresh')).toBeEnabled()
-    expect(screen.getByTestId('fluids-pick-iada')).toHaveTextContent('Elegir en IADA')
+    expect(await screen.findByRole('button', { name: 'Actualizar con Castrol' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Consultar en TotalEnergies' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Elegir en IADA' })).toBeEnabled()
   })
 
-  it('con perfil de IADA el botón dice «Cambiar en IADA»', async () => {
+  it('con perfil de IADA su botón dice «Cambiar en IADA»', async () => {
     setup(list([castrolProfile, iadaProfile], true))
-    expect(await screen.findByTestId('fluids-pick-iada')).toHaveTextContent('Cambiar en IADA')
+    expect(await screen.findByRole('button', { name: 'Cambiar en IADA' })).toBeInTheDocument()
   })
 
-  it('«Actualizar» repite el lookup (acción del usuario)', async () => {
-    api.lookupFluidsRequest.mockResolvedValue({ status: 'UNAVAILABLE', tried: ['CASTROL'] })
-    const { user } = setup(list([castrolProfile]))
-    await user.click(await screen.findByTestId('fluids-refresh'))
-    await waitFor(() => expect(api.lookupFluidsRequest).toHaveBeenCalledWith({ plate: PLATE, source: undefined }))
+  it('los botones llevan el logo de cada proveedor (imagen decorativa, nombre en el botón)', async () => {
+    setup(list([castrolProfile], true))
+    const group = await screen.findByRole('group', { name: 'Consultar en otro proveedor' })
+    const images = group.querySelectorAll('img')
+    expect(images).toHaveLength(3)
+    images.forEach((img) => expect(img).toHaveAttribute('alt', ''))
+  })
+
+  it('consultado en Castrol: el logo de TotalEnergies consulta esa fuente, y viceversa', async () => {
+    api.lookupFluidsRequest.mockResolvedValue({ status: 'UNAVAILABLE', tried: ['TOTALENERGIES'] })
+    const { user, unmount } = setup(list([castrolProfile]))
+    await user.click(await screen.findByRole('button', { name: 'Consultar en TotalEnergies' }))
+    await waitFor(() =>
+      expect(api.lookupFluidsRequest).toHaveBeenCalledWith({ plate: PLATE, source: 'TOTALENERGIES' }),
+    )
+    unmount()
+
+    api.lookupFluidsRequest.mockClear()
+    const total = profile('TOTALENERGIES', [oil])
+    const second = setup(list([total]))
+    await second.user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
+    await waitFor(() => expect(api.lookupFluidsRequest).toHaveBeenCalledWith({ plate: PLATE, source: 'CASTROL' }))
+    expect(screen.getByRole('button', { name: 'Actualizar con TotalEnergies' })).toBeInTheDocument()
+  })
+
+  it('ningún proveedor configurado: aviso en lugar de botones', async () => {
+    setup({
+      enabled: true,
+      profiles: [castrolProfile],
+      providers: [
+        { source: 'CASTROL', configured: false },
+        { source: 'TOTALENERGIES', configured: false },
+        { source: 'IADA', configured: false },
+      ],
+    })
+    expect(await screen.findByTestId('fluids-no-providers')).toHaveTextContent('No hay proveedores de fluidos configurados')
+    expect(screen.queryByTestId(/^fluids-provider-/)).toBeNull()
+  })
+
+  it('solo salen los proveedores configurados que da el backend', async () => {
+    setup({
+      enabled: true,
+      profiles: [castrolProfile],
+      providers: [
+        { source: 'CASTROL', configured: true },
+        { source: 'TOTALENERGIES', configured: false },
+        { source: 'IADA', configured: true },
+      ],
+    })
+    expect(await screen.findByTestId('fluids-provider-CASTROL')).toBeInTheDocument()
+    expect(screen.getByTestId('fluids-provider-IADA')).toBeInTheDocument()
+    expect(screen.queryByTestId('fluids-provider-TOTALENERGIES')).toBeNull()
   })
 })
 
@@ -441,10 +489,41 @@ describe('VehicleFluidsCard · resultado', () => {
       'POWER_STEERING',
       'OTHERS',
     ])
-    // En «Otros» cada fila se titula con su etiqueta.
+    // En «Otros» la cabecera plegada dice qué lleva y, al abrir, cada fila se titula con su etiqueta.
     const others = screen.getByTestId('fluid-group-OTHERS')
-    expect(within(others).getByText('Grasa de rótulas')).toBeInTheDocument()
-    expect(within(others).getByText('Aire acondicionado')).toBeInTheDocument()
+    const othersHeader = within(others).getByRole('button', { name: /Otros/ })
+    expect(othersHeader).toHaveTextContent('Grasa de rótulas · Aire acondicionado')
+    await userEvent.setup().click(othersHeader)
+    const rows = within(others).getAllByTestId(/^fluid-entry-/)
+    expect(rows.map((row) => within(row).getAllByText(/Grasa de rótulas|Aire acondicionado/)[0].textContent)).toEqual([
+      'Grasa de rótulas',
+      'Aire acondicionado',
+    ])
+  })
+
+  it('sin buscador: no hay campo de búsqueda aunque haya muchos fluidos', async () => {
+    setup(list([profile('CASTROL', [oil, coolant, manual, auto, brake, steering, grease])]))
+    await screen.findByTestId('fluids-result')
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(screen.queryByLabelText('Filtrar fluidos')).toBeNull()
+  })
+
+  it('cada tipo es plegable: solo «Aceite de motor» abierto y la capacidad se ve plegada', async () => {
+    setup(list([profile('CASTROL', [coolant, oil, manual])]))
+    await screen.findByTestId('fluids-result')
+    const header = (key: string, name: RegExp) =>
+      within(screen.getByTestId(`fluid-group-${key}`)).getByRole('button', { name })
+    expect(header('ENGINE_OIL', /Aceite de motor/)).toHaveAttribute('aria-expanded', 'true')
+    expect(header('COOLANT', /Refrigerante/)).toHaveAttribute('aria-expanded', 'false')
+    expect(header('MANUAL_GEARBOX', /Caja manual/)).toHaveAttribute('aria-expanded', 'false')
+    expect(header('COOLANT', /Refrigerante/)).toHaveTextContent('6,0 L')
+    expect(header('MANUAL_GEARBOX', /Caja manual/)).toHaveTextContent('1,9 L')
+    expect(screen.queryByTestId('fluid-entry-COOLANT')).toBeNull()
+
+    const user = userEvent.setup()
+    await user.click(header('COOLANT', /Refrigerante/))
+    expect(header('COOLANT', /Refrigerante/)).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('fluid-entry-COOLANT')).toBeInTheDocument()
   })
 
   it('Castrol e IADA con el mismo kind: salen las dos filas con su insignia', async () => {
@@ -458,16 +537,64 @@ describe('VehicleFluidsCard · resultado', () => {
     expect(within(rows[1]).getByText('4,5 L')).toBeInTheDocument()
   })
 
-  it('con una sola fuente no hay insignia; pinta capacidad, productos con nota, intervalo y notas', async () => {
+  it('con una sola fuente no hay insignia; pinta capacidad, recomendado, intervalo y notas', async () => {
     setup(list([castrolProfile]))
     const row = await screen.findByTestId('fluid-entry-ENGINE_OIL')
     expect(within(row).queryByText('Castrol')).toBeNull()
     expect(within(row).getByText('4,3 L')).toBeInTheDocument()
-    expect(within(row).getByText(/Castrol EDGE 5W-30 LL/)).toBeInTheDocument()
-    expect(within(row).getByText(/Recomendado/)).toBeInTheDocument()
-    expect(within(row).getByText('Castrol MAGNATEC 5W-30')).toBeInTheDocument()
+    const recommended = within(row).getByTestId('fluid-recommended')
+    expect(recommended).toHaveTextContent('Castrol EDGE 5W-30 LL')
+    // La nota «Recomendado» de los perfiles antiguos no se repite junto a la insignia.
+    expect(within(recommended).getAllByText(/Recomendado/)).toHaveLength(1)
     expect(within(row).getByText('Cambio: 15.000 km o 1 año')).toBeInTheDocument()
     expect(within(row).getByText('Con filtro incluido')).toBeInTheDocument()
+  })
+
+  it('alternativas: plegadas y contadas; al abrir, la lista completa', async () => {
+    const withAlternatives = component({
+      kind: 'ENGINE_OIL',
+      capacityText: '4,3 L',
+      products: [
+        { name: 'EDGE 5W-30', role: 'RECOMMENDED' },
+        { name: 'MAGNATEC 5W-30', role: 'ALTERNATIVE' },
+        { name: 'GTX 5W-30', role: 'ALTERNATIVE' },
+      ],
+    })
+    const { user } = setup(list([profile('CASTROL', [withAlternatives])]))
+    const row = await screen.findByTestId('fluid-entry-ENGINE_OIL')
+    expect(within(row).getByTestId('fluid-recommended')).toHaveTextContent('EDGE 5W-30')
+    const toggle = within(row).getByRole('button', { name: /Alternativas \(2\)/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(row).queryByText('MAGNATEC 5W-30')).toBeNull()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const items = within(within(row).getByTestId('fluid-alternatives')).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual(['MAGNATEC 5W-30', 'GTX 5W-30'])
+  })
+
+  it('el recomendado sale del rol aunque no sea el primero; sin rol, el primero', async () => {
+    const byRole = component({
+      kind: 'ENGINE_OIL',
+      products: [
+        { name: 'Alternativa A', role: 'ALTERNATIVE' },
+        { name: 'El bueno', role: 'RECOMMENDED' },
+      ],
+    })
+    const { unmount } = setup(list([profile('CASTROL', [byRole])]))
+    expect(await screen.findByTestId('fluid-recommended')).toHaveTextContent('El bueno')
+    expect(screen.getByRole('button', { name: /Alternativas \(1\)/ })).toBeInTheDocument()
+    unmount()
+
+    setup(list([iadaProfile]))
+    expect(await screen.findByTestId('fluid-recommended')).toHaveTextContent('IADA 5W-30')
+    expect(screen.queryByTestId('fluid-alternatives-toggle')).toBeNull()
+  })
+
+  it('un tipo sin productos no pinta lista', async () => {
+    setup(list([profile('CASTROL', [component({ kind: 'ENGINE_OIL', capacityText: '4 L' })])]))
+    const row = await screen.findByTestId('fluid-entry-ENGINE_OIL')
+    expect(within(row).queryByTestId('fluid-products')).toBeNull()
+    expect(within(row).queryByText('Recomendado')).toBeNull()
   })
 
   it('«consultado el …» por fuente y etiqueta del vehículo', async () => {
@@ -481,23 +608,6 @@ describe('VehicleFluidsCard · resultado', () => {
   it('componente sin capacidad: «Sin dato»', async () => {
     setup(list([profile('CASTROL', [component({ kind: 'COOLANT', capacityText: '' })])]))
     expect(await screen.findByText('Sin dato')).toBeInTheDocument()
-  })
-
-  it('el filtro solo sale con 5 o más filas y filtra por texto, con aviso si no hay coincidencias', async () => {
-    const { unmount } = setup(list([profile('CASTROL', [oil, coolant])]))
-    await screen.findByTestId('fluids-result')
-    expect(screen.queryByLabelText('Filtrar fluidos')).toBeNull()
-    unmount()
-
-    api.getVehicleFluidsRequest.mockResolvedValue(list([profile('CASTROL', [oil, coolant, manual, brake, steering])]))
-    const user2 = userEvent.setup()
-    renderApp(<VehicleFluidsCard plate={PLATE} />)
-    const filter = await screen.findByLabelText('Filtrar fluidos')
-    await user2.type(filter, 'magnatec')
-    expect(screen.getAllByTestId(/^fluid-entry-/)).toHaveLength(1)
-    await user2.clear(filter)
-    await user2.type(filter, 'zzzz')
-    expect(await screen.findByTestId('fluids-no-match')).toBeInTheDocument()
   })
 
   it('texto malicioso de terceros se pinta como texto: no hay img ni script en el DOM', async () => {
@@ -519,7 +629,10 @@ describe('VehicleFluidsCard · resultado', () => {
     )
     const { container } = setup(list([bad]))
     await screen.findByTestId('fluids-result')
-    expect(container.querySelector('img')).toBeNull()
+    // Las únicas imágenes son los logos de los botones de proveedor; nada del texto de terceros.
+    const logos = screen.getByRole('group', { name: 'Consultar en otro proveedor' })
+    container.querySelectorAll('img').forEach((img) => expect(logos.contains(img)).toBe(true))
+    expect(container.querySelector('img[src="x"], [onerror]')).toBeNull()
     expect(container.querySelector('script')).toBeNull()
     expect(screen.getAllByText(evil, { exact: false }).length).toBeGreaterThan(0)
     expect(screen.getByText('<script>alert(2)</script>')).toBeInTheDocument()

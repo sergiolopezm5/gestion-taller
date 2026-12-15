@@ -14,7 +14,19 @@ export type FluidKind =
   | 'GREASE'
   | 'OTHER'
 
-export type FluidProduct = { name: string; note?: string }
+/** El primer producto de cada componente es el recomendado; el resto, alternativas (D-453). */
+export type FluidProductRole = 'RECOMMENDED' | 'ALTERNATIVE'
+
+export type FluidProduct = {
+  name: string
+  note?: string
+  /** Id del producto en su fuente (Castrol `id`, TotalEnergies `uid`, slug de IADA). */
+  productId?: string
+  /** Opcional en el front: los perfiles anteriores a T-0081 no lo traen hasta normalizarse. */
+  role?: FluidProductRole
+  /** URL https de la imagen que da la fuente. */
+  imageUrl?: string
+}
 
 export type FluidComponent = {
   kind: FluidKind
@@ -47,7 +59,14 @@ export type SavedFluidProfile = {
   components: FluidComponent[]
 }
 
-export type VehicleFluidsList = { enabled: boolean; profiles: SavedFluidProfile[] }
+/** Fuentes que el front puede ofrecer; `configured` = tiene sus variables `FLUIDS_*` (T-0081). */
+export type FluidProviderStatus = { source: FluidProfileSource; configured: boolean }
+
+export type VehicleFluidsList = {
+  enabled: boolean
+  profiles: SavedFluidProfile[]
+  providers?: FluidProviderStatus[]
+}
 
 export type IadaOption = {
   id: string

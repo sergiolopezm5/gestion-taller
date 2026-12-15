@@ -7,7 +7,8 @@ import { cn } from '@/lib/utils'
 /**
  * Tarjeta plegable: cabecera-botón (icono, título, aviso o descripción y
  * flecha) y contenido que solo se monta abierto. Con `warning`, el icono se
- * pinta en amarillo y el aviso se ve en la cabecera aunque esté plegada.
+ * pinta en amarillo y el aviso se ve en la cabecera aunque esté plegada. Con `bare`, sin marco
+ * (varias secciones en una tarjeta, separadas por una línea).
  */
 export function CollapsibleSection({
   icon,
@@ -20,6 +21,7 @@ export function CollapsibleSection({
   onOpenChange,
   className,
   contentClassName,
+  bare = false,
   children,
 }: {
   icon?: ReactNode
@@ -34,6 +36,8 @@ export function CollapsibleSection({
   onOpenChange?: (open: boolean) => void
   className?: string
   contentClassName?: string
+  /** Sin borde ni fondo propios: para apilar varias secciones dentro de una misma tarjeta. */
+  bare?: boolean
   children: ReactNode
 }) {
   const contentId = useId()
@@ -50,7 +54,7 @@ export function CollapsibleSection({
   const subtitle = hasWarning ? warning : description
 
   return (
-    <section className={cn('rounded-surface border bg-card', className)}>
+    <section className={cn(!bare && 'rounded-surface border bg-card', className)}>
       <div className="flex items-center gap-1 pr-1">
         <Button
           type="button"

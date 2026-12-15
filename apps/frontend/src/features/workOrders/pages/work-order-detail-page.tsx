@@ -25,6 +25,8 @@ import { useAuth } from "@/features/auth/model/auth-store";
 import { canCreatePurchaseRequest } from "@/features/auth/lib/permissions";
 import { WorkOrderDetailHeader } from "@/features/workOrders/components/work-order-detail-header";
 import { WorkOrderAssignmentProvider } from "@/features/workOrders/components/work-order-assignment-provider";
+import { FluidsQuickDrawer } from "@/features/vehicleFluids/components/fluids-quick-access";
+import { VehicleFluidsProvider } from "@/features/vehicleFluids/components/vehicle-fluids-provider";
 import { WorkOrderReadOnlyContext } from "@/features/workOrders/model/work-order-read-only-context";
 import { InvoiceWorkOrderDialog } from "@/features/workOrders/components/invoice-work-order-dialog";
 import { WorkOrderProcurementTab } from "@/features/workOrders/components/work-order-procurement-tab";
@@ -248,6 +250,7 @@ export function WorkOrderDetailPage() {
   return (
     <WorkOrderReadOnlyContext.Provider value={isInvoiced}>
     <WorkOrderAssignmentProvider order={order} readOnly={isInvoiced}>
+    <VehicleFluidsProvider plate={order.vehicle?.plate ?? order.vehiclePlateText}>
     <PageContainer
       size="none"
       className={cn("min-h-0 bg-background", "xl:h-full xl:overflow-hidden")}
@@ -490,7 +493,9 @@ export function WorkOrderDetailPage() {
         laborCount={labors.length}
       />
       {workOrderDeletion.dialog}
+      <FluidsQuickDrawer />
     </PageContainer>
+    </VehicleFluidsProvider>
     </WorkOrderAssignmentProvider>
     </WorkOrderReadOnlyContext.Provider>
   );

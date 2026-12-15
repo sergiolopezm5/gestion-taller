@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupComponents, summarizeProfiles } from '@/features/vehicleFluids/lib/group-components'
+import { groupComponents, splitProducts, summarizeProfiles } from '@/features/vehicleFluids/lib/group-components'
 import {
   ac,
   auto,
@@ -59,5 +59,25 @@ describe('summarizeProfiles', () => {
   it('sin capacidad numérica usa el texto; sin viscosidad omite la viscosidad', () => {
     const plain = component({ kind: 'ENGINE_OIL', capacityText: 'según manual' })
     expect(summarizeProfiles([profile('IADA', [plain])])).toBe('Aceite · según manual')
+  })
+})
+
+describe('splitProducts (D-449)', () => {
+  it('sin productos: ni recomendado ni alternativas', () => {
+    expect(splitProducts([])).toEqual({ recommended: null, alternatives: [] })
+  })
+
+  it('sin rol (perfiles antiguos): el primero es el recomendado', () => {
+    const products = [{ name: 'A', note: 'Recomendado' }, { name: 'B' }, { name: 'C' }]
+    expect(splitProducts(products)).toEqual({ recommended: products[0], alternatives: [products[1], products[2]] })
+  })
+
+  it('con rol: manda el RECOMMENDED aunque no sea el primero y las alternativas guardan su orden', () => {
+    const products = [
+      { name: 'A', role: 'ALTERNATIVE' as const },
+      { name: 'B', role: 'RECOMMENDED' as const },
+      { name: 'C', role: 'ALTERNATIVE' as const },
+    ]
+    expect(splitProducts(products)).toEqual({ recommended: products[1], alternatives: [products[0], products[2]] })
   })
 })

@@ -24,7 +24,13 @@ depende_de: [T-0081, T-0082]
 
 ## Objetivo
 
-Al consultar fluidos, el mecánico ve los logos de Castrol, TotalEnergies e IADA (solo los configurados, según `providers` de `GET /vehicle-fluids`) y elige de cuál consultar (D-450). Si una consulta falla, se cancela o no se ha hecho, los proveedores restantes quedan como botones al final de «Fluidos y capacidades» para consultarlos después. IADA se consulta con un selector Turismos / Comerciales < 7,5 t (furgonetas) antes de marca, modelo y tipo (D-451); el cruce automático desde Castrol sigue funcionando. Los logos son recursos estáticos del front, sin URLs externas en el código.
+Al consultar fluidos, el mecánico elige de cuál proveedor consultar (D-450). Los logos de proveedor al pie del resultado ya existen (`fluids-provider-buttons.tsx`, T-0082, D-457); queda:
+
+- Selector Turismos / Comerciales < 7,5 t (D-451) antes de la cascada de IADA; el cruce automático desde Castrol sigue funcionando.
+- Decidir si el estado vacío («Consultar fluidos», que hoy usa la cascada automática del backend) se sustituye por los logos (D-450).
+- Orden «consultados / restantes» de los proveedores.
+
+Los logos son recursos estáticos del front, sin URLs externas en el código.
 
 ## Contexto mínimo
 

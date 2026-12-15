@@ -3,14 +3,14 @@ import { Droplet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { canConsultFluids } from '@/features/auth/lib/permissions'
 import { useAuth } from '@/features/auth/model/auth-store'
-import { FluidsIadaDialog } from '@/features/vehicleFluids/components/fluids-iada-dialog'
 import { FluidsResult } from '@/features/vehicleFluids/components/fluids-result'
 import { FluidsSourceLinks } from '@/features/vehicleFluids/components/fluids-source-links'
-import { FluidsVariantDialog } from '@/features/vehicleFluids/components/fluids-variant-dialog'
+import { VehicleFluidsProvider } from '@/features/vehicleFluids/components/vehicle-fluids-provider'
 import { minutesUntil, type FluidsFlowState } from '@/features/vehicleFluids/hooks/fluids-flow-reducer'
-import { useFluidsFlow } from '@/features/vehicleFluids/hooks/use-fluids-flow'
-import { useVehicleFluids } from '@/features/vehicleFluids/hooks/use-vehicle-fluids'
-import { validFluidPlate } from '@/features/vehicleFluids/lib/plate'
+import {
+  useVehicleFluidsContext,
+  type VehicleFluidsContextValue,
+} from '@/features/vehicleFluids/hooks/vehicle-fluids-context'
 import { getErrorMessage } from '@/shared/api/http-client'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 
@@ -54,22 +54,38 @@ function FlowNotice({ state }: { state: FluidsFlowState }) {
   }
 }
 
+type Frame = (body: ReactNode) => ReactNode
+
 /**
  * Cuerpo de «Fluidos y capacidades» para una matrícula: perfiles guardados y el flujo de consulta
  * (solo al pulsar). Sin matrícula válida, o sin perfiles y con la función apagada, no pinta nada.
+ * Dentro de un `VehicleFluidsProvider` usa su estado (y su matrícula); si no, crea uno con `plate`.
  */
 export function VehicleFluidsCard({
-  plate: rawPlate,
+  plate,
   frame,
 }: {
-  plate: string | null | undefined
+  plate?: string | null
   /** Marco opcional (p. ej. el `Panel` de la ficha): solo se aplica si la tarjeta pinta algo. */
-  frame?: (body: ReactNode) => ReactNode
+  frame?: Frame
 }) {
-  const plate = validFluidPlate(rawPlate)
+  const context = useVehicleFluidsContext()
+  if (context) return <CardBody context={context} frame={frame} />
+  return (
+    <VehicleFluidsProvider plate={plate}>
+      <ProvidedCardBody frame={frame} />
+    </VehicleFluidsProvider>
+  )
+}
+
+function ProvidedCardBody({ frame }: { frame?: Frame }) {
+  const context = useVehicleFluidsContext()
+  return context ? <CardBody context={context} frame={frame} /> : null
+}
+
+function CardBody({ context, frame }: { context: VehicleFluidsContextValue; frame?: Frame }) {
+  const { plate, query, flow } = context
   const { user } = useAuth()
-  const query = useVehicleFluids(plate)
-  const flow = useFluidsFlow(plate)
 
   if (!plate) return null
   const wrap = (body: ReactNode) => (frame ? frame(body) : body)
@@ -99,9 +115,10 @@ export function VehicleFluidsCard({
       {profiles.length > 0 ? (
         <FluidsResult
           profiles={profiles}
+          providers={query.data?.providers}
           canConsult={canConsult && state.step !== 'rate-limited'}
           busy={busy}
-          onRefresh={() => flow.start()}
+          onConsult={(source) => flow.start(source)}
           onPickIada={flow.openIada}
         />
       ) : (
@@ -118,22 +135,6 @@ export function VehicleFluidsCard({
         </div>
       )}
       <FlowNotice state={state} />
-      {state.step === 'choosing-variant' ? (
-        <FluidsVariantDialog
-          source={state.source}
-          variants={state.variants}
-          onChoose={flow.chooseVariant}
-          onCancel={flow.cancel}
-        />
-      ) : null}
-      {state.step === 'choosing-iada' ? (
-        <FluidsIadaDialog
-          candidates={state.candidates}
-          preselect={state.preselect}
-          onChoose={flow.chooseIadaType}
-          onCancel={flow.cancel}
-        />
-      ) : null}
     </div>,
   )
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkOrderDetail } from '@/features/workOrders/model/types'
@@ -43,6 +43,9 @@ vi.mock('@/features/workOrders/components/work-order-planning-controls', () => (
 vi.mock('@/shared/ui/app-shell/mobile-detail-topbar', () => ({ useMobileDetailTopbar: () => undefined }))
 vi.mock('@/features/shelves/hooks/use-shelves', () => ({
   useWorkOrderShelf: () => ({ data: state.hasShelf ? { stagingSlot: { code: 'A1' } } : null }),
+}))
+vi.mock('@/features/vehicleFluids/components/fluids-quick-access', () => ({
+  FluidsQuickButton: () => <button type="button" aria-label="Fluidos y capacidades" />,
 }))
 vi.mock('@/features/workOrders/components/work-order-consent-section', () => ({
   WorkOrderConsentSection: () => <div data-testid="consent-card">Consentimiento pendiente</div>,
@@ -106,6 +109,14 @@ describe('WorkOrderDetailHeader · escritorio', () => {
     expect(summary.textContent).toContain('Ruido al frenar')
     expect(screen.queryByText(/En el taller desde|fuera del taller/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Más información' }).getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('la línea compacta del vehículo lleva el acceso rápido a fluidos (T-0082)', () => {
+    renderHeader()
+    const summary = screen.getByTestId('wo-header-summary')
+    const button = within(summary).getByRole('button', { name: 'Fluidos y capacidades' })
+    expect(button.parentElement?.textContent).toContain('1234ABC · Seat Ibiza')
+    expect(button.parentElement?.textContent).not.toContain('Marta Ruiz')
   })
 
   it('sin cliente ni vehículo lo dice; sin notas no hay línea de notas', () => {

@@ -11,7 +11,7 @@ import { castrolProfile, iadaProfile, profile } from '@/features/vehicleFluids/t
 
 describe('providers', () => {
   it('configuredSources: todos si el backend no lo dice; si no, solo los configurados en su orden', () => {
-    expect(configuredSources()).toEqual(['CASTROL', 'IADA'])
+    expect(configuredSources()).toEqual(['CASTROL', 'MOTUL', 'IADA'])
     expect(
       configuredSources([
         { source: 'IADA', configured: true },
@@ -28,6 +28,14 @@ describe('providers', () => {
     expect(providerPrivacyNote(['TOTALENERGIES'])).toBe('TotalEnergies recibe solo la matrícula.')
     expect(providerPrivacyNote(['IADA'])).toBe('En IADA eliges tú el vehículo; no recibe la matrícula.')
     expect(providerPrivacyNote([])).toBe('')
+  })
+
+  it('Motul: consultable, matrícula y mención de que reutiliza Castrol', () => {
+    expect(configuredSources([{ source: 'MOTUL', configured: true }])).toEqual(['MOTUL'])
+    expect(providerPrivacyNote(['CASTROL', 'MOTUL', 'IADA'])).toBe(
+      'Castrol y Motul reciben solo la matrícula. Motul reutiliza el vehículo ya consultado en Castrol sin volver a enviar la matrícula. En IADA eliges tú el vehículo; no recibe la matrícula.',
+    )
+    expect(productPageUrl('MOTUL', 'a b')).toBe('https://www.motul.com/es-ES/products/a%20b')
   })
 
   it('consultedBySource: una vez por fuente, con la última fecha', () => {

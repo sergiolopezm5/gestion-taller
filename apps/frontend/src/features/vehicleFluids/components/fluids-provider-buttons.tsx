@@ -1,8 +1,6 @@
 import { useId } from 'react'
 import { Button } from '@/components/ui/button'
-import castrolLogo from '@/features/vehicleFluids/assets/castrol.svg'
-import iadaLogo from '@/features/vehicleFluids/assets/iada.png'
-import totalEnergiesLogo from '@/features/vehicleFluids/assets/totalenergies.png'
+import { FLUID_SOURCE_REGISTRY } from '@/features/vehicleFluids/model/sources'
 import { configuredSources } from '@/features/vehicleFluids/lib/providers'
 import {
   FLUID_SOURCE_LABELS,
@@ -10,13 +8,6 @@ import {
   type FluidProviderStatus,
   type FluidSourceName,
 } from '@/features/vehicleFluids/model/types'
-
-/** Logos de los proveedores: solo identifican la fuente consultada (marcas de sus dueños). */
-const PROVIDER_LOGOS: Record<FluidProfileSource, string> = {
-  CASTROL: castrolLogo,
-  TOTALENERGIES: totalEnergiesLogo,
-  IADA: iadaLogo,
-}
 
 function actionLabel(source: FluidProfileSource, consulted: boolean) {
   const name = FLUID_SOURCE_LABELS[source]
@@ -64,7 +55,7 @@ function ProviderGroup({
             onClick={() => (source === 'IADA' ? onPickIada() : onConsult(source))}
             data-testid={`fluids-provider-${source}`}
           >
-            <img src={PROVIDER_LOGOS[source]} alt="" className="h-6 w-auto max-w-24 object-contain" />
+            <img src={FLUID_SOURCE_REGISTRY[source].logo} alt="" className="h-6 w-auto max-w-24 object-contain" />
           </Button>
         )
       })}

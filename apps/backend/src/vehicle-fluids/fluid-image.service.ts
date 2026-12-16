@@ -83,6 +83,8 @@ export class FluidImageService {
   private readonly logger = new Logger(FluidImageService.name);
   private readonly inflight = new Map<string, Promise<Outcome>>();
   private readonly cooldown = new Map<string, number>();
+  /** Hosts ya avisados como fuera de `FLUIDS_IMAGE_HOSTS` (un aviso por host y proceso). */
+  private readonly warnedHosts = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -144,7 +146,10 @@ export class FluidImageService {
     } else {
       imageUrl = safeImageUrl(product.imageUrl);
       const host = imageUrl ? hostOf(imageUrl) : undefined;
-      if (!host || !hosts.includes(host)) throw notFound();
+      if (!host || !hosts.includes(host)) {
+        if (host) this.warnHostNotAllowed(source, host);
+        throw notFound();
+      }
     }
     if (this.inCooldown(key)) throw notFound();
 
@@ -161,6 +166,19 @@ export class FluidImageService {
     if (!outcome) throw notFound();
     if (etagMatches(ifNoneMatch, outcome.etag)) return { etag: outcome.etag };
     return outcome;
+  }
+
+  /**
+   * Una imagen cuyo host no está en `FLUIDS_IMAGE_HOSTS` da 404 sin red. Se avisa una vez por host
+   * (solo fuente y host, sin matrícula ni taller) para que se vea la configuración que falta
+   * (T-0088: Motul sin `azupim01.motul.com`).
+   */
+  private warnHostNotAllowed(source: FluidProfileSource, host: string): void {
+    if (this.warnedHosts.has(host) || this.warnedHosts.size >= 100) return;
+    this.warnedHosts.add(host);
+    this.logger.warn(
+      `Imagen de fluidos no servida: fuente=${source} host=${host} no está en FLUIDS_IMAGE_HOSTS`,
+    );
   }
 
   private inCooldown(key: string): boolean {

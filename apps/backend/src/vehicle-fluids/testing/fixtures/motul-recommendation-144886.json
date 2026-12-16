@@ -1,0 +1,889 @@
+{
+ "source": "GET https://www.motul.com/es-ES/lubricants/recommendations/144886 -> __NEXT_DATA__.props.pageProps (trimmed: max 3 products, product details reduced to key names)",
+ "errorCode": null,
+ "vehicle": {
+  "type": "A5 50 TDI quattro (210 kW)",
+  "brand": "Audi (EU)",
+  "model": "A5, S5, RS 5",
+  "startYear": "2020",
+  "endYear": "2025",
+  "categoryId": "CAR",
+  "conditions": {
+   "mileage": [
+    {
+     "default": true,
+     "label": "-150 000km",
+     "comments": []
+    },
+    {
+     "default": false,
+     "label": "+150 000km",
+     "comments": []
+    }
+   ]
+  }
+ },
+ "mileageConditions": [
+  {
+   "default": true,
+   "label": "-150 000km",
+   "comments": []
+  },
+  {
+   "default": false,
+   "label": "+150 000km",
+   "comments": []
+  }
+ ],
+ "components": [
+  {
+   "category": {
+    "name": "Motor",
+    "code": "DMGA"
+   },
+   "capacities": [
+    {
+     "label": "Capacity 6,1 litro",
+     "value": "6,1 litro",
+     "name": "Capacidad"
+    }
+   ],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Flexible (máx.)",
+      "comments": []
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Flexible (máx.)",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "41",
+       "emg": "17724",
+       "name": "MOTUL 8100 X-CLEAN+ EFE 0W-30",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_111657_8100_X-clean+%20EFE_1L_0W30__png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Flexible (máx.)",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "41",
+       "emg": "17724",
+       "name": "MOTUL 8100 X-CLEAN+ EFE 0W-30",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_111657_8100_X-clean+%20EFE_1L_0W30__png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Diferencial, del cambio automático",
+    "code": ""
+   },
+   "capacities": [],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": []
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "509",
+       "emg": "34210",
+       "name": "MOTUL GEAR 300 LS 75W-90",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_105778_GEAR_300_LS_75W90_1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "509",
+       "emg": "34210",
+       "name": "MOTUL GEAR 300 LS 75W-90",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_105778_GEAR_300_LS_75W90_1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Caja de transferencia, de automático",
+    "code": ""
+   },
+   "capacities": [],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": []
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "509",
+       "emg": "34210",
+       "name": "MOTUL GEAR 300 LS 75W-90",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_105778_GEAR_300_LS_75W90_1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "509",
+       "emg": "34210",
+       "name": "MOTUL GEAR 300 LS 75W-90",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_105778_GEAR_300_LS_75W90_1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Transmisión, automática",
+    "code": "0D5 8/1"
+   },
+   "capacities": [
+    {
+     "label": "Capacity 8,6-9 litro",
+     "value": "8,6-9 litro",
+     "name": "Capacidad"
+    },
+    {
+     "label": "Capacity 3,6-4 litro",
+     "value": "3,6-4 litro",
+     "name": "Capacidad"
+    }
+   ],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": []
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "69",
+       "emg": "19279",
+       "name": "MOTUL NGEN MATIC ATF VI",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_113146_NGEN_MATIC_ATF_VI_1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "72",
+       "emg": "73851",
+       "name": "MOTUL TRANS ATF VI",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_109771_trans_atf_vi_1l_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "69",
+       "emg": "19279",
+       "name": "MOTUL NGEN MATIC ATF VI",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_113146_NGEN_MATIC_ATF_VI_1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "72",
+       "emg": "73851",
+       "name": "MOTUL TRANS ATF VI",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_109771_trans_atf_vi_1l_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Diferencial, atrás",
+    "code": "0G2"
+   },
+   "capacities": [
+    {
+     "label": "Capacity 0,85-0,95 litro",
+     "value": "0,85-0,95 litro",
+     "name": "Capacidad"
+    }
+   ],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": []
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "1",
+       "emg": "",
+       "name": "No se han encontrado los productos",
+       "temperatureName": ""
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "1",
+       "emg": "",
+       "name": "No se han encontrado los productos",
+       "temperatureName": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Diferencial, atrás",
+    "code": "0D3"
+   },
+   "capacities": [
+    {
+     "label": "Capacity 0,95 litro",
+     "value": "0,95 litro",
+     "name": "Capacidad"
+    }
+   ],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": []
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "1",
+       "emg": "",
+       "name": "No se han encontrado los productos",
+       "temperatureName": ""
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "1",
+       "emg": "",
+       "name": "No se han encontrado los productos",
+       "temperatureName": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Diferencial, trasero, secciones exteriores",
+    "code": "0D3"
+   },
+   "capacities": [
+    {
+     "label": "Capacity 0,93 litro",
+     "value": "0,93 litro",
+     "name": "Capacidad"
+    }
+   ],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": []
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "1",
+       "emg": "",
+       "name": "No se han encontrado los productos",
+       "temperatureName": ""
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "1",
+       "emg": "",
+       "name": "No se han encontrado los productos",
+       "temperatureName": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Sistema de frenos hidráulico",
+    "code": ""
+   },
+   "capacities": [],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": [
+       {
+        "label": "24 meses"
+       }
+      ]
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "95",
+       "emg": "27400",
+       "name": "MOTUL DOT 5.1",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_100950_dot_5.1_brake_fluid_500ml_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "97",
+       "emg": "27302",
+       "name": "MOTUL DOT 4 LV",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_109434_dot_4_lv_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "95",
+       "emg": "27400",
+       "name": "MOTUL DOT 5.1",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_100950_dot_5.1_brake_fluid_500ml_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "97",
+       "emg": "27302",
+       "name": "MOTUL DOT 4 LV",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_109434_dot_4_lv_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Sistema de refrigeración",
+    "code": ""
+   },
+   "capacities": [],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": []
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "137",
+       "emg": "35494",
+       "name": "MOTUL AUTO COOL G12 EVO -37",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/MOTUL_112650_AUTO%20COOL%20G12%20EVO%20-37%C2%B0C%2012X1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "377",
+       "emg": "35468",
+       "name": "MOTUL AUTO COOL EXPERT",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/111733-MOTUL-GAMME%20AUTOCOOL-EXPERT-5L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "137",
+       "emg": "35494",
+       "name": "MOTUL AUTO COOL G12 EVO -37",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/MOTUL_112650_AUTO%20COOL%20G12%20EVO%20-37%C2%B0C%2012X1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "377",
+       "emg": "35468",
+       "name": "MOTUL AUTO COOL EXPERT",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/111733-MOTUL-GAMME%20AUTOCOOL-EXPERT-5L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

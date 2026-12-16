@@ -8,7 +8,6 @@ import { FluidProfileStore } from './fluid-profile.store';
 import { FluidsLimiterService } from './fluids-limiter.service';
 import { IadaService } from './iada.service';
 import {
-  FLUID_SOURCES,
   FLUIDS_PROVIDERS,
   FluidComponent,
   FluidProviderStatus,
@@ -19,6 +18,7 @@ import {
   IadaCross,
   SavedFluidProfile,
 } from './lib/fluid-profile.types';
+import { fluidSourceDef, FLUID_SOURCE_DEFS } from './lib/fluid-sources';
 import { requireFluidPlate } from './lib/plate';
 import { VariantCache } from './variant-cache';
 
@@ -69,9 +69,9 @@ export class VehicleFluidsService {
     return { enabled, profiles, providers: this.providerStatus() };
   }
 
-  /** Orden fijo: Castrol, TotalEnergies e IADA. Solo mira el entorno, sin red. */
+  /** Orden del registro de fuentes (`FLUID_SOURCE_DEFS`) e IADA al final. Solo mira el entorno. */
   providerStatus(): FluidProviderStatus[] {
-    const bySource = FLUID_SOURCES.map((source) => ({
+    const bySource = FLUID_SOURCE_DEFS.map(({ source }) => ({
       source,
       configured: !!this.providers
         .find((p) => p.source === source)
@@ -90,13 +90,43 @@ export class VehicleFluidsService {
   ): Promise<LookupResult> {
     if (!(await this.store.isEnabled(tenantId))) return { status: 'DISABLED' };
     const plate = requireFluidPlate(rawPlate);
+
+    if (forced) {
+      const reused = await this.reuseVehicle(tenantId, plate, forced);
+      if (reused) return reused;
+      const provider = this.providers.find((p) => p.source === forced);
+      // La fuente está en enfriamiento, o el taller agotó su cupo diario de búsquedas: sin
+      // gastar el cupo horario ni un hueco.
+      const dailyMax = fluidSourceDef(forced).plateSearchesPerTenantDay;
+      if (
+        provider?.isConfigured() &&
+        (provider.plateSearchBlocked?.() ||
+          (dailyMax !== undefined &&
+            !this.limiter.peekPlateSearch(tenantId, forced, dailyMax)))
+      )
+        return { status: 'UNAVAILABLE', tried: [forced] };
+    }
     this.limiter.acquire(tenantId);
 
-    const order = this.providers.filter((p) => !forced || p.source === forced);
+    // Sin `source`, solo las fuentes de la cascada; las demás se consultan a petición.
+    const order = this.providers.filter((p) =>
+      forced ? p.source === forced : fluidSourceDef(p.source).cascade,
+    );
     const tried: FluidSourceName[] = [];
     let failed = false;
     for (const provider of order) {
       if (!provider.isConfigured()) {
+        failed = true;
+        continue;
+      }
+      const dailyMax = fluidSourceDef(
+        provider.source,
+      ).plateSearchesPerTenantDay;
+      if (
+        provider.plateSearchBlocked?.() ||
+        (dailyMax !== undefined &&
+          !this.limiter.takePlateSearch(tenantId, provider.source, dailyMax))
+      ) {
         failed = true;
         continue;
       }
@@ -115,6 +145,36 @@ export class VehicleFluidsService {
       }
     }
     return { status: failed ? 'UNAVAILABLE' : 'NOT_FOUND', tried };
+  }
+
+  /**
+   * Fuentes con `reuseVehicleIdFrom`: si el taller ya guardó esa matrícula en una de ellas, su
+   * vehículo es la única variante y no se busca por matrícula (ni red ni cupo de operaciones).
+   */
+  private async reuseVehicle(
+    tenantId: string,
+    plate: string,
+    source: FluidSourceName,
+  ): Promise<LookupResult | null> {
+    const { reuseVehicleIdFrom } = fluidSourceDef(source);
+    if (reuseVehicleIdFrom.length === 0) return null;
+    if (!this.providers.find((p) => p.source === source)?.isConfigured())
+      return null;
+    const found = await this.store.findReusableVehicle(
+      tenantId,
+      plate,
+      reuseVehicleIdFrom,
+    );
+    if (!found) return null;
+    const variant: FluidVariant = {
+      sourceVehicleId: found.sourceVehicleId,
+      make: '',
+      model: '',
+      type: found.vehicleLabel,
+      label: found.vehicleLabel,
+    };
+    this.cache.remember(tenantId, source, plate, [variant], { reused: true });
+    return { status: 'OK', source, variants: [variant] };
   }
 
   async select(
@@ -161,14 +221,16 @@ export class VehicleFluidsService {
       vehicleLabel: variant.label,
       components,
     });
+    // Un vehículo reutilizado de otra fuente ya se cruzó con IADA al guardar aquella.
     // El perfil principal ya está guardado: el cruce con IADA no puede estropearlo.
-    const iada = await this.iada.crossFrom(
+    const iada: IadaCross = this.cache.isReused(
       tenantId,
-      actor,
-      plate,
       source,
-      variant,
-    );
+      plate,
+      sourceVehicleId,
+    )
+      ? { status: 'SKIPPED' }
+      : await this.iada.crossFrom(tenantId, actor, plate, source, variant);
     return { status: 'OK', profile, iada };
   }
 

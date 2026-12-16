@@ -75,7 +75,8 @@ function stripTags(text: string): string {
  */
 export function cleanText(value: unknown, max = MAX_TEXT_LENGTH): string {
   if (typeof value !== 'string') return '';
-  const plain = stripTags(decodeEntities(stripTags(value)))
+  // Se corta la entrada antes de las regex: un texto enorme no cuesta más CPU que uno largo.
+  const plain = stripTags(decodeEntities(stripTags(value.slice(0, max * 10))))
     // Un `<` o `>` suelto (p. ej. «>-40°C») no es una etiqueta, pero tampoco se deja ASCII.
     .replace(/</g, '＜')
     .replace(/>/g, '＞')

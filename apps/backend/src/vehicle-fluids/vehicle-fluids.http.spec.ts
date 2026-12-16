@@ -227,6 +227,7 @@ describe('/vehicle-fluids (HTTP, controlador y guards reales)', () => {
       providers: [
         { source: 'CASTROL', configured: true },
         { source: 'TOTALENERGIES', configured: false },
+        { source: 'MOTUL', configured: false },
         { source: 'IADA', configured: false },
       ],
     });

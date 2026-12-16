@@ -1,16 +1,27 @@
-import { Module } from '@nestjs/common';
+import { Module, Type } from '@nestjs/common';
 import { FluidImageService } from './fluid-image.service';
 import { FluidProfileStore } from './fluid-profile.store';
 import { FluidsLimiterService } from './fluids-limiter.service';
 import { IadaCatalogCache, IadaTenantCache } from './iada-cache';
 import { IadaService } from './iada.service';
-import { FLUIDS_PROVIDERS } from './lib/fluid-profile.types';
+import { FLUIDS_PROVIDERS, FluidsProvider } from './lib/fluid-profile.types';
 import { CastrolFluidsProvider } from './providers/castrol.provider';
 import { IadaFluidsProvider } from './providers/iada.provider';
+import { MotulFluidsProvider } from './providers/motul.provider';
 import { TotalEnergiesFluidsProvider } from './providers/totalenergies.provider';
 import { VariantCache } from './variant-cache';
 import { VehicleFluidsController } from './vehicle-fluids.controller';
 import { VehicleFluidsService } from './vehicle-fluids.service';
+
+/**
+ * Proveedores por matrícula, en el orden de `FLUID_SOURCE_DEFS` (T-0088). Alta de una fuente: su
+ * clase aquí y su entrada en `lib/fluid-sources.ts`.
+ */
+export const FLUIDS_PROVIDER_CLASSES: Type<FluidsProvider>[] = [
+  CastrolFluidsProvider,
+  TotalEnergiesFluidsProvider,
+  MotulFluidsProvider,
+];
 
 @Module({
   controllers: [VehicleFluidsController],
@@ -24,16 +35,11 @@ import { VehicleFluidsService } from './vehicle-fluids.service';
     IadaCatalogCache,
     IadaTenantCache,
     IadaFluidsProvider,
-    CastrolFluidsProvider,
-    TotalEnergiesFluidsProvider,
+    ...FLUIDS_PROVIDER_CLASSES,
     {
-      // Orden de preferencia: Castrol primero, TotalEnergies de respaldo.
       provide: FLUIDS_PROVIDERS,
-      useFactory: (
-        castrol: CastrolFluidsProvider,
-        total: TotalEnergiesFluidsProvider,
-      ) => [castrol, total],
-      inject: [CastrolFluidsProvider, TotalEnergiesFluidsProvider],
+      useFactory: (...providers: FluidsProvider[]) => providers,
+      inject: FLUIDS_PROVIDER_CLASSES,
     },
   ],
 })

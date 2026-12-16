@@ -125,6 +125,31 @@ export class FluidProfileStore {
   }
 
   /**
+   * Vehículo ya identificado de la matrícula en otra fuente: el primer perfil del taller, en el
+   * orden de `sources`. Sirve para no repetir la búsqueda por matrícula en un tercero (T-0088).
+   */
+  async findReusableVehicle(
+    tenantId: string,
+    plate: string,
+    sources: readonly FluidProfileSource[],
+  ): Promise<{ sourceVehicleId: string; vehicleLabel: string } | null> {
+    if (sources.length === 0) return null;
+    const rows = await this.prisma.vehicleFluidProfile.findMany({
+      where: { tenantId, plate, source: { in: [...sources] } },
+      select: { source: true, sourceVehicleId: true, vehicleLabel: true },
+    });
+    for (const source of sources) {
+      const row = rows.find((r) => r.source === source);
+      if (row)
+        return {
+          sourceVehicleId: row.sourceVehicleId,
+          vehicleLabel: row.vehicleLabel,
+        };
+    }
+    return null;
+  }
+
+  /**
    * El producto guardado (con su `imageUrl` interna) del perfil `(taller, matrícula, fuente)`, solo
    * si está en un componente con imagen (`FLUID_IMAGE_KINDS`). Es la autorización de la imagen: sin
    * perfil del taller no hay producto (SEC-58).

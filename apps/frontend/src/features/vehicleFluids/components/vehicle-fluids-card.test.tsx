@@ -45,7 +45,15 @@ vi.mock('@/features/auth/model/auth-store', () => ({
 }))
 
 const PLATE = '1234BCD'
-const list = (profiles: SavedFluidProfile[], enabled = true): VehicleFluidsList => ({ enabled, profiles })
+/** Por defecto solo Castrol e IADA configurados (Motul se prueba con `providers` explícitos). */
+const list = (profiles: SavedFluidProfile[], enabled = true): VehicleFluidsList => ({
+  enabled,
+  profiles,
+  providers: [
+    { source: 'CASTROL', configured: true },
+    { source: 'IADA', configured: true },
+  ],
+})
 const matched = (p: SavedFluidProfile = castrolProfile) => ({
   status: 'OK' as const,
   profile: p,

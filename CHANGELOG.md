@@ -12,6 +12,9 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 ### Correcciones
 - 2026-12-16 · T-0092 · F-WO · Los selectores de vehículo, cliente y material se abren a pantalla completa en el móvil y la tablet, por encima del teclado, y la lista ya no se queda tapada ni se mueve al arrastrar.
 
+### Interno
+- 2026-12-16 · — · — · Interno: en el Docker local, `CORS_ALLOWED_ORIGINS` se puede fijar desde el `.env` de la raíz, para entrar desde el móvil por la IP del PC (con una IP privada fuera de la lista, el login falla).
+
 ## v0.6.4 · 2026-12-16
 
 ### Novedades

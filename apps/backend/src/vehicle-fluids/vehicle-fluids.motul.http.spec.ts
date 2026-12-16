@@ -115,6 +115,7 @@ describe('/vehicle-fluids con Motul (HTTP)', () => {
       'TOTALENERGIES',
       'MOTUL',
       'SHELL',
+      'ENI',
       'IADA',
     ]);
   });
@@ -218,6 +219,7 @@ describe('/vehicle-fluids con Motul (HTTP)', () => {
       { source: 'TOTALENERGIES', configured: false },
       { source: 'MOTUL', configured: true },
       { source: 'SHELL', configured: false },
+      { source: 'ENI', configured: false },
       { source: 'IADA', configured: false },
     ]);
   });

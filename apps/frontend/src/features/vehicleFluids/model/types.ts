@@ -8,7 +8,7 @@ function mapRegistry<T>(pick: (info: FluidSourceInfo) => T): Record<FluidProfile
 
 /** Contrato de `apps/backend/src/vehicle-fluids` (copia de solo lectura de sus tipos públicos). */
 
-export type FluidSourceName = 'CASTROL' | 'TOTALENERGIES' | 'MOTUL' | 'SHELL'
+export type FluidSourceName = 'CASTROL' | 'TOTALENERGIES' | 'MOTUL' | 'SHELL' | 'ENI'
 export type FluidProfileSource = FluidSourceName | 'IADA'
 
 export type FluidKind =

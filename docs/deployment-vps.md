@@ -131,6 +131,7 @@ FLUIDS_IADA_REFERER=https://www.iada.es/buscador-de-lubricantes/
 FLUIDS_IADA_SITE_URL=https://www.iada.es
 FLUIDS_IMAGE_HOSTS=castrol.com,www.castrol.com,total-cdn-lmdb.afineo.io,www.iada.es,azupim01.motul.com
 # Shell (T-0089), al activarla: FLUIDS_SHELL_BASE_URL (valor en .env.prod.example) y añadir s3.amazonaws.com/oats.packshots/ a FLUIDS_IMAGE_HOSTS
+# Eni (T-0090), al activarla: FLUIDS_ENI_API_URL, FLUIDS_ENI_CUSTOMER y FLUIDS_ENI_SUBSCRIPTION_KEY (valores que da el usuario, nunca en el repo; solo si Castrol está configurado) y añadir cdn-oly-moa-customer-prod.azureedge.net/<prefijo del cliente>/ a FLUIDS_IMAGE_HOSTS
 ```
 
 ### Sesión (T-0064)

@@ -40,7 +40,7 @@ describe('SettingsIntegracionesPage · fluidos (T-0073)', () => {
     api.getSettingsRequest.mockResolvedValue(settings)
     renderApp(<SettingsIntegracionesPage />, queryClient)
     await screen.findByText(TITLE)
-    expect(row()).toHaveTextContent('La matrícula solo se envía a Castrol, Motul y Shell (Motul reutiliza el vehículo ya consultado en Castrol); a IADA solo la marca, el modelo y el motor elegidos')
+    expect(row()).toHaveTextContent('La matrícula solo se envía a Castrol, Motul y Shell (Motul reutiliza el vehículo ya consultado en Castrol; para Eni, la matrícula puede ir a Castrol, y a Eni solo llega el identificador del vehículo); a IADA solo la marca, el modelo y el motor elegidos')
     expect(row()).toHaveTextContent(
       'Al pulsar un enlace de «Abrir en su web» (TotalEnergies, Elf, Gulf, Repsol o Petronas), la matrícula va en la dirección a la web de esa marca.',
     )

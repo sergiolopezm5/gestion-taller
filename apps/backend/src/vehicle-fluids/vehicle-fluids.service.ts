@@ -71,12 +71,17 @@ export class VehicleFluidsService {
 
   /** Orden del registro de fuentes (`FLUID_SOURCE_DEFS`) e IADA al final. Solo mira el entorno. */
   providerStatus(): FluidProviderStatus[] {
-    const bySource = FLUID_SOURCE_DEFS.map(({ source }) => ({
-      source,
-      configured: !!this.providers
-        .find((p) => p.source === source)
-        ?.isConfigured(),
-    }));
+    const bySource = FLUID_SOURCE_DEFS.map(({ source }) => {
+      // Una fuente que delega la búsqueda de matrícula solo sirve si su buscador también está.
+      const via = fluidSourceDef(source).plateSearchVia;
+      return {
+        source,
+        configured:
+          !!this.providers.find((p) => p.source === source)?.isConfigured() &&
+          (!via ||
+            !!this.providers.find((p) => p.source === via)?.isConfigured()),
+      };
+    });
     return [
       ...bySource,
       { source: 'IADA', configured: this.iada.isConfigured() },
@@ -94,6 +99,8 @@ export class VehicleFluidsService {
     if (forced) {
       const reused = await this.reuseVehicle(tenantId, plate, forced);
       if (reused) return reused;
+      const via = fluidSourceDef(forced).plateSearchVia;
+      if (via) return this.lookupVia(tenantId, plate, forced, via);
       const provider = this.providers.find((p) => p.source === forced);
       // La fuente está en enfriamiento, o el taller agotó su cupo diario de búsquedas: sin
       // gastar el cupo horario ni un hueco.
@@ -147,6 +154,70 @@ export class VehicleFluidsService {
     return { status: failed ? 'UNAVAILABLE' : 'NOT_FOUND', tried };
   }
 
+  /** Clave del cubo diario de fichas, distinta de la de búsquedas por matrícula. */
+  private profileBucket(source: FluidSourceName): string {
+    return `${source}:profile`;
+  }
+
+  /** `true` si la fuente tiene tope diario de fichas y el taller ya lo agotó. */
+  private profileCapReached(tenantId: string, source: FluidSourceName) {
+    const max = fluidSourceDef(source).profilesPerTenantDay;
+    return (
+      max !== undefined &&
+      !this.limiter.peekPlateSearch(tenantId, this.profileBucket(source), max)
+    );
+  }
+
+  /**
+   * Fuente con `plateSearchVia` (Eni): la matrícula se busca en otra fuente y solo el id del
+   * vehículo llega a esta. Una sola operación horaria y el cupo diario del buscador; las
+   * variantes se recuerdan y se devuelven bajo `source`. Sin configurar o en enfriamiento
+   * (la fuente o el buscador): `UNAVAILABLE` sin llamadas ni cupo.
+   */
+  private async lookupVia(
+    tenantId: string,
+    plate: string,
+    source: FluidSourceName,
+    via: FluidSourceName,
+  ): Promise<LookupResult> {
+    const unavailable: LookupResult = {
+      status: 'UNAVAILABLE',
+      tried: [source],
+    };
+    const target = this.providers.find((p) => p.source === source);
+    const searcher = this.providers.find((p) => p.source === via);
+    const dailyMax = fluidSourceDef(via).plateSearchesPerTenantDay;
+    if (
+      !target?.isConfigured() ||
+      !searcher?.isConfigured() ||
+      target.plateSearchBlocked?.() ||
+      searcher.plateSearchBlocked?.() ||
+      this.profileCapReached(tenantId, source) ||
+      (dailyMax !== undefined &&
+        !this.limiter.peekPlateSearch(tenantId, via, dailyMax))
+    )
+      return unavailable;
+
+    this.limiter.acquire(tenantId);
+    if (
+      dailyMax !== undefined &&
+      !this.limiter.takePlateSearch(tenantId, via, dailyMax)
+    )
+      return unavailable;
+    try {
+      const variants = await this.limiter.run(tenantId, () =>
+        searcher.searchByPlate(plate),
+      );
+      if (variants.length === 0)
+        return { status: 'NOT_FOUND', tried: [source] };
+      this.cache.remember(tenantId, source, plate, variants);
+      return { status: 'OK', source, variants };
+    } catch (error) {
+      this.logFailure(via, error);
+      return unavailable;
+    }
+  }
+
   /**
    * Fuentes con `reuseVehicleIdFrom`: si el taller ya guardó esa matrícula en una de ellas, su
    * vehículo es la única variante y no se busca por matrícula (ni red ni cupo de operaciones).
@@ -158,8 +229,11 @@ export class VehicleFluidsService {
   ): Promise<LookupResult | null> {
     const { reuseVehicleIdFrom } = fluidSourceDef(source);
     if (reuseVehicleIdFrom.length === 0) return null;
-    if (!this.providers.find((p) => p.source === source)?.isConfigured())
-      return null;
+    const provider = this.providers.find((p) => p.source === source);
+    if (!provider?.isConfigured()) return null;
+    // La fuente se niega a dar perfiles (enfriamiento): reutilizar el vehículo sería inútil.
+    if (provider.profileBlocked?.() || this.profileCapReached(tenantId, source))
+      return { status: 'UNAVAILABLE', tried: [source] };
     const found = await this.store.findReusableVehicle(
       tenantId,
       plate,
@@ -196,9 +270,26 @@ export class VehicleFluidsService {
           'La variante no está verificada o ha caducado. Vuelve a buscar el vehículo.',
       });
     }
-    this.limiter.acquire(tenantId);
     const provider = this.providers.find((p) => p.source === source);
+    // En enfriamiento de la fuente: sin gastar cupo horario ni llamar.
+    if (
+      provider?.isConfigured() &&
+      (provider.profileBlocked?.() || this.profileCapReached(tenantId, source))
+    )
+      return { status: 'UNAVAILABLE' };
+    this.limiter.acquire(tenantId);
     if (!provider?.isConfigured()) return { status: 'UNAVAILABLE' };
+    // El cupo diario de fichas se consume justo antes de llamar a la fuente.
+    const profilesMax = fluidSourceDef(source).profilesPerTenantDay;
+    if (
+      profilesMax !== undefined &&
+      !this.limiter.takePlateSearch(
+        tenantId,
+        this.profileBucket(source),
+        profilesMax,
+      )
+    )
+      return { status: 'UNAVAILABLE' };
 
     let components: FluidComponent[];
     try {

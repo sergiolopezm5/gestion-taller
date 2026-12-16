@@ -8,6 +8,8 @@ Toda decisión que condiciona trabajo futuro (producto, diseño, arquitectura, s
 
 | ID | Fecha | Área | Decisión | Por qué | Origen | ADR |
 |---|---|---|---|---|---|---|
+| D-490 | 2026-12-16 | seguridad | `FLUIDS_IMAGE_HOSTS` admite entradas `host` o `host/ruta/`; con ruta, la URL (y cada redirección) debe estar bajo ese prefijo, comparado por segmentos | Las imágenes de Shell están en `s3.amazonaws.com/oats.packshots/`, un host compartido con todo S3: permitir solo el host abriría cualquier bucket | T-0089 | — |
+| D-489 | 2026-12-16 | producto | Petronas se queda con la URL de precarga (D-479) aunque T-0089 traiga ids OATS; no se enlaza el resultado directo | Su URL de resultado no está probada y su web está tras AWS WAF | T-0089 | — |
 | D-488 | 2026-12-16 | arquitectura | Alta de una fuente de fluidos en un registro único por capa (`lib/fluid-sources.ts` + `FLUIDS_PROVIDER_CLASSES` + enum Prisma; front `model/sources.ts`) | Que Shell (T-0089) y Eni (T-0090) sean altas cortas | T-0088 | — |
 | D-487 | 2026-12-16 | producto | Recomendación de Motul: la de las condiciones por defecto (uso y kilometraje); productos sin emg válido se descartan (el componente se queda por su capacidad) | Motul rellena componentes sin producto con «No se han encontrado los productos» | T-0088 | — |
 | D-486 | 2026-12-16 | seguridad | Parser «flatted» propio con topes (nodos, visitas, profundidad, longitud) y sin dependencia nueva; extracción de `__NEXT_DATA__` con `indexOf`; memo de textos por respuesta | Evitar una dependencia por ~40 líneas y cerrar amplificación y ReDoS (revisión de `security`) | T-0088 | — |

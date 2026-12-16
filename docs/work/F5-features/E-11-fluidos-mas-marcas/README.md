@@ -27,11 +27,11 @@ El análisis de cada web, con endpoints, bloqueos y riesgos, está en [`analisis
 |---|---|---|---|---|
 | 1 | T-0087 · Fluidos: botones a buscadores oficiales | TotalEnergies, Elf, Gulf, Repsol y Petronas con la matrícula en la URL | — | hecho |
 | 2 | T-0088 · Fluidos: proveedor Motul | Consulta, datos, imágenes y botón; alta de fuentes ordenada | T-0087 | hecho |
-| 3 | T-0089 · Fluidos: proveedor Shell | Igual, para Shell | T-0088 | borrador |
+| 3 | T-0089 · Fluidos: proveedor Shell | Igual, para Shell, con prefijo de ruta en las imágenes | T-0088 | preparado |
 | 4 | T-0090 · Fluidos: proveedor Eni | Ficha de Eni a partir del vehículo de Castrol | T-0088 | borrador |
 
 - `borrador` = por preparar. Antes de lanzarla, `/nuevo-prompt T-NNNN`.
-- T-0089 y T-0090 ya pueden prepararse. El alta de una fuente quedó en `apps/backend/src/vehicle-fluids/lib/fluid-sources.ts` + clase en `FLUIDS_PROVIDER_CLASSES` + valor del enum Prisma, y en el front `features/vehicleFluids/model/sources.ts` + tipo + logo. Eni puede usar `reuseVehicleIdFrom: ['CASTROL']` sin búsqueda por matrícula.
+- T-0089 está preparada; T-0090 aún puede prepararse. El alta de una fuente quedó en `apps/backend/src/vehicle-fluids/lib/fluid-sources.ts` + clase en `FLUIDS_PROVIDER_CLASSES` + valor del enum Prisma, y en el front `features/vehicleFluids/model/sources.ts` + tipo + logo. Eni puede usar `reuseVehicleIdFrom: ['CASTROL']` sin búsqueda por matrícula.
 
 ## Preguntas abiertas de la épica
 
@@ -40,4 +40,4 @@ El análisis de cada web, con endpoints, bloqueos y riesgos, está en [`analisis
 - Claves de API o admisión de la IP del servidor: pedirlas a TotalEnergies, Repsol y Petronas. Si llegan, pasan de enlace a proveedor.
 - Límite diario de matrículas de Motul (cifra desconocida); en SaaS lo comparten los talleres. Mitigado en T-0088: enfriamiento de 6 h tras 403/429 y 20 búsquedas por matrícula y taller al día (D-485); el límite por IP sigue compartido (SEC-62 (8)).
 - Logos: Motul, Shell y Eni ya en `features/vehicleFluids/assets/` (T-0088 a T-0090). Shell trae márgenes blancos: recortar en T-0089.
-- Petronas: hoy enlaza la precarga (D-479), con un clic más. Con el id OATS del vehículo (como Shell, T-0089) se podría enlazar el resultado directo; decidir en T-0089.
+- Petronas: sigue enlazando la precarga (D-479); no se enlaza el resultado directo con el id OATS (D-489).

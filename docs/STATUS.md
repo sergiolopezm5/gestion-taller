@@ -17,6 +17,7 @@
 
 ## Siguiente (por orden)
 
+0c0. E-11 (fluidos, más marcas, F5) preparada: **T-0087** (`/ejecutar T-0087`, sonnet/medium/plan) y después **T-0088** Motul (opus/high/plan); T-0089 Shell y T-0090 Eni en borrador. Usuario: guardar por escrito los permisos (D-475 a D-477).
 0-v061. Fallos de v0.6.1 **hechos** (T-0075 a T-0078; D-428, D-435 a D-447; tras desplegar, comprobar `.env.prod` H3 y el iPhone).
 0c1. Candidata sin carpeta (`/nuevo-prompt`): `ai/lib/http.ts` con la corrección de SEC-59 (cuerpo sin plazo ni tope; SEC-62).
 00. Usuario: merge de v0.6.0, tag `v0.6.0` y despliegue (con backup). Antes, `JWT_EXPIRES_IN` de `.env.prod` en 15m o sin esa línea (`deployment-vps.md`, Sesión). Cada dispositivo vuelve a entrar una vez T-0070 **hecha** (`fix/T-0070-visita-sigue-servicios-al-editar`): commit y merge del usuario; prueba en iPhone del detalle de cita.

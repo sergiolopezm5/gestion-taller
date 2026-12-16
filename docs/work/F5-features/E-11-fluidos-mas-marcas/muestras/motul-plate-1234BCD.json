@@ -1,0 +1,44 @@
+{
+  "vehicles": [
+    {
+      "id": "7034",
+      "categoryId": "CAR",
+      "brand": "Audi (EU)",
+      "model": "A4, S4, RS 4",
+      "type": "A4 1.9 TDI (81 kW)",
+      "startYear": "1996",
+      "endYear": "2000",
+      "modelCode": "8D"
+    },
+    {
+      "id": "6162",
+      "categoryId": "CAR",
+      "brand": "Audi (EU)",
+      "model": "A4, S4, RS 4",
+      "type": "A4 1.9 DI (55 kW)",
+      "startYear": "1996",
+      "endYear": "2000",
+      "modelCode": "8D"
+    },
+    {
+      "id": "7952",
+      "categoryId": "CAR",
+      "brand": "Audi (EU)",
+      "model": "A4, S4, RS 4",
+      "type": "A4 1.9 TDI quattro (81 kW)",
+      "startYear": "1996",
+      "endYear": "2000",
+      "modelCode": "8D"
+    },
+    {
+      "id": "4955",
+      "categoryId": "CAR",
+      "brand": "Audi (EU)",
+      "model": "A4, S4, RS 4",
+      "type": "A4 1.9 TDI (66 kW)",
+      "startYear": "1994",
+      "endYear": "2001",
+      "modelCode": "8D"
+    }
+  ]
+}

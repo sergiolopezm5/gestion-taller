@@ -1,0 +1,530 @@
+{
+ "data": {
+  "type": {
+   "id": 7034,
+   "cylinderCC": 1896,
+   "cylinderCount": 4,
+   "driveType": "Tracción delantera",
+   "engineBuild": "Motor en línea",
+   "fuel": "Diésel",
+   "fuelId": 2,
+   "powerHP": 110,
+   "powerKW": 81,
+   "powerRPM": 4150,
+   "typeName": "A4 1.9 TDI (81 kW)",
+   "typeNameAnalytics": "A4 1.9 TDI (81 kW)",
+   "code": "",
+   "valveCount": 2,
+   "yearEnd": 2000,
+   "yearStart": 1996,
+   "model": {
+    "id": 9100489,
+    "modelName": "A4, S4, RS 4",
+    "modelNameAnalytics": "A4, S4, RS 4",
+    "modelImage": "https://cdn-oly-moa-static-prod.azureedge.net/model-images/m489.png",
+    "code": "8D",
+    "make": {
+     "id": 910052,
+     "makeName": "Audi (EU)",
+     "makeNameAnalytics": "Audi (EU)",
+     "makeIcon": "https://cdn-oly-moa-static-prod.azureedge.net/make-images/Audi_icon.png",
+     "category": {
+      "categoryNameAnalytics": "Cars"
+     }
+    }
+   },
+   "consumables": [],
+   "components": [
+    {
+     "id": 59482,
+     "appOrder": 1,
+     "componentName": "Motor",
+     "componentCode": "AFN, AVG",
+     "componentCategoryId": 1,
+     "capacities": [
+      {
+       "id": 3849,
+       "appOrder": 1,
+       "condition": "",
+       "item": "Capacidad",
+       "text": "litro",
+       "value": "3,8"
+      }
+     ],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [
+        {
+         "id": 2809551,
+         "appOrder": 2,
+         "intervalName": "15000 km/ 12 meses",
+         "intervalType": "Cambiar cada",
+         "intervalValues": [
+          {
+           "appOrder": 1,
+           "value": 15000,
+           "unit": "km"
+          },
+          {
+           "appOrder": 2,
+           "value": 12,
+           "unit": "meses"
+          }
+         ]
+        }
+       ],
+       "recommendations": [
+        {
+         "productName": "Eni i-Sint 0W-40 - (1043)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1043-i-sint_0w-40_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1043_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "Inferior a 15°C",
+         "productAppOrder": 4,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni i-Sint 5W-30 - (1016)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1016-i-sint-5w-30-1l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1016_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 5,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni i-Sint 5W-40 - (1023)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1023-i-sint_5w-40_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1023_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 6,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni i-Sint MS 5W-30 - (1021)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1021-i-sint_ms_5w-30_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1021_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 9,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni i-Sint MS 5W-40 - (1022)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1022-i-sint_ms_5w-40_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1022_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 10,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni i-Sint professional 5W-40 - (1035)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1035-i-sint_prof_5w-40_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1035_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 33,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni i-Sint professional 10W-40 - (1038)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1038-i-sint_prof_10w-40_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1038_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "Superior a -15°C",
+         "productAppOrder": 35,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni i-Base 15W-40 - (1033)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1033-i-base_15w-40_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1033_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "Superior a -15°C",
+         "productAppOrder": 37,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni i-Base 20W-50 - (1097)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1097-i-base_20w-50_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1097_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "Superior a -15°C",
+         "productAppOrder": 38,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni i-Sint TD 10W-40 - (1503)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1503-i-sint_td_10w-40_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1503_ENU.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "Superior a -15°C",
+         "productAppOrder": 42,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni i-Sint TD 5W-40 - (1011)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1011-i-sint-td-5w-40-1l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1011_ENU.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "Inferior a 15°C",
+         "productAppOrder": 43,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni i-Sigma universal DL 15W-40 - (1083)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1083-i_sigma_universal_dl_15w-40_-_4_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1083_ENU.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "Superior a -15°C",
+         "productAppOrder": 63,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "AGIP Novecento 15W-50 - (1903)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1903-agip_novecento_15w-50_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1903_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "Superior a -15°C",
+         "productAppOrder": 191,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "AGIP Novecento 20W-50 - (1902)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1902-agip_novecento_20w-50_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1902_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "Superior a -15°C",
+         "productAppOrder": 192,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni i-Sint professional MS 5W-30 - (1055)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1055-i-sint_professional_ms_5w-30_-_1l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1055_ENU.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "Inferior a 15°C",
+         "productAppOrder": 11,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni i-Sint professional 5W-30 - (1165)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1055-i-sint_professional_ms_5w-30_-_1l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1165_ENU.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "Inferior a 15°C",
+         "productAppOrder": 31,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 59488,
+     "appOrder": 3,
+     "componentName": "Diferencial, del cambio automático",
+     "componentCode": "",
+     "componentCategoryId": 5,
+     "capacities": [
+      {
+       "id": 342,
+       "appOrder": 1,
+       "condition": "",
+       "item": "Capacidad",
+       "text": "litro",
+       "value": "1"
+      }
+     ],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [
+        {
+         "id": 3060552,
+         "appOrder": 1,
+         "intervalName": "60000 km",
+         "intervalType": "Comprobar cada",
+         "intervalValues": [
+          {
+           "appOrder": 1,
+           "value": 60000,
+           "unit": "km"
+          }
+         ]
+        }
+       ],
+       "recommendations": [
+        {
+         "productName": "Eni Rotra LSX 75W-90 - (1290)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1290-rotra_lsx_75w-90_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1290_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 100,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 59486,
+     "appOrder": 8,
+     "componentName": "Sistema de refrigeración",
+     "componentCode": "",
+     "componentCategoryId": 4,
+     "capacities": [
+      {
+       "id": 152,
+       "appOrder": 1,
+       "condition": "",
+       "item": "Capacidad",
+       "text": "litro",
+       "value": "6,5"
+      }
+     ],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [],
+       "recommendations": [
+        {
+         "productName": "Eni Antifreeze Spezial - (5177)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/5177-antifreeze-spezial_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-5177_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 80,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 59487,
+     "appOrder": 3,
+     "componentName": "Transmisión, automática",
+     "componentCode": "01N 4/1",
+     "componentCategoryId": 5,
+     "capacities": [
+      {
+       "id": 296,
+       "appOrder": 1,
+       "condition": "",
+       "item": "Capacidad",
+       "text": "litro",
+       "value": "5,5"
+      }
+     ],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [
+        {
+         "id": 2805322,
+         "appOrder": 1,
+         "intervalName": "30000 km",
+         "intervalType": "Comprobar cada",
+         "intervalValues": [
+          {
+           "appOrder": 1,
+           "value": 30000,
+           "unit": "km"
+          }
+         ]
+        }
+       ],
+       "recommendations": [
+        {
+         "productName": "Eni Rotra ATF II E - (1267)",
+         "productImage": "",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1267_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 91,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni Rotra ATF Multi - (1310)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1310-rotra_atf_multi_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1310_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 92,
+         "productIsHighMileage": false
+        },
+        {
+         "productName": "Eni Rotra ATF MBX (16770)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/eni rotra atf mbx1.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-16770_ENU.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 160,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 59483,
+     "appOrder": 3,
+     "componentName": "Transmisión 'transaxle', manual",
+     "componentCode": "012 / 01W / 0A9 5/1",
+     "componentCategoryId": 5,
+     "capacities": [
+      {
+       "id": 2216,
+       "appOrder": 1,
+       "condition": "",
+       "item": "Capacidad",
+       "text": "litro",
+       "value": "2,25"
+      }
+     ],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [
+        {
+         "id": 2805322,
+         "appOrder": 1,
+         "intervalName": "30000 km",
+         "intervalType": "Comprobar cada",
+         "intervalValues": [
+          {
+           "appOrder": 1,
+           "value": 30000,
+           "unit": "km"
+          }
+         ]
+        }
+       ],
+       "recommendations": [
+        {
+         "productName": "Eni Rotra LSX 75W-90 - (1290)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1290-rotra_lsx_75w-90_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1290_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 100,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 59484,
+     "appOrder": 5,
+     "componentName": "Sistema hidráulico frenos y embrague",
+     "componentCode": "",
+     "componentCategoryId": 8,
+     "capacities": [],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [
+        {
+         "id": 2784221,
+         "appOrder": 2,
+         "intervalName": "24 meses",
+         "intervalType": "Cambiar cada",
+         "intervalValues": [
+          {
+           "appOrder": 1,
+           "value": 24,
+           "unit": "meses"
+          }
+         ]
+        }
+       ],
+       "recommendations": [
+        {
+         "productName": "Eni Brake Fluid DOT 4 - (1655)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1655-brake_fluid_dot_4_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1655_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 208,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 59485,
+     "appOrder": 6,
+     "componentName": "Servodirección",
+     "componentCode": "",
+     "componentCategoryId": 7,
+     "capacities": [],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [],
+       "recommendations": [
+        {
+         "productName": "Consulte el manual de instrucciones",
+         "productImage": null,
+         "productUrl": "",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "",
+         "productAppOrder": 1,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    }
+   ]
+  },
+  "datasetInfo": {
+   "lisVersion": "2026-04"
+  }
+ }
+}

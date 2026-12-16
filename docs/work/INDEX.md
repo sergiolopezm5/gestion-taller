@@ -8,6 +8,7 @@ Una épica agrupa varias tareas relacionadas. Su `README.md` tiene el objetivo, 
 
 | ID | Fecha | Fase | Título | Tareas | Estado | Carpeta |
 |---|---|---|---|---|---|---|
+| E-11 | 2026-12-16 | F5 | Fluidos, más marcas: enlaces a buscadores oficiales y proveedores Motul, Shell y Eni | T-0087 a T-0090 | preparado | `F5-features/E-11-fluidos-mas-marcas/` |
 | E-10 | 2026-12-15 | F5 | Fluidos, mejoras de uso (sección propia, proveedor elegido con logos, alternativas, IADA comerciales e imágenes de botes) | T-0081 a T-0085 | hecho | `F5-features/E-10-fluidos-mejoras/` |
 | E-09 | 2026-12-14 | F4 | No perder los datos al crear o recibir una OT (giro del móvil, reinicios, errores invisibles, borrador autoguardado, guardia al actualizar) | T-0079 a T-0080 | hecho | `F4-lanzamiento/E-09-no-perder-datos-ot/` |
 | E-08 | 2026-12-14 | F5 | Fluidos y capacidades por matrícula (Castrol, TotalEnergies/ELF, IADA) en la OT y la ficha del vehículo | T-0071 a T-0074 | hecho | `F5-features/E-08-fluidos-por-matricula/` |
@@ -25,6 +26,10 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0090 | 2026-12-16 | F5 | E-11 | feature | P2 | Fluidos: proveedor Eni a partir del vehículo de Castrol | borrador | `F5-features/E-11-fluidos-mas-marcas/T-0090-fluidos-proveedor-eni/` |
+| T-0089 | 2026-12-16 | F5 | E-11 | feature | P2 | Fluidos: proveedor Shell con datos e imágenes | borrador | `F5-features/E-11-fluidos-mas-marcas/T-0089-fluidos-proveedor-shell/` |
+| T-0088 | 2026-12-16 | F5 | E-11 | feature | P2 | Fluidos: proveedor Motul con datos e imágenes | preparado | `F5-features/E-11-fluidos-mas-marcas/T-0088-fluidos-proveedor-motul/` |
+| T-0087 | 2026-12-16 | F5 | E-11 | ui | P2 | Fluidos: botones a los buscadores oficiales con la matrícula | preparado | `F5-features/E-11-fluidos-mas-marcas/T-0087-fluidos-enlaces-buscadores-oficiales/` |
 | T-0086 | 2026-12-15 | F5 | — | docs | P3 | Despliegue en VPS: `tenant:features --fluids-lookup` y variables `FLUIDS_*` en §3 y §5.1 | hecho | — (sin carpeta: solo `docs/deployment-vps.md`) |
 | T-0085 | 2026-12-15 | F5 | E-10 | ui | P2 | Fluidos: imágenes de botes en la interfaz (miniatura, nombre y ampliar) | hecho | `F5-features/E-10-fluidos-mejoras/T-0085-fluidos-imagenes-botes-ui/` |
 | T-0084 | 2026-12-15 | F5 | E-10 | feature | P2 | Fluidos: imágenes de botes en el backend (global por instancia, descarga segura) | hecho | `F5-features/E-10-fluidos-mejoras/T-0084-fluidos-imagenes-botes-backend/` |

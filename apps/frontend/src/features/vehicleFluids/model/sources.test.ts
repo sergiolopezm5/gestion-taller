@@ -36,6 +36,19 @@ describe('registro de fuentes de fluidos (T-0088)', () => {
     expect(FLUID_SOURCE_ORDER.indexOf('SHELL')).toBe(FLUID_SOURCE_ORDER.indexOf('MOTUL') + 1)
   })
 
+  it('Eni: consultable sin matrícula, sin ficha de producto y tras Shell', () => {
+    const eni = FLUID_SOURCE_REGISTRY.ENI
+    expect(eni).toMatchObject({
+      label: 'Eni',
+      searchUrl: 'https://eni-ita.lubricantadvisor.com/es',
+      consultable: true,
+      sendsPlate: false,
+    })
+    expect(eni.logo).toBeTruthy()
+    expect(eni.productPageUrl).toBeNull()
+    expect(FLUID_SOURCE_ORDER.indexOf('ENI')).toBe(FLUID_SOURCE_ORDER.indexOf('SHELL') + 1)
+  })
+
   it('los mapas derivados de types.ts salen del registro', () => {
     for (const source of FLUID_SOURCE_ORDER) {
       expect(FLUID_SOURCE_LABELS[source]).toBe(FLUID_SOURCE_REGISTRY[source].label)
@@ -44,12 +57,12 @@ describe('registro de fuentes de fluidos (T-0088)', () => {
     }
   })
 
-  it('cada fuente tiene logo, URL https y solo IADA no recibe la matrícula', () => {
+  it('cada fuente tiene logo, URL https y solo IADA y Eni no reciben la matrícula', () => {
     for (const source of FLUID_SOURCE_ORDER) {
       const info = FLUID_SOURCE_REGISTRY[source]
       expect(info.logo).toBeTruthy()
       expect(info.searchUrl).toMatch(/^https:\/\//)
-      expect(info.sendsPlate).toBe(source !== 'IADA')
+      expect(info.sendsPlate).toBe(source !== 'IADA' && source !== 'ENI')
     }
   })
 

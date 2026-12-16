@@ -366,13 +366,14 @@ describe('VehicleFluidsService (proveedores falsos)', () => {
     beforeEach(() => ENV.forEach((k) => delete process.env[k]));
     afterEach(() => ENV.forEach((k) => delete process.env[k]));
 
-    it('sin variables: las cinco fuentes sin configurar, en orden fijo y sin red', async () => {
+    it('sin variables: las seis fuentes sin configurar, en orden fijo y sin red', async () => {
       const r = await real().service.list(T1, PLATE);
       expect(r.providers).toEqual([
         { source: 'CASTROL', configured: false },
         { source: 'TOTALENERGIES', configured: false },
         { source: 'MOTUL', configured: false },
         { source: 'SHELL', configured: false },
+        { source: 'ENI', configured: false },
         { source: 'IADA', configured: false },
       ]);
       expect(fetchSpy).not.toHaveBeenCalled();
@@ -388,6 +389,7 @@ describe('VehicleFluidsService (proveedores falsos)', () => {
         { source: 'TOTALENERGIES', configured: false },
         { source: 'MOTUL', configured: false },
         { source: 'SHELL', configured: false },
+        { source: 'ENI', configured: false },
         { source: 'IADA', configured: true },
       ]);
       process.env.FLUIDS_TOTAL_SITE_URL = 'https://total.test/ES';
@@ -398,6 +400,7 @@ describe('VehicleFluidsService (proveedores falsos)', () => {
         { source: 'TOTALENERGIES', configured: true },
         { source: 'MOTUL', configured: false },
         { source: 'SHELL', configured: false },
+        { source: 'ENI', configured: false },
         { source: 'IADA', configured: false },
       ]);
       expect(fetchSpy).not.toHaveBeenCalled();
@@ -408,7 +411,7 @@ describe('VehicleFluidsService (proveedores falsos)', () => {
       ctxReal.prisma.setSettings(T1, false, false);
       const r = await ctxReal.service.list(T1, PLATE);
       expect(r.enabled).toBe(false);
-      expect(r.providers).toHaveLength(5);
+      expect(r.providers).toHaveLength(6);
     });
   });
 

@@ -6,6 +6,7 @@ import { IadaCatalogCache, IadaTenantCache } from './iada-cache';
 import { IadaService } from './iada.service';
 import { FLUIDS_PROVIDERS, FluidsProvider } from './lib/fluid-profile.types';
 import { CastrolFluidsProvider } from './providers/castrol.provider';
+import { EniFluidsProvider } from './providers/eni.provider';
 import { IadaFluidsProvider } from './providers/iada.provider';
 import { MotulFluidsProvider } from './providers/motul.provider';
 import { ShellFluidsProvider } from './providers/shell.provider';
@@ -23,6 +24,7 @@ export const FLUIDS_PROVIDER_CLASSES: Type<FluidsProvider>[] = [
   TotalEnergiesFluidsProvider,
   MotulFluidsProvider,
   ShellFluidsProvider,
+  EniFluidsProvider,
 ];
 
 @Module({

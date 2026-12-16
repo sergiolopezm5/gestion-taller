@@ -1,4 +1,5 @@
 import castrolLogo from '@/features/vehicleFluids/assets/castrol.svg'
+import eniLogo from '@/features/vehicleFluids/assets/eni.png'
 import iadaLogo from '@/features/vehicleFluids/assets/iada.png'
 import motulLogo from '@/features/vehicleFluids/assets/motul.png'
 import shellLogo from '@/features/vehicleFluids/assets/shell.png'
@@ -19,7 +20,7 @@ export type FluidSourceInfo = {
 }
 
 /** Orden de las fuentes en botones y tarjetas; el refrigerante pone IADA primero (T-0085). */
-export const FLUID_SOURCE_ORDER: FluidProfileSource[] = ['CASTROL', 'MOTUL', 'SHELL', 'TOTALENERGIES', 'IADA']
+export const FLUID_SOURCE_ORDER: FluidProfileSource[] = ['CASTROL', 'MOTUL', 'SHELL', 'ENI', 'TOTALENERGIES', 'IADA']
 
 const CASTROL_URL = 'https://www.castrol.com/es_es/spain/home/product-finder.html'
 
@@ -51,6 +52,15 @@ export const FLUID_SOURCE_REGISTRY: Record<FluidProfileSource, FluidSourceInfo> 
     logo: shellLogo,
     consultable: true,
     sendsPlate: true,
+  },
+  ENI: {
+    label: 'Eni',
+    searchUrl: 'https://eni-ita.lubricantadvisor.com/es',
+    // Sin ficha: los PDF `_ESN` no existen para todos los productos (decisión del usuario, T-0090).
+    productPageUrl: null,
+    logo: eniLogo,
+    consultable: true,
+    sendsPlate: false,
   },
   TOTALENERGIES: {
     label: 'TotalEnergies',

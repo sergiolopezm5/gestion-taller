@@ -130,6 +130,11 @@ export interface FluidsProvider {
    * enfriamiento: `lookup` ni gasta cupo ni llama. Opcional; sin él, nunca está bloqueada.
    */
   plateSearchBlocked?(): boolean;
+  /**
+   * `true` si la fuente se ha negado a dar perfiles (403/429) y está en enfriamiento: `select` y
+   * la reutilización de vehículo devuelven `UNAVAILABLE` sin gastar cupo. Opcional.
+   */
+  profileBlocked?(): boolean;
   /** Solo se envía la matrícula (normalizada) al tercero. */
   searchByPlate(plate: string): Promise<FluidVariant[]>;
   getProfile(sourceVehicleId: string): Promise<FluidComponent[]>;

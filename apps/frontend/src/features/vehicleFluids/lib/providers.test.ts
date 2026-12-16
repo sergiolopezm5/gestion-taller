@@ -11,7 +11,7 @@ import { castrolProfile, iadaProfile, profile } from '@/features/vehicleFluids/t
 
 describe('providers', () => {
   it('configuredSources: todos si el backend no lo dice; si no, solo los configurados en su orden', () => {
-    expect(configuredSources()).toEqual(['CASTROL', 'MOTUL', 'SHELL', 'IADA'])
+    expect(configuredSources()).toEqual(['CASTROL', 'MOTUL', 'SHELL', 'ENI', 'IADA'])
     expect(
       configuredSources([
         { source: 'IADA', configured: true },
@@ -36,6 +36,13 @@ describe('providers', () => {
       'Castrol y Motul reciben solo la matrícula. Motul reutiliza el vehículo ya consultado en Castrol sin volver a enviar la matrícula. En IADA eliges tú el vehículo; no recibe la matrícula.',
     )
     expect(productPageUrl('MOTUL', 'a b')).toBe('https://www.motul.com/es-ES/products/a%20b')
+  })
+
+  it('Eni: no figura entre los que reciben la matrícula y avisa de Castrol', () => {
+    expect(providerPrivacyNote(['CASTROL', 'ENI', 'IADA'])).toBe(
+      'Castrol recibe solo la matrícula. Al consultar Eni, la matrícula puede enviarse a Castrol para identificar el vehículo; a Eni solo llega su identificador. En IADA eliges tú el vehículo; no recibe la matrícula.',
+    )
+    expect(productPageUrl('ENI', 'i-sint')).toBeNull()
   })
 
   it('consultedBySource: una vez por fuente, con la última fecha', () => {

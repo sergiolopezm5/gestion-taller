@@ -22,11 +22,23 @@ export interface FluidSourceDef {
    */
   reuseVehicleIdFrom?: readonly string[];
   /**
+   * Fuente que busca la matrícula en su lugar cuando no hay vehículo reutilizable: la matrícula
+   * nunca llega a esta fuente, solo el id del vehículo (Eni delega en Castrol, D-495). Sin él,
+   * busca la propia fuente.
+   */
+  plateSearchVia?: string;
+  /**
    * Búsquedas por matrícula que un taller puede hacer a esta fuente en 24 h (ventana deslizante,
    * en memoria). La fuente tiene un límite diario por IP compartido por todos los talleres: sin
    * este tope uno solo podría agotarlo. Reutilizar un vehículo guardado no cuenta.
    */
   plateSearchesPerTenantDay?: number;
+  /**
+   * Fichas (`select`) que un taller puede pedir a esta fuente en 24 h (ventana deslizante, en
+   * memoria). Reutilizar un perfil guardado no cuenta hasta que se pide la ficha. `lookup` solo
+   * comprueba que queda cupo, para no buscar en otra fuente una ficha que no se podrá pedir.
+   */
+  profilesPerTenantDay?: number;
 }
 
 export const FLUID_SOURCE_DEFS = [
@@ -42,6 +54,16 @@ export const FLUID_SOURCE_DEFS = [
   // Shell (T-0089): ids de OATS, no los de Castrol (sin `reuseVehicleIdFrom`); sin límite diario
   // conocido (sin `plateSearchesPerTenantDay`: solo D-474 y D-419); no usa nombres de Olyslager.
   { source: 'SHELL', cascade: false, iadaCross: 'PRESELECT' },
+  // Eni (T-0090): su API no busca por matrícula (pide reCAPTCHA), solo por id de vehículo, que es
+  // el de Castrol y Motul. Sin perfil que reutilizar, la matrícula se busca en Castrol.
+  {
+    source: 'ENI',
+    cascade: false,
+    iadaCross: 'MATCH',
+    reuseVehicleIdFrom: ['ENI', 'CASTROL', 'MOTUL'],
+    plateSearchVia: 'CASTROL',
+    profilesPerTenantDay: 20,
+  },
 ] as const satisfies readonly FluidSourceDef[];
 
 /** Fuentes que buscan por matrícula. */
@@ -63,7 +85,9 @@ export interface ResolvedFluidSourceDef {
   cascade: boolean;
   iadaCross: 'MATCH' | 'PRESELECT';
   reuseVehicleIdFrom: readonly FluidSourceName[];
+  plateSearchVia?: FluidSourceName;
   plateSearchesPerTenantDay?: number;
+  profilesPerTenantDay?: number;
 }
 
 export function fluidSourceDef(
@@ -78,6 +102,8 @@ export function fluidSourceDef(
     iadaCross: def?.iadaCross ?? 'MATCH',
     reuseVehicleIdFrom: (def?.reuseVehicleIdFrom ??
       []) as readonly FluidSourceName[],
+    plateSearchVia: def?.plateSearchVia as FluidSourceName | undefined,
     plateSearchesPerTenantDay: def?.plateSearchesPerTenantDay,
+    profilesPerTenantDay: def?.profilesPerTenantDay,
   };
 }

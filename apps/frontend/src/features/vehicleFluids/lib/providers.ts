@@ -35,7 +35,8 @@ function joinNames(sources: FluidProfileSource[]) {
 
 /**
  * Qué recibe cada proveedor: los de matrícula, solo la matrícula; IADA, nada (se elige el vehículo).
- * Motul reutiliza el vehículo ya consultado en Castrol sin volver a enviarla.
+ * Motul reutiliza el vehículo ya consultado en Castrol sin volver a enviarla; Eni identifica el
+ * vehículo vía Castrol y solo recibe su identificador.
  */
 export function providerPrivacyNote(sources: FluidProfileSource[]) {
   const byPlate = sources.filter((source) => FLUID_SOURCE_REGISTRY[source].sendsPlate)
@@ -43,6 +44,9 @@ export function providerPrivacyNote(sources: FluidProfileSource[]) {
   if (byPlate.length > 0) parts.push(`${joinNames(byPlate)} ${byPlate.length > 1 ? 'reciben' : 'recibe'} solo la matrícula.`)
   if (sources.includes('MOTUL')) {
     parts.push('Motul reutiliza el vehículo ya consultado en Castrol sin volver a enviar la matrícula.')
+  }
+  if (sources.includes('ENI')) {
+    parts.push('Al consultar Eni, la matrícula puede enviarse a Castrol para identificar el vehículo; a Eni solo llega su identificador.')
   }
   if (sources.includes('IADA')) parts.push('En IADA eliges tú el vehículo; no recibe la matrícula.')
   return parts.join(' ')

@@ -229,6 +229,7 @@ describe('/vehicle-fluids (HTTP, controlador y guards reales)', () => {
         { source: 'TOTALENERGIES', configured: false },
         { source: 'MOTUL', configured: false },
         { source: 'SHELL', configured: false },
+        { source: 'ENI', configured: false },
         { source: 'IADA', configured: false },
       ],
     });

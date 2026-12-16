@@ -126,5 +126,5 @@ Modelos sin tenantId (aislamiento vía relación padre — revisar en cada query
 - **AssistantDraftStatus**: OPEN | PENDING_APPROVAL | APPLIED | REJECTED | DISCARDED
 - **AssistantDraftSource**: VOICE_CLOUD | VOICE_BROWSER | TEXT
 - **PushKind**: ASSISTANT_APPROVAL_PENDING | ASSISTANT_RESULT | MECHANIC_ASSIGNMENT | STATUS_TIME_ALERT
-- **FluidSource**: CASTROL | TOTALENERGIES | IADA | MOTUL | SHELL
+- **FluidSource**: CASTROL | TOTALENERGIES | IADA | MOTUL | SHELL | ENI
 - **FluidImageStatus**: OK | MISSING

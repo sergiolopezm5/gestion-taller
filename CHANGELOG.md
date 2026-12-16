@@ -13,6 +13,7 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 - 2026-12-16 · T-0087 · F-FLUIDS · Nuevo: desde «Fluidos y capacidades» se abre el buscador oficial de TotalEnergies, Elf, Gulf, Repsol y Petronas con la matrícula ya puesta; TotalEnergies deja de consultarse desde la app.
 - 2026-12-16 · T-0088 · F-FLUIDS · Nuevo: los fluidos se pueden consultar también en Motul, con la imagen de sus botes.
 - 2026-12-16 · T-0089 · F-FLUIDS · Nuevo: los fluidos se pueden consultar también en Shell, con la imagen de sus botes.
+- 2026-12-16 · T-0090 · F-FLUIDS · Nuevo: los fluidos se pueden consultar también en Eni, con la imagen de sus botes, a partir del vehículo ya identificado en Castrol o Motul.
 
 ### Interno
 - 2026-12-15 · T-0086 · F-FLUIDS · Interno: la guía de despliegue en VPS documenta cómo activar «Fluidos y capacidades» a un taller (`tenant:features --fluids-lookup`) y sus variables `FLUIDS_*`.

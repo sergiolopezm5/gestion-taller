@@ -2,11 +2,16 @@ import type { ClientRequest, IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import type { RequestOptions } from 'node:https';
 import { isIP } from 'node:net';
+import { AllowedTarget, targetsAllow } from './allowed-targets';
 import { publicOnlyLookup, PublicLookup } from './public-address';
 
 export interface DownloadOptions {
-  /** Nombres de host exactos, en minúsculas y sin comodines. */
-  allowedHosts: readonly string[];
+  /**
+   * Destinos permitidos: un nombre de host exacto (cadena, en minúsculas y sin comodines; cualquier
+   * ruta) o un `PathPrefixTarget` (host con prefijo de ruta, de `parseAllowedTargets`). Se aplica a
+   * la URL inicial y a cada redirección.
+   */
+  allowedHosts: readonly AllowedTarget[];
   maxBytes: number;
   timeoutMs: number;
   userAgent: string;
@@ -58,36 +63,30 @@ function statusError(status: number): DownloadError {
   return new DownloadError('definitive', 'status', status);
 }
 
-function parseTarget(rawUrl: string, allowedHosts: readonly string[]): URL {
+function parseTarget(rawUrl: string, allowed: readonly AllowedTarget[]): URL {
   let url: URL;
   try {
     url = new URL(rawUrl);
   } catch {
     throw new DownloadError('definitive', 'url');
   }
-  const host = url.hostname.toLowerCase();
-  if (
-    url.protocol !== 'https:' ||
-    url.port !== '' ||
-    url.username ||
-    url.password ||
-    isIP(host.replace(/^\[|\]$/g, '')) !== 0 ||
-    !allowedHosts.includes(host)
-  )
+  if (!isValidTarget(rawUrl, url, allowed))
     throw new DownloadError('definitive', 'host');
   return url;
 }
 
 /**
  * Destino de una redirección (relativo a la URL actual) o el fallo. Un destino `https:` bien
- * formado cuyo único problema es que su host no está en la lista es transitorio (`redirect-host`,
- * sin caché negativa: corregir el entorno surte efecto al momento, D-464); sin `Location` o con
- * esquema, puerto, credenciales o IP literal no válidos, definitivo (`redirect`).
+ * formado cuyo único problema es que no está permitido (host fuera de la lista, o, con prefijo de
+ * ruta, ruta fuera de él en un host de la lista) es transitorio (`redirect-host`, sin caché
+ * negativa: corregir el entorno surte efecto al momento, D-464); sin `Location` o con esquema,
+ * puerto, credenciales o IP literal no válidos, definitivo (`redirect`). La comprobación del
+ * prefijo usa el `Location` crudo: el parser ya habría resuelto `..` o `%2e%2e`.
  */
 function redirectTarget(
   current: URL,
   location: string | undefined,
-  allowedHosts: readonly string[],
+  allowed: readonly AllowedTarget[],
   status: number,
 ): URL | DownloadError {
   const invalid = new DownloadError('definitive', 'redirect', status);
@@ -98,19 +97,28 @@ function redirectTarget(
   } catch {
     return invalid;
   }
-  if (isValidTarget(next, allowedHosts)) return next;
-  return isValidTarget(next, [next.hostname.toLowerCase()])
+  if (isValidTarget(location, next, allowed)) return next;
+  const own = next.hostname.toLowerCase();
+  return isValidTarget(location, next, [own])
     ? new DownloadError('transient', 'redirect-host', status)
     : invalid;
 }
 
-function isValidTarget(url: URL, allowedHosts: readonly string[]): boolean {
-  try {
-    parseTarget(url.toString(), allowedHosts);
-    return true;
-  } catch {
-    return false;
-  }
+/** Esquema, puerto, credenciales, IP literal y destino permitido; sin lanzar. */
+function isValidTarget(
+  raw: string,
+  url: URL,
+  allowed: readonly AllowedTarget[],
+): boolean {
+  const host = url.hostname.toLowerCase();
+  return (
+    url.protocol === 'https:' &&
+    url.port === '' &&
+    !url.username &&
+    !url.password &&
+    isIP(host.replace(/^\[|\]$/g, '')) === 0 &&
+    targetsAllow(allowed, raw, url)
+  );
 }
 
 /**

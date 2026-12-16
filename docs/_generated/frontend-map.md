@@ -103,7 +103,7 @@ Formato rutas: `ruta componente [guard-de-rol]`. Las rutas privadas cuelgan de `
 - **timeEntries** (24 ficheros, 3282 líneas) · pages: time-tracking-page · api: 8 fns → /time-entries · components: 15
 - **tv** (16 ficheros, 2385 líneas) · pages: tv-page · api: 7 fns → /display-screens /display · components: 5
 - **users** (8 ficheros, 1119 líneas) · pages: — · api: 5 fns → /users · components: 4
-- **vehicleFluids** (37 ficheros, 4863 líneas) · pages: — · api: 8 fns → /vehicle-fluids · components: 18
+- **vehicleFluids** (38 ficheros, 5004 líneas) · pages: — · api: 8 fns → /vehicle-fluids · components: 19
 - **vehicles** (12 ficheros, 1752 líneas) · pages: vehicle-detail-page, vehicles-page · api: 6 fns → /vehicles · components: 5
 - **workOrderInspections** (15 ficheros, 1620 líneas) · pages: — · api: 11 fns → /work-orders · components: 12
 - **workOrderParts** (8 ficheros, 1031 líneas) · pages: — · api: 5 fns → /work-orders · components: 4

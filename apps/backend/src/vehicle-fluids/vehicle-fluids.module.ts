@@ -8,6 +8,7 @@ import { FLUIDS_PROVIDERS, FluidsProvider } from './lib/fluid-profile.types';
 import { CastrolFluidsProvider } from './providers/castrol.provider';
 import { IadaFluidsProvider } from './providers/iada.provider';
 import { MotulFluidsProvider } from './providers/motul.provider';
+import { ShellFluidsProvider } from './providers/shell.provider';
 import { TotalEnergiesFluidsProvider } from './providers/totalenergies.provider';
 import { VariantCache } from './variant-cache';
 import { VehicleFluidsController } from './vehicle-fluids.controller';
@@ -21,6 +22,7 @@ export const FLUIDS_PROVIDER_CLASSES: Type<FluidsProvider>[] = [
   CastrolFluidsProvider,
   TotalEnergiesFluidsProvider,
   MotulFluidsProvider,
+  ShellFluidsProvider,
 ];
 
 @Module({

@@ -1,9 +1,7 @@
 import { FluidsSourceError } from '../lib/fluid-profile.types';
 import { fakeJwt, fixture, jsonResponse } from '../testing/helpers';
-import {
-  TotalEnergiesFluidsProvider,
-  totalKind,
-} from './totalenergies.provider';
+import { oatsKind } from '../lib/oats';
+import { TotalEnergiesFluidsProvider } from './totalenergies.provider';
 
 const BASE = 'https://total.test';
 const SITE = 'https://total.test/SITE';
@@ -195,22 +193,20 @@ describe('TotalEnergiesFluidsProvider', () => {
     });
 
     it('clasifica por tipo original y nombre', () => {
-      expect(totalKind('Engine', 'Motor')).toBe('ENGINE_OIL');
-      expect(totalKind('Transmission', 'Transmisión (Manual)')).toBe(
+      expect(oatsKind('Engine', 'Motor')).toBe('ENGINE_OIL');
+      expect(oatsKind('Transmission', 'Transmisión (Manual)')).toBe(
         'MANUAL_GEARBOX',
       );
-      expect(totalKind('Transmission', 'Transmisión (automática)')).toBe(
+      expect(oatsKind('Transmission', 'Transmisión (automática)')).toBe(
         'AUTO_GEARBOX',
       );
-      expect(totalKind('Transmission', 'Diferencial')).toBe('OTHER');
-      expect(totalKind('Coolant', 'Refrigerante')).toBe('COOLANT');
-      expect(totalKind('Brake and Clutch', 'Sistema de freno')).toBe('BRAKE');
-      expect(totalKind('Steering', 'Dirección asistida')).toBe(
-        'POWER_STEERING',
-      );
-      expect(totalKind('Greases', 'Puntos de Engrase')).toBe('GREASE');
-      expect(totalKind('Other', 'Aire acondicionado')).toBe('AC');
-      expect(totalKind('Other', 'Otra cosa')).toBe('OTHER');
+      expect(oatsKind('Transmission', 'Diferencial')).toBe('OTHER');
+      expect(oatsKind('Coolant', 'Refrigerante')).toBe('COOLANT');
+      expect(oatsKind('Brake and Clutch', 'Sistema de freno')).toBe('BRAKE');
+      expect(oatsKind('Steering', 'Dirección asistida')).toBe('POWER_STEERING');
+      expect(oatsKind('Greases', 'Puntos de Engrase')).toBe('GREASE');
+      expect(oatsKind('Other', 'Aire acondicionado')).toBe('AC');
+      expect(oatsKind('Other', 'Otra cosa')).toBe('OTHER');
     });
 
     it('el HTML del proveedor sale como texto plano', async () => {

@@ -25,7 +25,7 @@ export type FluidGroup = {
 
 /**
  * Orden de los proveedores dentro de cada tipo (T-0085): el refrigerante empieza por IADA; el resto
- * (aceite de motor incluido) por el orden del registro: Castrol, Motul, TotalEnergies e IADA.
+ * (aceite de motor incluido) por el orden del registro: Castrol, Motul, Shell, TotalEnergies e IADA.
  */
 const SOURCE_ORDER = FLUID_SOURCE_ORDER
 const SOURCE_ORDER_BY_KIND: Partial<Record<FluidKind, FluidProfileSource[]>> = {

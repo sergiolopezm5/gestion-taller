@@ -1,0 +1,843 @@
+{
+ "@created": "2026-12-02T21:04:00.703Z",
+ "equipment": {
+  "@btid": "cars",
+  "@cxid": "000011364",
+  "@guid": "3405187513233636",
+  "@hpid": "hp55920",
+  "@href": "/equipment/a4_b5_8d2_1_9_tdi_55kw_aff_FawEcAxbo",
+  "@id": "FawEcAxbo",
+  "@language": "es",
+  "family": {
+   "@original": "Cars",
+   "#text": "Automóviles"
+  },
+  "familygroup": [
+   {
+    "@original": "Cars",
+    "#text": "Automóviles"
+   }
+  ],
+  "manufacturer": "AUDI",
+  "manufacturer_original": "AUDI",
+  "model": "A4 B5 (8D2) 1.9 TDI 55kW (AFF)",
+  "model_original": "A4 B5 (8D2) 1.9 TDI 55kW (AFF)",
+  "alt_fueltype": "Diesel",
+  "alt_fueltype_original": "Diesel",
+  "series": [
+   {
+    "@original": "A4",
+    "#text": "A4"
+   }
+  ],
+  "displacement": [
+   "1.9"
+  ],
+  "yearfrom": "1995",
+  "yearto": "2000",
+  "display_year": "1995-2000",
+  "capacity_unit": "litres",
+  "custom_tag": [
+   {
+    "@name": "equipment_market",
+    "#text": "b2c"
+   }
+  ],
+  "application": [
+   {
+    "@guid": "3415083612074553",
+    "@id": "1",
+    "name": "Motor",
+    "app_type": "Motor",
+    "app_type_original": "Engine",
+    "capacity": {
+     "@type": "choice",
+     "option": "3.8"
+    },
+    "display_capacity": "3,8",
+    "product": [
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "171016",
+      "@tier": "t1",
+      "@tier_name": "Premium",
+      "@type": "p",
+      "name": "Helix Ultra ECT C2/C3 0W-30",
+      "external_id": "001F2651",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/6c8f2632-e2ef-4fd4-a4f9-1663149a2595.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=118518571",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001F2651.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Shell Helix Ultra ECT C2/C3 está formulado con la tecnología compatible con los sistemas de control de emisiones más avanzada, que ayuda a mantener limpios los …"
+       },
+       {
+        "@type": "product_title",
+        "#text": "Aceite de motor 100% sintético- La última tecnología de Shell para vehículos con sistemas de control de emisiones"
+       }
+      ]
+     },
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "171184",
+      "@tier": "t2",
+      "@tier_name": "Standard",
+      "@type": "p",
+      "name": "Helix Ultra ECT MULTI 5W-30",
+      "external_id": "001I2701",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/b2c63fa0-f9b4-49ef-9fa6-e6137b7c1780.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=167080690",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/es/001I2701.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Shell Helix Ultra ECT MULTI 5W-30 ha sido formulado con la tecnología más avanzada compatible con los sistemas de tratamiento de emisiones. Mantiene limpio el f…"
+       }
+      ]
+     },
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "491051",
+      "@tier": "t3",
+      "@tier_name": "Alternative",
+      "@type": "p",
+      "name": "Helix Extra ECT Multi 5W-30",
+      "external_id": "001N7179",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/870cadf3-fbaf-4182-b618-a859f3a38828.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=201448760",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/es/001N7179.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Shell Helix Extra ECT Multi utiliza tecnología antifricción que ayuda a reducir las fricciones del motor para proporcionar una mayor protección y economía de co…"
+       }
+      ]
+     },
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "171157",
+      "@tier": "t4",
+      "@tier_name": "t4",
+      "@type": "p",
+      "name": "Helix HX8 ECT 5W-30",
+      "external_id": "001F9607",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/0a1fdd10-751e-466d-8588-ca7aa3393211.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=131716182",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001F9607.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Lubricante formulado con bajo contenido en cenizas, (\"low ash\"), adecuado para mantener limpios los filtros de partículas diésel, contribuyendo así a un óptimo …"
+       },
+       {
+        "@type": "product_title",
+        "#text": "Aceite de motor 100% sintético - rendimiento impecable de su motor, mayor limpieza y protección"
+       }
+      ]
+     }
+    ],
+    "fueltype": {
+     "@original": "D",
+     "#text": "D"
+    },
+    "display_name": "Motor (D)",
+    "display_coption": "Longlife Service:Flexible interval, o Mantenimiento de larga duración",
+    "coption": {
+     "conjunction": [
+      {
+       "bind": [
+        {
+         "var": "regime",
+         "value": {
+          "@display_name": "Régimen",
+          "@display_value": "Mantenimiento de larga duración",
+          "@value": "Longlife Service"
+         }
+        },
+        {
+         "var": "ociunits",
+         "value": {
+          "@display_name": "ociunits",
+          "@display_value": "sistema métrico",
+          "@value": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "bind": [
+        {
+         "var": "regime",
+         "value": {
+          "@display_name": "Régimen",
+          "@display_value": "Longlife Service:Flexible interval",
+          "@value": "Longlife Service:Flexible interval"
+         }
+        },
+        {
+         "var": "ociunits",
+         "value": {
+          "@display_name": "ociunits",
+          "@display_value": "sistema métrico",
+          "@value": "metric"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "@guid": "3415083129010922",
+    "@id": "2",
+    "name": "Motor",
+    "app_type": "Motor",
+    "app_type_original": "Engine",
+    "capacity": {
+     "@type": "choice",
+     "option": "3.8"
+    },
+    "display_capacity": "3,8",
+    "note_ref": [
+     {
+      "@id": "cond-49f2445d-9fcf-4390-a802-95f93710946d",
+      "@noteclass": "lube",
+      "@noteindex": "a"
+     },
+     {
+      "@id": "altrec_2_1",
+      "@noteclass": "lube",
+      "@noteindex": "b"
+     }
+    ],
+    "product": [
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "171162",
+      "@tier": "t1",
+      "@tier_name": "Premium",
+      "@type": "p",
+      "name": "Helix Ultra 0W-40",
+      "external_id": "001I1536",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/ec1fa4ec-00f1-4d44-a275-479da4594d17.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=172734268",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001I1536.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Shell Helix Ultra ha sido formulado con la exclusiva tecnología de limpieza activa de Shell para ayudar a los motores de alto rendimiento a funcionar con la máx…"
+       },
+       {
+        "@type": "product_title",
+        "#text": "Aceite de motor 100% sintético- La formulación más avanzada de Shell para motores de alto rendimiento"
+       }
+      ]
+     },
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "171014",
+      "@tier": "t2",
+      "@tier_name": "Standard",
+      "@type": "p",
+      "name": "Helix Ultra 5W-40",
+      "external_id": "001I1539",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/a352d808-db91-4fea-864b-801af1d2ee93.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=186449780",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/es/001I1539.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Shell Helix Ultra ha sido formulado con la tecnología de limpieza activa exclusiva de Shell, que ayuda a mantener su motor operando con la mayor eficiencia y pr…"
+       },
+       {
+        "@type": "product_title",
+        "#text": "Aceite de motor 100% sintético- La formulación más avanzada de Shell para motores de alto rendimiento"
+       }
+      ]
+     },
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "171011",
+      "@tier": "t3",
+      "@tier_name": "Alternative",
+      "@type": "p",
+      "name": "Helix HX7 5W-40",
+      "external_id": "001I1552",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/352f46bd-5139-456a-a968-19b50c79491b.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=179691526",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/es/001I1552.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Shell Helix HX7 ayuda a mantener los motores limpios y protegidos, ayudando a prevenir la formación de lodos y depósitos. Es adecuado para una amplia variedad d…"
+       },
+       {
+        "@type": "product_title",
+        "#text": "Aceite de motor de tecnología sintética- Ayuda a mantener la limpieza y eficiencia del motor"
+       }
+      ]
+     }
+    ],
+    "fueltype": {
+     "@original": "D",
+     "#text": "D"
+    },
+    "display_name": "Motor (D)",
+    "display_coption": "Fixed interval:Time/Distance Dependent Service",
+    "display_lube_note_refs": "a, b",
+    "coption": {
+     "conjunction": [
+      {
+       "bind": [
+        {
+         "var": "regime",
+         "value": {
+          "@display_name": "Régimen",
+          "@display_value": "Fixed interval:Time/Distance Dependent Service",
+          "@value": "Fixed interval:Time/Distance Dependent Service"
+         }
+        },
+        {
+         "var": "ociunits",
+         "value": {
+          "@display_name": "ociunits",
+          "@display_value": "sistema métrico",
+          "@value": "metric"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "@guid": "3415083609179959",
+    "@id": "8",
+    "name": "Transmisión (automática)",
+    "app_type": "Transmisión",
+    "app_type_original": "Transmission",
+    "capacity": {
+     "@type": "choice",
+     "option": "9.0"
+    },
+    "display_capacity": "9,0",
+    "product": [
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "171148",
+      "@tier": "t1",
+      "@tier_name": "Premium",
+      "@type": "p",
+      "name": "Spirax S6 ATF X",
+      "external_id": "001F3526",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/860e9d11-2a6f-44c5-a961-359f15a54479.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=147120585",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001F3526.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Aceite premium con tecnología sintética para transmisiones automáticas con requerimientos de baja viscosidad en General Motors, Ford y muchos otros coches y cam…"
+       }
+      ]
+     },
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "171109",
+      "@tier": "t2",
+      "@tier_name": "Standard",
+      "@type": "p",
+      "name": "Spirax S5 ATF X",
+      "external_id": "001D8303",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/bedf728f-c0c0-44ca-beec-3dd55e22960f.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=120767295",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/es/001D8303.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Shell Spirax S5 ATF X es un aceite premium de alto rendimiento, fabricado con aceite base de tecnología sintética que cumple los requerimientos de la mayoría de…"
+       },
+       {
+        "@type": "product_title",
+        "#text": "Aceite premium para transmisiones automáticas, tipo multi-ATF, de tecnología sintética."
+       }
+      ]
+     }
+    ],
+    "display_name": "Transmisión (automática)",
+    "coption": {
+     "conjunction": [
+      {
+       "bind": [
+        {
+         "var": "ociunits",
+         "value": {
+          "@display_name": "ociunits",
+          "@display_value": "sistema métrico",
+          "@value": "metric"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "@guid": "3415083612074573",
+    "@id": "10",
+    "name": "Refrigerante",
+    "app_type": "Refrigerante",
+    "app_type_original": "Coolant",
+    "capacity": {
+     "@type": "choice",
+     "option": "7.0"
+    },
+    "display_capacity": "7,0",
+    "note_ref": [
+     {
+      "@id": "cond-832426f0-416a-4e1b-bc0f-48eb5d6e7078",
+      "@noteclass": "lube",
+      "@noteindex": "c"
+     },
+     {
+      "@id": "altrec_10_1",
+      "@noteclass": "lube",
+      "@noteindex": "d"
+     },
+     {
+      "@id": "altrec_10_2",
+      "@noteclass": "lube",
+      "@noteindex": "e"
+     }
+    ],
+    "product": [
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "171187",
+      "@tier": "t1",
+      "@tier_name": "Premium",
+      "@type": "p",
+      "name": "Coolant Longlife Ready to Use",
+      "external_id": "001J0928",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/342252a8-b5e0-4d93-9f00-133cdedf8743.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=166985585",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001J0928.jpg",
+        "@type": "packshot"
+       }
+      ]
+     },
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "335050",
+      "@tier": "t2",
+      "@tier_name": "Standard",
+      "@type": "p",
+      "name": "Coolant Longlife Ready to Use (Med)",
+      "external_id": "001J0922",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/50dffa1d-9e48-4dd6-a983-c9e4bf1294ad.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=167103086",
+        "@type": "msds"
+       }
+      ]
+     }
+    ],
+    "display_name": "Refrigerante",
+    "display_lube_note_refs": "c, d, e",
+    "coption": {
+     "conjunction": [
+      {
+       "bind": [
+        {
+         "var": "ociunits",
+         "value": {
+          "@display_name": "ociunits",
+          "@display_value": "sistema métrico",
+          "@value": "metric"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "@guid": "3415083612074583",
+    "@id": "14",
+    "name": "Puntos de Engrase",
+    "app_type": "Grasa",
+    "app_type_original": "Greases",
+    "product": [
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "170994",
+      "@tier": "t1",
+      "@tier_name": "Premium",
+      "@type": "p",
+      "name": "Gadus S3 V220C 2",
+      "external_id": "001D8425",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/903fe3b8-898d-43b9-9c08-1abe5712e425.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=94182404",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001D8425.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Las grasas Shell Gadus S3 V220C son grasas multiuso de calidad superior formuladas con aceite base mineral de alto índice de viscosidad y un jabón de complejo d…"
+       },
+       {
+        "@type": "product_title",
+        "#text": "Grasa multiuso de calidad superior de extrema presión"
+       }
+      ]
+     },
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "170986",
+      "@tier": "t2",
+      "@tier_name": "Standard",
+      "@type": "p",
+      "name": "Gadus S2 V220 2",
+      "external_id": "001D8451",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/a29c9759-dfab-46da-a3f2-5a983411be4e.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=94187861",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001D8451.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Las grasas Shell Gadus S2 V220 son grasas multiuso diseñadas para lubricación de cojinetes y rodamientos, así como de bisagras y superficies que deslizan entre …"
+       },
+       {
+        "@type": "product_title",
+        "#text": "Grasa multiuso de alto rendimiento con características de Extrema Presión"
+       }
+      ]
+     },
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "170975",
+      "@tier": "t3",
+      "@tier_name": "Alternative",
+      "@type": "p",
+      "name": "Gadus S1 V160 2",
+      "external_id": "001D8565",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/fae5868a-4824-43f5-9e5d-16ea254effb6.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=118182044",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001D8565.png",
+        "@type": "packshot"
+       }
+      ]
+     },
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "170976",
+      "@tier": "t4",
+      "@tier_name": "t4",
+      "@type": "p",
+      "name": "Gadus S1 V220 2",
+      "external_id": "001D8522",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/63f195e8-06b5-41e2-a2ff-f8c7fa4fba7e.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=94189374",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001D8522.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_title",
+        "#text": "Grasa multiuso para aplicaciones de extrema presión"
+       }
+      ]
+     }
+    ],
+    "display_name": "Puntos de Engrase",
+    "coption": {
+     "conjunction": [
+      {
+       "bind": [
+        {
+         "var": "ociunits",
+         "value": {
+          "@display_name": "ociunits",
+          "@display_value": "sistema métrico",
+          "@value": "metric"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "application_index": {
+   "app_ref": [
+    {
+     "name": "Motor",
+     "fueltype": "D",
+     "display_name": "Motor (D)",
+     "decision_tree": {
+      "type": "choice",
+      "choice": {
+       "var": "regime",
+       "display_name": "Régimen",
+       "option": [
+        {
+         "value": "Fixed interval:Time/Distance Dependent Service",
+         "display_value": "Fixed interval:Time/Distance Dependent Service",
+         "type": "application",
+         "application_id": "2"
+        },
+        {
+         "value": "Longlife Service:Flexible interval",
+         "display_value": "Longlife Service:Flexible interval",
+         "type": "application",
+         "application_id": "1"
+        },
+        {
+         "value": "Longlife Service",
+         "display_value": "Mantenimiento de larga duración",
+         "type": "application",
+         "application_id": "1"
+        }
+       ]
+      }
+     },
+     "application_ids": [
+      "1",
+      "2"
+     ]
+    },
+    {
+     "name": "Transmisión (automática)",
+     "display_name": "Transmisión (automática)",
+     "decision_tree": {
+      "type": "application",
+      "application_id": "8"
+     },
+     "application_ids": [
+      "8"
+     ]
+    },
+    {
+     "name": "Refrigerante",
+     "display_name": "Refrigerante",
+     "decision_tree": {
+      "type": "application",
+      "application_id": "10"
+     },
+     "application_ids": [
+      "10"
+     ]
+    },
+    {
+     "name": "Puntos de Engrase",
+     "display_name": "Puntos de Engrase",
+     "decision_tree": {
+      "type": "application",
+      "application_id": "14"
+     },
+     "application_ids": [
+      "14"
+     ]
+    }
+   ]
+  },
+  "app_note": [
+   {
+    "@id": "cond-49f2445d-9fcf-4390-a802-95f93710946d",
+    "@noteclass": "lube",
+    "@noteindex": "a",
+    "#text": "Todas las temperaturas"
+   },
+   {
+    "@id": "altrec_2_1",
+    "@noteclass": "lube",
+    "@noteindex": "b",
+    "#text": "Recomendaciones alternativas, Todas las temperaturas: Helix Extra ECT Multi 5W-30 / Helix HX8 ECT 5W-30 / Helix HX7 Professional AV 5W-30; Helix HX7 10W-40; Hel…"
+   },
+   {
+    "@id": "cond-832426f0-416a-4e1b-bc0f-48eb5d6e7078",
+    "@noteclass": "lube",
+    "@noteindex": "c",
+    "#text": "Agua desionizada con 60% anticongelante y >-40°C"
+   },
+   {
+    "@id": "altrec_10_1",
+    "@noteclass": "lube",
+    "@noteindex": "d",
+    "#text": "Recomendaciones alternativas, Agua desionizada con 40% anticongelante, >-25°C: Coolant Longlife Ready to Use / Coolant Longlife Ready to Use (Med)"
+   },
+   {
+    "@id": "altrec_10_2",
+    "@noteclass": "lube",
+    "@noteindex": "e",
+    "#text": "Recomendaciones alternativas, Agua desionizada con 50% anticongelante, >-35°C: Coolant Longlife Ready to Use / Coolant Longlife Ready to Use (Med)"
+   }
+  ],
+  "change_intervals": [
+   {
+    "@application_id": "2",
+    "@application_name": "Motor (D)",
+    "interval": [
+     {
+      "@display_name": "Km Máx.",
+      "@display_unit": "Km",
+      "@unit": "km",
+      "#text": "15000"
+     },
+     {
+      "@display_name": "Meses Máx.",
+      "@display_unit": "Meses",
+      "@unit": "months",
+      "#text": "12"
+     }
+    ]
+   }
+  ],
+  "display_name_short": "A4 B5 (8D2) 1.9 TDI 55kW (AFF)",
+  "fueltype": {
+   "@original": "D",
+   "#text": "D"
+  },
+  "display_name_long": "A4 B5 (8D2) 1.9 TDI 55kW (AFF) (D) (1995-2000)"
+ }
+}

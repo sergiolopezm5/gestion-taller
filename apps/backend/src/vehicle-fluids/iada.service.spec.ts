@@ -238,6 +238,28 @@ describe('IadaService', () => {
     });
   });
 
+  describe('crossFrom desde Shell (PRESELECT, T-0089)', () => {
+    it('1234BCD con la variante de Shell: NONE con preselect, sin guardar nada', async () => {
+      mockIada();
+      const { service, prisma } = build();
+      const shell: FluidVariant = {
+        sourceVehicleId: 'FawEcAxbo',
+        make: 'AUDI',
+        model: 'A4',
+        type: 'A4 B5 (8D2) 1.9 TDI 55kW (AFF)',
+        yearFrom: 1995,
+        yearTo: 2000,
+        label: 'AUDI x · Diesel',
+      };
+      const result = await service.crossFrom(T1, U1, '1234BCD', 'SHELL', shell);
+      expect(result).toMatchObject({
+        status: 'NONE',
+        preselect: { make: 'Audi (EU)' },
+      });
+      expect(prisma.profiles).toHaveLength(0);
+    });
+  });
+
   describe('selectores manuales', () => {
     it('cascada marca -> modelo -> tipo -> select, con verificación por taller', async () => {
       const spy = mockIada();

@@ -1,0 +1,417 @@
+{
+ "@created": "2026-12-02T21:04:12.506Z",
+ "equipment": {
+  "@btid": "cars",
+  "@cxid": "000142258",
+  "@guid": "3405187513364530",
+  "@hpid": "hp619029266",
+  "@href": "/equipment/a5_sportback_f5a_f5f_50_tdi_mild_hybrid_quattro_210kw_dmga_FawEcBVf0",
+  "@id": "FawEcBVf0",
+  "@language": "es",
+  "family": {
+   "@original": "Cars",
+   "#text": "Automóviles"
+  },
+  "familygroup": [
+   {
+    "@original": "Cars",
+    "#text": "Automóviles"
+   }
+  ],
+  "manufacturer": "AUDI",
+  "manufacturer_original": "AUDI",
+  "model": "A5 Sportback (F5A, F5F) 50 TDI Mild Hybrid quattro 210kW (DMGA)",
+  "model_original": "A5 Sportback (F5A, F5F) 50 TDI Mild Hybrid quattro 210kW (DMGA)",
+  "alt_fueltype": "Diésel/Eléctrico",
+  "alt_fueltype_original": "Diesel/Electro",
+  "series": [
+   {
+    "@original": "A5",
+    "#text": "A5"
+   }
+  ],
+  "displacement": [
+   "3.0"
+  ],
+  "yearfrom": "2020",
+  "display_year": "2020-",
+  "capacity_unit": "litres",
+  "custom_tag": [
+   {
+    "@name": "equipment_market",
+    "#text": "b2c"
+   }
+  ],
+  "application": [
+   {
+    "@guid": "3415083596709534",
+    "@id": "1",
+    "name": "Motor",
+    "app_type": "Motor",
+    "app_type_original": "Engine",
+    "capacity": {
+     "@type": "choice",
+     "option": "6.1"
+    },
+    "display_capacity": "6,1",
+    "note_ref": [
+     {
+      "@id": "37355563-56b1-46b4-a843-15004b468c3e",
+      "@noteclass": "lube",
+      "@noteindex": "a"
+     },
+     {
+      "@id": "b47646e6-df60-41a8-a8ee-4b9544392572",
+      "@noteclass": "lube",
+      "@noteindex": "b"
+     }
+    ],
+    "product": [
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "171016",
+      "@tier": "t1",
+      "@tier_name": "Premium",
+      "@type": "p",
+      "name": "Helix Ultra ECT C2/C3 0W-30",
+      "external_id": "001F2651",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/6c8f2632-e2ef-4fd4-a4f9-1663149a2595.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=118518571",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001F2651.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Shell Helix Ultra ECT C2/C3 está formulado con la tecnología compatible con los sistemas de control de emisiones más avanzada, que ayuda a mantener limpios los …"
+       },
+       {
+        "@type": "product_title",
+        "#text": "Aceite de motor 100% sintético- La última tecnología de Shell para vehículos con sistemas de control de emisiones"
+       }
+      ]
+     }
+    ],
+    "fueltype": {
+     "@original": "D",
+     "#text": "D"
+    },
+    "display_name": "Motor (D)",
+    "display_lube_note_refs": "a, b",
+    "coption": {
+     "conjunction": [
+      {
+       "bind": [
+        {
+         "var": "regime",
+         "value": {
+          "@display_name": "Régimen",
+          "@display_value": "Fixed interval:Time/Distance Dependent Service",
+          "@value": "Fixed interval:Time/Distance Dependent Service"
+         }
+        },
+        {
+         "var": "ociunits",
+         "value": {
+          "@display_name": "ociunits",
+          "@display_value": "sistema métrico",
+          "@value": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "bind": [
+        {
+         "var": "regime",
+         "value": {
+          "@display_name": "Régimen",
+          "@display_value": "Longlife Service:Flexible interval",
+          "@value": "Longlife Service:Flexible interval"
+         }
+        },
+        {
+         "var": "ociunits",
+         "value": {
+          "@display_name": "ociunits",
+          "@display_value": "sistema métrico",
+          "@value": "metric"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "@guid": "3415083596709550",
+    "@id": "12",
+    "name": "Caja de Transferencia",
+    "app_type": "Transmisión",
+    "app_type_original": "Transmission",
+    "capacity": {
+     "@type": "choice",
+     "option": "0.8"
+    },
+    "display_capacity": "0,8",
+    "note_ref": [
+     {
+      "@id": "m",
+      "@noteclass": "capacity",
+      "@noteindex": "c"
+     }
+    ],
+    "display_name": "Caja de Transferencia",
+    "display_capacity_note_refs": "c",
+    "coption": {
+     "conjunction": [
+      {
+       "bind": [
+        {
+         "var": "ociunits",
+         "value": {
+          "@display_name": "ociunits",
+          "@display_value": "sistema métrico",
+          "@value": "metric"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "@guid": "3415083609258403",
+    "@id": "4",
+    "name": "Transmisión (automática)",
+    "app_type": "Transmisión",
+    "app_type_original": "Transmission",
+    "capacity": {
+     "@type": "range",
+     "min": "3.6",
+     "max": "4.0"
+    },
+    "display_capacity": "3,6 - 4,0",
+    "note_ref": [
+     {
+      "@id": "i",
+      "@noteclass": "capacity",
+      "@noteindex": "d"
+     }
+    ],
+    "product": [
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "171148",
+      "@tier": "t1",
+      "@tier_name": "Premium",
+      "@type": "p",
+      "name": "Spirax S6 ATF X",
+      "external_id": "001F3526",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/860e9d11-2a6f-44c5-a961-359f15a54479.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=147120585",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001F3526.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Aceite premium con tecnología sintética para transmisiones automáticas con requerimientos de baja viscosidad en General Motors, Ford y muchos otros coches y cam…"
+       }
+      ]
+     },
+     {
+      "@channel_name": "Spain",
+      "@cid": "c1",
+      "@id": "171109",
+      "@tier": "t2",
+      "@tier_name": "Standard",
+      "@type": "p",
+      "name": "Spirax S5 ATF X",
+      "external_id": "001D8303",
+      "resource": [
+       {
+        "@href": "https://www.shell-livedocs.com/data/published/es/bedf728f-c0c0-44ca-beec-3dd55e22960f.pdf",
+        "@type": "tds"
+       },
+       {
+        "@href": "http://www.epc.shell.com/DocumentRetrieve?documentId=120767295",
+        "@type": "msds"
+       },
+       {
+        "@href": "https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/es/001D8303.png",
+        "@type": "packshot"
+       },
+       {
+        "@type": "product_description",
+        "#text": "Shell Spirax S5 ATF X es un aceite premium de alto rendimiento, fabricado con aceite base de tecnología sintética que cumple los requerimientos de la mayoría de…"
+       },
+       {
+        "@type": "product_title",
+        "#text": "Aceite premium para transmisiones automáticas, tipo multi-ATF, de tecnología sintética."
+       }
+      ]
+     }
+    ],
+    "display_name": "Transmisión (automática)",
+    "display_capacity_note_refs": "d",
+    "coption": {
+     "conjunction": [
+      {
+       "bind": [
+        {
+         "var": "ociunits",
+         "value": {
+          "@display_name": "ociunits",
+          "@display_value": "sistema métrico",
+          "@value": "metric"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "@guid": "3415083596709539",
+    "@id": "6",
+    "name": "Diferencial - delantero",
+    "app_type": "Diferencial",
+    "app_type_original": "Differential",
+    "capacity": {
+     "@type": "choice",
+     "option": "0.9"
+    },
+    "display_capacity": "0,9",
+    "note_ref": [
+     {
+      "@id": "k",
+      "@noteclass": "capacity",
+      "@noteindex": "e"
+     }
+    ],
+    "display_name": "Diferencial - delantero",
+    "display_capacity_note_refs": "e",
+    "coption": {
+     "conjunction": [
+      {
+       "bind": [
+        {
+         "var": "ociunits",
+         "value": {
+          "@display_name": "ociunits",
+          "@display_value": "sistema métrico",
+          "@value": "metric"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "application_index": {
+   "app_ref": [
+    {
+     "name": "Motor",
+     "fueltype": "D",
+     "display_name": "Motor (D)",
+     "decision_tree": {
+      "type": "application",
+      "application_id": "1"
+     },
+     "application_ids": [
+      "1"
+     ]
+    },
+    {
+     "name": "Caja de Transferencia",
+     "display_name": "Caja de Transferencia",
+     "decision_tree": {
+      "type": "application",
+      "application_id": "12"
+     },
+     "application_ids": [
+      "12"
+     ]
+    },
+    {
+     "name": "Transmisión (automática)",
+     "display_name": "Transmisión (automática)",
+     "decision_tree": {
+      "type": "application",
+      "application_id": "4"
+     },
+     "application_ids": [
+      "4"
+     ]
+    },
+    {
+     "name": "Diferencial - delantero",
+     "display_name": "Diferencial - delantero",
+     "decision_tree": {
+      "type": "application",
+      "application_id": "6"
+     },
+     "application_ids": [
+      "6"
+     ]
+    }
+   ]
+  },
+  "app_note": [
+   {
+    "@id": "37355563-56b1-46b4-a843-15004b468c3e",
+    "@noteclass": "lube",
+    "@noteindex": "a",
+    "#text": "Intervalos de cambio de aceite, Fixed interval:Time/Distance Dependent Service: 15000 km, 12 Meses"
+   },
+   {
+    "@id": "b47646e6-df60-41a8-a8ee-4b9544392572",
+    "@noteclass": "lube",
+    "@noteindex": "b",
+    "#text": "Intervalos de cambio de aceite, Longlife Service:Flexible interval: No hay información disponible"
+   },
+   {
+    "@id": "m",
+    "@noteclass": "capacity",
+    "@noteindex": "c",
+    "#text": "Llenado para toda la vida, 0,8 litros"
+   },
+   {
+    "@id": "i",
+    "@noteclass": "capacity",
+    "@noteindex": "d",
+    "#text": "Llenado para toda la vida, 3,6 - 4,0 litros"
+   },
+   {
+    "@id": "k",
+    "@noteclass": "capacity",
+    "@noteindex": "e",
+    "#text": "Llenado para toda la vida, 0,9 litros"
+   }
+  ],
+  "display_name_short": "A5 Sportback (F5A, F5F) 50 TDI Mild Hybrid quattro 210kW (DMGA)",
+  "fueltype": {
+   "@original": "D",
+   "#text": "D"
+  },
+  "display_name_long": "A5 Sportback (F5A, F5F) 50 TDI Mild Hybrid quattro 210kW (DMGA) (D) (2020-)"
+ }
+}

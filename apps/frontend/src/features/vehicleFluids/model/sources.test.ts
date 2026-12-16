@@ -24,6 +24,18 @@ describe('registro de fuentes de fluidos (T-0088)', () => {
     expect(motul.productPageUrl?.('17724')).toBe('https://www.motul.com/es-ES/products/17724')
   })
 
+  it('Shell: consultable con matrícula, sin ficha de producto y tras Motul', () => {
+    expect(FLUID_SOURCE_REGISTRY.SHELL).toMatchObject({
+      label: 'Shell',
+      searchUrl: 'https://www.shell.es/conductores/aceites-de-motor-shell/lubematch.html',
+      productPageUrl: null,
+      consultable: true,
+      sendsPlate: true,
+    })
+    expect(FLUID_SOURCE_REGISTRY.SHELL.logo).toBeTruthy()
+    expect(FLUID_SOURCE_ORDER.indexOf('SHELL')).toBe(FLUID_SOURCE_ORDER.indexOf('MOTUL') + 1)
+  })
+
   it('los mapas derivados de types.ts salen del registro', () => {
     for (const source of FLUID_SOURCE_ORDER) {
       expect(FLUID_SOURCE_LABELS[source]).toBe(FLUID_SOURCE_REGISTRY[source].label)

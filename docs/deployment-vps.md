@@ -130,6 +130,7 @@ FLUIDS_IADA_URL=https://www.iada.es/apiSoapController_buscador_vehiculo.php
 FLUIDS_IADA_REFERER=https://www.iada.es/buscador-de-lubricantes/
 FLUIDS_IADA_SITE_URL=https://www.iada.es
 FLUIDS_IMAGE_HOSTS=castrol.com,www.castrol.com,total-cdn-lmdb.afineo.io,www.iada.es,azupim01.motul.com
+# Shell (T-0089), al activarla: FLUIDS_SHELL_BASE_URL (valor en .env.prod.example) y añadir s3.amazonaws.com/oats.packshots/ a FLUIDS_IMAGE_HOSTS
 ```
 
 ### Sesión (T-0064)

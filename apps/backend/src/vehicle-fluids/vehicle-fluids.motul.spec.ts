@@ -325,13 +325,14 @@ describe('VehicleFluidsService con Motul', () => {
   });
 
   describe('estado de proveedores', () => {
-    it('providerStatus: Castrol, TotalEnergies, Motul e IADA, en ese orden', () => {
+    it('providerStatus: Castrol, TotalEnergies, Motul, Shell e IADA, en ese orden', () => {
       motul.configured = true;
       castrol.configured = false;
       expect(service.providerStatus().map((p) => p.source)).toEqual([
         'CASTROL',
         'TOTALENERGIES',
         'MOTUL',
+        'SHELL',
         'IADA',
       ]);
       expect(

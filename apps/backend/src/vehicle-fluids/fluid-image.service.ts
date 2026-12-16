@@ -7,6 +7,12 @@ import {
 } from '@nestjs/common';
 import { parse } from 'node-html-parser';
 import {
+  AllowedTarget,
+  hostAllowed,
+  parseAllowedTargets,
+  targetsAllow,
+} from '../common/http/allowed-targets';
+import {
   DownloadDeps,
   downloadLimited,
   DownloadError,
@@ -45,11 +51,20 @@ function notFound(): NotFoundException {
   });
 }
 
-function imageHosts(): string[] {
-  return (process.env.FLUIDS_IMAGE_HOSTS ?? '')
-    .split(',')
-    .map((h) => h.trim().toLowerCase())
-    .filter(Boolean);
+/**
+ * `FLUIDS_IMAGE_HOSTS`: cada entrada es `host` o `host/ruta/` (D-490). Las inválidas se ignoran.
+ */
+function imageHosts(): AllowedTarget[] {
+  return parseAllowedTargets(process.env.FLUIDS_IMAGE_HOSTS);
+}
+
+/** ¿Admite la lista esta URL (host y, con prefijo, ruta)? */
+function imageUrlAllowed(url: string, hosts: AllowedTarget[]): boolean {
+  try {
+    return targetsAllow(hosts, url, new URL(url));
+  } catch {
+    return false;
+  }
 }
 
 function hostOf(url: string): string | undefined {
@@ -146,8 +161,8 @@ export class FluidImageService {
     } else {
       imageUrl = safeImageUrl(product.imageUrl);
       const host = imageUrl ? hostOf(imageUrl) : undefined;
-      if (!host || !hosts.includes(host)) {
-        if (host) this.warnHostNotAllowed(source, host);
+      if (!imageUrl || !host || !imageUrlAllowed(imageUrl, hosts)) {
+        if (host) this.warnHostNotAllowed(source, host, hosts);
         throw notFound();
       }
     }
@@ -169,15 +184,24 @@ export class FluidImageService {
   }
 
   /**
-   * Una imagen cuyo host no está en `FLUIDS_IMAGE_HOSTS` da 404 sin red. Se avisa una vez por host
-   * (solo fuente y host, sin matrícula ni taller) para que se vea la configuración que falta
-   * (T-0088: Motul sin `azupim01.motul.com`).
+   * Una imagen que `FLUIDS_IMAGE_HOSTS` no admite da 404 sin red. Se avisa una vez por host (solo
+   * fuente y host, nunca la ruta de la URL, ni matrícula ni taller) para que se vea la
+   * configuración que falta (T-0088: Motul sin `azupim01.motul.com`). Si el host está pero con
+   * prefijo y la ruta queda fuera, se dice así, sin la ruta.
    */
-  private warnHostNotAllowed(source: FluidProfileSource, host: string): void {
-    if (this.warnedHosts.has(host) || this.warnedHosts.size >= 100) return;
-    this.warnedHosts.add(host);
+  private warnHostNotAllowed(
+    source: FluidProfileSource,
+    host: string,
+    hosts: AllowedTarget[],
+  ): void {
+    const known = hostAllowed(hosts, host);
+    const key = known ? `${host}#ruta` : host;
+    if (this.warnedHosts.has(key) || this.warnedHosts.size >= 100) return;
+    this.warnedHosts.add(key);
     this.logger.warn(
-      `Imagen de fluidos no servida: fuente=${source} host=${host} no está en FLUIDS_IMAGE_HOSTS`,
+      known
+        ? `Imagen de fluidos no servida: fuente=${source} host=${host} con una ruta fuera del prefijo de FLUIDS_IMAGE_HOSTS`
+        : `Imagen de fluidos no servida: fuente=${source} host=${host} no está en FLUIDS_IMAGE_HOSTS`,
     );
   }
 
@@ -206,13 +230,12 @@ export class FluidImageService {
     source: FluidProfileSource,
     productId: string,
     knownUrl: string | undefined,
-    hosts: string[],
+    hosts: AllowedTarget[],
   ): Promise<Outcome> {
     const key = `${source}:${productId}`;
     try {
       const url = knownUrl ?? (await this.resolveIadaImage(productId));
-      const host = hostOf(url);
-      if (!host || !hosts.includes(host))
+      if (!imageUrlAllowed(url, hosts))
         throw new DownloadError('transient', 'host');
       const downloaded = await downloadLimited(
         url,

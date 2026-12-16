@@ -114,6 +114,7 @@ describe('/vehicle-fluids con Motul (HTTP)', () => {
       'CASTROL',
       'TOTALENERGIES',
       'MOTUL',
+      'SHELL',
       'IADA',
     ]);
   });
@@ -128,6 +129,15 @@ describe('/vehicle-fluids con Motul (HTTP)', () => {
       sourceVehicleId: '144886',
     });
     expect(motul.searchByPlate).toHaveBeenCalledWith(PLATE);
+  });
+
+  it('lookup con source SHELL se acepta (201, no 400); sin su proveedor no encuentra nada', async () => {
+    const res = await post('/vehicle-fluids/lookup', {
+      plate: PLATE,
+      source: 'SHELL',
+    }).expect(201);
+    expect(res.body).toMatchObject({ status: 'NOT_FOUND', tried: [] });
+    expect(motul.searchByPlate).not.toHaveBeenCalled();
   });
 
   it.each(['INVENTADA', 'motul', 'IADA', '', 7])(
@@ -193,7 +203,8 @@ describe('/vehicle-fluids con Motul (HTTP)', () => {
         .set(as('tenant-a'));
     const missing = await get('MOTUL').expect(404);
     expect(missing.body.code).toBe('FLUIDS_IMAGE_NOT_FOUND');
-    await get('SHELL').expect(400);
+    await get('SHELL').expect(404); // T-0089: fuente válida
+    await get('INVENTADA').expect(400);
     await get('motul').expect(400);
   });
 
@@ -206,6 +217,7 @@ describe('/vehicle-fluids con Motul (HTTP)', () => {
       { source: 'CASTROL', configured: false },
       { source: 'TOTALENERGIES', configured: false },
       { source: 'MOTUL', configured: true },
+      { source: 'SHELL', configured: false },
       { source: 'IADA', configured: false },
     ]);
   });

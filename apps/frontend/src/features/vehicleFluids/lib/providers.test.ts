@@ -11,7 +11,7 @@ import { castrolProfile, iadaProfile, profile } from '@/features/vehicleFluids/t
 
 describe('providers', () => {
   it('configuredSources: todos si el backend no lo dice; si no, solo los configurados en su orden', () => {
-    expect(configuredSources()).toEqual(['CASTROL', 'MOTUL', 'IADA'])
+    expect(configuredSources()).toEqual(['CASTROL', 'MOTUL', 'SHELL', 'IADA'])
     expect(
       configuredSources([
         { source: 'IADA', configured: true },

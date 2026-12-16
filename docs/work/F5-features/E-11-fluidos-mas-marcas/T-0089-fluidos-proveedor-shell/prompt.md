@@ -5,7 +5,7 @@ fase: F5-features
 tipo: feature
 feature: F-FLUIDS
 prioridad: P2
-estado: preparado
+estado: hecho
 creado: 2026-12-16
 epica: E-11
 lanzar:

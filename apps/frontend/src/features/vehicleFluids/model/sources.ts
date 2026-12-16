@@ -1,6 +1,7 @@
 import castrolLogo from '@/features/vehicleFluids/assets/castrol.svg'
 import iadaLogo from '@/features/vehicleFluids/assets/iada.png'
 import motulLogo from '@/features/vehicleFluids/assets/motul.png'
+import shellLogo from '@/features/vehicleFluids/assets/shell.png'
 import totalEnergiesLogo from '@/features/vehicleFluids/assets/totalenergies.png'
 import type { FluidProfileSource } from '@/features/vehicleFluids/model/types'
 
@@ -18,7 +19,7 @@ export type FluidSourceInfo = {
 }
 
 /** Orden de las fuentes en botones y tarjetas; el refrigerante pone IADA primero (T-0085). */
-export const FLUID_SOURCE_ORDER: FluidProfileSource[] = ['CASTROL', 'MOTUL', 'TOTALENERGIES', 'IADA']
+export const FLUID_SOURCE_ORDER: FluidProfileSource[] = ['CASTROL', 'MOTUL', 'SHELL', 'TOTALENERGIES', 'IADA']
 
 const CASTROL_URL = 'https://www.castrol.com/es_es/spain/home/product-finder.html'
 
@@ -40,6 +41,14 @@ export const FLUID_SOURCE_REGISTRY: Record<FluidProfileSource, FluidSourceInfo> 
     searchUrl: 'https://www.motul.com/es-ES/lubricants',
     productPageUrl: (id) => `https://www.motul.com/es-ES/products/${encodeURIComponent(id)}`,
     logo: motulLogo,
+    consultable: true,
+    sendsPlate: true,
+  },
+  SHELL: {
+    label: 'Shell',
+    searchUrl: 'https://www.shell.es/conductores/aceites-de-motor-shell/lubematch.html',
+    productPageUrl: null,
+    logo: shellLogo,
     consultable: true,
     sendsPlate: true,
   },

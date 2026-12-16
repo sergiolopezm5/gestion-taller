@@ -898,6 +898,172 @@ describe('FluidImageService', () => {
     });
   });
 
+  describe('Shell: FLUIDS_IMAGE_HOSTS con prefijo de ruta (T-0089, D-490)', () => {
+    const PREFIX = 's3.amazonaws.com/oats.packshots/';
+    const SHELL_IMG =
+      'https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001F2651.png';
+    const shellProfile = (imageUrl = SHELL_IMG, tenantId = T1) =>
+      addProfile(tenantId, 'SHELL', [
+        component('ENGINE_OIL', [product({ productId: '001F2651', imageUrl })]),
+      ]);
+    const getShell = (tenant = T1) =>
+      service.getImage(tenant, PLATE, 'SHELL', '001F2651', undefined);
+    const messages = (spy: jest.SpyInstance) =>
+      spy.mock.calls.map((c) => String(c[0]));
+
+    beforeEach(() => {
+      process.env.FLUIDS_IMAGE_HOSTS = `img.example.com,${PREFIX}`;
+    });
+
+    it('dentro del prefijo: se descarga, se guarda y la segunda vez sale de la BD', async () => {
+      shellProfile();
+      setTransport(() => ({ body: png }));
+      const result = await getShell();
+      expect(result.data).toBeDefined();
+      expect(transport.calls).toHaveLength(1);
+      expect(transport.calls[0]).toMatchObject({
+        hostname: 's3.amazonaws.com',
+        path: '/oats.packshots/shell/lubematch/shell/001F2651.png',
+      });
+      expect(prisma.images[0]).toMatchObject({
+        source: 'SHELL',
+        productId: '001F2651',
+        status: 'OK',
+      });
+      await getShell();
+      expect(transport.calls).toHaveLength(1);
+    });
+
+    it.each([
+      'https://s3.amazonaws.com/otro-bucket/a.png',
+      'https://s3.amazonaws.com/oats.packshots-otro/a.png',
+      'https://s3.amazonaws.com/oats.packshots/../otro/a.png',
+      'https://s3.amazonaws.com/oats.packshots/%2e%2e/otro/a.png',
+      'https://s3.amazonaws.com/oats.packshots%2f..%2fotro/a.png',
+      'https://s3.amazonaws.com/oats.packshots//a.png',
+    ])(
+      'imageUrl guardada fuera del prefijo (%s): 404 sin red ni fila',
+      async (url) => {
+        shellProfile(url);
+        setTransport(() => ({ body: png }));
+        await notFound(getShell());
+        expect(transport.calls).toHaveLength(0);
+        expect(prisma.images).toHaveLength(0);
+      },
+    );
+
+    it('solo el host en la lista (sin ruta): cualquier ruta del host, como antes', async () => {
+      process.env.FLUIDS_IMAGE_HOSTS = 'cdn.example.com';
+      shellProfile('https://cdn.example.com/otro-bucket/a.png');
+      setTransport(() => ({ body: png }));
+      expect((await getShell()).data).toBeDefined();
+    });
+
+    it('s3.amazonaws.com solo host se ignora: 404 sin red (host compartido)', async () => {
+      process.env.FLUIDS_IMAGE_HOSTS = 's3.amazonaws.com';
+      shellProfile();
+      setTransport(() => ({ body: png }));
+      await notFound(getShell());
+      expect(transport.calls).toHaveLength(0);
+    });
+
+    it('redirección a otro prefijo del mismo host: 404 sin seguirla y sin caché negativa', async () => {
+      shellProfile();
+      setTransport(() => ({
+        status: 302,
+        headers: { location: 'https://s3.amazonaws.com/otro-bucket/a.png' },
+      }));
+      await notFound(getShell());
+      expect(transport.calls).toHaveLength(1);
+      expect(prisma.images).toHaveLength(0);
+    });
+
+    it('redirección a otro host: 404 sin seguirla y sin caché negativa', async () => {
+      shellProfile();
+      setTransport(() => ({
+        status: 302,
+        headers: { location: 'https://evil.example.net/oats.packshots/a.png' },
+      }));
+      await notFound(getShell());
+      expect(transport.calls).toHaveLength(1);
+      expect(prisma.images).toHaveLength(0);
+    });
+
+    it('redirección dentro del prefijo: se sigue', async () => {
+      shellProfile();
+      setTransport((o) =>
+        o.path.endsWith('001F2651.png')
+          ? {
+              status: 301,
+              headers: { location: '/oats.packshots/shell/nueva.png' },
+            }
+          : { body: png },
+      );
+      expect((await getShell()).data).toBeDefined();
+      expect(transport.calls.map((c) => c.path)).toEqual([
+        '/oats.packshots/shell/lubematch/shell/001F2651.png',
+        '/oats.packshots/shell/nueva.png',
+      ]);
+    });
+
+    it('el aviso de host no permitido no incluye la ruta, matrícula ni taller', async () => {
+      const spy = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        shellProfile('https://s3.amazonaws.com/otro-bucket/secreto/a.png');
+        await notFound(getShell());
+        await notFound(getShell());
+        const warnings = messages(spy).filter((m) =>
+          m.includes('host=s3.amazonaws.com'),
+        );
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toContain('fuente=SHELL');
+        expect(warnings[0]).not.toContain('otro-bucket');
+        expect(warnings[0]).not.toContain('secreto');
+        expect(warnings[0]).not.toContain(PLATE);
+        expect(warnings[0]).not.toContain(T1);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('con un host que no está en la lista el aviso lo dice, también sin ruta', async () => {
+      const spy = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        shellProfile('https://otro.example.net/oats.packshots/secreto/a.png');
+        await notFound(getShell());
+        const warnings = messages(spy).filter((m) =>
+          m.includes('host=otro.example.net'),
+        );
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toContain('no está en FLUIDS_IMAGE_HOSTS');
+        expect(warnings[0]).not.toContain('secreto');
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('la imagen es del perfil del taller: otro taller sin perfil SHELL recibe 404', async () => {
+      shellProfile();
+      setTransport(() => ({ body: png }));
+      await getShell(T1);
+      transport.calls.length = 0;
+      await notFound(getShell(T2));
+      expect(transport.calls).toHaveLength(0);
+    });
+
+    it('una entrada con ruta inválida en el entorno se ignora y no ensancha la lista', async () => {
+      process.env.FLUIDS_IMAGE_HOSTS = 's3.amazonaws.com/oats.packshots/../';
+      shellProfile();
+      setTransport(() => ({ body: png }));
+      await notFound(getShell());
+      expect(transport.calls).toHaveLength(0);
+    });
+  });
+
   describe('logs', () => {
     it('solo fuente, tipo, motivo y estado: sin matrícula, taller ni URL', async () => {
       castrolProfile();

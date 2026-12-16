@@ -8,6 +8,10 @@ Toda decisión que condiciona trabajo futuro (producto, diseño, arquitectura, s
 
 | ID | Fecha | Área | Decisión | Por qué | Origen | ADR |
 |---|---|---|---|---|---|---|
+| D-494 | 2026-12-16 | seguridad | En `FLUIDS_IMAGE_HOSTS`, un host compartido conocido sin ruta (`s3.amazonaws.com`, `*.s3.amazonaws.com`, `storage.googleapis.com`, `*.blob.core.windows.net`) se ignora con aviso | No ensancha la lista a buckets ajenos; una entrada solo-host de esos hosts deja de valer | T-0089 | — |
+| D-493 | 2026-12-16 | arquitectura | Shell cruza con IADA en `PRESELECT`, como TotalEnergies (nombres OATS, no los de Olyslager); no reutiliza el vehículo de otras fuentes | Los ids OATS no son los de Castrol ni de Motul | T-0089 | — |
+| D-492 | 2026-12-16 | seguridad | Shell sin tope diario por taller (decisión del usuario; solo límites D-474 y D-419), con enfriamiento en memoria de 6 h tras 403/429 en la búsqueda por matrícula | Revisión de `security`: no seguir enviando matrículas a quien bloquea | T-0089 | — |
+| D-491 | 2026-12-16 | producto | El usuario confirma que el permiso de Shell/OATS cubre guardar datos por matrícula, copiar imágenes compartidas entre talleres y el uso en SaaS | Amplía D-476 | T-0089 | — |
 | D-490 | 2026-12-16 | seguridad | `FLUIDS_IMAGE_HOSTS` admite entradas `host` o `host/ruta/`; con ruta, la URL (y cada redirección) debe estar bajo ese prefijo, comparado por segmentos | Las imágenes de Shell están en `s3.amazonaws.com/oats.packshots/`, un host compartido con todo S3: permitir solo el host abriría cualquier bucket | T-0089 | — |
 | D-489 | 2026-12-16 | producto | Petronas se queda con la URL de precarga (D-479) aunque T-0089 traiga ids OATS; no se enlaza el resultado directo | Su URL de resultado no está probada y su web está tras AWS WAF | T-0089 | — |
 | D-488 | 2026-12-16 | arquitectura | Alta de una fuente de fluidos en un registro único por capa (`lib/fluid-sources.ts` + `FLUIDS_PROVIDER_CLASSES` + enum Prisma; front `model/sources.ts`) | Que Shell (T-0089) y Eni (T-0090) sean altas cortas | T-0088 | — |

@@ -39,6 +39,9 @@ export const FLUID_SOURCE_DEFS = [
     reuseVehicleIdFrom: ['MOTUL', 'CASTROL'],
     plateSearchesPerTenantDay: 20,
   },
+  // Shell (T-0089): ids de OATS, no los de Castrol (sin `reuseVehicleIdFrom`); sin límite diario
+  // conocido (sin `plateSearchesPerTenantDay`: solo D-474 y D-419); no usa nombres de Olyslager.
+  { source: 'SHELL', cascade: false, iadaCross: 'PRESELECT' },
 ] as const satisfies readonly FluidSourceDef[];
 
 /** Fuentes que buscan por matrícula. */

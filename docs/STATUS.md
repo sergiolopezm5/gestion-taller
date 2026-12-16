@@ -17,6 +17,7 @@
 
 ## Siguiente (por orden)
 
+0-t92. Bug P1 (iPhone) **hecho** (T-0092): `EntityPicker` en táctil a pantalla completa sobre el teclado (D-507 a D-509). Pendiente del usuario: probar en iPhone y iPad reales tras desplegar (teclado al pulsar, sin zoom, «Nueva cita» → Vehículo/Cliente, «Nueva OT» → material).
 0-v061. Fallos de v0.6.1 **hechos** (T-0075 a T-0078; D-428, D-435 a D-447; tras desplegar, comprobar `.env.prod` H3 y el iPhone).
 0c1. Candidata sin carpeta (`/nuevo-prompt`): `ai/lib/http.ts` con la corrección de SEC-59 (cuerpo sin plazo ni tope; SEC-62).
 00. Usuario: merge de v0.6.0, tag `v0.6.0` y despliegue (con backup). Antes, `JWT_EXPIRES_IN` de `.env.prod` en 15m o sin esa línea (`deployment-vps.md`, Sesión). Cada dispositivo vuelve a entrar una vez T-0070 **hecha** (`fix/T-0070-visita-sigue-servicios-al-editar`): commit y merge del usuario; prueba en iPhone del detalle de cita.
@@ -57,5 +58,3 @@
 | Deuda UI | 257 colores de paleta en features (T-0073; 298 en T-0055; 326 en T-0053), 31 tablas nativas, 7 ficheros >600 líneas (`architecture/design-system.md`) |
 ## Últimas entregas
 - 2026-12-16 (backend y frontend) · T-0091 · Fluidos: Shell en un bloque por fluido con sus alternativas y sin notas de intervalos (D-504, D-506) y botones de proveedor en una sola lista, con los consultados al final en gris (D-505). Probado por el usuario en local (Megane IV y Vivaro).
-- 2026-12-16 (backend y frontend, E-11) · T-0090 · Fluidos: Eni como proveedor (matrícula por Castrol o vehículo de un perfil ENI/CASTROL/MOTUL; datos, imágenes de botes, notas e intervalos; tope de 20 fichas por taller y día; 6 h de enfriamiento tras 401/403/429). `security` APTO con 4 P3 (SEC-55, SEC-63). Log en `work/F5-features/E-11-fluidos-mas-marcas/T-0090-fluidos-proveedor-eni/log.md`. D-497 a D-504. Pendiente del usuario: commit y merge.
-- 2026-12-16 (backend y frontend, E-11) · T-0089 · Fluidos: Shell como proveedor (matrícula, datos e imágenes de botes por prefijo de ruta en `FLUIDS_IMAGE_HOSTS`; 6 h de enfriamiento tras 403/429; sin tope diario). Pendiente del usuario: commit y merge.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 
 export interface KeyboardInsetInput {
   /** Alto del bloque de referencia de los elementos `position: fixed` (lo que mide `bottom: 0`). */
@@ -70,4 +70,54 @@ export function useKeyboardInset(open: boolean): number {
   }, [open])
 
   return inset
+}
+
+export interface VisualViewportRect {
+  top: number
+  left: number
+  width: number
+  height: number
+  /** Teclado virtual abierto (tapa más que el umbral de `computeKeyboardInset`). */
+  keyboardOpen: boolean
+}
+
+function readVisualViewportRect(): VisualViewportRect | null {
+  if (typeof window === 'undefined' || !window.visualViewport) return null
+  const viewport = window.visualViewport
+  return {
+    top: viewport.offsetTop,
+    left: viewport.offsetLeft,
+    width: viewport.width,
+    height: viewport.height,
+    keyboardOpen: readKeyboardInset() > 0,
+  }
+}
+
+/**
+ * Rectángulo del visual viewport mientras `active` (lo que se ve por encima del teclado), en
+ * coordenadas de `position: fixed`. Una capa con este `top`/`height` queda justo sobre el teclado
+ * y lo sigue al abrirse, cerrarse o desplazarse la vista (T-0092). `null` sin `visualViewport`.
+ */
+export function useVisualViewportRect(active: boolean): VisualViewportRect | null {
+  const [rect, setRect] = useState<VisualViewportRect | null>(null)
+
+  // Antes de pintar: la capa no llega a verse un fotograma a pantalla completa bajo el teclado.
+  useLayoutEffect(() => {
+    if (!active || typeof window === 'undefined' || !window.visualViewport) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setRect(null)
+      return
+    }
+    const viewport = window.visualViewport
+    const update = () => setRect(readVisualViewportRect())
+    update()
+    viewport.addEventListener('resize', update)
+    viewport.addEventListener('scroll', update)
+    return () => {
+      viewport.removeEventListener('resize', update)
+      viewport.removeEventListener('scroll', update)
+    }
+  }, [active])
+
+  return active ? rect : null
 }

@@ -120,13 +120,15 @@ describe('VehicleFluidsCard · estados', () => {
 
   it('vacío: Castrol e IADA como «Consultar en X», sin botón único y sin consultar solo (cupo)', async () => {
     setup(list([]))
-    const pending = await screen.findByRole('group', { name: 'Consultar en' })
+    const pending = await screen.findByRole('group', { name: 'Proveedores de fluidos' })
     expect(within(pending).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
       'Consultar en Castrol',
       'Elegir en IADA',
     ])
-    expect(pending.querySelectorAll('img')).toHaveLength(2)
-    expect(screen.queryByRole('group', { name: 'Actualizar con' })).toBeNull()
+    within(pending)
+      .getAllByRole('button')
+      .forEach((button) => expect(button.querySelector('img')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: /^Actualizar con/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Consultar fluidos' })).toBeNull()
     // Qué recibe cada uno: la matrícula solo Castrol; IADA no.
     expect(screen.getByTestId('fluids-empty')).toHaveTextContent(
@@ -145,7 +147,7 @@ describe('VehicleFluidsCard · estados', () => {
         { source: 'IADA', configured: true },
       ],
     })
-    const pending = await screen.findByRole('group', { name: 'Consultar en' })
+    const pending = await screen.findByRole('group', { name: 'Proveedores de fluidos' })
     expect(within(pending).getAllByRole('button').map((b) => b.getAttribute('data-testid'))).toEqual([
       'fluids-provider-CASTROL',
       'fluids-provider-IADA',
@@ -219,7 +221,8 @@ describe('VehicleFluidsCard · estados', () => {
     const { user } = setup(list([]))
     await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     expect(await screen.findByText(/Inténtalo en 10 min/)).toBeInTheDocument()
-    expect(screen.queryByTestId('fluids-providers')).toBeNull()
+    expect(screen.queryByTestId('fluids-provider-CASTROL')).toBeNull()
+    expect(screen.queryByTestId('fluids-provider-IADA')).toBeNull()
   })
 
   it('429 con perfil guardado: desaparecen los botones de proveedor', async () => {
@@ -500,8 +503,9 @@ describe('VehicleFluidsCard · permisos y función apagada', () => {
 
   it('los botones llevan el logo de cada proveedor (imagen decorativa, nombre en el botón)', async () => {
     setup(list([castrolProfile], true))
+    // Castrol e IADA, más las cinco marcas que se abren en su web.
     const images = (await screen.findByTestId('fluids-providers')).querySelectorAll('img')
-    expect(images).toHaveLength(2)
+    expect(images).toHaveLength(7)
     images.forEach((img) => expect(img).toHaveAttribute('alt', ''))
   })
 
@@ -509,9 +513,8 @@ describe('VehicleFluidsCard · permisos y función apagada', () => {
     api.lookupFluidsRequest.mockResolvedValue({ status: 'UNAVAILABLE', tried: ['CASTROL'] })
     const { user } = setup(list([profile('TOTALENERGIES', [oil])]))
     expect(await screen.findByTestId('fluids-result')).toBeInTheDocument()
-    expect(screen.getByTestId('fluids-consulted')).toHaveTextContent('TotalEnergies: consultado el')
     expect(screen.queryByTestId('fluids-provider-TOTALENERGIES')).toBeNull()
-    expect(screen.queryByRole('group', { name: 'Actualizar con' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Actualizar con/ })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Consultar en Castrol' }))
     await waitFor(() => expect(api.lookupFluidsRequest).toHaveBeenCalledWith({ plate: PLATE, source: 'CASTROL' }))
     expect(api.lookupFluidsRequest).toHaveBeenCalledTimes(1)
@@ -527,7 +530,7 @@ describe('VehicleFluidsCard · permisos y función apagada', () => {
         { source: 'IADA', configured: true },
       ],
     })
-    const pending = await screen.findByRole('group', { name: 'Consultar en' })
+    const pending = await screen.findByRole('group', { name: 'Proveedores de fluidos' })
     expect(within(pending).queryByRole('button', { name: /TotalEnergies/ })).toBeNull()
     expect(screen.queryByTestId('fluids-provider-TOTALENERGIES')).toBeNull()
     expect(screen.getByTestId('fluids-empty')).not.toHaveTextContent('TotalEnergies recibe')
@@ -545,7 +548,7 @@ describe('VehicleFluidsCard · permisos y función apagada', () => {
       ],
     })
     expect(await screen.findByTestId('fluids-no-providers')).toBeInTheDocument()
-    expect(screen.getByTestId('fluids-web-links')).toBeInTheDocument()
+    expect(screen.getByTestId('fluids-web-TOTALENERGIES')).toBeInTheDocument()
   })
 
   it('ningún proveedor configurado: aviso en lugar de botones', async () => {
@@ -805,12 +808,11 @@ describe('VehicleFluidsCard · resultado', () => {
     expect(within(row).queryByText('Recomendado')).toBeNull()
   })
 
-  it('«consultado el …» por fuente y etiqueta del vehículo', async () => {
+  it('etiqueta del vehículo y sin la línea «consultado el …» (T-0091)', async () => {
     setup(list([castrolProfile, iadaProfile]))
-    const consulted = await screen.findByTestId('fluids-consulted')
-    expect(consulted).toHaveTextContent('Castrol: consultado el 10/12/2026')
-    expect(consulted).toHaveTextContent('IADA: consultado el 10/12/2026')
-    expect(screen.getByTestId('fluids-vehicle-label')).toHaveTextContent('Seat León 1.6 (CASTROL)')
+    expect(await screen.findByTestId('fluids-vehicle-label')).toHaveTextContent('Seat León 1.6 (CASTROL)')
+    expect(screen.queryByTestId('fluids-consulted')).toBeNull()
+    expect(screen.queryByText(/consultado el/)).toBeNull()
   })
 
   it('componente sin capacidad: «Sin dato»', async () => {
@@ -838,7 +840,7 @@ describe('VehicleFluidsCard · resultado', () => {
     const { container } = setup(list([bad]))
     await screen.findByTestId('fluids-result')
     // Las únicas imágenes son los logos de proveedores y marcas; nada del texto de terceros.
-    const logos = [screen.getByTestId('fluids-providers'), screen.getByTestId('fluids-web-links')]
+    const logos = [screen.getByTestId('fluids-providers')]
     container.querySelectorAll('img').forEach((img) => expect(logos.some((l) => l.contains(img))).toBe(true))
     expect(container.querySelector('img[src="x"], [onerror]')).toBeNull()
     expect(container.querySelector('script')).toBeNull()
@@ -898,26 +900,36 @@ describe('VehicleFluidsCard · proveedor elegido y restantes (D-450)', () => {
     expect(screen.getByRole('button', { name: 'Actualizar con Castrol' })).toBeEnabled()
   })
 
-  it('con perfil: pendientes en «Consultar en» (primero) y consultados en «Actualizar con»', async () => {
+  // T-0091: una sola lista sin títulos: por consultar (IADA la última), webs y consultados al final.
+  const order = (group: HTMLElement) =>
+    Array.from(group.querySelectorAll('button, a')).map((el) => el.getAttribute('aria-label'))
+
+  it('con perfil: por consultar, después las webs y al final los consultados', async () => {
     setup(list([castrolProfile]))
-    const pending = await screen.findByRole('group', { name: 'Consultar en' })
-    const done = screen.getByRole('group', { name: 'Actualizar con' })
-    expect(within(pending).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Elegir en IADA',
-    ])
-    expect(within(done).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Actualizar con Castrol'])
-    expect(pending.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const group = await screen.findByRole('group', { name: 'Proveedores de fluidos' })
+    expect(order(group)).toEqual(['Elegir en IADA', 'Abrir TotalEnergies en su web', 'Abrir Elf en su web', 'Abrir Gulf en su web', 'Abrir Repsol en su web', 'Abrir Petronas en su web', 'Actualizar con Castrol'])
+    expect(screen.queryByText(/^(Consultar en|Actualizar con|Abrir en su web)$/)).toBeNull()
   })
 
-  it('todos consultados: solo «Actualizar con», sin grupo de pendientes ni «otro proveedor»', async () => {
+  it('los consultados se ven en gris, con el icono de recargar, y se pueden pulsar', async () => {
+    setup(list([castrolProfile]))
+    const done = await screen.findByRole('button', { name: 'Actualizar con Castrol' })
+    const pending = screen.getByRole('button', { name: 'Elegir en IADA' })
+    expect(done).toBeEnabled()
+    expect(done).toHaveAttribute('data-consulted', 'true')
+    expect(done.querySelector('img')).toHaveClass('grayscale')
+    expect(done.querySelector('svg')).not.toBeNull()
+    expect(pending).not.toHaveAttribute('data-consulted')
+    expect(pending.querySelector('img')).not.toHaveClass('grayscale')
+    expect(pending.querySelector('svg')).toBeNull()
+  })
+
+  it('todos consultados: las webs primero y los consultados detrás, sin «otro proveedor»', async () => {
     setup(list([castrolProfile, profile('TOTALENERGIES', [oil]), iadaProfile]))
-    const done = await screen.findByRole('group', { name: 'Actualizar con' })
+    const group = await screen.findByRole('group', { name: 'Proveedores de fluidos' })
     // TotalEnergies ya no se actualiza desde aquí (T-0087).
-    expect(within(done).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Actualizar con Castrol',
-      'Cambiar en IADA',
-    ])
-    expect(screen.queryByRole('group', { name: 'Consultar en' })).toBeNull()
+    expect(order(group)).toEqual(['Abrir TotalEnergies en su web', 'Abrir Elf en su web', 'Abrir Gulf en su web', 'Abrir Repsol en su web', 'Abrir Petronas en su web', 'Actualizar con Castrol', 'Cambiar en IADA'])
+    expect(screen.queryByRole('button', { name: /^(Consultar|Elegir) en/ })).toBeNull()
     expect(screen.queryByText(/otro proveedor/)).toBeNull()
   })
 
@@ -1099,7 +1111,7 @@ describe('VehicleFluidsCard · «Abrir en su web» (T-0087)', () => {
 
   it('enlaces reales a cada marca con la matrícula normalizada, en pestaña nueva y con logo decorativo', async () => {
     setup(list([]), '55-02 ncv')
-    const group = await screen.findByRole('group', { name: 'Abrir en su web' })
+    const group = await screen.findByRole('group', { name: 'Proveedores de fluidos' })
     const links = within(group).getAllByRole('link')
     expect(links.map((l) => [l.getAttribute('aria-label'), l.getAttribute('href')])).toEqual(
       EXPECTED.map(([name, href]) => [`Abrir ${name} en su web`, href]),
@@ -1111,11 +1123,9 @@ describe('VehicleFluidsCard · «Abrir en su web» (T-0087)', () => {
       expect(link).toHaveClass('h-11')
       expect(link.querySelector('img')).toHaveAttribute('alt', '')
     }
-    // Distinto de «Consultar en»: otro grupo, enlaces y no botones.
-    expect(within(screen.getByTestId('fluids-providers')).queryAllByRole('link')).toHaveLength(0)
-    expect(screen.getByTestId('fluids-web-privacy')).toHaveTextContent(
-      'Al pulsar un enlace, la matrícula va en la dirección a la web de esa marca.',
-    )
+    // Los que traen datos son botones; las webs, enlaces. Sin la frase de privacidad (T-0091).
+    expect(within(group).getAllByRole('button')).toHaveLength(2)
+    expect(screen.queryByText(/Al pulsar un enlace/)).toBeNull()
   })
 
   it('pulsar un enlace no llama al backend ni gasta cupo; nada se abre solo', async () => {
@@ -1143,32 +1153,33 @@ describe('VehicleFluidsCard · «Abrir en su web» (T-0087)', () => {
     const { user } = setup(list([]))
     await user.click(await screen.findByRole('button', { name: 'Consultar en Castrol' }))
     expect(await screen.findByTestId('fluids-rate-limited')).toBeInTheDocument()
-    expect(screen.queryByTestId('fluids-providers')).toBeNull()
+    expect(screen.queryByTestId('fluids-provider-CASTROL')).toBeNull()
+    expect(screen.queryByTestId('fluids-provider-IADA')).toBeNull()
     expect(screen.getAllByRole('link', { name: /en su web$/ })).toHaveLength(5)
   })
 
   it.each(['SUPERADMIN', 'ADMIN', 'RECEPTIONIST', 'MECHANIC'])('%s con la función activa los ve', async (role) => {
     auth.role = role
     setup(list([]))
-    expect(await screen.findByTestId('fluids-web-links')).toBeInTheDocument()
+    expect(await screen.findByTestId('fluids-web-TOTALENERGIES')).toBeInTheDocument()
   })
 
   it('ADMINISTRATION (sin permiso de consulta) no los ve aunque haya perfil', async () => {
     auth.role = 'ADMINISTRATION'
     setup(list([castrolProfile]))
     expect(await screen.findByTestId('fluids-result')).toBeInTheDocument()
-    expect(screen.queryByTestId('fluids-web-links')).toBeNull()
+    expect(screen.queryByTestId('fluids-web-TOTALENERGIES')).toBeNull()
   })
 
   it('plan o taller sin la función (enabled:false): no salen, ni con perfil', async () => {
     setup(list([castrolProfile], false))
     expect(await screen.findByTestId('fluids-result')).toBeInTheDocument()
-    expect(screen.queryByTestId('fluids-web-links')).toBeNull()
+    expect(screen.queryByTestId('fluids-web-TOTALENERGIES')).toBeNull()
   })
 
   it.each(['', 'PENDIENTE', 'SIN MATRICULA', 'ABC'])('matrícula no válida «%s»: no se pinta nada', (plate) => {
     const { container } = setup(list([]), plate)
-    expect(container.querySelector('[data-testid="fluids-web-links"]')).toBeNull()
+    expect(container.querySelector('[data-testid="fluids-web-TOTALENERGIES"]')).toBeNull()
     expect(api.getVehicleFluidsRequest).not.toHaveBeenCalled()
   })
 })

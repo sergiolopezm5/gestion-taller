@@ -1,3 +1,4 @@
+import { toComponentView } from '../fluid-profile.store';
 import { RawFluidComponent } from './fluid-profile.types';
 import {
   cleanText,
@@ -145,6 +146,77 @@ describe('finalizeComponents: rol, id e imagen de los productos (T-0081)', () =>
       { name: 'Malo', role: 'ALTERNATIVE' },
       { name: 'Script', role: 'ALTERNATIVE' },
     ]);
+  });
+});
+
+describe('finalizeComponents: repetidos por condición (T-0091)', () => {
+  const component = (products: Record<string, unknown>[]) =>
+    finalizeComponents([
+      {
+        kind: 'COOLANT',
+        label: 'Refrigerante',
+        capacityText: '6,4 L',
+        notes: [],
+        products: products as never,
+      },
+    ])[0].products;
+
+  it('sin byCondition, el mismo nombre con otra nota se descarta (Castrol, Motul, Eni)', () => {
+    expect(
+      component([
+        { name: 'A', note: '40%' },
+        { name: 'A', note: '50%' },
+      ]).map((p) => p.name),
+    ).toEqual(['A']);
+  });
+
+  it('con byCondition, el mismo nombre con otra nota se queda; con la misma, no', () => {
+    const out = component([
+      { name: 'A', note: '40%', byCondition: true },
+      { name: 'A', note: '50%', byCondition: true },
+      { name: 'A', note: '50%', byCondition: true },
+    ]);
+    expect(out.map((p) => [p.name, p.note, p.role])).toEqual([
+      ['A', '40%', 'RECOMMENDED'],
+      ['A', '50%', 'ALTERNATIVE'],
+    ]);
+  });
+
+  it('al releer lo guardado se conserva byCondition (y los repetidos por condición)', () => {
+    const saved = {
+      v: 2,
+      components: [
+        {
+          kind: 'COOLANT',
+          label: 'Refrigerante',
+          capacityText: '6,4 L',
+          notes: [],
+          products: [
+            { name: 'A', note: '40%', role: 'RECOMMENDED', byCondition: true },
+            { name: 'A', note: '50%', role: 'ALTERNATIVE', byCondition: true },
+          ],
+        },
+      ],
+    };
+    const [coolant] = readStoredComponents(saved);
+    expect(coolant.products).toHaveLength(2);
+    expect(coolant.products.every((p) => p.byCondition === true)).toBe(true);
+  });
+
+  it('byCondition no sale al cliente', () => {
+    const [view] = toComponentView(
+      finalizeComponents([
+        {
+          kind: 'COOLANT',
+          label: 'Refrigerante',
+          capacityText: '6,4 L',
+          notes: [],
+          products: [{ name: 'A', note: '40%', byCondition: true }],
+        },
+      ]),
+      'SHELL',
+    );
+    expect(view.products[0]).not.toHaveProperty('byCondition');
   });
 });
 

@@ -1,6 +1,14 @@
+import { FLUID_SOURCE_REGISTRY, type FluidSourceInfo } from '@/features/vehicleFluids/model/sources'
+
+function mapRegistry<T>(pick: (info: FluidSourceInfo) => T): Record<FluidProfileSource, T> {
+  return Object.fromEntries(
+    Object.entries(FLUID_SOURCE_REGISTRY).map(([source, info]) => [source, pick(info)]),
+  ) as Record<FluidProfileSource, T>
+}
+
 /** Contrato de `apps/backend/src/vehicle-fluids` (copia de solo lectura de sus tipos públicos). */
 
-export type FluidSourceName = 'CASTROL' | 'TOTALENERGIES'
+export type FluidSourceName = 'CASTROL' | 'TOTALENERGIES' | 'MOTUL'
 export type FluidProfileSource = FluidSourceName | 'IADA'
 
 export type FluidKind =
@@ -115,6 +123,8 @@ export type IadaCross =
   | { status: 'AMBIGUOUS'; candidates: IadaCandidate[]; preselect?: IadaPreselect }
   | { status: 'NONE'; preselect?: IadaPreselect }
   | { status: 'UNAVAILABLE' }
+  /** Motul reutilizó el vehículo de un perfil Castrol guardado: no cruza con IADA. */
+  | { status: 'SKIPPED' }
 
 export type LookupResult =
   | { status: 'OK'; source: FluidSourceName; variants: FluidVariant[] }
@@ -134,19 +144,10 @@ export type IadaSelectResult =
   | { status: 'OK'; profile: SavedFluidProfile }
   | { status: 'UNAVAILABLE' | 'DISABLED' }
 
-export const FLUID_SOURCE_LABELS: Record<FluidProfileSource, string> = {
-  CASTROL: 'Castrol',
-  TOTALENERGIES: 'TotalEnergies',
-  IADA: 'IADA',
-}
+export const FLUID_SOURCE_LABELS = mapRegistry((info) => info.label)
 
 /** Buscadores oficiales (páginas públicas de terceros, iguales en SaaS y en instalaciones dedicadas). */
-export const FLUID_SOURCE_URLS: Record<FluidProfileSource, string> = {
-  CASTROL: 'https://www.castrol.com/es_es/spain/home/product-finder.html',
-  TOTALENERGIES:
-    'https://services.totalenergies.es/nuestros-productos/gamas-de-aceites-y-lubricantes/que-aceite-lleva-mi-vehiculo/aceite-motor-TotalEnergies',
-  IADA: 'https://www.iada.es/buscador-de-lubricantes/',
-}
+export const FLUID_SOURCE_URLS = mapRegistry((info) => info.searchUrl)
 
 /**
  * Marcas que solo se abren en su web con la matrícula puesta (T-0087, D-477): sus buscadores no
@@ -177,15 +178,8 @@ export const FLUID_WEB_PLATE_URLS: Record<FluidWebBrand, (plate: string) => stri
     `https://es.pli-petronas.com/es/lubricantes#/spain?searchMode=vrn&searchType=input&inputSearch=${m}`,
 }
 
-/**
- * Ficha pública de cada producto en su fuente (T-0085), construida con su `productId`. TotalEnergies
- * no tiene página pública por producto (su ficha técnica está en una API restringida).
- */
-export const FLUID_PRODUCT_PAGE_URLS: Record<FluidProfileSource, ((productId: string) => string) | null> = {
-  CASTROL: (id) => `${FLUID_SOURCE_URLS.CASTROL}?page=product&id=${encodeURIComponent(id)}`,
-  TOTALENERGIES: null,
-  IADA: (slug) => `https://www.iada.es/product/${encodeURIComponent(slug)}/`,
-}
+/** Ficha pública de cada producto en su fuente (T-0085), o `null` si no la tiene. */
+export const FLUID_PRODUCT_PAGE_URLS = mapRegistry((info) => info.productPageUrl)
 
 /** Orden de las filas; todo lo que no esté aquí va en «Otros». */
 export const FLUID_KIND_ORDER = [

@@ -16,12 +16,16 @@ interface Waiter {
  * - Cupo por taller: 30 operaciones (lookup + select) por hora, en ventana deslizante. El 429
  *   no consume cupo; una operación ya reservada que luego no sale (cola del taller llena o 10 s
  *   de espera) sí lo gasta, y solo afecta a ese taller. Las descargas de imágenes tienen un cubo aparte (60 por hora).
+ * - Búsquedas por matrícula de fuentes con límite diario (`plateSearchesPerTenantDay`): cubo
+ *   por (taller, fuente) en 24 h.
  * - Concurrencia de salida: 2 llamadas a terceros a la vez en total y 1 por taller; el resto
  *   espera en la cola de su taller (ver `run`). El reloj es inyectable (`FLUIDS_NOW`) para probarlo sin esperas.
  */
 @Injectable()
 export class FluidsLimiterService {
   private readonly perTenant = new Map<string, number[]>();
+  /** Búsquedas por matrícula por (taller, fuente) en 24 h. */
+  private readonly plateSearches = new Map<string, number[]>();
   private readonly imagesPerTenant = new Map<string, number[]>();
   private active = 0;
   private readonly activeByTenant = new Map<string, number>();
@@ -41,6 +45,33 @@ export class FluidsLimiterService {
   /** Reserva una operación del taller o lanza 429 (`FLUIDS_RATE_LIMITED`). */
   acquire(tenantId: string): void {
     this.take(this.perTenant, tenantId, FLUIDS_LIMITS.PER_TENANT_HOUR);
+  }
+
+  /**
+   * Cubo diario por (taller, fuente) de búsquedas por matrícula (ventana deslizante de 24 h, en
+   * memoria). `peekPlateSearch` solo mira; `takePlateSearch` consume y devuelve `false` si no
+   * queda cupo. Es independiente del cupo horario y no lanza 429: quien llama trata el `false`
+   * como fuente no disponible para ese taller.
+   */
+  peekPlateSearch(tenantId: string, source: string, max: number): boolean {
+    return this.plateWindow(tenantId, source).length < max;
+  }
+
+  takePlateSearch(tenantId: string, source: string, max: number): boolean {
+    const list = this.plateWindow(tenantId, source);
+    if (list.length >= max) return false;
+    list.push(this.now());
+    this.plateSearches.set(`${tenantId}:${source}`, list);
+    return true;
+  }
+
+  private plateWindow(tenantId: string, source: string): number[] {
+    const now = this.now();
+    if (++this.calls % 200 === 0) this.sweep(now);
+    const since = now - FLUIDS_LIMITS.DAY_MS;
+    return (this.plateSearches.get(`${tenantId}:${source}`) ?? []).filter(
+      (t) => t > since,
+    );
   }
 
   /**
@@ -205,6 +236,10 @@ export class FluidsLimiterService {
       for (const [key, list] of map) {
         if (!list.some((t) => t > since)) map.delete(key);
       }
+    }
+    const day = now - FLUIDS_LIMITS.DAY_MS;
+    for (const [key, list] of this.plateSearches) {
+      if (!list.some((t) => t > day)) this.plateSearches.delete(key);
     }
   }
 }

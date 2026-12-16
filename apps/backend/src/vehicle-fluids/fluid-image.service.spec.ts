@@ -819,6 +819,85 @@ describe('FluidImageService', () => {
     });
   });
 
+  describe('Motul (T-0088)', () => {
+    const MOTUL_IMG =
+      'https://azupim01.motul.com/media/motulData/IM/bigweb/motul_111657_8100_X-clean+%20EFE_1L_0W30__png.png';
+    const motulProfile = (tenantId = T1) =>
+      addProfile(tenantId, 'MOTUL', [
+        component('ENGINE_OIL', [
+          product({ productId: '17724', imageUrl: MOTUL_IMG }),
+        ]),
+      ]);
+    const getMotul = (tenant = T1) =>
+      service.getImage(tenant, PLATE, 'MOTUL', '17724', undefined);
+
+    it('host de Motul fuera de FLUIDS_IMAGE_HOSTS: 404 sin red ni fila', async () => {
+      motulProfile();
+      await notFound(getMotul());
+      expect(transport.calls).toHaveLength(0);
+      expect(prisma.images).toHaveLength(0);
+    });
+
+    it('host fuera de FLUIDS_IMAGE_HOSTS: avisa una vez en el log con fuente y host, sin matrícula', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        motulProfile();
+        await notFound(getMotul());
+        await notFound(getMotul());
+        const messages = warn.mock.calls.map((c) => String(c[0]));
+        const hostWarnings = messages.filter((m) =>
+          m.includes('host=azupim01.motul.com'),
+        );
+        expect(hostWarnings).toHaveLength(1);
+        expect(hostWarnings[0]).toContain('fuente=MOTUL');
+        expect(hostWarnings[0]).toContain('FLUIDS_IMAGE_HOSTS');
+        expect(hostWarnings[0]).not.toContain(PLATE);
+        expect(hostWarnings[0]).not.toContain(T1);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('con azupim01.motul.com permitido: se descarga con la ruta y la consulta tal cual y se guarda', async () => {
+      process.env.FLUIDS_IMAGE_HOSTS = 'img.example.com,azupim01.motul.com';
+      motulProfile();
+      const result = await getMotul();
+      expect(result.data).toBeDefined();
+      expect(transport.calls).toHaveLength(1);
+      expect(transport.calls[0]).toMatchObject({
+        protocol: 'https:',
+        hostname: 'azupim01.motul.com',
+      });
+      expect(transport.calls[0].path).toContain('motul_111657_8100');
+      expect(prisma.images[0]).toMatchObject({
+        source: 'MOTUL',
+        productId: '17724',
+        status: 'OK',
+      });
+      // La segunda vez sale de la BD.
+      await getMotul();
+      expect(transport.calls).toHaveLength(1);
+    });
+
+    it('la imagen es del perfil del taller: otro taller sin perfil MOTUL recibe 404', async () => {
+      process.env.FLUIDS_IMAGE_HOSTS = 'azupim01.motul.com';
+      motulProfile(T1);
+      await getMotul(T1);
+      transport.calls.length = 0;
+      await notFound(getMotul(T2));
+      expect(transport.calls).toHaveLength(0);
+    });
+
+    it('un perfil CASTROL no autoriza una imagen pedida como MOTUL', async () => {
+      process.env.FLUIDS_IMAGE_HOSTS = 'img.example.com,azupim01.motul.com';
+      castrolProfile();
+      await notFound(service.getImage(T1, PLATE, 'MOTUL', '12', undefined));
+      expect(transport.calls).toHaveLength(0);
+    });
+  });
+
   describe('logs', () => {
     it('solo fuente, tipo, motivo y estado: sin matrícula, taller ni URL', async () => {
       castrolProfile();

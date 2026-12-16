@@ -124,10 +124,12 @@ PLATE_LOOKUP_API_KEY=<CLAVE_RAPIDAPI>
 # Opcional: fluidos y capacidades por matrícula (§5.1). Sin URL, cada proveedor queda
 # desactivado aunque el taller lo tenga permitido. TotalEnergies, sin definir (SEC-61, D-472).
 FLUIDS_CASTROL_BASE_URL=https://www.castrol.com/castrol-global-oil-selector-maps/api/oil-selector-experience-api/api/v1
+FLUIDS_MOTUL_GATEWAY_URL=https://gateway-apim.motul.com
+FLUIDS_MOTUL_SITE_URL=https://www.motul.com
 FLUIDS_IADA_URL=https://www.iada.es/apiSoapController_buscador_vehiculo.php
 FLUIDS_IADA_REFERER=https://www.iada.es/buscador-de-lubricantes/
 FLUIDS_IADA_SITE_URL=https://www.iada.es
-FLUIDS_IMAGE_HOSTS=castrol.com,www.castrol.com,total-cdn-lmdb.afineo.io,www.iada.es
+FLUIDS_IMAGE_HOSTS=castrol.com,www.castrol.com,total-cdn-lmdb.afineo.io,www.iada.es,azupim01.motul.com
 ```
 
 ### Sesión (T-0064)
@@ -255,7 +257,7 @@ $DC run --rm backend pnpm tenant:app-key --rotate <tenantId>
 
 - `--plate-lookup`, `--voice-ai` y `--fluids-lookup` se pueden combinar en la misma llamada; hace falta al menos una. `--list` muestra el id, el nombre y, por taller, `plateLookupAllowed`/`plateLookupEnabled`, `voiceAiAllowed` y `fluidsLookupAllowed`/`fluidsLookupEnabled`.
 - `voiceAiAllowed` nace a `false` en todos los talleres (también en los existentes); se activa con este script al taller que la tenga contratada (D-096, D-103).
-- **Fluidos y capacidades** (F-FLUIDS, D-413) necesita tres cosas: el permiso del plan (`fluidsLookupAllowed`, nace a `false`; se activa con `--fluids-lookup on`), que el taller lo encienda en **Ajustes → Integraciones** (`fluidsLookupEnabled`, columna de `--list`) y las variables `FLUIDS_*` en `.env.prod` (§3 y `.env.prod.example`): un proveedor sin su URL queda desactivado y la tarjeta lo indica. TotalEnergies se deja sin definir mientras su WAF responda 403 (SEC-61, D-472). Tras cambiar `.env.prod`, vuelve a ejecutar `deploy.sh` para que el backend las cargue.
+- **Fluidos y capacidades** (F-FLUIDS, D-413) necesita tres cosas: el permiso del plan (`fluidsLookupAllowed`, nace a `false`; se activa con `--fluids-lookup on`), que el taller lo encienda en **Ajustes → Integraciones** (`fluidsLookupEnabled`, columna de `--list`) y las variables `FLUIDS_*` en `.env.prod` (§3 y `.env.prod.example`): un proveedor sin su URL queda desactivado y la tarjeta lo indica. TotalEnergies se deja sin definir mientras su WAF responda 403 (SEC-61, D-472). Motul necesita las dos `FLUIDS_MOTUL_*` y `azupim01.motul.com` en `FLUIDS_IMAGE_HOSTS` para sus imágenes (T-0088). Tras cambiar `.env.prod`, vuelve a ejecutar `deploy.sh` para que el backend las cargue.
 
 - La contraseña nunca se pasa por argumento (quedaría en el historial). Con `--ask-password` se pide dos veces por teclado, sin eco, con un mínimo de 8 caracteres.
 - Si el email ya existe, el script falla sin crear nada.

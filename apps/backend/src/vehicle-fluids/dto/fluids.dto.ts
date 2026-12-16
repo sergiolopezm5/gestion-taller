@@ -15,6 +15,7 @@ import {
   IADA_CATEGORIES,
   IadaCategory,
 } from '../lib/fluid-profile.types';
+import { FLUID_IMAGE_SOURCES } from '../lib/fluid-sources';
 import { isSpanishPlate, normalizeFluidPlate } from '../lib/plate';
 
 /** Matrícula española una vez normalizada (se acepta con espacios o guiones). */
@@ -107,13 +108,6 @@ export class IadaSelectDto {
   @Matches(IADA_ID, { message: IADA_ID_MESSAGE })
   typeId!: string;
 }
-
-/** Fuentes de las que puede haber imagen guardada (T-0084). */
-export const FLUID_IMAGE_SOURCES = [
-  'CASTROL',
-  'TOTALENERGIES',
-  'IADA',
-] as const;
 
 export class FluidImageParamsDto {
   @IsIn(FLUID_IMAGE_SOURCES)

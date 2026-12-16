@@ -18,6 +18,22 @@ const base = (over: Partial<RawFluidComponent> = {}): RawFluidComponent => ({
   ...over,
 });
 
+describe('cleanText: entrada gigante', () => {
+  it('un texto enorme no cuelga y sale acotado', () => {
+    const started = Date.now();
+    for (const chunk of ['<a', '&amp;', '<<<>>>', 'x ']) {
+      const out = cleanText(chunk.repeat(3_000_000));
+      expect(out.length).toBeLessThanOrEqual(MAX_TEXT_LENGTH);
+    }
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+  it('un texto normal no cambia', () => {
+    expect(cleanText('MOTUL 8100 X-CLEAN+ 5W-30')).toBe(
+      'MOTUL 8100 X-CLEAN+ 5W-30',
+    );
+  });
+});
+
 describe('cleanText', () => {
   it('quita etiquetas y entidades y junta espacios', () => {
     expect(

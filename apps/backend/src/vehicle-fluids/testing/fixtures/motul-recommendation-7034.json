@@ -1,0 +1,1394 @@
+{
+ "source": "GET https://www.motul.com/es-ES/lubricants/recommendations/7034 -> __NEXT_DATA__.props.pageProps (trimmed: max 3 products, product details reduced to key names)",
+ "errorCode": null,
+ "vehicle": {
+  "type": "A4 1.9 TDI (81 kW)",
+  "brand": "Audi (EU)",
+  "model": "A4, S4, RS 4",
+  "startYear": "1996",
+  "endYear": "2000",
+  "categoryId": "CAR",
+  "conditions": {
+   "mileage": [
+    {
+     "default": true,
+     "label": "-150 000km",
+     "comments": []
+    },
+    {
+     "default": false,
+     "label": "+150 000km",
+     "comments": []
+    }
+   ]
+  }
+ },
+ "mileageConditions": [
+  {
+   "default": true,
+   "label": "-150 000km",
+   "comments": []
+  },
+  {
+   "default": false,
+   "label": "+150 000km",
+   "comments": []
+  }
+ ],
+ "components": [
+  {
+   "category": {
+    "name": "Motor",
+    "code": "AFN, AVG"
+   },
+   "capacities": [
+    {
+     "label": "Capacity 3,8 litro",
+     "value": "3,8 litro",
+     "name": "Capacidad"
+    }
+   ],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": [
+       {
+        "label": "15000 km/ 12 meses"
+       }
+      ]
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "upsell": {
+      "emg": "13607",
+      "name": "MOTUL 300V POWER 5W-30",
+      "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_110814%20300V%20POWER%205W-30%2010X2L_png.png",
+      "details": {
+       "normalizedData": {
+        "name": {
+         "title": "name",
+         "value": "MOTUL 300V POWER 5W-30"
+        },
+        "emg": {
+         "title": "emg",
+         "value": "13607"
+        },
+        "description": {
+         "title": "description",
+         "value": "Todos los motores de competición de gasolina o diésel, de aspiración natural, turboalimentados o sobrealimentados equipados con inyección (directa/indirecta) o a carburador.<br />Para motores modificados y automóviles de alto rendimiento que operan en un amplio rango de rpm y temperaturas, y en condiciones de conducción severas. <br />Apto para todo tipo de combustibles, gasolina, gasoil y biocombustibles (en especial Etanol)."
+        },
+        "apiStandards": {
+         "title": "apiStandards",
+         "value": ""
+        },
+        "jasoStandards": {
+         "title": "jasoStandards",
+         "value": ""
+        },
+        "aceaStandards": {
+         "title": "aceaStandards",
+         "value": ""
+        },
+        "approvals": {
+         "title": "approvals",
+         "value": ""
+        },
+        "performances": {
+         "title": "performances",
+         "value": ""
+        },
+        "recommendations": {
+         "title": "recommendations",
+         "value": ""
+        },
+        "safetyDataSheetLanguages": [
+         "CS",
+         "DA",
+         "DE",
+         "EL",
+         "EN",
+         "ES",
+         "FI",
+         "FR",
+         "HU",
+         "IT",
+         "NL",
+         "NO",
+         "PL",
+         "PT",
+         "RO",
+         "RU",
+         "SK",
+         "SL",
+         "SV",
+         "TR",
+         "UK"
+        ],
+        "technicalDataSheetHref": {
+         "title": "technicalDataSheetHref",
+         "value": "https://azupim01.motul.com/media/motulData/DO/base/300v_power_5w-30_es_es_motul_13607_20260716.pdf"
+        },
+        "quantities": {
+         "title": "quantities",
+         "value": [
+          "2L"
+         ]
+        },
+        "upsell": [],
+        "variants": [
+         {
+          "quantity": {
+           "title": "quantity",
+           "value": "2L"
+          },
+          "engineType": {
+           "title": "engineType",
+           "value": "4T"
+          },
+          "productType": {
+           "title": "productType",
+           "value": "300V"
+          },
+          "quality": {
+           "title": "quality",
+           "value": ""
+          },
+          "viscosity": {
+           "title": "viscosity",
+           "value": "5W-30"
+          },
+          "application": {
+           "title": "application",
+           "value": "Motor"
+          },
+          "segment": {
+           "title": "segment",
+           "value": "Auto"
+          },
+          "sku": {
+           "title": "sku",
+           "value": "110814"
+          },
+          "ean": {
+           "title": "ean",
+           "value": "3374650324333"
+          }
+         }
+        ],
+        "defaultVariant": {
+         "quantity": {
+          "title": "quantity",
+          "value": "2L"
+         },
+         "engineType": {
+          "title": "engineType",
+          "value": "4T"
+         },
+         "productType": {
+          "title": "productType",
+          "value": "300V"
+         },
+         "quality": {
+          "title": "quality",
+          "value": ""
+         },
+         "viscosity": {
+          "title": "viscosity",
+          "value": "5W-30"
+         },
+         "application": {
+          "title": "application",
+          "value": "Motor"
+         },
+         "segment": {
+          "title": "segment",
+          "value": "Auto"
+         },
+         "sku": {
+          "title": "sku",
+          "value": "110814"
+         },
+         "ean": {
+          "title": "ean",
+          "value": "3374650324333"
+         }
+        },
+        "usp": [],
+        "howToUseImages": []
+       },
+       "gallery": {
+        "110814": [
+         {
+          "id": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_110814%20300V%20POWER%205W-30%2010X2L_png.png",
+          "src": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_110814%20300V%20POWER%205W-30%2010X2L_png.png",
+          "mediaType": "image",
+          "alt": "MOTUL 300V POWER 5W-30 - SKU 110814"
+         }
+        ]
+       }
+      }
+     },
+     "products": [
+      {
+       "apporder": "42",
+       "emg": "17720",
+       "name": "MOTUL 8100 X-Clean+ 5W-30",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_106376_1L_8100_X-CLEAN+_5W30_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "45",
+       "emg": "17712",
+       "name": "MOTUL 8100 X-CLEAN EFE 5W-30",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_109470_8100_X-clean_EFE_1L_5W30_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "51",
+       "emg": "17700",
+       "name": "MOTUL 8100 X-CLEAN 5W-40",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_102786_1L_8100_X-CLEAN_5W40_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "upsell": {
+      "emg": "13607",
+      "name": "MOTUL 300V POWER 5W-30",
+      "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_110814%20300V%20POWER%205W-30%2010X2L_png.png",
+      "details": {
+       "normalizedData": {
+        "name": {
+         "title": "name",
+         "value": "MOTUL 300V POWER 5W-30"
+        },
+        "emg": {
+         "title": "emg",
+         "value": "13607"
+        },
+        "description": {
+         "title": "description",
+         "value": "Todos los motores de competición de gasolina o diésel, de aspiración natural, turboalimentados o sobrealimentados equipados con inyección (directa/indirecta) o a carburador.<br />Para motores modificados y automóviles de alto rendimiento que operan en un amplio rango de rpm y temperaturas, y en condiciones de conducción severas. <br />Apto para todo tipo de combustibles, gasolina, gasoil y biocombustibles (en especial Etanol)."
+        },
+        "apiStandards": {
+         "title": "apiStandards",
+         "value": ""
+        },
+        "jasoStandards": {
+         "title": "jasoStandards",
+         "value": ""
+        },
+        "aceaStandards": {
+         "title": "aceaStandards",
+         "value": ""
+        },
+        "approvals": {
+         "title": "approvals",
+         "value": ""
+        },
+        "performances": {
+         "title": "performances",
+         "value": ""
+        },
+        "recommendations": {
+         "title": "recommendations",
+         "value": ""
+        },
+        "safetyDataSheetLanguages": [
+         "CS",
+         "DA",
+         "DE",
+         "EL",
+         "EN",
+         "ES",
+         "FI",
+         "FR",
+         "HU",
+         "IT",
+         "NL",
+         "NO",
+         "PL",
+         "PT",
+         "RO",
+         "RU",
+         "SK",
+         "SL",
+         "SV",
+         "TR",
+         "UK"
+        ],
+        "technicalDataSheetHref": {
+         "title": "technicalDataSheetHref",
+         "value": "https://azupim01.motul.com/media/motulData/DO/base/300v_power_5w-30_es_es_motul_13607_20260716.pdf"
+        },
+        "quantities": {
+         "title": "quantities",
+         "value": [
+          "2L"
+         ]
+        },
+        "upsell": [],
+        "variants": [
+         {
+          "quantity": {
+           "title": "quantity",
+           "value": "2L"
+          },
+          "engineType": {
+           "title": "engineType",
+           "value": "4T"
+          },
+          "productType": {
+           "title": "productType",
+           "value": "300V"
+          },
+          "quality": {
+           "title": "quality",
+           "value": ""
+          },
+          "viscosity": {
+           "title": "viscosity",
+           "value": "5W-30"
+          },
+          "application": {
+           "title": "application",
+           "value": "Motor"
+          },
+          "segment": {
+           "title": "segment",
+           "value": "Auto"
+          },
+          "sku": {
+           "title": "sku",
+           "value": "110814"
+          },
+          "ean": {
+           "title": "ean",
+           "value": "3374650324333"
+          }
+         }
+        ],
+        "defaultVariant": {
+         "quantity": {
+          "title": "quantity",
+          "value": "2L"
+         },
+         "engineType": {
+          "title": "engineType",
+          "value": "4T"
+         },
+         "productType": {
+          "title": "productType",
+          "value": "300V"
+         },
+         "quality": {
+          "title": "quality",
+          "value": ""
+         },
+         "viscosity": {
+          "title": "viscosity",
+          "value": "5W-30"
+         },
+         "application": {
+          "title": "application",
+          "value": "Motor"
+         },
+         "segment": {
+          "title": "segment",
+          "value": "Auto"
+         },
+         "sku": {
+          "title": "sku",
+          "value": "110814"
+         },
+         "ean": {
+          "title": "ean",
+          "value": "3374650324333"
+         }
+        },
+        "usp": [],
+        "howToUseImages": []
+       },
+       "gallery": {
+        "110814": [
+         {
+          "id": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_110814%20300V%20POWER%205W-30%2010X2L_png.png",
+          "src": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_110814%20300V%20POWER%205W-30%2010X2L_png.png",
+          "mediaType": "image",
+          "alt": "MOTUL 300V POWER 5W-30 - SKU 110814"
+         }
+        ]
+       }
+      }
+     },
+     "products": [
+      {
+       "apporder": "42",
+       "emg": "17720",
+       "name": "MOTUL 8100 X-Clean+ 5W-30",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_106376_1L_8100_X-CLEAN+_5W30_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "45",
+       "emg": "17712",
+       "name": "MOTUL 8100 X-CLEAN EFE 5W-30",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_109470_8100_X-clean_EFE_1L_5W30_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "51",
+       "emg": "17700",
+       "name": "MOTUL 8100 X-CLEAN 5W-40",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_102786_1L_8100_X-CLEAN_5W40_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Diferencial, del cambio automático",
+    "code": ""
+   },
+   "capacities": [
+    {
+     "label": "Capacity 1 litro",
+     "value": "1 litro",
+     "name": "Capacidad"
+    }
+   ],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": [
+       {
+        "label": "60000 km"
+       }
+      ]
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "509",
+       "emg": "34210",
+       "name": "MOTUL GEAR 300 LS 75W-90",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_105778_GEAR_300_LS_75W90_1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "509",
+       "emg": "34210",
+       "name": "MOTUL GEAR 300 LS 75W-90",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_105778_GEAR_300_LS_75W90_1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Transmisión 'transaxle', manual",
+    "code": "012 / 01W / 0A9 5/1"
+   },
+   "capacities": [
+    {
+     "label": "Capacity 2,25 litro",
+     "value": "2,25 litro",
+     "name": "Capacidad"
+    }
+   ],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": [
+       {
+        "label": "30000 km"
+       }
+      ]
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "78",
+       "emg": "34200",
+       "name": "MOTUL GEAR 300 75W-90",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_105777_Gear_300_75W90_1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "90",
+       "emg": "45000",
+       "name": "MOTUL MOTYLGEAR 75W-90",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_105783_Motylgear_75W90_1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "78",
+       "emg": "34200",
+       "name": "MOTUL GEAR 300 75W-90",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_105777_Gear_300_75W90_1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "90",
+       "emg": "45000",
+       "name": "MOTUL MOTYLGEAR 75W-90",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_105783_Motylgear_75W90_1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Transmisión, automática",
+    "code": "01N 4/1"
+   },
+   "capacities": [
+    {
+     "label": "Capacity 5,5 litro",
+     "value": "5,5 litro",
+     "name": "Capacidad"
+    }
+   ],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": [
+       {
+        "label": "30000 km"
+       }
+      ]
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "79",
+       "emg": "45600",
+       "name": "MOTUL MULTI ATF",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_105784_Multi_ATF_1l_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "79",
+       "emg": "45600",
+       "name": "MOTUL MULTI ATF",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/Motul_105784_Multi_ATF_1l_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Sistema hidráulico frenos y embrague",
+    "code": ""
+   },
+   "capacities": [],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": [
+       {
+        "label": "24 meses"
+       }
+      ]
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "95",
+       "emg": "27400",
+       "name": "MOTUL DOT 5.1",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_100950_dot_5.1_brake_fluid_500ml_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "97",
+       "emg": "27302",
+       "name": "MOTUL DOT 4 LV",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_109434_dot_4_lv_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "387",
+       "emg": "48201",
+       "name": "MOTUL RBF 700",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/MOTUL_109452_RBF_700_500ml_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "95",
+       "emg": "27400",
+       "name": "MOTUL DOT 5.1",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_100950_dot_5.1_brake_fluid_500ml_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "97",
+       "emg": "27302",
+       "name": "MOTUL DOT 4 LV",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_109434_dot_4_lv_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "387",
+       "emg": "48201",
+       "name": "MOTUL RBF 700",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/MOTUL_109452_RBF_700_500ml_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Servodirección",
+    "code": ""
+   },
+   "capacities": [],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": []
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "364",
+       "emg": "45750",
+       "name": "MOTUL MULTI HF",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_106399_multi_hf_1l_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "364",
+       "emg": "45750",
+       "name": "MOTUL MULTI HF",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/motul_106399_multi_hf_1l_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "category": {
+    "name": "Sistema de refrigeración",
+    "code": ""
+   },
+   "capacities": [
+    {
+     "label": "Capacity 6,5 litro",
+     "value": "6,5 litro",
+     "name": "Capacidad"
+    }
+   ],
+   "conditions": {
+    "usage": [
+     {
+      "default": true,
+      "label": "Normal",
+      "comments": []
+     }
+    ]
+   },
+   "recommendations": [
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "-150 000km"
+     },
+     "products": [
+      {
+       "apporder": "134",
+       "emg": "35479",
+       "name": "MOTUL AUTOCOOL OPTIMAL ROSA -37ºC",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/MOTUL_112636_%20AUTO%20COOL%20OPTIMAL%20ROSA%20-37%C2%B0C%204X5L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "135",
+       "emg": "35470",
+       "name": "MOTUL AUTO COOL OPTIMAL",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/112620_17442_MOTUL-GAMME%20AUTOCOOL-OPTIMAL-1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "136",
+       "emg": "35497",
+       "name": "MOTUL AUTO COOL OPTIMAL AMARILLO",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/MOTUL_112657_AUTO%20COOL%20OPTIMAL%20AMARILLO%20-37%C2%B0C%204X5L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    },
+    {
+     "conditions": {
+      "usage": "Normal",
+      "mileage": "+150 000km"
+     },
+     "products": [
+      {
+       "apporder": "134",
+       "emg": "35479",
+       "name": "MOTUL AUTOCOOL OPTIMAL ROSA -37ºC",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/MOTUL_112636_%20AUTO%20COOL%20OPTIMAL%20ROSA%20-37%C2%B0C%204X5L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "135",
+       "emg": "35470",
+       "name": "MOTUL AUTO COOL OPTIMAL",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/112620_17442_MOTUL-GAMME%20AUTOCOOL-OPTIMAL-1L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      },
+      {
+       "apporder": "136",
+       "emg": "35497",
+       "name": "MOTUL AUTO COOL OPTIMAL AMARILLO",
+       "temperatureName": "todo clima",
+       "pictureUrl": "https://azupim01.motul.com/media/motulData/IM/bigweb/MOTUL_112657_AUTO%20COOL%20OPTIMAL%20AMARILLO%20-37%C2%B0C%204X5L_png.png",
+       "details_keys": [
+        "aceaStandards",
+        "apiStandards",
+        "approvals",
+        "defaultVariant",
+        "description",
+        "emg",
+        "howToUseImages",
+        "jasoStandards",
+        "name",
+        "performances",
+        "quantities",
+        "recommendations",
+        "safetyDataSheetLanguages",
+        "technicalDataSheetHref",
+        "upsell",
+        "usp",
+        "variants"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

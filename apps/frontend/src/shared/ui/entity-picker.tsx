@@ -10,6 +10,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
+import { useIsMobile } from '@/shared/hooks/use-is-mobile'
+import { useMediaQuery } from '@/shared/hooks/use-media-query'
+import { EntityPickerSheet } from '@/shared/ui/entity-picker-sheet'
 
 export type EntityPickerProps<T> = {
   label?: string
@@ -64,6 +67,16 @@ function announceChange(target: HTMLElement) {
   target.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
+/**
+ * Táctil (móvil <768 px o tablet con `pointer: coarse`) abre la capa a pantalla completa sobre el
+ * teclado (`EntityPickerSheet`, D-507/D-508); con ratón, el desplegable de siempre.
+ */
+function useTouchPresentation(): boolean {
+  const isMobile = useIsMobile()
+  const coarsePointer = useMediaQuery('(pointer: coarse)')
+  return isMobile || coarsePointer
+}
+
 export function EntityPicker<T>({
   label,
   placeholder,
@@ -104,11 +117,17 @@ export function EntityPicker<T>({
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [pendingId, setPendingId] = useState<string | null>(null)
+  // Presentación fijada al abrir (D-437): girar el móvil o cruzar los 767 px con el selector abierto
+  // no lo cambia de desplegable a capa (ni lo remonta). Cerrado, sigue al dispositivo.
+  const liveTouch = useTouchPresentation()
+  const [touch, setTouch] = useState(liveTouch)
+  if (!open && touch !== liveTouch) setTouch(liveTouch)
   // Texto con el que se pulsó «crear» en un picker sin `onCloseWithSearch`: vuelve a la búsqueda al
   // reabrirlo si el alta se cancela. Se guarda con el valor de entonces: si cambia (se creó o se eligió
   // algo), ya no aplica.
   const rememberedSearch = useRef<{ text: string; value: string | null } | null>(null)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
   // Input «proxy»: en iOS el teclado solo se abre si se enfoca un campo dentro del propio gesto. Se enfoca
   // al pulsar el selector y, al montarse el buscador real, el foco pasa a él sin cerrar el teclado.
   const proxyInputRef = useRef<HTMLInputElement | null>(null)
@@ -123,6 +142,7 @@ export function EntityPicker<T>({
     if (autoFocusSearch && !disabled && !open) proxyInputRef.current?.focus({ preventScroll: true })
   }
   const contentRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const [lockedSide, setLockedSide] = useState<'top' | 'bottom'>('bottom')
   const [sideLocked, setSideLocked] = useState(false)
 
@@ -189,7 +209,7 @@ export function EntityPicker<T>({
   const moveFocus = (event: React.KeyboardEvent, from: 'input' | 'item') => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     const itemNodes = Array.from(
-      contentRef.current?.querySelectorAll<HTMLButtonElement>('[data-entity-item]') ?? [],
+      listRef.current?.querySelectorAll<HTMLButtonElement>('[data-entity-item]') ?? [],
     )
     if (itemNodes.length === 0) return
     event.preventDefault()
@@ -202,6 +222,29 @@ export function EntityPicker<T>({
     if (event.key === 'ArrowDown') itemNodes[Math.min(itemNodes.length - 1, index + 1)]?.focus()
     else if (index <= 0) searchInputRef.current?.focus()
     else itemNodes[index - 1]?.focus()
+  }
+
+  /**
+   * Apertura y cierre por el usuario (pulsar el selector, Escape, la X de la capa, fuera del menú).
+   * Elegir, Enter y «crear» cierran con `setOpen(false)` sin pasar por aquí.
+   */
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen)
+    onOpenChange?.(nextOpen)
+    if (nextOpen) {
+      const remembered = rememberedSearch.current
+      if (initialSearch) setSearch(initialSearch)
+      else if (remembered && remembered.value === value) setSearch(remembered.text)
+    } else {
+      if (pendingId) {
+        onPendingClose?.(pendingId)
+        setPendingId(null)
+      }
+      if (search.trim()) {
+        onCloseWithSearch?.(search.trim())
+      }
+      setSearch('')
+    }
   }
 
   /**
@@ -223,6 +266,252 @@ export function EntityPicker<T>({
     onCreateNew(currentSearch)
   }
 
+  /** Cuerpo común a las dos presentaciones; `sheet` llena la capa y la lista ocupa el hueco libre. */
+  const renderBody = (variant: 'dropdown' | 'sheet') => {
+    const sheet = variant === 'sheet'
+    const section = (content: ReactNode) =>
+      sheet ? (
+        <div className="border-t">{content}</div>
+      ) : (
+        <>
+          <DropdownMenuSeparator />
+          {content}
+        </>
+      )
+
+    const searchBlock = (
+      <div className={cn('border-b p-2', sheet && 'shrink-0')}>
+        <div className="flex items-center gap-1.5">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              ref={setSearchInput}
+              value={search}
+              placeholder={searchPlaceholder}
+              maxLength={searchMaxLength}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                event.stopPropagation()
+                moveFocus(event, 'input')
+                if (event.key === 'Enter' && search.trim()) {
+                  event.preventDefault()
+                  onCloseWithSearch?.(search.trim())
+                  setSearch('')
+                  setOpen(false)
+                }
+              }}
+              className={cn('pl-8', search ? 'pr-8' : '')}
+            />
+            {search ? (
+              <button
+                type="button"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-muted"
+                onClick={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  setSearch('')
+                  rememberedSearch.current = null
+                  onSelect(null)
+                  onClear?.()
+                }}
+              >
+                <X className="h-3.5 w-3.5" />
+                <span className="sr-only">Limpiar</span>
+              </button>
+            ) : null}
+          </div>
+          {inlineCreate && onCreateNew ? (
+            <button
+              type="button"
+              title={resolvedCreateLabel ?? 'Crear nuevo'}
+              disabled={createDisabled}
+              className={cn(
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-primary bg-background text-primary hover:bg-primary/10 disabled:pointer-events-none disabled:opacity-50',
+                sheet && 'h-11 w-11',
+              )}
+              onClick={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                startCreate()
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              <span className="sr-only">{resolvedCreateLabel ?? 'Crear nuevo'}</span>
+            </button>
+          ) : null}
+        </div>
+        {renderSearchAddon?.(search) ?? null}
+      </div>
+    )
+
+    const clearOption = clearOptionLabel ? (
+      <button
+        type="button"
+        className={cn(
+          'flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-accent',
+          sheet && 'min-h-[52px]',
+          !value && 'bg-accent/60',
+        )}
+        onClick={(event) => {
+          announceChange(event.currentTarget)
+          rememberedSearch.current = null
+          onSelect(null)
+          onClear?.()
+          setOpen(false)
+        }}
+      >
+        <span className="inline-flex w-4 items-center justify-center">
+          {!value ? <Check className="h-4 w-4" /> : null}
+        </span>
+        <span className="truncate">{clearOptionLabel}</span>
+      </button>
+    ) : null
+
+    const options = (
+      <>
+        {filteredItems.length ? (
+          filteredItems.map((item) => {
+            const itemId = getItemId(item)
+            const isSelected = itemId === value
+            return (
+              <button
+                key={itemId}
+                type="button"
+                data-entity-item
+                className={cn(
+                  'flex min-h-[52px] w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-accent',
+                  isSelected && 'bg-accent/60',
+                )}
+                onClick={(event) => {
+                  announceChange(event.currentTarget)
+                  if (itemId === pendingId) {
+                    setPendingId(null)
+                    setOpen(false)
+                    return
+                  }
+                  rememberedSearch.current = null
+                  onSelect(itemId)
+                  if (onSelectMaybePending?.(itemId)) {
+                    setPendingId(itemId)
+                  } else {
+                    setPendingId(null)
+                    setOpen(false)
+                  }
+                }}
+              >
+                <span className="inline-flex w-4 items-center justify-center">
+                  {isSelected ? <Check className="h-4 w-4" /> : null}
+                </span>
+                <span className="min-w-0 flex-1">
+                  {renderItem ? renderItem(item) : <span className="truncate">{getItemLabel(item)}</span>}
+                </span>
+              </button>
+            )
+          })
+        ) : (
+          <div className="px-2 py-4 text-sm text-muted-foreground">{loading ? 'Buscando…' : emptyLabel}</div>
+        )}
+        {listFooter ? <div className="px-2 py-2 text-xs text-muted-foreground">{listFooter}</div> : null}
+      </>
+    )
+
+    const listBlock = sheet ? (
+      // La lista llena el hueco hasta el teclado; `maxVisibleItems` no aplica.
+      <div
+        ref={listRef}
+        onKeyDown={(event) => moveFocus(event, 'item')}
+        className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain p-1 [-webkit-overflow-scrolling:touch]"
+      >
+        {clearOption}
+        {options}
+      </div>
+    ) : (
+      <div className="p-1">
+        {clearOption}
+        <div
+          ref={listRef}
+          onKeyDown={(event) => moveFocus(event, 'item')}
+          className="touch-pan-y overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
+          style={{ maxHeight: `${maxListHeight}px` }}
+        >
+          {options}
+        </div>
+      </div>
+    )
+
+    const createBlock =
+      onCreateNew && !inlineCreate
+        ? section(
+            <div className="p-2">
+              <Button
+                type="button"
+                variant="ghost"
+                className={cn('w-full justify-start text-primary', sheet ? 'h-11' : 'h-9')}
+                disabled={createDisabled}
+                onClick={startCreate}
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                {resolvedCreateLabel ?? 'Crear nuevo'}
+              </Button>
+            </div>,
+          )
+        : null
+    const pendingBlock =
+      pendingId && renderPendingContent ? section(<div className="p-3">{renderPendingContent(pendingId)}</div>) : null
+    const temporaryBlock = renderTemporaryContent
+      ? section(<div className="p-3">{renderTemporaryContent()}</div>)
+      : null
+    const hasFooter = Boolean(createBlock || pendingBlock || temporaryBlock)
+
+    return (
+      <>
+        {searchBlock}
+        {listBlock}
+        {sheet ? (
+          hasFooter ? (
+            // Pie fijo con tope: lo que traiga no se come la lista.
+            <div className="max-h-[40%] shrink-0 overflow-y-auto overscroll-contain">
+              {createBlock}
+              {pendingBlock}
+              {temporaryBlock}
+            </div>
+          ) : null
+        ) : (
+          <>
+            {createBlock}
+            {pendingBlock}
+            {temporaryBlock}
+          </>
+        )}
+      </>
+    )
+  }
+
+  const triggerButton = (
+    <Button
+      ref={triggerRef}
+      type="button"
+      variant="outline"
+      disabled={disabled}
+      aria-invalid={invalid || undefined}
+      aria-describedby={ariaDescribedBy}
+      onPointerDown={focusProxy}
+      {...(touch
+        ? { 'aria-haspopup': 'dialog' as const, 'aria-expanded': open, onClick: () => handleOpenChange(true) }
+        : {})}
+      className={cn(
+        'h-10 w-full justify-between px-3 font-normal',
+        !selectedItem && !displayValue && 'text-muted-foreground',
+        invalid && 'border-destructive focus-visible:ring-destructive',
+      )}
+    >
+      <span className="truncate text-left">
+        {selectedItem ? getItemLabel(selectedItem) : (displayValue ?? placeholder)}
+      </span>
+      <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-70" />
+    </Button>
+  )
+
   return (
     <div className="space-y-2">
       {autoFocusSearch ? (
@@ -237,237 +526,47 @@ export function EntityPicker<T>({
       ) : null}
       {label ? <p className="text-sm font-medium">{label}</p> : null}
 
-      <DropdownMenu
-        open={open}
-        onOpenChange={(nextOpen) => {
-          setOpen(nextOpen)
-          onOpenChange?.(nextOpen)
-          if (nextOpen) {
-            const remembered = rememberedSearch.current
-            if (initialSearch) setSearch(initialSearch)
-            else if (remembered && remembered.value === value) setSearch(remembered.text)
-          } else {
-            if (pendingId) {
-              onPendingClose?.(pendingId)
-              setPendingId(null)
-            }
-            if (search.trim()) {
-              onCloseWithSearch?.(search.trim())
-            }
-            setSearch('')
-          }
-        }}
-        modal={false}
-      >
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={disabled}
-            aria-invalid={invalid || undefined}
-            aria-describedby={ariaDescribedBy}
-            onPointerDown={focusProxy}
-            className={cn(
-              'h-10 w-full justify-between px-3 font-normal',
-              !selectedItem && !displayValue && 'text-muted-foreground',
-              invalid && 'border-destructive focus-visible:ring-destructive',
-            )}
+      {touch ? (
+        <>
+          {triggerButton}
+          <EntityPickerSheet
+            open={open}
+            onOpenChange={handleOpenChange}
+            title={label ?? placeholder}
+            autoFocusSearch={autoFocusSearch}
+            searchInputRef={searchInputRef}
+            returnFocusRef={triggerRef}
           >
-            <span className="truncate text-left">
-              {selectedItem ? getItemLabel(selectedItem) : (displayValue ?? placeholder)}
-            </span>
-            <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-70" />
-          </Button>
-        </DropdownMenuTrigger>
+            {renderBody('sheet')}
+          </EntityPickerSheet>
+        </>
+      ) : (
+        <DropdownMenu open={open} onOpenChange={handleOpenChange} modal={false}>
+          <DropdownMenuTrigger asChild>{triggerButton}</DropdownMenuTrigger>
 
-        <DropdownMenuContent
-          ref={contentRef}
-          side={lockedSide}
-          avoidCollisions={!sideLocked}
-          align="start"
-          onFocus={(event) => {
-            // Radix enfoca el propio menú al abrirlo: el foco vuelve al buscador en el acto, sin esperas
-            // (en iOS un `focus()` diferido no abriría el teclado).
-            if (autoFocusSearch && event.target === event.currentTarget) {
-              searchInputRef.current?.focus({ preventScroll: true })
-            }
-          }}
-          // Dentro de un modal, su bloqueo de scroll (react-remove-scroll en el overlay de Radix) no
-          // reconoce esta lista, que vive en un portal, y le cancelaría la rueda y el arrastre. Que no
-          // le lleguen: la lista hace scroll y el fondo sigue bloqueado (T-0085).
-          onWheel={(event) => event.stopPropagation()}
-          onTouchMove={(event) => event.stopPropagation()}
-          className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-[240px] p-0"
-        >
-          <div className="border-b p-2">
-            <div className="flex items-center gap-1.5">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  ref={setSearchInput}
-                  value={search}
-                  placeholder={searchPlaceholder}
-                  maxLength={searchMaxLength}
-                  onChange={(event) => setSearch(event.target.value)}
-                  onKeyDown={(event) => {
-                    event.stopPropagation()
-                    moveFocus(event, 'input')
-                    if (event.key === 'Enter' && search.trim()) {
-                      event.preventDefault()
-                      onCloseWithSearch?.(search.trim())
-                      setSearch('')
-                      setOpen(false)
-                    }
-                  }}
-                  className={cn('pl-8', search ? 'pr-8' : '')}
-                />
-                {search ? (
-                  <button
-                    type="button"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-muted"
-                    onClick={(event) => {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      setSearch('')
-                      rememberedSearch.current = null
-                      onSelect(null)
-                      onClear?.()
-                    }}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    <span className="sr-only">Limpiar</span>
-                  </button>
-                ) : null}
-              </div>
-              {inlineCreate && onCreateNew ? (
-                <button
-                  type="button"
-                  title={resolvedCreateLabel ?? 'Crear nuevo'}
-                  disabled={createDisabled}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-primary bg-background text-primary hover:bg-primary/10 disabled:pointer-events-none disabled:opacity-50"
-                  onClick={(event) => {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    startCreate()
-                  }}
-                >
-                  <Plus className="h-4 w-4" />
-                  <span className="sr-only">{resolvedCreateLabel ?? 'Crear nuevo'}</span>
-                </button>
-              ) : null}
-            </div>
-            {renderSearchAddon?.(search) ?? null}
-          </div>
-
-          <div className="p-1">
-            {clearOptionLabel ? (
-              <button
-                type="button"
-                className={cn(
-                  'flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-accent',
-                  !value && 'bg-accent/60',
-                )}
-                onClick={(event) => {
-                  announceChange(event.currentTarget)
-                  rememberedSearch.current = null
-                  onSelect(null)
-                  onClear?.()
-                  setOpen(false)
-                }}
-              >
-                <span className="inline-flex w-4 items-center justify-center">
-                  {!value ? <Check className="h-4 w-4" /> : null}
-                </span>
-                <span className="truncate">{clearOptionLabel}</span>
-              </button>
-            ) : null}
-
-            <div
-              onKeyDown={(event) => moveFocus(event, 'item')}
-              className="touch-pan-y overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
-              style={{ maxHeight: `${maxListHeight}px` }}
-            >
-              {filteredItems.length ? (
-                filteredItems.map((item) => {
-                  const itemId = getItemId(item)
-                  const isSelected = itemId === value
-                  return (
-                    <button
-                      key={itemId}
-                      type="button"
-                      data-entity-item
-                      className={cn(
-                        'flex min-h-[52px] w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-accent',
-                        isSelected && 'bg-accent/60',
-                      )}
-                      onClick={(event) => {
-                        announceChange(event.currentTarget)
-                        if (itemId === pendingId) {
-                          setPendingId(null)
-                          setOpen(false)
-                          return
-                        }
-                        rememberedSearch.current = null
-                        onSelect(itemId)
-                        if (onSelectMaybePending?.(itemId)) {
-                          setPendingId(itemId)
-                        } else {
-                          setPendingId(null)
-                          setOpen(false)
-                        }
-                      }}
-                    >
-                      <span className="inline-flex w-4 items-center justify-center">
-                        {isSelected ? <Check className="h-4 w-4" /> : null}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        {renderItem ? renderItem(item) : <span className="truncate">{getItemLabel(item)}</span>}
-                      </span>
-                    </button>
-                  )
-                })
-              ) : (
-                <div className="px-2 py-4 text-sm text-muted-foreground">
-                  {loading ? 'Buscando…' : emptyLabel}
-                </div>
-              )}
-              {listFooter ? <div className="px-2 py-2 text-xs text-muted-foreground">{listFooter}</div> : null}
-            </div>
-          </div>
-
-          {onCreateNew && !inlineCreate ? (
-            <>
-              <DropdownMenuSeparator />
-              <div className="p-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-9 w-full justify-start text-primary"
-                  disabled={createDisabled}
-                  onClick={startCreate}
-                >
-                  <Plus className="mr-2 h-4 w-4" />
-                  {resolvedCreateLabel ?? 'Crear nuevo'}
-                </Button>
-              </div>
-            </>
-          ) : null}
-
-          {pendingId && renderPendingContent ? (
-            <>
-              <DropdownMenuSeparator />
-              <div className="p-3">{renderPendingContent(pendingId)}</div>
-            </>
-          ) : null}
-
-          {renderTemporaryContent ? (
-            <>
-              <DropdownMenuSeparator />
-              <div className="p-3">{renderTemporaryContent()}</div>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+          <DropdownMenuContent
+            ref={contentRef}
+            side={lockedSide}
+            avoidCollisions={!sideLocked}
+            align="start"
+            onFocus={(event) => {
+              // Radix enfoca el propio menú al abrirlo: el foco vuelve al buscador en el acto, sin esperas
+              // (en iOS un `focus()` diferido no abriría el teclado).
+              if (autoFocusSearch && event.target === event.currentTarget) {
+                searchInputRef.current?.focus({ preventScroll: true })
+              }
+            }}
+            // Dentro de un modal, su bloqueo de scroll (react-remove-scroll en el overlay de Radix) no
+            // reconoce esta lista, que vive en un portal, y le cancelaría la rueda y el arrastre. Que no
+            // le lleguen: la lista hace scroll y el fondo sigue bloqueado (T-0085).
+            onWheel={(event) => event.stopPropagation()}
+            onTouchMove={(event) => event.stopPropagation()}
+            className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-[240px] p-0"
+          >
+            {renderBody('dropdown')}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   )
 }

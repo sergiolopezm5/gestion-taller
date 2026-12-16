@@ -26,6 +26,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
+| T-0092 | 2026-12-16 | F2 | — | bug | P1 | EntityPicker en táctil: capa a pantalla completa sobre el teclado (móvil y tablet) | hecho | `F2-ui/T-0092-entitypicker-tactil-pantalla-completa/` |
 | T-0091 | 2026-12-16 | F5 | — | fix | P2 | Fluidos: alternativas de Shell en su bloque y botones de proveedor en una sola lista | hecho | `F5-features/T-0091-fluidos-alternativas-botones/` |
 | T-0090 | 2026-12-16 | F5 | E-11 | feature | P2 | Fluidos: proveedor Eni a partir del vehículo de Castrol | hecho | `F5-features/E-11-fluidos-mas-marcas/T-0090-fluidos-proveedor-eni/` |
 | T-0089 | 2026-12-16 | F5 | E-11 | feature | P2 | Fluidos: proveedor Shell con datos e imágenes | hecho | `F5-features/E-11-fluidos-mas-marcas/T-0089-fluidos-proveedor-shell/` |

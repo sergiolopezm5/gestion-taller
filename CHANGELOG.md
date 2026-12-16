@@ -9,6 +9,8 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+## v0.6.4 · 2026-12-16
+
 ### Novedades
 - 2026-12-16 · T-0087 · F-FLUIDS · Nuevo: desde «Fluidos y capacidades» se abre el buscador oficial de TotalEnergies, Elf, Gulf, Repsol y Petronas con la matrícula ya puesta; TotalEnergies deja de consultarse desde la app.
 - 2026-12-16 · T-0088 · F-FLUIDS · Nuevo: los fluidos se pueden consultar también en Motul, con la imagen de sus botes.

@@ -1,6 +1,14 @@
+import { FLUID_SOURCE_REGISTRY, type FluidSourceInfo } from '@/features/vehicleFluids/model/sources'
+
+function mapRegistry<T>(pick: (info: FluidSourceInfo) => T): Record<FluidProfileSource, T> {
+  return Object.fromEntries(
+    Object.entries(FLUID_SOURCE_REGISTRY).map(([source, info]) => [source, pick(info)]),
+  ) as Record<FluidProfileSource, T>
+}
+
 /** Contrato de `apps/backend/src/vehicle-fluids` (copia de solo lectura de sus tipos públicos). */
 
-export type FluidSourceName = 'CASTROL' | 'TOTALENERGIES'
+export type FluidSourceName = 'CASTROL' | 'TOTALENERGIES' | 'MOTUL' | 'SHELL' | 'ENI'
 export type FluidProfileSource = FluidSourceName | 'IADA'
 
 export type FluidKind =
@@ -115,6 +123,8 @@ export type IadaCross =
   | { status: 'AMBIGUOUS'; candidates: IadaCandidate[]; preselect?: IadaPreselect }
   | { status: 'NONE'; preselect?: IadaPreselect }
   | { status: 'UNAVAILABLE' }
+  /** Motul reutilizó el vehículo de un perfil Castrol guardado: no cruza con IADA. */
+  | { status: 'SKIPPED' }
 
 export type LookupResult =
   | { status: 'OK'; source: FluidSourceName; variants: FluidVariant[] }
@@ -134,29 +144,42 @@ export type IadaSelectResult =
   | { status: 'OK'; profile: SavedFluidProfile }
   | { status: 'UNAVAILABLE' | 'DISABLED' }
 
-export const FLUID_SOURCE_LABELS: Record<FluidProfileSource, string> = {
-  CASTROL: 'Castrol',
-  TOTALENERGIES: 'TotalEnergies',
-  IADA: 'IADA',
-}
+export const FLUID_SOURCE_LABELS = mapRegistry((info) => info.label)
 
 /** Buscadores oficiales (páginas públicas de terceros, iguales en SaaS y en instalaciones dedicadas). */
-export const FLUID_SOURCE_URLS: Record<FluidProfileSource, string> = {
-  CASTROL: 'https://www.castrol.com/es_es/spain/home/product-finder.html',
-  TOTALENERGIES:
-    'https://services.totalenergies.es/nuestros-productos/gamas-de-aceites-y-lubricantes/que-aceite-lleva-mi-vehiculo/aceite-motor-TotalEnergies',
-  IADA: 'https://www.iada.es/buscador-de-lubricantes/',
+export const FLUID_SOURCE_URLS = mapRegistry((info) => info.searchUrl)
+
+/**
+ * Marcas que solo se abren en su web con la matrícula puesta (T-0087, D-477): sus buscadores no
+ * se pueden consultar desde el servidor (WAF o antibot). No llaman al backend ni gastan cupo.
+ */
+export const FLUID_WEB_BRANDS = ['TOTALENERGIES', 'ELF', 'GULF', 'REPSOL', 'PETRONAS'] as const
+export type FluidWebBrand = (typeof FLUID_WEB_BRANDS)[number]
+
+export const FLUID_WEB_BRAND_LABELS: Record<FluidWebBrand, string> = {
+  TOTALENERGIES: 'TotalEnergies',
+  ELF: 'Elf',
+  GULF: 'Gulf',
+  REPSOL: 'Repsol',
+  PETRONAS: 'Petronas',
 }
 
 /**
- * Ficha pública de cada producto en su fuente (T-0085), construida con su `productId`. TotalEnergies
- * no tiene página pública por producto (su ficha técnica está en una API restringida).
+ * Buscador oficial de cada marca con la matrícula (ya normalizada y codificada) en la URL (D-432).
+ * Petronas la deja precargada y hay que pulsar «Continuar» (su resultado pide el id de vehículo).
  */
-export const FLUID_PRODUCT_PAGE_URLS: Record<FluidProfileSource, ((productId: string) => string) | null> = {
-  CASTROL: (id) => `${FLUID_SOURCE_URLS.CASTROL}?page=product&id=${encodeURIComponent(id)}`,
-  TOTALENERGIES: null,
-  IADA: (slug) => `https://www.iada.es/product/${encodeURIComponent(slug)}/`,
+export const FLUID_WEB_PLATE_URLS: Record<FluidWebBrand, (plate: string) => string> = {
+  TOTALENERGIES: (m) => `https://lubconsult.totalenergies.com/TOTALSPAIN/plate/${m}?configuration=68`,
+  ELF: (m) => `https://lubconsult.totalenergies.com/ELFSPAIN/plate/${m}?configuration=356`,
+  GULF: (m) => `https://lubconsult.totalenergies.com/GULFSPAIN/plate/${m}?configuration=355`,
+  REPSOL: (m) =>
+    `https://lubricants.repsol.com/es/productos/buscador-por-matricula/?licensePlate=${m}&country=ES&vehicleType=car`,
+  PETRONAS: (m) =>
+    `https://es.pli-petronas.com/es/lubricantes#/spain?searchMode=vrn&searchType=input&inputSearch=${m}`,
 }
+
+/** Ficha pública de cada producto en su fuente (T-0085), o `null` si no la tiene. */
+export const FLUID_PRODUCT_PAGE_URLS = mapRegistry((info) => info.productPageUrl)
 
 /** Orden de las filas; todo lo que no esté aquí va en «Otros». */
 export const FLUID_KIND_ORDER = [

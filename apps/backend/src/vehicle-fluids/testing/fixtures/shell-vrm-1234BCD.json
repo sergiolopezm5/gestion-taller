@@ -1,0 +1,57 @@
+{
+ "@created": "2026-12-16T13:32:49.922Z",
+ "equipment_list": {
+  "total_matches": "1",
+  "equipment": [
+   {
+    "@btid": "cars",
+    "@cxid": "000011364",
+    "@guid": "3405187513233636",
+    "@hpid": "hp55920",
+    "@href": "/equipment/a4_b5_8d2_1_9_tdi_55kw_aff_FawEcAxbo",
+    "@id": "FawEcAxbo",
+    "@language": "es",
+    "family": {
+     "@original": "Cars",
+     "#text": "Automóviles"
+    },
+    "familygroup": [
+     {
+      "@original": "Cars",
+      "#text": "Automóviles"
+     }
+    ],
+    "manufacturer": "AUDI",
+    "manufacturer_original": "AUDI",
+    "model": "A4 B5 (8D2) 1.9 TDI 55kW (AFF)",
+    "model_original": "A4 B5 (8D2) 1.9 TDI 55kW (AFF)",
+    "alt_fueltype": "Diesel",
+    "alt_fueltype_original": "Diesel",
+    "series": [
+     {
+      "@original": "A4",
+      "#text": "A4"
+     }
+    ],
+    "displacement": [
+     "1.9"
+    ],
+    "yearfrom": "1995",
+    "yearto": "2000",
+    "display_year": "1995-2000",
+    "custom_tag": [
+     {
+      "@name": "equipment_market",
+      "#text": "b2c"
+     }
+    ],
+    "display_name_short": "A4 B5 (8D2) 1.9 TDI 55kW (AFF)",
+    "fueltype": {
+     "@original": "D",
+     "#text": "D"
+    },
+    "display_name_long": "A4 B5 (8D2) 1.9 TDI 55kW (AFF) (D) (1995-2000)"
+   }
+  ]
+ }
+}

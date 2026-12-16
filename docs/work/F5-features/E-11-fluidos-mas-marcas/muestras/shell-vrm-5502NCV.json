@@ -1,0 +1,56 @@
+{
+ "@created": "2026-12-16T13:32:41.917Z",
+ "equipment_list": {
+  "total_matches": "1",
+  "equipment": [
+   {
+    "@btid": "cars",
+    "@cxid": "000142258",
+    "@guid": "3405187513364530",
+    "@hpid": "hp619029266",
+    "@href": "/equipment/a5_sportback_f5a_f5f_50_tdi_mild_hybrid_quattro_210kw_dmga_FawEcBVf0",
+    "@id": "FawEcBVf0",
+    "@language": "es",
+    "family": {
+     "@original": "Cars",
+     "#text": "Automóviles"
+    },
+    "familygroup": [
+     {
+      "@original": "Cars",
+      "#text": "Automóviles"
+     }
+    ],
+    "manufacturer": "AUDI",
+    "manufacturer_original": "AUDI",
+    "model": "A5 Sportback (F5A, F5F) 50 TDI Mild Hybrid quattro 210kW (DMGA)",
+    "model_original": "A5 Sportback (F5A, F5F) 50 TDI Mild Hybrid quattro 210kW (DMGA)",
+    "alt_fueltype": "Diésel/Eléctrico",
+    "alt_fueltype_original": "Diesel/Electro",
+    "series": [
+     {
+      "@original": "A5",
+      "#text": "A5"
+     }
+    ],
+    "displacement": [
+     "3.0"
+    ],
+    "yearfrom": "2020",
+    "display_year": "2020-",
+    "custom_tag": [
+     {
+      "@name": "equipment_market",
+      "#text": "b2c"
+     }
+    ],
+    "display_name_short": "A5 Sportback (F5A, F5F) 50 TDI Mild Hybrid quattro 210kW (DMGA)",
+    "fueltype": {
+     "@original": "D",
+     "#text": "D"
+    },
+    "display_name_long": "A5 Sportback (F5A, F5F) 50 TDI Mild Hybrid quattro 210kW (DMGA) (D) (2020-)"
+   }
+  ]
+ }
+}

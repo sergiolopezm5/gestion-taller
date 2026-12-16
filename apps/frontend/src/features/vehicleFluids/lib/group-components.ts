@@ -1,4 +1,5 @@
 import { formatDecimal } from '@/shared/lib/format'
+import { FLUID_SOURCE_ORDER } from '@/features/vehicleFluids/model/sources'
 import {
   FLUID_KIND_LABELS,
   FLUID_KIND_ORDER,
@@ -24,11 +25,11 @@ export type FluidGroup = {
 
 /**
  * Orden de los proveedores dentro de cada tipo (T-0085): el refrigerante empieza por IADA; el resto
- * (aceite de motor incluido) por Castrol, luego TotalEnergies e IADA.
+ * (aceite de motor incluido) por el orden del registro: Castrol, Motul, Shell, Eni, TotalEnergies e IADA.
  */
-const SOURCE_ORDER: FluidProfileSource[] = ['CASTROL', 'TOTALENERGIES', 'IADA']
+const SOURCE_ORDER = FLUID_SOURCE_ORDER
 const SOURCE_ORDER_BY_KIND: Partial<Record<FluidKind, FluidProfileSource[]>> = {
-  COOLANT: ['IADA', 'CASTROL', 'TOTALENERGIES'],
+  COOLANT: ['IADA', ...FLUID_SOURCE_ORDER.filter((source) => source !== 'IADA')],
 }
 
 export function sourceOrder(kind: FluidKind): FluidProfileSource[] {

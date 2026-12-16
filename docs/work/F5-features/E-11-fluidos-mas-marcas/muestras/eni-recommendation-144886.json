@@ -1,0 +1,363 @@
+{
+ "data": {
+  "type": {
+   "id": 144886,
+   "cylinderCC": 2967,
+   "cylinderCount": 6,
+   "driveType": "Tracción total",
+   "engineBuild": "V",
+   "fuel": "Diésel + eléctrico (híbrido)",
+   "fuelId": 19,
+   "powerHP": 286,
+   "powerKW": 210,
+   "powerRPM": 3250,
+   "typeName": "A5 50 TDI quattro (210 kW)",
+   "typeNameAnalytics": "A5 50 TDI quattro (210 kW)",
+   "code": "",
+   "valveCount": 4,
+   "yearEnd": 2025,
+   "yearStart": 2020,
+   "model": {
+    "id": 9113286,
+    "modelName": "A5, S5, RS 5",
+    "modelNameAnalytics": "A5, S5, RS 5",
+    "modelImage": "https://cdn-oly-moa-static-prod.azureedge.net/model-images/m13286.png",
+    "code": "F5",
+    "make": {
+     "id": 910052,
+     "makeName": "Audi (EU)",
+     "makeNameAnalytics": "Audi (EU)",
+     "makeIcon": "https://cdn-oly-moa-static-prod.azureedge.net/make-images/Audi_icon.png",
+     "category": {
+      "categoryNameAnalytics": "Cars"
+     }
+    }
+   },
+   "consumables": [],
+   "components": [
+    {
+     "id": 933333,
+     "appOrder": 3,
+     "componentName": "Diferencial, atrás",
+     "componentCode": "0D3",
+     "componentCategoryId": 5,
+     "capacities": [
+      {
+       "id": 28049,
+       "appOrder": 1,
+       "condition": "",
+       "item": "Capacidad",
+       "text": "litro",
+       "value": "0,95"
+      }
+     ],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [],
+       "recommendations": [
+        {
+         "productName": "Consulte el manual de instrucciones",
+         "productImage": null,
+         "productUrl": "",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "",
+         "productAppOrder": 1,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 933334,
+     "appOrder": 3,
+     "componentName": "Diferencial, atrás",
+     "componentCode": "0G2",
+     "componentCategoryId": 5,
+     "capacities": [
+      {
+       "id": 864697,
+       "appOrder": 1,
+       "condition": "",
+       "item": "Capacidad",
+       "text": "litro",
+       "value": "0,85-0,95"
+      }
+     ],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [],
+       "recommendations": [
+        {
+         "productName": "Consulte el manual de instrucciones",
+         "productImage": null,
+         "productUrl": "",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "",
+         "productAppOrder": 1,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 933337,
+     "appOrder": 3,
+     "componentName": "Diferencial, trasero, secciones exteriores",
+     "componentCode": "0D3",
+     "componentCategoryId": 5,
+     "capacities": [
+      {
+       "id": 268354,
+       "appOrder": 1,
+       "condition": "",
+       "item": "Capacidad",
+       "text": "litro",
+       "value": "0,93"
+      }
+     ],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [],
+       "recommendations": [
+        {
+         "productName": "Consulte el manual de instrucciones",
+         "productImage": null,
+         "productUrl": "",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "",
+         "productAppOrder": 1,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 933339,
+     "appOrder": 1,
+     "componentName": "Motor",
+     "componentCode": "DMGA",
+     "componentCategoryId": 1,
+     "capacities": [
+      {
+       "id": 2544,
+       "appOrder": 1,
+       "condition": "",
+       "item": "Capacidad",
+       "text": "litro",
+       "value": "6,1"
+      }
+     ],
+     "uses": [
+      {
+       "name": "Flexible (máx.)",
+       "appOrder": 3464,
+       "intervals": [],
+       "recommendations": [
+        {
+         "productName": "Eni i-Sint tech VK 0W-30 - (1062)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1062-i_sint_tech_vk_0w-30-1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1062_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 15,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 933338,
+     "appOrder": 3,
+     "componentName": "Diferencial, del cambio automático",
+     "componentCode": "",
+     "componentCategoryId": 5,
+     "capacities": [],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [],
+       "recommendations": [
+        {
+         "productName": "Eni Rotra LSX 75W-90 - (1290)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/1290-rotra_lsx_75w-90_-_1_l.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-1290_ESN.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 100,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 933336,
+     "appOrder": 3,
+     "componentName": "Transmisión, automática",
+     "componentCode": "0D5 8/1",
+     "componentCategoryId": 5,
+     "capacities": [
+      {
+       "id": 333136,
+       "appOrder": 1,
+       "condition": "Llenado en seco",
+       "item": "Capacidad",
+       "text": "litro",
+       "value": "8,6-9"
+      },
+      {
+       "id": 948285,
+       "appOrder": 2,
+       "condition": "Llenado tras el mantenimiento",
+       "item": "Capacidad",
+       "text": "litro",
+       "value": "3,6-4"
+      }
+     ],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [],
+       "recommendations": [
+        {
+         "productName": "Eni Rotra ATF MBX (16770)",
+         "productImage": "https://cdn-oly-moa-customer-prod.azureedge.net/326cd9e3-2a1f-cb71-81cd-7d5f05f1a8d7/9c92c3bfbf4ab88d79421a9d0fbc5d48d22bd4a28fc54473ed53ca0bd4f05032/packshot/eni rotra atf mbx1.png",
+         "productUrl": "https://oilproducts.eni.com/media/pdf/download/e-16770_ENU.pdf",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "todo clima",
+         "productAppOrder": 160,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 933335,
+     "appOrder": 5,
+     "componentName": "Sistema de frenos hidráulico",
+     "componentCode": "",
+     "componentCategoryId": 8,
+     "capacities": [],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [
+        {
+         "id": 2784221,
+         "appOrder": 2,
+         "intervalName": "24 meses",
+         "intervalType": "Cambiar cada",
+         "intervalValues": [
+          {
+           "appOrder": 1,
+           "value": 24,
+           "unit": "meses"
+          }
+         ]
+        }
+       ],
+       "recommendations": [
+        {
+         "productName": "Consulte el manual de instrucciones",
+         "productImage": null,
+         "productUrl": "",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "",
+         "productAppOrder": 1,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 933331,
+     "appOrder": 3,
+     "componentName": "Caja de transferencia, de automático",
+     "componentCode": "",
+     "componentCategoryId": 5,
+     "capacities": [],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [],
+       "recommendations": [
+        {
+         "productName": "Consulte el manual de instrucciones",
+         "productImage": null,
+         "productUrl": "",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "",
+         "productAppOrder": 1,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    },
+    {
+     "id": 933332,
+     "appOrder": 8,
+     "componentName": "Sistema de refrigeración",
+     "componentCode": "",
+     "componentCategoryId": 4,
+     "capacities": [],
+     "uses": [
+      {
+       "name": "Normal",
+       "appOrder": 1,
+       "intervals": [],
+       "recommendations": [
+        {
+         "productName": "Consulte el manual de instrucciones",
+         "productImage": null,
+         "productUrl": "",
+         "productPds": "",
+         "productMsds": "",
+         "temperatureName": "",
+         "productAppOrder": 1,
+         "productIsHighMileage": false
+        }
+       ]
+      }
+     ],
+     "consumables": []
+    }
+   ]
+  },
+  "datasetInfo": {
+   "lisVersion": "2026-04"
+  }
+ }
+}

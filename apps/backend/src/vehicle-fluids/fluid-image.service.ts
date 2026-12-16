@@ -7,6 +7,12 @@ import {
 } from '@nestjs/common';
 import { parse } from 'node-html-parser';
 import {
+  AllowedTarget,
+  hostAllowed,
+  parseAllowedTargets,
+  targetsAllow,
+} from '../common/http/allowed-targets';
+import {
   DownloadDeps,
   downloadLimited,
   DownloadError,
@@ -45,11 +51,20 @@ function notFound(): NotFoundException {
   });
 }
 
-function imageHosts(): string[] {
-  return (process.env.FLUIDS_IMAGE_HOSTS ?? '')
-    .split(',')
-    .map((h) => h.trim().toLowerCase())
-    .filter(Boolean);
+/**
+ * `FLUIDS_IMAGE_HOSTS`: cada entrada es `host` o `host/ruta/` (D-490). Las inválidas se ignoran.
+ */
+function imageHosts(): AllowedTarget[] {
+  return parseAllowedTargets(process.env.FLUIDS_IMAGE_HOSTS);
+}
+
+/** ¿Admite la lista esta URL (host y, con prefijo, ruta)? */
+function imageUrlAllowed(url: string, hosts: AllowedTarget[]): boolean {
+  try {
+    return targetsAllow(hosts, url, new URL(url));
+  } catch {
+    return false;
+  }
 }
 
 function hostOf(url: string): string | undefined {
@@ -83,6 +98,8 @@ export class FluidImageService {
   private readonly logger = new Logger(FluidImageService.name);
   private readonly inflight = new Map<string, Promise<Outcome>>();
   private readonly cooldown = new Map<string, number>();
+  /** Hosts ya avisados como fuera de `FLUIDS_IMAGE_HOSTS` (un aviso por host y proceso). */
+  private readonly warnedHosts = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -144,7 +161,10 @@ export class FluidImageService {
     } else {
       imageUrl = safeImageUrl(product.imageUrl);
       const host = imageUrl ? hostOf(imageUrl) : undefined;
-      if (!host || !hosts.includes(host)) throw notFound();
+      if (!imageUrl || !host || !imageUrlAllowed(imageUrl, hosts)) {
+        if (host) this.warnHostNotAllowed(source, host, hosts);
+        throw notFound();
+      }
     }
     if (this.inCooldown(key)) throw notFound();
 
@@ -161,6 +181,28 @@ export class FluidImageService {
     if (!outcome) throw notFound();
     if (etagMatches(ifNoneMatch, outcome.etag)) return { etag: outcome.etag };
     return outcome;
+  }
+
+  /**
+   * Una imagen que `FLUIDS_IMAGE_HOSTS` no admite da 404 sin red. Se avisa una vez por host (solo
+   * fuente y host, nunca la ruta de la URL, ni matrícula ni taller) para que se vea la
+   * configuración que falta (T-0088: Motul sin `azupim01.motul.com`). Si el host está pero con
+   * prefijo y la ruta queda fuera, se dice así, sin la ruta.
+   */
+  private warnHostNotAllowed(
+    source: FluidProfileSource,
+    host: string,
+    hosts: AllowedTarget[],
+  ): void {
+    const known = hostAllowed(hosts, host);
+    const key = known ? `${host}#ruta` : host;
+    if (this.warnedHosts.has(key) || this.warnedHosts.size >= 100) return;
+    this.warnedHosts.add(key);
+    this.logger.warn(
+      known
+        ? `Imagen de fluidos no servida: fuente=${source} host=${host} con una ruta fuera del prefijo de FLUIDS_IMAGE_HOSTS`
+        : `Imagen de fluidos no servida: fuente=${source} host=${host} no está en FLUIDS_IMAGE_HOSTS`,
+    );
   }
 
   private inCooldown(key: string): boolean {
@@ -188,13 +230,12 @@ export class FluidImageService {
     source: FluidProfileSource,
     productId: string,
     knownUrl: string | undefined,
-    hosts: string[],
+    hosts: AllowedTarget[],
   ): Promise<Outcome> {
     const key = `${source}:${productId}`;
     try {
       const url = knownUrl ?? (await this.resolveIadaImage(productId));
-      const host = hostOf(url);
-      if (!host || !hosts.includes(host))
+      if (!imageUrlAllowed(url, hosts))
         throw new DownloadError('transient', 'host');
       const downloaded = await downloadLimited(
         url,

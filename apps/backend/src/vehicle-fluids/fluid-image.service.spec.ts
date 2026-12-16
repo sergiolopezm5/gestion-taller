@@ -819,6 +819,251 @@ describe('FluidImageService', () => {
     });
   });
 
+  describe('Motul (T-0088)', () => {
+    const MOTUL_IMG =
+      'https://azupim01.motul.com/media/motulData/IM/bigweb/motul_111657_8100_X-clean+%20EFE_1L_0W30__png.png';
+    const motulProfile = (tenantId = T1) =>
+      addProfile(tenantId, 'MOTUL', [
+        component('ENGINE_OIL', [
+          product({ productId: '17724', imageUrl: MOTUL_IMG }),
+        ]),
+      ]);
+    const getMotul = (tenant = T1) =>
+      service.getImage(tenant, PLATE, 'MOTUL', '17724', undefined);
+
+    it('host de Motul fuera de FLUIDS_IMAGE_HOSTS: 404 sin red ni fila', async () => {
+      motulProfile();
+      await notFound(getMotul());
+      expect(transport.calls).toHaveLength(0);
+      expect(prisma.images).toHaveLength(0);
+    });
+
+    it('host fuera de FLUIDS_IMAGE_HOSTS: avisa una vez en el log con fuente y host, sin matrícula', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        motulProfile();
+        await notFound(getMotul());
+        await notFound(getMotul());
+        const messages = warn.mock.calls.map((c) => String(c[0]));
+        const hostWarnings = messages.filter((m) =>
+          m.includes('host=azupim01.motul.com'),
+        );
+        expect(hostWarnings).toHaveLength(1);
+        expect(hostWarnings[0]).toContain('fuente=MOTUL');
+        expect(hostWarnings[0]).toContain('FLUIDS_IMAGE_HOSTS');
+        expect(hostWarnings[0]).not.toContain(PLATE);
+        expect(hostWarnings[0]).not.toContain(T1);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('con azupim01.motul.com permitido: se descarga con la ruta y la consulta tal cual y se guarda', async () => {
+      process.env.FLUIDS_IMAGE_HOSTS = 'img.example.com,azupim01.motul.com';
+      motulProfile();
+      const result = await getMotul();
+      expect(result.data).toBeDefined();
+      expect(transport.calls).toHaveLength(1);
+      expect(transport.calls[0]).toMatchObject({
+        protocol: 'https:',
+        hostname: 'azupim01.motul.com',
+      });
+      expect(transport.calls[0].path).toContain('motul_111657_8100');
+      expect(prisma.images[0]).toMatchObject({
+        source: 'MOTUL',
+        productId: '17724',
+        status: 'OK',
+      });
+      // La segunda vez sale de la BD.
+      await getMotul();
+      expect(transport.calls).toHaveLength(1);
+    });
+
+    it('la imagen es del perfil del taller: otro taller sin perfil MOTUL recibe 404', async () => {
+      process.env.FLUIDS_IMAGE_HOSTS = 'azupim01.motul.com';
+      motulProfile(T1);
+      await getMotul(T1);
+      transport.calls.length = 0;
+      await notFound(getMotul(T2));
+      expect(transport.calls).toHaveLength(0);
+    });
+
+    it('un perfil CASTROL no autoriza una imagen pedida como MOTUL', async () => {
+      process.env.FLUIDS_IMAGE_HOSTS = 'img.example.com,azupim01.motul.com';
+      castrolProfile();
+      await notFound(service.getImage(T1, PLATE, 'MOTUL', '12', undefined));
+      expect(transport.calls).toHaveLength(0);
+    });
+  });
+
+  describe('Shell: FLUIDS_IMAGE_HOSTS con prefijo de ruta (T-0089, D-490)', () => {
+    const PREFIX = 's3.amazonaws.com/oats.packshots/';
+    const SHELL_IMG =
+      'https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001F2651.png';
+    const shellProfile = (imageUrl = SHELL_IMG, tenantId = T1) =>
+      addProfile(tenantId, 'SHELL', [
+        component('ENGINE_OIL', [product({ productId: '001F2651', imageUrl })]),
+      ]);
+    const getShell = (tenant = T1) =>
+      service.getImage(tenant, PLATE, 'SHELL', '001F2651', undefined);
+    const messages = (spy: jest.SpyInstance) =>
+      spy.mock.calls.map((c) => String(c[0]));
+
+    beforeEach(() => {
+      process.env.FLUIDS_IMAGE_HOSTS = `img.example.com,${PREFIX}`;
+    });
+
+    it('dentro del prefijo: se descarga, se guarda y la segunda vez sale de la BD', async () => {
+      shellProfile();
+      setTransport(() => ({ body: png }));
+      const result = await getShell();
+      expect(result.data).toBeDefined();
+      expect(transport.calls).toHaveLength(1);
+      expect(transport.calls[0]).toMatchObject({
+        hostname: 's3.amazonaws.com',
+        path: '/oats.packshots/shell/lubematch/shell/001F2651.png',
+      });
+      expect(prisma.images[0]).toMatchObject({
+        source: 'SHELL',
+        productId: '001F2651',
+        status: 'OK',
+      });
+      await getShell();
+      expect(transport.calls).toHaveLength(1);
+    });
+
+    it.each([
+      'https://s3.amazonaws.com/otro-bucket/a.png',
+      'https://s3.amazonaws.com/oats.packshots-otro/a.png',
+      'https://s3.amazonaws.com/oats.packshots/../otro/a.png',
+      'https://s3.amazonaws.com/oats.packshots/%2e%2e/otro/a.png',
+      'https://s3.amazonaws.com/oats.packshots%2f..%2fotro/a.png',
+      'https://s3.amazonaws.com/oats.packshots//a.png',
+    ])(
+      'imageUrl guardada fuera del prefijo (%s): 404 sin red ni fila',
+      async (url) => {
+        shellProfile(url);
+        setTransport(() => ({ body: png }));
+        await notFound(getShell());
+        expect(transport.calls).toHaveLength(0);
+        expect(prisma.images).toHaveLength(0);
+      },
+    );
+
+    it('solo el host en la lista (sin ruta): cualquier ruta del host, como antes', async () => {
+      process.env.FLUIDS_IMAGE_HOSTS = 'cdn.example.com';
+      shellProfile('https://cdn.example.com/otro-bucket/a.png');
+      setTransport(() => ({ body: png }));
+      expect((await getShell()).data).toBeDefined();
+    });
+
+    it('s3.amazonaws.com solo host se ignora: 404 sin red (host compartido)', async () => {
+      process.env.FLUIDS_IMAGE_HOSTS = 's3.amazonaws.com';
+      shellProfile();
+      setTransport(() => ({ body: png }));
+      await notFound(getShell());
+      expect(transport.calls).toHaveLength(0);
+    });
+
+    it('redirección a otro prefijo del mismo host: 404 sin seguirla y sin caché negativa', async () => {
+      shellProfile();
+      setTransport(() => ({
+        status: 302,
+        headers: { location: 'https://s3.amazonaws.com/otro-bucket/a.png' },
+      }));
+      await notFound(getShell());
+      expect(transport.calls).toHaveLength(1);
+      expect(prisma.images).toHaveLength(0);
+    });
+
+    it('redirección a otro host: 404 sin seguirla y sin caché negativa', async () => {
+      shellProfile();
+      setTransport(() => ({
+        status: 302,
+        headers: { location: 'https://evil.example.net/oats.packshots/a.png' },
+      }));
+      await notFound(getShell());
+      expect(transport.calls).toHaveLength(1);
+      expect(prisma.images).toHaveLength(0);
+    });
+
+    it('redirección dentro del prefijo: se sigue', async () => {
+      shellProfile();
+      setTransport((o) =>
+        o.path.endsWith('001F2651.png')
+          ? {
+              status: 301,
+              headers: { location: '/oats.packshots/shell/nueva.png' },
+            }
+          : { body: png },
+      );
+      expect((await getShell()).data).toBeDefined();
+      expect(transport.calls.map((c) => c.path)).toEqual([
+        '/oats.packshots/shell/lubematch/shell/001F2651.png',
+        '/oats.packshots/shell/nueva.png',
+      ]);
+    });
+
+    it('el aviso de host no permitido no incluye la ruta, matrícula ni taller', async () => {
+      const spy = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        shellProfile('https://s3.amazonaws.com/otro-bucket/secreto/a.png');
+        await notFound(getShell());
+        await notFound(getShell());
+        const warnings = messages(spy).filter((m) =>
+          m.includes('host=s3.amazonaws.com'),
+        );
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toContain('fuente=SHELL');
+        expect(warnings[0]).not.toContain('otro-bucket');
+        expect(warnings[0]).not.toContain('secreto');
+        expect(warnings[0]).not.toContain(PLATE);
+        expect(warnings[0]).not.toContain(T1);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('con un host que no está en la lista el aviso lo dice, también sin ruta', async () => {
+      const spy = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        shellProfile('https://otro.example.net/oats.packshots/secreto/a.png');
+        await notFound(getShell());
+        const warnings = messages(spy).filter((m) =>
+          m.includes('host=otro.example.net'),
+        );
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toContain('no está en FLUIDS_IMAGE_HOSTS');
+        expect(warnings[0]).not.toContain('secreto');
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('la imagen es del perfil del taller: otro taller sin perfil SHELL recibe 404', async () => {
+      shellProfile();
+      setTransport(() => ({ body: png }));
+      await getShell(T1);
+      transport.calls.length = 0;
+      await notFound(getShell(T2));
+      expect(transport.calls).toHaveLength(0);
+    });
+
+    it('una entrada con ruta inválida en el entorno se ignora y no ensancha la lista', async () => {
+      process.env.FLUIDS_IMAGE_HOSTS = 's3.amazonaws.com/oats.packshots/../';
+      shellProfile();
+      setTransport(() => ({ body: png }));
+      await notFound(getShell());
+      expect(transport.calls).toHaveLength(0);
+    });
+  });
+
   describe('logs', () => {
     it('solo fuente, tipo, motivo y estado: sin matrícula, taller ni URL', async () => {
       castrolProfile();

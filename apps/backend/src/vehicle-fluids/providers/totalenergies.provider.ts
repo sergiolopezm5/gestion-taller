@@ -3,7 +3,6 @@ import {
   FLUIDS_LIMITS,
   FLUIDS_NOW,
   FluidComponent,
-  FluidKind,
   FluidsProvider,
   FluidsSourceError,
   FluidVariant,
@@ -19,46 +18,13 @@ import {
   num,
   str,
 } from '../lib/guards';
-import { fold } from '../lib/fluid-kind';
+import { kwFrom, lastParenthesis, oatsKind, yearOf } from '../lib/oats';
 import { cleanText, finalizeComponents } from '../lib/text';
 
 /** Sin `exp` en el JWT, el token se reutiliza este tiempo. */
 const DEFAULT_TOKEN_MS = 10 * 60 * 1000;
 /** Margen antes del `exp`. */
 const TOKEN_MARGIN_MS = 60 * 1000;
-
-export function totalKind(typeOriginal: string, appName: string): FluidKind {
-  const type = fold(typeOriginal);
-  const name = fold(appName);
-  if (type.startsWith('engine')) return 'ENGINE_OIL';
-  if (type.startsWith('transmission')) {
-    if (/manual/.test(name)) return 'MANUAL_GEARBOX';
-    if (/autom/.test(name)) return 'AUTO_GEARBOX';
-    return 'OTHER';
-  }
-  if (type.startsWith('coolant')) return 'COOLANT';
-  if (type.startsWith('brake')) return 'BRAKE';
-  if (type.startsWith('steering')) return 'POWER_STEERING';
-  if (type.startsWith('grease')) return 'GREASE';
-  if (/aire acondicionado|air condition|climatiza/.test(name)) return 'AC';
-  return 'OTHER';
-}
-
-/** Último paréntesis del texto: «… 55kW (AFF)» -> «AFF». */
-function lastParenthesis(text: string): string | undefined {
-  const all = [...text.matchAll(/\(([^()]+)\)/g)];
-  return all.length ? all[all.length - 1][1].trim() : undefined;
-}
-
-function kwFrom(text: string): number | undefined {
-  const match = /(\d+(?:[.,]\d+)?)\s*kW/i.exec(text);
-  return match ? Number(match[1].replace(',', '.')) : undefined;
-}
-
-function yearOf(value: unknown): number | undefined {
-  const n = Number(typeof value === 'string' ? value : NaN);
-  return Number.isInteger(n) && n > 1800 && n < 3000 ? n : undefined;
-}
 
 function normalizeVariant(raw: unknown): FluidVariant {
   const item = expectRecord(raw);
@@ -130,7 +96,7 @@ function normalizeApplication(
   }
 
   return {
-    kind: totalKind(typeOriginal, cleanText(app.name)),
+    kind: oatsKind(typeOriginal, cleanText(app.name)),
     label,
     capacityText: capacityShown ? `${capacityShown} L` : '',
     ...(capacity !== undefined && capacity > 0 ? { capacityL: capacity } : {}),

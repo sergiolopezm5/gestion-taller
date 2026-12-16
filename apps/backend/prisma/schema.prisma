@@ -2310,6 +2310,9 @@ enum FluidSource {
   CASTROL
   TOTALENERGIES
   IADA
+  MOTUL
+  SHELL
+  ENI
 }
 
 /// Fluidos y capacidades de un vehículo por matrícula (T-0071). Una fila por (taller, matrícula, fuente).

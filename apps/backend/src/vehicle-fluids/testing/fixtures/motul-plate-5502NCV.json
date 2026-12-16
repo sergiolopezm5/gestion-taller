@@ -1,0 +1,14 @@
+{
+  "vehicles": [
+    {
+      "id": "144886",
+      "categoryId": "CAR",
+      "brand": "Audi (EU)",
+      "model": "A5, S5, RS 5",
+      "type": "A5 50 TDI quattro (210 kW)",
+      "startYear": "2020",
+      "endYear": "2025",
+      "modelCode": "F5"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+ "query": "query getType(\n      $id: Int!,\n      $language: String!,\n      $showConsumables: Boolean!,\n      $showProductCode: Boolean!,\n      $showProductPackshot: Boolean!,\n      $enableProductHyperlink: Boolean!,\n      $enableProductPds: Boolean!,\n      $enableProductMsds: Boolean!,\n      $showProductApproval: Boolean!,\n      $showConsumablePackshot: Boolean!,\n      $enableConsumableHyperlink: Boolean!,\n      $showConsumablePdsButton: Boolean!,\n      $showConsumableMsdsButton: Boolean!\n    ) {\n      type(id: $id, language: $language) {\n        id\n        cylinderCC\n        cylinderCount\n        driveType\n        engineBuild\n        fuel\n        fuelId\n        powerHP\n        powerKW\n        powerRPM\n        typeName\n        typeNameAnalytics\n        code\n        valveCount\n        yearEnd\n        yearStart\n        model {\n          id\n          modelName\n          modelNameAnalytics\n          modelImage: imageUrlLarge\n          code\n          make {\n            id\n            makeName\n            makeNameAnalytics\n            makeIcon: imageUrlLarge\n            category {\n              categoryNameAnalytics\n            }\n          }\n        }\n        consumables @include(if: $showConsumables) {\n          ...consumable\n        }\n        components {\n          id\n          appOrder\n          componentName\n          componentCode\n          componentCategoryId\n          capacities {\n            id\n            appOrder\n            condition\n            item\n            text\n            value\n          }\n          uses {\n            name: useName\n            appOrder: useAppOrder\n            intervals {\n              id\n              appOrder\n              intervalName\n              intervalType\n              intervalValues {\n                appOrder\n                value\n                unit\n              }\n            }\n            recommendations {\n              productName\n              productCode @include(if: $showProductCode)\n              productImage @include(if: $showProductPackshot)\n              productUrl @include(if: $enableProductHyperlink)\n              productPds @include(if: $enableProductPds)\n              productMsds @include(if: $enableProductMsds)\n              approvalClassifications @include(if: $showProductApproval)\n              temperatureName\n              productAppOrder\n              productIsHighMileage\n            }\n          }\n          consumables @include(if: $showConsumables) {\n            ...consumable\n          }\n        }\n      }\n      datasetInfo {\n        lisVersion\n      }\n    }\n    fragment consumable on Consumable {\n      name\n      description\n      appOrder\n      imageUrl @include(if: $showConsumablePackshot)\n      url @include(if: $enableConsumableHyperlink)\n      pds @include(if: $showConsumablePdsButton)\n      msds @include(if: $showConsumableMsdsButton)\n      articles {\n        skuNumber\n        eanCode\n        amountPerPackage\n        unitAmount\n        unitName\n        packageTypeName\n        imageUrl\n      }\n    }\n  ",
+ "operationName": "getType",
+ "variables": {
+  "id": 144886,
+  "language": "es",
+  "showConsumables": true,
+  "showProductCode": false,
+  "showProductPackshot": true,
+  "enableProductHyperlink": true,
+  "enableProductPds": true,
+  "enableProductMsds": true,
+  "showProductApproval": false,
+  "showConsumablePackshot": true,
+  "enableConsumableHyperlink": true,
+  "showConsumablePdsButton": true,
+  "showConsumableMsdsButton": true
+ }
+}

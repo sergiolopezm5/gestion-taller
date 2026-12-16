@@ -145,11 +145,14 @@ function CardBody({ context, frame }: { context: VehicleFluidsContextValue; fram
         </p>
       )}
       <FlowNotice state={state} />
-      {canConsult && state.step !== 'rate-limited' ? (
+      {/* Con el límite alcanzado solo quedan los enlaces a las webs, que no gastan cupo (D-478). */}
+      {canConsult ? (
         <FluidsProviderButtons
+          plate={plate}
           providers={query.data?.providers}
           consulted={consulted}
           exclude={failedSources(state)}
+          showData={state.step !== 'rate-limited'}
           busy={busy}
           onConsult={flow.start}
           onPickIada={flow.openIada}

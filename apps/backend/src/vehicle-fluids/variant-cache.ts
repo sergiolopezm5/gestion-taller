@@ -17,7 +17,7 @@ const MAX_ENTRIES = 2000;
 export class VariantCache {
   private readonly entries = new Map<
     string,
-    { at: number; variants: FluidVariant[] }
+    { at: number; variants: FluidVariant[]; reused: boolean }
   >();
 
   constructor(
@@ -35,6 +35,7 @@ export class VariantCache {
     source: FluidSourceName,
     plate: string,
     variants: FluidVariant[],
+    options: { reused?: boolean } = {},
   ): void {
     const now = this.now();
     if (this.entries.size >= MAX_ENTRIES) this.sweep(now);
@@ -44,7 +45,11 @@ export class VariantCache {
     }
     const key = this.key(tenantId, source, plate);
     this.entries.delete(key);
-    this.entries.set(key, { at: now, variants });
+    this.entries.set(key, {
+      at: now,
+      variants,
+      reused: options.reused === true,
+    });
   }
 
   find(
@@ -61,6 +66,21 @@ export class VariantCache {
       return undefined;
     }
     return entry.variants.find((v) => v.sourceVehicleId === sourceVehicleId);
+  }
+
+  /** `true` si las variantes salieron de un perfil ya guardado, no de la búsqueda de la fuente. */
+  isReused(
+    tenantId: string,
+    source: FluidSourceName,
+    plate: string,
+    sourceVehicleId: string,
+  ): boolean {
+    const entry = this.entries.get(this.key(tenantId, source, plate));
+    return (
+      !!entry &&
+      entry.reused &&
+      this.find(tenantId, source, plate, sourceVehicleId) !== undefined
+    );
   }
 
   private sweep(now: number) {

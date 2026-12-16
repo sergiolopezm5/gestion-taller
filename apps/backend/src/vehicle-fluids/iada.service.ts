@@ -29,6 +29,7 @@ import {
   pickPreselectMake,
   pickType,
 } from './lib/iada-match';
+import { fluidSourceDef } from './lib/fluid-sources';
 import { requireFluidPlate } from './lib/plate';
 import { IadaFluidsProvider } from './providers/iada.provider';
 
@@ -229,7 +230,7 @@ export class IadaService {
     source: FluidSourceName,
     variant: FluidVariant,
   ): Promise<IadaCross> {
-    if (source === 'TOTALENERGIES') {
+    if (fluidSourceDef(source).iadaCross === 'PRESELECT') {
       return this.preselectFrom(op, tenantId, variant);
     }
 

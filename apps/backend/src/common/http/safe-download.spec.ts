@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { parseAllowedTargets } from './allowed-targets';
 import { DownloadError, downloadLimited, MAX_REDIRECTS } from './safe-download';
 
 const OPTIONS = {
@@ -494,5 +495,130 @@ describe('downloadLimited', () => {
         {},
       ),
     ).rejects.toMatchObject({ kind: 'transient', reason: 'not-public' });
+  });
+});
+
+describe('downloadLimited con prefijo de ruta (D-490)', () => {
+  const PREFIXED = {
+    ...OPTIONS,
+    allowedHosts: parseAllowedTargets('s3.amazonaws.com/oats.packshots/'),
+  };
+  const HOST = 'https://s3.amazonaws.com';
+  const image: FakeResponse = {
+    status: 200,
+    headers: { 'content-type': 'image/png' },
+    chunks: [Buffer.from('img')],
+  };
+  const redirect = (location: string): FakeResponse => ({
+    status: 302,
+    headers: { location },
+  });
+  const run = (url: string, responses: FakeResponse[] = [image]) => {
+    const t = sequenceTransport(responses);
+    return {
+      t,
+      result: downloadLimited(url, PREFIXED, { request: t.request }),
+    };
+  };
+
+  it('URL inicial dentro del prefijo: se descarga', async () => {
+    const { t, result } = run(`${HOST}/oats.packshots/shell/a.png`);
+    expect((await result).body.toString()).toBe('img');
+    expect(t.calls[0]).toMatchObject({
+      hostname: 's3.amazonaws.com',
+      path: '/oats.packshots/shell/a.png',
+    });
+  });
+
+  it.each([
+    '/otro-bucket/a.png',
+    '/oats.packshots-otro/a.png',
+    '/oats.packshots/../otro/a.png',
+    '/oats.packshots/%2e%2e/otro/a.png',
+    '/oats.packshots%2f..%2fotro/a.png',
+    '/oats.packshots//a.png',
+    '/',
+  ])(
+    'URL inicial fuera o sospechosa %s: definitiva (host) y sin red',
+    async (path) => {
+      const { t, result } = run(`${HOST}${path}`);
+      await expect(result).rejects.toMatchObject({
+        kind: 'definitive',
+        reason: 'host',
+      });
+      expect(t.calls).toHaveLength(0);
+    },
+  );
+
+  it('redirección dentro del prefijo (relativa y absoluta): se sigue', async () => {
+    for (const location of [
+      '/oats.packshots/shell/b.png',
+      `${HOST}/oats.packshots/shell/b.png`,
+    ]) {
+      const { t, result } = run(`${HOST}/oats.packshots/a.png`, [
+        redirect(location),
+        image,
+      ]);
+      expect((await result).body.toString()).toBe('img');
+      expect(t.calls[1].path).toBe('/oats.packshots/shell/b.png');
+    }
+  });
+
+  it.each([
+    '/otro-bucket/a.png',
+    '/oats.packshots-otro/a.png',
+    '../otro/a.png',
+    '/oats.packshots/%2e%2e/otro/a.png',
+    `${HOST}/oats.packshots/..%2fotro/a.png`,
+    `${HOST}//oats.packshots/a.png`,
+  ])(
+    'redirección a %s (mismo host, fuera del prefijo): transitoria redirect-host y no se sigue',
+    async (location) => {
+      const { t, result } = run(`${HOST}/oats.packshots/a.png`, [
+        redirect(location),
+        image,
+      ]);
+      await expect(result).rejects.toMatchObject({
+        kind: 'transient',
+        reason: 'redirect-host',
+      });
+      expect(t.calls).toHaveLength(1);
+    },
+  );
+
+  it('redirección a otro host: transitoria redirect-host; a una IP literal o http, definitiva', async () => {
+    const other = run(`${HOST}/oats.packshots/a.png`, [
+      redirect('https://evil.example.net/oats.packshots/a.png'),
+      image,
+    ]);
+    await expect(other.result).rejects.toMatchObject({
+      kind: 'transient',
+      reason: 'redirect-host',
+    });
+    for (const location of [
+      'https://169.254.169.254/oats.packshots/a.png',
+      'http://s3.amazonaws.com/oats.packshots/a.png',
+    ]) {
+      const { t, result } = run(`${HOST}/oats.packshots/a.png`, [
+        redirect(location),
+        image,
+      ]);
+      await expect(result).rejects.toMatchObject({
+        kind: 'definitive',
+        reason: 'redirect',
+      });
+      expect(t.calls).toHaveLength(1);
+    }
+  });
+
+  it('una entrada solo host sigue admitiendo cualquier ruta y redirección dentro del host', async () => {
+    const t = sequenceTransport([redirect('/otra/ruta/b.png'), image]);
+    const result = await downloadLimited(
+      'https://img.example.com/a/../c.png',
+      OPTIONS,
+      { request: t.request },
+    );
+    expect(result.body.toString()).toBe('img');
+    expect(t.calls[1].path).toBe('/otra/ruta/b.png');
   });
 });

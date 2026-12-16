@@ -1,6 +1,8 @@
-/** Fuentes que buscan por matrícula; `lookup` y `select` solo aceptan estas. */
-export const FLUID_SOURCES = ['CASTROL', 'TOTALENERGIES'] as const;
-export type FluidSourceName = (typeof FLUID_SOURCES)[number];
+import { FLUID_SOURCES, FluidSourceName } from './fluid-sources';
+
+export { FLUID_SOURCES };
+export type { FluidSourceName };
+
 /** Fuentes de un perfil guardado: IADA no busca por matrícula, se cruza o se elige a mano. */
 export type FluidProfileSource = FluidSourceName | 'IADA';
 
@@ -26,6 +28,11 @@ export interface FluidProduct {
   role: FluidProductRole;
   /** URL https de la imagen que da la fuente (solo texto validado; nunca se descarga aquí). */
   imageUrl?: string;
+  /**
+   * El mismo producto puede repetirse con otra condición (nota): Shell da el refrigerante con
+   * varias mezclas (T-0091). Con esta marca, los repetidos se comparan por nombre y nota.
+   */
+  byCondition?: boolean;
 }
 
 /** Producto tal como lo entrega un proveedor, antes de `finalizeComponents` (que pone el rol). */
@@ -67,7 +74,10 @@ export interface FluidVariant {
  * Producto tal como lo ve el cliente: sin `imageUrl` (la URL de tercero no sale del servidor,
  * SEC-55) y con `imageAvailable`, que dice si el front puede pedir la imagen del bote (T-0084).
  */
-export type FluidProductView = Omit<FluidProduct, 'imageUrl'> & {
+export type FluidProductView = Omit<
+  FluidProduct,
+  'imageUrl' | 'byCondition'
+> & {
   imageAvailable: boolean;
 };
 
@@ -123,6 +133,16 @@ export interface FluidsProvider {
   readonly source: FluidSourceName;
   /** `false` si falta alguna variable de entorno: no se hace ninguna llamada de red. */
   isConfigured(): boolean;
+  /**
+   * `true` si la fuente se ha negado a buscar por matrícula (límite diario) y está en
+   * enfriamiento: `lookup` ni gasta cupo ni llama. Opcional; sin él, nunca está bloqueada.
+   */
+  plateSearchBlocked?(): boolean;
+  /**
+   * `true` si la fuente se ha negado a dar perfiles (403/429) y está en enfriamiento: `select` y
+   * la reutilización de vehículo devuelven `UNAVAILABLE` sin gastar cupo. Opcional.
+   */
+  profileBlocked?(): boolean;
   /** Solo se envía la matrícula (normalizada) al tercero. */
   searchByPlate(plate: string): Promise<FluidVariant[]>;
   getProfile(sourceVehicleId: string): Promise<FluidComponent[]>;
@@ -139,6 +159,7 @@ export const FLUIDS_LIMITS = {
   /** Operaciones (lookup + select) por taller y hora. */
   PER_TENANT_HOUR: 30,
   HOUR_MS: 60 * 60 * 1000,
+  DAY_MS: 24 * 60 * 60 * 1000,
   /** Llamadas simultáneas a los terceros, en todo el proceso. */
   MAX_CONCURRENT: 2,
   /** Llamadas activas por taller (el resto espera en su cola). */
@@ -228,4 +249,6 @@ export type IadaCross =
       preselect?: IadaPreselect;
     }
   | { status: 'NONE'; preselect?: IadaPreselect }
-  | { status: 'UNAVAILABLE' };
+  | { status: 'UNAVAILABLE' }
+  /** El vehículo se reutilizó de otra fuente ya guardada: no hay cruce que hacer. */
+  | { status: 'SKIPPED' };

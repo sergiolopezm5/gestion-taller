@@ -28,10 +28,10 @@ El análisis de cada web, con endpoints, bloqueos y riesgos, está en [`analisis
 | 1 | T-0087 · Fluidos: botones a buscadores oficiales | TotalEnergies, Elf, Gulf, Repsol y Petronas con la matrícula en la URL | — | hecho |
 | 2 | T-0088 · Fluidos: proveedor Motul | Consulta, datos, imágenes y botón; alta de fuentes ordenada | T-0087 | hecho |
 | 3 | T-0089 · Fluidos: proveedor Shell | Igual, para Shell, con prefijo de ruta en las imágenes | T-0088 | hecho |
-| 4 | T-0090 · Fluidos: proveedor Eni | Ficha de Eni a partir del vehículo de Castrol | T-0088 | borrador |
+| 4 | T-0090 · Fluidos: proveedor Eni | Ficha de Eni a partir del vehículo de Castrol o Motul (o buscando en Castrol) | T-0088 | preparado |
 
 - `borrador` = por preparar. Antes de lanzarla, `/nuevo-prompt T-NNNN`.
-- T-0089 hecha; T-0090 aún puede prepararse. El alta de una fuente quedó en `apps/backend/src/vehicle-fluids/lib/fluid-sources.ts` + clase en `FLUIDS_PROVIDER_CLASSES` + valor del enum Prisma, y en el front `features/vehicleFluids/model/sources.ts` + tipo + logo. Eni puede usar `reuseVehicleIdFrom: ['CASTROL']` sin búsqueda por matrícula.
+- T-0089 hecha; T-0090 preparada (D-495 a D-497). El alta de una fuente quedó en `apps/backend/src/vehicle-fluids/lib/fluid-sources.ts` + clase en `FLUIDS_PROVIDER_CLASSES` + valor del enum Prisma, y en el front `features/vehicleFluids/model/sources.ts` + tipo + logo. Eni reutiliza el vehículo de ENI, CASTROL o MOTUL y, sin él, busca en Castrol.
 
 ## Preguntas abiertas de la épica
 

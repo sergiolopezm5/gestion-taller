@@ -26,7 +26,7 @@ Una línea por tarea, la más reciente arriba. En la columna Épica, `—` si la
 
 | ID | Fecha | Fase | Épica | Tipo | Prio | Título | Estado | Carpeta |
 |---|---|---|---|---|---|---|---|---|
-| T-0090 | 2026-12-16 | F5 | E-11 | feature | P2 | Fluidos: proveedor Eni a partir del vehículo de Castrol | borrador | `F5-features/E-11-fluidos-mas-marcas/T-0090-fluidos-proveedor-eni/` |
+| T-0090 | 2026-12-16 | F5 | E-11 | feature | P2 | Fluidos: proveedor Eni a partir del vehículo de Castrol | preparado | `F5-features/E-11-fluidos-mas-marcas/T-0090-fluidos-proveedor-eni/` |
 | T-0089 | 2026-12-16 | F5 | E-11 | feature | P2 | Fluidos: proveedor Shell con datos e imágenes | hecho | `F5-features/E-11-fluidos-mas-marcas/T-0089-fluidos-proveedor-shell/` |
 | T-0088 | 2026-12-16 | F5 | E-11 | feature | P2 | Fluidos: proveedor Motul con datos e imágenes | hecho | `F5-features/E-11-fluidos-mas-marcas/T-0088-fluidos-proveedor-motul/` |
 | T-0087 | 2026-12-16 | F5 | E-11 | ui | P2 | Fluidos: botones a los buscadores oficiales con la matrícula | hecho | `F5-features/E-11-fluidos-mas-marcas/T-0087-fluidos-enlaces-buscadores-oficiales/` |

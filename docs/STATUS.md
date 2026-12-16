@@ -16,7 +16,7 @@
 
 ## Siguiente (por orden)
 
-0c0. E-11 (fluidos, más marcas, F5) en curso: **T-0087**, **T-0088** y **T-0089** **hechas** (pendiente del usuario: commit y merge de `feat/T-0089-fluidos-proveedor-shell`; al activar Shell en producción, `FLUIDS_SHELL_BASE_URL` y `s3.amazonaws.com/oats.packshots/` en `FLUIDS_IMAGE_HOSTS`). Siguiente: **T-0090** (Eni, borrador: `/nuevo-prompt T-0090`).
+0c0. E-11 (fluidos, más marcas, F5) en curso: **T-0087**, **T-0088** y **T-0089** **hechas** (al activar Shell en producción, `FLUIDS_SHELL_BASE_URL` y `s3.amazonaws.com/oats.packshots/` en `FLUIDS_IMAGE_HOSTS`). Siguiente: **T-0090** (Eni, preparada: `/ejecutar T-0090`, opus/high/plan).
 0-v061. Fallos de v0.6.1 **hechos** (T-0075 a T-0078; D-428, D-435 a D-447; tras desplegar, comprobar `.env.prod` H3 y el iPhone).
 0c1. Candidata sin carpeta (`/nuevo-prompt`): `ai/lib/http.ts` con la corrección de SEC-59 (cuerpo sin plazo ni tope; SEC-62).
 00. Usuario: merge de v0.6.0, tag `v0.6.0` y despliegue (con backup). Antes, `JWT_EXPIRES_IN` de `.env.prod` en 15m o sin esa línea (`deployment-vps.md`, Sesión). Cada dispositivo vuelve a entrar una vez T-0070 **hecha** (`fix/T-0070-visita-sigue-servicios-al-editar`): commit y merge del usuario; prueba en iPhone del detalle de cita.

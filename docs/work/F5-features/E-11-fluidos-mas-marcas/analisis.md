@@ -76,4 +76,4 @@ Las URL de buscadores oficiales van como constantes del front (D-432).
 
 ## Muestras
 
-`muestras/motul-*`, `muestras/shell-*` y `muestras/eni-*`: respuestas reales recortadas, sin tokens; sirven de fixtures. De las demás marcas no se guardan.
+`muestras/motul-*`, `muestras/shell-*` y `muestras/eni-*`: respuestas reales recortadas, sin tokens; sirven de fixtures. `muestras/eni-query-getType.json` es la consulta GraphQL de Eni. De las demás marcas no se guardan.

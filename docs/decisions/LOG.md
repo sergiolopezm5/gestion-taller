@@ -8,6 +8,9 @@ Toda decisión que condiciona trabajo futuro (producto, diseño, arquitectura, s
 
 | ID | Fecha | Área | Decisión | Por qué | Origen | ADR |
 |---|---|---|---|---|---|---|
+| D-497 | 2026-12-16 | producto | El usuario confirma que su permiso de Eni cubre guardar datos por matrícula, copiar imágenes compartidas entre talleres, el uso en SaaS y los datos de Olyslager | Amplía D-477 para integrar Eni | T-0090 | — |
+| D-496 | 2026-12-16 | seguridad | Eni se consulta con la clave de suscripción que usa su web: la copia el usuario a su `.env` (`FLUIDS_ENI_SUBSCRIPTION_KEY`), nunca va al repositorio ni la extrae un agente | Elección del usuario frente a pedir una clave propia; puede dejar de funcionar si Eni la cambia o revoca | T-0090 | — |
+| D-495 | 2026-12-16 | producto | Eni sin vehículo guardado de Castrol o Motul: la app busca la matrícula en Castrol, muestra sus variantes y pide el detalle a Eni | Un solo clic; Eni solo recibe el id del vehículo y su búsqueda por matrícula pide captcha | T-0090 | — |
 | D-494 | 2026-12-16 | seguridad | En `FLUIDS_IMAGE_HOSTS`, un host compartido conocido sin ruta (`s3.amazonaws.com`, `*.s3.amazonaws.com`, `storage.googleapis.com`, `*.blob.core.windows.net`) se ignora con aviso | No ensancha la lista a buckets ajenos; una entrada solo-host de esos hosts deja de valer | T-0089 | — |
 | D-493 | 2026-12-16 | arquitectura | Shell cruza con IADA en `PRESELECT`, como TotalEnergies (nombres OATS, no los de Olyslager); no reutiliza el vehículo de otras fuentes | Los ids OATS no son los de Castrol ni de Motul | T-0089 | — |
 | D-492 | 2026-12-16 | seguridad | Shell sin tope diario por taller (decisión del usuario; solo límites D-474 y D-419), con enfriamiento en memoria de 6 h tras 403/429 en la búsqueda por matrícula | Revisión de `security`: no seguir enviando matrículas a quien bloquea | T-0089 | — |

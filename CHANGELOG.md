@@ -9,6 +9,9 @@ Fuente de las notas de versión ("Novedades") para los clientes, la plataforma y
 
 ## Sin publicar
 
+### Novedades
+- 2026-12-16 · T-0087 · F-FLUIDS · Nuevo: desde «Fluidos y capacidades» se abre el buscador oficial de TotalEnergies, Elf, Gulf, Repsol y Petronas con la matrícula ya puesta; TotalEnergies deja de consultarse desde la app.
+
 ### Interno
 - 2026-12-15 · T-0086 · F-FLUIDS · Interno: la guía de despliegue en VPS documenta cómo activar «Fluidos y capacidades» a un taller (`tenant:features --fluids-lookup`) y sus variables `FLUIDS_*`.
 

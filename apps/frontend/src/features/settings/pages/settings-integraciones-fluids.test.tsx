@@ -36,11 +36,14 @@ describe('SettingsIntegracionesPage · fluidos (T-0073)', () => {
     expect(within(row()).queryByRole('switch')).toBeNull()
   })
 
-  it('explica que solo se envía la matrícula a Castrol, TotalEnergies e IADA', async () => {
+  it('explica qué sale a cada proveedor y que los enlaces llevan la matrícula en la dirección (T-0087)', async () => {
     api.getSettingsRequest.mockResolvedValue(settings)
     renderApp(<SettingsIntegracionesPage />, queryClient)
     await screen.findByText(TITLE)
-    expect(row()).toHaveTextContent('La matrícula solo se envía a Castrol y TotalEnergies; a IADA solo la marca, el modelo y el motor elegidos')
+    expect(row()).toHaveTextContent('La matrícula solo se envía a Castrol; a IADA solo la marca, el modelo y el motor elegidos')
+    expect(row()).toHaveTextContent(
+      'Al pulsar un enlace de «Abrir en su web» (TotalEnergies, Elf, Gulf, Repsol o Petronas), la matrícula va en la dirección a la web de esa marca.',
+    )
   })
 
   it('permitido: el interruptor envía PUT {fluidsLookupEnabled} sin tocar la otra integración', async () => {

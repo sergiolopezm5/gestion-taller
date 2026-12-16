@@ -102,3 +102,22 @@ describe('Acceso rápido a fluidos (D-448)', () => {
     expect(api.getVehicleFluidsRequest).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('«Abrir en su web» en la OT (T-0087)', () => {
+  it('OT con matrícula temporal escrita a mano: enlaces con la matrícula normalizada en sección y drawer', async () => {
+    api.getVehicleFluidsRequest.mockResolvedValue({ enabled: true, profiles: [] })
+    const { user } = mountOt('55 02-ncv')
+    await user.click(await screen.findByRole('button', { name: 'Fluidos y capacidades' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Fluidos y capacidades' })
+    const elf = await within(drawer).findByRole('link', { name: 'Abrir Elf en su web' })
+    expect(elf).toHaveAttribute('href', 'https://lubconsult.totalenergies.com/ELFSPAIN/plate/5502NCV?configuration=356')
+    expect(api.lookupFluidsRequest).not.toHaveBeenCalled()
+  })
+
+  it('OT con matrícula temporal que no es española: ni sección ni enlaces', async () => {
+    const { container } = mountOt('PRUEBA-1')
+    expect(container.querySelector('[data-testid="fluids-web-links"]')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Fluidos y capacidades' })).toBeNull()
+    expect(api.getVehicleFluidsRequest).not.toHaveBeenCalled()
+  })
+})

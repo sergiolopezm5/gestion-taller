@@ -52,7 +52,7 @@ export function SettingsIntegracionesPage() {
             />
             <IntegrationRow
               title="Consulta de fluidos por matrícula"
-              description="Consulta las capacidades y los productos recomendados (aceite, refrigerante, caja…) desde la OT y la ficha del vehículo. La matrícula solo se envía a Castrol y TotalEnergies; a IADA solo la marca, el modelo y el motor elegidos. Nunca se envían datos del cliente ni del taller."
+              description="Consulta las capacidades y los productos recomendados (aceite, refrigerante, caja…) desde la OT y la ficha del vehículo. La matrícula solo se envía a Castrol; a IADA solo la marca, el modelo y el motor elegidos. Al pulsar un enlace de «Abrir en su web» (TotalEnergies, Elf, Gulf, Repsol o Petronas), la matrícula va en la dirección a la web de esa marca. Nunca se envían datos del cliente ni del taller."
               allowed={settings.fluidsLookupAllowed}
               enabled={settings.fluidsLookupEnabled}
               isSaving={enabledMutation.isPending}

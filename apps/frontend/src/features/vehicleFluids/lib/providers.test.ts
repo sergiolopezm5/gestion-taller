@@ -5,12 +5,13 @@ import {
   primaryVehicleLabel,
   productPageUrl,
   providerPrivacyNote,
+  webLookupUrl,
 } from '@/features/vehicleFluids/lib/providers'
 import { castrolProfile, iadaProfile, profile } from '@/features/vehicleFluids/testing/fixtures'
 
 describe('providers', () => {
   it('configuredSources: todos si el backend no lo dice; si no, solo los configurados en su orden', () => {
-    expect(configuredSources()).toEqual(['CASTROL', 'TOTALENERGIES', 'IADA'])
+    expect(configuredSources()).toEqual(['CASTROL', 'IADA'])
     expect(
       configuredSources([
         { source: 'IADA', configured: true },
@@ -67,5 +68,38 @@ describe('primaryVehicleLabel (T-0085)', () => {
     expect(primaryVehicleLabel([iada, total])).toBe('Total')
     expect(primaryVehicleLabel([iada])).toBe('IADA')
     expect(primaryVehicleLabel([])).toBeNull()
+  })
+})
+
+describe('configuredSources sin TotalEnergies (T-0087, D-478)', () => {
+  it('no se ofrece para consultar aunque el backend la diga configurada', () => {
+    expect(
+      configuredSources([
+        { source: 'CASTROL', configured: true },
+        { source: 'TOTALENERGIES', configured: true },
+        { source: 'IADA', configured: true },
+      ]),
+    ).toEqual(['CASTROL', 'IADA'])
+    expect(configuredSources([{ source: 'TOTALENERGIES', configured: true }])).toEqual([])
+  })
+})
+
+describe('webLookupUrl (T-0087)', () => {
+  it.each(['5502NCV', '5502 ncv', '55-02-NCV', ' 5502-ncv '])('URL exacta de cada marca con «%s»', (raw) => {
+    expect(webLookupUrl('TOTALENERGIES', raw)).toBe(
+      'https://lubconsult.totalenergies.com/TOTALSPAIN/plate/5502NCV?configuration=68',
+    )
+    expect(webLookupUrl('ELF', raw)).toBe('https://lubconsult.totalenergies.com/ELFSPAIN/plate/5502NCV?configuration=356')
+    expect(webLookupUrl('GULF', raw)).toBe('https://lubconsult.totalenergies.com/GULFSPAIN/plate/5502NCV?configuration=355')
+    expect(webLookupUrl('REPSOL', raw)).toBe(
+      'https://lubricants.repsol.com/es/productos/buscador-por-matricula/?licensePlate=5502NCV&country=ES&vehicleType=car',
+    )
+    expect(webLookupUrl('PETRONAS', raw)).toBe(
+      'https://es.pli-petronas.com/es/lubricantes#/spain?searchMode=vrn&searchType=input&inputSearch=5502NCV',
+    )
+  })
+
+  it('nada de la entrada puede salir de su segmento de la URL', () => {
+    expect(webLookupUrl('ELF', '../x?y=1#z')).toBe('https://lubconsult.totalenergies.com/ELFSPAIN/plate/XY1Z?configuration=356')
   })
 })

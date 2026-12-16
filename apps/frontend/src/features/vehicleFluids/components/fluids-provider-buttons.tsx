@@ -97,7 +97,8 @@ export function FluidsProviderButtons({
   if (configured.length === 0) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="fluids-no-providers">
-        No hay proveedores de fluidos configurados en este servidor. Avisa al administrador.
+        No hay proveedores de datos de fluidos configurados en este servidor. Puedes abrir el buscador
+        oficial de cada marca o avisar al administrador.
       </p>
     )
   }

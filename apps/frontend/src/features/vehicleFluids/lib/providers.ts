@@ -1,17 +1,29 @@
+import { normalizeFluidPlate } from '@/features/vehicleFluids/lib/plate'
 import {
   FLUID_PRODUCT_PAGE_URLS,
   FLUID_SOURCE_LABELS,
+  FLUID_WEB_PLATE_URLS,
   type FluidProfileSource,
+  type FluidWebBrand,
   type FluidProviderStatus,
   type SavedFluidProfile,
 } from '@/features/vehicleFluids/model/types'
 
-const ALL_PROVIDERS: FluidProfileSource[] = ['CASTROL', 'TOTALENERGIES', 'IADA']
+/**
+ * Fuentes que se pueden consultar desde la app. TotalEnergies ya no (T-0087, D-478): su WAF bloquea
+ * al servidor (D-472) y se abre en su web con la matrícula; sus perfiles guardados se siguen viendo.
+ */
+const DATA_PROVIDERS: FluidProfileSource[] = ['CASTROL', 'IADA']
 
 /** Proveedores con sus variables `FLUIDS_*` (todos si el backend aún no lo dice). */
 export function configuredSources(providers?: FluidProviderStatus[]): FluidProfileSource[] {
-  if (!providers) return ALL_PROVIDERS
-  return ALL_PROVIDERS.filter((source) => providers.some((p) => p.source === source && p.configured))
+  if (!providers) return DATA_PROVIDERS
+  return DATA_PROVIDERS.filter((source) => providers.some((p) => p.source === source && p.configured))
+}
+
+/** Buscador oficial de `brand` con la matrícula normalizada y codificada en la URL. */
+export function webLookupUrl(brand: FluidWebBrand, rawPlate: string): string {
+  return FLUID_WEB_PLATE_URLS[brand](encodeURIComponent(normalizeFluidPlate(rawPlate)))
 }
 
 function joinNames(sources: FluidProfileSource[]) {

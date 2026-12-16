@@ -3,7 +3,7 @@ id: E-11
 titulo: Fluidos, más marcas (enlaces a buscadores oficiales y proveedores Motul, Shell y Eni)
 fase: F5-features
 features: [F-FLUIDS]
-estado: preparado
+estado: en-curso
 creado: 2026-12-16
 ---
 
@@ -25,7 +25,7 @@ El análisis de cada web, con endpoints, bloqueos y riesgos, está en [`analisis
 
 | Orden | Tarea | Qué entrega | Depende de | Estado |
 |---|---|---|---|---|
-| 1 | T-0087 · Fluidos: botones a buscadores oficiales | TotalEnergies, Elf, Gulf, Repsol y Petronas con la matrícula en la URL | — | preparado |
+| 1 | T-0087 · Fluidos: botones a buscadores oficiales | TotalEnergies, Elf, Gulf, Repsol y Petronas con la matrícula en la URL | — | hecho |
 | 2 | T-0088 · Fluidos: proveedor Motul | Consulta, datos, imágenes y botón; alta de fuentes ordenada | T-0087 | preparado |
 | 3 | T-0089 · Fluidos: proveedor Shell | Igual, para Shell | T-0088 | borrador |
 | 4 | T-0090 · Fluidos: proveedor Eni | Ficha de Eni a partir del vehículo de Castrol | T-0088 | borrador |
@@ -38,3 +38,5 @@ El análisis de cada web, con endpoints, bloqueos y riesgos, está en [`analisis
 - Fuentes ya integradas: los términos de Olyslager prohíben a sus suscriptores copiar o almacenar; Castrol e IADA usan datos suyos. Una licencia de Olyslager daría una vía con contrato (D-413).
 - Claves de API o admisión de la IP del servidor: pedirlas a TotalEnergies, Repsol y Petronas. Si llegan, pasan de enlace a proveedor.
 - Límite diario de matrículas de Motul (cifra desconocida); en SaaS lo comparten los talleres.
+- Logos: Motul, Shell y Eni ya en `features/vehicleFluids/assets/` (T-0088 a T-0090). Shell trae márgenes blancos: recortar en T-0089.
+- Petronas: hoy enlaza la precarga (D-479), con un clic más. Con el id OATS del vehículo (como Shell, T-0089) se podría enlazar el resultado directo; decidir en T-0089.

@@ -149,6 +149,35 @@ export const FLUID_SOURCE_URLS: Record<FluidProfileSource, string> = {
 }
 
 /**
+ * Marcas que solo se abren en su web con la matrícula puesta (T-0087, D-477): sus buscadores no
+ * se pueden consultar desde el servidor (WAF o antibot). No llaman al backend ni gastan cupo.
+ */
+export const FLUID_WEB_BRANDS = ['TOTALENERGIES', 'ELF', 'GULF', 'REPSOL', 'PETRONAS'] as const
+export type FluidWebBrand = (typeof FLUID_WEB_BRANDS)[number]
+
+export const FLUID_WEB_BRAND_LABELS: Record<FluidWebBrand, string> = {
+  TOTALENERGIES: 'TotalEnergies',
+  ELF: 'Elf',
+  GULF: 'Gulf',
+  REPSOL: 'Repsol',
+  PETRONAS: 'Petronas',
+}
+
+/**
+ * Buscador oficial de cada marca con la matrícula (ya normalizada y codificada) en la URL (D-432).
+ * Petronas la deja precargada y hay que pulsar «Continuar» (su resultado pide el id de vehículo).
+ */
+export const FLUID_WEB_PLATE_URLS: Record<FluidWebBrand, (plate: string) => string> = {
+  TOTALENERGIES: (m) => `https://lubconsult.totalenergies.com/TOTALSPAIN/plate/${m}?configuration=68`,
+  ELF: (m) => `https://lubconsult.totalenergies.com/ELFSPAIN/plate/${m}?configuration=356`,
+  GULF: (m) => `https://lubconsult.totalenergies.com/GULFSPAIN/plate/${m}?configuration=355`,
+  REPSOL: (m) =>
+    `https://lubricants.repsol.com/es/productos/buscador-por-matricula/?licensePlate=${m}&country=ES&vehicleType=car`,
+  PETRONAS: (m) =>
+    `https://es.pli-petronas.com/es/lubricantes#/spain?searchMode=vrn&searchType=input&inputSearch=${m}`,
+}
+
+/**
  * Ficha pública de cada producto en su fuente (T-0085), construida con su `productId`. TotalEnergies
  * no tiene página pública por producto (su ficha técnica está en una API restringida).
  */

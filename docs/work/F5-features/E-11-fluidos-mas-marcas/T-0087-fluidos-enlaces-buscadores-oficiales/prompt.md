@@ -5,7 +5,7 @@ fase: F5-features
 tipo: ui
 feature: F-FLUIDS
 prioridad: P2
-estado: preparado
+estado: hecho
 creado: 2026-12-16
 epica: E-11
 lanzar:
@@ -41,21 +41,21 @@ En «Fluidos y capacidades», además de las fuentes que traen datos, un grupo d
 
 ## Requisitos / criterios de aceptación
 
-- [ ] Constantes en el front (D-432), con la matrícula normalizada y codificada con `encodeURIComponent`:
+- [x] Constantes en el front (D-432), con la matrícula normalizada y codificada con `encodeURIComponent`:
   - TotalEnergies `https://lubconsult.totalenergies.com/TOTALSPAIN/plate/{m}?configuration=68`
   - Elf `https://lubconsult.totalenergies.com/ELFSPAIN/plate/{m}?configuration=356`
   - Gulf `https://lubconsult.totalenergies.com/GULFSPAIN/plate/{m}?configuration=355`
   - Repsol `https://lubricants.repsol.com/es/productos/buscador-por-matricula/?licensePlate={m}&country=ES&vehicleType=car`
   - Petronas `https://es.pli-petronas.com/es/lubricantes#/spain?searchMode=vrn&searchType=input&inputSearch={m}`
-- [ ] Grupo «Abrir en su web», visualmente distinto de «Consultar en» (icono de enlace externo), con nombre accesible «Abrir {marca} en su web». Son enlaces reales, `target="_blank"` y `rel="noopener noreferrer"`; táctil de 44 px en móvil.
-- [ ] Se ven cuando hoy se podría consultar (plan y taller activos y rol con permiso), con o sin perfiles guardados, y también si no hay ninguna fuente de datos configurada. Sin matrícula válida no se pintan. Nada se abre solo.
-- [ ] TotalEnergies deja de ofrecerse como «Consultar en» aunque el backend la diga configurada; los perfiles TotalEnergies ya guardados se siguen viendo.
-- [ ] Ningún enlace hace peticiones al backend ni gasta cupo.
-- [ ] El texto de privacidad (tarjeta e Integraciones) dice que al pulsar un enlace la matrícula va en la dirección a la web de esa marca.
-- [ ] Logos: si el usuario aporta los de Elf, Gulf, Repsol y Petronas, van en `features/vehicleFluids/assets/`; si no, botón con el nombre.
-- [ ] Tests: URL exacta por marca con matrícula con espacios y guiones; atributos del enlace; visibilidad por permiso, plan y taller; TotalEnergies sin botón de consulta; perfil TotalEnergies guardado visible; OT con matrícula temporal; drawer y ficha.
-- [ ] Docs: `node scripts/docs/generate.mjs --check` y fila F-FLUIDS en `docs/product/features.md`.
-- [ ] Changelog: `- AAAA-MM-DD · T-0087 · F-FLUIDS · Nuevo: desde «Fluidos y capacidades» se abre el buscador oficial de TotalEnergies, Elf, Gulf, Repsol y Petronas con la matrícula ya puesta.`
+- [x] Grupo «Abrir en su web», visualmente distinto de «Consultar en» (icono de enlace externo), con nombre accesible «Abrir {marca} en su web». Son enlaces reales, `target="_blank"` y `rel="noopener noreferrer"`; táctil de 44 px en móvil.
+- [x] Se ven cuando hoy se podría consultar (plan y taller activos y rol con permiso), con o sin perfiles guardados, y también si no hay ninguna fuente de datos configurada. Sin matrícula válida no se pintan. Nada se abre solo.
+- [x] TotalEnergies deja de ofrecerse como «Consultar en» aunque el backend la diga configurada; los perfiles TotalEnergies ya guardados se siguen viendo.
+- [x] Ningún enlace hace peticiones al backend ni gasta cupo.
+- [x] El texto de privacidad (tarjeta e Integraciones) dice que al pulsar un enlace la matrícula va en la dirección a la web de esa marca.
+- [x] Logos: si el usuario aporta los de Elf, Gulf, Repsol y Petronas, van en `features/vehicleFluids/assets/`; si no, botón con el nombre.
+- [x] Tests: URL exacta por marca con matrícula con espacios y guiones; atributos del enlace; visibilidad por permiso, plan y taller; TotalEnergies sin botón de consulta; perfil TotalEnergies guardado visible; OT con matrícula temporal; drawer y ficha.
+- [x] Docs: `node scripts/docs/generate.mjs --check` y fila F-FLUIDS en `docs/product/features.md`.
+- [x] Changelog: `- AAAA-MM-DD · T-0087 · F-FLUIDS · Nuevo: desde «Fluidos y capacidades» se abre el buscador oficial de TotalEnergies, Elf, Gulf, Repsol y Petronas con la matrícula ya puesta.`
 
 ## Fuera de alcance
 

@@ -5,7 +5,6 @@ import { useAuth } from '@/features/auth/model/auth-store'
 import { FluidsProviderButtons } from '@/features/vehicleFluids/components/fluids-provider-buttons'
 import { FluidsResult } from '@/features/vehicleFluids/components/fluids-result'
 import { FluidsSourceLinks } from '@/features/vehicleFluids/components/fluids-source-links'
-import { FluidsWebLinks } from '@/features/vehicleFluids/components/fluids-web-links'
 import { VehicleFluidsProvider } from '@/features/vehicleFluids/components/vehicle-fluids-provider'
 import { minutesUntil, type FluidsFlowState } from '@/features/vehicleFluids/hooks/fluids-flow-reducer'
 import {
@@ -146,18 +145,19 @@ function CardBody({ context, frame }: { context: VehicleFluidsContextValue; fram
         </p>
       )}
       <FlowNotice state={state} />
-      {canConsult && state.step !== 'rate-limited' ? (
+      {/* Con el límite alcanzado solo quedan los enlaces a las webs, que no gastan cupo (D-478). */}
+      {canConsult ? (
         <FluidsProviderButtons
+          plate={plate}
           providers={query.data?.providers}
           consulted={consulted}
           exclude={failedSources(state)}
+          showData={state.step !== 'rate-limited'}
           busy={busy}
           onConsult={flow.start}
           onPickIada={flow.openIada}
         />
       ) : null}
-      {/* No gastan cupo: también con el límite alcanzado o sin fuentes de datos (D-478). */}
-      {canConsult ? <FluidsWebLinks plate={plate} /> : null}
     </div>,
   )
 }

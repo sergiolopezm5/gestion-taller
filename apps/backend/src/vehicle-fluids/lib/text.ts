@@ -108,10 +108,14 @@ export function finalizeComponents(
   const out: FluidComponent[] = [];
   for (const raw of components) {
     const products: FluidProduct[] = [];
+    const seen = new Set<string>();
     for (const product of raw.products) {
       const name = cleanText(product.name);
-      if (!name || products.some((p) => p.name === name)) continue;
       const note = cleanText(product.note);
+      // Repetido: mismo nombre (o, con `byCondition`, mismo nombre y nota).
+      const key = product.byCondition ? `${name}\u0000${note}` : name;
+      if (!name || seen.has(key)) continue;
+      seen.add(key);
       const productId = safeProductId(product.productId);
       const imageUrl = safeImageUrl(product.imageUrl);
       products.push({
@@ -120,6 +124,7 @@ export function finalizeComponents(
         ...(productId ? { productId } : {}),
         role: products.length === 0 ? 'RECOMMENDED' : 'ALTERNATIVE',
         ...(imageUrl ? { imageUrl } : {}),
+        ...(product.byCondition ? { byCondition: true } : {}),
       });
       if (products.length >= MAX_PRODUCTS) break;
     }
@@ -181,6 +186,7 @@ function storedProduct(value: unknown): RawFluidProduct | null {
     ...(typeof value.note === 'string' ? { note: value.note } : {}),
     ...(productId ? { productId } : {}),
     ...(imageUrl ? { imageUrl } : {}),
+    ...(value.byCondition === true ? { byCondition: true } : {}),
   };
 }
 

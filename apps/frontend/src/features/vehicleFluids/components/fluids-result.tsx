@@ -19,8 +19,7 @@ import {
 } from '@/features/vehicleFluids/model/types'
 import { FluidProductImage } from '@/features/vehicleFluids/components/fluid-product-image'
 import { canRequestProductImage } from '@/features/vehicleFluids/hooks/use-fluid-product-image'
-import { consultedBySource, primaryVehicleLabel, productPageUrl } from '@/features/vehicleFluids/lib/providers'
-import { formatDateOnly } from '@/shared/lib/format'
+import { primaryVehicleLabel, productPageUrl } from '@/features/vehicleFluids/lib/providers'
 import { CollapsibleSection } from '@/shared/ui/collapsible-section'
 import { StatusBadge } from '@/shared/ui/status-badge'
 
@@ -197,7 +196,6 @@ export function FluidsResult({
   plate: string | null | undefined
 }) {
   const groups = useMemo(() => groupComponents(profiles), [profiles])
-  const sources = consultedBySource(profiles)
   const vehicleLabel = primaryVehicleLabel(profiles)
 
   return (
@@ -229,11 +227,6 @@ export function FluidsResult({
           )
         })}
       </div>
-      <p className="min-w-0 break-words text-xs text-muted-foreground" data-testid="fluids-consulted">
-        {sources
-          .map(([source, fetchedAt]) => `${FLUID_SOURCE_LABELS[source]}: consultado el ${formatDateOnly(fetchedAt)}`)
-          .join(' · ')}
-      </p>
     </div>
   )
 }

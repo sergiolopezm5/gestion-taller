@@ -116,7 +116,7 @@ describe('«Abrir en su web» en la OT (T-0087)', () => {
 
   it('OT con matrícula temporal que no es española: ni sección ni enlaces', async () => {
     const { container } = mountOt('PRUEBA-1')
-    expect(container.querySelector('[data-testid="fluids-web-links"]')).toBeNull()
+    expect(container.querySelector('[data-testid="fluids-web-TOTALENERGIES"]')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Fluidos y capacidades' })).toBeNull()
     expect(api.getVehicleFluidsRequest).not.toHaveBeenCalled()
   })

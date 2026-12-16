@@ -28,6 +28,11 @@ export interface FluidProduct {
   role: FluidProductRole;
   /** URL https de la imagen que da la fuente (solo texto validado; nunca se descarga aquí). */
   imageUrl?: string;
+  /**
+   * El mismo producto puede repetirse con otra condición (nota): Shell da el refrigerante con
+   * varias mezclas (T-0091). Con esta marca, los repetidos se comparan por nombre y nota.
+   */
+  byCondition?: boolean;
 }
 
 /** Producto tal como lo entrega un proveedor, antes de `finalizeComponents` (que pone el rol). */
@@ -69,7 +74,10 @@ export interface FluidVariant {
  * Producto tal como lo ve el cliente: sin `imageUrl` (la URL de tercero no sale del servidor,
  * SEC-55) y con `imageAvailable`, que dice si el front puede pedir la imagen del bote (T-0084).
  */
-export type FluidProductView = Omit<FluidProduct, 'imageUrl'> & {
+export type FluidProductView = Omit<
+  FluidProduct,
+  'imageUrl' | 'byCondition'
+> & {
   imageAvailable: boolean;
 };
 

@@ -75,7 +75,7 @@ afterEach(() => {
 describe('VehicleFluidsCard · Eni (T-0090)', () => {
   it('botón «Consultar en Eni» con su logo, tras Motul', async () => {
     setup(withProviders(ALL))
-    const group = await screen.findByRole('group', { name: 'Consultar en' })
+    const group = await screen.findByRole('group', { name: 'Proveedores de fluidos' })
     expect(within(group).getAllByRole('button').map((b) => b.getAttribute('data-testid'))).toEqual([
       'fluids-provider-CASTROL',
       'fluids-provider-MOTUL',

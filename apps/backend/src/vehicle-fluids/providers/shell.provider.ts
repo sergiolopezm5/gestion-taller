@@ -51,6 +51,32 @@ const MAX_NOTES = 100;
 const MAX_INTERVALS = 20;
 const MAX_NOTE_REFS = 20;
 const MAX_RESOURCES = 20;
+const MAX_ALTERNATIVE_NAMES = 30;
+/** Las notas de alternativas pasan de 200 caracteres: se leen enteras antes de partirlas. */
+const MAX_ALTERNATIVES_NOTE_LENGTH = 2000;
+/** Condición del recomendado que no aporta nada (como «todo clima» en Motul). */
+const ALL_TEMPERATURES = /^todas\s+las\s+temperaturas$/i;
+
+/**
+ * Notas de una aplicación por su papel, según el prefijo del id en `app_note` (no depende del
+ * idioma): `cond-*` es la condición de los productos de la aplicación y `altrec_*` sus
+ * «Recomendaciones alternativas», que no vienen como productos sino en texto (T-0091).
+ */
+const CONDITION_NOTE = /^cond-/;
+const ALTERNATIVES_NOTE = /^altrec_/;
+
+interface ShellNote {
+  id: string;
+  /** Texto limpio, recortado a 200 como todas las notas. */
+  body: string;
+  /** Texto limpio sin recortar (solo para partir las alternativas). */
+  full: string;
+  /** `@noteclass="lube"`: condición, alternativas o intervalos; `capacity`: notas de capacidad. */
+  lube: boolean;
+}
+
+/** Aplicación ya leída, con su condición (`display_coption`: motor o tipo de mantenimiento). */
+type ShellApplication = RawFluidComponent & { condition: string };
 
 /** El JSON de OATS viene de XML: un hijo único puede llegar como objeto y no como lista. */
 function many(value: unknown): Record<string, unknown>[] {
@@ -113,14 +139,77 @@ function normalizeVariant(raw: unknown): FluidVariant {
 }
 
 /** `app_note` por id, en texto plano: las notas de cada aplicación se resuelven con `note_ref`. */
-function noteIndex(equipment: Record<string, unknown>): Map<string, string> {
-  const notes = new Map<string, string>();
+function noteIndex(equipment: Record<string, unknown>): Map<string, ShellNote> {
+  const notes = new Map<string, ShellNote>();
   for (const note of many(equipment.app_note).slice(0, MAX_NOTES)) {
     const id = str(note['@id']);
     const body = text(note['#text']);
-    if (id && body) notes.set(id, body);
+    if (!id || !body) continue;
+    const full = ALTERNATIVES_NOTE.test(id)
+      ? cleanText(note['#text'], MAX_ALTERNATIVES_NOTE_LENGTH)
+      : body;
+    notes.set(id, { id, body, full, lube: note['@noteclass'] === 'lube' });
   }
   return notes;
+}
+
+/** Id e imagen de cada producto de la respuesta por su nombre (sin mayúsculas). */
+type ProductIndex = Map<
+  string,
+  Pick<RawFluidProduct, 'productId' | 'imageUrl'>
+>;
+
+function productIndex(applications: Record<string, unknown>[]): ProductIndex {
+  const index: ProductIndex = new Map();
+  for (const app of applications) {
+    for (const item of many(app.product).slice(
+      0,
+      MAX_PRODUCTS_PER_APPLICATION,
+    )) {
+      const product = normalizeProduct(item);
+      const key = product?.name.toLowerCase();
+      if (!product || !key || index.has(key)) continue;
+      index.set(key, {
+        ...(product.productId ? { productId: product.productId } : {}),
+        ...(product.imageUrl ? { imageUrl: product.imageUrl } : {}),
+      });
+    }
+  }
+  return index;
+}
+
+/**
+ * «Recomendaciones alternativas, <condición>: A / B; C» -> productos con la condición como nota.
+ * Las listas van separadas por `;` y los nombres por ` / ` (con espacios: «ECT C2/C3» es un
+ * nombre). Un trozo cortado por la fuente («Hel…») se descarta. Id e imagen, los del producto del
+ * mismo nombre si lo hay en la respuesta.
+ */
+function alternativeProducts(
+  full: string,
+  products: ProductIndex,
+): RawFluidProduct[] {
+  const colon = full.indexOf(': ');
+  if (colon < 0) return [];
+  const header = full.slice(0, colon);
+  const comma = header.indexOf(', ');
+  const condition = comma < 0 ? '' : text(header.slice(comma + 2));
+  const note = condition && !ALL_TEMPERATURES.test(condition) ? condition : '';
+  const names = full
+    .slice(colon + 2)
+    .split(';')
+    .flatMap((list) => list.split(' / '))
+    .slice(0, MAX_ALTERNATIVE_NAMES)
+    .map((name) => name.trim())
+    .filter((name) => name && !/(…|\.\.\.)$/.test(name));
+  return names
+    .map((raw) => text(raw))
+    .filter(Boolean)
+    .map((name) => ({
+      name,
+      ...products.get(name.toLowerCase()),
+      ...(note ? { note } : {}),
+      byCondition: true,
+    }));
 }
 
 /** Intervalo de cambio por id de aplicación: «15000 Km / 12 Meses». */
@@ -169,9 +258,10 @@ function normalizeProduct(
 function normalizeApplication(
   raw: Record<string, unknown>,
   unit: string,
-  notes: Map<string, string>,
+  notes: Map<string, ShellNote>,
   intervals: Map<string, string>,
-): RawFluidComponent {
+  index: ProductIndex,
+): ShellApplication {
   const typeOriginal = text(raw.app_type_original);
   const name = text(raw.name);
   const shown = text(raw.display_capacity);
@@ -191,13 +281,37 @@ function normalizeApplication(
     if (product) products.push(product);
   }
 
-  const noteTexts = many(raw.note_ref)
+  const refs = many(raw.note_ref)
     .slice(0, MAX_NOTE_REFS)
     .map((ref) => notes.get(str(ref['@id']) ?? ''))
-    .filter((n): n is string => n !== undefined);
+    .filter((n): n is ShellNote => n !== undefined);
   const interval = intervals.get(str(raw['@id']) ?? '');
 
+  // Las demás notas de lubricante son los intervalos por régimen y código de equipo: largas,
+  // repetidas en cada aplicación y ya dichas en «Cambio» (D-506). Las de capacidad se quedan.
+  const isRole = (n: ShellNote) =>
+    CONDITION_NOTE.test(n.id) || ALTERNATIVES_NOTE.test(n.id);
+  const kept = refs.filter((n) => !n.lube || isRole(n));
+  // Sin productos, condición y alternativas se quedan como notas: no hay a quién atribuirlas.
+  let noteTexts = kept.map((n) => n.body);
+  if (products.length > 0) {
+    const condition = refs
+      .filter((n) => CONDITION_NOTE.test(n.id))
+      .map((n) => n.body)
+      .filter((body) => !ALL_TEMPERATURES.test(body))
+      .join('; ');
+    // La condición es la de todos los productos de la aplicación (el recomendado y sus niveles).
+    for (const product of products) {
+      if (condition) product.note = condition;
+      product.byCondition = true;
+    }
+    for (const note of refs.filter((n) => ALTERNATIVES_NOTE.test(n.id)))
+      products.push(...alternativeProducts(note.full, index));
+    noteTexts = kept.filter((n) => !isRole(n)).map((n) => n.body);
+  }
+
   return {
+    condition: text(raw.display_coption),
     kind: oatsKind(typeOriginal, name),
     label: name || typeOriginal,
     capacityText: shown ? `${shown} ${unitText}` : '',
@@ -206,6 +320,76 @@ function normalizeApplication(
     ...(interval ? { interval } : {}),
     products,
   };
+}
+
+/** «5,7» -> 5.7; sin número, `NaN`. */
+function decimal(value: string): number {
+  return Number(value.replace(',', '.'));
+}
+
+/**
+ * Capacidad de varias aplicaciones juntas: la única si coinciden; si no, el rango de las cifras en
+ * litros («5,7-5,9 L»), sin `capacityL` (no hay un único volumen). Otra unidad: los textos juntos.
+ */
+function mergedCapacity(
+  apps: ShellApplication[],
+): Pick<RawFluidComponent, 'capacityText' | 'capacityL'> {
+  const texts = [...new Set(apps.map((a) => a.capacityText).filter(Boolean))];
+  if (texts.length <= 1) {
+    const first = apps.find((a) => a.capacityText) ?? apps[0];
+    return {
+      capacityText: texts[0] ?? '',
+      ...(first.capacityL !== undefined ? { capacityL: first.capacityL } : {}),
+    };
+  }
+  if (!texts.every((t) => t.endsWith(' L')))
+    return { capacityText: texts.join('; ') };
+  const numbers = texts
+    .flatMap((t) => t.match(/\d+(?:[.,]\d+)?/g) ?? [])
+    .filter((n) => Number.isFinite(decimal(n)))
+    .sort((a, b) => decimal(a) - decimal(b));
+  if (numbers.length === 0) return { capacityText: texts.join('; ') };
+  const [min, max] = [numbers[0], numbers[numbers.length - 1]];
+  return { capacityText: min === max ? `${min} L` : `${min}-${max} L` };
+}
+
+/**
+ * Shell da una aplicación por cada grupo de motores o tipo de mantenimiento de la variante (el
+ * Megane IV trae cuatro «Motor»): se juntan en un componente por tipo y nombre (D-506). Los
+ * productos van en el orden de las aplicaciones; el recomendado es el de la primera. Un producto que
+ * no está en la primera aplicación lleva la condición de la suya («Código del motor: K9K-854…»).
+ * Los repetidos con la misma nota los quita `finalizeComponents` (`byCondition`).
+ */
+function mergeApplications(apps: ShellApplication[]): RawFluidComponent[] {
+  const groups = new Map<string, ShellApplication[]>();
+  for (const app of apps) {
+    const key = `${app.kind}\u0000${app.label}`;
+    groups.set(key, [...(groups.get(key) ?? []), app]);
+  }
+  return [...groups.values()].map((group) => {
+    const [first] = group;
+    const firstNames = new Set(first.products.map((p) => p.name.toLowerCase()));
+    const products = group.flatMap((app, i) =>
+      app.products.map((product) =>
+        i === 0 || !app.condition || firstNames.has(product.name.toLowerCase())
+          ? product
+          : {
+              ...product,
+              note: [product.note, app.condition].filter(Boolean).join(' · '),
+            },
+      ),
+    );
+    const notes = [...new Set(group.flatMap((app) => app.notes))];
+    const interval = group.find((app) => app.interval)?.interval;
+    return {
+      kind: first.kind,
+      label: first.label,
+      ...mergedCapacity(group),
+      notes,
+      ...(interval ? { interval } : {}),
+      products,
+    };
+  });
 }
 
 /**
@@ -287,9 +471,16 @@ export class ShellFluidsProvider implements FluidsProvider {
       const unit = text(equipment.capacity_unit);
       const notes = noteIndex(equipment);
       const intervals = intervalIndex(equipment);
-      return many(equipment.application)
-        .slice(0, MAX_APPLICATIONS)
-        .map((app) => normalizeApplication(app, unit, notes, intervals));
+      const applications = many(equipment.application).slice(
+        0,
+        MAX_APPLICATIONS,
+      );
+      const index = productIndex(applications);
+      return mergeApplications(
+        applications.map((app) =>
+          normalizeApplication(app, unit, notes, intervals, index),
+        ),
+      );
     });
     return finalizeComponents(components);
   }

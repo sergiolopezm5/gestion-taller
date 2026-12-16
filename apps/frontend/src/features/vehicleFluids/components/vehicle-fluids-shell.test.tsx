@@ -75,7 +75,7 @@ afterEach(() => {
 describe('VehicleFluidsCard · Shell (T-0089)', () => {
   it('botón «Consultar en Shell» con su logo, tras Motul', async () => {
     setup(withProviders(ALL))
-    const group = await screen.findByRole('group', { name: 'Consultar en' })
+    const group = await screen.findByRole('group', { name: 'Proveedores de fluidos' })
     expect(within(group).getAllByRole('button').map((b) => b.getAttribute('data-testid'))).toEqual([
       'fluids-provider-CASTROL',
       'fluids-provider-MOTUL',

@@ -198,7 +198,7 @@ describe('ShellFluidsProvider', () => {
   });
 
   describe('getProfile con las muestras reales', () => {
-    it('A4 B5 (FawEcAxbo): motor, motor 2, caja automática, refrigerante y puntos de engrase', async () => {
+    it('A4 B5 (FawEcAxbo): un motor (sus dos aplicaciones juntas), caja automática, refrigerante y engrase', async () => {
       reply(fixture('shell-equipment-FawEcAxbo.json'));
       const components = await provider.getProfile('FawEcAxbo');
       expect(fetchSpy.mock.calls[0][0]).toBe(
@@ -206,21 +206,22 @@ describe('ShellFluidsProvider', () => {
       );
       expect(components.map((c) => [c.kind, c.label, c.capacityText])).toEqual([
         ['ENGINE_OIL', 'Motor', '3,8 L'],
-        ['ENGINE_OIL', 'Motor', '3,8 L'],
         ['AUTO_GEARBOX', 'Transmisión (automática)', '9,0 L'],
         ['COOLANT', 'Refrigerante', '7,0 L'],
         ['GREASE', 'Puntos de Engrase', ''],
       ]);
       expect(components[0].capacityL).toBe(3.8);
-      expect(components[2].capacityL).toBe(9);
-      expect(components[3].capacityL).toBe(7);
-      expect(components[4].capacityL).toBeUndefined();
+      expect(components[1].capacityL).toBe(9);
+      expect(components[2].capacityL).toBe(7);
+      expect(components[3].capacityL).toBeUndefined();
     });
 
     it('productos: t1 recomendado, resto alternativas, productId y packshot https; sin msds', async () => {
       reply(fixture('shell-equipment-FawEcAxbo.json'));
       const [motor] = await provider.getProfile('FawEcAxbo');
-      expect(motor.products.map((p) => [p.name, p.role, p.productId])).toEqual([
+      expect(
+        motor.products.slice(0, 4).map((p) => [p.name, p.role, p.productId]),
+      ).toEqual([
         ['Helix Ultra ECT C2/C3 0W-30', 'RECOMMENDED', '001F2651'],
         ['Helix Ultra ECT MULTI 5W-30', 'ALTERNATIVE', '001I2701'],
         ['Helix Extra ECT Multi 5W-30', 'ALTERNATIVE', '001N7179'],
@@ -229,7 +230,7 @@ describe('ShellFluidsProvider', () => {
       expect(motor.products[0].imageUrl).toBe(
         'https://s3.amazonaws.com/oats.packshots/shell/lubematch/shell/001F2651.png',
       );
-      const urls = motor.products.map((p) => p.imageUrl);
+      const urls = motor.products.slice(0, 4).map((p) => p.imageUrl);
       expect(urls.every((u) => u?.startsWith('https://'))).toBe(true);
       expect(JSON.stringify(motor)).not.toContain('epc.shell.com');
       expect(JSON.stringify(motor)).not.toContain('shell-livedocs');
@@ -244,26 +245,188 @@ describe('ShellFluidsProvider', () => {
         name: 'Helix Ultra ECT C2/C3 0W-30',
         role: 'RECOMMENDED',
       });
-      expect(motor.products.slice(1).map((p) => p.productId)).toEqual([
+      expect(motor.products.slice(1, 3).map((p) => p.productId)).toEqual([
         '001I2701',
         '001N7179',
       ]);
     });
 
-    it('notas por note_ref -> app_note (texto plano) e intervalo por id de aplicación', async () => {
+    it('intervalo por id de aplicación (al juntar, el primero que haya)', async () => {
+      reply(fixture('shell-equipment-FawEcAxbo.json'));
+      const [motor] = await provider.getProfile('FawEcAxbo');
+      expect(motor.interval).toBe('15000 Km / 12 Meses');
+    });
+
+    // T-0091: las «Recomendaciones alternativas» y la condición salían en la cabecera común del
+    // fluido, sin marca, y Shell se quedaba sin alternativas.
+    it('condición y «Recomendaciones alternativas» van a los productos de Shell, no a las notas', async () => {
       reply(fixture('shell-equipment-FawEcAxbo.json'));
       const components = await provider.getProfile('FawEcAxbo');
-      expect(components[0].interval).toBeUndefined();
-      expect(components[0].notes).toEqual([]);
-      expect(components[1].interval).toBe('15000 Km / 12 Meses');
-      expect(components[1].notes).toEqual([
-        'Todas las temperaturas',
-        expect.stringContaining('Recomendaciones alternativas'),
-      ]);
-      expect(components[3].notes).toHaveLength(3);
-      expect(components[3].notes[0]).toBe(
-        'Agua desionizada con 60% anticongelante y ＞-40°C',
+      const [motor] = components;
+      expect(motor.notes).toEqual([]);
+      expect(JSON.stringify(components)).not.toContain(
+        'Recomendaciones alternativas',
       );
+      // La segunda aplicación (régimen fijo) aporta sus productos con su condición; los que ya
+      // estaban en la primera, una vez. Tope de 10 productos.
+      const fixed = 'Fixed interval:Time/Distance Dependent Service';
+      expect(motor.products.map((p) => [p.name, p.note])).toEqual([
+        ['Helix Ultra ECT C2/C3 0W-30', undefined],
+        ['Helix Ultra ECT MULTI 5W-30', undefined],
+        ['Helix Extra ECT Multi 5W-30', undefined],
+        ['Helix HX8 ECT 5W-30', undefined],
+        ['Helix Ultra 0W-40', fixed],
+        ['Helix Ultra 5W-40', fixed],
+        ['Helix HX7 5W-40', fixed],
+        ['Helix HX7 Professional AV 5W-30', fixed],
+        ['Helix HX7 10W-40', fixed],
+        ['Helix HX6 10W-40', fixed],
+      ]);
+      // Id e imagen, del producto del mismo nombre en otra aplicación de la respuesta.
+      expect(motor.products[2]).toMatchObject({ productId: '001N7179' });
+      expect(motor.products[7].productId).toBeUndefined();
+      expect(motor.products[7].imageUrl).toBeUndefined();
+    });
+
+    it('refrigerante: cada mezcla es una alternativa, aunque se repita el producto', async () => {
+      reply(fixture('shell-equipment-FawEcAxbo.json'));
+      const coolant = (await provider.getProfile('FawEcAxbo'))[2];
+      expect(coolant.notes).toEqual([]);
+      expect(coolant.products.map((p) => [p.name, p.note])).toEqual([
+        [
+          'Coolant Longlife Ready to Use',
+          'Agua desionizada con 60% anticongelante y ＞-40°C',
+        ],
+        [
+          'Coolant Longlife Ready to Use (Med)',
+          'Agua desionizada con 60% anticongelante y ＞-40°C',
+        ],
+        [
+          'Coolant Longlife Ready to Use',
+          'Agua desionizada con 40% anticongelante, ＞-25°C',
+        ],
+        [
+          'Coolant Longlife Ready to Use (Med)',
+          'Agua desionizada con 40% anticongelante, ＞-25°C',
+        ],
+        [
+          'Coolant Longlife Ready to Use',
+          'Agua desionizada con 50% anticongelante, ＞-35°C',
+        ],
+        [
+          'Coolant Longlife Ready to Use (Med)',
+          'Agua desionizada con 50% anticongelante, ＞-35°C',
+        ],
+      ]);
+      expect(coolant.products[2].productId).toBe(coolant.products[0].productId);
+    });
+
+    // T-0091 (2): Shell da una aplicación por grupo de motores; salían cuatro bloques de Shell en
+    // el aceite y dos en el refrigerante, y la cabecera se llenaba con sus notas de intervalos.
+    it('Megane IV (FawEcBTCO): un componente por fluido, el motor en lo que no vale para todos', async () => {
+      reply(fixture('shell-equipment-FawEcBTCO.json'));
+      const components = await provider.getProfile('FawEcBTCO');
+      expect(components.map((c) => [c.kind, c.label])).toEqual([
+        ['ENGINE_OIL', 'Motor'],
+        ['MANUAL_GEARBOX', 'Transmisión (Manual)'],
+        ['COOLANT', 'Refrigerante'],
+      ]);
+      const [motor, , coolant] = components;
+      const k9k854 =
+        'Código del motor: K9K-854 y Estándar de emisiones: EURO 6b';
+      expect(motor.products.map((p) => [p.name, p.role, p.note])).toEqual([
+        ['Helix Ultra Professional AR-L 0W-20', 'RECOMMENDED', '＞-30°C'],
+        ['Helix Extra Professional AR-L RN17 5W-30', 'ALTERNATIVE', '＞-30°C'],
+        ['Helix Ultra Professional AR-L RN17 5W-30', 'ALTERNATIVE', '＞-30°C'],
+        ['Helix Extra Professional AR-L RN17 5W-30', 'ALTERNATIVE', '＞-25°C'],
+        ['Helix Ultra Professional AR-L RN17 5W-30', 'ALTERNATIVE', '＞-25°C'],
+        ['Helix Extra Professional AR-L 5W-30', 'ALTERNATIVE', k9k854],
+        ['Helix Ultra Professional AR-L 5W-30', 'ALTERNATIVE', k9k854],
+      ]);
+      // Sin las notas de intervalos («Intervalos de cambio de aceite…»); sí las de capacidad.
+      expect(motor.notes).toEqual([
+        'Antes de 19/07/2020, 5,7 litros',
+        '＞= 20/07/2020, 5,9 litros',
+      ]);
+      expect(JSON.stringify(components)).not.toContain('Intervalos de cambio');
+      expect(motor.capacityText).toBe('5,7-5,9 L');
+      expect(motor.capacityL).toBeUndefined();
+
+      // Las dos aplicaciones del refrigerante traen los mismos productos: una vez y sin motor.
+      expect(coolant.products.map((p) => [p.name, p.role, p.note])).toEqual([
+        ['Coolant Longlife Ready to Use', 'RECOMMENDED', undefined],
+        ['Coolant Longlife Ready to Use (Med)', 'ALTERNATIVE', undefined],
+      ]);
+      expect(coolant.capacityText).toBe('6,0-9,5 L');
+      expect(coolant.notes).toEqual([
+        'Templada, 6,0 litros',
+        'Regiones de frío extremo, 6,5 litros',
+      ]);
+      expect(coolant.interval).toBe('150000 Km / 60 Meses');
+    });
+
+    it('alternativas: «C2/C3» es un nombre, un trozo cortado se descarta y la nota entera se lee', async () => {
+      const long =
+        'Helix Ultra ECT C2/C3 0W-30 / ' + 'Helix X 5W-30 / '.repeat(14);
+      const [motor] = await profileOf({
+        '@id': 'x1',
+        app_note: [
+          { '@id': 'cond-1', '#text': '>-30°C' },
+          {
+            '@id': 'altrec_1_1',
+            '#text': `Recomendaciones alternativas, >-25°C: ${long}Helix Final 0W-40; Hel…`,
+          },
+          { '@id': 'otra', '#text': 'Llenado para toda la vida' },
+        ],
+        application: {
+          '@id': '1',
+          name: 'Motor',
+          app_type_original: 'Engine',
+          display_capacity: '4,6',
+          note_ref: [
+            { '@id': 'cond-1' },
+            { '@id': 'altrec_1_1' },
+            { '@id': 'otra' },
+          ],
+          product: {
+            name: 'Helix Ultra 0W-40',
+            external_id: 'H1',
+            '@tier': 't1',
+          },
+        },
+      });
+      expect(motor.notes).toEqual(['Llenado para toda la vida']);
+      expect(motor.products.map((p) => [p.name, p.note])).toEqual([
+        ['Helix Ultra 0W-40', '＞-30°C'],
+        ['Helix Ultra ECT C2/C3 0W-30', '＞-25°C'],
+        ['Helix X 5W-30', '＞-25°C'],
+        ['Helix Final 0W-40', '＞-25°C'],
+      ]);
+    });
+
+    it('sin productos, condición y alternativas se quedan como notas', async () => {
+      const [motor] = await profileOf({
+        '@id': 'x1',
+        app_note: [
+          { '@id': 'cond-1', '#text': '>-30°C' },
+          {
+            '@id': 'altrec_1_1',
+            '#text': 'Recomendaciones alternativas, >-25°C: A / B',
+          },
+        ],
+        application: {
+          '@id': '1',
+          name: 'Motor',
+          app_type_original: 'Engine',
+          display_capacity: '4,6',
+          note_ref: [{ '@id': 'cond-1' }, { '@id': 'altrec_1_1' }],
+        },
+      });
+      expect(motor.products).toEqual([]);
+      expect(motor.notes).toEqual([
+        '＞-30°C',
+        'Recomendaciones alternativas, ＞-25°C: A / B',
+      ]);
     });
 
     it('A5 (FawEcBVf0): rango de capacidad, componentes sin producto y la caja sin capacidad', async () => {
@@ -280,9 +443,11 @@ describe('ShellFluidsProvider', () => {
       const gearbox = components[2];
       expect(gearbox.capacityL).toBe(4);
       expect(components[1].capacityL).toBe(0.8);
-      expect(components[0].notes[0]).toContain(
-        'Intervalos de cambio de aceite',
-      );
+      // Las notas de intervalos de lubricante no se guardan (D-506); las de capacidad, sí.
+      expect(components[0].notes).toEqual([]);
+      expect(components[1].notes).toEqual([
+        'Llenado para toda la vida, 0,8 litros',
+      ]);
     });
   });
 
@@ -401,7 +566,7 @@ describe('ShellFluidsProvider', () => {
         { capacity: 'x', display_capacity: '5' },
       ].map((a, i) => ({
         '@id': String(i),
-        name: 'Motor',
+        name: `Motor ${i}`,
         app_type_original: 'Engine',
         ...a,
       }));

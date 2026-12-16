@@ -25,7 +25,9 @@ export function toComponentView(
   return components.map((component) => ({
     ...component,
     products: component.products.map((product) => {
-      const { imageUrl, ...rest } = product;
+      // `byCondition` solo sirve para quitar repetidos en el servidor.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { imageUrl, byCondition, ...rest } = product;
       return {
         ...rest,
         imageAvailable:

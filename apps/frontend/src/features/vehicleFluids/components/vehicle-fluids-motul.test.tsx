@@ -68,7 +68,7 @@ beforeEach(() => {
 describe('VehicleFluidsCard · Motul (T-0088)', () => {
   it('botón «Consultar en Motul» con su logo si está configurado, entre Castrol e IADA', async () => {
     setup(withProviders(ALL))
-    const group = await screen.findByRole('group', { name: 'Consultar en' })
+    const group = await screen.findByRole('group', { name: 'Proveedores de fluidos' })
     expect(within(group).getAllByRole('button').map((b) => b.getAttribute('data-testid'))).toEqual([
       'fluids-provider-CASTROL',
       'fluids-provider-MOTUL',
@@ -101,7 +101,7 @@ describe('VehicleFluidsCard · Motul (T-0088)', () => {
 
   it('TotalEnergies no configurado ni consultable: sigue sin botón', async () => {
     setup(withProviders(ALL))
-    await screen.findByRole('group', { name: 'Consultar en' })
+    await screen.findByRole('group', { name: 'Proveedores de fluidos' })
     expect(screen.queryByTestId('fluids-provider-TOTALENERGIES')).toBeNull()
   })
 
@@ -168,7 +168,6 @@ describe('FluidsResult · perfil de Motul (T-0088)', () => {
     expect(link).toHaveAttribute('href', 'https://www.motul.com/es-ES/products/17724')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-    expect(screen.getByTestId('fluids-consulted')).toHaveTextContent('Motul')
   })
 
   it('un producto sin id no lleva enlace', async () => {
